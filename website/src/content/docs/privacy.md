@@ -1,11 +1,10 @@
 ---
-title: Privacy policy · Sukrara
+title: Privacy policy
+description: What Sukrara keeps on your phone, what it sends where (only when you turn a feature on), and how to delete it. No account, no server, no analytics.
 ---
 
-# Privacy policy
-
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
-GitHub version) and this website. Last changed 2026-11-11; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/docs/privacy.md).*
+GitHub version) and this website. Last changed 2026-11-15; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -110,8 +109,10 @@ of the features above are on.
 ## This website
 
 sukrara.mauri.app is a static site on GitHub Pages, without analytics or cookies; GitHub serves it and sees your IP
-address. The invite page reads the invite only in your browser. The sound packs page loads its font from Google
-Fonts.
+address. Everything it shows, fonts and search included, comes from the site itself: no other service is contacted.
+Search runs in your browser, the invite page reads the invite only in your browser, and your browser remembers the
+theme you pick and whether you closed the language hint (in its local storage, never sent). The download buttons get
+the files from GitHub.
 
 ## Not a medical device
 
