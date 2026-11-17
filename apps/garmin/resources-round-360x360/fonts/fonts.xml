@@ -88,4 +88,5 @@
     <font id="l26m" filename="l26m.fnt" antialias="true"/>
     <font id="l30s" filename="l30s.fnt" antialias="true"/>
     <font id="l32s" filename="l32s.fnt" antialias="true"/>
+    <jsonData id="sizeTable" filename="size.json"/>
 </resources>
