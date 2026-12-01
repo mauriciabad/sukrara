@@ -34,7 +34,7 @@ unused).
 |---|---|---|---|
 | Mac, non-developers | Notarized dmg from sukrara.mauri.app / GitHub Releases + **Sparkle 2** in-app updates | Paid Apple Developer Program (Developer ID) | 99 USD/year |
 | Mac, developers | **Own tap** `mauriciabad/homebrew-tap` → `brew install --cask mauriciabad/tap/sukrara`; later the official cask | Official cask needs Gatekeeper-passing (notarized) builds + notability | 0 |
-| Mac App Store | **Go** (2026-11-11): a sandboxed build without the update check, TestFlight first ([review risk](#mac-app-store-review-risk-2026-11-11-186)) | The App Store Connect app record and the distribution certificates (the owner) | (same 99 USD) |
+| Mac App Store | **Go** (2026-11-11): a sandboxed build without the update check, TestFlight first ([review risk](#mac-app-store-review-risk-2026-11-11-186)). 0.14.5 **rejected** 2026-11-30 for naming Android in the description ([2.3.10](#mac-app-store-rejected-2026-11-30-guideline-2310)) | Resubmitting (description fixed 2026-12-01) | (same 99 USD) |
 | Android, everyone | **Google Play** (the reinstated personal account; app created 2026-11-10), every feature but the updater (decided 2026-11-11, [Flavors](#flavors)) None: **live** since 2026-11 (0.14.5, [the account section](#google-play-the-account-and-app-as-set-up-2026-11-10)) | paid (old account) |
 | Android, power users | **GitHub Releases + Obtainium**, **IzzyOnDroid**; the "full" flavor with the updater (#188) | Release key; package registered for developer verification before it is enforced globally (2027) | 0 |
 | Android, F-Droid main repo | Later, optional | Build from source incl. Juggluco core + rust-nostr; likely *NonFreeNet* anti-feature | 0 |
@@ -339,7 +339,7 @@ data (2.1, answered by the notes and the video) and a reviewer who reads the ale
 by the disclaimer and the listing's wording).
 
 **The listing must say**: what Sukrara for Mac is (a menu bar and widget follower of someone who shares their glucose
-with Sukrara on their Android phone, or of Juggluco on the same network); that it needs that person (no sensor is read
+with the Sukrara phone app, or of Juggluco on the same network); that it needs that person (no sensor is read
 by the Mac); alerts with their limits (a sleeping, offline or muted Mac can't ring: keep the phone's own alarms on);
 **not a medical device**: values can be wrong, late or missing, don't base treatment decisions on Sukrara, check the
 sensor's own app or a meter and talk to your doctor; no account, no data collected by the developer, end-to-end
@@ -353,7 +353,10 @@ information: frequent*.
 replaces the CGM's app, a meter, the phone's alarms or a doctor; dosing or treatment advice ("take insulin", "eat
 now"); "FDA", "CE", "approved", "certified", "official", "safe"; a brand (FreeStyle Libre, Libre, Dexcom, Abbott,
 Juggluco, Nightscout) in the name, subtitle, keywords or icon; "best" / "#1"; screenshots with real health data (they
-are synthetic, CLAUDE.md).
+are synthetic, CLAUDE.md); **another platform** (Android, Google Play, Wear OS) anywhere in the listing, screenshots
+included: App Review rejected 0.14.5 for one "Android phone" in the description (2.3.10, below). The phone app is
+"the Sukrara phone app (sukrara.mauri.app)". The review notes aren't shown on the store and may say Android.
+`release.py` refuses App Store *What's New* notes that name another platform.
 
 **Review notes** (App Store Connect › App Review Information): "Sukrara for Mac shows the glucose of a person who
 shares it from Sukrara for Android (or from Juggluco on the same network). It reads no sensor itself. Without that
@@ -469,6 +472,45 @@ The list below is the plan as it was (items 1, 3, 4 done; item 2 still open):
 gets a new `CFBundleVersion` and goes to the Owner group by itself: since 0.14.6 the App Store build's Info.plist
 answers the export question (`ITSAppUsesNonExemptEncryption` NO, see *One-command release*).
 
+### Mac App Store: rejected 2026-11-30 (guideline 2.3.10)
+
+**App Review, 2026-11-30**: submission `72037e45-d622-44f8-9297-e63c0966c332`, 0.14.5 build `14005.261112.1554`,
+reviewed on a MacBook Pro 14-inch after 17 days in the queue (a first submission). The verdict was *Guideline 2.3.10,
+Performance, Accurate Metadata*: "The app or metadata includes information about third-party platforms that may not
+be relevant for App Store users". The quoted line was the description's *What you need* line, "Someone who shares
+their glucose with Sukrara on their Android phone and sends you an invite, or Juggluco on your home network." Apple
+asked to "Revise the app's description to remove Android references", or to reply if the interaction had been
+misunderstood. Nothing else was raised: no medical (1.4.1), completeness (2.1), sandbox or France question.
+
+**Fixed 2026-12-01**: an agent edited that line in both descriptions through the API (the App Manager key; a
+*Rejected* version is editable). en-US now reads "Someone who shares their glucose with the Sukrara phone app
+(sukrara.mauri.app) and sends you an invite, or Juggluco on your home network."; es-ES reads "Alguien que comparta su
+glucosa con la app Sukrara del móvil (sukrara.mauri.app) y te envíe una invitación, o Juggluco en tu red de casa."
+Both descriptions were read back, and neither names Android. No other part of the listing does either (name,
+subtitle, promotional text, keywords), and no screenshot shows the About window. A metadata rejection is resubmitted
+with the same build ([Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/reply-to-app-review-messages)),
+so no new build is needed.
+
+**Left as they are**: the review notes ("the Sukrara app on their Android phone": only App Review sees them, and they
+say what the Mac works with) and the About window's *Sukrara for Android* row, the phone app the Mac follows. If App
+Review flags that row, reply that the Mac only works with that phone app, which is the interactive functionality
+2.3.10 allows.
+
+**Resubmitted 2026-12-01**: the same 0.14.5 build, automatic release after approval, through the API (the owner
+chose this over swapping in 0.18.0). The submission was *Unresolved Issues* with one *Rejected* item. Such a
+submission can't take a new item, and no other submission can start while it waits
+([Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/manage-a-submission-with-unresolved-issues)).
+So the item was marked `resolved` and the same submission was submitted again, which is what *Resolve* › *Edit* ›
+*Add for Review* › *Resubmit to App Review* does in App Store Connect. The submission and the version are *Waiting
+for Review* again. `stores.py`'s `submit_for_review` now does the same for any rejected submission (the `appstore`
+step), and `AppStoreVersionTest` covers it.
+
+**After approval**: 0.14.5 goes live, but it lacks four releases of fixes, among them the relay that filled the memory
+(#263, fixed in 0.18.0). There's no Mac change waiting for a release, so no release will submit 0.18.0 on its own.
+Before it goes as an update, the listing and the review notes have to cover the Mac's newer sources, Nightscout and
+LibreLinkUp (from 0.15.0; [review risk](#mac-app-store-review-risk-2026-11-11-186) covers neither). Then
+`tools/release/release.py mac=0.18.0 --from appstore` submits it.
+
 ### Mac App Store: the listing (entered 2026-11-11)
 
 Entered by an agent in the owner's signed-in Chrome (App Store Connect, app 6833533014). Nothing was submitted, and no
@@ -535,7 +577,7 @@ Private by design
 
 What you need
 • A Mac with Apple silicon and macOS 15 or newer.
-• Someone who shares their glucose with Sukrara on their Android phone and sends you an invite, or Juggluco on your home network.
+• Someone who shares their glucose with the Sukrara phone app (sukrara.mauri.app) and sends you an invite, or Juggluco on your home network.
 
 Important
 Sukrara is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Values can be wrong, late or missing, and alerts may not ring. Don't base treatment decisions on Sukrara: check the sensor's own app or a blood glucose meter, and ask your doctor or diabetes care team for medical advice. Sukrara is an early preview.
@@ -543,10 +585,10 @@ Sukrara is not a medical device and does not diagnose, treat, cure, or prevent a
 Sukrara is not affiliated with Juggluco or with any sensor maker.
 ```
 
-*Android* is named once, under *What you need*, because the Mac app only works with that phone app. Guideline 2.3.10
-forbids other platforms' names in metadata unless the app really works with them. If App Review objects anyway, it's
-a metadata-only fix: replace that line with `Someone who shares their glucose with the Sukrara phone app
-(sukrara.mauri.app) and sends you an invite, …`. No new build is needed.
+The description named *Android* once, under *What you need* ("with Sukrara on their Android phone"), on the reading
+that guideline 2.3.10 allows another platform the app really works with. App Review didn't accept it, so the line
+now names the Sukrara phone app and its site. The change was made on 2026-12-01 in both languages
+([rejected](#mac-app-store-rejected-2026-11-30-guideline-2310)).
 
 **Review notes** (App Review Information › Notes, 1971 characters). They say:
 
@@ -912,7 +954,7 @@ Built 2026-11-11. `tools/release/release.py` runs the gate and publishes GitHub,
   version (never submitted, rejected, removed from review) is reused or a new one created, as `versionString` =
   the release with `releaseType: AFTER_APPROVAL`, the VALID build attached, *What's New* set on every localization
   from `apps/macos/AppStore/whats-new/<en-US|es-ES>/<versionCode>.txt` (only once a version is live: the first has
-  none), and a review submission (an existing draft one reused) submitted. App Store Connect copies the listing and
+  none), and a review submission submitted (an existing draft one reused; one App Review rejected gets its rejected item marked resolved and goes back, [rejected](#mac-app-store-rejected-2026-11-30-guideline-2310)). App Store Connect copies the listing and
   screenshots to each new version (to be confirmed on the first automatic submission). Needs the key with *App Manager* access (*Sukrara release*,
   `~/.apple-dev/release-AuthKey_DVJY683AS9.p8`, the file the scripts pick); the *Developer* key `VCB5XBQ3QZ`
   (*Sukrara notary*) stays for notarization, as `~/.apple-dev/notary-AuthKey_VCB5XBQ3QZ.p8` (notarytool reads it from
