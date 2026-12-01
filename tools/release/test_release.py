@@ -335,6 +335,11 @@ class AppStoreNotesTest(unittest.TestCase):
                 f.write("x" * 4001)
             with self.assertRaisesRegex(ValueError, "4001 characters"):
                 release.read_appstore_notes(tmp, "0.14.0")
+            for text in ("Works with Android's home.", "Desde el móvil android.", "Your Wear OS watch."):
+                with open(os.path.join(tmp, release.ASC_NOTES % ("es-ES", 14000)), "w") as f:
+                    f.write(text)
+                with self.assertRaisesRegex(ValueError, "2.3.10"):
+                    release.read_appstore_notes(tmp, "0.14.0")
         finally:
             shutil.rmtree(tmp)
 
@@ -362,8 +367,9 @@ class AppStoreVersionTest(unittest.TestCase):
             self.assertEqual(plan([self.v("0.14.5", "READY_FOR_DISTRIBUTION", "live"), self.v("0.14.6", state)],
                                   "0.14.7")[:2], ("reuse", "v0.14.6"))
 
-    def calls(self, versions, drafts=()):
-        """submit_for_review against a fake API: the (method, path, body) it sent."""
+    def calls(self, versions, drafts=(), included=()):
+        """submit_for_review against a fake API: the (method, path, body) it sent. `drafts`: the review submissions
+        held (a draft or one App Review rejected), `included`: their items."""
         sent = []
 
         class Fake(stores.AppStoreConnect):
@@ -381,7 +387,7 @@ class AppStoreVersionTest(unittest.TestCase):
                     return {"data": [{"id": "l1", "attributes": {"locale": "en-US"}},
                                      {"id": "l2", "attributes": {"locale": "es-ES"}}]}
                 if path == "/v1/reviewSubmissions" and method == "GET":
-                    return {"data": list(drafts)}
+                    return {"data": list(drafts), "included": list(included)}
                 if path == "/v1/reviewSubmissions":
                     return {"data": {"id": "s1"}}
                 return {"data": {}}
@@ -405,13 +411,30 @@ class AppStoreVersionTest(unittest.TestCase):
                                               "attributes": {"submitted": True}}}))
 
     def test_first_version_has_no_whats_new_and_a_draft_submission_is_reused(self):
-        (action, _), sent = self.calls([self.v("0.14.5", "PREPARE_FOR_SUBMISSION")], drafts=[{"id": "d1"}])
+        (action, _), sent = self.calls([self.v("0.14.5", "PREPARE_FOR_SUBMISSION")],
+                                    drafts=[{"id": "d1", "attributes": {"state": "READY_FOR_REVIEW"}}])
         self.assertEqual(action, "submitted")
         self.assertEqual(sent[0][:2], ("PATCH", "/v1/appStoreVersions/v0.14.5"))
         self.assertEqual(sent[0][2]["data"]["attributes"], {"versionString": "0.14.6", "releaseType": "AFTER_APPROVAL"})
         self.assertFalse([p for m, p, b in sent if "Localizations" in p])
         self.assertFalse([p for m, p, b in sent if m == "POST"])
         self.assertEqual(sent[-1][1], "/v1/reviewSubmissions/d1")
+
+    def test_a_rejected_submission_is_resolved_and_resubmitted(self):
+        # 0.14.5, rejected 2026-11-30 for its description (docs/20-publishing.md): the same submission goes back
+        rejected = {"id": "s0", "attributes": {"state": "UNRESOLVED_ISSUES"},
+                    "relationships": {"items": {"data": [{"type": "reviewSubmissionItems", "id": "i1"}]}}}
+        (action, why), sent = self.calls([self.v("0.14.5", "REJECTED")], drafts=[rejected], included=[
+            {"type": "reviewSubmissionItems", "id": "i1", "attributes": {"state": "REJECTED"}}])
+        self.assertEqual(action, "submitted")
+        self.assertIn("REJECTED", why)
+        self.assertEqual(sent[0][:2], ("PATCH", "/v1/appStoreVersions/v0.14.5"))
+        self.assertFalse([p for m, p, b in sent if m == "POST"])
+        self.assertEqual(sent[-2:], [
+            ("PATCH", "/v1/reviewSubmissionItems/i1",
+             {"data": {"type": "reviewSubmissionItems", "id": "i1", "attributes": {"resolved": True}}}),
+            ("PATCH", "/v1/reviewSubmissions/s0",
+             {"data": {"type": "reviewSubmissions", "id": "s0", "attributes": {"submitted": True}}})])
 
     def test_waits_while_another_version_is_in_review(self):
         (action, why), sent = self.calls([self.v("0.14.5", "WAITING_FOR_REVIEW")])

@@ -351,11 +351,28 @@ class AppStoreConnect:
                 text = whats_new.get(loc["attributes"]["locale"]) or whats_new.get("en-US")
                 self.call("PATCH", "/v1/appStoreVersionLocalizations/%s" % loc["id"], body={"data": {
                     "type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": {"whatsNew": text}}})
-        drafts = self.call("GET", "/v1/reviewSubmissions", {"filter[app]": app_id, "filter[platform]": platform,
-                                                             "filter[state]": "READY_FOR_REVIEW"})["data"]
+        held = self.call("GET", "/v1/reviewSubmissions", {
+            "filter[app]": app_id, "filter[platform]": platform, "filter[state]": "UNRESOLVED_ISSUES,READY_FOR_REVIEW",
+            "include": "items", "fields[reviewSubmissionItems]": "state"})
+        rejected = {i["id"] for i in held.get("included", [])
+                    if i["type"] == "reviewSubmissionItems" and i["attributes"].get("state") == "REJECTED"}
+        by_state = {}
+        for s in held["data"]:
+            by_state.setdefault(s["attributes"]["state"], []).append(s)
         create, item, submit = asc_submission_bodies(app_id, version_id, platform)
-        if drafts:  # a draft submission already holds this version (added for review by hand, never submitted)
-            submission_id = drafts[0]["id"]
+        if by_state.get("UNRESOLVED_ISSUES"):
+            # App Review rejected it (docs/20-publishing.md › rejected 2026-11-30): it can't take a new item and no
+            # other submission can start, so its rejected item (this version, edited above) is marked resolved and
+            # the same submission goes back to review.
+            sub = by_state["UNRESOLVED_ISSUES"][0]
+            submission_id = sub["id"]
+            for ref in ((sub.get("relationships") or {}).get("items") or {}).get("data") or []:
+                if ref["id"] in rejected:
+                    self.call("PATCH", "/v1/reviewSubmissionItems/%s" % ref["id"], body={"data": {
+                        "type": "reviewSubmissionItems", "id": ref["id"], "attributes": {"resolved": True}}})
+        elif by_state.get("READY_FOR_REVIEW"):
+            # a draft submission already holds this version (added for review by hand, never submitted)
+            submission_id = by_state["READY_FOR_REVIEW"][0]["id"]
         else:
             submission_id = self.call("POST", "/v1/reviewSubmissions", body=create)["data"]["id"]
             self.call("POST", "/v1/reviewSubmissionItems", body=item(submission_id))

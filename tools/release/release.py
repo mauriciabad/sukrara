@@ -101,6 +101,9 @@ PLAY_TRACKS = ["internal", "production"]
 PLAY_NOTES = "apps/android/fastlane/metadata/android/%s/changelogs/%d.txt"
 ASC_LANGS = ["en-US", "es-ES"]
 ASC_NOTES = "apps/macos/AppStore/whats-new/%s/%d.txt"
+# App Review 2.3.10: the listing names no other platform (0.14.5 was rejected for "Android phone" in its description,
+# docs/20-publishing.md › rejected 2026-11-30); "What's New" is part of the listing.
+ASC_OTHER_PLATFORMS = re.compile(r"\b(Android|Google Play|Wear ?OS)\b", re.I)
 DIST = "apps/android/app/build/dist"
 MAC_BUILD = "apps/macos/build"
 APPCAST = "website/public/appcast.xml"
@@ -265,6 +268,10 @@ def read_appstore_notes(root, version):
         if not text or len(text) > stores.ASC_WHATS_NEW_MAX:
             raise ValueError("App Store notes %s: %d characters (1 to %d)"
                              % (os.path.relpath(path, root), len(text), stores.ASC_WHATS_NEW_MAX))
+        other = ASC_OTHER_PLATFORMS.search(text)
+        if other:
+            raise ValueError("App Store notes %s name %s: App Review rejects another platform in the listing (2.3.10); "
+                             "say the Sukrara phone app" % (os.path.relpath(path, root), other.group(0)))
         notes[lang] = text
     return notes
 
