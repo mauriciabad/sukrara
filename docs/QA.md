@@ -285,6 +285,15 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       VoiceOver reads them by name. About Sukrara from the app menu, the right-click menu and Settings › General: icon,
       name, *Version x.y.z (build)* (selectable), *GitHub version* / *App Store version*, the medical reminder, the
       links open the browser, ⌘W closes it; light, dark, large text, Spanish.
+- [ ] Menu bar style (#258, #219): Settings › General › *Menu bar* — each *Value* / *Trend* choice's preview matches
+      what the status item shows once picked; *Pill when very low or very high*: a very low / very high value is a
+      pill with the digits cut out (the bar shows through, like the battery's percentage), low / high stay text; a
+      stale value is struck text in every style; *Colour by range* off: everything in the bar's ink, the item highlights
+      with the panel open and dims on the inactive display like the other icons; *Sparkline*: the line, its range band
+      and the end dot, no shift of the neighbouring items as readings come; light and dark bar, the transparent bar
+      over a bright and a dark wallpaper, *Show menu bar background*, Increase Contrast, Reduce Transparency, a second
+      display; VoiceOver reads the same sentence in every style. Synthetic: `sukrara-snap shell <dir>` →
+      `menubar-style-*.png`.
 - [ ] Read Glucose Aloud (#159): ⌃⇧⌘G in another app says the menu bar value's sentence in the Mac's language (also
       in Spanish); again while it speaks stops it; with VoiceOver on, VoiceOver says it in its own voice; the status
       item's right-click menu has *Read Glucose Aloud ⌃⇧⌘G* first; VoiceOver on the value → VO-Command-Space → *Read

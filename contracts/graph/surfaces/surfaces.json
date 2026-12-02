@@ -381,6 +381,8 @@
         "yRange",
         "range",
         "trendImage",
+        "sparkline",
+        "sparkSize",
         "noReadingsSymbol",
         "picture",
         "overflowRoom",
@@ -448,10 +450,11 @@
         "id": "menubar-title",
         "kind": "glyph",
         "entry": "AppModel.look → MenubarTitle",
-        "what": "the status item's value, strike and arrow",
+        "what": "the status item's value (text, or cut out of a pill: #258), strike, and the arrow or the sparkline of the last hours (GlucoseCard.sparkline, #219)",
         "files": [
           "apps/macos/Sources/SukraraApp/AppModel.swift",
-          "apps/macos/Sources/SukraraApp/StatusItem/MenubarTitle.swift"
+          "apps/macos/Sources/SukraraApp/StatusItem/MenubarTitle.swift",
+          "apps/macos/Sources/SukraraApp/StatusItem/MenubarPicture.swift"
         ]
       },
       {

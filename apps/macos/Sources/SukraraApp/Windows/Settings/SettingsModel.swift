@@ -216,6 +216,19 @@ public final class SettingsModel {
         set { store.set(newValue, for: MacSettings.readAloudShortcut); revision += 1 }
     }
 
+    /// How the status item looks (schema `statusbar.macValue`, `statusbar.macColor`, `statusbar.macTrend`): always
+    /// this Mac's own, never mirrored; the status item follows the change.
+    var menubarStyle: MenubarStyle {
+        get { _ = revision; return MenubarStyle(store: store) }
+        set {
+            let old = MenubarStyle(store: store)
+            if newValue.value != old.value { store.set(newValue.value.rawValue, for: MacSettings.menubarValue) }
+            if newValue.color != old.color { store.set(newValue.color, for: MacSettings.menubarColor) }
+            if newValue.trend != old.trend { store.set(newValue.trend.rawValue, for: MacSettings.menubarTrend) }
+            revision += 1
+        }
+    }
+
     /// Let Sukrara through a Focus (schema `alerts.throughFocus`); the notifier reads it at each post.
     public var throughFocus: Bool {
         get { _ = revision; return store.value(MacSettings.throughFocus) }
