@@ -66,6 +66,81 @@ class TintFilterTest {
         assertEquals(5, ours.blendMode)
     }
 
+    /**
+     * What R8 leaves in Android 17's optimized System UI (#237, read from its APK): Compose's abstract `ColorFilter`
+     * merged into this class, one constructor that takes the platform filter, the colour and mode as plain fields.
+     */
+    @Suppress("unused")
+    class Merged(
+        val nativeColorFilter: Native,
+    ) {
+        @JvmField var blendMode: Int = 0
+
+        @JvmField var color: Long = 0
+    }
+
+    /** Compose's `Image` as compiled; the merged System UI declares its filter as the filter class itself. */
+    @Suppress("unused", "UNUSED_PARAMETER")
+    object Images {
+        @JvmStatic fun Image(
+            painter: Any,
+            desc: String?,
+            modifier: Any,
+            alignment: Any,
+            scale: Any,
+            alpha: Float,
+            filter: Any?,
+            composer: Any,
+            changed: Int,
+            default: Int,
+        ) = Unit
+
+        @JvmStatic fun Image(
+            painter: Any,
+            desc: String?,
+            modifier: Any,
+            alignment: Any,
+            scale: Any,
+            alpha: Float,
+            filter: Merged?,
+            composer: Any,
+            changed: Int,
+            default: Int,
+        ) = Unit
+
+        @JvmStatic fun Image(
+            painter: Any,
+            desc: String?,
+            modifier: Any,
+            alignment: Any,
+            scale: Any,
+            alpha: Float,
+            filter: Other?,
+            composer: Any,
+            changed: Int,
+            default: Int,
+        ) = Unit
+    }
+
+    @Test fun `R8's merged filter class gets our colour on its fields`() {
+        val tint = checkNotNull(TintFilter.of(Merged::class.java, Native::class.java))
+        assertTrue(tint.takesNative)
+        val system = Merged(Native()).apply { blendMode = 3 }
+        val native = Native()
+        val ours = tint.make(system, red, native) as Merged
+        assertNotSame(system, ours)
+        assertSame(native, ours.nativeColorFilter)
+        assertEquals(TintFilter.packed(red), ours.color)
+        assertEquals(3, ours.blendMode)
+        assertEquals(0L, system.color)
+    }
+
+    @Test fun `Image is found whether its filter is declared as ColorFilter or as the filter class`() {
+        val found = Images::class.java.declaredMethods.filter { ImageShape.matches(it, Merged::class.java) }
+        // the Any one (Compose's ColorFilter stands in) and the Merged one; never another class's
+        assertEquals(setOf(Any::class.java, Merged::class.java), found.map { it.parameterTypes[6] }.toSet())
+    }
+
     @Test fun `another shape is no filter`() = assertNull(TintFilter.of(Other::class.java, Native::class.java))
 
     @Test fun `colours pack as Compose's sRGB`() {

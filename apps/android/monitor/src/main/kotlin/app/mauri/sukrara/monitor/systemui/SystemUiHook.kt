@@ -303,27 +303,25 @@ class SystemUiHook : XposedModule() {
     // --- our system icons: colour, order, fit -----------------------------------------------------------------------
 
     /**
-     * Range colour for our number icons: System UI's Compose `StatusBarIcon` tints every icon with a colour filter and
-     * draws it with `Image(painter, contentDescription, …, colorFilter, …)`. Ours are recognised by their description
-     * ([SlotIcons.isValue]) and drawn with a filter of their own in the range colour ([TintFilter]; in range: System
-     * UI's own tint). System UI's filter is never changed (#118): were it shared, other icons would take our colour.
+     * Range colour for our number and trend icons: System UI's Compose `StatusBarIcon` tints every icon with a colour
+     * filter and draws it with `Image(painter, contentDescription, …, colorFilter, …)`. Ours are recognised by their
+     * description ([SlotIcons.isTinted]) and drawn with a filter of their own in the range colour ([TintFilter]; in
+     * range: System UI's own tint). System UI's filter is never changed (#118): were it shared, other icons would take
+     * our colour. The filter parameter is found by what it accepts, not by its declared type: an optimized System UI
+     * (R8) declares it as `BlendModeColorFilter` itself (#237, [ImageShape]).
      */
     private fun hookIconTint(cl: ClassLoader) {
-        val image =
-            cl.find("androidx.compose.foundation.ImageKt")?.declaredMethods?.firstOrNull {
-                it.name == "Image" &&
-                    it.parameterCount == 10 &&
-                    it.parameterTypes[1] == String::class.java &&
-                    it.parameterTypes[6].name == "androidx.compose.ui.graphics.ColorFilter"
-            } ?: return log("no Compose Image(…, ColorFilter, …)")
         val filterClass = cl.find("androidx.compose.ui.graphics.BlendModeColorFilter") ?: return log("no Compose BlendModeColorFilter")
-        val tint = TintFilter.of(filterClass, ColorFilter::class.java) ?: return log("no BlendModeColorFilter(color, blendMode, …)")
+        val image =
+            cl.find("androidx.compose.foundation.ImageKt")?.declaredMethods?.firstOrNull { ImageShape.matches(it, filterClass) }
+                ?: return log("no Compose Image(…, ColorFilter, …)")
+        val tint = TintFilter.of(filterClass, ColorFilter::class.java) ?: return log("no BlendModeColorFilter of a known shape")
         hook(image).setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
             val desc = chain.getArg(1) as? String
             val filter = chain.getArg(6)
             val ours =
                 try {
-                    val mine = desc != null && SlotIcons.isValue(desc) && filter != null && filterClass.isInstance(filter)
+                    val mine = desc != null && SlotIcons.isTinted(desc) && filter != null && filterClass.isInstance(filter)
                     val color = if (mine) HookText.iconColor(state, nowS(), baseColor) else null
                     color?.let { tint.make(checkNotNull(filter), it, BlendModeColorFilter(it, BlendMode.SRC_IN)) }
                 } catch (t: Throwable) {
