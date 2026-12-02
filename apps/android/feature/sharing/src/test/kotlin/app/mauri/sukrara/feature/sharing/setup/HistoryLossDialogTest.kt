@@ -128,10 +128,10 @@ class HistoryLossDialogTest {
         assertEquals(listOf("cancel", "choose:yours:phoneApp"), calls)
     }
 
-    @Test fun continueAsksForTheConfirmation() {
+    @Test fun aTapOnASourceAsksForTheConfirmation() {
         show(null)
-        compose.onNodeWithText("Juggluco on this phone").performClick()
-        compose.onNodeWithText("Continue").performScrollTo().performClick()
+        // #267: no *Continue*, the row itself acts
+        compose.onNodeWithText("Juggluco on this phone").performScrollTo().performClick()
         assertEquals(listOf("review:theirs:phoneApp"), calls)
     }
 }

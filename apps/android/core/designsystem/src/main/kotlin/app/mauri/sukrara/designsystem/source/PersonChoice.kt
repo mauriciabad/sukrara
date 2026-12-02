@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +53,7 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.ChoiceMark
 import app.mauri.sukrara.designsystem.rows.groupCard
 import kotlin.math.min
 import kotlin.math.pow
@@ -63,10 +63,11 @@ private val ArtHeight = 132.dp
 
 /**
  * One of the two big choices of *Whose glucose will Sukrara show?* (docs/44 "Setup"): an illustration of [person]'s
- * situation, the answer and what it means, with a radio button (TalkBack: "radio button, selected"; the art is
- * decoration, the words say it). Picking it lifts the card (tonal fill, a stronger outline, a shadow) with the app's
- * spring, its art plays once (see [PersonArt]) and a tick confirms; with reduced motion it changes at once and the art
- * stays still. Put both in a `Modifier.selectableGroup()`.
+ * situation, the answer and what it means. A tap acts (#267: no *Continue*): the card is a button (TalkBack: "button",
+ * "selected" for the pick; the art is decoration, the words say it). Picking it lifts the card (tonal fill, a stronger
+ * outline, a shadow) with the app's spring, the check pops in ([ChoiceMark]), its art plays once (see [PersonArt]) and a
+ * tick confirms; with reduced motion it changes at once and the art stays still. The caller goes on after the art's
+ * first beat ([PICK_BEAT_MS]).
  */
 @Composable
 fun PersonChoiceCard(
@@ -103,7 +104,7 @@ fun PersonChoiceCard(
         }
     }
     // the selectable Surface clips its press ripple to the card's corners (a selectable on the outer modifier drew a
-    // square ripple past them); TalkBack still hears a radio button
+    // square ripple past them); TalkBack hears a button that goes on
     Surface(
         selected = selected,
         onClick = {
@@ -114,7 +115,7 @@ fun PersonChoiceCard(
         color = container,
         border = BorderStroke(border, outline),
         shadowElevation = lift,
-        modifier = modifier.fillMaxWidth().semantics { role = Role.RadioButton },
+        modifier = modifier.fillMaxWidth().semantics { role = Role.Button },
     ) {
         Column(Modifier.padding(16.dp)) {
             PersonArt(person, selected, pick.value, container, Modifier.fillMaxWidth().height(ArtHeight))
@@ -123,7 +124,7 @@ fun PersonChoiceCard(
                     Text(title, style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
                     Text(means, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                 }
-                RadioButton(selected = selected, onClick = null)
+                ChoiceMark(selected, label = false)
             }
         }
     }
@@ -175,6 +176,9 @@ fun PersonArt(
         }
     }
 }
+
+/** How long a picked card shows its pick before the next step slides in (the art's first beat; reduced motion: none). */
+const val PICK_BEAT_MS = 280L
 
 /** Seconds a pick's motion lasts; the art is at rest from then on. */
 private const val PICK_S = 1.6f

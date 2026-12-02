@@ -130,6 +130,9 @@ class SetupViewModelTest {
             }
         }
 
+    /** What LibreLinkUp's *Sign in* answers. */
+    private var lluOutcome = LluConnectOutcome.Unreachable
+
     /** LibreLinkUp's Connect step: records each *Try again* (whom the account follows, read again). */
     private val llu =
         object : LluSourcePort {
@@ -138,7 +141,7 @@ class SetupViewModelTest {
             override suspend fun connect(
                 email: String,
                 password: String,
-            ) = LluConnectOutcome.Unreachable
+            ) = lluOutcome
 
             override suspend fun connectWithLibreView() = LluConnectOutcome.Unreachable
 
@@ -600,7 +603,7 @@ class SetupViewModelTest {
         }
 
     @Test
-    fun `Back on the walk's first step after the role leaves setup and keeps every step for the banner`() =
+    fun `Back after the source returns to the picker, then to the first step, which leaves and keeps the banner`() =
         runTest {
             val vm = vm()
             vm.ui.launchIn(backgroundScope)
@@ -608,7 +611,19 @@ class SetupViewModelTest {
             vm.ui.first { it?.step == SetupStep.Person }
             vm.chooseSource(SourceSpec.YourSensor)
             val u = vm.ui.first { it?.step == SetupStep.Permissions }!!
-            assertFalse(u.canBack)
+            // #267: the pick acted on tap, so Back takes it back to the picker, the source in use marked
+            assertTrue(u.canBack)
+            vm.back {}
+            assertEquals(
+                SourceSpec.YourSensor,
+                vm.ui
+                    .first { it?.step == SetupStep.Source }!!
+                    .facts.spec,
+            )
+            vm.back {}
+            vm.ui.first { it?.step == SetupStep.Person }
+            vm.back {}
+            vm.ui.first { it?.step == SetupStep.Welcome }
             var left = false
             vm.back { left = true }
             assertTrue(left)
@@ -616,6 +631,77 @@ class SetupViewModelTest {
             assertEquals(SetupCard.Resume(SetupStep.Permissions), module.card.first())
             // nothing pops up by itself meanwhile: history waits for its place at the end of the walk
             assertFalse(module.historyDue.first())
+        }
+
+    @Test
+    fun `Back to the picker and another pick replaces a source that never delivered, without a question`() =
+        runTest {
+            val vm = vm()
+            vm.ui.launchIn(backgroundScope)
+            vm.continueWelcome()
+            vm.ui.first { it?.step == SetupStep.Person }
+            vm.reviewSource(SourceSpec.YourSensor)
+            vm.ui.first { it?.step == SetupStep.Permissions }
+            vm.back {}
+            vm.ui.first { it?.step == SetupStep.Source }
+            events.clear()
+            val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            vm.reviewSource(llu)
+            assertEquals(SetupStep.Permissions, vm.ui.first { it?.step == SetupStep.Permissions }!!.step)
+            assertEquals(llu, roles.role.value)
+            assertEquals(listOf("source:yours:libreLinkUp", "start"), events)
+            // the one in use again: on to the walk, nothing stored
+            vm.back {}
+            vm.ui.first { it?.step == SetupStep.Source }
+            events.clear()
+            vm.reviewSource(llu)
+            vm.ui.first { it?.step == SetupStep.Permissions }
+            assertTrue(events.isEmpty())
+        }
+
+    @Test
+    fun `a sensor that reads switches to LibreLinkUp only once it connects, and Back from Connect changes nothing`() =
+        runTest {
+            roles.role.value = SourceSpec.YourSensor
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            hub.live(clock)
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+
+            // the sensor delivers: *Switch to LibreLinkUp?* first
+            vm.reviewSource(llu)
+            assertEquals(
+                llu,
+                vm.ui
+                    .first { it?.sourceChange != null }!!
+                    .sourceChange!!
+                    .spec,
+            )
+            vm.chooseSource(llu)
+            val connect = vm.ui.first { it?.step == SetupStep.Sensor }!!
+            assertEquals(llu, connect.connecting)
+            // nothing changed yet: the sensor stays the source
+            assertEquals(SourceSpec.YourSensor, roles.role.value)
+            assertTrue(events.isEmpty())
+
+            // Back: the picker, nothing changed
+            var left = false
+            vm.back { left = true }
+            assertFalse(left)
+            assertEquals(null, vm.ui.first { it?.step == SetupStep.Source }!!.connecting)
+            assertEquals(SourceSpec.YourSensor, roles.role.value)
+
+            // again, and the sign-in is accepted: LibreLinkUp replaces the sensor now
+            vm.reviewSource(llu)
+            vm.ui.first { it?.sourceChange != null }
+            vm.chooseSource(llu)
+            vm.ui.first { it?.connecting == llu }
+            lluOutcome = LluConnectOutcome.Connected
+            vm.connectLlu("alex@example.com", "secret")
+            assertEquals(null, vm.ui.first { it?.connecting == null && roles.role.value == llu }!!.connecting)
+            assertEquals(listOf("source:yours:libreLinkUp", "start"), events.take(2))
         }
 
     @Test

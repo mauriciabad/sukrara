@@ -4,6 +4,7 @@
 package app.mauri.sukrara.designsystem.rows
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,14 +27,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
@@ -43,10 +47,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.SpanStyle
@@ -58,6 +64,8 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
+import app.mauri.sukrara.designsystem.motion.Motion
 import com.android.settingslib.spa.framework.compose.HighlightBox
 import com.android.settingslib.spa.framework.compose.HighlightSurface
 import com.android.settingslib.spa.framework.theme.SettingsDimension
@@ -535,6 +543,97 @@ fun RadioRow(
         ) {
             if (!selected) haptics.tick()
             onSelect()
+        }
+    }
+}
+
+/**
+ * One option of a single choice that acts on tap (#267: no *Continue*): the tap does what picking it means (the next
+ * step slides in, or a dialog says what it would change), so it is a button, not a radio button (WCAG 3.2.2: a control
+ * that changes context says so). [inUse] marks the option in effect with [ChoiceMark] (a check and *In use*, in the
+ * text's colour, that pops in); TalkBack: "[title], In use, [summary], button". A tick confirms the tap. Put the options
+ * in one [SettingsGroup]. [leading] / [icon] as in [NavigationRow]; [tag] as in [RadioRow].
+ */
+@Composable
+fun ChoiceRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    inUse: Boolean = false,
+    enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
+    leading: (@Composable () -> Unit)? = null,
+    tag: String? = null,
+) {
+    val haptics = rememberHaptics()
+    val state = if (inUse) stringResource(R.string.ds_in_use) else null
+    RowBox(title, modifier) {
+        Preference(
+            model(title, summary, iconOf(icon, leading), enabled, {
+                haptics.tick()
+                onClick()
+            }),
+            rowModifier =
+                Modifier.semantics {
+                    role = Role.Button
+                    state?.let { stateDescription = it }
+                },
+            widget = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tag?.let { RowTag(it) }
+                    ChoiceMark(inUse, Modifier.padding(start = 8.dp))
+                }
+            },
+        )
+    }
+}
+
+/**
+ * THE mark of the option in effect in a choice that acts on tap ([ChoiceRow], setup's person cards): a check and *In
+ * use* in the text's colour (a status, not an accent: the owner's rule for status marks). It pops in on the app's
+ * spatial spring when [on] becomes true (reduced motion: at once) and takes no room while off. Decorative for TalkBack:
+ * the row says its state.
+ */
+@Composable
+fun ChoiceMark(
+    on: Boolean,
+    modifier: Modifier = Modifier,
+    label: Boolean = true,
+) {
+    val reduced = LocalReducedMotion.current
+    val scale = remember { Animatable(if (on) 1f else 0f) }
+    LaunchedEffect(on) {
+        if (on && !reduced) {
+            scale.snapTo(0.4f)
+            scale.animateTo(1f, Motion.fastSpatial())
+        } else {
+            scale.snapTo(if (on) 1f else 0f)
+        }
+    }
+    if (!on) return
+    Row(
+        modifier
+            .clearAndSetSemantics {}
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            painterResource(R.drawable.ds_ic_check),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
+        if (label) {
+            Text(
+                stringResource(R.string.ds_in_use),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

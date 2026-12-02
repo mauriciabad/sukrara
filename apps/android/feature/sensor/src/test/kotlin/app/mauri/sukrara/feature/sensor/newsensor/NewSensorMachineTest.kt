@@ -314,6 +314,19 @@ class NewSensorMachineTest {
         assertEquals(NewSensorStep.WaitingForTap, run(NewSensorEvent.Continue, from = chosen).step)
     }
 
+    @Test fun `a tap on a family goes on at once, and Cancel before the tap takes it back to the choice`() {
+        val tapPage = run(Start(ok), NewSensorEvent.Choose(SensorProfile.Libre3), from = fresh)
+        assertEquals(NewSensorStep.WaitingForTap, tapPage.step)
+        val back = run(Cancel, from = tapPage)
+        assertEquals(NewSensorStep.ChooseSensor(SensorProfile.Libre3), back.step)
+        assertEquals(null, back.profile)
+        // Cancel on the choice leaves
+        assertEquals(NewSensorStep.Cancelled, run(Cancel, from = back).step)
+        // opened on a family (no choice shown): Cancel leaves at once
+        val direct = NewSensorState(step = NewSensorStep.WaitingForTap, profile = SensorProfile.Libre3, env = ok)
+        assertEquals(NewSensorStep.Cancelled, run(Cancel, from = direct).step)
+    }
+
     @Test fun `an untested family asks first, and Continue anyway works only after the wait`() {
         val warned = run(Start(ok), NewSensorEvent.Choose(SensorProfile.DexcomG6), NewSensorEvent.Continue, from = fresh)
         assertEquals(NewSensorStep.ConfirmUntested(SensorProfile.DexcomG6, t0), warned.step)

@@ -11,6 +11,7 @@
     <string name="sh_setup_cancel">Cancel</string>
     <!-- Setup: continue to the next step -->
     <string name="sh_setup_continue">Continue</string>
+    <string name="sh_setup_connect_keeps">Nothing changes until this connects: your source stays “%1$s”.</string>
     <!-- Setup: leave this step for later (goes to the Finish setup card) -->
     <string name="sh_setup_later">Later</string>
     <string name="sh_setup_test_title">Send a test alert</string>

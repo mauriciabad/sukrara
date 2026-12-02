@@ -6,12 +6,13 @@ package app.mauri.sukrara.feature.sharing.setup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,8 +25,10 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.icons.Service
-import app.mauri.sukrara.designsystem.rows.RadioRow
+import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
+import app.mauri.sukrara.designsystem.rows.ChoiceRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.source.PICK_BEAT_MS
 import app.mauri.sukrara.designsystem.source.PersonChoiceCard
 import app.mauri.sukrara.designsystem.source.SourceIcon
 import app.mauri.sukrara.designsystem.source.labelRes
@@ -36,13 +39,15 @@ import app.mauri.sukrara.feature.sharing.LeaveLinkDialog
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.share.follower.FollowState
+import kotlinx.coroutines.delay
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * *Whose glucose will Sukrara show?* (docs/44 "Setup"): two big illustrated choices, yours or someone else's, and the
- * line that says it can be changed later (it once said "reinstall"). Preselected with what the phone runs on (an
- * update from before the question; Settings › Source), never with a guess on a new install. *Continue* goes to the
- * source step; nothing is stored until the source is.
+ * line that says it can be changed later (it once said "reinstall"). Marked with what the phone runs on (an update from
+ * before the question; Settings › Source; Back from the source step), never with a guess on a new install. A tap acts
+ * (#267: no *Continue*): the card lifts, its art plays its first beat ([PICK_BEAT_MS]; reduced motion: none) and the
+ * source step slides in; nothing is stored until the source is.
  */
 @Composable
 internal fun ColumnScope.PersonStep(
@@ -50,8 +55,16 @@ internal fun ColumnScope.PersonStep(
     actions: SetupActions,
 ) {
     var selected by rememberSaveable { mutableStateOf((u.person ?: u.facts.running?.person)?.id) }
+    // the tap that goes on (a rotation mid-beat doesn't go on twice: the next step is screen state by then)
+    var tapped by remember { mutableStateOf<Person?>(null) }
+    val reduced = LocalReducedMotion.current
+    LaunchedEffect(tapped) {
+        val picked = tapped ?: return@LaunchedEffect
+        if (!reduced) delay(PICK_BEAT_MS)
+        actions.choosePerson(picked)
+    }
     StepHeader(stringResource(R.string.sh_setup_person_title), null)
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (person in Person.entries) {
             PersonChoiceCard(
                 person = person,
@@ -67,7 +80,12 @@ internal fun ColumnScope.PersonStep(
                         },
                     ),
                 selected = selected == person.id,
-                onSelect = { selected = person.id },
+                onSelect = {
+                    if (tapped == null && !u.busy) {
+                        selected = person.id
+                        tapped = person
+                    }
+                },
             )
         }
     }
@@ -79,20 +97,16 @@ internal fun ColumnScope.PersonStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    StepButtons(
-        stringResource(R.string.sh_setup_continue),
-        onPrimary = { Person.of(selected)?.let(actions.choosePerson) },
-        enabled = selected != null && !u.busy,
-    )
 }
 
 /**
  * *Where does your (their) glucose come from?*: the sources for the person picked, grouped by what the person feels
- * (on this phone, offline / from another Sukrara), each with what it brings, the most direct one marked
- * *Recommended* (its line starts with it: a label at the row's end squeezed the title; SPA's radio rows, as every choice in
- * Settings). *Continue* stores it: the first time at once; a
- * change says what changes first, and a change of whose glucose with history on the phone asks to delete it (*Export
- * CSV first*).
+ * (on this phone, offline / from another Sukrara), each with what it brings, the most direct one marked *Recommended*
+ * (its line starts with it: a label at the row's end squeezed the title). A tap acts (#267, [SetupMachine.pick]: the
+ * designsystem's [ChoiceRow], no *Continue*): the source in use says *In use* and goes on to its own step; the first
+ * pick, or one replacing a source with nothing to lose, is stored and its step slides in; a change that takes something
+ * says what first (*Switch to …?*, *Keep following?*, *Delete the earlier history?*), *Cancel* = the picker as it was.
+ * An online source then switches only once it connects ([SetupUi.connecting]).
  */
 @Composable
 internal fun ColumnScope.SourceStep(
@@ -101,7 +115,11 @@ internal fun ColumnScope.SourceStep(
 ) {
     val running = u.facts.spec ?: u.facts.running
     val person = u.person ?: running?.person ?: Person.Yours
-    var selected by rememberSaveable(person) { mutableStateOf(SetupMachine.preselected(running, person).id) }
+    // the source in use for the person shown (another person's picker has none in use)
+    val inUse =
+        u.facts.spec
+            ?.takeIf { it.person == person }
+            ?.kind
     StepHeader(
         stringResource(if (person == Person.Yours) R.string.sh_setup_source_title else R.string.sh_setup_source_title_theirs),
         null,
@@ -119,14 +137,13 @@ internal fun ColumnScope.SourceStep(
                         SourceGroup.Offline, SourceGroup.Network -> R.string.sh_setup_source_group_offline
                     },
                 ),
-            modifier = Modifier.selectableGroup(),
         ) {
             for (kind in inGroup) {
                 val spec = SourceSpec(person, kind)
-                RadioRow(
+                ChoiceRow(
                     title = stringResource(spec.titleRes()),
-                    selected = selected == kind.id,
-                    onSelect = { selected = kind.id },
+                    onClick = { if (!u.busy) actions.reviewSource(spec) },
+                    inUse = inUse == kind,
                     summary =
                         sourceMeans(spec, grouped = true).let { means ->
                             if (spec.readsSensor) stringResource(R.string.sh_setup_source_recommended, means) else means
@@ -136,11 +153,6 @@ internal fun ColumnScope.SourceStep(
             }
         }
     }
-    StepButtons(
-        stringResource(R.string.sh_setup_continue),
-        onPrimary = { SourceSpec.of(person, SourceKind.of(selected))?.let(actions.reviewSource) },
-        enabled = SourceSpec.of(person, SourceKind.of(selected)) != null && !u.busy,
-    )
     val change = u.sourceChange ?: return
     // one person, one link: another source picked on a phone that follows a Sukrara asks first
     change.link?.let { link ->
@@ -178,6 +190,17 @@ internal fun ColumnScope.SourceStep(
             onDismiss = actions.cancelSource,
         )
     }
+}
+
+/**
+ * On a Connect step of a source waiting to connect ([SetupUi.connecting], #267): nothing changes until it connects, the
+ * source stored keeps running (Back or *Later* leave it as it was).
+ */
+@Composable
+internal fun ConnectingNotice(u: SetupUi) {
+    if (u.connecting == null) return
+    val stored = u.facts.spec ?: return
+    NoticeCard(stringResource(R.string.sh_setup_connect_keeps, stringResource(stored.titleRes())))
 }
 
 /**

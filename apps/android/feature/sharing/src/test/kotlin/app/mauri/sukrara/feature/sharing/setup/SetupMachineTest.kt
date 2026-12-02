@@ -19,6 +19,7 @@ import app.mauri.sukrara.feature.sharing.setup.SetupStep.Updates
 import app.mauri.sukrara.feature.sharing.setup.SetupStep.Welcome
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -317,12 +318,13 @@ class SetupMachineTest {
     }
 
     @Test
-    fun `Back walks to the previous step, never into the role once chosen, and leaves on the first`() {
+    fun `Back walks to the previous step, back to the picker, never to whose glucose from a later step`() {
         assertNull(m.previous(Welcome, none))
         assertEquals(Welcome, m.previous(SetupStep.Person, none))
         assertEquals(SetupStep.Person, m.previous(SetupStep.Source, none))
         assertEquals(SetupStep.Person, m.previous(SetupStep.Source, facts))
-        assertNull(m.previous(Permissions, facts))
+        // #267: a pick acts on tap, so the step after the source goes back to the picker
+        assertEquals(SetupStep.Source, m.previous(Permissions, facts))
         assertEquals(Permissions, m.previous(Sensor, facts))
         assertEquals(Alerts, m.previous(Ready, facts))
         assertEquals(Identity, m.previous(History, facts))
@@ -330,6 +332,38 @@ class SetupMachineTest {
         val follower = none.copy(spec = SourceSpec.TheirSukrara)
         assertEquals(SetupStep.Source, m.previous(SetupStep.Join, follower))
         assertEquals(SetupStep.Join, m.previous(Permissions, follower))
+    }
+
+    @Test
+    fun `a tap in the source picker - the one in use goes on, a first pick or nothing to lose is stored, else asked`() {
+        val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+        val sensor = SourceSpec.YourSensor
+        assertEquals(SourcePick.Same, m.pick(sensor, sensor, deletes = false, running = true))
+        assertEquals(SourcePick.Store, m.pick(llu, null, deletes = false, running = false))
+        // Back in the walk and another pick: the source stored never delivered a reading, nothing to ask
+        assertEquals(SourcePick.Store, m.pick(llu, sensor, deletes = false, running = false))
+        // the sensor reads (or is paired): *Switch to LibreLinkUp?* first
+        assertEquals(SourcePick.Ask, m.pick(llu, sensor, deletes = false, running = true))
+        // history a person change deletes, or a follow it leaves: always asked, even on a first pick
+        assertEquals(SourcePick.Ask, m.pick(SourceSpec.TheirSukrara, null, deletes = true, running = false))
+        assertEquals(SourcePick.Ask, m.pick(sensor, sensor, deletes = true, running = true))
+    }
+
+    @Test
+    fun `an online source of the same person switches only once it connects`() {
+        val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+        val site = SourceSpec(Person.Yours, SourceKind.Nightscout)
+        val sensor = SourceSpec.YourSensor
+        assertTrue(m.switchesWhenConnected(llu, sensor, connected = false))
+        assertTrue(m.switchesWhenConnected(site, llu, connected = false))
+        // its account or site already answers: picking it is connecting it
+        assertFalse(m.switchesWhenConnected(llu, sensor, connected = true))
+        // nothing stored, the same source, another person (history deleted once confirmed), a source proven only by
+        // being read
+        assertFalse(m.switchesWhenConnected(llu, null, connected = false))
+        assertFalse(m.switchesWhenConnected(llu, llu, connected = false))
+        assertFalse(m.switchesWhenConnected(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp), sensor, connected = false))
+        assertFalse(m.switchesWhenConnected(SourceSpec(Person.Yours, SourceKind.PhoneApp), sensor, connected = false))
     }
 
     @Test

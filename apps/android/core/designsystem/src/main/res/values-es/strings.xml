@@ -4,6 +4,7 @@
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="ds_ok">Aceptar</string>
+    <string name="ds_in_use">En uso</string>
     <string name="ds_cancel">Cancelar</string>
     <string name="ds_read_other_title">¿Leer la glucosa de %1$s?</string>
     <string name="ds_read_other_body">Se borran las lecturas de %1$s en este teléfono y los tratamientos registrados aquí: la glucosa de dos personas nunca se mezcla.</string>

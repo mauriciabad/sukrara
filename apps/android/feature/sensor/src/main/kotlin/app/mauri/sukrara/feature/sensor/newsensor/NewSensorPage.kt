@@ -73,7 +73,7 @@ fun NewSensorStep.page(): NewSensorPage =
             NewSensorPage(
                 R.string.newsensor_choose_title,
                 R.string.newsensor_choose_text,
-                listOf(NewSensorAction.Continue, NewSensorAction.Cancel),
+                listOf(NewSensorAction.Cancel),
             )
         }
 

@@ -148,6 +148,18 @@ data class SetupFacts(
     val garmin: Boolean? = null,
 )
 
+/** What a tap in the source picker does ([SetupMachine.pick]). */
+enum class SourcePick {
+    /** The source in use: its own step (Connect or status), nothing changes. */
+    Same,
+
+    /** Stored at once (nothing stored yet, or the source stored has nothing to lose): its own step follows. */
+    Store,
+
+    /** The change takes something from the person: its dialog says what first (*Cancel* = the picker as it was). */
+    Ask,
+}
+
 /** Where the GitHub version's daily update check stands (it is opt-in: off until the person turns it on). */
 enum class UpdateChoice {
     /** Off and never answered: setup's step and the suggestion banner offer it. */
@@ -311,8 +323,9 @@ object SetupMachine {
 
     /**
      * Back in the walk from [step]: the step before it (its answer is kept), or null = Back leaves setup (home's banner
-     * resumes the walk at the step left). From the source back to whose glucose, and from the join step back to the
-     * source (another source after all); otherwise never back into them once answered: Settings › Source changes them.
+     * resumes the walk at the step left). The step after the source goes back to the picker (#267: a pick acts on tap,
+     * so Back is how a pick is taken back), the picker to whose glucose; whose glucose is never reached from a later
+     * step once answered (Settings › Source changes it).
      */
     fun previous(
         step: SetupStep,
@@ -320,10 +333,42 @@ object SetupMachine {
     ): SetupStep? {
         val steps = steps(facts)
         val before = steps.getOrNull(steps.indexOf(step) - 1) ?: return null
-        return before.takeIf {
-            step == SetupStep.Join || step == SetupStep.Source || facts.spec == null || (it != SetupStep.Person && it != SetupStep.Source)
-        }
+        return before.takeIf { step == SetupStep.Source || facts.spec == null || it != SetupStep.Person }
     }
+
+    /**
+     * What a tap on [spec] in the source picker does (#267: a single choice acts on tap; a dialog only when the choice
+     * loses something). [replaces] = the source stored now; [deletes] = history a person change deletes or a Sukrara
+     * link it leaves (always asked, even on a first pick); [running] = the source stored has something the person
+     * would lose (it delivered readings, or a sensor is paired to it).
+     */
+    fun pick(
+        spec: SourceSpec,
+        replaces: SourceSpec?,
+        deletes: Boolean,
+        running: Boolean,
+    ): SourcePick =
+        when {
+            replaces == spec && !deletes -> SourcePick.Same
+            deletes -> SourcePick.Ask
+            replaces == null || !running -> SourcePick.Store
+            else -> SourcePick.Ask
+        }
+
+    /**
+     * After the person's OK to change [replaces] for [spec]: whether [spec] waits until it connects before it replaces
+     * the source (#267 "Discard": the old one keeps running meanwhile and Back from Connect changes nothing). Only an
+     * online source of the same person that isn't [connected] yet (a saved LibreLinkUp account reading someone, a saved
+     * Nightscout site): a person change deletes the other person's history once confirmed (nothing left to keep
+     * running), and Juggluco or another Sukrara are only proven by being read.
+     */
+    fun switchesWhenConnected(
+        spec: SourceSpec,
+        replaces: SourceSpec?,
+        connected: Boolean,
+    ): Boolean =
+        replaces != null && replaces != spec && replaces.person == spec.person && !connected &&
+            (spec.kind == SourceKind.LibreLinkUp || spec.kind == SourceKind.Nightscout)
 
     /**
      * The Finish-setup walk (home's banner after the walk is over): the next skipped step that still matters, not shown

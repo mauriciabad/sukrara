@@ -16,6 +16,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,8 +26,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -34,7 +33,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -340,7 +338,7 @@ private fun StepPage(
             textAlign = TextAlign.Center,
         )
         extra()
-        if (step is NewSensorStep.ChooseSensor) SensorChoices(step.selected, onChoose)
+        if (step is NewSensorStep.ChooseSensor) SensorChoices(onChoose)
         if (step is NewSensorStep.SensorSetupStep) step.typedId?.let { IdField(step.id, it.length, step.canPair, onIdChange) }
         if (step is NewSensorStep.ConnectingBle) {
             PairSteps(pairProgress(step.link))
@@ -417,27 +415,31 @@ internal fun secondsLeft(step: NewSensorStep.ConfirmUntested, now: Instant): Int
     return ((ms + 999) / 1000).toInt().coerceAtLeast(0)
 }
 
-/** The families, one radio row each (the whole row is the target); the untested ones tagged. */
+/**
+ * The families, one button row each (#267: a tap goes on, no *Continue*; the whole row is the target, a tick confirms);
+ * the untested ones tagged.
+ */
 @Composable
 private fun SensorChoices(
-    selected: SensorProfile,
     onChoose: (SensorProfile) -> Unit,
 ) {
     val untested = stringResource(R.string.newsensor_untested_tag_description)
-    Column(Modifier.fillMaxWidth().selectableGroup()) {
+    val haptics = rememberHaptics()
+    Column(Modifier.fillMaxWidth()) {
         SensorProfile.pairable.forEach { profile ->
             Row(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .selectable(selected = profile == selected, role = Role.RadioButton, onClick = { onChoose(profile) })
-                    .semantics(mergeDescendants = true) {
+                    .clickable(role = Role.Button) {
+                        haptics.tick()
+                        onChoose(profile)
+                    }.semantics(mergeDescendants = true) {
                         if (!profile.verified) stateDescription = untested
-                    }.padding(horizontal = 8.dp),
+                    }.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                RadioButton(selected = profile == selected, onClick = null)
                 Text(profile.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 if (!profile.verified) {
                     Text(

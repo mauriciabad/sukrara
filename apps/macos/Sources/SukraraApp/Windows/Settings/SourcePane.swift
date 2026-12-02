@@ -42,6 +42,15 @@ public final class SourceChoiceModel {
         changed()
     }
 
+    /// Whether picking `picked` in Settings › Source waits until it connects before it replaces `running` (#267,
+    /// Android's `SetupMachine.switchesWhenConnected`): an online source not set up yet (no Nightscout site saved, no
+    /// LibreLinkUp person read). Its Connect shows under the picker meanwhile and the source in use keeps running;
+    /// picking the one in use again drops it.
+    static func switchesWhenConnected(picked: SourceKind, running: SourceKind?, connected: Bool) -> Bool {
+        guard let running, running != picked, !connected else { return false }
+        return picked == .nightscout || picked == .libreLinkUp
+    }
+
     /// No source (*Stop following* alone): the panel's *Pick a Source…*.
     func clear() {
         SourceSpec.clear(in: store)
@@ -105,13 +114,19 @@ struct ChoiceCardMotion: ViewModifier {
     }
 }
 
-/// The sources, one radio choice each with what it brings, grouped by what the person feels (*On this network · works
+/// The sources, one button each with what it brings, grouped by what the person feels (*On this network · works
 /// offline*, *Online · needs internet*, *From another Sukrara · internet or Bluetooth nearby*): setup's source step
-/// (without another Sukrara when the Mac reads it itself) and Settings › Source.
+/// (without another Sukrara when the Mac reads it itself) and Settings › Source. A click acts (#267: no *Continue*;
+/// Android's `ChoiceRow`): the source in use says *In use* with a check in the text's colour that pops in, one waiting
+/// to connect says *Connecting…*. VoiceOver: a button with its state; a trackpad tap confirms; Space presses.
 struct SourceKindChoice: View {
-    @Binding var selected: SourceKind?
+    /// The source in use (nil = none).
+    var inUse: SourceKind?
+    /// A source picked that waits to connect (Settings › Source).
+    var pending: SourceKind? = nil
     /// The sources offered (nil = every one).
     var only: Set<SourceKind>? = nil
+    var pick: (SourceKind) -> Void
 
     var body: some View {
         let kinds = SourceKind.allCases.filter { only?.contains($0) ?? true }
@@ -122,43 +137,103 @@ struct SourceKindChoice: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .accessibilityAddTraits(.isHeader)
-                    Picker(selection: $selected) {
-                        ForEach(kinds.filter { $0.group == group }, id: \.self) { kind in
-                            // the app's or service's own icon, as Android's source rows (SourceIcon)
-                            HStack(spacing: 10) {
-                                SourceIcon(kind: kind)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(SourceChoiceModel.title(kind))
-                                    Text(SourceChoiceModel.means(kind)).font(.caption).foregroundStyle(.secondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                            .padding(.vertical, 3)
-                            .tag(Optional(kind))
-                        }
-                    } label: {
-                        EmptyView()
+                    ForEach(kinds.filter { $0.group == group }, id: \.self) { kind in
+                        SourceKindRow(
+                            kind: kind, state: kind == pending ? .connecting : kind == inUse ? .inUse : nil
+                        ) { pick(kind) }
                     }
-                    .pickerStyle(.radioGroup)
-                    .labelsHidden()
                 }
             }
         }
     }
 }
 
-/// Settings › Source: where the glucose comes from (radio rows), then that source's own rows: the
+/// One source of `SourceKindChoice`: its icon, title and what it brings, its state at the end.
+private struct SourceKindRow: View {
+    enum State { case inUse, connecting }
+    let kind: SourceKind
+    let state: State?
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            action()
+        } label: {
+            // the app's or service's own icon, as Android's source rows (SourceIcon)
+            HStack(spacing: 10) {
+                SourceIcon(kind: kind)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SourceChoiceModel.title(kind))
+                    Text(SourceChoiceModel.means(kind)).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                switch state {
+                case .inUse:
+                    Label(L10n.t("In use"), systemImage: "checkmark")
+                        .font(.callout)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+                case .connecting:
+                    Text(L10n.t("Connecting…")).font(.callout).foregroundStyle(.secondary)
+                case nil:
+                    EmptyView()
+                }
+            }
+            .padding(.vertical, 5)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(state == nil ? Color.clear : Color.secondary.opacity(0.08))
+        )
+        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.35), value: state)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(state == .inUse ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Settings › Source: where the glucose comes from (rows that act on click, #267), then that source's own rows: the
 /// person this Mac follows (Follow…, the waiting code, Stop following…, Reconnect Now), Juggluco on this network
 /// (its state, address and secret), a Nightscout site (how it's going, site, token, treatments both ways) or LibreLinkUp
 /// (how it's going, account, whose glucose, sign out), then *Sensor*: the start and length where the source doesn't
 /// say them (`SensorLifeRows`). A change applies at once (nothing to delete on the Mac: the readings are each
-/// source's own store); Back is just another pick.
+/// source's own store), except an online source not set up yet: it waits under the picker with its Connect and
+/// replaces the source in use once it connects (`SourceChoiceModel.switchesWhenConnected`); the one in use again drops it.
 struct SourcePane: View {
     @Bindable var model: SettingsModel
     var openFollow: () -> Void
     var reconnect: (() -> Void)?
     /// An unanswered Mac's *Answer…*: setup's two steps, preselected (nil in renders).
     var answer: (() -> Void)? = nil
+    /// An online source picked that waits to connect (#267).
+    @State private var pending: SourceKind?
+
+    /// `kind`'s site or account is set up: picking it is connecting it.
+    private func connected(_ kind: SourceKind) -> Bool {
+        switch kind {
+        case .nightscout: !model.nightscout.site.isEmpty
+        case .libreLinkUp: !model.libreLinkUp.patient.isEmpty
+        case .sukrara, .lanJuggluco: true
+        }
+    }
+
+    /// A click in the picker: the one in use drops what waits; an online source not set up waits for its Connect;
+    /// any other applies (or asks *Keep following?* first: one person, one link).
+    private func pick(_ kind: SourceKind, running: SourceKind?) {
+        if kind == running {
+            pending = nil
+        } else if SourceChoiceModel.switchesWhenConnected(picked: kind, running: running, connected: connected(kind)) {
+            pending = kind
+        } else {
+            pending = nil
+            model.leave.pick(kind, from: .settings)
+        }
+    }
 
     var body: some View {
         let choice = model.source
@@ -183,8 +258,7 @@ struct SourcePane: View {
                     }
                 }
                 Section {
-                    SourceKindChoice(
-                        selected: Binding(get: { nil }, set: { $0.map { model.leave.pick($0, from: .settings) } }))
+                    SourceKindChoice(inUse: nil) { model.leave.pick($0, from: .settings) }
                 } header: {
                     Text(L10n.t("Where it comes from"))
                 }
@@ -192,11 +266,28 @@ struct SourcePane: View {
             if let running {
                 Section {
                     // another source picked while following asks first (one person, one link)
-                    SourceKindChoice(
-                        selected: Binding(
-                            get: { running.kind }, set: { $0.map { model.leave.pick($0, from: .settings) } }))
+                    SourceKindChoice(inUse: running.kind, pending: pending) { pick($0, running: running.kind) }
                 } header: {
                     Text(L10n.t("Where it comes from"))
+                }
+                if let pending {
+                    // the source picked connects here; the one in use keeps running until it does
+                    Section {
+                        switch pending {
+                        case .nightscout: NightscoutConnect(model: model.nightscout)
+                        case .libreLinkUp: LibreLinkUpConnect(model: model.libreLinkUp)
+                        case .sukrara, .lanJuggluco: EmptyView()
+                        }
+                    } header: {
+                        Text(SourceChoiceModel.title(pending))
+                    } footer: {
+                        Text(
+                            L10n.t(
+                                "Nothing changes until this connects: the glucose keeps coming from \(SourceChoiceModel.title(running.kind))."
+                            )
+                        )
+                        .formFooter()
+                    }
                 }
                 switch running.kind {
                 case .sukrara:
@@ -249,6 +340,12 @@ struct SourcePane: View {
         .formStyle(.grouped)
         .onAppear(perform: model.alsoSaved.load)
         .onChange(of: running?.kind) { model.alsoSaved.load() }
+        // the source waiting connected: it replaces the one in use now (one person, one link: asked first)
+        .onChange(of: pending.map(connected) ?? false) { _, isConnected in
+            guard isConnected, let kind = pending else { return }
+            pending = nil
+            model.leave.pick(kind, from: .settings)
+        }
         .modifier(LeaveLinkPresenter(model: model.leave, origin: .settings))
     }
 }
