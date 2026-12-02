@@ -504,7 +504,7 @@ class SettingsIndexTest {
             }
 
             scene.startsWith("sensor end") -> {
-                row in setOf("1 day before", "On the end day")
+                row in setOf("3 days before", "1 day before", "On the end day")
             }
 
             scene == "about" -> {

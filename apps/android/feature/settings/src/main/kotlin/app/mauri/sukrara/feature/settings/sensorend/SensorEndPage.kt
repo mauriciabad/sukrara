@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,6 +80,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
@@ -160,6 +164,37 @@ class SensorEndActions(
 fun reminderDays(d: Int): String =
     if (d == 0) stringResource(R.string.st_sensorend_end_day) else pluralStringResource(R.plurals.st_sensorend_days_before, d, d)
 
+/** "3 hours before the end". */
+@Composable
+fun reminderHours(h: Int): String = pluralStringResource(R.plurals.st_sensorend_hours_before, h, h)
+
+/** A reminder's row: "3 days before" · "09:00", or "3 hours before the end" · when it comes for this sensor. */
+@Composable
+private fun reminderRow(
+    r: SensorReminder,
+    end: Long?,
+): Pair<String, String> =
+    if (r.relative) {
+        reminderHours(r.hoursBefore) to (end?.let { weekdayTime(r.at(it, ZoneId.systemDefault())) } ?: "")
+    } else {
+        reminderDays(r.daysBefore) to ClockText.minuteOfDay(r.minuteOfDay)
+    }
+
+/** "Sun 18:13": a moment within the coming days. */
+internal fun weekdayTime(
+    t: Long,
+    locale: Locale = Locale.getDefault(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): String =
+    Instant
+        .ofEpochSecond(t)
+        .atZone(zone)
+        .dayOfWeek
+        .getDisplayName(TextStyle.SHORT, locale) + " " + ClockText.time(t, zone = zone)
+
+/** The sensor's end as the page knows it (epoch s), or null. */
+private fun SensorState.endS(): Long? = (this as? SensorState.Active)?.endsAt?.epochSecond
+
 /**
  * Settings › Sensor end (the wearer): this sensor's end, the reminders (rows; a row opens its dialog with Remove,
  * *Add reminder* below the list up to six), first-unlock delivery, the night (evening reminder, bedtime, wake-up:
@@ -200,7 +235,8 @@ fun SensorEndContent(
             // no icons: a list of reminders under its title (one icon on every row would tell nothing apart)
             if (c.reminders.isEmpty()) InfoRow(stringResource(R.string.st_sensorend_no_reminders))
             c.reminders.forEachIndexed { i, r ->
-                ValueRow(reminderDays(r.daysBefore), ClockText.minuteOfDay(r.minuteOfDay), { editing = i })
+                val (title, value) = reminderRow(r, prefs.sensor.endS())
+                ValueRow(title, value, { editing = i })
             }
         }
         // adding is a button under the list (SettingsLib's SectionButtonPreference), not a row of it
@@ -300,6 +336,8 @@ fun SensorEndContent(
     editing?.let { i ->
         ReminderDialog(
             c.reminders.getOrNull(i),
+            others = c.reminders.filterIndexed { j, _ -> j != i },
+            sensor = ReminderSensor(prefs.sensor.endS(), now.epochSecond, if (c.countdown) prefs.countdownHours else 0),
             onClose = { editing = null },
             onRemove = { actions.change { cfg -> cfg.copy(reminders = cfg.reminders.filterIndexed { j, _ -> j != i }) } },
         ) { r ->
@@ -424,51 +462,109 @@ internal fun TimeDialog(
     )
 }
 
+/** What the reminder dialog says about this sensor: its [end] (null = not known), [now], the end countdown's [countdownHours] (0 = off). */
+internal data class ReminderSensor(
+    val end: Long?,
+    val now: Long,
+    val countdownHours: Int,
+)
+
+/** What a reminder being edited does for this sensor (the dialog's line under the choice). */
+internal enum class ReminderFate { NONE, COMES, PASSED, COUNTDOWN, DUPLICATE }
+
+/** [r]'s fate: the same as one of [others], already past, inside the end countdown (it shows then instead), or coming. */
+internal fun reminderFate(
+    r: SensorReminder,
+    others: List<SensorReminder>,
+    sensor: ReminderSensor,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Pair<ReminderFate, Long?> {
+    if (r in others) return ReminderFate.DUPLICATE to null
+    val end = sensor.end ?: return ReminderFate.NONE to null
+    val at = r.at(end, zone)
+    return when {
+        at <= sensor.now || at >= end -> ReminderFate.PASSED to at
+        sensor.countdownHours > 0 && at >= end - sensor.countdownHours * 3600L -> ReminderFate.COUNTDOWN to at
+        else -> ReminderFate.COMES to at
+    }
+}
+
 /**
- * A reminder's dialog, SPA's SettingsDialog: days before (ListPreference's radio rows), its time (a row that opens the
- * time picker), then *Remove* (an existing reminder, in the error colour), *Cancel* and *Save*.
+ * A reminder's dialog, SPA's SettingsDialog (#226, the owner: "pick an arbitrary amount of days before … and also hours
+ * before"): two radio rows choose the kind, *On a day, at a time* or *Hours before the end*; under the chosen one its
+ * rows open the one number input (`reminderDays`: the end day, 1–14 days; `reminderHours`: 1–72 h) and, for a day,
+ * the time picker. A line says what it does for this sensor in words (*Sun 18:13*), or that it already passed, falls
+ * in the end countdown (which shows then instead), or repeats a reminder in the list (*Save* off). Then *Remove* (an
+ * existing reminder, in the error colour), *Cancel* and *Save*.
  */
 @Composable
 private fun ReminderDialog(
     r: SensorReminder?,
+    others: List<SensorReminder>,
+    sensor: ReminderSensor,
     onClose: () -> Unit,
     onRemove: () -> Unit,
     onSave: (SensorReminder) -> Unit,
 ) {
-    var days by rememberSaveable { mutableStateOf(r?.daysBefore ?: 1) }
-    var minute by rememberSaveable { mutableStateOf(r?.minuteOfDay ?: (9 * 60)) }
+    var hoursMode by rememberSaveable { mutableStateOf(r?.relative == true) }
+    var days by rememberSaveable { mutableStateOf(r?.takeUnless { it.relative }?.daysBefore ?: 1) }
+    var minute by rememberSaveable { mutableStateOf(r?.takeUnless { it.relative }?.minuteOfDay ?: (9 * 60)) }
+    var hours by rememberSaveable { mutableStateOf(r?.hoursBefore?.takeIf { it > 0 } ?: SettingsSpec.REMINDER_HOURS.default.toInt()) }
     var picking by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
+    val res = LocalContext.current.resources
+    val candidate = if (hoursMode) SensorReminder.hours(hours) else SensorReminder(days, minute)
+    val (fate, at) = reminderFate(candidate, others, sensor)
     SettingsDialog(
         title = stringResource(if (r == null) R.string.st_sensorend_reminder_new else R.string.st_sensorend_reminder_edit),
         onDismissRequest = onClose,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Column(Modifier.selectableGroup()) {
-                for (d in 0..SensorReminder.MAX_DAYS) {
-                    DialogRadio(reminderDays(d), null, d == days, enabled = true) {
-                        if (d != days) haptics.tick()
-                        days = d
+                for (h in listOf(false, true)) {
+                    DialogRadio(
+                        stringResource(if (h) R.string.st_sensorend_kind_hours else R.string.st_sensorend_kind_day),
+                        null,
+                        h == hoursMode,
+                        enabled = true,
+                    ) {
+                        if (h != hoursMode) haptics.tick()
+                        hoursMode = h
                     }
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = SettingsDimension.paddingSmall))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button) { picking = true }
-                    .padding(SettingsDimension.dialogItemPadding),
-            ) {
-                SettingsDialogItem(stringResource(R.string.st_sensorend_time))
-                SettingsBody(ClockText.minuteOfDay(minute))
+            DialogValue(
+                stringResource(if (hoursMode) R.string.st_sensorend_hours else R.string.st_sensorend_day),
+                if (hoursMode) reminderHours(hours) else reminderDays(days),
+            ) { choosing = true }
+            if (!hoursMode) DialogValue(stringResource(R.string.st_sensorend_time), ClockText.minuteOfDay(minute)) { picking = true }
+            val note =
+                when (fate) {
+                    ReminderFate.NONE -> null
+                    ReminderFate.COMES -> stringResource(R.string.st_sensorend_fate_comes, weekdayTime(at!!))
+                    ReminderFate.PASSED -> stringResource(R.string.st_sensorend_fate_passed)
+                    ReminderFate.COUNTDOWN -> stringResource(R.string.st_sensorend_fate_countdown, weekdayTime(at!!))
+                    ReminderFate.DUPLICATE -> stringResource(R.string.st_sensorend_fate_duplicate)
+                }
+            if (note != null) {
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color =
+                        if (fate == ReminderFate.DUPLICATE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(SettingsDimension.dialogItemPadding).testTag("reminder-fate"),
+                )
             }
             DialogButtons(
                 dismiss = stringResource(R.string.st_sensorend_cancel),
                 onDismiss = onClose,
                 confirm = stringResource(R.string.st_sensorend_save),
+                confirmEnabled = fate != ReminderFate.DUPLICATE,
                 onConfirm = {
                     haptics.confirm()
-                    onSave(SensorReminder(days, minute))
+                    onSave(candidate)
                     onClose()
                 },
                 other = r?.let { stringResource(R.string.st_sensorend_remove) },
@@ -481,4 +577,50 @@ private fun ReminderDialog(
         }
     }
     if (picking) TimeDialog(stringResource(R.string.st_sensorend_time), minute, onClose = { picking = false }) { minute = it }
+    if (choosing) {
+        if (hoursMode) {
+            NumberDialog(
+                stringResource(R.string.st_sensorend_hours),
+                NumberInput(SettingsSpec.REMINDER_HOURS),
+                hours.toDouble(),
+                { res.getQuantityString(R.plurals.st_sensorend_hours_before, it.toInt(), it.toInt()) },
+                { choosing = false },
+            ) { hours = it.toInt() }
+        } else {
+            NumberDialog(
+                stringResource(R.string.st_sensorend_day),
+                NumberInput(SettingsSpec.REMINDER_DAYS),
+                days.toDouble(),
+                {
+                    val d = it.toInt()
+                    if (d ==
+                        0
+                    ) {
+                        res.getString(R.string.st_sensorend_end_day)
+                    } else {
+                        res.getQuantityString(R.plurals.st_sensorend_days_before, d, d)
+                    }
+                },
+                { choosing = false },
+            ) { days = it.toInt() }
+        }
+    }
+}
+
+/** A dialog row with its value under it that opens a picker (the reminder's day, hours, time). */
+@Composable
+private fun DialogValue(
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(SettingsDimension.dialogItemPadding),
+    ) {
+        SettingsDialogItem(title)
+        SettingsBody(value)
+    }
 }

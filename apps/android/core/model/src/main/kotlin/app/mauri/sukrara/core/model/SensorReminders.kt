@@ -3,23 +3,63 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import app.mauri.sukrara.settings.SettingsSpec
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+
 /**
- * One sensor-end reminder: [daysBefore] the day the sensor ends (0 = that day) at [minuteOfDay] local time.
+ * One sensor-end reminder: [daysBefore] the day the sensor ends (0 = that day) at [minuteOfDay] local time, or, with
+ * [hoursBefore] > 0, that many hours before the end itself (#226: "3 h before" follows the end's time). The limits are
+ * the schema's numbers `reminderDays` (1–14, 0 = the end day: a 15-day sensor's life but its first day) and
+ * `reminderHours` (1–72: the last three days by the hour; further out, days).
  */
 data class SensorReminder(
     val daysBefore: Int,
     val minuteOfDay: Int,
+    val hoursBefore: Int = 0,
 ) {
     init {
-        require(daysBefore in 0..MAX_DAYS && minuteOfDay in 0 until MINUTES_PER_DAY) { "invalid reminder" }
+        require(
+            if (hoursBefore > 0) {
+                hoursBefore <= MAX_HOURS && daysBefore == 0 && minuteOfDay == 0
+            } else {
+                hoursBefore == 0 && daysBefore in 0..MAX_DAYS && minuteOfDay in 0 until MINUTES_PER_DAY
+            },
+        ) { "invalid reminder" }
     }
 
+    /** Hours before the end, not a day at a time. */
+    val relative: Boolean get() = hoursBefore > 0
+
+    /** When it comes for a sensor ending at [end] (epoch s) in [zone] (epoch s). */
+    fun at(
+        end: Long,
+        zone: ZoneId,
+    ): Long {
+        if (relative) return end - hoursBefore * 3600L
+        val day =
+            Instant
+                .ofEpochSecond(end)
+                .atZone(zone)
+                .toLocalDate()
+                .minusDays(daysBefore.toLong())
+        return day.atTime(LocalTime.ofSecondOfDay(minuteOfDay * 60L)).atZone(zone).toEpochSecond()
+    }
+
+    /** How long before the end, roughly (minutes; a day's reminder counted from its day's end): the list's order. */
+    val lead: Int get() = if (relative) hoursBefore * 60 else daysBefore * MINUTES_PER_DAY + (MINUTES_PER_DAY - minuteOfDay)
+
     companion object {
-        const val MAX_DAYS = 3
+        val MAX_DAYS: Int = SettingsSpec.REMINDER_DAYS.max.toInt()
+        val MAX_HOURS: Int = SettingsSpec.REMINDER_HOURS.max.toInt()
         const val MINUTES_PER_DAY = 24 * 60
 
-        /** The day before and the end day, both at 09:00. */
-        val DEFAULTS = listOf(SensorReminder(1, 9 * 60), SensorReminder(0, 9 * 60))
+        /** [hours] before the end. */
+        fun hours(hours: Int) = SensorReminder(0, 0, hours)
+
+        /** Three days before (#226: the owner's default, time to get a sensor), the day before and the end day, at 09:00. */
+        val DEFAULTS = listOf(SensorReminder(3, 9 * 60), SensorReminder(1, 9 * 60), SensorReminder(0, 9 * 60))
     }
 }
 
@@ -56,13 +96,13 @@ data class SensorEndConfig(
         return if (valid(from) && valid(to)) copy(nightStart = from, nightEnd = to) else this
     }
 
-    /** Earliest first (most days before, then time), duplicates removed, at most [MAX_REMINDERS]. */
+    /** Earliest first ([SensorReminder.lead]), duplicates removed, at most [MAX_REMINDERS]. */
     fun normalized(): SensorEndConfig =
         copy(
             reminders =
                 reminders
                     .distinct()
-                    .sortedWith(compareByDescending<SensorReminder> { it.daysBefore }.thenBy { it.minuteOfDay })
+                    .sortedByDescending { it.lead }
                     .take(MAX_REMINDERS),
         )
 

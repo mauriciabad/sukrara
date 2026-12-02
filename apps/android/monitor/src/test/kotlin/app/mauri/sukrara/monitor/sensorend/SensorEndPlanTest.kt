@@ -39,17 +39,35 @@ class SensorEndPlanTest {
     }
 
     @Test
-    fun `the default reminders are the day before and the end day at 09_00, both before a 14_30 end`() {
+    fun `the default reminders are 3 days before, the day before and the end day at 09_00, all before a 14_30 end`() {
         val m = mem("2026-03-10T14:30")
         val slots = SensorEndPlan.slots(m.start, m.end, cfg, zone).map { it.at }
-        assertEquals(listOf(t("2026-03-09T09:00"), t("2026-03-10T09:00")), slots)
+        assertEquals(listOf(t("2026-03-07T09:00"), t("2026-03-09T09:00"), t("2026-03-10T09:00")), slots)
+    }
+
+    /** #226: hours before the end follow the end's time; the evening and day reminders keep theirs. */
+    @Test
+    fun `a reminder hours before the end comes at the end minus those hours`() {
+        val m = mem("2026-03-10T18:13")
+        val c = cfg.copy(reminders = listOf(SensorReminder.hours(3), SensorReminder.hours(50), SensorReminder(14, 9 * 60)))
+        val slots = SensorEndPlan.slots(m.start, m.end, c, zone)
+        assertEquals(listOf(t("2026-02-24T09:00"), t("2026-03-08T16:13"), t("2026-03-10T15:13")), slots.map { it.at })
+        assertNull("no first unlock brings an hours reminder forward", slots.last().unlockFrom)
+        // inside the 8 h countdown: recorded, the countdown is the notice
+        val p = SensorEndPlan.plan(c, 8, t("2026-03-10T15:13"), zone, m.copy(lastReminder = t("2026-03-08T16:13")))
+        assertEquals(t("2026-03-10T15:13"), p.remind)
+        assertFalse(p.showReminder)
+        // outside it (a 2 h countdown): posted, "today at 18:13" with the spare
+        val q = SensorEndPlan.plan(c, 2, t("2026-03-10T15:13"), zone, m.copy(lastReminder = t("2026-03-08T16:13")))
+        assertTrue(q.showReminder)
+        assertEquals(ReminderText.SPARE, q.remindText)
     }
 
     @Test
     fun `a reminder after the end is skipped`() {
         val m = mem("2026-03-10T07:30")
         val slots = SensorEndPlan.slots(m.start, m.end, cfg.copy(evening = false), zone).map { it.at }
-        assertEquals(listOf(t("2026-03-09T09:00")), slots)
+        assertEquals(listOf(t("2026-03-07T09:00"), t("2026-03-09T09:00")), slots)
     }
 
     @Test
@@ -112,7 +130,7 @@ class SensorEndPlanTest {
         // Madrid moves 02:00 → 03:00 on 29 March 2026
         val m = mem("2026-03-30T14:30")
         val slots = SensorEndPlan.slots(m.start, m.end, cfg, zone).map { it.at }
-        assertEquals(listOf(t("2026-03-29T09:00"), t("2026-03-30T09:00")), slots)
+        assertEquals(listOf(t("2026-03-27T09:00"), t("2026-03-29T09:00"), t("2026-03-30T09:00")), slots)
         assertEquals(23 * 3600L, t("2026-03-29T09:00") - t("2026-03-28T09:00"))
     }
 
