@@ -268,10 +268,6 @@ class PensPortImpl(
         start(Intent(Settings.ACTION_NFC_SETTINGS))
     }
 
-    override fun openNotifySettings() {
-        start(module.notices.readChannelSettings())
-    }
-
     private fun start(i: Intent): Boolean =
         try {
             context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

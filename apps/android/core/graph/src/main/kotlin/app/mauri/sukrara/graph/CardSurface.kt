@@ -47,6 +47,9 @@ enum class CardSurface(
      */
     NOTIFICATION_ICON_PREVIEW("notification-icon-preview", Kind.GLYPH),
 
+    /** The pen read's full-screen moment: the newest value and its arrow in a chip at the top. */
+    PEN_GLUCOSE("pen-glucose", Kind.GLYPH),
+
     /** Picture sheets and fixtures (tests only; tools/check keeps it out of the app). */
     TEST("test", Kind.CARD),
     ;

@@ -12,15 +12,13 @@ import app.mauri.sukrara.pen.engine.PenEntry
 import app.mauri.sukrara.pen.engine.Question
 import java.util.Locale
 
-/** What the read card (and the notifications) offer. */
+/** What the read's moment (and the notifications) offer. */
 sealed interface PenAction {
     data object Undo : PenAction
 
     data object TurnOn : PenAction
 
     data object No : PenAction
-
-    data object AddTreatment : PenAction
 
     /** *Choose*: a pen injection near several typed entries; home's question card and its sheet name which one. */
     data class Choose(
@@ -57,55 +55,22 @@ sealed interface PenAction {
     ) : PenAction
 }
 
-/** One card: title, lines, whether it reports an error, its buttons, its glyph and the dose its title rolls in. */
+/** One read's words: title, lines, whether it reports an error, its buttons and its glyph (the moment and the heads-up). */
 data class PenCard(
     val title: String,
     val lines: List<String>,
     val error: Boolean = false,
     val actions: List<PenAction> = emptyList(),
     val glyph: Glyph = if (error) Glyph.Error else Glyph.Pen,
-    /** A single injection logged: the title is its amount (*8.5u logged*), its digits rolling in as the card arrives. */
-    val count: Double? = null,
+    /** *Nothing new*: the pen's last injection (its line says it; the moment shows it as a row). */
+    val last: PenEntry? = null,
 ) {
     /** The glyph in the reading ring: the pen, a check once doses were logged, or the error mark. */
     enum class Glyph { Pen, Check, Error }
 }
 
 /**
- * Where a read shows (#235): a plain result (logged, *Nothing new*, a failure…) is a heads-up [Notification] that never
- * blocks the app behind it; only a read that asks the person something (*Turn on* / *No*, *Log 1.5u*, *Same injection*,
- * *Review*, *Check it*…) keeps the [Card], an activity window that takes every touch while it shows. Blocked *Pen reads*
- * notifications fall back to the card, so a result is never lost.
- */
-enum class PenShow {
-    Notification,
-    Card,
-    ;
-
-    companion object {
-        /** The card asks something: an answer beyond *Undo* and *Add treatment*. */
-        fun asks(card: PenCard): Boolean = card.actions.any { it != PenAction.Undo && it != PenAction.AddTreatment }
-
-        fun of(
-            st: PenReadState,
-            card: PenCard,
-            notifyBlocked: Boolean,
-        ): PenShow =
-            when {
-                // the read itself (hold still, the ring filling) shows on the card for its second or two
-                st.stage == PenReadState.Stage.Reading -> Card
-
-                asks(card) -> Card
-
-                notifyBlocked -> Card
-
-                else -> Notification
-            }
-    }
-}
-
-/**
- * Every pen sentence the read card and the notifications show (amounts `8.5u`: dot, lowercase `u`, no space; times in
+ * Every pen sentence the read's moment and the notifications show (amounts `8.5u`: dot, lowercase `u`, no space; times in
  * the phone's clock format). The strings are resources (en + es); this only composes them.
  */
 class PenCardText(
@@ -313,7 +278,6 @@ class PenCardText(
         if (entries.isNotEmpty()) {
             val lines = mutableListOf<String>()
             val title: String
-            var count: Double? = null
             if (entries.size == 1) {
                 val e = entries[0]
                 if (e.id in r.updated && e.id !in r.created && e.id !in r.merged) {
@@ -321,7 +285,6 @@ class PenCardText(
                     lines += listOf(kind(e.k), time(e.t), s(R.string.pen_added, u(r.logged))).joinToString(" · ")
                 } else {
                     title = s(R.string.pen_read_logged, u(e.a))
-                    count = e.a
                     lines += entryLine(e)
                     pen?.replaced?.get(e.id)?.takeIf { e.id in r.merged }?.let { was ->
                         lines +=
@@ -333,24 +296,23 @@ class PenCardText(
                     }
                 }
             } else {
+                // each injection on its own, newest first: separate injections are never added up (one entry = one
+                // injection, the engine's session rule)
                 title = ctx.resources.getQuantityString(R.plurals.pen_read_several, entries.size, entries.size)
-                lines +=
-                    s(
-                        R.string.pen_read_since,
-                        u(PenEngine.r1(entries.sumOf { it.a })),
-                        whenText(
-                            entries.first().t,
-                            st.read?.scanTime ?: (System.currentTimeMillis() / 1000),
-                        ),
-                    )
+                val now = st.read?.scanTime ?: (System.currentTimeMillis() / 1000)
+                lines += entries.sortedByDescending { it.t }.joinToString(" · ") { s(R.string.pen_doses_at, u(it.a), whenText(it.t, now)) }
                 if (r.merged.isNotEmpty()) lines += p(R.plurals.pen_read_replaced_several, r.merged.size)
             }
             askLine?.let { lines += it }
-            return PenCard(title, lines, actions = undo + askActions + PenAction.AddTreatment, glyph = PenCard.Glyph.Check, count = count)
+            return PenCard(title, lines, actions = undo + askActions, glyph = PenCard.Glyph.Check)
         }
         if (q != null) return PenCard(questionTitle(q), listOfNotNull(askLine), actions = askActions)
         if (r.pending > 0) return PenCard(s(R.string.pen_read_pending), listOf(s(R.string.pen_read_pending_text)))
-        return PenCard(s(R.string.pen_read_nothing), listOfNotNull(st.last?.let { s(R.string.pen_read_last, u(it.a), time(it.t)) }))
+        return PenCard(
+            s(R.string.pen_read_nothing),
+            listOfNotNull(st.last?.let { s(R.string.pen_read_last, u(it.a), time(it.t)) }),
+            last = st.last,
+        )
     }
 
     /** What TalkBack says for a card line: amounts as words ("8.5 units"), not "8.5u". */

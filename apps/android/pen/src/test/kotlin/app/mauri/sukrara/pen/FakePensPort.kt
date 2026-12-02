@@ -21,7 +21,7 @@ class FakePensPort(
     pens: List<PenInfo> = emptyList(),
     val sessionsOf: List<PenSessionInfo> = emptyList(),
     questions: List<PenQuestionInfo> = emptyList(),
-    var tapsNow: PenTaps = PenTaps(blocked = false, nfcOff = false, notifyBlocked = false),
+    var tapsNow: PenTaps = PenTaps(blocked = false, nfcOff = false),
     val entries: Map<String, PenEntryInfo> = emptyMap(),
 ) : PensPort {
     override val pens = MutableStateFlow(pens)
@@ -95,6 +95,4 @@ class FakePensPort(
     override fun openTagSettings() = true
 
     override fun openNfcSettings() = Unit
-
-    override fun openNotifySettings() = Unit
 }

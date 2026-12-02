@@ -90,14 +90,14 @@ data class PensUi(
     val reading: String,
     val rules: List<Double>,
     val pens: List<PenInfo> = emptyList(),
-    val taps: PenTaps = PenTaps(blocked = false, nfcOff = false, notifyBlocked = false),
+    val taps: PenTaps = PenTaps(blocked = false, nfcOff = false),
 )
 
 class PensViewModel(
     private val settings: SettingsRepository,
     private val port: PensPort?,
 ) : ViewModel() {
-    private val taps = MutableStateFlow(port?.taps() ?: PenTaps(blocked = false, nfcOff = false, notifyBlocked = false))
+    private val taps = MutableStateFlow(port?.taps() ?: PenTaps(blocked = false, nfcOff = false))
 
     /** Switched On while Android blocked the taps: Android's screen was opened (the page says how it went on return). */
     private var askedAllow = false
@@ -140,10 +140,6 @@ class PensViewModel(
 
     fun openNfc() {
         port?.openNfcSettings()
-    }
-
-    fun openNotify() {
-        port?.openNotifySettings()
     }
 
     fun setRule(
@@ -198,7 +194,7 @@ fun PensContent(
         // Off: the rest of the reading settings go (SPA's main switch), the pens stay reachable (their doses, Forget)
         val on = ui.reading != "off"
         if (on) {
-            ReadingGroup(ui, vm::openNfc, vm::openNotify, openDetection)
+            ReadingGroup(ui, vm::openNfc, openDetection)
         }
         FooterText(stringResource(R.string.st_pens_reading_footer))
         // Juggluco reads any pen tapped while it's open on screen (its reader mode: no setting of its own or Android's
@@ -225,7 +221,6 @@ fun PensContent(
 private fun ReadingGroup(
     ui: PensUi,
     openNfc: () -> Unit,
-    openNotify: () -> Unit,
     openDetection: () -> Unit,
 ) {
     val label = numberLabeler()
@@ -236,16 +231,6 @@ private fun ReadingGroup(
                 openNfc,
                 summary = stringResource(R.string.st_pens_nfc_off_summary),
                 icon = DsR.drawable.ds_ic_nfc_off,
-            )
-        }
-        if (ui.taps.notifyBlocked) {
-            // a plain read's result is a heads-up (#235); blocked, it shows as the card over the app: the row opens
-            // the *Pen reads* channel's settings
-            NavigationRow(
-                stringResource(R.string.st_pens_notify),
-                openNotify,
-                summary = stringResource(R.string.st_pens_notify_blocked),
-                icon = DsR.drawable.ds_ic_notifications,
             )
         }
         NavigationRow(

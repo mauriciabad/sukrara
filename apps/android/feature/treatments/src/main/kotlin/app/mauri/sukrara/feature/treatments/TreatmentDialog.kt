@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -342,26 +343,23 @@ fun TreatmentDialogContent(
             val shown = form.editing?.let { setOf(it) } ?: setOf(TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin, TreatmentKind.Carbs)
             val fields: @Composable (Modifier) -> Unit = { fieldModifier ->
                 if (TreatmentKind.RapidInsulin in shown) {
-                    AmountField(
+                    TreatmentAmountField(
                         form.rapidText,
                         "rapid",
-                        R.string.treatment_rapid,
                         fieldModifier.focusRequester(first).testTag("treatment-rapid"),
                     )
                 }
                 if (TreatmentKind.LongInsulin in shown) {
-                    AmountField(
+                    TreatmentAmountField(
                         form.longText,
                         "long",
-                        R.string.treatment_long,
                         fieldModifier.focusRequester(longFocus).testTag("treatment-long"),
                     )
                 }
                 if (TreatmentKind.Carbs in shown) {
-                    AmountField(
+                    TreatmentAmountField(
                         form.carbsText,
                         "carbs",
-                        R.string.treatment_carbs,
                         fieldModifier.focusRequester(carbsFocus).testTag("treatment-carbs"),
                     )
                 }
@@ -507,14 +505,23 @@ private fun DraftRow(
  * One amount (the PoC's field, #181): the label always sits small on the outline (never inside the empty field) with
  * the kind's marker, the unit shows throughout and the digits are large. A label floating up and down resized the
  * field and the dialog while it moved (`TreatmentDialogHeightTest`); this way nothing moves when the focus does.
+ * Add treatment's three and the pen read's *Also took* ([kind] `rapid` / `long` / `carbs`) are this one field: the
+ * same label, unit, keypad, filter ([TreatmentForm.filterAmount]) and red when [TreatmentForm.parse] refuses it.
  */
 @Composable
-private fun AmountField(
+fun TreatmentAmountField(
     state: TextFieldState,
     kind: String,
-    label: Int,
     modifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Next,
+    onKeyboardAction: KeyboardActionHandler? = null,
 ) {
+    val label =
+        when (kind) {
+            "rapid" -> R.string.treatment_rapid
+            "long" -> R.string.treatment_long
+            else -> R.string.treatment_carbs
+        }
     val grams = kind == "carbs"
     val invalid = TreatmentForm.parse(state.text.toString(), grams) == TreatmentForm.Amount.Invalid
     OutlinedTextField(
@@ -531,8 +538,9 @@ private fun AmountField(
         keyboardOptions =
             KeyboardOptions(
                 keyboardType = if (grams) KeyboardType.Number else KeyboardType.Decimal,
-                imeAction = ImeAction.Next,
+                imeAction = imeAction,
             ),
+        onKeyboardAction = onKeyboardAction,
     )
 }
 

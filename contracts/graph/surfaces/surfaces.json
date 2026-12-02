@@ -354,6 +354,15 @@
         ],
         "entry": "NotificationIconPreview.look",
         "what": "Settings › Status bar & notification › What the icon shows (docs/36 §14): the newest value as each notification icon (value and trend, value, trend), drawn by ValueGlyphs as the glucose notification draws it"
+      },
+      {
+        "id": "pen-glucose",
+        "kind": "glyph",
+        "files": [
+          "apps/android/pen/src/main/kotlin/app/mauri/sukrara/pen/PenGlucoseChip.kt"
+        ],
+        "entry": "PenGlucoseChip.look",
+        "what": "the pen read's full-screen moment: the newest value, its unit and trend arrow in a chip at the top (struck through when late, gone without a value), so glucose stays in sight while the moment covers the screen; TalkBack hears the card's sentence (A11y.value)"
       }
     ]
   },

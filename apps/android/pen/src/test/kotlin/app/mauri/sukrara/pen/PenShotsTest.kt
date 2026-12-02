@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.KindOrder
 import app.mauri.sukrara.core.model.PenCandidate
 import app.mauri.sukrara.core.model.PenCheck
 import app.mauri.sukrara.core.model.PenDoseInfo
@@ -41,6 +43,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.designsystem.pen.PenEntrySheet
 import app.mauri.sukrara.designsystem.pen.PenQuestionCard
@@ -62,8 +65,16 @@ import app.mauri.sukrara.feature.settings.pens.PensContent
 import app.mauri.sukrara.feature.settings.pens.PensUi
 import app.mauri.sukrara.feature.settings.pens.PensViewModel
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.pen.engine.Ledger
+import app.mauri.sukrara.pen.engine.PdDose
 import app.mauri.sukrara.pen.engine.Pen
+import app.mauri.sukrara.pen.engine.PenEngine
+import app.mauri.sukrara.pen.engine.PenEntry
+import app.mauri.sukrara.pen.engine.Question
+import app.mauri.sukrara.pen.engine.Report
+import app.mauri.sukrara.pen.engine.Seen
+import app.mauri.sukrara.pen.engine.UndoRecord
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.After
@@ -83,7 +94,7 @@ import java.util.TimeZone
  * Goldens of the pen screens (synthetic pens only): Settings › Insulin pens (empty, pens, taps blocked, NFC off,
  * notification blocked, Juggluco installed, reading off) and *Automatic detection*, a pen's page (tested, the untested pen's check, not usable, a new pen's last injection),
  * *Doses read* and its *Review*, the entry sheet and the *Same injection?* sheet, home's question card and *Pen taps
- * are blocked* banner, and the read card's *Untested pen* / *Pen not usable*; light + dark × default + largest font.
+ * are blocked* banner, and the read's full-screen moment in every state; light + dark × default + largest font.
  * Every screen is also checked for a row icon used twice. The Goldens workflow (CI, Linux) records src/test/snapshots.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -222,7 +233,7 @@ class PenShotsTest {
 
     private fun port(
         pens: List<PenInfo> = listOf(rapid),
-        taps: PenTaps = PenTaps(blocked = false, nfcOff = false, notifyBlocked = false),
+        taps: PenTaps = PenTaps(blocked = false, nfcOff = false),
     ) = FakePensPort(pens, sessions, listOf(doses, same), taps, mapOf(entry.id to entry))
 
     private val rules = PensModule.Detection.map { it.default }
@@ -288,7 +299,6 @@ class PenShotsTest {
             taps.juggluco -> "juggluco"
             taps.blocked -> "taps-blocked"
             taps.nfcOff -> "nfc-off"
-            taps.notifyBlocked -> "notify-blocked"
             pens.isEmpty() -> "empty"
             else -> "pens"
         }
@@ -299,14 +309,12 @@ class PenShotsTest {
             PensUi("on", rules = rules, pens = listOf(rapid, untested, notUsable)),
             port(listOf(rapid, untested, notUsable)),
         )
-        val blocked = PenTaps(blocked = true, nfcOff = false, notifyBlocked = false)
+        val blocked = PenTaps(blocked = true, nfcOff = false)
         pens(PensUi("on", rules = rules, pens = listOf(rapid), taps = blocked), port(taps = blocked))
-        val off = PenTaps(blocked = false, nfcOff = true, notifyBlocked = false)
+        val off = PenTaps(blocked = false, nfcOff = true)
         pens(PensUi("on", rules = rules, pens = listOf(rapid), taps = off), port(taps = off))
-        val muted = PenTaps(blocked = false, nfcOff = false, notifyBlocked = true)
-        pens(PensUi("on", rules = rules, pens = listOf(rapid), taps = muted), port(taps = muted))
         // Juggluco installed: the footer says what happens with Juggluco open (no warning row: nothing to turn off)
-        val juggluco = PenTaps(blocked = false, nfcOff = false, notifyBlocked = false, juggluco = true)
+        val juggluco = PenTaps(blocked = false, nfcOff = false, juggluco = true)
         pens(PensUi("on", rules = rules, pens = listOf(rapid), taps = juggluco), port(taps = juggluco))
         // the main switch off: the reading settings go, the pens stay
         pens(PensUi("off", rules = rules, pens = listOf(rapid)), port(listOf(rapid)))
@@ -390,17 +398,124 @@ class PenShotsTest {
         scene("home-taps-blocked") { HomeContent(home(taps = BlockedTaps(pen = true)), HomeCallbacks()) }
     }
 
-    @Test fun readCardUntestedAndNotUsable() {
-        val text = PenCardText(ApplicationProvider.getApplicationContext())
-        val l = Ledger(mapOf(untested.serial to Pen(untested.serial, model = PenProfiles.NOVOPEN_6.id, since = 0, first = 0)))
-        val check = PenReadState(PenReadState.Stage.Untested, untested.serial, ledger = l)
-        val failed = check.copy(notUsable = true)
-        for ((name, st) in listOf("untested" to check, "not-usable" to failed)) {
-            scene("card-$name") {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    PenReadCard(text.card(st), reading = false, canUndo = false, onAction = {}, onClose = {}, onTouch = {}, text = text)
-                }
+    /** The read's moments: a state over home (blurred, as the window's blur shows it; the solid fallback once). */
+    private fun moment(
+        name: String,
+        st: PenReadState,
+        canUndo: Boolean = true,
+        glass: Boolean = true,
+        typed: Map<TreatmentKind, String> = emptyMap(),
+    ) {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val text = PenCardText(ctx)
+        val m = PenMoment.of(st, text.card(st), text, canUndo)
+        val g = home().glucose
+        val chip = PenGlucoseChip.of(g, now, GlucoseUnit.MGDL, Bands(), ctx.resources)
+        val fields = if (m.stage == PenMoment.Stage.Dose) PenMoment.fields(m.penKind, KindOrder.USUAL) else emptyList()
+        scene("moment-$name", screen = true) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().blur(24.dp)) { HomeContent(home(), HomeCallbacks()) }
+                PenMomentScreen(
+                    m = m,
+                    text = text,
+                    nowS = now,
+                    onAction = {},
+                    onDone = {},
+                    penName = st.serial?.let { Pens.displayName(it, st.ledger.pens) },
+                    glucose = chip.takeIf { m.stage != PenMoment.Stage.Reading },
+                    glass = glass,
+                    progress = 0.6f,
+                    also = remember { PenAlsoTook(typed) },
+                    fields = fields,
+                )
             }
         }
+    }
+
+    private val echo = mapOf(rapid.serial to Pen(rapid.serial, model = PenProfiles.ECHO_PLUS.id, since = 0, first = 0))
+
+    private fun penEntry(
+        id: String,
+        a: Double,
+        min: Long,
+        pd: List<PdDose>? = null,
+        pr: Double? = null,
+    ) = PenEntry(id, "rapid", a, ago(min), u = 1, pen = rapid.serial, pd = pd, pr = pr)
+
+    private fun read(
+        report: Report,
+        entries: List<PenEntry> = emptyList(),
+        ledger: Ledger = Ledger(echo),
+        before: Map<String, PenEntry?> = emptyMap(),
+        last: PenEntry? = null,
+    ) = PenReadState(
+        PenReadState.Stage.Done,
+        rapid.serial,
+        report,
+        UndoRecord(rapid.serial, emptyList(), before),
+        entries = entries,
+        ledger = ledger,
+        last = last,
+    )
+
+    private val asking =
+        Ledger(
+            mapOf(
+                rapid.serial to
+                    echo.getValue(rapid.serial).copy(
+                        doses =
+                            mapOf(
+                                "k1" to Seen(ago(41), 1.0, PenEngine.QUESTION, q = "q1", p = true),
+                                "k2" to Seen(ago(40), 1.5, PenEngine.QUESTION, q = "q1"),
+                            ),
+                    ),
+            ),
+            listOf(Question("q1", rapid.serial, PenEngine.DOSES, listOf("k1", "k2"), at = now)),
+        )
+
+    /** Every result the moment shows (PenCardText.card's cases), light + dark, default + largest font. */
+    @Test fun readMoments() {
+        val primedDose =
+            penEntry(
+                "a",
+                8.5,
+                2,
+                pd = listOf(PdDose(ago(3), 1.0, p = true), PdDose(ago(3) + 20, 0.5, p = true), PdDose(ago(2), 8.5)),
+                pr = 1.5,
+            )
+        val logged = read(Report(rapid.serial, created = listOf("a")), listOf(primedDose))
+        moment("reading", PenReadState(PenReadState.Stage.Reading, rapid.serial, ledger = Ledger(echo)))
+        moment("logged", logged)
+        moment("logged-solid", logged, glass = false)
+        moment("typing", logged, typed = mapOf(TreatmentKind.Carbs to "45"))
+        moment("several", read(Report(rapid.serial, created = listOf("a", "b")), listOf(penEntry("a", 6.0, 190), penEntry("b", 4.0, 2))))
+        val first = PdDose(ago(12), 8.5)
+        val topUp = PdDose(ago(5), 1.0)
+        moment(
+            "grew",
+            read(
+                Report(rapid.serial, updated = listOf("a"), logged = 1.0),
+                listOf(penEntry("a", 9.5, 12, pd = listOf(first, topUp))),
+                before = mapOf("a" to penEntry("a", 8.5, 12, pd = listOf(first))),
+            ),
+        )
+        moment(
+            "big-read",
+            read(
+                Report(rapid.serial, created = listOf("a", "b", "c"), bigSince = ago(5 * 1440)),
+                listOf(penEntry("a", 6.0, 5 * 1440), penEntry("b", 5.0, 2 * 1440), penEntry("c", 4.0, 3)),
+            ),
+        )
+        moment("logged-question", read(Report(rapid.serial, created = listOf("a"), asked = listOf("q1")), listOf(primedDose), asking))
+        moment("question", read(Report(rapid.serial, asked = listOf("q1")), ledger = asking))
+        moment("nothing-new", read(Report(rapid.serial), last = penEntry("z", 4.5, 182)))
+        moment("pending", read(Report(rapid.serial, pending = 1)))
+        moment("undone", logged.copy(undone = true), canUndo = false)
+        moment("failed", PenReadState(PenReadState.Stage.Failed, tip = true))
+        moment("ask", PenReadState(PenReadState.Stage.Ask, rapid.serial, ledger = Ledger(echo)))
+        val l = Ledger(mapOf(untested.serial to Pen(untested.serial, model = PenProfiles.NOVOPEN_6.id, since = 0, first = 0)))
+        val check = PenReadState(PenReadState.Stage.Untested, untested.serial, ledger = l)
+        moment("untested", check)
+        moment("not-usable", check.copy(notUsable = true))
     }
 }

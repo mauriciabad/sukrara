@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
- * The pens area (`AppGraph` composes it with one line): [pens] (the runtime), the read card's notifications, the tap
+ * The pens area (`AppGraph` composes it with one line): [pens] (the runtime), the read's notifications, the tap
  * component that is enabled only while pens can be read, and the pen timer.
  */
 class PensModule(
@@ -147,7 +147,6 @@ class PensModule(
                     schedule(pens.ledger.value)
                 } else {
                     // not the wearer: nothing about pens may stay on screen or run
-                    notices.cancelRead()
                     notices.sync(Ledger(), emptyList())
                     runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK) }
                 }
@@ -171,15 +170,6 @@ class PensModule(
     suspend fun syncNotices() {
         if (!availableNow()) return
         notices.sync(pens.ledger.value, log.all().map(PenRecords::entry))
-    }
-
-    /** The notification's *Undo*: the read, while nothing changed since; the notification says how it went. */
-    suspend fun undoLast() {
-        val undone =
-            pens.read.value
-                ?.undo
-                ?.let { pens.undo(it) } == true
-        if (undone) notices.undone() else notices.undoFailed()
     }
 
     /** The timer: pending small doses become a question; then the next wake-up. */
@@ -209,12 +199,8 @@ class PensModule(
         app.mauri.sukrara.core.model.PenTaps(
             blocked = tagsBlocked(),
             nfcOff = nfcOff(),
-            notifyBlocked = notifyBlocked(),
             juggluco = jugglucoInstalled(),
         )
-
-    /** *Pen reads* is blocked in Android: plain results show as the card instead of the heads-up. */
-    fun notifyBlocked(): Boolean = runCatching { notices.readBlocked() }.getOrDefault(false)
 
     /** Home's banner: reading On on the wearer's phone, and Android blocks the taps (re-read on every resume). */
     suspend fun tapsBlockedWhileOn(): Boolean = availableNow() && reading() == PenReading.On && tagsBlocked()
@@ -337,7 +323,7 @@ class PensModule(
     }
 }
 
-/** The `Application` gives the pen components (read card, notification buttons, timer) their module. */
+/** The `Application` gives the pen components (read moment, notification buttons, timer) their module. */
 interface PensHost {
     val pens: PensModule
 }

@@ -82,7 +82,6 @@
     <string name="monitor_channel_requests">Solicitudes</string>
     <string name="monitor_channel_sensor">Sensor</string>
     <string name="monitor_channel_sensor_countdown">Cuenta atrás del sensor</string>
-    <string name="monitor_channel_pen_reads">Lecturas de la pluma</string>
     <string name="monitor_channel_pen_check">Recordatorios de la pluma</string>
     <string name="monitor_channel_treatment_draft">Tratamientos sin guardar</string>
     <string name="monitor_channel_maintenance">Mantenimiento de LibreView</string>

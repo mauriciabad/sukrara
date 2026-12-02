@@ -327,9 +327,9 @@ object DebugFakes {
     }
 
     /**
-     * `PEN_READ [--es doses "-9:8.5,-8:1"] [--es serial AB1234567] [--ez first true] [--el firstAgo 7200]`: a made-up
-     * NovoPen read (minutes from now : units) goes through the real pen path (ledger, engine, treatment log) and its
-     * card shows over the current app. Emulators have no NFC: this also shows the pen surfaces there. `first` = a first
+     * `PEN_READ [--es doses "-9:8.5,-8:1"] [--es serial AB1234567] [--ez first true] [--el firstAgo 7200] [--ez fail
+     * true]`: a made-up NovoPen read (minutes from now : units) goes through the real pen path (ledger, engine, treatment
+     * log) and its full-screen moment shows over the current app (`fail`: a read that failed; nothing applied). Emulators have no NFC: this also shows the pen surfaces there. `first` = a first
      * read `firstAgo` minutes ago (default 10; nothing older is logged), so the doses that follow are new. A big read
      * (*N injections logged · Review*): `--ez first true --el firstAgo 7200 --es doses "-6000:6,-3000:5,-30:4"`.
      */
@@ -357,8 +357,8 @@ object DebugFakes {
                     val (min, u) = d.split(':')
                     (now + min.toLong() * 60 + i) to u.toDouble()
                 }
-            graph.pens.pens.onRead(read(now, doses))
-            // the read card is enabled a moment after fakeNfc (or never while reading is Off): a refused start is only logged
+            if (intent.getBooleanExtra("fail", false)) graph.pens.pens.failed() else graph.pens.pens.onRead(read(now, doses))
+            // the read's moment is enabled a moment after fakeNfc (or never while reading is Off): a refused start is only logged
             kotlinx.coroutines.delay(500)
             runCatching {
                 context.startActivity(
@@ -366,7 +366,7 @@ object DebugFakes {
                         .putExtra(PenReadActivity.PREVIEW, true)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
-            }.onFailure { Log.w("SukraraDebug", "pen card not shown", it) }
+            }.onFailure { Log.w("SukraraDebug", "pen moment not shown", it) }
         }
     }
 

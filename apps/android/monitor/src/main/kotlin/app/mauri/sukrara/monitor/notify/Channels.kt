@@ -56,12 +56,6 @@ object Channels {
     const val SENSOR = "sensor"
     const val SENSOR_COUNTDOWN = "sensor.countdowns"
 
-    /**
-     * *Pen reads*: a plain read's result as a heads-up (#235: the read card's window blocked the app behind it), high
-     * importance without sound or vibration (the read plays its own haptic). A new id: `pen.results` was default
-     * importance, which never peeks, and a channel's importance can't be raised.
-     */
-    const val PEN_READS = "pen.reads"
     const val PEN_CHECK = "pen.check"
     const val TREATMENT_DRAFT = "treatment.draft"
 
@@ -77,9 +71,10 @@ object Channels {
     /**
      * Channels that were replaced, deleted by [create]: `sensor.countdown` and `glucose` were low importance, which the
      * phone's "hide silent notifications" lock-screen option hides (#148, #94); a channel's importance can't be raised,
-     * so [SENSOR_COUNTDOWN] and [GLUCOSE] are new ids; `pen.results` never peeked, so [PEN_READS] is a new id.
+     * so [SENSOR_COUNTDOWN] and [GLUCOSE] are new ids; a pen read's result has no notification at all (`pen.results`,
+     * then `pen.reads`: its full-screen moment shows it).
      */
-    val DELETED = listOf("sensor.countdown", "glucose", "pen.results")
+    val DELETED = listOf("sensor.countdown", "glucose", "pen.results", "pen.reads")
 
     /** The alert kinds of `contracts/alerts/SPEC.md`, in its order. */
     val ALERT_KINDS =
@@ -150,7 +145,6 @@ object Channels {
                 silent = true,
             ),
             // a pen read's result: a heads-up that never blocks, silent (the read's own haptic confirms it)
-            Spec(PEN_READS, R.string.monitor_channel_pen_reads, NotificationManager.IMPORTANCE_HIGH, Group.INFO, Kind.INFO, silent = true),
             Spec(PEN_CHECK, R.string.monitor_channel_pen_check, NotificationManager.IMPORTANCE_DEFAULT, Group.INFO, Kind.INFO),
             // *Treatment not saved* (the lock-screen countdown kept a draft): seen after the unlock, never a sound (the
             // person was just looking at the dialog)
@@ -297,7 +291,6 @@ object NotificationIds {
     const val SENSOR_ENDED = 12
     const val SENSOR_WARMUP = 13
     const val SENSOR_READY = 14
-    const val PEN_READS = 20
     const val PEN_CHECK = 21
 
     /** *Treatment not saved*: what the quick dialog's lock-screen countdown closed on. */

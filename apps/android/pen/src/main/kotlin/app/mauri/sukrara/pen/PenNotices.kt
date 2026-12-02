@@ -15,21 +15,18 @@ import app.mauri.sukrara.pen.engine.Ledger
 import app.mauri.sukrara.pen.engine.PenEntry
 import kotlinx.coroutines.launch
 
-/** Where the pen notifications go (`AppGraph` wires the `:monitor` channels and Sukrara's info group). */
+/** Where the pen's question notification goes (`AppGraph` wires the `:monitor` channel and Sukrara's info group). */
 class PenNotificationPorts(
-    val readsChannel: String,
     val checkChannel: String,
     val group: String,
-    val post: (Kind, Notification) -> Unit,
-    val cancel: (Kind) -> Unit,
-) {
-    enum class Kind { Read, Check }
-}
+    val post: (Notification) -> Unit,
+    val cancel: () -> Unit,
+)
 
 /**
- * The pen's notifications: *Pen reads* carries a plain read's result as a heads-up ([read]; a read that asks something
- * shows the card instead, [PenShow]); *Pen doses to check* carries what waits for the person (a question), is ongoing,
- * and is posted again on every change and app start until it's answered.
+ * The pen's one notification, *Pen doses to check*: what waits for the person (a question), ongoing, posted again on
+ * every change and app start until it's answered. A read's result has none: its full-screen moment shows it, and the
+ * treatment it logged is in Sukrara's list like any other.
  */
 class PenNotices(
     private val ctx: Context,
@@ -63,7 +60,6 @@ class PenNotices(
     private fun label(a: PenAction): String =
         when (a) {
             PenAction.Undo -> ctx.getString(R.string.pen_undo)
-            PenAction.AddTreatment -> ctx.getString(R.string.pen_add_treatment)
             PenAction.TurnOn -> ctx.getString(R.string.pen_turn_on)
             PenAction.No -> ctx.getString(R.string.pen_no)
             is PenAction.Suggest -> a.label
@@ -74,84 +70,6 @@ class PenNotices(
             is PenAction.Choose -> ctx.getString(R.string.pen_choose)
         }
 
-    /**
-     * A plain read's result ([PenShow.of] → [PenShow.Notification]) as a heads-up on *Pen reads* (#235): it peeks for a
-     * few seconds without blocking the app behind it, then waits in the shade (replaced by the next read, gone after
-     * 2 h or once undone, swiped away). TalkBack hears its ticker, amounts spoken as units; the lock screen only *Pen
-     * read*. A logged read has *Undo* and *Add treatment*; a failure or *Nothing new* only says so.
-     */
-    fun read(
-        st: PenReadState,
-        canUndo: Boolean,
-    ) {
-        if (st.stage == PenReadState.Stage.Reading || st.undone) return
-        val card = text.card(st)
-        val line = card.lines.joinToString(" · ")
-        val b =
-            base(ports.readsChannel)
-                // every read peeks, also one replacing the last read's notification
-                .setOnlyAlertOnce(false)
-                .setContentTitle(card.title)
-                .setContentText(line)
-                .setStyle(Notification.BigTextStyle().bigText(card.lines.joinToString("\n")))
-                .setTicker(text.spoken(listOf(card.title, line).filter { it.isNotEmpty() }.joinToString(". ")))
-                .setCategory(if (card.error) Notification.CATEGORY_ERROR else Notification.CATEGORY_STATUS)
-                // its *Add treatment* has the other insulin first as long as it is up
-                .setTimeoutAfter(KindOrder.PEN_S * 1000)
-                .setAutoCancel(true)
-                // no amounts on the lock screen: the public version only says a pen was read
-                .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setPublicVersion(
-                    Notification
-                        .Builder(ctx, ports.readsChannel)
-                        .setSmallIcon(ctx.applicationInfo.icon)
-                        .setContentTitle(ctx.getString(R.string.pen_notif_public))
-                        .setGroup(ports.group)
-                        .build(),
-                )
-        if (st.entries.isNotEmpty()) {
-            if (canUndo) b.addAction(action(PenAction.Undo, label(PenAction.Undo)))
-            b.addAction(
-                Notification.Action
-                    .Builder(
-                        null,
-                        ctx.getString(R.string.pen_add_treatment),
-                        PendingIntent.getActivity(
-                            ctx,
-                            401,
-                            addTreatment(ctx, st.entries.maxByOrNull { it.t }),
-                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                        ),
-                    ).build(),
-            )
-        }
-        ports.post(PenNotificationPorts.Kind.Read, b.build())
-    }
-
-    /** The notification's *Undo* went through: it says so in place (no second peek) for a minute. */
-    fun undone() {
-        val b =
-            base(ports.readsChannel)
-                .setContentTitle(ctx.getString(R.string.pen_undone))
-                .setContentText(ctx.getString(R.string.pen_undone_text))
-                .setTimeoutAfter(60_000L)
-                .setAutoCancel(true)
-        ports.post(PenNotificationPorts.Kind.Read, b.build())
-    }
-
-    fun cancelRead() = ports.cancel(PenNotificationPorts.Kind.Read)
-
-    /** The notification's *Undo* came too late (something changed since, or Sukrara restarted): say so, never silently. */
-    fun undoFailed() {
-        val b =
-            base(ports.readsChannel)
-                .setContentTitle(ctx.getString(R.string.pen_undo_failed))
-                .setContentText(ctx.getString(R.string.pen_undo_failed_text))
-                .setTimeoutAfter(2 * 3600_000L)
-                .setAutoCancel(true)
-        ports.post(PenNotificationPorts.Kind.Read, b.build())
-    }
-
     /** The questions still open: the oldest with its answers, or a count; cancelled when none is open. */
     fun sync(
         l: Ledger,
@@ -159,7 +77,7 @@ class PenNotices(
     ) {
         val open = l.open().sortedBy { it.at }
         if (open.isEmpty()) {
-            ports.cancel(PenNotificationPorts.Kind.Check)
+            ports.cancel()
             return
         }
         val q = open.first()
@@ -180,40 +98,10 @@ class PenNotices(
                 }
             }
         }
-        ports.post(PenNotificationPorts.Kind.Check, b.build())
+        ports.post(b.build())
     }
-
-    /** *Pen reads* can't show: the app's notifications or that channel are blocked in Android settings (results show as the card). */
-    fun readBlocked(): Boolean {
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        return !nm.areNotificationsEnabled() ||
-            nm.getNotificationChannel(ports.readsChannel)?.importance == NotificationManager.IMPORTANCE_NONE
-    }
-
-    /** Android's settings page of the *Pen reads* channel. */
-    fun readChannelSettings(): Intent =
-        Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, ports.readsChannel)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     companion object {
-        /**
-         * The quick Add treatment dialog over the current app; after a read, at the time of its newest injection
-         * [after]. THE kinds' order focuses the other insulin while the read is new ([KindOrder.PEN_S]: as long as
-         * this notification lasts): Long-acting after a rapid pen, Rapid after a long one.
-         */
-        fun addTreatment(
-            ctx: Context,
-            after: PenEntry? = null,
-        ): Intent =
-            Intent(NavTargets.ACTION_QUICK_TREATMENT)
-                .setPackage(ctx.packageName)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .apply {
-                    if (after != null) putExtra(NavTargets.EXTRA_AT, after.t * 1000)
-                }
-
         /** Sukrara's home (a question chosen on its card). */
         fun home(
             ctx: Context,
@@ -249,7 +137,6 @@ class PenActionReceiver : BroadcastReceiver() {
                 runCatching {
                     module.ready()
                     when (i.action) {
-                        UNDO -> module.undoLast()
                         SUGGEST -> qid?.let { module.pens.acceptSuggestion(it, keys) }
                         PRIMING -> qid?.let { module.pens.allPriming(it, keys) }
                         SAME -> qid?.let { module.pens.answerMatch(it, i.getStringExtra(EXTRA_ENTRY), keys) }
@@ -263,7 +150,6 @@ class PenActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val UNDO = "app.mauri.sukrara.pen.UNDO"
         const val SUGGEST = "app.mauri.sukrara.pen.SUGGEST"
         const val PRIMING = "app.mauri.sukrara.pen.PRIMING"
         const val SAME = "app.mauri.sukrara.pen.SAME"
@@ -277,10 +163,6 @@ class PenActionReceiver : BroadcastReceiver() {
         ): Intent {
             val i = Intent(ctx, PenActionReceiver::class.java)
             when (a) {
-                PenAction.Undo -> {
-                    i.setAction(UNDO)
-                }
-
                 is PenAction.Suggest -> {
                     i.setAction(SUGGEST).putExtra(EXTRA_QUESTION, a.question).putExtra(EXTRA_KEYS, a.keys.toTypedArray())
                 }

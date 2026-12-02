@@ -1551,7 +1551,7 @@ class AppGraph(
             reading: () -> Unit,
         ) = pens.readInDialog(tag, view, reading)
 
-        override suspend fun undo() = pens.pens.undoLast().also { if (it) pens.notices.cancelRead() }
+        override suspend fun undo() = pens.pens.undoLast()
 
         override suspend fun tapHintDue() = pens.tapHintDue()
 
@@ -1565,18 +1565,6 @@ class AppGraph(
      */
     val pens: PensModule by lazy {
         val info = NotificationGroups.Group.INFO
-
-        fun id(kind: PenNotificationPorts.Kind) =
-            if (kind == PenNotificationPorts.Kind.Read) NotificationIds.PEN_READS else NotificationIds.PEN_CHECK
-
-        fun channel(kind: PenNotificationPorts.Kind) =
-            if (kind ==
-                PenNotificationPorts.Kind.Read
-            ) {
-                Channels.PEN_READS
-            } else {
-                Channels.PEN_CHECK
-            }
         PensModule(
             context = app,
             logChanges = data.treatments.since(Instant.EPOCH),
@@ -1601,11 +1589,10 @@ class AppGraph(
             scope = scope,
             ports =
                 PenNotificationPorts(
-                    readsChannel = Channels.PEN_READS,
                     checkChannel = Channels.PEN_CHECK,
                     group = info.key,
-                    post = { kind, n -> NotificationGroups.post(app, id(kind), n, info, channel(kind)) },
-                    cancel = { kind -> NotificationGroups.cancel(app, id(kind), info) },
+                    post = { n -> NotificationGroups.post(app, NotificationIds.PEN_CHECK, n, info, Channels.PEN_CHECK) },
+                    cancel = { NotificationGroups.cancel(app, NotificationIds.PEN_CHECK, info) },
                 ),
         )
     }

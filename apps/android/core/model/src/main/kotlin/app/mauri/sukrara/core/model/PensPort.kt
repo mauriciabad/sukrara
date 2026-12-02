@@ -184,8 +184,6 @@ data class PenTaps(
     /** Android blocks this app's tag intents (Android 15+): no tap reaches it until the user allows it. */
     val blocked: Boolean,
     val nfcOff: Boolean,
-    /** The *Pen reads* channel or the app's notifications are off: plain read results show as the card. */
-    val notifyBlocked: Boolean,
     /**
      * Juggluco is installed: it reads any pen tapped while it is open on screen (its reader mode, which no setting turns
      * off), so its doses then end up in both apps. Android tells no app which app is in front or whether another app may
@@ -287,12 +285,10 @@ interface PensPort {
     /** Android's state for the taps, read again whenever a screen comes back. */
     fun taps(): PenTaps
 
-    /** Android's screens that fix [taps]: tag intents, NFC, the *Pen reads* channel. */
+    /** Android's screens that fix [taps]: tag intents, NFC. */
     fun openTagSettings(): Boolean
 
     fun openNfcSettings()
-
-    fun openNotifySettings()
 }
 
 /**

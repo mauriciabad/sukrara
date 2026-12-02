@@ -214,6 +214,18 @@ class TrendEverywhereTest {
             } else {
                 "not its surface"
             }
+        // the pen read's moment: its glucose chip, its own surface
+        asked.clear()
+        GlucoseCard.faceObserver = { surface, _ -> if (Thread.currentThread() == me) asked += surface }
+        val penChip =
+            try {
+                app.mauri.sukrara.pen.PenGlucoseChip
+                    .look(s, nowS, GlucoseUnit.MGDL)!!
+            } finally {
+                GlucoseCard.faceObserver = null
+            }
+        out["pen glucose"] =
+            if (asked.isNotEmpty() && asked.all { it == CardSurface.PEN_GLUCOSE }) penChip.arrowText!! else "not its surface"
         return out
     }
 

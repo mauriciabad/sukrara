@@ -598,7 +598,6 @@
     <string name="st_pens_reading">Leer plumas de insulina</string>
     <string name="st_pens_reading_ask">Desactivado · pregunta cuando tocas una pluma</string>
     <string name="st_pens_reading_footer">Acerca la pluma a la parte trasera del móvil, desbloqueado, desde cualquier app: Sukrara registra la insulina inyectada y separa el purgado. Desactivado: acercar la pluma no hace nada; tus plumas y tratamientos se mantienen.</string>
-    <string name="st_pens_notify">Notificaciones de lectura de la pluma</string>
     <string name="st_pens_detection">Detección automática</string>
     <string name="st_pens_prime_below">El purgado es menor que</string>
     <string name="st_pens_prime_before">Purgado con antelación</string>
@@ -628,7 +627,6 @@
     <string name="st_pens_antenna_desc">La parte trasera de este móvil con un círculo donde está su antena NFC</string>
     <string name="st_pens_juggluco">Si tocas la pluma con Juggluco abierto en pantalla, la lee Juggluco, y las dos apps acaban con sus dosis. Tócala con Juggluco cerrado.</string>
     <string name="st_pens_nfc_off_summary">Los toques de pluma necesitan NFC · abrir los ajustes de NFC</string>
-    <string name="st_pens_notify_blocked">Bloqueadas: cada lectura muestra una tarjeta encima de la app · toca para permitir</string>
     <string name="st_pens_yours">Tus plumas</string>
     <string name="st_pens_none">Aún no hay plumas</string>
     <string name="st_pens_none_summary">Acerca tu pluma a la parte trasera del teléfono para añadirla</string>

@@ -607,7 +607,6 @@
     <string name="st_pens_reading">Read insulin pens</string>
     <string name="st_pens_reading_ask">Off · asks when you tap a pen</string>
     <string name="st_pens_reading_footer">Hold your pen to the back of the phone, unlocked, from any app: Sukrara logs the insulin you injected and keeps priming apart. Off: pen taps do nothing; your pens and treatments stay.</string>
-    <string name="st_pens_notify">Pen read notifications</string>
     <string name="st_pens_detection">Automatic detection</string>
     <string name="st_pens_prime_below">Priming is smaller than</string>
     <string name="st_pens_prime_before">Priming ahead of time</string>
@@ -637,7 +636,6 @@
     <string name="st_pens_antenna_desc">The back of this phone with a circle where its NFC antenna is</string>
     <string name="st_pens_juggluco">A pen tapped while Juggluco is open on screen is read by Juggluco instead, and both apps end up with its doses. Tap it with Juggluco closed.</string>
     <string name="st_pens_nfc_off_summary">Pen taps need NFC · open NFC settings</string>
-    <string name="st_pens_notify_blocked">Blocked: each read shows a card over the app · tap to allow</string>
     <string name="st_pens_yours">Your pens</string>
     <string name="st_pens_none">No pens yet</string>
     <string name="st_pens_none_summary">Hold your pen to the back of the phone to add it</string>

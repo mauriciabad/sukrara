@@ -847,48 +847,60 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
 
 - [ ] Fresh install (*Ask*): the first tap shows *Log this pen in Sukrara?*; nothing logged; *Turn on* → *New pen
       added · … · 412 earlier doses left out* with *Log 8.5u* + *Set up* (opens the pen's page: Name, Insulin, *Log it*; no separate setup screen); *No* → later taps do nothing, Settings off.
-- [ ] `1, 0.5, 8, 0.5` (#235) → a heads-up *8.5u logged · Rapid · 13:12 · 1.5u primed* with *Undo* + *Add
-      treatment*, a success haptic, no card left: scroll the app behind (Android's Settings, a long list) while it
-      peeks; home row `8.5u rapid · from the pen`. A second read peeks again. Lock screen: *Pen read* only. TalkBack
-      reads *8.5 units logged…*. *Undo* on it → *Undone* in place.
-- [ ] *Undo* → *Undone*; a merged typed treatment is back with its note; Doses read *Not logged* → *Log this injection*.
-- [ ] A read that asks (`1, 1.5` 40 min ago; a big read; *Ask*) keeps the card; the last read's heads-up goes. *Pen
-      reads* blocked (long-press → off): a plain read shows the card for 6 s, and Settings › Insulin pens shows *Pen
-      read notifications · Blocked…*, which opens the channel page.
-- [ ] Rescan → *Nothing new*; top-up → *Now 8.5u · 0.5u added*; `1, 1.5` 40 min ago → *Priming or injected?* card
-      + home card + notification, *Log 1.5u* clears all three.
+- [ ] `1, 0.5, 8, 0.5` (#235) → the full-screen moment over the app (blurred behind it; with *Remove animations* or
+      battery saver the near-solid surface): *Rapid insulin logged* · *8.5u* settling in (one haptic), pills *13:12 · 2
+      min ago* and *1.5u primed before (not counted)*, the glucose chip top right (struck when late), *Also took* Long +
+      Carbs, *Undo* + *Done* filling back over 8 s, then it fades back to the app; no notification at all (shade empty
+      of pen reads); home row `8.5u rapid · from the pen`. Touch the screen: the countdown restarts. TalkBack: the
+      headline reads *8.5 units, Rapid insulin logged*, each pill one node, it never closes by itself.
+- [ ] One injection, never a sum (#235 round 2): `PEN_READ --es doses "-190:6,-2:4"` → *Latest of 2 injections
+      logged* · *4u*, the 6u as its own row (*Earlier injection*, its time and *3 h 10 min ago*), never 10u; a top-up
+      (`-12:8.5` read, then `-5:1`) → *9.5u* with *2 doses · one injection (7 min apart)*, the 1u marked *since the
+      last read*.
+- [ ] *Also took*: tap Carbs → number pad, the countdown stops (also with nothing typed yet), the number shrinks;
+      type 45 → *Save 45g carbs*; *Save* (or the keyboard's Done) → it closes, home's list has 45g carbs at the
+      injection's time. Again with Back after typing → saved too. 600 g → red field and the limits line, *Save*
+      disabled. After a long pen the fields are Rapid + Carbs; while low, Carbs comes first.
+- [ ] *Undo* on the moment → *Undone · Nothing from this read is logged.*, then it closes; a merged typed treatment
+      is back with its note; Doses read *Not logged* → *Log this injection*. After the moment closed the entry is
+      deleted from home's list (swipe + *Undo*, or its sheet).
+- [ ] A read that asks (`1, 1.5` 40 min ago; a big read; *Ask*) stays until answered: big answers, *Decide later*
+      (*Close* for *Check it*), no countdown; a logged dose that also asks shows the question's block under the number.
+- [ ] Rescan → *Nothing new* with *Last injection* as a row; `1, 1.5` 40 min ago → *Priming or injected?* on the
+      moment + home card + notification, *Log 1.5u* clears all three.
 - [ ] Pen treatment sheet: flip a dose → header updates, *Save* → snackbar *Treatment changed · Undo*; all priming → *Remove from
       log*; TalkBack reads one node per dose with *Mark as injected / priming*.
 - [ ] Type 8u rapid within 45 min of a pen treatment → *Already logged by your pen?*; carbs in the same save are saved.
       Rotate with the question open: it is asked again. Over the lock screen the countdown ring stands still while it is
       open; *Cancel* → the form, the ring runs again.
-- [ ] Light and dark (`adb shell cmd uimode night yes|no`, #181): the read card over home and over another app
-      (Android's Settings), *Already logged by your pen?* and Add treatment follow the phone's theme; the navigation
-      bar handle under the card stays legible; switching the theme while the card is up redraws it in the new theme.
-- [ ] On Android 17 a pen tap from another app opens the card (no `does not have DISPATCH_NFC_MESSAGE permission` in
+- [ ] Light and dark (`adb shell cmd uimode night yes|no`, #181): the read's moment over home and over another app
+      (Android's Settings), *Already logged by your pen?* and Add treatment follow the phone's theme; switching the
+      theme or rotating while the moment is up redraws it with what was typed kept.
+- [ ] On Android 17 a pen tap from another app opens the moment (no `does not have DISPATCH_NFC_MESSAGE permission` in
       logcat `NfcDispatcher`); a Libre tap with Sukrara closed opens the New sensor screen (0.11.47).
 - [ ] Taps blocked (the debug `PEN_TAGS --ez blocked true` command on the emulator, with *Open Sukrara when you scan
       a sensor* on for the sensor part; on a phone, Android's own tag-intent screen): home banner names what's blocked (pen / sensor / both) with *Turn off* and *Allow*; the
       pens and Glucose source pages show the card on top (the sensor page also turns its *Open Sukrara when you scan a
       sensor* row into a warning row); *Allow* opens Android's screen; back allowed → everything gone. Ask state: no
       home banner, pens page card only. Light and dark.
-- [ ] Big read (`PEN_READ --ez first true --el firstAgo 7200 --es doses "-6000:6,-3000:5,-30:4"`): the card says *3
-      injections logged · Since <day> <time>* with *Review* first and *Undo*; the doses are on the graph. *Review* →
+- [ ] Big read (`PEN_READ --ez first true --el firstAgo 7200 --es doses "-6000:6,-3000:5,-30:4"`): the moment says *Latest
+      of 3 injections logged* · *4u* with the 5u and 6u as rows (their days), *Review* first and *Undo*; the doses are on the graph. *Review* →
       *Review read* with *3 injections logged on <today>*, only that read's rows; a row opens its sheet. *Undo this
       read* → dialog → *Undo read* → snackbar *Read undone*, the rows stay as *Not logged*, the graph loses them. Again
       with a row's treatment deleted first (sheet *Delete*) → *Couldn't undo: some of these treatments changed since…*,
       nothing else changes. The pen page shows *Review the last read* until undone. An everyday read (`-30:4` alone)
-      has no *Review* (a heads-up instead). Spanish.
+      has no *Review*. Spanish.
 - [ ] Pens page intro: the phone's back with the circle on this phone's NFC antenna (the same spot as the new-sensor
       scan) and *Touch the back of the phone with the end of your pen…*; TalkBack reads the drawing's description and
       the sentence. `PEN_JUGGLUCO --ez installed true` with reading On → footer *A pen tapped while Juggluco is open on screen…*
       (text only); `false` + resume → gone. Main switch: fresh install *Off · asks when you tap a pen*; on → the
       settings and pens show; off → only *Your pens* (if any) and the footers; no row icon twice on the page.
 - [ ] A bank / transit card or a passport held to the phone (reading on): nothing at all (no card, no vibration, no
-      notification); only a pen tap shows the card (the filter is IsoDep + NfcA since 0.11.46).
-- [ ] Failed read → red card, REJECT haptic, nothing logged; a second one within 2 min adds the tips. The card springs
-      up; while reading the wavy ring fills with a tick per segment; a logged dose pops a check and its digits roll in (*8.5u
-      logged*: the old and new value only, never 0.5 → 1 → 1.5); a failure shakes once. *Remove animations* on: none of it, a still ring, final numbers.
+      notification); only a pen tap shows the moment (the filter is IsoDep + NfcA since 0.11.46).
+- [ ] Failed read (`PEN_READ --ez fail true`) → red moment, REJECT haptic, nothing logged; a second one within 2 min
+      adds the tips; the mark shakes once. While reading the wavy ring fills with a tick per segment; a logged dose
+      settles in (its final number from the first frame, never 0.5 → 1 → 1.5). *Remove animations* on: none of it, a
+      still ring, final numbers, the close at once.
 - [ ] Home question card (`PEN_READ` with `1, 1.5` 40 min ago, and a typed 8u near an 8.5u read twice for *Same
       injection?*): under the glucose card, never above it; *Log 1.5u* / *All priming* answer it and the next one fades
       in; several typed treatments → *Choose* → the sheet (radio rows, *None of these*, *Save* disabled until a choice);
@@ -896,15 +908,13 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
 - [ ] Add treatment with a pen (a real pen, on the phone, by the user): *Injected? Hold your pen to the phone.* under
       the fields; holding the pen → *Reading your pen…*, the dose is in Rapid at once (Long-acting for a long pen; no count inside the field) and
       *When* moves to its time, *Logged from your pen · 1.5u primed* + *Undo*; type carbs, *Save* → only the carbs are
-      new; change the dose by hand → *Already logged by your pen?*. A read card's *Add treatment* → the dialog at the
-      injection's time with the other insulin focused. Rapid typed by hand with a pen known → toast *… · Next time,
+      new; change the dose by hand → *Already logged by your pen?*. Rapid typed by hand with a pen known → toast *… · Next time,
       just tap your pen* (once a day, 3 times). A day without a read → *Pen read 1d ago* on the treatments' title opens
       the pen. Carbs typed alone → *Injected? Hold your pen to the phone.* under the treatments for an hour.
 - [ ] Uploads (LibreView / Nightscout / Tidepool on): a pen dose goes up only 10 min after its last dose; a top-up
       within those 10 min goes up as one treatment.
-- [ ] *Pen reads* (`dumpsys notification --noredact`): channel `pen.reads` importance 4, no sound; in Sukrara's info
-      group (`g:app.mauri.sukrara.INFO`), never in `g:Aggregate_…` with the glucose card or an alert (`ALERTS --es kinds
-      high`), chip on and off; `pen.results` is gone from the app's channels.
+- [ ] Channels (`dumpsys notification --noredact`): `pen.reads` and `pen.results` are gone from the app's channels;
+      *Pen doses to check* stays in Sukrara's info group (`g:app.mauri.sukrara.INFO`).
 - [ ] Treatment dialog with pen reading on: no pen icon in the title row; a pen with nothing new → *Nothing new* under
       the fields for 3 s; a failed read → red *Couldn't read the pen* for 3 s.
 - [ ] Untested NovoPen 6 (a new pen whose doses are all whole units: `PEN_READ --es serial NP6000001 --es doses
@@ -924,7 +934,7 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       values, *Reset* restores them). Changing *One injection* to 15 min and reading `4` then `4` 12 min later logs one 8u
       treatment; treatments already logged keep their split. Search finds every row.
 - [ ] A new pen whose last injection matches a hand-typed treatment: the pen page's card says *Matches your 8u treatment at …*
-      and the button *Replace your treatment* (*Reemplazar tu tratamiento*); tapping it replaces the typed treatment (pen time and amount) and the card goes; the read card's pill *Replace with
+      and the button *Replace your treatment* (*Reemplazar tu tratamiento*); tapping it replaces the typed treatment (pen time and amount) and the card goes; the moment's *Replace with
       8.5u*; Doses read → the session's sheet *Replace your treatment*. Without a match: *Log it* / *Log 8.5u* / *Log this
       injection* as before.
 - [ ] Follower: no Insulin pens row; pen treatments open read-only.
