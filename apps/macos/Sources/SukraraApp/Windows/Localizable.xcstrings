@@ -14293,18 +14293,18 @@
         }
       }
     },
-    "Sparkline and arrow" : {
+    "Arrow and sparkline" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sparkline and arrow"
+            "value" : "Arrow and sparkline"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Minigráfico y flecha"
+            "value" : "Flecha y minigráfico"
           }
         }
       }

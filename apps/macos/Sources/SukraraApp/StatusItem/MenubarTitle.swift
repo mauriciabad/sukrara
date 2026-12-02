@@ -84,21 +84,22 @@ struct MenubarStyle: Equatable, Sendable {
         case round
     }
 
+    /// In the Settings order: the default first.
     enum Trend: String, CaseIterable, Sendable {
+        /// The arrow beside the value, then the sparkline (the owner: "arrow and trendline by default", in the order
+        /// value, arrow, sparkline: a value and its arrow always side by side).
+        case both
         case arrow
         /// The last hours as a line, Sukrara Aura's (#219).
         case sparkline
-        /// The sparkline, then the arrow (the owner: "arrow and sparkline at the same time"): where the readings came
-        /// from, then where they're heading.
-        case both
     }
 
     var value = Value.mixed
     var corners = Corners.round
     var color = true
-    var trend = Trend.arrow
+    var trend = Trend.both
 
-    init(value: Value = .mixed, corners: Corners = .round, color: Bool = true, trend: Trend = .arrow) {
+    init(value: Value = .mixed, corners: Corners = .round, color: Bool = true, trend: Trend = .both) {
         self.value = value
         self.corners = corners
         self.color = color
@@ -110,7 +111,7 @@ struct MenubarStyle: Equatable, Sendable {
         value = Value(rawValue: store.value(MacSettings.menubarValue)) ?? .mixed
         corners = Corners(rawValue: store.value(MacSettings.menubarPillCorners)) ?? .round
         color = store.value(MacSettings.menubarColor)
-        trend = Trend(rawValue: store.value(MacSettings.menubarTrend)) ?? .arrow
+        trend = Trend(rawValue: store.value(MacSettings.menubarTrend)) ?? .both
     }
 
     /// The ranges the mixed style shows as a pill: the urgent ones.
@@ -165,7 +166,7 @@ struct MenubarTitle: Equatable {
     var pill = false
     /// The pill's corners.
     var corners = MenubarStyle.Corners.round
-    /// The sparkline before the arrow (`Trend.both`; without its ray: the arrow says it).
+    /// The sparkline after the arrow (`Trend.both`; without its ray: the arrow says it).
     var spark: MenubarSpark?
     /// The bell with a slash: Mute all or a side's mute is on (the panel says which and until when).
     var muted: Bool

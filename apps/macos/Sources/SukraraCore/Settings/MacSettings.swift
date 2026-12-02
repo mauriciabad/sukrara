@@ -67,8 +67,9 @@ public enum MacSettings {
     public static let menubarPillCorners = SettingSpec(key: SettingsSpec.Keys.menubarPillCorners, defaultValue: "round")
     /// The menu bar coloured by range (schema `statusbar.macColor`); off = the menu bar's own colour.
     public static let menubarColor = SettingSpec(key: SettingsSpec.Keys.menubarColor, defaultValue: true)
-    /// The menu bar's trend (schema `statusbar.macTrend`): the arrow or the sparkline of the last hours.
-    public static let menubarTrend = SettingSpec(key: SettingsSpec.Keys.menubarTrend, defaultValue: "arrow")
+    /// The menu bar's trend (schema `statusbar.macTrend`): the arrow, the sparkline of the last hours, or both (the
+    /// default: the arrow beside the value, then the line).
+    public static let menubarTrend = SettingSpec(key: SettingsSpec.Keys.menubarTrend, defaultValue: "both")
     /// The quiet-alerts warning hidden for what was off then (`QuietWarning`, comma-separated); empty = not hidden.
     public static let quietHidden = SettingSpec(key: SettingsSpec.Keys.quietHidden, defaultValue: "")
     /// Where it comes from (`SourceKind`: another Sukrara, or Juggluco on the home network); empty = not answered yet.

@@ -157,9 +157,10 @@ import Testing
         }
     }
 
-    /// The owner: "arrow and sparkline at the same time": the line (without its ray: the arrow says it), then the arrow;
-    /// VoiceOver says the same.
-    @Test func bothDrawTheSparklineThenTheArrow() throws {
+    /// The owner: "arrow and trendline by default", in the order value, arrow, sparkline (a value and its arrow always
+    /// side by side); the line without its ray (the arrow says it); VoiceOver says the same.
+    @Test func bothDrawTheArrowBesideTheValueThenTheSparkline() throws {
+        #expect(MenubarStyle().trend == .both)
         let t = title(112, style: MenubarStyle(trend: .both))
         guard case .arrow = t.mark else {
             Issue.record("no arrow: \(t.mark)")
@@ -172,6 +173,22 @@ import Testing
         #expect(
             w == GlucoseCard.sparkSize.width - MenubarPicture.rayRoom + MenubarPicture.gap + MenubarPicture.arrowSize)
         #expect(title(112, style: MenubarStyle(trend: .sparkline)).spark == nil)
+        // with a pill: the arrow right after it, the line after the arrow
+        let p = title(276, rate: 1.2, style: MenubarStyle(value: .pill, trend: .both))
+        let img = try #require(MenubarPicture.cgImage(p, dark: false, scale: 2))
+        let px = try #require(Pixels(img))
+        let pill = MenubarPicture.pillWidth(p.value, p.corners)
+        let h = MenubarPicture.size(p).height
+        func inked(_ from: CGFloat, _ to: CGFloat) -> Int {
+            var n = 0
+            for x in stride(from: from, to: to, by: 0.5) {
+                for y in stride(from: 0, to: h, by: 0.5) where px.at(x: x, y: y).a > 0.5 { n += 1 }
+            }
+            return n
+        }
+        let arrowEnd = pill + MenubarPicture.gap + MenubarPicture.arrowSize
+        #expect(inked(pill + MenubarPicture.gap, arrowEnd) > 10)
+        #expect(inked(arrowEnd + MenubarPicture.gap, MenubarPicture.size(p).width) > 10)
     }
 
     /// The owner: the line's tip (the ray) is in the end dot's colour.
