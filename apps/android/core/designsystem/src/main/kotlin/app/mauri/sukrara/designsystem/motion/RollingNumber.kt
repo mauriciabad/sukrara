@@ -35,8 +35,9 @@ import androidx.compose.ui.text.TextStyle
  * `.contentTransition(.numericText())`: only the old and the new value are ever shown, never values in between. Each
  * digit that changed rolls to its new digit (up when the number rises, down when it falls) and the rest stays still.
  * Digits are lined up on the decimal separator and drawn with tabular figures, so 8.5 → 9.5 keeps its width and its
- * separator; a digit or decimal only one of the values has rolls in or out while its width grows or shrinks. The words
- * around the number in [text] (*u logged*, *From pen · *) change at once. [rollIn]: the digits roll in when it first
+ * separator; a digit or decimal only one of the values has rolls in or out while its width grows or shrinks. When the words
+ * around the number in [text] change too (*From pen* → *From pen · 1.5u primed*), the whole text crossfades instead.
+ * [rollIn]: the digits roll in when it first
  * shows (a dose just logged). TalkBack hears only [spoken] (the final text); reduced motion: the final text at once.
  */
 @Composable
@@ -54,7 +55,34 @@ fun RollingNumber(
         Text(text, said, color = color, style = tabular)
         return
     }
+    // the same words around it: the digits roll; other words (a number appearing in a line, *Nothing injected* → *4u
+    // rapid*): the whole text crossfades, so words never show without their number or a number without its words
     val parts = NumberText.of(text)
+    val words = parts.prefix to parts.suffix
+    // the text each set of words last had, for a text that crossfades out
+    val last = remember { mutableMapOf<Pair<String, String>, NumberText>() }
+    last[words] = parts
+    AnimatedContent(
+        words,
+        said,
+        transitionSpec = {
+            fadeIn(Motion.defaultEffects()) togetherWith fadeOut(Motion.fastEffects()) using
+                SizeTransform(clip = false) { _, _ -> Motion.defaultSpatial() }
+        },
+        label = "number words",
+    ) { w ->
+        RollingDigits(if (w == words) parts else last.getValue(w), tabular, color, rollIn)
+    }
+}
+
+/** [parts] with its digits rolling from the last value shown (see [RollingNumber]). */
+@Composable
+private fun RollingDigits(
+    parts: NumberText,
+    style: TextStyle,
+    color: Color,
+    rollIn: Boolean,
+) {
     var entered by remember { mutableStateOf(!rollIn) }
     LaunchedEffect(Unit) { entered = true }
     val shown = if (entered) parts else parts.copy(whole = "", fraction = "")
@@ -65,16 +93,16 @@ fun RollingNumber(
     val room = remember { intArrayOf(0, 0) }
     room[0] = maxOf(room[0], parts.whole.length + 1)
     room[1] = maxOf(room[1], parts.fraction.length, FRACTION_ROOM)
-    Row(said.clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
-        if (parts.prefix.isNotEmpty()) Text(parts.prefix, color = color, style = tabular)
+    Row(Modifier.clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
+        if (parts.prefix.isNotEmpty()) Text(parts.prefix, color = color, style = style)
         shown.slots(room[0], room[1]).forEach { (slot, ch) ->
             key(slot) {
                 AnimatedContent(ch, transitionSpec = { roll(up) }, label = "digit") { c ->
-                    if (c != null) Text(c.toString(), color = color, style = tabular)
+                    if (c != null) Text(c.toString(), color = color, style = style)
                 }
             }
         }
-        if (parts.suffix.isNotEmpty()) Text(parts.suffix, color = color, style = tabular)
+        if (parts.suffix.isNotEmpty()) Text(parts.suffix, color = color, style = style)
     }
 }
 
