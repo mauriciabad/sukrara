@@ -197,6 +197,8 @@ class SetupModule(
     val llu: LluSourcePort = LluSourcePort.None,
     /** A sensor is paired on this phone (what a source change says stays). */
     val sensorPaired: suspend () -> Boolean = { false },
+    /** A Libre 3 is read on this phone: *LibreLinkUp* opens *Move to the Libre app* instead of a switch (#272). */
+    val libre3Read: suspend () -> Boolean = { false },
     /** Leaving the Sukrara link (one person, one link): what it asks and the leave itself. */
     val link: LinkPort = LinkPort.None,
     /**

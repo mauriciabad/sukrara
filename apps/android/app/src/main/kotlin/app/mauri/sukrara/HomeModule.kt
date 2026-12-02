@@ -15,12 +15,14 @@ import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.MaintenanceWindow
+import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.MoveRules
 import app.mauri.sukrara.core.model.PenAnswer
 import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.core.model.PenQuestionInfo
 import app.mauri.sukrara.core.model.PensPort
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.Treatment
@@ -133,6 +135,10 @@ class HomeModule(
     private val garminUpdate: () -> Flow<GarminUpdateTip?> = { flowOf(null) },
     /** The wearer's Sukrara is older than its followers' (docs/48). */
     private val sharingUpdate: () -> Flow<SharingUpdateTip?> = { flowOf(null) },
+    /** Another app on this phone has the sensor too (*Your sensor is in two apps*). */
+    private val sensorConflict: () -> Flow<SensorConflict?> = { flowOf(null) },
+    /** The way back to the Libre app (*Continue moving*, the gave-back state). */
+    private val moveBack: () -> Flow<MoveProgress?> = { flowOf(null) },
 ) : HomeDeps {
     override val treatments: TreatmentsRepository get() = data.treatments
 
@@ -194,6 +200,8 @@ class HomeModule(
         scope.launch { garminOff().collect { t -> env.update { it.copy(garminOff = t) } } }
         scope.launch { garminUpdate().collect { t -> env.update { it.copy(garminUpdate = t) } } }
         scope.launch { sharingUpdate().collect { t -> env.update { it.copy(sharingUpdate = t) } } }
+        scope.launch { sensorConflict().collect { c -> env.update { it.copy(conflict = c) } } }
+        scope.launch { moveBack().collect { m -> env.update { it.copy(moveBack = m) } } }
         // LibreView maintenance's *Read the sensor in Sukrara*, the move tip, the sensor's end: only where MoveRules allow it
         scope.launch {
             combine(moveFamily(), loopApp) { family, loop ->

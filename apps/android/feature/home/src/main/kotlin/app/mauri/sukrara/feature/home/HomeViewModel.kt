@@ -352,7 +352,7 @@ class HomeViewModel(
                 glucose = glucose,
                 now = now,
                 look = look,
-                reason = NoDataReason.of(glucose, look, env.phoneApp, env.moveOffered),
+                reason = NoDataReason.of(glucose, look, env.phoneApp, env.moveOffered, env.conflict, env.moveBack),
                 maintenanceAhead =
                     env.maintenanceAhead?.takeIf {
                         it.start.isAfter(now) && Duration.between(now, it.start) <= MAINTENANCE_AHEAD &&

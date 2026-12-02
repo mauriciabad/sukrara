@@ -19,8 +19,8 @@
     <string name="newsensor_official_title">Stop the Libre app first</string>
     <string name="newsensor_official_text">If the Libre app and Sukrara both read the sensor, it can stop working. Swiping it away isn\'t enough: force-stop it (App info › Force stop) or uninstall it before you go on.</string>
     <string name="newsensor_takeover_libre_title">Take the sensor from the Libre app</string>
-    <string name="newsensor_takeover_libre_text">From the tap on, Sukrara reads your sensor: the Libre app gets no readings and rings no alarms, and LibreLinkUp gets nothing until Sukrara uploads to LibreView. Force-stop the Libre app first, so it doesn’t ring about a lost signal.</string>
-    <string name="newsensor_takeover_libre_back">To go back, scan the sensor with the Libre app, any day of its life.</string>
+    <string name="newsensor_takeover_libre_text">From the tap on, Sukrara reads your sensor and rings your alerts; the Libre app gets no readings and rings no alarms. Sukrara takes over its LibreView upload, so your clinic and LibreLinkUp followers keep seeing your glucose.\n\nForce-stop the Libre app first: with both on the sensor, neither gets readings.</string>
+    <string name="newsensor_takeover_libre_back">To go back: Settings › Sensor › Move to the Libre app.</string>
     <string name="newsensor_action_libre_app_info">Open the Libre app’s info</string>
     <string name="newsensor_action_take_over">Take over</string>
     <string name="newsensor_bt_permission_title">Allow nearby devices</string>
@@ -153,4 +153,52 @@
     <string name="newsensor_slow_title">Taking longer than usual?</string>
     <string name="newsensor_slow_text">Another app may still hold the sensor. Force-stop LibreLink or Juggluco (App info › Force stop) and keep the phone near the sensor.</string>
     <string name="newsensor_slow_scanned_text">Keep the phone near the sensor. A sensor paired with another phone can\'t pair here.</string>
+
+    <!-- Move to the Libre app (#272): the page's title and its main button [CHAR LIMIT=40] -->
+    <string name="move_title">Move to the Libre app</string>
+    <!-- What moving does, before the tap -->
+    <string name="move_intro">The Libre app reads your sensor again and rings its alarms.</string>
+    <string name="move_intro_new_sensor">Start your new sensor in the Libre app: it reads it and rings its alarms.</string>
+    <string name="move_with_llu">Sukrara keeps showing your glucose from LibreLinkUp, about 30 s late, and alerts as now.</string>
+    <string name="move_without_llu">Sukrara then shows no glucose, rings no alerts and your followers here see nothing, until you sign in to LibreLinkUp.</string>
+    <string name="move_history_stays">Your history here stays.</string>
+    <string name="move_sign_in_ahead">You’ll sign the Libre app in again once: have your LibreView password ready.</string>
+    <string name="move_new_libre_app">The Libre app may not take a running sensor (Abbott says to start the next one there). If it refuses, take it back in Sukrara and move when the sensor ends.</string>
+    <string name="move_wait_in_range">Moving takes a few minutes without readings: wait until you’re back in range.</string>
+    <!-- The steps after the tap; each ticks by itself -->
+    <string name="move_row_let_go">Sukrara let go of the sensor</string>
+    <string name="move_row_scan">Scan the sensor with the Libre app</string>
+    <string name="move_row_scan_text">Menu › Start New Sensor › Yes, then Next until it asks to scan. It warns the current sensor ends: it’s this same one, and it keeps its days.</string>
+    <string name="move_row_start_new">Start your new sensor in the Libre app</string>
+    <string name="move_row_start_new_text">Menu › Start New Sensor, then scan the new sensor.</string>
+    <string name="move_row_install">Install the FreeStyle Libre 3 app and scan the sensor</string>
+    <!-- %1$s: the LibreView account's email -->
+    <string name="move_row_install_text">Sign in as %1$s, then Menu › Start New Sensor and scan this one.</string>
+    <string name="move_row_sign_in">Sign the Libre app in again</string>
+    <!-- %1$s: the LibreView account's email -->
+    <string name="move_row_sign_in_text">Menu › Settings › Account Options › Sign Out, then Sign In with %1$s’s password. Tap OK when it signs out the previous smartphone.</string>
+    <string name="move_row_llu">LibreLinkUp gets your glucose again</string>
+    <!-- [CHAR LIMIT=30] -->
+    <string name="move_open_libre_app">Open the Libre app</string>
+    <string name="move_see_here_text">Sign in to LibreLinkUp and Sukrara shows your glucose again, about 30 s late.</string>
+    <!-- [CHAR LIMIT=30] -->
+    <string name="move_see_here">See your glucose here too</string>
+    <string name="move_come_back">To come back: Settings › Sensor › Take it back, any day of the sensor’s life.</string>
+    <!-- [CHAR LIMIT=20] -->
+    <string name="move_done">Done</string>
+
+    <!-- Keep it in Sukrara: the sensor is in two apps and the person keeps it here [CHAR LIMIT=30] -->
+    <string name="keep_title">Keep it in Sukrara</string>
+    <string name="keep_intro">Sukrara connects to your sensor again. Stop the other app and scan the sensor once: readings come back here.</string>
+    <string name="keep_row_stop_libre">Force-stop the Libre app</string>
+    <string name="keep_row_stop_juggluco">Force-stop Juggluco</string>
+    <string name="keep_row_stop_other">Force-stop the other app</string>
+    <string name="keep_row_stop_text">App info › Force stop. Uninstall it if you won’t go back soon: it may start again after a restart.</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="keep_open_app_info">Open App info</string>
+    <string name="keep_row_scan">Scan the sensor with your phone</string>
+    <string name="keep_row_scan_text">Hold the back of the phone to the sensor until it vibrates.</string>
+    <!-- [CHAR LIMIT=20] -->
+    <string name="keep_scan">Scan</string>
+    <string name="keep_row_readings">Readings are back</string>
 </resources>

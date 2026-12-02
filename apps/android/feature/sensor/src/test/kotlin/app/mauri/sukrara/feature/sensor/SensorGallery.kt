@@ -16,12 +16,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import app.mauri.sukrara.core.model.LibreAppHere
+import app.mauri.sukrara.core.model.MoveProgress
+import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.sensor.libreview.LibreViewSignInContent
 import app.mauri.sukrara.feature.sensor.libreview.SignInError
 import app.mauri.sukrara.feature.sensor.libreview.SignInUi
+import app.mauri.sukrara.feature.sensor.move.KeepHerePage
+import app.mauri.sukrara.feature.sensor.move.KeepHereUi
+import app.mauri.sukrara.feature.sensor.move.MoveBackPage
+import app.mauri.sukrara.feature.sensor.move.MoveBackUi
 import app.mauri.sukrara.feature.sensor.newsensor.NewSensorContent
 import app.mauri.sukrara.feature.sensor.newsensor.NewSensorStep
 import app.mauri.sukrara.feature.sensor.newsensor.Steps
@@ -34,7 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Every new-sensor step and the LibreView sign-in states for the UX review (synthetic only): light + dark × default +
+ * Every new-sensor step, the LibreView sign-in states and the way back to the Libre app for the UX review (synthetic only): light + dark × default +
  * largest font, one phone size, plus Spanish. Images go to build/outputs/roborazzi (no goldens are committed).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -59,6 +66,24 @@ class SensorGallery {
             "signed-in" to SignInUi.SignedIn("ana@example.com"),
         )
 
+    /** The way back to the Libre app (#272) and *Keep it in Sukrara*: before the tap, midway, done. */
+    private val moving = MoveProgress(at = 1, address = "AA", viaLlu = true, signIn = true, email = "ana@example.com")
+    private val moves =
+        listOf(
+            "move-before-llu" to MoveBackUi(llu = true, signIn = true, email = "ana@example.com"),
+            "move-before-alone-low" to MoveBackUi(llu = false, waitFirst = true, app = LibreAppHere.LibreNew),
+            "move-midway" to MoveBackUi(progress = moving, appPackage = "x"),
+            "move-scanned" to MoveBackUi(progress = moving.copy(scannedAt = 2), appPackage = "x"),
+            "move-done-alone" to MoveBackUi(progress = moving.copy(viaLlu = false, signIn = false, scannedAt = 2), appPackage = "x"),
+            "move-not-installed" to MoveBackUi(progress = moving.copy(viaLlu = false), app = LibreAppHere.None),
+        )
+    private val keeps =
+        listOf(
+            "keep-libre" to (KeepHereUi(OtherReader.LibreApp, "x") to false),
+            "keep-stopped" to (KeepHereUi(OtherReader.LibreApp, "x", connected = true) to true),
+            "keep-back" to (KeepHereUi(OtherReader.Juggluco, "x", connected = true, readingsBack = true) to true),
+        )
+
     @Composable
     private fun Frame(dark: Boolean, fontScale: Float, content: @Composable () -> Unit) {
         val density = LocalDensity.current
@@ -76,10 +101,18 @@ class SensorGallery {
         var step by mutableStateOf(steps.first().second)
         var ui by mutableStateOf<SignInUi>(SignInUi.SignedOut())
         var showSignIn by mutableStateOf(false)
+        var move by mutableStateOf<MoveBackUi?>(null)
+        var keep by mutableStateOf<Pair<KeepHereUi, Boolean>?>(null)
         compose.mainClock.autoAdvance = true
         compose.setContent {
             Frame(dark, fontScale) {
-                if (showSignIn) {
+                val m = move
+                val k = keep
+                if (m != null) {
+                    MoveBackPage(m, {}, {}, {}, onOpenLibreApp = {}, onSeeHere = {})
+                } else if (k != null) {
+                    KeepHerePage(k.first, k.second, {}, onOpenAppInfo = {}, onScan = {})
+                } else if (showSignIn) {
                     LibreViewSignInContent(ui, canSubmit = { _, _ -> true }, onSignIn = { _, _ -> }, onSignOut = {}, onBack = {})
                 } else {
                     // the Sensor ready page draws its first reading with the card renderer (surface sensor-ready)
@@ -97,6 +130,17 @@ class SensorGallery {
             ui = s
             compose.waitForIdle()
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/libreview-$prefix$name-$theme-$font.png")
+        }
+        moves.filter { only == null || it.first in only }.forEach { (name, s) ->
+            move = s
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/$prefix$name-$theme-$font.png")
+        }
+        move = null
+        keeps.filter { only == null || it.first in only }.forEach { (name, s) ->
+            keep = s
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/$prefix$name-$theme-$font.png")
         }
     }
 
@@ -124,6 +168,9 @@ class SensorGallery {
                     "accept-terms",
                     "again",
                     "signed-in",
+                    "move-before-llu",
+                    "move-midway",
+                    "keep-libre",
                 ),
         )
 }

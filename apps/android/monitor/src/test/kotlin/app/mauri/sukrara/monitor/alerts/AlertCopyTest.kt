@@ -114,6 +114,7 @@ class AlertCopyTest {
                 "maintenance" to NoDataWhy.Maintenance,
                 "update" to NoDataWhy.UpdateThisApp,
                 "update_wearer" to NoDataWhy.UpdateWearer,
+                "two_apps" to NoDataWhy.TwoApps,
             )
     }
 

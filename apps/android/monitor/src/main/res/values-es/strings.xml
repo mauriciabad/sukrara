@@ -41,6 +41,7 @@
     <string name="alert_context_maintenance">mantenimiento de LibreView</string>
     <string name="alert_context_update">actualiza Sukrara</string>
     <string name="alert_context_update_wearer">su Sukrara necesita actualizarse</string>
+    <string name="alert_context_two_apps">tu sensor está en dos apps</string>
     <string name="alert_text_no_data_last">Última lectura %1$s · %2$s</string>
     <string name="alert_relaxed_subtext">Avisos cada %1$s</string>
 
@@ -128,6 +129,7 @@
     <string name="monitor_notif_warming_up">Sensor calentando · listo a las %1$s</string>
     <string name="monitor_notif_bluetooth_off">El Bluetooth está apagado: actívalo para recibir lecturas</string>
     <string name="monitor_notif_core_missing">Esta versión no puede leer un sensor Libre 3</string>
+    <string name="monitor_notif_two_apps">Tu sensor está en dos apps: abre Sukrara para elegir una</string>
     <string name="monitor_chip_value">%1$s</string>
     <string name="monitor_chip_stale">%1$s</string>
     <string name="monitor_metric_mute_left">Restante</string>

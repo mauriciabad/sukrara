@@ -23,7 +23,10 @@ import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.librelinkup.LluUploader
 import app.mauri.sukrara.integrations.upload.UploadStatus
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -1392,4 +1395,60 @@ class LibreViewUploaderTest {
         assertEquals(LvWatchdog.Verdict.Fine, LvWatchdog.check(LvWatch(1_000, 600), 600, 1_600, 1_600))
         assertEquals(LvWatchdog.Verdict.Fine, LvWatchdog.check(LvWatch(1_000, null), null, 1_600, 1_600))
     }
+
+    // MARK: handed over in both directions (#271, #272)
+
+    @Test
+    fun `issue 271 - the first reading after a takeover from the Libre app turns the upload on and takes over the Libre 3 identity`() =
+        runBlocking {
+            login.save("me@example.com", "secret-pw")
+            // LibreLinkUp was the source, the upload off: the Libre 3 app uploads the glucose from its own device
+            role.value = libreLinkUp
+            officialAppSays(40068)
+            otherDevice = true
+            val scope = CoroutineScope(Dispatchers.Unconfined + Job())
+            try {
+                uploader.start(scope)
+                // the takeover: Sukrara reads the sensor now
+                role.value = SourceSpec.YourSensor
+                assertTrue(store.data.first().handOver)
+                assertTrue("nothing signs in before the first reading", logins().isEmpty())
+                uploader.handOver()
+                val s = uploader.settingsFlow.first()
+                assertTrue(s.on && s.glucose)
+                assertEquals(listOf(true), logins().map { "\"SetDevice\":true" in it })
+                assertEquals("FSLibreLink3.Android", gateway(logins().single()))
+                val st = store.data.first()
+                assertFalse(st.handOver)
+                assertFalse(st.otherDevice)
+                assertEquals(clock.now().epochSecond, st.glucoseFrom)
+                assertTrue(st.libre3Since > 0)
+                assertTrue(uploader.holdsLibreAppUpload.first())
+            } finally {
+                scope.cancel()
+            }
+        }
+
+    @Test
+    fun `issue 272 - given back, glucose stops and Sukrara never signs in as the Libre 3 app until it reads a sensor again`() =
+        runBlocking {
+            signedInAndOn()
+            assertTrue(uploader.holdsLibreAppUpload.first())
+            // the let-go, without LibreLinkUp: the source stays your sensor, none paired
+            assertTrue("the Libre app signs in again once", uploader.handBack())
+            assertFalse(uploader.holdsLibreAppUpload.first())
+            assertEquals(null, secure.read(LibreViewUploader.NAME))
+            val from = requests.size
+            clock.advance(Duration.ofMinutes(1))
+            treatments.upsertIfNewer(treatment("a", 0, modified = clock.now()))
+            uploader.cycle()
+            assertTrue(gateways(from).isNotEmpty())
+            assertTrue("only LibreLink", gateways(from).all { it == "FSLibreLink.Android" })
+            assertEquals(LvIdentity.LibreLink, uploader.page.first().besideAs)
+            // taken back: its first reading hands the upload over again
+            uploader.handOver()
+            assertFalse(store.data.first().handedBack)
+            assertEquals("FSLibreLink3.Android", gateway(logins().last()))
+            assertTrue("\"SetDevice\":true" in logins().last())
+        }
 }

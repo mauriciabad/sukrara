@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.model.GlucoseHub
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.QuietWarning
+import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceStatus
@@ -142,6 +143,8 @@ class AlertsModule(
                 hub.state.value.link
                     ?.update
             },
+            // two apps on one sensor: no data says it, so the person knows what to do (docs/44 "The way back")
+            twoApps = { hub.state.value.sensor == SensorState.ActionNeeded(SensorAction.TakeOver) },
         )
 
     /** Settings' sound preview and *Send a test alert*. */

@@ -318,4 +318,6 @@
     </plurals>
     <string name="ds_update_invitee">Hasta entonces, quien tiene un Sukrara más nuevo no puede seguirte.</string>
     <string name="ds_update">Actualizar</string>
+    <string name="ds_step_done">Hecho</string>
+    <string name="ds_step_todo">Por hacer</string>
 </resources>

@@ -87,6 +87,7 @@ import app.mauri.sukrara.core.model.DndStatus
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.MaintenanceWindow
+import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.core.model.PenAnswer
 import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.core.model.PenQuestionInfo
@@ -955,10 +956,14 @@ private fun ReasonRow(
                     r.action?.let { action -> FilledTonalButton(onClick = { onAction(action) }) { Text(actionLabel(r)) } }
                 }
             } else {
-                r.action?.let { action ->
-                    FilledTonalButton(onClick = { onAction(action) }, modifier = Modifier.align(Alignment.End).padding(top = 4.dp)) {
-                        Text(actionLabel(r))
-                    }
+                Row(
+                    Modifier.align(Alignment.End).padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // the second way out: the other app keeps the sensor, or the takeover
+                    secondAction(r)?.let { (label, action) -> TextButton({ onAction(action) }) { Text(stringResource(label)) } }
+                    r.action?.let { action -> FilledTonalButton(onClick = { onAction(action) }) { Text(actionLabel(r)) } }
                 }
             }
         }
@@ -999,8 +1004,25 @@ private fun reasonText(
             stringResource(R.string.reason_stopped_title) to stringResource(R.string.reason_stopped_body)
         }
 
-        NoDataReason.UsedByAnotherApp -> {
-            stringResource(R.string.reason_taken_over_title) to stringResource(R.string.reason_taken_over_body)
+        is NoDataReason.UsedByAnotherApp -> {
+            val who =
+                stringResource(
+                    when (reason.conflict?.other) {
+                        OtherReader.LibreApp -> R.string.reason_two_apps_who_libre
+                        OtherReader.Juggluco -> R.string.reason_two_apps_who_juggluco
+                        else -> R.string.reason_two_apps_who_other
+                    },
+                )
+            val body = if (reason.conflict?.refused == true) R.string.reason_two_apps_body_refused else R.string.reason_two_apps_body
+            stringResource(R.string.reason_two_apps_title) to stringResource(body, who)
+        }
+
+        is NoDataReason.GaveBack -> {
+            if (reason.progress.midway) {
+                stringResource(R.string.reason_moving_title) to stringResource(R.string.reason_moving_body)
+            } else {
+                stringResource(R.string.reason_gave_back_title) to stringResource(R.string.reason_gave_back_body)
+            }
         }
 
         NoDataReason.ScanNeeded -> {
@@ -1163,6 +1185,29 @@ private fun reasonText(
         }
     }
 
+/**
+ * A reason's quiet second way out: the other app keeps the sensor (two apps on one sensor: the Libre app's page, or
+ * Settings › Source for Juggluco and an unknown app), or *Take it back* (the way back to the Libre app).
+ */
+internal fun secondAction(reason: NoDataReason): Pair<Int, HomeAction>? =
+    when (reason) {
+        is NoDataReason.UsedByAnotherApp -> {
+            when (reason.conflict?.other) {
+                OtherReader.LibreApp -> R.string.reason_two_apps_move to HomeAction.MoveToLibreApp
+                OtherReader.Juggluco -> R.string.reason_two_apps_juggluco to HomeAction.OpenSource
+                else -> R.string.reason_two_apps_other to HomeAction.OpenSource
+            }
+        }
+
+        is NoDataReason.GaveBack -> {
+            R.string.reason_take_back to HomeAction.TakeSensorBack
+        }
+
+        else -> {
+            null
+        }
+    }
+
 @Composable
 private fun actionLabel(reason: NoDataReason): String =
     stringResource(
@@ -1183,8 +1228,12 @@ private fun actionLabel(reason: NoDataReason): String =
                 R.string.reason_stopped_action
             }
 
-            NoDataReason.UsedByAnotherApp -> {
-                R.string.reason_taken_over_action
+            is NoDataReason.UsedByAnotherApp -> {
+                R.string.reason_two_apps_keep
+            }
+
+            is NoDataReason.GaveBack -> {
+                if (reason.progress.midway) R.string.reason_moving_action else R.string.reason_gave_back_see
             }
 
             NoDataReason.ScanNeeded -> {

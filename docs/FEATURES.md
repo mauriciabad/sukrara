@@ -1158,18 +1158,20 @@ says the same of its site (*nothing arrives while your site is down*), as on the
   in again or choose another source. The readings already here stay.*).
 - **The move: taking the sensor over** (docs/44 "The move", at any point of a sensor's life): *Read the sensor in
   Sukrara* opens the new-sensor flow; with LibreLinkUp as your source its gate *Take the sensor from the Libre app*
-  says, before the tap, that from then on the Libre app gets no readings and rings no alarms and LibreLinkUp gets
-  nothing until Sukrara uploads to LibreView, to force-stop the Libre app first (*Open the Libre app's info*, where the
-  Libre app is installed on this phone), and the
-  way back (*scan the sensor with the Libre app, any day of its life*); *Take over* / *Cancel*. The tap takes the
+  says, before the tap, that from then on Sukrara reads the sensor and rings the alerts, the Libre app gets no readings
+  and rings no alarms, and Sukrara takes over its LibreView upload (the clinic and LibreLinkUp followers keep seeing the
+  glucose); to force-stop the Libre app first, since with both on the sensor neither gets readings (*Open the Libre
+  app's info*, where the Libre app is installed on this phone); and the way back (*Settings › Sensor › Move to the
+  Libre app*); *Take over* / *Cancel*. The tap takes the
   running Libre 3 over with the LibreView account's receiver ID (`ReceiverIds.forTakeover`; no account → *Sign in to
   LibreView* first; another account's sensor → *Another app has this sensor*, the source stays LibreLinkUp). Once
   paired, **the source becomes your sensor by itself**; its backfill replaces LibreLinkUp's readings of the same
   measurements (the rank rule: one reading per measurement, no jump in the graph); the sensor's life is the sensor's own
-  (its activation time in the takeover answer; LibreLinkUp's start if the answer lacks one). LibreView's upload then
-  finds the Libre app uploading and offers *Take over* (the person chooses). **The way back**: Settings › Source ›
-  *Where it comes from* → *LibreLinkUp* (*Sukrara stops reading the sensor and reads LibreLinkUp. To give the sensor
-  back to the Libre app, scan it there…*); the account stays saved.
+  (its activation time in the takeover answer; LibreLinkUp's start if the answer lacks one). At the first reading Sukrara reads
+  from the sensor, the LibreView upload turns on and takes over the Libre 3 identity by itself (#271, [LibreView
+  upload](#libreview-upload)). **The way back**: Settings › Source › *Where it comes from* → *LibreLinkUp* while a
+  Libre 3 is read here opens *Move to the Libre app* ([Moving between Sukrara and the Libre
+  app](#moving-between-sukrara-and-the-libre-app-android)); the LibreLinkUp account stays saved.
 - **The Mac without Sukrara on the phone** (docs/44 decisions 7 and 9): *No · Read it online* (*LibreLinkUp or
   Nightscout on this Mac, and your treatments here: no phone app needed*) → whose glucose → *LibreLinkUp* (*Online ·
   needs internet*) → **Sign in to LibreLinkUp**: the account's text for yours or someone else's (a parent signs in with
@@ -1572,7 +1574,7 @@ buttons.
 ## Sensor life
 
 - Android reads two sources (`:sensor`, `SensorProfile`): **FreeStyle Libre 3 / 3 Plus directly** (NFC start / takeover, then Bluetooth; 60 min warm-up and 15 d life when the patch info doesn't say; a sensor's own patch info wins) and **Juggluco's local web server** (Juggluco owns the sensor, so Sukrara reads what Juggluco reads: FreeStyle Libre 2 / 2 Plus / 3 / 3 Plus, Sibionics GS1, Dexcom G7 / ONE+, Accu-Chek SmartGuide, CareSens Air, Aidex X; Juggluco's README), plus five families **never tested on a real sensor** (`SensorProfile.verified = false`; decoding pinned by open-source recorded frames in `contracts/sensor/traces`): **Dexcom G7 / ONE+** and **G7 15 Day / Stelo** (read along with the Dexcom app on a G7 this phone is bonded with, writing nothing to the sensor; 30 min warm-up, 10 / 15 d), **Dexcom G6 / ONE** (keys from the typed 6-character transmitter id; needs a session started by the Dexcom app or receiver; 2 h, 10 d), **Accu-Chek SmartGuide** (the standard Bluetooth CGM Service, bonded with the cap's PIN in Android's dialog; 60 min, 14 d) and **Aidex X / LinX / GlucoRx** (keys from the typed 10-character serial; 60 min, 15 d). These are found by short filtered scans (`ble/SensorScanner`: 30 s on, 60 s off, by service UUID or exact name, never unfiltered; Nearby devices covers it, no location), the found address is kept and later connections go straight to it over the same `GattLink` (indications, reads, write-without-response, a bond that waits 2 min for the PIN). After 10 empty scans the status says *not found* (check the id) and scanning goes on. Value rules (`brand/BrandDriver`): only the sensor's own number in its range (Dexcom and SmartGuide 40–400 mg/dL); below / above it the reading is the flagged **LO / HI** (`Reading.lo` / `Reading.hi`, stored and shared as 39 / 401 like Nightscout and xDrip+, no rate): the card says *LO* / *HI* in the range colour and the alerts treat it as beyond every threshold (see *Alerts*). The same for every family: Libre 3 (the capped word's range flags, below → LO and above → HI, when the numbers don't contradict them, and otherwise uncapped and capped value both below 40 → LO, above 400 → HI; a data-quality error, too hot / too cold included, a flag the numbers contradict or the no-range code is no value; a HI keeps the sensor's number for LibreView; `contracts/sensor/traces/libre3.txt`, #132), Dexcom, SmartGuide (−∞ with its *below range* warning → LO, +∞ with *above range* → HI; NaN or a contradiction → no value), Aidex X. A field that isn't a measurement is no value, never a LO / HI: Dexcom 1–12 (old special codes) and the all-ones 0xFFF, Aidex outside 18–800 (Juggluco); stored backfill records keep only in-range numbers; timed by the sensor's own clock (G6 by the transmitter clock from its time reply, Aidex by a start that is kept once known); a value from the future is dropped, one older than 3 min is history, and the same value again after a restart is history (never the current value the alerts read). A wrong id / refused authentication / failed PIN closes the link (*Pair the sensor again*) and is kept with the pairing (`Pairing.failed`): a restart, reboot or Bluetooth toggle never retries it in the background (no PIN dialog out of nowhere), only a new pairing does. Before a new pairing ever reached its sensor, the first device that refuses the id (G6: it advertises only "Dexcom" + the id's last two characters) or the PIN (SmartGuide: every one advertises "AC-…") may be another person's sensor that the scan found first (#133): it is skipped (`Pairing.strangers`, never picked again for this pairing; a new pairing starts without them, since a corrected id may be for that very device) and the scan runs once more (one 30 s window); a second refusal, or no other sensor in that window, fails the pairing as above. An Aidex X advertisement only ever adds a reading: one heard between two polls with a warm-up flag, no value or a status byte never seen with a value (no public map of it: Juggluco leaves it a TODO) leaves the link's state as the polled record set it (no flicker). A Dexcom G7 that is already past its wear when this pairing first sees it (an old sensor still bonded, ended or in its grace period) is never adopted and never ends the new pairing: its address joins the pairing's skip list (`Pairing.skipAddresses`, at most 8; a new G7 pairing after an ended one also skips the ended sensor) and the scan goes on; Dexcom states other than *ok* give no value (calibration, temporary issue, sensor error); a Dexcom end state ends the sensor for good; a SmartGuide "session stopped" is confirmed with a status read and shown as *no session*, never as the end (its end is start + 14 d).
-- The Libre 3 source (`sensor/libre3/Libre3Driver` over `sensor/ble/GattLink`): connect by the address from the NFC tap with autoConnect (no scanning), one GATT operation at a time. Protocol ported byte for byte from the PoC (handshake, fresh pairing after a scan, resume with the saved authorization, every notification subscribed, 120 s glucose wait after authorizing, 24 h backfill, warm-up wait), pinned by `Libre3DriverTest`. Reliability: every GATT operation and the service discovery time out after 10 s; a dropped or failed link is closed at once and a **new** connection is made after 1 s, doubling to 30 s while it keeps failing, back to 1 s once the sensor sends data; Bluetooth off closes everything with no retries (state *Bluetooth is off*), Bluetooth on reconnects at once with a new connection; callbacks of a closed connection are ignored; a revoked Nearby devices permission stops the link with a state that asks for it. No reading for 10 min on a running sensor (not warming up, not ended) restarts the link (`SourceManager` watchdog). After 3 authorization rejections in a row (the sensor's PIN / key changed: another app took it over) it stops reconnecting and says *another app has the sensor* (*Try again* / scan it again).
+- The Libre 3 source (`sensor/libre3/Libre3Driver` over `sensor/ble/GattLink`): connect by the address from the NFC tap with autoConnect (no scanning), one GATT operation at a time. Protocol ported byte for byte from the PoC (handshake, fresh pairing after a scan, resume with the saved authorization, every notification subscribed, 120 s glucose wait after authorizing, 24 h backfill, warm-up wait), pinned by `Libre3DriverTest`. Reliability: every GATT operation and the service discovery time out after 10 s; a dropped or failed link is closed at once and a **new** connection is made after 1 s, doubling to 30 s while it keeps failing, back to 1 s once the sensor sends data; Bluetooth off closes everything with no retries (state *Bluetooth is off*), Bluetooth on reconnects at once with a new connection; callbacks of a closed connection are ignored; a revoked Nearby devices permission stops the link with a state that asks for it. No reading for 10 min on a running sensor (not warming up, not ended) restarts the link (`SourceManager` watchdog). After 3 authorization rejections in a row (the sensor's PIN / key changed: another app took it over) it stops reconnecting and says *Your sensor is in two apps* (cause *refused*). Two apps connected from this phone with the same account (both keys work, the sensor drops both every minute) never refuse: Sukrara watches for 2 sessions in a row that end without a reading, closes its own connection and probes the link ([Two apps on one sensor](#two-apps-on-one-sensor-android)).
 - NFC commands to the Libre 3 (`sensor/libre3/Libre3Nfc`) are retried up to 10 times within 5 s on a transient error or an answer with the error flag (Juggluco's `wholenfccmd`); a lost tag (phone moved away) aborts at once and the scan screen asks to try again.
 - The owner knows the current sensor's start, end and warm-up end (`core/SensorLife`, persisted): the direct source gives serial, start, end = start + the wear length from the NFC patch info (LE16 at +6, minutes; Libre 3 Plus 21600 = 15 d; the profile's 15 d when unknown or for a pairing saved before this field) and warm-up end = start + the patch info's warm-up (byte 13 × 5 min; the profile's 60 min default).
 - Juggluco source, API secret (optional; schema `source.jugglucoSecret`, the Keystore SecureStore `juggluco`, never in a settings file): when set, every request (history, `sgv.json`, the `/x/live` stream) carries `api-secret: sha1hex(secret)` as Juggluco and Nightscout clients expect (the Mac sends the same); it is read again at every connection. Juggluco answering 401 / 403 is `JugglucoStatus.Refused`: no readings, retried with the usual backoff, and Settings › Sensor says Juggluco refuses the secret. The secret authenticates Sukrara to Juggluco, not Juggluco to Sukrara: another app holding the port can still answer.
@@ -1666,8 +1668,89 @@ Wearer only (`:feature:sensor` `newsensor/NewSensorScreen.kt`; rules in `NewSens
 - Readings: a started sensor (or one taken over during its warm-up) → *Sensor warming up*: the minutes left (rounded up) in the rounded face inside a determinate wavy ring that fills over the warm-up, *Readings start at 21:08. You can close this screen: Sukrara tells you when the sensor is ready.*, *Done*. The first reading after the tap (a started sensor: newer than the tap; one taken over: from the tap's minute, 90 s slack) → *Sensor ready* (the check) with the first reading drawn by the card renderer (#135, the registered `sensor-ready` surface, value part: the number and arrow in the range colour, *LO* / *HI*, the person's unit; TalkBack reads the value and its trend), *Glucose readings are coming in.*, *Done*. The reading shown is the newest one stamped after the flow opened (3 min slack for a sensor's clock), never the previous sensor's last value; without one yet the page shows the check alone.
 - NFC missing → *This phone can't scan sensors*; NFC off → *NFC is off* with *Turn on NFC* (system NFC settings), re-checked on resume.
 - Settings → Glucose source, one page (`:feature:settings` `sensor/SensorSettingsPage.kt`, 0.11.28; was a Source choice "Libre 3 directly" / Juggluco plus a nested Sensor page). Laid out like AOSP's device details (`bluetooth_device_details_fragment.xml`: header, action button, categories): a header card with the current sensor (family name, the red *Untested* tag when unverified, serial, *Started …*, *Ends …*, *Now: <source status>*; *No sensor yet* · *Pair your sensor to start reading it here*; under Juggluco: *Juggluco* · *Now: …*) and *Pair a sensor* / *Pair new sensor* (the New sensor screen; from Juggluco it asks first). Group *Read glucose from*: an inline radio choice (SPA `RadioPreferences`) *This phone* (*Sukrara reads the sensor itself: FreeStyle Libre 3 / 3 Plus, or an untested Dexcom, Accu-Chek or Aidex sensor*; with a sensor: *Reads your Dexcom G7 / ONE+*) or *Juggluco* (its web server; Juggluco keeps the sensor and its alarms). Choosing *This phone* from Juggluco asks *Read the sensor directly?* → *Pair a sensor*. Group *Sensor* (this phone only): *Open Sukrara when you scan a sensor* (on Android 16+ when the user blocked Sukrara's tag intents: *Blocked in Android settings. Tap to allow* → `ACTION_CHANGE_TAG_INTENT_PREFERENCE`), *Forget this sensor*. Footer: only one app can read a sensor at a time. The Settings overview's row says *This phone · Dexcom G7 / ONE+ · live* / *Juggluco · …*. Search finds every row, *Pair new sensor* included.
-- Only one app can own a sensor. A sensor started with the LibreView account's receiver ID (by Sukrara, Abbott's apps or Juggluco on the same account) is taken over with one tap; one started with another app's private ID can't be (the flow says so). After a takeover the other app's Bluetooth session stops working (new PIN); if the other app takes the sensor back, Sukrara says *another app has the sensor* after 3 refused connections instead of retrying for ever. Verified from code and docs/02; device test pending.
+- Only one app can own a sensor. A sensor started with the LibreView account's receiver ID (by Sukrara, Abbott's apps or Juggluco on the same account) is taken over with one tap; one started with another app's private ID can't be (the flow says so). A takeover by another phone (another receiver) makes Sukrara's session fail (the sensor refuses it): after 3 refused connections Sukrara stops retrying and says *Your sensor is in two apps*. Two apps on **this** phone with the **same** account both keep working keys (the owner's Pixel, 2026-12-02: the Libre app never force-stopped after the takeover kept its background connection; both were dropped every minute and nobody got readings): Sukrara notices it, steps back and asks ([Two apps on one sensor](#two-apps-on-one-sensor-android)). The app that keeps the sensor then needs one NFC scan.
 - No debug command forces a stage: `SensorGallery` (JVM screenshots: light and dark, font 1× and 2×, a few in Spanish) renders the steps, and the emulator shows the ones a real tap or the synthetic source reaches.
+
+## Moving between Sukrara and the Libre app (Android)
+
+Wearer, a FreeStyle Libre 3 / 3 Plus read here (docs/44 "The way back"; #272, #271). The way in is the takeover (the
+new-sensor flow, [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)); **Move to the Libre app** is the way
+back, any day of the sensor's life (`:feature:sensor` `move/MoveBackPage`, the app's `AppMoveBack`; rules
+`MoveBackRules` in `:core:model`, `MoveBackRulesTest`; logs `Sukrara.move`).
+
+- **Ways in**: Settings › Sensor › *Move to the Libre app* (under *Pair new sensor*, *Give this sensor back to the Libre
+  app, any day of its life*; also with the sensor ended, where the page says *Start your new sensor in the Libre app*);
+  Settings › Source › *Where it comes from* → *LibreLinkUp* while a Libre 3 is read here (the page, not the switch
+  dialog); *Your sensor is in two apps* → *Move to the Libre app*; home's *Continue moving*.
+- **Before the tap** the page says what moving does: the Libre app reads the sensor again and rings its alarms; with a
+  LibreLinkUp account saved Sukrara keeps showing the glucose from LibreLinkUp (about 30 s late) and alerts as now,
+  without one it shows no glucose, rings no alerts and its followers see nothing until LibreLinkUp is signed in; the
+  history stays; *You'll sign the Libre app in again once* when Sukrara uploaded to LibreView as it; a warning to wait
+  until back in range while glucose is low or an alert rings; with only the new *Libre* app installed, that it may refuse
+  a running sensor (Abbott: start the next one there). **Move to the Libre app** (confirm haptic).
+- **The tap lets go at once, no question**: LibreView glucose stops (`handBack`), then LibreLinkUp becomes the source when
+  its account is saved, else the pairing is forgotten (no no-data alarm is armed, as for *no sensor*). Either stops
+  Sukrara's Bluetooth at once.
+- **The steps tick by themselves** (`StepRow`: the check pops in with the confirm haptic, reduced motion snaps it;
+  TalkBack reads *Done* / *To do* and announces a tick): *Sukrara let go of the sensor*; *Scan the sensor with the
+  Libre app* (Menu › Start New Sensor › Yes, Next until it asks to scan; it warns the current sensor ends: it's this one
+  and keeps its days; *Open the Libre app*) ticks when Android shows the sensor's link held for 2 min with Sukrara off it
+  (before the Libre app's scan it drops every few seconds), or at a LibreLinkUp reading newer than the let-go; *Sign the
+  Libre app in again* (only after Sukrara held its LibreView identity: Sign Out, Sign In with the account's password, OK
+  when it signs out the previous smartphone) and *LibreLinkUp gets your glucose again* (with LibreLinkUp) tick at a
+  LibreLinkUp reading newer than the scan's tick. No Libre app installed: *Install the FreeStyle Libre 3 app and scan
+  the sensor* (sign in with the account's email). Without LibreLinkUp: *See your glucose here too* (Settings › Source).
+  Footer: *To come back: Settings › Sensor › Take it back*. *Done*.
+- **Ends** when Sukrara reads a sensor again (*Take it back*: the takeover's first reading) or another source is chosen;
+  LibreLinkUp chosen later adds its row.
+
+**States and exits**: *Move to the Libre app* (before the tap) → Back (nothing changed) or **Move to the Libre app**.
+*Moving* (after the tap) → each step ticks; *Open the Libre app*; *See your glucose here too* (Settings › Source; Back
+changes nothing); *Done*. Left midway (Back) → home's reason *Moving your sensor to the Libre app* (also while
+LibreLinkUp shows a value) and Settings › Sensor's strip → *Continue moving* (the page, progress kept) or *Take it back*
+(the new-sensor flow's takeover). After *Done* without LibreLinkUp → home *The Libre app has your sensor* · *Sukrara
+shows no glucose while it does* → *See it here too* / *Take it back*; Settings › Sensor the same with *Take it back*.
+Every step reachable from Settings › Sensor without a notification; TalkBack reads each step's state.
+
+### Two apps on one sensor (Android)
+
+Families where Sukrara holds the session (Libre 3, Dexcom G6, SmartGuide, Aidex X; never the G7, read along with the
+Dexcom app). Two apps connected to one sensor from this phone with the same account both keep working keys: the
+sensor accepts both and drops both every minute, so nobody gets readings (the owner's Pixel, 2026-12-02). Sukrara
+detects it and never fights again (`sensor` `source/TwoApps.kt`: `TwoAppsWatch`, `LinkSeen`, `LinkProbe` /
+`ble/AndroidLinkProbe`; `TwoAppsWatchTest`, `SourceManagerTest`; every step logged as `Sukrara.sensor` "two apps: …").
+
+- **Trigger**: 2 sessions in a row that end without a reading (warm-up, a message without a value, an ended sensor
+  don't count), or monitoring starting while a reader app (`ReaderApps`: the Libre 3 app, the new Libre app, LibreLink,
+  Juggluco, xDrip+) is installed and not force-stopped.
+- **Probe**: Sukrara closes its own connection for up to 80 s and asks Android every 10 s whether the sensor's link is
+  up (`BluetoothManager.getConnectionState(GATT)`) and listens for `ACTION_ACL_CONNECTED`: any link without Sukrara = an
+  app on this phone holds it. Nothing seen (radio trouble, another phone): Sukrara reconnects as before and probes again
+  only after 10 min. Android saying nothing (no permission) counts as nothing seen: never a state that stops reading by
+  mistake.
+- **Step back**: Sukrara stays off the link while another app holds it and says *Your sensor is in two apps*; it
+  reconnects once the link stays down 3 min (the other app stopped), at once after *Keep it in Sukrara* or a new
+  pairing (the takeover's scan). The no-data alert keeps its rules and rings with the reason (*No data · your sensor is
+  in two apps*); the glucose notification's line says *Your sensor is in two apps: open Sukrara to choose one*.
+- **What the person sees** (one state, `SensorStatus.OwnedByAnotherApp` with two causes: *connected* from this phone, or
+  *refused* after 3 refused authorizations): home's reason under the card (a polite live region, even while the last
+  value shows): *Your sensor is in two apps* · *The Libre app (Juggluco, Another app on this phone) connects to it too
+  (took it over), so neither gets readings. Choose the app that keeps it, then scan the sensor once with that app.* →
+  **Keep it in Sukrara** / *Move to the Libre app* (*Use Juggluco*, *Let the other app keep it*: Settings › Source);
+  Settings › Sensor's strip the same and its status *In two apps*. The other app is named only when exactly one known
+  reader is installed (Android doesn't tell apps which app holds a link).
+- **Keep it in Sukrara** (`move/KeepHerePage`): Sukrara connects again at once; three steps that tick by themselves:
+  *Force-stop the Libre app* (App info › Force stop; uninstall it if you won't go back soon: it may start again after a
+  restart; *Open App info*; ticks when it can't run: `FLAG_STOPPED` or removed, re-read on return), *Scan the sensor
+  with your phone* (*Scan*: the new-sensor flow; ticks when Sukrara is authorized again), *Readings are back* (the first
+  reading). *Done* any time.
+
+**States and exits**: *probing* (no surface: up to 80 s, the last link state stays) → *stepped back* or reconnect.
+*Your sensor is in two apps* (home, Settings › Sensor, the no-data alert's headline, the glucose notification) → *Keep
+it in Sukrara* → its page → force-stop (*Open App info*) → *Scan* (the tap; Back returns to the page) → the state
+leaves at the first reading; Back from the page meanwhile → the state stays on home and Settings › Sensor. Or *Move to
+the Libre app* (its page) / *Use Juggluco* / *Let the other app keep it* (Settings › Source). The other app gone → Sukrara
+reconnects by itself. TalkBack: the reason is a live region, both exits are buttons.
 
 ## Home screen
 
@@ -1743,11 +1826,12 @@ web server; *refuses Sukrara*: the API secret; else *Last reading 12 min ago. Ch
 sensor*) → Source; *Sensor warming up* (first reading at …);
 *You no longer follow this person* → Join with a new invite; *Monitoring stopped* → Resume monitoring; *Bluetooth is
 off* → Turn on Bluetooth; wearer, when the sensor needs the person (#48, hub `SensorState.ActionNeeded`, never "it
-reconnects on its own"): *Sensor used by another app* (the official app or Juggluco took it over and keeps refusing
-Sukrara; close that app, then scan the sensor) → Take over sensor (the new-sensor flow, whose tap takes it over), *Scan
+reconnects on its own"): *Your sensor is in two apps* (another app on this phone connects to it too, or took it over: [Two apps on one
+sensor](#two-apps-on-one-sensor-android); shown even while the last value shows) → *Keep it in Sukrara* / *Move to
+the Libre app* (*Use Juggluco*, *Let the other app keep it*: Settings › Source), *Moving your sensor to the Libre app*
+→ *Continue moving* / *Take it back*, *The Libre app has your sensor* → *See it here too* / *Take it back*, *Scan
 the sensor again* (the saved pairing can't be used; the sensor keeps running) → Scan sensor, *Pair the sensor again* (a
-scanned family refused the pairing: wrong ID or PIN) → Pair sensor again (Settings › Sensor says the same: *Used by
-another app*, *Needs a new scan of the sensor*, *Needs pairing again*, each with *Pair new sensor*); follower *No
+scanned family refused the pairing: wrong ID or PIN) → Pair sensor again (Settings › Sensor says the same: *In two apps*, *Needs a new scan of the sensor*, *Needs pairing again*, each with *Pair new sensor*); follower *No
 readings from the wearer's phone* (last heard …); wearer *No readings from the sensor* (last reading …) → Sensor
 details. Turn on Bluetooth and Date & time settings open the phone's Settings app on a phone without Android's page for
 them; when a home action can open nothing at all (those pages, the treatment window), a short message says *This phone
@@ -4086,6 +4170,18 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   `LibreViewPayloadTest` over `contracts/treatments/libreview-fixture.json`, `LibreViewUploaderTest` against
   MockWebServer). **Off by default**; the Share with apps row shows the status and the overview summary includes
   `LibreView` while it is on. Imported treatments (Import history) never go up.
+- **Handed over in both directions** (#271, #272; `LibreViewUploader.handOver` / `handBack`, `LibreViewUploaderTest`
+  *issue 271* / *issue 272*). **Into Sukrara**: when the sensor is taken from the Libre app (LibreLinkUp was your
+  source, now your sensor), the first reading Sukrara reads from it proves it holds the sensor, so the Libre app has
+  nothing left to upload: the upload turns on with *Glucose* (*Insulin, carbs and notes* as set) and takes over the
+  Libre 3 identity by itself (`SetDevice:true`), glucose from that moment on; until that reading nothing signs in on the
+  Libre 3 identity (no *Another device uploads* flash). The clinic and LibreLinkUp followers keep seeing the glucose. Its
+  cost: the Libre app's LibreView sign-in stops working (seen 2026-12-02); the way back asks for one sign-in there. A
+  failure stays pending and is tried again at a later reading (with the upload's backoff). **Back to the Libre app**
+  (*Move to the Libre app*): glucose stops at the let-go and Sukrara never signs in on the Libre 3 identity again until
+  it reads a sensor again; entries go on as LibreLink (with LibreLinkUp as the source, *Beside the Libre app* as
+  before; without it the same, since the Libre 3 app is the one that uploads). The page's *Sign the Libre app in
+  again* row shows only when Sukrara held the Libre 3 identity (`libre3Since`). Off any time: the page's switch.
 - *Account* shows the app's one LibreView account ([LibreView account](#libreview-account): its email, *Sign in to
   LibreView* without one, *Sign in again* when LibreView refused the saved password) and opens the account screen; this
   page never asks for a password and has no *Sign out* of its own (the account screen's signs out everywhere). With the
@@ -4094,7 +4190,7 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   repeats only in the Keystore-encrypted secure store (`libreview`). If another device uploads for the account
   (LibreLink, the Libre 3 app, Juggluco), nothing goes up and the status says "Another device uploads to this LibreView
   account. Tap to take over.": the dialog explains it with *Take over* (`SetDevice:true`, that device stops uploading;
-  *Taking over…*, a failure in words) or *Cancel*. Sukrara never takes over by itself. LibreView refusing the saved
+  *Taking over…*, a failure in words) or *Cancel*. Sukrara never takes over by itself, but for the hand-over below. LibreView refusing the saved
   password: "LibreView no longer accepts the saved password. Sign in again." (status and switch summary), the account
   screen asks again with the email filled in. "The same account" as the last token (what LibreView has stays
   remembered) is decided by LibreView's AccountId (kept in `libreview-upload`), by the email only when one side has no

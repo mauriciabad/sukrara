@@ -34,6 +34,9 @@ enum class NoDataWhy(
 
     /** The followed person's Sukrara is the older one: they update (nothing to tap here). */
     UpdateWearer("alert_context_update_wearer"),
+
+    /** Another app on this phone has the sensor too (docs/44 "The way back"): the person chooses the app that keeps it. */
+    TwoApps("alert_context_two_apps"),
 }
 
 /**
@@ -65,6 +68,7 @@ object AlertCopy {
             "alert_context_maintenance" to R.string.alert_context_maintenance,
             "alert_context_update" to R.string.alert_context_update,
             "alert_context_update_wearer" to R.string.alert_context_update_wearer,
+            "alert_context_two_apps" to R.string.alert_context_two_apps,
             "alert_text_no_data_maintenance" to R.string.alert_text_no_data_maintenance,
             "alert_text_value" to R.string.alert_text_value,
             "alert_text_value_at" to R.string.alert_text_value_at,

@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotMonitoringReason
 import app.mauri.sukrara.core.model.NotificationIcon
+import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.RangeState
@@ -336,6 +337,7 @@ data class LiveNotificationContent(
             } ?: when (state.sensor) {
                 SensorState.BluetoothOff -> UiText(R.string.monitor_notif_bluetooth_off)
                 SensorState.CoreMissing -> UiText(R.string.monitor_notif_core_missing)
+                SensorState.ActionNeeded(SensorAction.TakeOver) -> UiText(R.string.monitor_notif_two_apps)
                 else -> null
             }
     }

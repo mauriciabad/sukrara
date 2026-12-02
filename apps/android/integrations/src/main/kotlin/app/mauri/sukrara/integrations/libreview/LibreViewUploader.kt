@@ -146,10 +146,17 @@ private data class LvMode(
     val send: LvIdentity? get() = if (!beside) LvIdentity.Libre3 else official?.other
 
     companion object {
+        // given back to the Libre app without LibreLinkUp: the Libre 3 app uploads (Sukrara held its identity), so only
+        // entries go, as LibreLink
         fun of(
             r: SourceSpec?,
             app: LluUploader?,
-        ) = if (r?.officialAppUploads == true) LvMode(true, LvIdentity.ofDeviceType(app?.deviceType)) else LvMode(false, null)
+            handedBack: Boolean = false,
+        ) = when {
+            r?.officialAppUploads == true -> LvMode(true, LvIdentity.ofDeviceType(app?.deviceType))
+            handedBack -> LvMode(true, LvIdentity.Libre3)
+            else -> LvMode(false, null)
+        }
     }
 }
 
@@ -255,7 +262,12 @@ class LibreViewUploader(
         combine(held, sensor) { h, s -> h?.takeIf { s != null && it.first == s.serial }?.second }.distinctUntilChanged()
 
     /** Sukrara the uploader, or beside the official app (with its identity when LibreLinkUp says it). */
-    private val modeFlow: Flow<LvMode> = combine(role, officialApp) { r, app -> LvMode.of(r, app) }.distinctUntilChanged()
+    private val modeFlow: Flow<LvMode> =
+        combine(
+            role,
+            officialApp,
+            store.data,
+        ) { r, app, st -> LvMode.of(r, app, st.handedBack) }.distinctUntilChanged()
 
     val page: Flow<LvPageState> =
         combine(
@@ -362,6 +374,11 @@ class LibreViewUploader(
         scope.launch {
             readings.collect { r ->
                 if (buffer(r)) keepUnsent()
+                // a live Libre 3 reading: Sukrara holds the sensor, so a hand-over waiting for it goes now
+                if (r.current != null && !r.everyMinute) {
+                    val st = store.data.first()
+                    if (st.handOver || st.handedBack) handOver()
+                }
                 // new glucose goes up once an interval has passed since the last upload (entries go at once)
                 val since = clock.now().toEpochMilli() - store.data.first().lastOkMs
                 if (settingsFlow.first().glucose && since >= intervalMs) loop.kick()
@@ -378,7 +395,19 @@ class LibreViewUploader(
             treatments.since(now - Duration.ofDays(31)).drop(1).collect { changed() }
         }
         scope.launch { settingsFlow.distinctUntilChanged().drop(1).collect { changed() } }
-        scope.launch { role.distinctUntilChanged().drop(1).collect { loop.kick() } }
+        scope.launch {
+            var before = role.first()
+            role.distinctUntilChanged().drop(1).collect { now ->
+                // the sensor taken from the Libre app (LibreLinkUp was the source): its upload is handed over at the
+                // first reading (#271)
+                if (before?.officialAppUploads == true && now?.readsSensor == true && now.owner) {
+                    mutex.withLock { store.update { it.copy(handOver = true) } }
+                    log("libreview: the sensor was taken from the Libre app: its upload is handed over at the first reading")
+                }
+                before = now
+                loop.kick()
+            }
+        }
         // LibreLinkUp's news: the watchdog judges a sign-in at once; an identity it now knows lets the entries go
         scope.launch {
             var known = officialApp.first()?.deviceType
@@ -497,7 +526,9 @@ class LibreViewUploader(
     suspend fun takeOver(): LvTakeOver =
         mutex.withLock {
             val credentials = login.credentials() ?: return@withLock LvTakeOver.SignIn
-            val id = LvMode.of(role.first(), officialApp.first()).send ?: return@withLock LvTakeOver.Failed(Trouble.Other)
+            val id =
+                LvMode.of(role.first(), officialApp.first(), store.data.first().handedBack).send
+                    ?: return@withLock LvTakeOver.Failed(Trouble.Other)
             val st = ensureDevice(id)
             when (val answer = signInOn(id, credentials.email, credentials.password, st.deviceOf(id), takeOver = true)) {
                 is LvAuth.SignedIn -> {
@@ -533,6 +564,80 @@ class LibreViewUploader(
     }
 
     /**
+     * The hand-over (#271): the first reading of a sensor taken from the Libre app (or taken back after it was given
+     * back) proves Sukrara holds it, so the Libre app has nothing left to upload. The upload turns on with *Glucose*
+     * (*Insulin, carbs and notes* as set) and takes over the Libre 3 identity by itself, glucose from now on: the clinic
+     * and LibreLinkUp followers keep seeing the glucose. Its cost: the Libre app's LibreView sign-in stops working, which
+     * the way back asks to renew ([handBack]). A failure stays pending and is tried again at a later reading.
+     */
+    internal suspend fun handOver() {
+        val nowMs = clock.now().toEpochMilli()
+        if (nowMs < store.data.first().nextAttemptMs) return
+        val credentials = login.credentials() ?: return
+        settings.update(SETTING) { encode(decode(it).copy(on = true, glucose = true)) }
+        val treatmentsOn = settingsFlow.first().treatments
+        mutex.withLock {
+            val nowS = nowMs / 1000
+            store.update {
+                it.copy(
+                    handedBack = false,
+                    pausedForLibreApp = false,
+                    glucoseFrom = nowS,
+                    entriesFrom = it.entriesFrom.takeIf { f -> f > 0 } ?: if (treatmentsOn) nowS else 0,
+                    watch = null,
+                    libreAppStopped = 0,
+                    refused = false,
+                )
+            }
+            dropToken(LvIdentity.Libre3)
+            val st = ensureDevice(LvIdentity.Libre3)
+            when (
+                val answer =
+                    signInOn(LvIdentity.Libre3, credentials.email, credentials.password, st.deviceOf(LvIdentity.Libre3), takeOver = true)
+            ) {
+                is LvAuth.SignedIn -> {
+                    keep(credentials.email, answer.session)
+                    store.update { it.copy(handOver = false, otherDevice = false) }
+                    log("libreview: handed over from the Libre app: Sukrara uploads the glucose")
+                }
+
+                LvAuth.BadCredentials -> {
+                    store.update { it.copy(handOver = false) }
+                    login.rejected(credentials)
+                }
+
+                LvAuth.OtherDevice, LvAuth.Guarded -> {
+                    log("libreview: hand-over refused, tried again later")
+                    save(failed(store.data.first(), nowMs, Trouble.Other))
+                }
+
+                is LvAuth.Failed -> {
+                    save(failed(store.data.first(), nowMs, answer.why))
+                }
+            }
+        }
+        loop.kick()
+    }
+
+    /**
+     * The let-go of *Move to the Libre app* (#272): glucose stops now and Sukrara never signs in on the Libre 3 identity
+     * again until it reads a sensor ([handOver]); entries go as LibreLink. True when Sukrara had taken over the Libre 3
+     * identity, so the Libre app's own sign-in is dead and it signs in again once (the way back's row).
+     */
+    suspend fun handBack(): Boolean =
+        mutex.withLock {
+            val took = store.data.first().libre3Since > 0
+            store.update { it.copy(handedBack = true, handOver = false, libre3Since = 0, watch = null, libreAppStopped = 0) }
+            dropToken(LvIdentity.Libre3)
+            log("libreview: given back to the Libre app" + if (took) " (it signs in again once)" else "")
+            loop.kick()
+            took
+        }
+
+    /** Sukrara holds the Libre 3 identity's upload ([LvState.libre3Since]): the way back asks the Libre app to sign in again. */
+    val holdsLibreAppUpload: Flow<Boolean> = store.data.map { it.libre3Since > 0 }.distinctUntilChanged()
+
+    /**
      * THE one way Sukrara signs in to LibreView's app API ([LibreViewClient.signIn]): never on an identity
      * [LvIdentity.mayUse] refuses now (the role and LibreLinkUp's device type read at this moment), so never on the
      * identity the official app uploads under. A sign-in beside the official app is watched ([LvWatchdog]).
@@ -545,7 +650,7 @@ class LibreViewUploader(
         takeOver: Boolean,
     ): LvAuth {
         val app = officialApp.first()
-        val mode = LvMode.of(role.first(), app)
+        val mode = LvMode.of(role.first(), app, store.data.first().handedBack)
         if (!LvIdentity.mayUse(id, mode.beside, mode.official)) {
             log("libreview: no sign-in as ${id.id}: the Libre app may upload under it")
             return LvAuth.Guarded
@@ -603,6 +708,14 @@ class LibreViewUploader(
             base.withOther(session.identity, false).copy(
                 email = e,
                 accountId = id,
+                libre3Since =
+                    if (session.identity ==
+                        LvIdentity.Libre3
+                    ) {
+                        base.libre3Since.takeIf { s0 -> s0 > 0 } ?: nowS
+                    } else {
+                        base.libre3Since
+                    },
                 // a new sign-in may bring the profile the sensor registration needs: it is tried at the next cycle
                 sensors = base.sensors.map { st -> st.copy(registerAfterMs = 0) },
                 refused = false,
@@ -683,7 +796,7 @@ class LibreViewUploader(
         val s = settingsFlow.first()
         val r = role.first()
         if (!s.on || r?.owner != true) return
-        val mode = LvMode.of(r, officialApp.first())
+        val mode = LvMode.of(r, officialApp.first(), store.data.first().handedBack)
         if (mode.beside) {
             // the official app uploads the glucose (LibreLinkUp is the source): only entries go, under the identity it
             // doesn't use (docs/45); none while that identity isn't known, none once the watchdog stopped the upload
@@ -928,6 +1041,9 @@ class LibreViewUploader(
                 null
             }
         if (saved != null && saved.identity == id) return saved to false
+        // the hand-over signs in on the Libre 3 identity itself, at the first reading: no sign-in that would only find the
+        // Libre app there first
+        if (id == LvIdentity.Libre3 && state.handOver) return null
         val credentials = login.credentials() ?: return null
         return when (val answer = signInOn(id, credentials.email, credentials.password, state.deviceOf(id), takeOver = false)) {
             is LvAuth.SignedIn -> {

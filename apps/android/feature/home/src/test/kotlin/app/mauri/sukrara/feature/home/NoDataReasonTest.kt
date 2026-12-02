@@ -8,9 +8,12 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
+import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.NotMonitoringReason
+import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
+import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
@@ -107,11 +110,38 @@ class NoDataReasonTest {
 
     @Test fun `a fresh value wins over bluetooth just turned off`() = assertNull(reason(Samples.wearer(sensor = SensorState.BluetoothOff)))
 
-    @Test fun `a sensor another app took over says how to take it back`() {
+    @Test fun `a sensor in two apps asks which app keeps it`() {
         val r = reason(Samples.wearer(ageMin = 25, sensor = SensorState.ActionNeeded(SensorAction.TakeOver)))
-        assertEquals(NoDataReason.UsedByAnotherApp, r)
-        assertEquals(HomeAction.PairSensor, r?.action)
+        assertEquals(NoDataReason.UsedByAnotherApp(), r)
+        assertEquals(HomeAction.KeepSensorHere, r?.action)
         assertFalse(r!!.fullPage) // the chart keeps the readings from before
+    }
+
+    @Test fun `two apps on one sensor show even while the last value still shows`() {
+        val conflict = SensorConflict(OtherReader.LibreApp, refused = false, appPackage = "com.freestylelibre3.app.es")
+        val state = Samples.wearer(ageMin = 3, sensor = SensorState.ActionNeeded(SensorAction.TakeOver))
+        val r = NoDataReason.of(state, homeLook(state, NOW, GlucoseUnit.MGDL), conflict = conflict)
+        assertEquals(NoDataReason.UsedByAnotherApp(conflict), r)
+        assertEquals(R.string.reason_two_apps_move to HomeAction.MoveToLibreApp, secondAction(r!!))
+    }
+
+    @Test fun `the way back left midway shows its steps, given back without LibreLinkUp says so`() {
+        val midway = MoveProgress(at = 1, address = "AA", viaLlu = true)
+        val withValue = Samples.wearer(ageMin = 1)
+        assertEquals(
+            NoDataReason.GaveBack(midway),
+            NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), moveBack = midway),
+        )
+        assertEquals(HomeAction.ContinueMoving, NoDataReason.GaveBack(midway).action)
+        val gave = MoveProgress(at = 1, done = true)
+        val none = Samples.wearer(ageMin = 30)
+        val r = NoDataReason.of(none, homeLook(none, NOW, GlucoseUnit.MGDL), moveBack = gave)
+        assertEquals(NoDataReason.GaveBack(gave), r)
+        assertEquals(HomeAction.SeeGlucoseHere, r?.action)
+        assertEquals(R.string.reason_take_back to HomeAction.TakeSensorBack, secondAction(r!!))
+        // done with LibreLinkUp: its glucose shows, nothing to say
+        val viaLlu = gave.copy(viaLlu = true)
+        assertNull(NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), moveBack = viaLlu))
     }
 
     @Test fun `an unusable pairing asks for a scan of the sensor`() {
@@ -126,8 +156,8 @@ class NoDataReasonTest {
         assertEquals(HomeAction.PairSensor, r?.action)
     }
 
-    @Test fun `a fresh value wins over a sensor that needs the person`() =
-        assertNull(reason(Samples.wearer(sensor = SensorState.ActionNeeded(SensorAction.TakeOver))))
+    @Test fun `a fresh value wins over a sensor that needs a scan`() =
+        assertNull(reason(Samples.wearer(sensor = SensorState.ActionNeeded(SensorAction.ScanSensor))))
 
     @Test fun `a stopped service comes before what the sensor needs`() {
         val taken = SensorState.ActionNeeded(SensorAction.TakeOver)

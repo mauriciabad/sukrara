@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Durations
+import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
@@ -87,6 +88,10 @@ class SensorSettingsActions(
     val setWear: (Int) -> Unit = {},
     /** Your sensor's start set by hand; null removes it. */
     val setStart: (Instant?) -> Unit = {},
+    /** *Move to the Libre app* (its page; *Continue moving*). */
+    val moveToLibreApp: () -> Unit = {},
+    /** *Keep it in Sukrara* (two apps on one sensor). */
+    val keepHere: () -> Unit = {},
 )
 
 /** Settings › Sensor with its ViewModel; the "ends in" time moves every minute. */
@@ -99,6 +104,8 @@ fun SensorSettingsScreen(
     onBack: () -> Unit,
     onSensorEnd: () -> Unit = {},
     onSource: () -> Unit = {},
+    onMoveToLibreApp: () -> Unit = {},
+    onKeepHere: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // back from Android's app page (where NFC taps are allowed again): read it again
@@ -129,6 +136,8 @@ fun SensorSettingsScreen(
             onSource,
             viewModel::setWear,
             viewModel::setStart,
+            onMoveToLibreApp,
+            onKeepHere,
         ),
         onBack,
     )
@@ -268,6 +277,20 @@ private fun StateNotice(
         )
         return
     }
+    // the way back to the Libre app: left midway, or given back without LibreLinkUp
+    state.moveBack?.takeIf { it.midway || !it.viaLlu }?.let { m ->
+        val takeBack = stringResource(R.string.st_sensor_take_back) to actions.pairNewSensor
+        if (m.midway) {
+            StateStrip(
+                DsR.drawable.ds_ic_logout,
+                stringResource(R.string.st_sensor_moving_text),
+                listOf(stringResource(R.string.st_sensor_continue_moving) to actions.moveToLibreApp, takeBack),
+            )
+        } else {
+            StateStrip(DsR.drawable.ds_ic_logout, stringResource(R.string.st_sensor_gave_back_text), listOf(takeBack))
+        }
+        return
+    }
     val skipped = state.family?.skippedOld ?: 0
     val running = state.state is SensorState.Active || state.state is SensorState.WarmingUp
     if (running && state.link == SourceLink.Searching && skipped > 0) {
@@ -316,10 +339,28 @@ private fun StateNotice(
                 }
 
                 SensorAction.TakeOver -> {
+                    val c = state.conflict
+                    val who =
+                        stringResource(
+                            when (c?.other) {
+                                OtherReader.LibreApp -> R.string.st_sensor_two_apps_who_libre
+                                OtherReader.Juggluco -> R.string.st_sensor_two_apps_who_juggluco
+                                else -> R.string.st_sensor_two_apps_who_other
+                            },
+                        )
+                    val other =
+                        when (c?.other) {
+                            OtherReader.LibreApp -> stringResource(R.string.st_sensor_two_apps_move) to actions.moveToLibreApp
+                            OtherReader.Juggluco -> stringResource(R.string.st_sensor_two_apps_juggluco) to actions.openSource
+                            else -> stringResource(R.string.st_sensor_two_apps_other) to actions.openSource
+                        }
                     StateStrip(
                         DsR.drawable.ds_ic_mobile_off,
-                        stringResource(R.string.st_sensor_taken_over_text),
-                        listOf(pair),
+                        stringResource(
+                            if (c?.refused == true) R.string.st_sensor_two_apps_refused_text else R.string.st_sensor_two_apps_text,
+                            who,
+                        ),
+                        listOf(stringResource(R.string.st_sensor_two_apps_keep) to actions.keepHere, other),
                         warning = true,
                     )
                 }
@@ -535,6 +576,15 @@ private fun SensorGroup(
         // a Nightscout site's sensor is started in its own app (its start: the Started row)
         if (state.spec?.kind != SourceKind.Nightscout) {
             PairRow(state, actions)
+        }
+        // the way back (#272): any day of the sensor's life
+        if (state.libre3) {
+            NavigationRow(
+                stringResource(R.string.st_sensor_move),
+                actions.moveToLibreApp,
+                icon = DsR.drawable.ds_ic_logout,
+                summary = stringResource(R.string.st_sensor_move_summary),
+            )
         }
     }
 }

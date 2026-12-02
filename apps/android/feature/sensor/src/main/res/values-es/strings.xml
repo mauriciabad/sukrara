@@ -18,8 +18,8 @@
     <string name="newsensor_official_title">Primero detén la app Libre</string>
     <string name="newsensor_official_text">Si la app Libre y Sukrara leen el sensor a la vez, puede dejar de funcionar. Deslizarla para cerrarla no basta: fuerza su detención (Información de la app › Forzar detención) o desinstálala antes de seguir.</string>
     <string name="newsensor_takeover_libre_title">Toma el sensor de la app Libre</string>
-    <string name="newsensor_takeover_libre_text">Desde el toque, Sukrara lee tu sensor: la app Libre no recibe lecturas ni suena ninguna alarma, y LibreLinkUp no recibe nada hasta que Sukrara suba a LibreView. Fuerza antes la detención de la app Libre, para que no avise de señal perdida.</string>
-    <string name="newsensor_takeover_libre_back">Para volver, escanea el sensor con la app Libre, cualquier día de su vida.</string>
+    <string name="newsensor_takeover_libre_text">Desde el toque, Sukrara lee tu sensor y hace sonar tus avisos; la app Libre no recibe lecturas ni hace sonar alarmas. Sukrara se queda su subida a LibreView, así que tu clínica y tus seguidores de LibreLinkUp siguen viendo tu glucosa.\n\nFuerza antes la detención de la app Libre: con las dos en el sensor, ninguna recibe lecturas.</string>
+    <string name="newsensor_takeover_libre_back">Para volver: Ajustes › Sensor › Pasar a la app Libre.</string>
     <string name="newsensor_action_libre_app_info">Abrir la información de la app Libre</string>
     <string name="newsensor_action_take_over">Tomar el sensor</string>
     <string name="newsensor_bt_permission_title">Permite dispositivos cercanos</string>
@@ -148,4 +148,41 @@
     <string name="newsensor_slow_title">¿Tarda más de lo normal?</string>
     <string name="newsensor_slow_text">Puede que otra app aún tenga el sensor. Fuerza la detención de LibreLink o Juggluco (Información de la app › Forzar detención) y deja el móvil cerca del sensor.</string>
     <string name="newsensor_slow_scanned_text">Deja el móvil cerca del sensor. Un sensor emparejado con otro móvil no se puede emparejar aquí.</string>
+
+    <string name="move_title">Pasar a la app Libre</string>
+    <string name="move_intro">La app Libre vuelve a leer tu sensor y a sonar sus alarmas.</string>
+    <string name="move_intro_new_sensor">Inicia tu nuevo sensor en la app Libre: lo lee y suenan sus alarmas.</string>
+    <string name="move_with_llu">Sukrara sigue mostrando tu glucosa desde LibreLinkUp, unos 30 s tarde, y avisa como ahora.</string>
+    <string name="move_without_llu">Sukrara deja de mostrar tu glucosa y de avisar, y tus seguidores aquí no ven nada, hasta que inicies sesión en LibreLinkUp.</string>
+    <string name="move_history_stays">Tu historial aquí se queda.</string>
+    <string name="move_sign_in_ahead">Volverás a iniciar sesión en la app Libre una vez: ten a mano tu contraseña de LibreView.</string>
+    <string name="move_new_libre_app">Puede que la app Libre no acepte un sensor en marcha (Abbott dice que inicies el siguiente en ella). Si no lo acepta, recupéralo en Sukrara y pásate cuando termine el sensor.</string>
+    <string name="move_wait_in_range">Pasarte deja unos minutos sin lecturas: espera a estar de nuevo en rango.</string>
+    <string name="move_row_let_go">Sukrara ha soltado el sensor</string>
+    <string name="move_row_scan">Escanea el sensor con la app Libre</string>
+    <string name="move_row_scan_text">Menú › Iniciar nuevo sensor › Sí, y Siguiente hasta que pida escanear. Avisa de que el sensor actual termina: es este mismo y conserva sus días.</string>
+    <string name="move_row_start_new">Inicia tu nuevo sensor en la app Libre</string>
+    <string name="move_row_start_new_text">Menú › Iniciar nuevo sensor y escanea el sensor nuevo.</string>
+    <string name="move_row_install">Instala la app FreeStyle Libre 3 y escanea el sensor</string>
+    <string name="move_row_install_text">Inicia sesión como %1$s, luego Menú › Iniciar nuevo sensor y escanea este.</string>
+    <string name="move_row_sign_in">Vuelve a iniciar sesión en la app Libre</string>
+    <string name="move_row_sign_in_text">Menú › Ajustes › Opciones de cuenta › Cerrar sesión, e Iniciar sesión con la contraseña de %1$s. Toca Aceptar cuando cierre la sesión del smartphone anterior.</string>
+    <string name="move_row_llu">LibreLinkUp vuelve a recibir tu glucosa</string>
+    <string name="move_open_libre_app">Abrir la app Libre</string>
+    <string name="move_see_here_text">Inicia sesión en LibreLinkUp y Sukrara vuelve a mostrar tu glucosa, unos 30 s tarde.</string>
+    <string name="move_see_here">Ver tu glucosa aquí también</string>
+    <string name="move_come_back">Para volver: Ajustes › Sensor › Recuperarlo, cualquier día de la vida del sensor.</string>
+    <string name="move_done">Hecho</string>
+
+    <string name="keep_title">Mantenerlo en Sukrara</string>
+    <string name="keep_intro">Sukrara vuelve a conectarse a tu sensor. Detén la otra app y escanea el sensor una vez: las lecturas vuelven aquí.</string>
+    <string name="keep_row_stop_libre">Fuerza la detención de la app Libre</string>
+    <string name="keep_row_stop_juggluco">Fuerza la detención de Juggluco</string>
+    <string name="keep_row_stop_other">Fuerza la detención de la otra app</string>
+    <string name="keep_row_stop_text">Información de la app › Forzar detención. Desinstálala si no vas a volver pronto: puede arrancar de nuevo tras reiniciar.</string>
+    <string name="keep_open_app_info">Abrir información</string>
+    <string name="keep_row_scan">Escanea el sensor con el móvil</string>
+    <string name="keep_row_scan_text">Acerca la parte trasera del móvil al sensor hasta que vibre.</string>
+    <string name="keep_scan">Escanear</string>
+    <string name="keep_row_readings">Las lecturas han vuelto</string>
 </resources>

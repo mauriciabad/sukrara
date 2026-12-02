@@ -28,9 +28,35 @@
     <string name="reason_stopped_title">Monitoring stopped</string>
     <string name="reason_stopped_body">Android stopped Sukrara in the background. Readings and alerts are paused until you resume.</string>
     <string name="reason_stopped_action">Resume monitoring</string>
-    <string name="reason_taken_over_title">Sensor used by another app</string>
-    <string name="reason_taken_over_body">Another app (the official app or Juggluco) took over the sensor, so Sukrara gets no readings. Close that app, then take the sensor back by scanning it with this phone.</string>
-    <string name="reason_taken_over_action">Take over sensor</string>
+    <!-- Two apps on one sensor (docs/44 "The way back") [CHAR LIMIT=40] -->
+    <string name="reason_two_apps_title">Your sensor is in two apps</string>
+    <!-- %1$s: reason_two_apps_who_* -->
+    <string name="reason_two_apps_body">%1$s connects to it too, so neither gets readings. Choose the app that keeps it, then scan the sensor once with that app.</string>
+    <!-- %1$s: reason_two_apps_who_* -->
+    <string name="reason_two_apps_body_refused">%1$s took it over, so Sukrara gets no readings. Choose the app that keeps it, then scan the sensor once with that app.</string>
+    <string name="reason_two_apps_who_libre">The Libre app</string>
+    <string name="reason_two_apps_who_juggluco" translatable="false">Juggluco</string>
+    <string name="reason_two_apps_who_other">Another app on this phone</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="reason_two_apps_keep">Keep it in Sukrara</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="reason_two_apps_move">Move to the Libre app</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="reason_two_apps_juggluco">Use Juggluco</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="reason_two_apps_other">Let the other app keep it</string>
+    <!-- Move to the Libre app left midway -->
+    <string name="reason_moving_title">Moving your sensor to the Libre app</string>
+    <string name="reason_moving_body">Finish the steps so the Libre app reads it.</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="reason_moving_action">Continue moving</string>
+    <!-- Given back to the Libre app without LibreLinkUp -->
+    <string name="reason_gave_back_title">The Libre app has your sensor</string>
+    <string name="reason_gave_back_body">Sukrara shows no glucose while it does.</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="reason_gave_back_see">See it here too</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="reason_take_back">Take it back</string>
     <string name="reason_scan_title">Scan the sensor again</string>
     <string name="reason_scan_body">Sukrara can\'t use the saved pairing, so it gets no readings. Hold the phone to the sensor to read it again: the sensor keeps running and nothing is lost.</string>
     <string name="reason_scan_action">Scan sensor</string>

@@ -9,7 +9,9 @@ import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.ModuleState
+import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.MoveRules
+import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import kotlinx.serialization.Serializable
 import java.time.Duration
@@ -139,6 +141,10 @@ data class HomeEnvironment(
     val moveOffered: Boolean = false,
     /** LibreLinkUp delivered steadily over the last days ([app.mauri.sukrara.core.model.MoveRules.covered]). */
     val moveCovered: Boolean = false,
+    /** Another app on this phone has the sensor too (*Your sensor is in two apps*), null = none. */
+    val conflict: SensorConflict? = null,
+    /** The way back to the Libre app (*Continue moving*, the gave-back state), null = none. */
+    val moveBack: MoveProgress? = null,
     /** Sukrara's apps on a watch while sending to it is off; null = none known, or sending is on. */
     val garminOff: GarminTip? = null,
     /** One of Sukrara's apps on a watch reads another payload version; null = every one reads this phone's. */

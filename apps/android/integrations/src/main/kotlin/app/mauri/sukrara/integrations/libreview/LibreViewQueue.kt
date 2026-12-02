@@ -101,6 +101,21 @@ data class LvState(
      * 0 = it didn't): nothing goes up until the person, having signed the Libre app out and in, taps *Send again*.
      */
     val libreAppStopped: Long = 0,
+    /**
+     * The sensor was just taken from the Libre app (#271): at the first reading Sukrara reads from it, the upload turns
+     * on and takes over the Libre 3 identity by itself ([LibreViewUploader.handOver]).
+     */
+    val handOver: Boolean = false,
+    /**
+     * Sukrara gave the sensor back to the Libre app (*Move to the Libre app*, #272): glucose stopped at the let-go and
+     * Sukrara never signs in on the Libre 3 identity again until it reads a sensor again; entries go as LibreLink.
+     */
+    val handedBack: Boolean = false,
+    /**
+     * Since when Sukrara has held the Libre 3 identity's upload (epoch s; 0 = it hasn't since the last hand-back): the
+     * Libre app's own LibreView sign-in stopped working then, so going back it signs in again once.
+     */
+    val libre3Since: Long = 0,
 ) {
     /** This install's device id under [identity] ("" = not made yet). */
     fun deviceOf(identity: LvIdentity): String = if (identity == LvIdentity.Libre3) deviceId else linkDeviceId

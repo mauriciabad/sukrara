@@ -71,6 +71,8 @@ class AlertNotifier(
      * no-data alert's words say so, with *Update* when it is this one (copy.json `why: update`); its timing is unchanged.
      */
     private val followUpdate: () -> LinkUpdate? = { null },
+    /** Another app on this phone has the sensor too: no data says so (copy.json `why: two_apps`). */
+    private val twoApps: () -> Boolean = { false },
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
 
@@ -158,11 +160,15 @@ class AlertNotifier(
         )
     }
 
-    /** Why no data comes now, when known: LibreView's maintenance, else a follower's version mismatch. */
+    /** Why no data comes now, when known: LibreView's maintenance, two apps on the sensor, else a follower's version mismatch. */
     private fun why(): NoDataWhy? =
         when {
             maintenance() != null -> {
                 NoDataWhy.Maintenance
+            }
+
+            twoApps() -> {
+                NoDataWhy.TwoApps
             }
 
             else -> {
