@@ -59,7 +59,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   your LibreLinkUp account), on the phone and on a Mac without Sukrara on the phone: about 10 seconds late, 12
   hours back, the sensor's life; while the Libre app uploads your glucose to LibreView, Sukrara sends your treatments
   there beside it, as a second device (*FreeStyle LibreLink*), without touching the Libre app's upload (log each
-  treatment in one app only); on the phone, take the sensor over in Sukrara with an NFC tap whenever you're ready; on the Mac, your treatments stay on the Mac. Abbott may
+  treatment in one app only); on the phone, take the sensor over in Sukrara with an NFC tap whenever you're ready (after three steady days with the Libre 3 app, home suggests it, and a sensor's end offers it); on the Mac, your treatments stay on the Mac. Abbott may
   change or end LibreLinkUp any day: Sukrara says so when it stops. LibreLinkUp stops during LibreView's maintenance
   too: Sukrara says so and until when (Abbott's status page), warns before a planned window, and the no-data alert
   says why.

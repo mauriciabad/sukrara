@@ -91,6 +91,11 @@ sealed interface NoDataReason {
      */
     data class SensorEnded(
         val renew: SensorRenew = SensorRenew.HERE,
+        /**
+         * #268: the Libre app's sensor ended and reading the sensor in Sukrara may be offered ([MoveRules]): the new one
+         * can start in Sukrara too, a quiet *Start it in Sukrara* beside the way to the Libre app.
+         */
+        val move: Boolean = false,
     ) : NoDataReason {
         override val action =
             when (renew) {
@@ -191,7 +196,10 @@ sealed interface NoDataReason {
             look: GlucoseLook,
             /** Why Juggluco on this phone sends nothing, when it is the source and that is known. */
             phoneApp: PhoneAppProblem? = null,
-            /** Reading the sensor in Sukrara may be offered ([MoveRules], the app's): LibreView maintenance's second way out. */
+            /**
+             * Reading the sensor in Sukrara may be offered ([MoveRules], the app's): LibreView maintenance's second way
+             * out, and the Libre app's sensor's end.
+             */
             moveOffered: Boolean = false,
         ): NoDataReason? {
             val follower = state.spec?.stream == true
@@ -215,7 +223,8 @@ sealed interface NoDataReason {
                 }
 
                 state.sensor == SensorState.Ended -> {
-                    SensorEnded(SensorRenew.of(state.spec))
+                    val renew = SensorRenew.of(state.spec)
+                    SensorEnded(renew, move = moveOffered && renew == SensorRenew.LIBRE_APP)
                 }
 
                 // even while the last value shows: every new reading is being dropped, and its age reads wrong

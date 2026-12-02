@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.core.model.PenQuestionInfo
 import app.mauri.sukrara.core.model.PensPort
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -123,7 +124,7 @@ class HomeModule(
     private val phoneAppInstalled: () -> Boolean = { true },
     /** The next LibreView maintenance window of the LibreLinkUp source's region (home's quiet line). */
     private val maintenanceAhead: () -> Flow<MaintenanceWindow?> = { flowOf(null) },
-    /** Your glucose from the Libre app, its sensor of a family Sukrara has tested directly ([MoveRules]). */
+    /** Your glucose from the Libre 3 app, its sensor of a family Sukrara has tested directly ([MoveRules]). */
     private val moveFamily: () -> Flow<Boolean> = { flowOf(false) },
     /** A loop or pump app that may hold the CGM is installed ([MoveRules.LOOP_APPS]; re-read on every resume). */
     private val loopAppInstalled: () -> Boolean = { true },
@@ -193,10 +194,14 @@ class HomeModule(
         scope.launch { garminOff().collect { t -> env.update { it.copy(garminOff = t) } } }
         scope.launch { garminUpdate().collect { t -> env.update { it.copy(garminUpdate = t) } } }
         scope.launch { sharingUpdate().collect { t -> env.update { it.copy(sharingUpdate = t) } } }
-        // LibreView maintenance's *Read the sensor in Sukrara*: only where MoveRules allow it
+        // LibreView maintenance's *Read the sensor in Sukrara*, the move tip, the sensor's end: only where MoveRules allow it
         scope.launch {
-            combine(moveFamily(), loopApp) { family, loop -> MoveRules.mayOffer(yours = family, testedFamily = family, loopApp = loop) }
-                .collect { m -> env.update { it.copy(moveOffered = m) } }
+            combine(moveFamily(), loopApp) { family, loop ->
+                MoveRules.mayOffer(yours = family, testedFamily = family, loopApp = loop, libre3App = family)
+            }.collect { m ->
+                env.update { it.copy(moveOffered = m) }
+                if (m) checkMoveEvidence()
+            }
         }
         // Juggluco missing says so (not "no readings from the sensor"); else what its web server answers
         scope.launch {
@@ -233,7 +238,26 @@ class HomeModule(
         env.update { it.copy(widgetPlaced = widgetPlaced(), widgetPinnable = widgetPinnable()) }
         appInstalled.value = phoneAppInstalled()
         loopApp.value = loopAppInstalled()
+        if (env.value.moveOffered) scope.launch { checkMoveEvidence() }
         scope.launch { runCatching { tapsBlocked() }.getOrNull()?.let { b -> env.update { it.copy(tapsBlocked = b) } } }
+    }
+
+    /**
+     * The move tip's evidence ([MoveRules.covered]): LibreLinkUp's stored readings of the last days, read on resume
+     * while the move may be offered (a locked history before the first unlock: not yet).
+     */
+    private suspend fun checkMoveEvidence() {
+        val now = clock.now()
+        val covered =
+            runCatching {
+                val times =
+                    data.readings
+                        .range(now.minus(MoveRules.TIP_EVIDENCE), now)
+                        .filter { it.source in SourceKind.LibreLinkUp.readings }
+                        .map { it.t }
+                MoveRules.covered(times, now)
+            }.getOrDefault(false)
+        env.update { it.copy(moveCovered = covered) }
     }
 
     override fun acknowledge(problem: DataProblem) {

@@ -41,6 +41,11 @@
     <string name="reason_ended_body">This sensor has reached its end. Apply a new one and pair it.</string>
     <!-- The sensor ended, with LibreLinkUp as the source: the new one starts in the Libre app -->
     <string name="reason_ended_body_libre">This sensor has reached its end. Apply a new one and start it in the Libre app.</string>
+    <string name="reason_ended_body_libre_move">This sensor has reached its end. Start the new one in the Libre app, or in Sukrara to read it directly.</string>
+    <string name="reason_ended_start_here">Start it in Sukrara</string>
+    <string name="banner_move_title">Read your sensor in Sukrara</string>
+    <string name="banner_move_text">Live every minute, works offline, one app instead of two. Any day of the sensor\'s life.</string>
+    <string name="banner_move_action">Move to Sukrara</string>
     <string name="reason_ended_body_juggluco">This sensor has reached its end. Apply a new one and start it in Juggluco.</string>
     <!-- The sensor ended, with a Nightscout site as the source: the new one starts in the app that uploads to it -->
     <string name="reason_ended_body_uploader">This sensor has reached its end. Apply a new one and start it in the app that uploads to Nightscout. If Nightscout doesn\'t say when, set the start in Sensor.</string>

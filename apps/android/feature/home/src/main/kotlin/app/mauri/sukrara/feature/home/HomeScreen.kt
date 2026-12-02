@@ -944,6 +944,16 @@ private fun ReasonRow(
                     }
                     TextButton({ onAction(HomeAction.OpenSource) }) { Text(actionLabel(r)) }
                 }
+            } else if ((r as? NoDataReason.SensorEnded)?.move == true) {
+                // #268: the Libre app's sensor ended: the new one can start here too (the takeover gate asks first)
+                Row(
+                    Modifier.align(Alignment.End).padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton({ onAction(HomeAction.PairSensor) }) { Text(stringResource(R.string.reason_ended_start_here)) }
+                    r.action?.let { action -> FilledTonalButton(onClick = { onAction(action) }) { Text(actionLabel(r)) } }
+                }
             } else {
                 r.action?.let { action ->
                     FilledTonalButton(onClick = { onAction(action) }, modifier = Modifier.align(Alignment.End).padding(top = 4.dp)) {
@@ -1005,10 +1015,21 @@ private fun reasonText(
             stringResource(R.string.reason_ended_title) to
                 stringResource(
                     when (reason.renew) {
-                        SensorRenew.HERE -> R.string.reason_ended_body
-                        SensorRenew.LIBRE_APP -> R.string.reason_ended_body_libre
-                        SensorRenew.JUGGLUCO -> R.string.reason_ended_body_juggluco
-                        SensorRenew.ITS_APP -> R.string.reason_ended_body_uploader
+                        SensorRenew.HERE -> {
+                            R.string.reason_ended_body
+                        }
+
+                        SensorRenew.LIBRE_APP -> {
+                            if (reason.move) R.string.reason_ended_body_libre_move else R.string.reason_ended_body_libre
+                        }
+
+                        SensorRenew.JUGGLUCO -> {
+                            R.string.reason_ended_body_juggluco
+                        }
+
+                        SensorRenew.ITS_APP -> {
+                            R.string.reason_ended_body_uploader
+                        }
                     },
                 )
         }
@@ -1491,6 +1512,20 @@ private fun banner(
                 stringResource(if (pinnable) R.string.banner_widget_text else R.string.banner_widget_manual),
                 if (pinnable) stringResource(R.string.banner_widget_action) else null,
                 open(HomeAction.AddWidget),
+                dismiss,
+                severity,
+            )
+        }
+
+        // #268: the lowest tip; *Move to Sukrara* opens the new-sensor flow, whose takeover gate asks first
+        BannerKind.MoveToSukrara -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_dia_sensor,
+                stringResource(R.string.banner_move_title),
+                stringResource(R.string.banner_move_text),
+                stringResource(R.string.banner_move_action),
+                open(HomeAction.PairSensor),
                 dismiss,
                 severity,
             )

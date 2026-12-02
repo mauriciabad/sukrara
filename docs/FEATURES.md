@@ -1086,8 +1086,9 @@ says the same of its site (*nothing arrives while your site is down*), as on the
   home's reason / the Mac panel *LibreView maintenance until 23:00* · *Abbott is servicing LibreView, so LibreLinkUp
   sends no glucose. It comes back by itself when that ends. To get glucose meanwhile, change the source.* with a quiet
   *Change source* (Mac *Change Source…*) and, on Android only where `MoveRules` allow it (your glucose from the Libre
-  app, a Libre 3 / 3 Plus by LibreLinkUp's `pt`, no loop or pump app installed: AAPS, CamAPS FX, Omnipod 5, Tandem,
-  MiniMed Mobile), *Read the sensor in Sukrara*; the glucose notification's line *LibreView maintenance until 23:00*;
+  app, a Libre 3 / 3 Plus by LibreLinkUp's `pt`, uploaded by the FreeStyle Libre 3 app by its `dtid` 40068, not the new
+  *Libre* app, no loop or pump app installed: AAPS, CamAPS FX, Omnipod 5, Tandem, MiniMed Mobile), *Read the sensor in
+  Sukrara*; the glucose notification's line *LibreView maintenance until 23:00*;
   the card on every surface (widgets, lock screen, notification card, the Mac panel and widgets) *LibreView
   maintenance* / *until 23:00* in the value's place once it has no value (the graph-only pill the same; TalkBack /
   VoiceOver *Glucose: no reading since 22:04, LibreView maintenance until 23:00*); the Mac widgets *LibreView
@@ -1733,7 +1734,9 @@ the wearer after *Forget this sensor* (under the card, which keeps the older rea
 sensor*, which says it reconnects) (no "no data" alarm is armed in this state; follower: *not following anyone yet*
 → Join) → Pair sensor; *This build
 can't read Libre 3 sensors* (no action); *Sensor ended* → Pair new sensor (a source whose new sensor starts in another
-app: *Apply a new one and start it in the Libre app* / *in Juggluco* / *in the app that uploads to Nightscout* → Source);
+app: *Apply a new one and start it in the Libre app* / *in Juggluco* / *in the app that uploads to Nightscout* → Source;
+with LibreLinkUp where `MoveRules` allow it, *Start the new one in the Libre app, or in Sukrara to read it directly.*
+with a quiet *Start it in Sukrara* → the new-sensor flow, #268);
 Juggluco as the source (never the sensor's *Keep the phone near the sensor*): *Juggluco isn't installed* (install it or
 choose another source; re-checked on every resume), *No readings from Juggluco* with why (*doesn't answer*: turn on its
 web server; *refuses Sukrara*: the API secret; else *Last reading 12 min ago. Check that Juggluco is reading the
@@ -1812,6 +1815,26 @@ Back; *not set up* → the reason panel's Set up; invite links open setup over h
 Wearer only. While the direct source runs with a sensor whose profile isn't verified, home shows a permanent card directly under the glucose panel: a flask icon, *<family> support is untested. Tell us how it works.* and *Send feedback*: the shared notice (`NoticeCard`, Info). Not dismissible, not red (surface container). The pill opens a pre-filled GitHub issue (`.github/ISSUE_TEMPLATE/sensor-feedback.yml`, label `sensor-feedback`): title *Sensor feedback: <family>*, fields sensor model, Sukrara version, Android version (`16 (API 36)`), phone model — no glucose values, serials or anything personal. Followers and the Mac never show it (it is about the wearer's own sensor). Setting the family's `SensorProfile.verified` to true removes it. No debug command forces a family: on the emulator, pairing an untested family through the New sensor flow shows it (no sensor needed).
 
 **States and exits**: *shown* (an unverified sensor profile on the direct source) → *Send feedback* opens the issue form and the card stays; it leaves when the source or sensor changes or the profile is verified. No close button by design (it asks for feedback the project needs).
+
+## Move to Sukrara tip (Android)
+
+Android, wearer only (#268; `MoveRules.tipDue`, `BannerKind.MoveToSukrara`; tests `MoveRulesTest`, `HomeViewModelTest`,
+`NoDataReasonTest`, gallery `move-tip`, `move-sensor-ended`). Home's lowest tip, below every other banner: **Read your
+sensor in Sukrara** · *Live every minute, works offline, one app instead of two. Any day of the sensor's life.* with
+*Move to Sukrara* (the new-sensor flow: *Which sensor?*, then *Take the sensor from the Libre app*, which says what
+changes before the tap) and a close button. Shown only while all hold: `MoveRules` allow the move (your glucose from
+LibreLinkUp, a Libre 3 / 3 Plus by `pt`, uploaded by the FreeStyle Libre 3 app by `dtid` 40068, no loop or pump app),
+LibreLinkUp's stored readings cover ≥ 95 % of the minutes of the last 3 days (read on every resume), 08:00–21:00
+local time, no alert ringing, no LibreView maintenance under way. Never a notification, never on the Mac, never for
+someone else's glucose. The same offer at the sensor's end: LibreLinkUp's *Sensor ended* reason adds *Start it in
+Sukrara*. Not built yet (docs/44 "The move"): the Source page's *How it's going* evidence and arrival times, the Move
+checklist page.
+
+**States and exits**: *hidden* (a condition fails: it shows by itself once all hold again) → *shown* → *Move to Sukrara*
+(the new-sensor flow; its *Cancel* / Back returns home with the tip still there; after the takeover the source is the
+sensor and the tip goes for good) or close → snackbar *Undo* → *closed* → Settings › *Show closed tips* brings it back
+([Closed tips](#closed-tips)). Reachable without the tip: Settings › Source › *Where it comes from* → *Sukrara reads
+your sensor*, and *Pair sensor*. TalkBack reads the tip as every banner (title, text, the two buttons).
 
 ## Share-with-your-clinic banner
 

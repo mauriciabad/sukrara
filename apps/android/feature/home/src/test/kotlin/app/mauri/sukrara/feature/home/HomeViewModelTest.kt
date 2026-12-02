@@ -540,6 +540,31 @@ class HomeViewModelTest {
             assertEquals(BannerKind.GarminOff, vm.state.value.banner)
         }
 
+    @Test fun `the move tip is the lowest, waits for an alert or maintenance to pass, and closes like any tip (#268)`() {
+        val noon = java.time.Instant.parse("2026-12-02T12:00:00Z")
+        val utc = java.time.ZoneOffset.UTC
+        val env = HomeEnvironment(moveOffered = true, moveCovered = true)
+        val memory = BannerMemory()
+        assertEquals(BannerKind.MoveToSukrara, HomeBanners.pick(null, env, false, 0, memory, noon, zone = utc))
+        // any other tip comes first
+        assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env.copy(backedUp = false), false, 0, memory, noon, zone = utc))
+        // an alert, the night, LibreView's maintenance, no evidence, no offer: hidden
+        assertEquals(null, HomeBanners.pick(null, env, false, 0, memory, noon, alerting = true, zone = utc))
+        assertEquals(null, HomeBanners.pick(null, env, false, 0, memory, noon.plus(java.time.Duration.ofHours(10)), zone = utc))
+        val window =
+            app.mauri.sukrara.core.model.MaintenanceWindow(
+                noon.minus(java.time.Duration.ofMinutes(5)),
+                noon.plus(java.time.Duration.ofHours(1)),
+            )
+        assertEquals(null, HomeBanners.pick(null, env.copy(maintenanceAhead = window), false, 0, memory, noon, zone = utc))
+        assertEquals(null, HomeBanners.pick(null, env.copy(moveCovered = false), false, 0, memory, noon, zone = utc))
+        assertEquals(null, HomeBanners.pick(null, env.copy(moveOffered = false), false, 0, memory, noon, zone = utc))
+        // closed: gone until Show closed tips
+        val closed = memory.dismiss(BannerKind.MoveToSukrara, noon)
+        assertEquals(null, HomeBanners.pick(null, env, false, 0, closed, noon, zone = utc))
+        assertEquals(BannerKind.MoveToSukrara, HomeBanners.pick(null, env, false, 0, closed.restoreAll(), noon, zone = utc))
+    }
+
     @Test fun `the Garmin tip sits below the safety banners and the updates tip, above the other tips`() {
         val env =
             HomeEnvironment(
