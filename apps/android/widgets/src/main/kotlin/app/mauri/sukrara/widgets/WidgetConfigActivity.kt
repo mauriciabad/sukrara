@@ -8,7 +8,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,7 +75,6 @@ class WidgetConfigActivity : ComponentActivity() {
             finish()
             return
         }
-        enableEdgeToEdge()
         val host = widgetsHost
         setContent {
             // a settings page and its dialogs: SPA's SettingsTheme, inside the app's (reduced motion, haptics)
