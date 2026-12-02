@@ -73,7 +73,6 @@ private data class Rule(
 )
 
 private val Reading = SchemaSettings.text("pens.reading", "ask", setOf("ask", "on", "off"))
-private val Notify = SchemaSettings.bool("pens.notify", default = false)
 private val Rules =
     listOf(
         Rule(SchemaSettings.number("pens.primeBelow"), SettingsSpec.PEN_PRIME_BELOW, R.string.st_pens_prime_below),
@@ -89,7 +88,6 @@ private val Rules =
 /** Settings › Insulin pens as the page shows it. */
 data class PensUi(
     val reading: String,
-    val notify: Boolean,
     val rules: List<Double>,
     val pens: List<PenInfo> = emptyList(),
     val taps: PenTaps = PenTaps(blocked = false, nfcOff = false, notifyBlocked = false),
@@ -109,11 +107,10 @@ class PensViewModel(
     val ui: StateFlow<PensUi?> =
         combine(
             settings.flow(Reading),
-            settings.flow(Notify),
             combine(Rules.map { settings.flow(it.setting) }) { it.toList() },
             port?.pens ?: flowOf(emptyList()),
             taps,
-        ) { r, n, rules, pens, t -> PensUi(r, n, rules, pens, t) }
+        ) { r, rules, pens, t -> PensUi(r, rules, pens, t) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Android's NFC, tag-intent and notification state changes outside the app: read again on every resume. */
@@ -149,10 +146,6 @@ class PensViewModel(
         port?.openNotifySettings()
     }
 
-    fun setNotify(on: Boolean) {
-        viewModelScope.launch { settings.set(Notify, on) }
-    }
-
     fun setRule(
         index: Int,
         value: Double,
@@ -168,8 +161,8 @@ class PensViewModel(
 /**
  * Settings › Insulin pens (the wearer's phone with NFC): the *Read insulin pens* main switch (off with a note while
  * still *Ask*; off shows only what pens Sukrara reads),
- * *Notification after each read*, *Automatic detection* (its own page, [PenDetectionContent]), your pens, and which
- * pens work.
+ * *Pen read notifications* (only while blocked), *Automatic detection* (its own page, [PenDetectionContent]), your
+ * pens, and which pens work.
  */
 @Composable
 fun PensContent(
@@ -205,7 +198,7 @@ fun PensContent(
         // Off: the rest of the reading settings go (SPA's main switch), the pens stay reachable (their doses, Forget)
         val on = ui.reading != "off"
         if (on) {
-            ReadingGroup(ui, vm::openNfc, vm::setNotify, vm::openNotify, openDetection)
+            ReadingGroup(ui, vm::openNfc, vm::openNotify, openDetection)
         }
         FooterText(stringResource(R.string.st_pens_reading_footer))
         // Juggluco reads any pen tapped while it's open on screen (its reader mode: no setting of its own or Android's
@@ -227,12 +220,11 @@ fun PensContent(
     }
 }
 
-/** The pens page's settings while reading is on (or still *Ask*): NFC off, the read notification, Automatic detection. */
+/** The pens page's settings while reading is on (or still *Ask*): NFC off, read notifications blocked, Automatic detection. */
 @Composable
 private fun ReadingGroup(
     ui: PensUi,
     openNfc: () -> Unit,
-    setNotify: (Boolean) -> Unit,
     openNotify: () -> Unit,
     openDetection: () -> Unit,
 ) {
@@ -246,22 +238,13 @@ private fun ReadingGroup(
                 icon = DsR.drawable.ds_ic_nfc_off,
             )
         }
-        if (ui.notify && ui.taps.notifyBlocked) {
-            // on but blocked in Android: the row opens the channel's settings, the switch still turns it off
-            SplitSwitchRow(
+        if (ui.taps.notifyBlocked) {
+            // a plain read's result is a heads-up (#235); blocked, it shows as the card over the app: the row opens
+            // the *Pen reads* channel's settings
+            NavigationRow(
                 stringResource(R.string.st_pens_notify),
-                true,
-                setNotify,
                 openNotify,
                 summary = stringResource(R.string.st_pens_notify_blocked),
-                icon = DsR.drawable.ds_ic_notifications,
-            )
-        } else {
-            SwitchRow(
-                stringResource(R.string.st_pens_notify),
-                ui.notify,
-                setNotify,
-                summary = stringResource(R.string.st_pens_notify_summary),
                 icon = DsR.drawable.ds_ic_notifications,
             )
         }

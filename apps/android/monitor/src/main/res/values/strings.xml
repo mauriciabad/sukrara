@@ -97,7 +97,7 @@
     <string name="monitor_channel_requests">Requests</string>
     <string name="monitor_channel_sensor">Sensor</string>
     <string name="monitor_channel_sensor_countdown">Sensor countdown</string>
-    <string name="monitor_channel_pen_results">Pen doses</string>
+    <string name="monitor_channel_pen_reads">Pen reads</string>
     <string name="monitor_channel_pen_check">Pen reminders</string>
     <string name="monitor_channel_treatment_draft">Unsaved treatments</string>
     <string name="monitor_channel_maintenance">LibreView maintenance</string>

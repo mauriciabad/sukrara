@@ -294,28 +294,28 @@ class PenShotsTest {
         }
 
     @Test fun settingsInsulinPens() {
-        pens(PensUi("ask", notify = false, rules = rules), port(emptyList()))
+        pens(PensUi("ask", rules = rules), port(emptyList()))
         pens(
-            PensUi("on", notify = false, rules = rules, pens = listOf(rapid, untested, notUsable)),
+            PensUi("on", rules = rules, pens = listOf(rapid, untested, notUsable)),
             port(listOf(rapid, untested, notUsable)),
         )
         val blocked = PenTaps(blocked = true, nfcOff = false, notifyBlocked = false)
-        pens(PensUi("on", notify = false, rules = rules, pens = listOf(rapid), taps = blocked), port(taps = blocked))
+        pens(PensUi("on", rules = rules, pens = listOf(rapid), taps = blocked), port(taps = blocked))
         val off = PenTaps(blocked = false, nfcOff = true, notifyBlocked = false)
-        pens(PensUi("on", notify = false, rules = rules, pens = listOf(rapid), taps = off), port(taps = off))
+        pens(PensUi("on", rules = rules, pens = listOf(rapid), taps = off), port(taps = off))
         val muted = PenTaps(blocked = false, nfcOff = false, notifyBlocked = true)
-        pens(PensUi("on", notify = true, rules = rules, pens = listOf(rapid), taps = muted), port(taps = muted))
+        pens(PensUi("on", rules = rules, pens = listOf(rapid), taps = muted), port(taps = muted))
         // Juggluco installed: the footer says what happens with Juggluco open (no warning row: nothing to turn off)
         val juggluco = PenTaps(blocked = false, nfcOff = false, notifyBlocked = false, juggluco = true)
-        pens(PensUi("on", notify = false, rules = rules, pens = listOf(rapid), taps = juggluco), port(taps = juggluco))
+        pens(PensUi("on", rules = rules, pens = listOf(rapid), taps = juggluco), port(taps = juggluco))
         // the main switch off: the reading settings go, the pens stay
-        pens(PensUi("off", notify = false, rules = rules, pens = listOf(rapid)), port(listOf(rapid)))
+        pens(PensUi("off", rules = rules, pens = listOf(rapid)), port(listOf(rapid)))
     }
 
     @Test fun automaticDetection() {
         scene("settings-detection") {
             PenDetectionContent(
-                PensUi("on", notify = false, rules = rules),
+                PensUi("on", rules = rules),
                 remember { PensViewModel(InMemorySettingsRepository(), port(emptyList())) },
                 onBack = {},
             )

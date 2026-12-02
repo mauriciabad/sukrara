@@ -113,8 +113,6 @@ class PensModule(
 
     suspend fun reading(): PenReading = PenReading.of(settings.flow(Reading).first())
 
-    suspend fun notifyAfterRead(): Boolean = settings.flow(Notify).first()
-
     suspend fun rules(): PenRules =
         PenRules(
             primeBelow = settings.flow(PrimeBelow).first(),
@@ -175,13 +173,13 @@ class PensModule(
         notices.sync(pens.ledger.value, log.all().map(PenRecords::entry))
     }
 
-    /** The notification's *Undo*: the card's read, while nothing changed since. */
+    /** The notification's *Undo*: the read, while nothing changed since; the notification says how it went. */
     suspend fun undoLast() {
         val undone =
             pens.read.value
                 ?.undo
                 ?.let { pens.undo(it) } == true
-        if (undone) notices.cancelRead() else notices.undoFailed()
+        if (undone) notices.undone() else notices.undoFailed()
     }
 
     /** The timer: pending small doses become a question; then the next wake-up. */
@@ -211,9 +209,12 @@ class PensModule(
         app.mauri.sukrara.core.model.PenTaps(
             blocked = tagsBlocked(),
             nfcOff = nfcOff(),
-            notifyBlocked = runCatching { notices.readBlocked() }.getOrDefault(false),
+            notifyBlocked = notifyBlocked(),
             juggluco = jugglucoInstalled(),
         )
+
+    /** *Pen reads* is blocked in Android: plain results show as the card instead of the heads-up. */
+    fun notifyBlocked(): Boolean = runCatching { notices.readBlocked() }.getOrDefault(false)
 
     /** Home's banner: reading On on the wearer's phone, and Android blocks the taps (re-read on every resume). */
     suspend fun tapsBlockedWhileOn(): Boolean = availableNow() && reading() == PenReading.On && tagsBlocked()
@@ -322,7 +323,6 @@ class PensModule(
         /** Juggluco's package (the app's manifest declares it in `<queries>`). */
         const val JUGGLUCO = "tk.glucodata"
         val Reading = SchemaSettings.text("pens.reading", PenReading.Ask.value, PenReading.entries.map { it.value }.toSet())
-        val Notify = SchemaSettings.bool("pens.notify", default = false)
         val PrimeBelow = SchemaSettings.number("pens.primeBelow")
         val Cluster = SchemaSettings.number("pens.cluster")
         val PrimeBefore = SchemaSettings.number("pens.primeBefore")

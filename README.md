@@ -106,6 +106,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 - Supports smart insulin pens:
   - NovoPen Echo® Plus.
+  - Tap it to the phone from any app: the doses arrive as a notification with Undo, nothing covers the screen.
   - Tells priming apart from injections.
 - Quick actions in notifications.
 - Quick log pop-up by tapping the widget, the notification, an alert's Treatment or the Quick Settings tile.
