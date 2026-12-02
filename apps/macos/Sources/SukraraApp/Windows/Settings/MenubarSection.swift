@@ -24,6 +24,18 @@ struct MenubarSection: View {
                 }
             }
             .pickerStyle(.radioGroup)
+            // only a pill has corners: dimmed while the value is always text
+            Picker(L10n.t("Pill corners"), selection: $model.menubarStyle.corners) {
+                ForEach(MenubarStyle.Corners.allCases, id: \.self) { c in
+                    row(
+                        Self.name(c),
+                        previews: Self.pills(model.graph.bands).map { sample($0, style.previewing(corners: c)) }
+                    )
+                    .tag(c)
+                }
+            }
+            .pickerStyle(.radioGroup)
+            .disabled(style.value == .text)
             Toggle(isOn: $model.menubarStyle.color) {
                 Text(L10n.t("Colour by range"))
                 Text(L10n.t("Off: the menu bar's colour, like its other icons."))
@@ -71,6 +83,17 @@ struct MenubarSection: View {
         ]
     }
 
+    /// The corners' previews: a two-digit very low and a three-digit very high, as pills.
+    static func pills(_ bands: Bands) -> [(Int, Double)] { [(bands.veryLow - 4, -1.6), (bands.veryHigh + 26, 1.2)] }
+
+    static func name(_ c: MenubarStyle.Corners) -> String {
+        switch c {
+        case .square: L10n.t("Square")
+        case .rounded: L10n.t("Rounded")
+        case .round: L10n.t("Round")
+        }
+    }
+
     static func name(_ v: MenubarStyle.Value) -> String {
         switch v {
         case .mixed: L10n.t("Pill when very low or very high")
@@ -83,6 +106,7 @@ struct MenubarSection: View {
         switch t {
         case .arrow: L10n.t("Arrow")
         case .sparkline: L10n.t("Sparkline")
+        case .both: L10n.t("Sparkline and arrow")
         }
     }
 
@@ -90,12 +114,19 @@ struct MenubarSection: View {
         switch t {
         case .arrow: nil
         case .sparkline: L10n.t("The last 3 hours, the newest hour widest.")
+        case .both: L10n.t("The widest: on a Mac with a notch it may hide sooner.")
         }
     }
 }
 
 extension MenubarStyle {
     /// The Value choices preview with the arrow: the value is what they differ in.
-    func previewing(value: Value) -> MenubarStyle { MenubarStyle(value: value, color: color, trend: .arrow) }
-    func with(trend: Trend) -> MenubarStyle { MenubarStyle(value: value, color: color, trend: trend) }
+    func previewing(value: Value) -> MenubarStyle {
+        MenubarStyle(value: value, corners: corners, color: color, trend: .arrow)
+    }
+    /// The Pill corners choices preview pills with the arrow.
+    func previewing(corners: Corners) -> MenubarStyle {
+        MenubarStyle(value: .pill, corners: corners, color: color, trend: .arrow)
+    }
+    func with(trend: Trend) -> MenubarStyle { MenubarStyle(value: value, corners: corners, color: color, trend: trend) }
 }

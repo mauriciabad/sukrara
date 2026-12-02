@@ -233,6 +233,7 @@ public enum SettingsSpec {
         SettingInfo(id: "statusbar.hookPosition", type: "enum", number: nil, mirror: false, wire: nil, android: "statusbar:statusHookPosition", mac: "", path: nil, only: "android", reason: "Android status bar (root / LSPosed)", mirrorExcept: []),
         SettingInfo(id: "statusbar.hookColor", type: "bool", number: nil, mirror: false, wire: nil, android: "statusbar:statusHookColor", mac: "", path: nil, only: "android", reason: "Android status bar (LSPosed); the Mac menu bar has its own (statusbar.macColor)", mirrorExcept: []),
         SettingInfo(id: "statusbar.macValue", type: "enum", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:menubarValue", path: nil, only: "mac", reason: "The Mac menu bar's own look; Android's status bar shows the value through the glucose notification and its own settings (statusbar.show, statusbar.notifIcon)", mirrorExcept: []),
+        SettingInfo(id: "statusbar.macPillCorners", type: "enum", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:menubarPillCorners", path: nil, only: "mac", reason: "The Mac menu bar's own look (its value pill, statusbar.macValue); Android's status bar has no pill", mirrorExcept: []),
         SettingInfo(id: "statusbar.macColor", type: "bool", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:menubarColor", path: nil, only: "mac", reason: "The Mac menu bar's own look; Android's status bar colour is statusbar.hookColor (LSPosed) and the notification's statusbar.colorize", mirrorExcept: []),
         SettingInfo(id: "statusbar.macTrend", type: "enum", number: nil, mirror: false, wire: nil, android: "", mac: "defaults:menubarTrend", path: nil, only: "mac", reason: "The Mac menu bar's own look; Android's status bar icon is a small monochrome glyph with no room for a line", mirrorExcept: []),
         SettingInfo(id: "lock.widget", type: "bool", number: nil, mirror: false, wire: nil, android: "lock:lockWidget", mac: "", path: nil, only: "android", reason: "Android lock screen (LSPosed); macOS has no lock screen widgets", mirrorExcept: []),
@@ -313,6 +314,7 @@ public enum SettingsSpec {
         public static let settingsPane = "settingsPane"
         public static let reportDays = "reportDays"
         public static let menubarValue = "menubarValue"
+        public static let menubarPillCorners = "menubarPillCorners"
         public static let menubarColor = "menubarColor"
         public static let menubarTrend = "menubarTrend"
     }

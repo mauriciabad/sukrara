@@ -15,10 +15,13 @@ import SukraraGraph
 /// draws it, so each display's bar gets its own appearance's colours.
 enum MenubarPicture {
     static let pillHeight: CGFloat = 17
-    static let pillPadding: CGFloat = 5
-    static let pillRadius: CGFloat = 5.5
+    /// The room between the digits and the pill's sides where they are straight; round ends add what their curve
+    /// takes at the digits' height (`pillPadding`).
+    static let pillInset: CGFloat = 5
     static let arrowSize: CGFloat = 15
     static let gap: CGFloat = 3
+    /// The room the sparkline keeps past its end dot for the ray, which it leaves out beside the arrow: the arrow takes it.
+    static let rayRoom: CGFloat = 3.5
 
     /// The digits cut out of the pill: bold, so the strokes stay open at menu bar size.
     static let pillFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .bold) as CTFont
@@ -49,8 +52,26 @@ enum MenubarPicture {
     /// Nothing in a colour of its own: the system inks it (light / dark bar, the highlight, an inactive display).
     static func template(_ title: MenubarTitle) -> Bool { title.tint == .plain }
 
-    static func pillWidth(_ text: String) -> CGFloat {
-        (CGFloat(CTLineGetTypographicBounds(pillLine(text), nil, nil, nil)) + 2 * pillPadding).rounded(.up)
+    /// The corner radius of each choice: square, rounded (5.5 pt), round (a capsule).
+    static func pillRadius(_ c: MenubarStyle.Corners) -> CGFloat {
+        switch c {
+        case .square: 0
+        case .rounded: 5.5
+        case .round: pillHeight / 2
+        }
+    }
+
+    /// The room on each side of the digits: `pillInset` plus how far the corner's curve reaches in at the digits'
+    /// top and bottom (a capsule's half circle: about 1.4 pt; the rounded corners' barely anything), to the half
+    /// point, so a capsule is only as much wider as its round ends need.
+    static func pillPadding(_ c: MenubarStyle.Corners) -> CGFloat {
+        let r = pillRadius(c)
+        let d = max(0, CTFontGetCapHeight(pillFont) / 2 - (pillHeight / 2 - r))
+        return ((pillInset + r - (r * r - d * d).squareRoot()) * 2).rounded(.up) / 2
+    }
+
+    static func pillWidth(_ text: String, _ c: MenubarStyle.Corners = .round) -> CGFloat {
+        (CGFloat(CTLineGetTypographicBounds(pillLine(text), nil, nil, nil)) + 2 * pillPadding(c)).rounded(.up)
     }
 
     /// `text` in the pill's font, in black (drawn as a cut-out).
@@ -65,12 +86,17 @@ enum MenubarPicture {
                 ]))
     }
 
-    /// The parts left to right: the pill (when the value is one), then the mark.
+    /// The parts left to right: the pill (when the value is one), the sparkline beside the arrow (where the readings
+    /// came from, then where they're heading), then the mark.
     static func size(_ title: MenubarTitle) -> CGSize {
         var w: CGFloat = 0, h: CGFloat = 0
         if title.pill, !title.value.isEmpty {
-            w += pillWidth(title.value)
+            w += pillWidth(title.value, title.corners)
             h = pillHeight
+        }
+        if title.spark != nil {
+            w += (w > 0 ? gap : 0) + GlucoseCard.sparkSize.width - rayRoom
+            h = max(h, GlucoseCard.sparkSize.height)
         }
         let mark: CGSize? =
             switch title.mark {
@@ -106,12 +132,23 @@ enum MenubarPicture {
             ? black
             : MenubarInk.rgb(title.tint, dark: dark).map { CGColor(srgbRed: $0.r, green: $0.g, blue: $0.b, alpha: 1) }
                 ?? bar
+        // the line in the bar's ink (grey when stale), the end dot in the value's
+        let line = title.tint == .grey ? ink : bar
+        func spark(_ s: MenubarSpark) -> CGImage? {
+            GlucoseCard.sparkline(
+                s.readings, now: s.now, bands: s.bands, rate: s.rate, stale: title.strike, ink: line, dot: ink,
+                ray: s.ray, scale: scale)
+        }
         var x: CGFloat = 0
         if title.pill, !title.value.isEmpty {
-            let w = pillWidth(title.value)
+            let w = pillWidth(title.value, title.corners)
             let rect = CGRect(x: 0, y: (size.height - pillHeight) / 2, width: w, height: pillHeight)
-            drawPill(ctx, title.value, in: rect, fill: ink)
+            drawPill(ctx, title.value, in: rect, fill: ink, radius: pillRadius(title.corners))
             x = w + gap
+        }
+        if let s = title.spark {
+            drawMark(ctx, spark(s), x, size)
+            x += GlucoseCard.sparkSize.width - rayRoom + gap
         }
         switch title.mark {
         case .arrow(let rate, let band):
@@ -121,13 +158,7 @@ enum MenubarPicture {
             drawMark(
                 ctx, GlucoseCard.trendImage(rate: nil, band: nil, size: arrowSize, scale: scale, color: ink), x, size)
         case .spark(let s):
-            // the line in the bar's ink (grey when stale), the end dot in the value's
-            let line = title.tint == .grey ? ink : bar
-            drawMark(
-                ctx,
-                GlucoseCard.sparkline(
-                    s.readings, now: s.now, bands: s.bands, rate: s.rate, stale: title.strike, ink: line, dot: ink,
-                    scale: scale), x, size)
+            drawMark(ctx, spark(s), x, size)
         case .symbol, .none: break
         }
         return ctx.makeImage()
@@ -141,9 +172,9 @@ enum MenubarPicture {
     }
 
     /// The filled pill with `text` cut out of it (the bar shows through the digits).
-    private static func drawPill(_ ctx: CGContext, _ text: String, in rect: CGRect, fill: CGColor) {
+    private static func drawPill(_ ctx: CGContext, _ text: String, in rect: CGRect, fill: CGColor, radius: CGFloat) {
         ctx.saveGState()
-        ctx.addPath(CGPath(roundedRect: rect, cornerWidth: pillRadius, cornerHeight: pillRadius, transform: nil))
+        ctx.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
         ctx.setFillColor(fill)
         ctx.fillPath()
         let line = pillLine(text)

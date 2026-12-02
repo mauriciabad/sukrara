@@ -223,6 +223,9 @@ public final class SettingsModel {
         set {
             let old = MenubarStyle(store: store)
             if newValue.value != old.value { store.set(newValue.value.rawValue, for: MacSettings.menubarValue) }
+            if newValue.corners != old.corners {
+                store.set(newValue.corners.rawValue, for: MacSettings.menubarPillCorners)
+            }
             if newValue.color != old.color { store.set(newValue.color, for: MacSettings.menubarColor) }
             if newValue.trend != old.trend { store.set(newValue.trend.rawValue, for: MacSettings.menubarTrend) }
             revision += 1
