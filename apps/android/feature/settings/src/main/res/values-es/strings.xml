@@ -434,6 +434,14 @@
     <string name="st_sensorend_add">Añadir recordatorio</string>
     <string name="st_sensorend_reminder_new">Nuevo recordatorio</string>
     <string name="st_sensorend_reminder_edit">Recordatorio</string>
+    <string name="st_sensorend_kind_day">Un día, a una hora</string>
+    <string name="st_sensorend_kind_hours">Horas antes del final</string>
+    <string name="st_sensorend_day">Día</string>
+    <string name="st_sensorend_hours">Horas antes</string>
+    <string name="st_sensorend_fate_comes">Para este sensor: %1$s</string>
+    <string name="st_sensorend_fate_passed">Ya pasó para este sensor: desde el próximo</string>
+    <string name="st_sensorend_fate_countdown">%1$s, durante la cuenta atrás del final: la cuenta atrás lo dice entonces</string>
+    <string name="st_sensorend_fate_duplicate">Ya tienes este recordatorio</string>
     <string name="st_sensorend_time">Hora</string>
     <string name="st_sensorend_remove">Quitar</string>
     <string name="st_sensorend_save">Guardar</string>

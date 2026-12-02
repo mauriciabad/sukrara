@@ -445,6 +445,16 @@
     <string name="st_sensorend_add">Add reminder</string>
     <string name="st_sensorend_reminder_new">New reminder</string>
     <string name="st_sensorend_reminder_edit">Reminder</string>
+    <string name="st_sensorend_kind_day">On a day, at a time</string>
+    <string name="st_sensorend_kind_hours">Hours before the end</string>
+    <string name="st_sensorend_day">Day</string>
+    <string name="st_sensorend_hours">Hours before</string>
+    <!-- The reminder dialog, for this sensor; %1$s = "Sun 18:13" -->
+    <string name="st_sensorend_fate_comes">For this sensor: %1$s</string>
+    <string name="st_sensorend_fate_passed">Already past for this sensor: from the next one</string>
+    <!-- %1$s = "Sun 18:13", inside the end countdown's hours: the countdown is the one notice then -->
+    <string name="st_sensorend_fate_countdown">%1$s, during the end countdown: the countdown says it then</string>
+    <string name="st_sensorend_fate_duplicate">You have this reminder already</string>
     <string name="st_sensorend_time">Time</string>
     <string name="st_sensorend_remove">Remove</string>
     <string name="st_sensorend_save">Save</string>

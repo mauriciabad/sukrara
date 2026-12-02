@@ -70,7 +70,7 @@ data class Slot(
 /**
  * The sensor-end rules (pure, JVM-tested), all times epoch seconds:
  *
- * - A reminder's slot is (end day − daysBefore) at its time in the phone's zone, used only after the start and
+ * - A reminder's slot is (end day − daysBefore) at its time in the phone's zone (or, hours before, end − hours), used only after the start and
  *   **before the end** (an end at 07:30 skips "on the end day at 09:00": the countdown covers that morning).
  * - A morning reminder (05:00–12:00) shows at the **first unlock** of that day from 05:00 if that is earlier; the alarm
  *   at its time stays as the fallback. Only an unlock after the last reminder counts.
@@ -206,9 +206,11 @@ object SensorEndPlan {
         val endDay = local(end, zone).toLocalDate()
         val configured =
             cfg.reminders.map { r ->
+                // hours before the end: that moment, no unlock bringing it forward
+                if (r.relative) return@map Slot(r.at(end, zone))
                 val day = endDay.minusDays(r.daysBefore.toLong())
                 val morning = cfg.unlock && r.minuteOfDay > MORNING_FROM && r.minuteOfDay < NOON
-                Slot(epoch(at(day, r.minuteOfDay), zone), if (morning) epoch(at(day, MORNING_FROM), zone) else null)
+                Slot(r.at(end, zone), if (morning) epoch(at(day, MORNING_FROM), zone) else null)
             }
         return (listOfNotNull(eveningSlot(end, cfg, zone)) + configured)
             .filter { it.at in (start + 1) until end }

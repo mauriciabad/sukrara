@@ -117,7 +117,7 @@ object SurfaceSettings {
         val w = runCatching { json.decodeFromString(Wire.serializer(), text) }.getOrNull() ?: return SensorEndConfig()
         val d = SensorEndConfig()
         val reminders =
-            w.reminders?.mapNotNull { r -> runCatching { SensorReminder(r.days, r.minute) }.getOrNull() } ?: d.reminders
+            w.reminders?.mapNotNull { r -> runCatching { SensorReminder(r.days, r.minute, r.hours ?: 0) }.getOrNull() } ?: d.reminders
         return d
             .copy(
                 reminders = reminders,
@@ -134,7 +134,7 @@ object SurfaceSettings {
         json.encodeToString(
             Wire.serializer(),
             Wire(
-                c.reminders.map { WireReminder(it.daysBefore, it.minuteOfDay) },
+                c.reminders.map { WireReminder(it.daysBefore, it.minuteOfDay, it.hoursBefore.takeIf { h -> h > 0 }) },
                 c.countdown,
                 c.warmup,
                 c.unlock,
@@ -147,6 +147,8 @@ object SurfaceSettings {
     private data class WireReminder(
         val days: Int,
         val minute: Int,
+        /** Hours before the end (a relative reminder; days and minute 0). */
+        val hours: Int? = null,
     )
 
     @Serializable
