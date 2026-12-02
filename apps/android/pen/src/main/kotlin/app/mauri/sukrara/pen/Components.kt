@@ -75,14 +75,9 @@ class PenReadActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
         // a debug preview (a made-up read the debug receiver applied) shows the card it left; a recreated window
         // (rotation, dark mode) shows the card it had and never reads the tag again
-        if (savedInstanceState != null) {
+        val preview = savedInstanceState == null && intent.getBooleanExtra(PREVIEW, false)
+        if (savedInstanceState != null || preview) {
             showing.value = true
-        } else if (intent.getBooleanExtra(PREVIEW, false)) {
-            showing.value = true
-            module.pens.read.value?.let { st ->
-                val m = if (st.stage == PenReadState.Stage.Failed) PenHaptics.Moment.Failure else PenHaptics.Moment.Success
-                module.scope.launch { result(st, m) }
-            }
         } else {
             start(intent)
         }
@@ -126,6 +121,14 @@ class PenReadActivity : ComponentActivity() {
                         finish()
                     }
                 }
+            }
+        }
+        // the preview's result once the window has its content: result() reads the window off the main thread, and
+        // before setContent that raced setContent's own window (a crash: "Window couldn't find content container view")
+        if (preview) {
+            module.pens.read.value?.let { st ->
+                val m = if (st.stage == PenReadState.Stage.Failed) PenHaptics.Moment.Failure else PenHaptics.Moment.Success
+                module.scope.launch { result(st, m) }
             }
         }
     }
