@@ -204,7 +204,7 @@ class NewSensorMachineTest {
         )
         assertEquals(
             NewSensorStep.TakeoverFailed,
-            step(*paired, Source(SensorStatus.OwnedByAnotherApp, SensorState.None)),
+            step(*paired, Source(SensorStatus.OwnedByAnotherApp(SensorStatus.OwnedByAnotherApp.Cause.Refused), SensorState.None)),
         )
     }
 
