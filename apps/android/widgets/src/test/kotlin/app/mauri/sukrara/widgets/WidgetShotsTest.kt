@@ -239,6 +239,47 @@ class WidgetShotsTest {
         }
     }
 
+    /**
+     * A new sensor warming up (#226), the old one's readings ending 5 h before, on every widget kind at the sizes the
+     * owner uses (the combined one at 367 × 306 dp on a Pixel) and the smallest, light and dark; *Almost ready* past
+     * the warm-up's end; and the lock-screen widget. The value's place draws the warm-up, never a figure that could
+     * pass for a value (#27).
+     */
+    @Test
+    fun warmUp() {
+        fun warming(
+            dark: Boolean,
+            left: Duration,
+        ): WidgetFrame {
+            val f = frame(Duration.ofHours(5), dark)
+            return f.copy(glucose = f.glucose.copy(sensor = SensorState.WarmingUp(now.plus(left))))
+        }
+        val cells =
+            listOf(
+                Cell(WidgetKind.COMBINED, "4x2", 320f, 170f),
+                Cell(WidgetKind.COMBINED, "4x3", 367f, 306f),
+                Cell(WidgetKind.COMBINED, "2x2", 170f, 170f),
+                Cell(WidgetKind.VALUE, "2x1", 170f, 80f),
+                Cell(WidgetKind.VALUE, "2x2", 170f, 170f),
+                Cell(WidgetKind.VALUE, "1x1", 57f, 57f),
+                Cell(WidgetKind.GRAPH, "4x2", 320f, 170f),
+            )
+        for (dark in listOf(false, true)) {
+            val look = if (dark) "dark" else "light"
+            for ((kind, cell, w, h) in cells) shoot(kind, cell, w, h, warming(dark, Duration.ofMinutes(42)), "warmup-$look")
+        }
+        shoot(WidgetKind.COMBINED, "4x2", 320f, 170f, warming(false, Duration.ofMinutes(-2)), "warmup-waiting-light")
+        shoot(WidgetKind.VALUE, "2x1", 170f, 80f, warming(false, Duration.ofMinutes(-2)), "warmup-waiting-light")
+        val f = warming(true, Duration.ofMinutes(42)).copy(lock = LockLook(appearance = LockAppearance.DARK))
+        val card = renderLockWidget(context, 380f, 190f, LockHole(146f, 233f, 75f), f)
+        val bmp = Bitmap.createBitmap(card.width, card.height, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).apply {
+            drawColor(0xFF1F3A2B.toInt())
+            drawBitmap(card, 0f, 0f, null)
+        }
+        bmp.captureRoboImage("src/test/snapshots/widget-lock-warmup-dark.png")
+    }
+
     @Test
     fun widgets() {
         val cells = listOf("2x2" to (170f to 170f), "4x2" to (320f to 170f))
