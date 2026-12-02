@@ -230,6 +230,30 @@ the alert wire parts).
 - Some state-of-the-art facts were marked unverified by the research and are worded as such in the spec: the NIP-77
   relay share, HealthKit's exact molar mass, and the CGMS bit positions.
 
+## Proposal: the source in `device` (#265, 2026-12-02)
+
+Not in the spec yet (`poc/spec/draft3` is frozen; this is for the next draft). Sukrara's sharing format 3 added a
+`status` event to draft 1 (PROTOCOL-v2 "Source status") because a follower couldn't tell a dead phone from a working
+phone whose source brings nothing. Draft 3 already has the start of it: D§6 `device` with `link` (`ok`, `lost` = no
+data from the sensor, `off`) and `last`, refreshed every 15 minutes. What Sukrara learned, proposed for D§6:
+
+- `source` (open): where the publisher gets the glucose: `sensor` (it reads the sensor), `phone-app` (another app on
+  the device serves it), `nightscout`, `librelinkup`, … A phone isn't always the one talking to the sensor, so `link`
+  alone blames the wrong side: LibreLinkUp empty on a working phone is neither `lost` nor `off`.
+- `state` (open): how that source is doing, finer than `link`: Sukrara's set is `contracts/sources/status.json`
+  (`live`, `late`, `noNewReadings`, `offline`, `unreachable`, `signedOut`, `maintenance`, `noReadings`,
+  `bluetoothOff`, `twoApps`, `scanNeeded`, `ended`, …). `link` stays as the coarse summary for simple members.
+- `sensor` (open): the sensor family when the publisher knows it (`libre3`, `dexcom-g7`, …), never a serial.
+- `until`: when a known outage ends (LibreView maintenance).
+- `every`: the most seconds to the publisher's next record, so a member knows when silence means a dead device.
+  Refresh: on a change, and as a heartbeat only while no reading record goes out (Sukrara: every 5 minutes, or the
+  publisher's upload interval), instead of a fixed 15 minutes. Readings already prove the device is alive.
+- Members: *connected* while heard within `2 × every + 120 s`; the no-data reason then names the source, not the
+  phone (Sukrara's words: status.json `reasons`).
+
+`battery` / `charging` stay optional: Sukrara doesn't send them (a parent acts on "the phone isn't heard", which
+silence already says; the battery level adds a detail to share for little gain).
+
 ## Publishing
 
 **Nothing has been published, and no PR to nostr-protocol/nips will be made** (the user's decision). The steps that

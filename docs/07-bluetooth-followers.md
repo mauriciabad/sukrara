@@ -124,8 +124,8 @@ and pinned by `contracts/protocol/ble/link-rules.json`; this section is the back
 
 | message | direction | meaning |
 |---|---|---|
-| `["HELLO", {"v":2,"nonce":"<16 random bytes, hex>"}]` | follower → owner | sent right after enabling notifications: "send INFO + what you have"; a fresh `nonce` every time |
-| `["INFO", {"v":2,"nonce":"<the HELLO's>","m":"<H(\"cgm2:ble:\"+sid+\":\"+nonce)>"}]` | owner → follower | reply to HELLO. `m` proves the phone holds the stream's `sid` without naming the stream (P12). Only while the owner has "Pair nearby" open (10 min) it also carries `"i":"<I pubkey hex>","relays":[…],"pair":{"t":"<token>","x":<expiry>,"profile":{"name","avatar"}}`: an invite token like the QR one plus the wearer's profile (owner still has to Allow and type the match code) |
+| `["HELLO", {"v":3,"nonce":"<16 random bytes, hex>"}]` | follower → owner | sent right after enabling notifications: "send INFO + what you have"; a fresh `nonce` every time |
+| `["INFO", {"v":3,"nonce":"<the HELLO's>","m":"<H(\"cgm2:ble:\"+sid+\":\"+nonce)>"}]` | owner → follower | reply to HELLO. `m` proves the phone holds the stream's `sid` without naming the stream (P12). Only while the owner has "Pair nearby" open (10 min) it also carries `"i":"<I pubkey hex>","relays":[…],"pair":{"t":"<token>","x":<expiry>,"profile":{"name","avatar"}}`: an invite token like the QR one plus the wearer's profile (owner still has to Allow and type the match code) |
 | `["EVENT", <signed nostr event>]` | both | any v2 event: live (21078), hour chunks / roster / treatments (30078), gift wraps (1059: access requests, key deliveries, rekey, revoked) |
 
 After `HELLO` the owner sends `INFO`, then its cached events, none expired: the roster first, then the other cached

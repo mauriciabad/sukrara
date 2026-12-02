@@ -990,6 +990,17 @@ the local test relay; no public relay is involved (docs/DEVELOPMENT.md "Relays i
     hasn't been told yet…* while offline. The wearer's escalation line (Lately) with no follower left reads *no
     follower to tell*.
 
+- [ ] **Where the readings stopped** (#265, PROTOCOL-v2 "Source status", `contracts/sources/status.json`; the pair of
+      Q22 or a test Mac following the emulator wearer): the relay logs a kind 30078 status event at the wearer's start and
+      none while readings flow. Wearer `SYNTHETIC --ez on false` (no readings): a status every 5 min. At 20 min the
+      follower's home / the Mac's panel names the wearer's source, e.g. *No readings from their sensor* · *The sensor may be
+      out of range of their phone. Their phone is connected: last heard <time>.*, home's link line *Last heard …* (not
+      red), Settings › Source's following rows *Their source: …* with the sentence in red (and *Sensor: …* when the
+      wearer's phone reads it); the No data alarm is titled *No data · nothing from …* naming the same source. Then stop the wearer's emulator: 12 min later it
+      reads *No readings from their phone* · *Last heard … Their phone may be off, offline or out of battery.* and the
+      next No data repeat *No data · nothing from their phone*. Start it again: back to the source's words within 5 min,
+      the value once readings flow. Spanish, the largest font, TalkBack / VoiceOver read title and sentence as one.
+
 - [ ] **Another version** (THE VERSION RULE; home's gallery `follower-update` / `follower-update-wearer`, the Mac's
       `AppModelFollowerTests`; `contracts/protocol/sync/other-version.json`): a follower that gets the wearer's events
       of a newer version shows *Update Sukrara* over the last value with *Update* (the GitHub version: About; Google

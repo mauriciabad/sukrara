@@ -8,6 +8,9 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# the sharing format's version (HELLO / INFO `v`), contracts/apps/formats.json
+SHARING_V = next(f["version"] for f in json.load(open(os.path.join(HERE, "..", "..", "apps", "formats.json")))["formats"]
+                 if f["format"] == "sharing")
 OGS = json.load(open(os.path.join(HERE, "..", "ogs", "ogs-draft1.json")))
 SID = OGS["sid"]
 OURS = OGS["keys"]["I"]["pub"]
@@ -28,7 +31,7 @@ KEPT = N[1:]
 
 
 def info(nonce_=None, m_=None, i=None):
-    o = {"v": 2}
+    o = {"v": SHARING_V}
     if nonce_ is not None:
         o["nonce"] = nonce_
     if m_ is not None:

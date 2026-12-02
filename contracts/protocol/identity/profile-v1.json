@@ -186,7 +186,7 @@
     "n": 7
    },
    "body": {
-    "v": 2,
+    "v": 3,
     "type": "profile",
     "profile": {
      "name": "Alex",
@@ -204,7 +204,7 @@
    "name": "Mac",
    "avatar": null,
    "body": {
-    "v": 2,
+    "v": 3,
     "type": "profile",
     "profile": {
      "name": "Mac",
