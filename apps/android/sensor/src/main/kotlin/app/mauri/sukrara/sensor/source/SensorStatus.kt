@@ -64,11 +64,15 @@ sealed interface SensorStatus {
     }
 
     /**
-     * The sensor keeps refusing Sukrara: another app took it over (Juggluco, Abbott's app). Readings stopped;
-     * "Try again" (`SourceManager.retry`) or stop the other app and scan the sensor (take over).
+     * Another app has the sensor, so Sukrara gets no readings ([TwoAppsWatch]): it took the sensor over and the sensor
+     * keeps refusing Sukrara ([Cause.Refused]), or it connects to it from this phone too and Sukrara stepped back
+     * ([Cause.Connected]: with both on it, neither gets readings). The person chooses the app that keeps it: *Keep it
+     * in Sukrara* (stop the other app, scan the sensor: `SourceManager.keepHere` / a new pairing) or move it there.
      */
-    data object OwnedByAnotherApp : SensorStatus {
+    data class OwnedByAnotherApp(val cause: Cause) : SensorStatus {
         override val action get() = SensorAction.TakeOver
+
+        enum class Cause { Refused, Connected }
     }
 
     data object BluetoothPermissionMissing : SensorStatus {

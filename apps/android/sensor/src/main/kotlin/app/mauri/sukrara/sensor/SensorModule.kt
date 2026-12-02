@@ -11,7 +11,9 @@ import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.sensor.ble.AndroidGatt
+import app.mauri.sukrara.sensor.ble.AndroidLinkProbe
 import app.mauri.sukrara.sensor.ble.AndroidScanner
+import app.mauri.sukrara.sensor.ble.activeReaderApp
 import app.mauri.sukrara.sensor.juggluco.JugglucoSecret
 import app.mauri.sukrara.sensor.juggluco.JugglucoSource
 import app.mauri.sukrara.sensor.libre3.Libre3Crypto
@@ -22,8 +24,12 @@ import app.mauri.sukrara.sensor.pairing.ReceiverIdState
 import app.mauri.sukrara.sensor.source.SensorSourceKind
 import app.mauri.sukrara.sensor.source.SourceManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import okhttp3.OkHttpClient
 
 /**
@@ -60,6 +66,8 @@ class SensorModule(
     /** Juggluco's web-server API secret (optional; the Keystore). */
     val jugglucoSecret = JugglucoSecret(secure)
 
+    private val probe = AndroidLinkProbe(app)
+
     /** Whether this build can read a Libre 3 directly (release builds always can; verifyNativeCore). */
     val hasLibre3Core: Boolean get() = Libre3Crypto.isAvailable
 
@@ -76,11 +84,31 @@ class SensorModule(
             dispatcher = dispatchers.default.limitedParallelism(1),
             io = dispatchers.io,
             log = log,
+            probe = probe,
+            readerApp = { activeReaderApp(app.packageManager) },
         )
 
     val libreView =
         libreViewServer?.let { (scheme, host) -> LibreViewAccount(receiverIds, libreViewLogin, http, dispatchers.io, host, scheme) }
             ?: LibreViewAccount(receiverIds, libreViewLogin, http, dispatchers.io)
+
+    /**
+     * Whether the sensor at [address] has a Bluetooth link to this phone now, whatever app holds it (null = Android
+     * doesn't say): every 10 s and at each new link, while collected. The way back watches the Libre app take it.
+     */
+    fun linkState(address: String): Flow<Boolean?> =
+        merge(
+            flow<Boolean?> {
+                while (true) {
+                    emit(probe.connected(address))
+                    delay(10_000)
+                }
+            },
+            probe.linkUps(address).map<Unit, Boolean?> { true },
+        )
+
+    /** A reader app installed and not force-stopped ([ReaderApps]), null = none. */
+    fun activeReader(): String? = activeReaderApp(app.packageManager)
 
     /** *Open Sukrara when you scan a sensor* (the tap activity's enabled state). */
     val tapLaunch = SensorTapLaunch(app)
@@ -89,7 +117,7 @@ class SensorModule(
         NfcPairing(
             pairings,
             receiverIds,
-            onPaired = source::retry,
+            onPaired = source::paired,
             io = dispatchers.io,
             log = log,
             account = { libreView.receiverId.first() },

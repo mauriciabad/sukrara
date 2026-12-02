@@ -8,25 +8,56 @@
          the sensor stop working, so the new-sensor flow warns first. -->
     <queries>
         <package android:name="com.freestylelibre3.app" />
+        <package android:name="com.freestylelibre3.app.us" />
+        <package android:name="com.freestylelibre3.app.ca" />
         <package android:name="com.freestylelibre3.app.de" />
         <package android:name="com.freestylelibre3.app.gb" />
         <package android:name="com.freestylelibre3.app.fr" />
         <package android:name="com.freestylelibre3.app.it" />
         <package android:name="com.freestylelibre3.app.es" />
         <package android:name="com.freestylelibre3.app.nl" />
+        <package android:name="com.freestylelibre3.app.be" />
+        <package android:name="com.freestylelibre3.app.lu" />
         <package android:name="com.freestylelibre3.app.at" />
         <package android:name="com.freestylelibre3.app.ch" />
+        <package android:name="com.freestylelibre3.app.dk" />
+        <package android:name="com.freestylelibre3.app.se" />
+        <package android:name="com.freestylelibre3.app.no" />
+        <package android:name="com.freestylelibre3.app.fi" />
         <package android:name="com.freestylelibre3.app.au" />
+        <package android:name="com.abbott.adc.freestyle.libre.us" />
+        <package android:name="com.abbott.adc.freestyle.libre.de" />
+        <package android:name="com.abbott.adc.freestyle.libre.fr" />
+        <package android:name="com.abbott.adc.freestyle.libre.it" />
+        <package android:name="com.abbott.adc.freestyle.libre.es" />
+        <package android:name="com.abbott.adc.freestyle.libre.nl" />
+        <package android:name="com.abbott.adc.freestyle.libre.be" />
+        <package android:name="com.abbott.adc.freestyle.libre.lu" />
+        <package android:name="com.abbott.adc.freestyle.libre.at" />
+        <package android:name="com.abbott.adc.freestyle.libre.dk" />
+        <package android:name="com.abbott.adc.freestyle.libre.se" />
+        <package android:name="com.abbott.adc.freestyle.libre.no" />
+        <package android:name="com.abbott.adc.freestyle.libre.fi" />
+        <package android:name="com.abbott.adc.freestyle.libre.au" />
+        <package android:name="com.abbott.adc.freestyle.libre.nz" />
         <package android:name="com.freestylelibre.app" />
+        <package android:name="com.freestylelibre.app.us" />
         <package android:name="com.freestylelibre.app.de" />
         <package android:name="com.freestylelibre.app.gb" />
         <package android:name="com.freestylelibre.app.fr" />
         <package android:name="com.freestylelibre.app.it" />
         <package android:name="com.freestylelibre.app.es" />
         <package android:name="com.freestylelibre.app.nl" />
+        <package android:name="com.freestylelibre.app.be" />
+        <package android:name="com.freestylelibre.app.lu" />
         <package android:name="com.freestylelibre.app.at" />
         <package android:name="com.freestylelibre.app.ch" />
+        <package android:name="com.freestylelibre.app.dk" />
+        <package android:name="com.freestylelibre.app.se" />
+        <package android:name="com.freestylelibre.app.no" />
+        <package android:name="com.freestylelibre.app.fi" />
         <package android:name="com.freestylelibre.app.au" />
+        <package android:name="com.freestylelibre.app.nz" />
         <package android:name="com.librelink.app" />
     </queries>
 </manifest>

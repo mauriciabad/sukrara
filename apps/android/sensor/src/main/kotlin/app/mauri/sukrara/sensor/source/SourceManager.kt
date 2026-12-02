@@ -37,6 +37,7 @@ import app.mauri.sukrara.sensor.pairing.Pairing
 import app.mauri.sukrara.sensor.pairing.PairingLoad
 import app.mauri.sukrara.sensor.pairing.PairingStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +83,10 @@ class SourceManager internal constructor(
     /** Blocking I/O (Juggluco's HTTP). */
     private val io: CoroutineDispatcher,
     private val log: (String) -> Unit = {},
+    /** The sensor's link as Android sees it, whatever app holds it (two apps on one sensor: [TwoAppsWatch]). */
+    private val probe: LinkProbe = LinkProbe.None,
+    /** A reader app installed and not force-stopped (checked when monitoring starts), null = none. */
+    private val readerApp: () -> String? = { null },
 ) : ReadingSource {
     companion object {
         /** No reading for this long on a running (not warming, not ended) sensor → restart the link. */
@@ -136,9 +141,22 @@ class SourceManager internal constructor(
      */
     val sensorGlucose: Flow<SensorGlucoseBatch> = _sensorGlucose.asSharedFlow()
 
+    /** Two apps on one sensor, per pairing ([twoAppsKey]): kept across restarts of the link, reset by a new pairing. */
+    private var twoApps: Pair<String, TwoAppsWatch>? = null
+
+    /** Monitoring just started: the first direct run probes the link first when a reader app may hold it. */
+    private var probeAtStart = false
+
+    /** The link is being probed (Sukrara off it): the watchdog waits. */
+    private var probing = false
+
+    /** When Sukrara last went back on the link after a probe or stepping back (the watchdog counts from it). */
+    private var backOnLink: Instant? = null
+
     /** Starts following the setting; idempotent. */
     fun start() {
         if (started != null) return
+        probeAtStart = true
         started =
             scope.launch {
                 combine(kind.distinctUntilChanged(), restarts) { k, _ -> k }.collectLatest { k ->
@@ -174,9 +192,29 @@ class SourceManager internal constructor(
         }
     }
 
-    /** Start the source over (new pairing saved, "Try again", Bluetooth back on): a new driver and connection. */
+    /** Start the source over ("Try again", Bluetooth back on): a new driver and connection. */
     fun retry() {
         restarts.value++
+    }
+
+    /** A new pairing was saved (an NFC scan): a sensor taken back starts with no two-apps state, connected at once. */
+    fun paired() {
+        scope.launch {
+            twoApps = null
+            retry()
+        }
+    }
+
+    /**
+     * *Keep it in Sukrara* while another app on this phone holds the sensor ([SensorStatus.OwnedByAnotherApp]):
+     * Sukrara connects again now (the person stops the other app). If both still connect, it steps back again.
+     */
+    fun keepHere() {
+        scope.launch {
+            log("two apps: Keep it in Sukrara: connecting again")
+            twoApps?.second?.free()
+            retry()
+        }
     }
 
     /** The running sensor's events (null while no sensor is read directly): the person's answers go through it. */
@@ -270,19 +308,137 @@ class SourceManager internal constructor(
                 found.name?.let { name -> events.found(name) }
             }
             events.address = address
-            val l = GattLink(connector, address, driver, events, this, log = log)
-            link = l
             val startedAt = clock.now()
             launch { watchdog(startedAt) }
-            try {
-                l.start()
-                awaitCancellation()
-            } finally {
-                l.close()
-                link = null
+            if (!pairing.profile.holdsSession) return@coroutineScope runLink(GattLink(connector, address, driver, events, this, log = log))
+            val watch = twoAppsOf(pairing)
+            events.watch = watch
+            var probeNow = probeAtStart && readerApp()?.also { log("two apps: monitoring starts while $it may run: probing first") } != null
+            probeAtStart = false
+            var next = driver
+            while (true) {
+                if (watch.yielding || (probeNow && probeHeld(address, watch))) yieldUntilFree(address, watch)
+                val trigger = CompletableDeferred<Unit>()
+                events.onTrigger = { trigger.complete(Unit) }
+                val l = GattLink(connector, address, next, events, this, log = log)
+                link = l
+                try {
+                    l.start()
+                    trigger.await()
+                } finally {
+                    l.close()
+                    link = null
+                }
+                // a new driver for the next connection: this one was closed with its link
+                next = driverFor(pairing, events, core)
+                probeNow = true
             }
         }
     }
+
+    private suspend fun runLink(l: GattLink) {
+        link = l
+        try {
+            l.start()
+            awaitCancellation()
+        } finally {
+            l.close()
+            link = null
+        }
+    }
+
+    private fun twoAppsKey(p: Pairing) = "${SensorStatus.Direct.keyOf(p)}:${p.address}"
+
+    private fun twoAppsOf(p: Pairing): TwoAppsWatch {
+        val key = twoAppsKey(p)
+        twoApps?.takeIf { it.first == key }?.let { return it.second }
+        return TwoAppsWatch().also { twoApps = key to it }
+    }
+
+    /**
+     * Sukrara's connection is closed: is the sensor's link up anyway (another app on this phone holds it)? Polls Android
+     * every [TwoAppsWatch.POLL_MS] for [TwoAppsWatch.PROBE_MS] and listens for new links. Every answer is logged: the
+     * probe's Android behaviour is verified on the owner's phone from these lines.
+     */
+    private suspend fun probeHeld(
+        address: String,
+        watch: TwoAppsWatch,
+    ): Boolean =
+        coroutineScope {
+            log(
+                "two apps: ${watch.failedInRow} sessions without a reading or a start probe: off the link for up to ${TwoAppsWatch.PROBE_MS / 1000} s",
+            )
+            probing = true
+            val seen = LinkSeen(clock.now().toEpochMilli())
+            val ups =
+                launch {
+                    probe.linkUps(address).collect {
+                        log("two apps: probe: ACL link up while Sukrara is off it")
+                        seen.up(clock.now().toEpochMilli())
+                    }
+                }
+            try {
+                var waited = 0L
+                while (waited < TwoAppsWatch.PROBE_MS && !seen.any) {
+                    delay(TwoAppsWatch.POLL_MS)
+                    waited += TwoAppsWatch.POLL_MS
+                    val up = probe.connected(address)
+                    log("two apps: probe ${waited / 1000} s: connection state ${up.words()}")
+                    if (up == true) seen.up(clock.now().toEpochMilli())
+                }
+            } finally {
+                ups.cancel()
+                probing = false
+                backOnLink = clock.now()
+            }
+            if (seen.any) {
+                log("two apps: another app on this phone holds the sensor's link: stepping back")
+                watch.probedHeld()
+            } else {
+                log("two apps: no link without Sukrara: reconnecting (radio trouble, or another phone)")
+                watch.probedQuiet(clock.now().toEpochMilli())
+            }
+            seen.any
+        }
+
+    /**
+     * Another app on this phone holds the sensor: Sukrara stays off it and says so ([SensorStatus.OwnedByAnotherApp]),
+     * until the link stays down [TwoAppsWatch.FREE_AFTER_MS] (the other app stopped). *Keep it in Sukrara* and a new
+     * pairing restart the source instead, so this ends at once.
+     */
+    private suspend fun yieldUntilFree(
+        address: String,
+        watch: TwoAppsWatch,
+    ) = coroutineScope {
+        publish(SensorStatus.OwnedByAnotherApp(SensorStatus.OwnedByAnotherApp.Cause.Connected))
+        interrupted()
+        val seen = LinkSeen(clock.now().toEpochMilli())
+        seen.up(clock.now().toEpochMilli())
+        val ups = launch { probe.linkUps(address).collect { seen.up(clock.now().toEpochMilli()) } }
+        try {
+            var polls = 0
+            while (!seen.free(clock.now().toEpochMilli())) {
+                delay(TwoAppsWatch.POLL_MS)
+                val up = probe.connected(address)
+                // every minute is enough for the log
+                if (polls++ % 6 == 0) log("two apps: stepped back, connection state ${up.words()}")
+                if (up == true) seen.up(clock.now().toEpochMilli())
+            }
+        } finally {
+            ups.cancel()
+        }
+        log("two apps: the link stayed down ${TwoAppsWatch.FREE_AFTER_MS / 60_000} min: the other app let go, reconnecting")
+        // the next connection says Connecting (GattLink), which replaces the state
+        watch.free()
+        backOnLink = clock.now()
+    }
+
+    private fun Boolean?.words() =
+        when (this) {
+            true -> "connected"
+            false -> "disconnected"
+            null -> "unknown"
+        }
 
     private fun driverFor(
         pairing: Pairing,
@@ -319,13 +475,15 @@ class SourceManager internal constructor(
         while (true) {
             delay(WATCHDOG_TICK_MS)
             refreshSensor()
+            // off the link on purpose (another app holds it, or the probe is looking): nothing to restart now
+            if (probing || twoApps?.second?.yielding == true) continue
             val d = _detail.value as? SensorStatus.Direct ?: return // ended, lost, no permission: nothing to restart
             if (d.link == LinkStatus.WaitingForBluetooth) continue
             if (d.link is LinkStatus.Failed) return
             val now = clock.now()
             val i = info
             if (i != null && SensorLife.warming(i, latestReading?.epochSecond, now.epochSecond)) continue
-            val quietSince = maxOf(latestReading ?: startedAt, startedAt)
+            val quietSince = maxOf(latestReading ?: startedAt, startedAt, backOnLink ?: startedAt)
             if (now.toEpochMilli() - quietSince.toEpochMilli() >= WATCHDOG_MS) {
                 log("watchdog: no reading for ${WATCHDOG_MS / 60_000} min, restarting the link")
                 return retry()
@@ -339,6 +497,35 @@ class SourceManager internal constructor(
 
         /** The device this run connects to (found by the scan or saved). */
         var address = pairing.address
+
+        /** Two apps on one sensor: this run's sessions (null for a family read along, the G7). */
+        var watch: TwoAppsWatch? = null
+
+        /** Ends the current link for a probe ([TwoAppsWatch.ended] said so). */
+        var onTrigger: () -> Unit = {}
+
+        private fun session(status: LinkStatus) {
+            val w = watch ?: return
+            when (status) {
+                LinkStatus.DiscoveringServices -> {
+                    w.connected()
+                }
+
+                LinkStatus.WaitingForSensor -> {
+                    if (w.ended(clock.now().toEpochMilli())) onTrigger()
+                }
+
+                is LinkStatus.WarmingUp, is LinkStatus.NoValue, LinkStatus.SensorEnded, is LinkStatus.ConfirmSensor,
+                LinkStatus.WaitingForVendorApp, LinkStatus.NoSession, LinkStatus.EnterPin, is LinkStatus.Failed,
+                -> {
+                    w.explained()
+                }
+
+                else -> {
+                    Unit
+                }
+            }
+        }
 
         /** A scan found the sensor: the screens call it by its advertised name from now on (a family without an id). */
         fun found(name: String) {
@@ -364,6 +551,7 @@ class SourceManager internal constructor(
                 }
             }
             if (status is LinkStatus.Reconnecting || status == LinkStatus.WaitingForSensor || status is LinkStatus.NoValue) interrupted()
+            session(status)
             // kept until a new pairing (which scans again: the scan may have picked the wrong device)
             if (status is LinkStatus.Failed && pairing.profile.needsScan) scope.launch { pairings.markFailed(pairing, status.why) }
         }
@@ -392,6 +580,7 @@ class SourceManager internal constructor(
         }
 
         override fun onReading(reading: Reading) {
+            watch?.reading()
             val last = lastLive?.takeIf { it.first == key }?.second
             if (last != null && !reading.t.isAfter(last)) return deliver(listOf(reading), live = false)
             lastLive = key to reading.t
@@ -427,7 +616,10 @@ class SourceManager internal constructor(
             scope.launch { pairings.setAuthorization(pairing, state) }
         }
 
-        override fun onOwnershipLost(serial: String) = publish(SensorStatus.OwnedByAnotherApp)
+        override fun onOwnershipLost(serial: String) {
+            onTrigger = {} // the driver closed the link for good: nothing to probe
+            publish(SensorStatus.OwnedByAnotherApp(SensorStatus.OwnedByAnotherApp.Cause.Refused))
+        }
     }
 
     // MARK: Juggluco

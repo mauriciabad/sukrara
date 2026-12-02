@@ -598,9 +598,180 @@ class SourceManagerTest {
             }
         }
 
+    /** Android's view of the sensor's link, set by the test. */
+    private class FakeProbe : LinkProbe {
+        var up: Boolean? = false
+        val ups = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+        var asked = 0
+
+        override fun connected(address: String): Boolean? {
+            asked++
+            return up
+        }
+
+        override fun linkUps(address: String) = ups
+    }
+
+    private inner class TwoAppsRig(
+        val test: TestScope,
+        reader: String? = null,
+    ) {
+        val probe = FakeProbe()
+        val secure = InMemorySecureStore()
+        val store = PairingStore(secure)
+        val connector = FakeConnector()
+        val clock = FakeClock(start.plus(Duration.ofDays(2)))
+        val manager =
+            SourceManager(
+                MutableStateFlow(SensorSourceKind.Direct),
+                store,
+                NoSecurity,
+                connector,
+                FakeScanner(),
+                juggluco = { JugglucoSource(OkHttpClient(), "http://127.0.0.1:1") { clock.zone } },
+                clock = clock,
+                dispatcher = StandardTestDispatcher(test.testScheduler),
+                io = StandardTestDispatcher(test.testScheduler),
+                probe = probe,
+                readerApp = { reader },
+            )
+
+        /** Time passes on both clocks, in probe-sized steps. */
+        fun pass(ms: Long) {
+            var left = ms
+            while (left > 0) {
+                val step = minOf(left, 1_000L)
+                clock.advance(Duration.ofMillis(step))
+                test.advanceTimeBy(step)
+                left -= step
+            }
+            test.runCurrent()
+        }
+
+        /** One session the sensor drops before any reading (services missing: the driver drops it). */
+        fun failedSession() {
+            val gen = connector.opened.last()
+            connector.onEvent(GattEvent.ConnectionChanged(gen, true, 0))
+            test.runCurrent()
+            connector.onEvent(GattEvent.ServicesDiscovered(gen, 0, emptySet()))
+            test.runCurrent()
+        }
+
+        val detail get() = manager.detail.value
+    }
+
+    /**
+     * Two apps on one sensor (the owner's phone, 2026-12-02): two sessions in a row end without a reading → Sukrara
+     * closes its connection and probes; Android shows the link up anyway → another app holds it: Sukrara steps back and
+     * says so, and stays off until the link has been down 3 minutes, then connects again.
+     */
+    @Test
+    fun twoSessionsWithoutReadingsProbeAndStepBackWhileAnotherAppHoldsTheLink() =
+        runTest {
+            val r = TwoAppsRig(this)
+            try {
+                r.store.save(pairing)
+                r.manager.start()
+                runCurrent()
+                assertEquals(listOf(1), r.connector.opened)
+                r.failedSession()
+                r.pass(1_000) // the backoff
+                assertEquals(2, r.connector.opened.size)
+                r.failedSession()
+                assertEquals(2, r.connector.closed.size) // off the link for the probe
+                r.probe.up = true
+                r.pass(TwoAppsWatch.POLL_MS)
+                assertEquals(SensorStatus.OwnedByAnotherApp(SensorStatus.OwnedByAnotherApp.Cause.Connected), r.detail)
+                assertEquals(SensorState.ActionNeeded(SensorAction.TakeOver), r.manager.sensor.value)
+                r.pass(10 * 60_000L) // held for long: never connects, the watchdog waits too
+                assertEquals(2, r.connector.opened.size)
+                r.probe.up = false
+                r.pass(TwoAppsWatch.FREE_AFTER_MS - 20_000)
+                assertEquals(2, r.connector.opened.size)
+                r.pass(30_000)
+                assertEquals(3, r.connector.opened.size) // the other app let go: connected again
+                assertTrue(r.detail is SensorStatus.Direct)
+            } finally {
+                r.manager.stop()
+                runCurrent()
+            }
+        }
+
+    /** A probe that sees nothing (radio trouble, the other app on another phone): Sukrara reconnects as before. */
+    @Test
+    fun aProbeThatSeesNothingReconnectsAndWaitsBeforeTheNextOne() =
+        runTest {
+            val r = TwoAppsRig(this)
+            try {
+                r.store.save(pairing)
+                r.manager.start()
+                runCurrent()
+                r.failedSession()
+                r.pass(1_000)
+                r.failedSession()
+                r.probe.up = null // Android says nothing
+                r.pass(TwoAppsWatch.PROBE_MS)
+                assertEquals(3, r.connector.opened.size)
+                assertTrue(r.detail is SensorStatus.Direct)
+                // more failed sessions soon after: no new probe within the gap
+                r.failedSession()
+                r.pass(2_000)
+                r.failedSession()
+                r.pass(4_000)
+                assertEquals(5, r.connector.opened.size)
+            } finally {
+                r.manager.stop()
+                runCurrent()
+            }
+        }
+
+    /** Monitoring starts while a reader app may run: probe first; *Keep it in Sukrara* connects at once. */
+    @Test
+    fun aStartProbeFindsTheOtherAppAndKeepItHereConnectsAtOnce() =
+        runTest {
+            val r = TwoAppsRig(this, reader = "com.freestylelibre3.app.es")
+            try {
+                r.store.save(pairing)
+                r.manager.start()
+                runCurrent()
+                assertTrue(r.connector.opened.isEmpty())
+                r.probe.ups.tryEmit(Unit) // the Libre app's link opens
+                r.pass(TwoAppsWatch.POLL_MS)
+                assertEquals(SensorStatus.OwnedByAnotherApp(SensorStatus.OwnedByAnotherApp.Cause.Connected), r.detail)
+                r.probe.up = true
+                r.manager.keepHere()
+                runCurrent()
+                assertEquals(1, r.connector.opened.size)
+            } finally {
+                r.manager.stop()
+                runCurrent()
+            }
+        }
+
+    /** A new pairing (the takeover's scan) drops the two-apps state: connected at once. */
+    @Test
+    fun aNewPairingEndsSteppingBack() =
+        runTest {
+            val r = TwoAppsRig(this, reader = "tk.glucodata")
+            try {
+                r.store.save(pairing)
+                r.manager.start()
+                runCurrent()
+                r.probe.up = true
+                r.pass(TwoAppsWatch.POLL_MS)
+                assertTrue(r.detail is SensorStatus.OwnedByAnotherApp)
+                r.manager.paired()
+                runCurrent()
+                assertEquals(1, r.connector.opened.size)
+            } finally {
+                r.manager.stop()
+                runCurrent()
+            }
+        }
+
     @Test
     fun everyProblemHasItsAction() {
-        assertEquals(SensorAction.TakeOver, SensorStatus.OwnedByAnotherApp.action)
+        assertEquals(SensorAction.TakeOver, SensorStatus.OwnedByAnotherApp(SensorStatus.OwnedByAnotherApp.Cause.Refused).action)
         assertEquals(SensorAction.GrantBluetooth, SensorStatus.BluetoothPermissionMissing.action)
     }
 
