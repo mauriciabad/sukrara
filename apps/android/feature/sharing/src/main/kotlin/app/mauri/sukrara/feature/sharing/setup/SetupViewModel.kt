@@ -438,6 +438,11 @@ class SetupViewModel(
                     busy.value = false
                 }
             if (change == null) return@launch
+            // LibreLinkUp while a Libre 3 is read here: giving the sensor back is its own page (#272)
+            if (spec == SourceSpec(Person.Yours, SourceKind.LibreLinkUp) && change.replaces?.kind == SourceKind.Sensor && m.libre3Read()) {
+                moveBack.value = true
+                return@launch
+            }
             connecting.value = null
             val replaces = change.replaces
             val running =
@@ -490,6 +495,13 @@ class SetupViewModel(
             if (!m.link.leave(answers, change.spec)) return@act
             storeSource(change.spec)
         }
+
+    /** *LibreLinkUp* picked while a Libre 3 is read here: the screen opens *Move to the Libre app* (once). */
+    val moveBack = MutableStateFlow(false)
+
+    fun moveBackShown() {
+        moveBack.value = false
+    }
 
     /** Cancel on the source confirmation: the source stays as it was and nothing is deleted. */
     fun cancelSource() {

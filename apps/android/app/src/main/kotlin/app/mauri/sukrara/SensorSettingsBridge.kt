@@ -5,6 +5,8 @@ package app.mauri.sukrara
 
 import app.mauri.sukrara.core.data.libreview.LibreViewAccountState
 import app.mauri.sukrara.core.data.libreview.email
+import app.mauri.sukrara.core.model.MoveProgress
+import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
@@ -141,6 +143,8 @@ class SensorSettingsBridge(
     private val saveWear: suspend (Int) -> Unit = {},
     /** Stores your sensor's start set by hand (null = none). */
     private val saveStart: suspend (Instant?) -> Unit = {},
+    /** Two apps on one sensor, the way back to the Libre app and whether a Libre 3 is read here (its *Move* row). */
+    private val moveExtras: Flow<Triple<SensorConflict?, MoveProgress?, Boolean>> = flowOf(Triple(null, null, false)),
 ) : SensorSettingsPort {
     /** Bumped when the page comes back (Android's app page may have allowed or blocked tag intents meanwhile). */
     private val recheck = MutableStateFlow(0)
@@ -176,7 +180,7 @@ class SensorSettingsBridge(
                 spec = running,
                 life = life,
             )
-        }
+        }.combine(moveExtras) { s, (conflict, move, libre3) -> s.copy(conflict = conflict, moveBack = move, libre3 = libre3) }
 
     /** Whether readings really arrive: [SensorState] calls a connecting link or a silent Juggluco Active. */
     private fun linkOf(detail: SensorStatus): SourceLink =

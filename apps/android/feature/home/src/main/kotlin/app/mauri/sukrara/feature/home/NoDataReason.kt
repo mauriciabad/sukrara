@@ -5,8 +5,10 @@ package app.mauri.sukrara.feature.home
 
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkUpdate
+import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.NotMonitoringReason
 import app.mauri.sukrara.core.model.SensorAction
+import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
@@ -62,11 +64,22 @@ sealed interface NoDataReason {
     }
 
     /**
-     * Another app took the sensor over (the official app, Juggluco: it keeps refusing Sukrara): close that app, then
-     * take the sensor back with a scan (the new-sensor flow's takeover).
+     * *Your sensor is in two apps* (docs/44 "The way back"): another app on this phone connects to it too, or took it
+     * over, so nobody gets readings. Shown even while the last value shows: none comes until the person chooses the app
+     * that keeps it: *Keep it in Sukrara* (the sheet: force-stop the other app, scan) or move it there ([conflict]
+     * names it when known).
      */
-    data object UsedByAnotherApp : NoDataReason {
-        override val action = HomeAction.PairSensor
+    data class UsedByAnotherApp(val conflict: SensorConflict? = null) : NoDataReason {
+        override val action = HomeAction.KeepSensorHere
+    }
+
+    /**
+     * *Move to the Libre app* left midway ([MoveProgress.midway]: *Continue moving* / *Take it back*), or done without
+     * LibreLinkUp (*The Libre app has your sensor*: *See it here too* / *Take it back*). No no-data alarm is armed while
+     * Sukrara gave the sensor back.
+     */
+    data class GaveBack(val progress: MoveProgress) : NoDataReason {
+        override val action = if (progress.midway) HomeAction.ContinueMoving else HomeAction.SeeGlucoseHere
     }
 
     /** The saved pairing can't be used: scan the sensor with the phone (NFC) again; the sensor keeps running. */
@@ -201,6 +214,10 @@ sealed interface NoDataReason {
              * out, and the Libre app's sensor's end.
              */
             moveOffered: Boolean = false,
+            /** Another app on this phone has the sensor too (*Your sensor is in two apps*), null = none. */
+            conflict: SensorConflict? = null,
+            /** The way back to the Libre app, null = none. */
+            moveBack: MoveProgress? = null,
         ): NoDataReason? {
             val follower = state.spec?.stream == true
             val latest = state.latest
@@ -209,6 +226,17 @@ sealed interface NoDataReason {
             val needed = (sensor as? SensorState.ActionNeeded)?.action?.reason()
             val clock = state.clockBehind
             return when {
+                // the way back: midway even while LibreLinkUp shows a value (its steps are still open); given back without it,
+                // nothing comes here
+                moveBack != null && !follower && (moveBack.midway || (!valueShown && !moveBack.viaLlu)) -> {
+                    GaveBack(moveBack)
+                }
+
+                // two apps on one sensor: no reading comes until the person chooses, even while the last one shows
+                !follower && sensor == SensorState.ActionNeeded(SensorAction.TakeOver) && state.service !is ServiceState.Stopped -> {
+                    UsedByAnotherApp(conflict)
+                }
+
                 state.notMonitoring == NotMonitoringReason.SetupIncomplete -> {
                     SetupIncomplete
                 }
@@ -317,7 +345,7 @@ enum class PhoneAppProblem {
 /** The no-data reason for what the sensor needs, or null: the others have their own place (permission, sign-in). */
 private fun SensorAction.reason(): NoDataReason? =
     when (this) {
-        SensorAction.TakeOver -> NoDataReason.UsedByAnotherApp
+        SensorAction.TakeOver -> NoDataReason.UsedByAnotherApp()
         SensorAction.ScanSensor -> NoDataReason.ScanNeeded
         SensorAction.PairAgain -> NoDataReason.PairAgain
         SensorAction.SignInLibreView, SensorAction.GrantBluetooth -> null
@@ -337,6 +365,21 @@ sealed interface HomeAction {
     data object OpenSource : HomeAction
 
     data object EnableBluetooth : HomeAction
+
+    /** *Keep it in Sukrara* (two apps on one sensor): Sukrara connects again and the sheet asks to stop the other app. */
+    data object KeepSensorHere : HomeAction
+
+    /** *Move to the Libre app*: its page (two apps on one sensor; *Continue moving*). */
+    data object MoveToLibreApp : HomeAction
+
+    /** *Continue moving*: the way back's page, its progress kept. */
+    data object ContinueMoving : HomeAction
+
+    /** *Take it back*: the takeover (the new-sensor flow). */
+    data object TakeSensorBack : HomeAction
+
+    /** *See it here too*: LibreLinkUp's Connect (the sensor given back to the Libre app). */
+    data object SeeGlucoseHere : HomeAction
 
     /** Android's date and time settings (the phone's clock is behind). */
     data object OpenDateSettings : HomeAction

@@ -328,4 +328,8 @@
     </plurals>
     <string name="ds_update_invitee">Until then, someone with a newer Sukrara can\'t follow you.</string>
     <string name="ds_update">Update</string>
+    <!-- A journey step's state, read by TalkBack [CHAR LIMIT=20] -->
+    <string name="ds_step_done">Done</string>
+    <!-- [CHAR LIMIT=20] -->
+    <string name="ds_step_todo">To do</string>
 </resources>

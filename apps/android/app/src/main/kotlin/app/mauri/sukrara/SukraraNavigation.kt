@@ -58,6 +58,10 @@ import app.mauri.sukrara.feature.home.HomeViewModel
 import app.mauri.sukrara.feature.home.PanelPreview
 import app.mauri.sukrara.feature.home.TreatmentHistoryScreen
 import app.mauri.sukrara.feature.sensor.libreview.LibreViewSignInRoute
+import app.mauri.sukrara.feature.sensor.move.KeepHereRoute
+import app.mauri.sukrara.feature.sensor.move.KeepHereViewModel
+import app.mauri.sukrara.feature.sensor.move.MoveBackRoute
+import app.mauri.sukrara.feature.sensor.move.MoveBackViewModel
 import app.mauri.sukrara.feature.sensor.newsensor.NewSensorRoute
 import app.mauri.sukrara.feature.settings.AlertThresholdRows
 import app.mauri.sukrara.feature.settings.DataLinks
@@ -425,6 +429,14 @@ data object LibreViewSignInKey : NavKey
 @Serializable
 data object SensorSettingsKey : NavKey
 
+/** *Move to the Libre app* (#272): Settings › Sensor, the source picker, the two-apps state, an ended sensor. */
+@Serializable
+data object MoveBackKey : NavKey
+
+/** *Keep it in Sukrara* (two apps on one sensor). */
+@Serializable
+data object KeepHereKey : NavKey
+
 /** Settings › Source: whose glucose and where it comes from, with the source's own rows (docs/44). */
 @Serializable
 data object SourceKey : NavKey
@@ -698,6 +710,7 @@ fun SukraraNavigation(
                             viewModel = viewModel(factory = SetupViewModel.factory(graph.setup)),
                             // the sensor step embeds the new-sensor flow; its Done / Cancel lands back on setup
                             onOpenSensorSetup = { backStack.add(NewSensorKey) },
+                            onMoveToLibreApp = { backStack.push(MoveBackKey) },
                             thresholdRows = { settings, onThreshold -> AlertThresholdRows(settings, onThreshold) },
                             onExportHistory = { backStack.push(ExportAllRoute) },
                             onDone = { backStack.remove(SetupRoute) },
@@ -724,6 +737,7 @@ fun SukraraNavigation(
                                         ),
                                 ),
                             onOpenSensorSetup = { backStack.add(NewSensorKey) },
+                            onMoveToLibreApp = { backStack.push(MoveBackKey) },
                             thresholdRows = { settings, onThreshold -> AlertThresholdRows(settings, onThreshold) },
                             onExportHistory = { backStack.push(ExportAllRoute) },
                             onDone = { backStack.pop(key) },
@@ -951,6 +965,22 @@ fun SukraraNavigation(
                             onBack = { backStack.remove(SensorSettingsKey) },
                             onSensorEnd = { backStack.push(SettingsKey.of(SettingsRoute.SensorEnd)) },
                             onSource = { backStack.push(SourceKey) },
+                            onMoveToLibreApp = { backStack.push(MoveBackKey) },
+                            onKeepHere = { backStack.push(KeepHereKey) },
+                        )
+                    }
+                    entry<MoveBackKey> {
+                        MoveBackRoute(
+                            viewModel = viewModel(factory = MoveBackViewModel.factory(graph.moveBack)),
+                            onBack = { backStack.remove(MoveBackKey) },
+                            onSeeHere = { backStack.push(SourceKey) },
+                        )
+                    }
+                    entry<KeepHereKey> {
+                        KeepHereRoute(
+                            viewModel = viewModel(factory = KeepHereViewModel.factory(graph.moveBack.keepHerePort())),
+                            onBack = { backStack.remove(KeepHereKey) },
+                            onScan = { backStack.add(NewSensorKey) },
                         )
                     }
                     entry<SourceKey> {
@@ -1105,6 +1135,22 @@ private fun route(
 
         HomeAction.PairSensor -> {
             backStack.add(NewSensorKey)
+        }
+
+        HomeAction.KeepSensorHere -> {
+            backStack.push(KeepHereKey)
+        }
+
+        HomeAction.MoveToLibreApp, HomeAction.ContinueMoving -> {
+            backStack.push(MoveBackKey)
+        }
+
+        HomeAction.TakeSensorBack -> {
+            backStack.add(NewSensorKey)
+        }
+
+        HomeAction.SeeGlucoseHere -> {
+            backStack.push(SourceKey)
         }
 
         // no readings from a running sensor: its state, source and account, not a new pairing

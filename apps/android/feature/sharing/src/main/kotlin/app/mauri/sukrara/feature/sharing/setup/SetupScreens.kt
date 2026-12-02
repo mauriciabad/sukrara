@@ -117,6 +117,8 @@ fun SetupScreen(
     sendTestAlert: (() -> Unit)? = null,
     /** Import history (`:integrations`), opened by the history step's *Bring it back* once the step is recorded. */
     onOpenHistoryImport: () -> Unit = {},
+    /** *LibreLinkUp* picked while a Libre 3 is read here: *Move to the Libre app* (#272). */
+    onMoveToLibreApp: () -> Unit = {},
     /** The Garmin step's update notice's *Update*: the watch app's Connect IQ listing, or Sukrara's own update. */
     onUpdateGarmin: (app: String, newer: Boolean) -> Unit = { _, _ -> },
     /** *Update Sukrara* (an invite of a newer version): the GitHub version's About, or the Play listing. */
@@ -142,6 +144,15 @@ fun SetupScreen(
             currentOnDone()
         }
         return
+    }
+    // LibreLinkUp while a Libre 3 is read here: the way back's page, not a switch (#272)
+    val moveBack by viewModel.moveBack.collectAsStateWithLifecycle()
+    val currentMoveBack by rememberUpdatedState(onMoveToLibreApp)
+    LaunchedEffect(moveBack) {
+        if (moveBack) {
+            viewModel.moveBackShown()
+            currentMoveBack()
+        }
     }
     PageBackHandler { viewModel.back(onDone) }
     val actions =

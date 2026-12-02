@@ -301,7 +301,30 @@
     <string name="st_sensor_sign_in_needed">Sign in to LibreView so Sukrara can start or take over the sensor.</string>
     <string name="st_sensor_bluetooth_permission_text">Sukrara needs the Nearby devices permission to read the sensor. Pair new sensor asks for it.</string>
     <string name="st_sensor_scan_again_text">Sukrara can’t use the saved pairing. Scan the sensor again: it keeps running and nothing is lost.</string>
-    <string name="st_sensor_taken_over_text">Another app took over the sensor (the official app or Juggluco), so Sukrara stopped reading it. Close that app, then scan the sensor to take it back.</string>
+    <!-- Two apps on one sensor (docs/44 "The way back"); %1$s: st_sensor_two_apps_who_* -->
+    <string name="st_sensor_two_apps_text">Your sensor is in two apps: %1$s connects to it too, so neither gets readings. Choose the app that keeps it, then scan the sensor once with that app.</string>
+    <!-- %1$s: st_sensor_two_apps_who_* -->
+    <string name="st_sensor_two_apps_refused_text">Your sensor is in two apps: %1$s took it over, so Sukrara gets no readings. Choose the app that keeps it, then scan the sensor once with that app.</string>
+    <string name="st_sensor_two_apps_who_libre">the Libre app</string>
+    <string name="st_sensor_two_apps_who_juggluco" translatable="false">Juggluco</string>
+    <string name="st_sensor_two_apps_who_other">another app on this phone</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="st_sensor_two_apps_keep">Keep it in Sukrara</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="st_sensor_two_apps_move">Move to the Libre app</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="st_sensor_two_apps_juggluco">Use Juggluco</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="st_sensor_two_apps_other">Let the other app keep it</string>
+    <!-- Move to the Libre app (#272): the row under Pair new sensor [CHAR LIMIT=30] -->
+    <string name="st_sensor_move">Move to the Libre app</string>
+    <string name="st_sensor_move_summary">Give this sensor back to the Libre app, any day of its life</string>
+    <string name="st_sensor_moving_text">Moving your sensor to the Libre app: finish the steps so the Libre app reads it.</string>
+    <string name="st_sensor_gave_back_text">The Libre app has your sensor. Sukrara shows no glucose while it does.</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="st_sensor_continue_moving">Continue moving</string>
+    <!-- [CHAR LIMIT=24] -->
+    <string name="st_sensor_take_back">Take it back</string>
     <string name="st_sensor_pair_again_text">The sensor refused the pairing (a wrong ID or PIN). Pair it again.</string>
     <string name="st_sensor_to_juggluco_title">Read glucose from Juggluco?</string>
     <string name="st_sensor_to_juggluco_text">Sukrara stops connecting to the sensor and reads glucose from Juggluco on this phone. Juggluco must be running with its web server on. The sensor’s pairing stays saved, so you can switch back.</string>
@@ -319,7 +342,7 @@
     <string name="st_sensor_status_connecting_juggluco">Getting readings from Juggluco…</string>
     <string name="st_sensor_status_juggluco_unreachable">Juggluco isn’t answering: no readings</string>
     <string name="st_sensor_status_scan_again">Needs a new scan of the sensor</string>
-    <string name="st_sensor_status_taken_over">Used by another app</string>
+    <string name="st_sensor_status_taken_over">In two apps</string>
     <string name="st_sensor_status_pair_again">Needs pairing again</string>
     <string name="st_sensor_status_sign_in">Needs the LibreView sign-in</string>
     <string name="st_sensor_status_permission">Needs the Nearby devices permission</string>

@@ -333,6 +333,28 @@ person confirms. Not yet tried from the Libre app on a real sensor (Sukrara's ta
 The sign-in stays saved for *Go back to the Libre app* ([Juggluco's way back](https://www.juggluco.nl/Juggluco/faq.html)).
 The graph never jumps: the sensor's backfill lands on the online readings, one per measurement.
 
+### The way back
+
+**Evidence (2026-12-02, the owner's Pixel, `dumpsys bluetooth_manager` read-only).** After a takeover the Libre 3 app,
+never force-stopped, kept its background connection; with the same LibreView account its keys still work, so the
+sensor accepted both apps and dropped both every minute (`ACL holders app_id: app.mauri.sukrara (40),
+com.freestylelibre3.app.es (59)` in the same millisecond, the link closed 2–17 s later, from 19:39 to 19:53): no
+readings for ~20 min, and Sukrara only said *Reconnecting*. Its *Sensor used by another app* never fired: it counts
+refused authorizations, and here every session authorized, then the link dropped. Stepping back was needed but not
+enough: the app that keeps the sensor re-pairs it with **one NFC scan** (the Libre app: *Menu › Start New Sensor* →
+scan the running sensor → "already started", readings at once, no warm-up; [Juggluco FAQ-020](https://www.juggluco.nl/Juggluco/faq.html#faq-020)).
+Sukrara's LibreView *Take over* had killed the Libre app's LibreView token; the re-pair scan doesn't revive it, a
+sign-out and sign-in (password typed) in the Libre app does. The new *Libre by Abbott* app
+(`com.abbott.adc.freestyle.libre.<cc>`) takes no sensor the Libre 3 app started ([Abbott FAQ](https://www.freestyle.abbott/en-us/support/faq/apps/switching-sensors-from-freestyle-libre-3-app-to-libre-app.html)).
+No DIY app detects two apps on one sensor (xDrip+, Juggluco: only advice, [Juggluco FAQ-009](https://www.juggluco.nl/Juggluco/faq.html#faq-009)).
+
+**Design** (the product note of 2026-12-02): *Move to the Libre app*, one page behind every way in, letting go first and
+by itself, then steps that tick by themselves (the link held 2 min, or LibreLinkUp's readings); *Your sensor is in two
+apps*, detected (2 sessions without a reading → close and probe the link for 80 s with `getConnectionState` /
+`ACTION_ACL_CONNECTED` → step back until the link is down 3 min), asked at once (*Keep it in Sukrara* / *Move to the
+Libre app*), never fought; the LibreView upload handed over in both directions (#271). FEATURES.md: [Moving between
+Sukrara and the Libre app](FEATURES.md#moving-between-sukrara-and-the-libre-app-android).
+
 ### *Bring your history back*, source-aware
 
 It moves after Connect and offers first what the source doesn't bring: LibreLinkUp → *Your last 12 h came with
@@ -1105,6 +1127,40 @@ use (from LibreLinkUp's `dtid`), never glucose, never a sign-in on the Libre app
 LibreLinkUp; the page says to log each treatment in one app only. Entries wait (the mark above) only when LibreLinkUp
 doesn't say which app uploads, or when LibreView has the entry under the Libre app's identity. What was built and left
 out: [45 "In Sukrara"](45-libreview-two-uploaders.md#in-sukrara).
+
+**The way back and two apps on one sensor (2026-12-02, #272, #271, Android).**
+
+Added:
+- **Two apps on one sensor** (`sensor` `source/TwoApps.kt`): the trigger, the probe and stepping back as designed, for
+  every family Sukrara holds a session with (never the G7); `SensorStatus.OwnedByAnotherApp` with two causes. Shown on
+  home (even while the last value shows), Settings › Sensor (*In two apps*), the no-data alert's headline (copy.json
+  `why: two_apps`, Android only) and the glucose notification's line. *Keep it in Sukrara* reconnects at once.
+  `ReaderApps` (the Libre 3 app, the new Libre app, LibreLink, Juggluco, xDrip+; regional packages checked on Google
+  Play) for the start probe and for naming the other app.
+- **Move to the Libre app** (`move/MoveBackPage`, `AppMoveBack`, `MoveBackRules`): every way in, the automatic let-go,
+  the ticking steps, *Continue moving* / *Take it back*, the gave-back state; the source picker's *LibreLinkUp* while a
+  Libre 3 is read opens it (`SetupViewModel.moveBack`).
+- **#271**: at the first reading after a takeover from the Libre app the upload turns on and takes over the Libre 3
+  identity by itself; at the let-go it stops glucose and never signs in there again until Sukrara reads a sensor
+  (`handOver` / `handBack`). The gate's new copy.
+- `StepRow` in the designsystem: the ticking step the way back and *Keep it in Sukrara* share.
+
+Discarded or changed, with the reason:
+- *Keep it in Sukrara* is a page, not a sheet: it is reached from home, Settings › Sensor and the new-sensor flow
+  returns to it after the scan; one route gives one implementation with predictive back.
+- Setup's readiness `ChecklistRow` not moved to the designsystem yet: another agent rewrites setup's steps in the same
+  round (#267); `StepRow` is the journey's row, the readiness row can move onto it afterwards.
+- Given back without LibreLinkUp, entries go on as LibreLink instead of *Paused*: Sukrara held the Libre 3 identity,
+  so the Libre 3 app is the uploader and the LibreLink identity is free (the same guard and watchdog as *Beside the
+  Libre app*).
+- *See your glucose here too* opens Settings › Source (choose LibreLinkUp, then its Connect) rather than LibreLinkUp's
+  Connect directly: Connect is a setup step that needs the source chosen first.
+- The probe window is 80 s, not 75 s: the Libre 3's link opens once a minute, and the 10-s polls need one round past it.
+- The scan row also ticks at a LibreLinkUp reading newer than the let-go, the sign-in and LibreLinkUp rows at one newer
+  than the scan's tick (the Libre app on another phone; no link to watch there).
+- Not verified on a phone: `getConnectionState` / `ACL_CONNECTED` for a link another app holds, `FLAG_STOPPED` of
+  another package, the hand-over's sign-in on the owner's account. Every probe step is logged (`Sukrara.sensor`,
+  "two apps: …"; `Sukrara.move`).
 
 ## Decisions for the owner
 

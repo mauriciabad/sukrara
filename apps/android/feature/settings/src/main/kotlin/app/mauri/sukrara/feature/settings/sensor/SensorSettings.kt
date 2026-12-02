@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.mauri.sukrara.core.model.MoveProgress
+import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceSpec
 import kotlinx.coroutines.flow.Flow
@@ -114,6 +116,12 @@ data class SensorSettingsState(
     val spec: SourceSpec? = null,
     /** The sensor's life where the source doesn't say all of it; null = the source says it (the sensor read here). */
     val life: LifeRows? = null,
+    /** A Libre 3 is read here (your glucose): *Move to the Libre app* shows. */
+    val libre3: Boolean = false,
+    /** Another app on this phone has the sensor too (*Your sensor is in two apps*). */
+    val conflict: SensorConflict? = null,
+    /** The way back to the Libre app (*Continue moving* / *Take it back*), null = none. */
+    val moveBack: MoveProgress? = null,
 ) {
     /** The glucose comes from an online source (a Nightscout site, LibreLinkUp): no sensor is read on this phone. */
     val online: Boolean get() = spec?.online == true

@@ -11,6 +11,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.core.data.DataModule
+import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
@@ -29,6 +30,7 @@ import app.mauri.sukrara.core.model.MoveRules
 import app.mauri.sukrara.core.model.PenDuplicates
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
@@ -124,8 +126,10 @@ import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.follow.LeaveOutbox
 import app.mauri.sukrara.sensor.SensorInfo
 import app.mauri.sukrara.sensor.SensorModule
+import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.SensorGlucose
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
+import app.mauri.sukrara.sensor.pairing.PairingLoad
 import app.mauri.sukrara.sensor.pairing.ReceiverIdState
 import app.mauri.sukrara.sensor.source.SensorSourceKind
 import app.mauri.sukrara.sensor.source.SensorStatus
@@ -935,6 +939,7 @@ class AppGraph(
             llu = AppLluSource(integrations.libreLinkUpSource, data.libreViewLogin),
             // what a source change says stays: a sensor's pairing only when one is paired
             sensorPaired = { sensor.pairings.exists() },
+            libre3Read = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile == SensorProfile.Libre3 },
             link = link,
             untoldLeave = untoldLeave,
         )
@@ -1192,6 +1197,21 @@ class AppGraph(
             life = lifeRows,
             saveWear = { minutes -> spec.first()?.kind?.let { kind -> source.update { it.withWear(kind, minutes) } } },
             saveStart = { start -> source.update { it.copy(manualStart = start?.epochSecond ?: 0) } },
+            moveExtras =
+                combine(
+                    sensorConflict,
+                    moveBack.progress,
+                    combine(
+                        spec,
+                        sensor.source.detail
+                            .map { it::class }
+                            .distinctUntilChanged(),
+                    ) { s, _ -> s }.map { s ->
+                        s?.owner == true && s.readsSensor &&
+                            (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile == SensorProfile.Libre3
+                    },
+                    ::Triple,
+                ),
         )
     }
 
@@ -1339,7 +1359,47 @@ class AppGraph(
                             ?.let { SharingUpdateTip(it.newerFollowers.map { f -> f.name }, it.newerInvitee) }
                     }.distinctUntilChanged()
             },
+            sensorConflict = { sensorConflict },
+            moveBack = { moveBack.progress },
         )
+    }
+
+    /** *Your sensor is in two apps* (home, Settings › Sensor), with the other app named when known. */
+    val sensorConflict: Flow<SensorConflict?> by lazy {
+        sensor.source.detail
+            .map { moveBack.conflict(it) }
+            .distinctUntilChanged()
+    }
+
+    /** *Move to the Libre app* (#272) and *Keep it in Sukrara*: the way back's state and its ticks. */
+    val moveBack: AppMoveBack by lazy {
+        AppMoveBack(
+            scope = scope,
+            clock = clock,
+            store = data.typedStore("move-back", MoveRecord.serializer(), MoveRecord(), whenCorrupt = MoveRecord()),
+            spec = spec,
+            glucose = monitor.hub.state,
+            sensorNow = {
+                (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.let { MovedSensor(it.serial, it.address) }
+            },
+            toLibreLinkUp = { setSourceKind(SourceKind.LibreLinkUp) },
+            forget = { sensorSettings.forget() },
+            lluConfigured =
+                integrations.libreLinkUpSource.view
+                    .map { it.configured }
+                    .distinctUntilChanged(),
+            lluNewest =
+                integrations.libreLinkUpSource.view
+                    .map { it.newest }
+                    .distinctUntilChanged(),
+            handBack = { integrations.libreView.handBack() },
+            holdsLibreAppUpload = integrations.libreView.holdsLibreAppUpload,
+            email = data.libreViewLogin.account.map { it.email.orEmpty() },
+            linkState = sensor::linkState,
+            packages = app.packageManager,
+            detail = sensor.source.detail,
+            keepHereNow = sensor.source::keepHere,
+        ).also { it.start() }
     }
 
     /** Whether [pkg] is installed (the package must be in a manifest's `<queries>`). */
