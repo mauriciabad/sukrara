@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.home.banners
 import androidx.annotation.StringRes
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.BlockedFeature
+import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.ModuleState
@@ -151,6 +152,8 @@ data class HomeEnvironment(
     val garminUpdate: GarminUpdateTip? = null,
     /** This phone's Sukrara is older than its followers'; null = it isn't. */
     val sharingUpdate: SharingUpdateTip? = null,
+    /** The sensor countdowns a swipe hid (#226): home's *Show countdown* while the one it would show is hidden. */
+    val hiddenCountdowns: HiddenCountdowns = HiddenCountdowns(),
 ) {
     /** The Garmin tip while one of the apps found isn't closed ([GarminTip.keys]). */
     fun garminShown(memory: BannerMemory): GarminTip? = garminOff?.takeIf { t -> t.keys.any { !memory.dismissedKey(it) } }

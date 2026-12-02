@@ -4,11 +4,15 @@
 package app.mauri.sukrara.monitor.sensorend
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.cardInfo
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -49,7 +53,8 @@ data class SensorEndSettings(val config: SensorEndConfig, val countdownHours: In
  * moment that matters, so a changed sensor, zone or setting never leaves a stale alarm:
  * - [update]: the hub's sensor and newest reading while the service runs, and every settings change;
  * - [check]: the alarm, boot, app update, time change (from the saved sensor alone: the hub may not know it yet);
- * - [unlocked]: an unlock that brings a reminder forward; [dismissed]: a countdown swiped away (kept away for it).
+ * - [unlocked]: an unlock that brings a reminder forward; [dismissed]: a countdown swiped away (kept away for it);
+ * - [showAgain]: the person asked for the swiped countdowns back (home's *Show countdown*, #226).
  */
 class SensorEndNotifier(
     private val store: StateStore<SensorEndMemory>,
@@ -59,6 +64,23 @@ class SensorEndNotifier(
     private val settings: suspend () -> SensorEndSettings,
 ) {
     private val mutex = Mutex()
+
+    /** What a swipe hid for this sensor (#226). The Live Update guide: never reposted by itself, only when asked. */
+    val hidden: Flow<HiddenCountdowns> =
+        store.data
+            .map { m ->
+                val worn = m.known && !m.parked
+                HiddenCountdowns(end = worn && m.countdownDismissed, warmup = worn && m.warmupDismissed && m.firstReading == 0L)
+            }.distinctUntilChanged()
+
+    /**
+     * *Show countdown* (#226: a countdown swiped away by mistake): both swiped countdowns come back for this sensor (and
+     * the warm-up's *Sensor ready*), each only while its time runs.
+     */
+    suspend fun showAgain() {
+        mutex.withLock { store.update { it.copy(countdownDismissed = false, warmupDismissed = false) } }
+        check()
+    }
 
     /**
      * The hub's [sensor] and the newest reading's time ([latestS]); [wearer] false (a follower, no role) clears
@@ -175,7 +197,7 @@ class SensorEndNotifier(
             presenter.cancel(SensorNotice.WARMUP)
         }
         if (p.ready) presenter.ready()
-        if (p.remind != null) presenter.remind(mem.end, now, p.remindText)
+        if (p.showReminder) presenter.remind(mem.end, now, p.remindText)
         if (p.countdown) {
             presenter.countdown(
                 mem.end,

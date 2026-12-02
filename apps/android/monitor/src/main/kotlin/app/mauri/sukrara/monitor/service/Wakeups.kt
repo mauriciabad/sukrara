@@ -3,7 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.service
 
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.graph.Freshness
+import app.mauri.sukrara.graph.cardInfo
+import app.mauri.sukrara.graph.sensorNextChangeAt
 import java.time.Duration
 import java.time.Instant
 
@@ -40,7 +43,8 @@ class HealthCheck(
 
 /**
  * Redraws the glucose surfaces when the latest reading crosses one of the renderer's freshness steps without a new
- * reading (time shown at 90 s, struck through at 5 min, "no readings since" at 20 min, graph gone at 3 h). One
+ * reading (time shown at 90 s, struck through at 5 min, "no readings since" at 20 min, graph gone at 3 h), or the
+ * sensor one of its own (#226: each minute of a warm-up, *Almost ready*, the end: `sensorNextChangeAt`). One
  * non-waking alarm; none while nothing will change.
  */
 class FreshnessTicker(
@@ -48,13 +52,14 @@ class FreshnessTicker(
 ) {
     private var planned: Instant? = null
 
-    /** Arms the alarm for the latest reading at [latest], seen at [now]. */
+    /** Arms the alarm for the latest reading at [latest] and the [sensor], seen at [now]. */
     @Synchronized
     fun plan(
         latest: Instant?,
         now: Instant,
+        sensor: SensorState = SensorState.None,
     ) {
-        val at = nextStep(latest, now)
+        val at = nextStep(latest, now, sensor)
         if (at == planned) return
         planned = at
         alarms.scheduleFreshnessStep(at)
@@ -67,10 +72,17 @@ class FreshnessTicker(
     }
 
     companion object {
-        /** The renderer's next freshness step after [now] for a reading at [latest]; null = none. */
+        /** The renderer's next step after [now] for a reading at [latest] and the [sensor]; null = none. */
         fun nextStep(
             latest: Instant?,
             now: Instant,
-        ): Instant? = Freshness.nextChangeAt(latest?.epochSecond, now.epochSecond)?.let(Instant::ofEpochSecond)
+            sensor: SensorState = SensorState.None,
+        ): Instant? {
+            val l = latest?.epochSecond
+            val n = now.epochSecond
+            return listOfNotNull(Freshness.nextChangeAt(l, n), sensorNextChangeAt(sensor.cardInfo(), l, n))
+                .minOrNull()
+                ?.let(Instant::ofEpochSecond)
+        }
     }
 }

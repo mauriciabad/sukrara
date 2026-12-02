@@ -1361,6 +1361,8 @@ class AppGraph(
             },
             sensorConflict = { sensorConflict },
             moveBack = { moveBack.progress },
+            hiddenCountdowns = { alerts.sensorEnd.hidden },
+            showCountdowns = { alerts.sensorEnd.showAgain() },
         )
     }
 

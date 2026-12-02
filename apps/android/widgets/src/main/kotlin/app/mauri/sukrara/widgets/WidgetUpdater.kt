@@ -13,8 +13,8 @@ import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.graph.ClockText
-import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.nextCardChangeAt
 import app.mauri.sukrara.graph.stats.MetricsCache
 import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.coroutines.CoroutineScope
@@ -65,15 +65,16 @@ data class WidgetInputs(
 
 /**
  * Redraws the widgets only when what they show changes: the latest reading, its freshness step (monitor's
- * FreshnessTicker alarm sends [freshnessTicks]), the sensor, *Mute all*, the treatments, the settings, the theme, or how
- * a time is written (12/24-hour, time zone, language: the monitor sends a tick on each of those changes).
- * While the screen is off nothing is drawn (no launcher shows it); when it comes back on, one redraw catches up if
- * anything changed. No polling: it reacts only to its inputs.
+ * FreshnessTicker alarm sends [freshnessTicks]), the sensor and its own steps (the warm-up's minutes, the end),
+ * *Mute all*, the treatments, the settings, the theme, or how a time is written (12/24-hour, time zone, language: the
+ * monitor sends a tick on each of those changes). While the screen is off nothing is drawn (no launcher shows it);
+ * when it comes back on, one redraw catches up if anything changed. No polling: it reacts only to its inputs.
  *
  * A widget is a picture the launcher keeps after the app's process dies, and the monitor's alarm is armed only while
- * its service posts. So every picture asks [nextRedraw] for its own next freshness step (a time shown at 90 s, struck
- * through at 5 min, …; null = it never changes): the widgets' alarm, which starts the process when needed and calls
- * [tick]. No widget ever shows a value as current while nothing will redraw it (#98).
+ * its service posts. So every picture asks [nextRedraw] for its own next step (a time shown at 90 s, struck through at
+ * 5 min, …, each minute of a warm-up, the sensor's end: `nextCardChangeAt`; null = it never changes): the widgets'
+ * alarm, which starts the process when needed and calls [tick]. No widget ever shows a value as current while nothing
+ * will redraw it (#98), nor a warm-up's minutes left (#226).
  */
 class WidgetUpdater(
     private val scope: CoroutineScope,
@@ -135,12 +136,8 @@ class WidgetUpdater(
         drawnFrame.value =
             WidgetFrame(inputs.glucose, inputs.treatments, inputs.config, inputs.placements, now, night, inputs.stored, inputs.lock)
         redraw()
-        // the picture's own next step, whoever else is alive by then
-        val latest =
-            inputs.glucose.latest
-                ?.t
-                ?.epochSecond
-        nextRedraw(Freshness.nextChangeAt(latest, now.epochSecond)?.let(Instant::ofEpochSecond))
+        // the picture's own next step (freshness, the warm-up's minutes, the sensor's end), whoever else is alive by then
+        nextRedraw(inputs.glucose.nextCardChangeAt(now.epochSecond)?.let(Instant::ofEpochSecond))
     }
 
     /**
@@ -159,7 +156,7 @@ class WidgetUpdater(
      */
     internal data class DrawKey(
         val inputs: WidgetInputs,
-        val freshnessStep: Long?,
+        val step: Long?,
         val dark: Boolean,
         val clock: String,
         val locale: Locale,
@@ -172,14 +169,9 @@ class WidgetUpdater(
                 clock: String = ClockText.signature(),
                 locale: Locale = Locale.getDefault(),
             ): DrawKey {
-                // the next step's time is constant within one step, so it identifies the step the reading is in
-                val step =
-                    Freshness.nextChangeAt(
-                        inputs.glucose.latest
-                            ?.t
-                            ?.epochSecond,
-                        now.epochSecond,
-                    )
+                // the next change's time is constant within one step, so it identifies the step the picture is in: the
+                // reading's freshness and the sensor's (#226: the warm-up's minutes left, Almost ready, the end)
+                val step = inputs.glucose.nextCardChangeAt(now.epochSecond)
                 return DrawKey(inputs.copy(glucose = inputs.glucose.drawn()), step, dark, clock, locale)
             }
 

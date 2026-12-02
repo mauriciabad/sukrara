@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.MoveProgress
@@ -139,6 +140,9 @@ class HomeModule(
     private val sensorConflict: () -> Flow<SensorConflict?> = { flowOf(null) },
     /** The way back to the Libre app (*Continue moving*, the gave-back state). */
     private val moveBack: () -> Flow<MoveProgress?> = { flowOf(null) },
+    /** The sensor countdowns a swipe hid (#226), and bringing them back (home's *Show countdown*). */
+    private val hiddenCountdowns: () -> Flow<HiddenCountdowns> = { flowOf(HiddenCountdowns()) },
+    private val showCountdowns: suspend () -> Unit = {},
 ) : HomeDeps {
     override val treatments: TreatmentsRepository get() = data.treatments
 
@@ -202,6 +206,7 @@ class HomeModule(
         scope.launch { sharingUpdate().collect { t -> env.update { it.copy(sharingUpdate = t) } } }
         scope.launch { sensorConflict().collect { c -> env.update { it.copy(conflict = c) } } }
         scope.launch { moveBack().collect { m -> env.update { it.copy(moveBack = m) } } }
+        scope.launch { hiddenCountdowns().collect { h -> env.update { it.copy(hiddenCountdowns = h) } } }
         // LibreView maintenance's *Read the sensor in Sukrara*, the move tip, the sensor's end: only where MoveRules allow it
         scope.launch {
             combine(moveFamily(), loopApp) { family, loop ->
@@ -287,6 +292,10 @@ class HomeModule(
     }
 
     override fun resumeMonitoring() = resume()
+
+    override fun showCountdown() {
+        scope.launch { showCountdowns() }
+    }
 
     override fun fix(requirement: AlertRequirement) {
         readinessSource.fix(requirement)

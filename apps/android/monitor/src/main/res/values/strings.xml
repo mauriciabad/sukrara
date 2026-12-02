@@ -78,10 +78,8 @@
     <string name="sensor_end_tonight">Sensor ends tonight at %1$s</string>
     <string name="sensor_end_tonight_text">Change it before bed</string>
     <string name="sensor_countdown_title">Sensor ends at %1$s</string>
-    <string name="sensor_countdown_text">Have a new sensor ready to replace it.</string>
-    <string name="sensor_warmup_title">Sensor warming up</string>
-    <string name="sensor_warmup_text">Readings at %1$s</string>
-    <string name="sensor_almost_ready">Almost ready</string>
+    <!-- The warm-up countdown, its only line (#226: title only); %1$s = when the warm-up ends (time of day) -->
+    <string name="sensor_warmup_title">Sensor warming up until %1$s</string>
     <string name="sensor_waiting_first_reading">Waiting for the first reading</string>
     <string name="sensor_ready_title">Sensor ready</string>
     <string name="sensor_ready_text">Readings have started. The first 12 hours can be less accurate.</string>

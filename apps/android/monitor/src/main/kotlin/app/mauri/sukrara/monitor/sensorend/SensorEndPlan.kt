@@ -81,8 +81,9 @@ data class Slot(
  *   the phone was off fires late if the sensor hasn't ended, and of several missed only the latest one.
  * - The end countdown runs from end − countdownHours (1–24 h) to the end while its switch is on, unless dismissed for
  *   this sensor.
- * - The countdown takes the place of a reminder shown before its window (it says the same, #140); one that comes
- *   during the window stays.
+ * - **One sensor-end notice at a time** (#226): while the countdown shows, no reminder does. One shown before the
+ *   window goes when it starts (it says the same, #140), and a slot due during it is only recorded (it never fires
+ *   later, also if the countdown is swiped away after it).
  * - At the end one "Sensor ended", at most [ENDED_GRACE] after it (not days later after a reboot); then, with
  *   `endedRepeatHours`, again every so many hours from the last one until a new sensor, at most [ENDED_REPEAT_FOR]
  *   after the end, never in the night window (one due then waits for the wake-up time).
@@ -108,7 +109,7 @@ object SensorEndPlan {
     const val EVENING_UNLOCK = 2 * 60
 
     data class Plan(
-        /** A reminder slot to show now (its time), or null. */
+        /** A reminder slot due now (its time: recorded), or null; it is posted only with [showReminder]. */
         val remind: Long?,
         val countdown: Boolean,
         val ended: Boolean,
@@ -121,9 +122,12 @@ object SensorEndPlan {
         val warmupWaiting: Boolean = false,
         val ready: Boolean = false,
         val remindText: ReminderText = ReminderText.ENDS,
-        /** The countdown takes the place of the reminder shown before its window. */
+        /** The countdown shows: the reminder goes (#226: one sensor-end notice at a time). */
         val dropReminder: Boolean = false,
-    )
+    ) {
+        /** [remind] is posted: not while the countdown says the same. */
+        val showReminder: Boolean get() = remind != null && !countdown
+    }
 
     private fun local(
         t: Long,
@@ -290,7 +294,7 @@ object SensorEndPlan {
             endedAgainAt(end, if (ended) now else mem.lastEnded, cfg, zone)
                 ?.let { maxOf(it, outOfNight(now, cfg, zone)) }
                 ?.takeIf { it > now && it < end + ENDED_REPEAT_FOR }
-        val dropReminder = countdown && remind == null && win != null && mem.lastReminder < win
+        val dropReminder = countdown
         val warmingUp = cfg.warmup && warmupEnd > start && now in start until warmupEnd + grace && first == null && now < end
         val warmup = warmingUp && !mem.warmupDismissed
         val ready = first != null && mem.warmupShown && !mem.warmupDismissed && !mem.readyShown && now < first + READY_GRACE && now < end

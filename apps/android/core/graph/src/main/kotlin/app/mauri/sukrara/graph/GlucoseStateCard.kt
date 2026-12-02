@@ -77,6 +77,17 @@ fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
     }
 
 /**
+ * The next moment a card of this state changes by itself after [nowS] without a new input: the newest reading's
+ * freshness step or the sensor's ([sensorNextChangeAt]: the warm-up's minutes, *Almost ready*, the badge, the
+ * end). The surfaces that draw the card once and keep the picture (the widgets, the notification) redraw then; null =
+ * nothing will change.
+ */
+fun GlucoseState.nextCardChangeAt(nowS: Long): Long? {
+    val latestT = latest?.t?.epochSecond
+    return listOfNotNull(Freshness.nextChangeAt(latestT, nowS), sensorNextChangeAt(sensor.cardInfo(), latestT, nowS)).minOrNull()
+}
+
+/**
  * The sensor as a card draws it at [now]: [cardInfo], and an ended sensor whose dates the source didn't send
  * ([SensorState.Ended]) as ending at [now], so every card says *Sensor ended* with *Replace sensor* in the value's
  * place (as the app panel and the text surfaces do) instead of the last reading's age.
@@ -89,3 +100,36 @@ fun SensorState.cardSensor(
         ?: if (this == SensorState.Ended) SensorInfo(startS = now.epochSecond - WEAR_S, endS = now.epochSecond, renew = renew) else null
 
 private const val WEAR_S = SensorTiming.DEFAULT_WEAR_MIN * 60L
+
+/**
+ * The next moment the sensor's part of a card changes by itself after [now] (#226: a widget kept "Warming up · 1h"
+ * for 40 minutes, nothing redrew it): while warming up, each whole minute of its figure (rounded up), *Almost
+ * ready* at its end and the give-up [SensorTiming.WARMUP_GRACE_S] later; the badge's figure (days, hours, then
+ * minutes left, rounded down) and the end. null = nothing more (no sensor, or past its end).
+ */
+fun sensorNextChangeAt(
+    info: SensorInfo?,
+    latestT: Long?,
+    now: Long,
+): Long? {
+    info ?: return null
+    val times = mutableListOf<Long>()
+    if (now < info.endS) {
+        val left = info.endS - now
+        val unit =
+            when {
+                left >= 86_400 -> 86_400L
+                left >= 3600 -> 3600L
+                else -> 60L
+            }
+        // the figure is left / unit, rounded down: it drops once the time left goes under its multiple
+        times += info.endS - (left / unit) * unit + 1
+        times += info.endS
+    }
+    if (SensorLife.warming(info, latestT, now)) {
+        val left = info.warmupEndS - now
+        // rounded up: "42m" until 41 minutes are left
+        times += if (left > 0) info.warmupEndS - ((left + 59) / 60 - 1) * 60 else info.warmupEndS + SensorTiming.WARMUP_GRACE_S
+    }
+    return times.filter { it > now }.minOrNull()
+}
