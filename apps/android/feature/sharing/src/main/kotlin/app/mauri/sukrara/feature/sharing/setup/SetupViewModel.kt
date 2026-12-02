@@ -14,6 +14,7 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.core.model.NotificationStyle
+import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
@@ -138,6 +139,11 @@ data class SetupUi(
     val person: Person? = null,
     /** The source step's open confirmation (null = none). */
     val sourceChange: SourceChange? = null,
+    /**
+     * A source picked that switches only once it connects (#267, [SetupMachine.switchesWhenConnected]): its Connect step
+     * shows while the stored source keeps running; null = none.
+     */
+    val connecting: SourceSpec? = null,
     /** The root step and the glucose notification step. */
     val root: RootUi = RootUi(),
     /** The online source's Connect step (docs/44 step 1). */
@@ -208,6 +214,9 @@ class SetupViewModel(
     /** Whose glucose picked on the person step (screen state: a rotation keeps it); the source step stores it. */
     private val person = saved.getMutableStateFlow<String?>(PERSON, null)
 
+    /** The source waiting to connect before it replaces the stored one ([SetupUi.connecting]): "person/kind". */
+    private val connecting = saved.getMutableStateFlow<String?>(CONNECTING, null)
+
     /** The thresholds being edited on the alert step (null = the stored ones). */
     private val editing = MutableStateFlow<AlertSettings?>(null)
 
@@ -254,10 +263,10 @@ class SetupViewModel(
         combine(
             inputs,
             m.readiness.readiness,
-            combine(mode, alone, shown, ::Triple),
+            combine(mode, alone, shown, connecting) { a, b, c, d -> Where(a, b, c, d) },
             combine(restore, busy, editing, ::Locals),
             combine(joining, m.pendingInvite, combine(sourceChange, person, ::Pair), combine(rootUi, m.untoldLeave, ::Pair), ::Others),
-        ) { i, readiness, (modeName, aloneName, backTo), l, (join, invite, pending, rootAndUntold) ->
+        ) { i, readiness, (modeName, aloneName, backTo, waiting), l, (join, invite, pending, rootAndUntold) ->
             val (root, untold) = rootAndUntold
             val (change, picked) = pending
             // opened from home: nothing until the walk-or-finish decision is made (no step flashes, no early "over")
@@ -308,6 +317,7 @@ class SetupViewModel(
                 visit = mode == Mode.Visit,
                 person = picked?.let(Person::of),
                 sourceChange = change.takeIf { step == SetupStep.Source },
+                connecting = waiting?.let(::specOf),
                 root = root,
                 untold = untold,
             )
@@ -350,6 +360,12 @@ class SetupViewModel(
         searching.value = null
         val u = ui.value ?: return onLeave()
         val step = u.step ?: return onLeave()
+        // a source waiting to connect: Back from its Connect step returns to the picker, nothing changed (#267)
+        if (u.connecting != null && step == SetupStep.Sensor) {
+            connecting.value = null
+            if (u.single) alone.value = SetupStep.Source.name else shown.value = SetupStep.Source.name
+            return
+        }
         if (u.single) {
             // Settings › Source's *Whose glucose* goes on to the source: Back there returns to the cards (the pick kept)
             if (step == SetupStep.Source && openedOn == SetupStep.Person && mode.value == Mode.Visit.name) {
@@ -382,8 +398,8 @@ class SetupViewModel(
     fun continueWelcome() = record(SetupMachine::completeWelcome)
 
     /**
-     * *Continue* on the person step: whose glucose is picked (nothing stored yet) and the source step shows, in the walk
-     * or on its own (Settings › Source's *Whose glucose*).
+     * A tap on a person card: whose glucose is picked (nothing stored yet) and the source step shows, in the walk or on
+     * its own (Settings › Source's *Whose glucose*).
      */
     fun choosePerson(picked: Person) {
         person.value = picked.id
@@ -395,9 +411,10 @@ class SetupViewModel(
     }
 
     /**
-     * *Continue* on the source step: [spec] stored at once the first time; when something is stored already (or a
-     * person change would delete history) its confirmation shows first ([SetupUi.sourceChange]). Nothing changes until
-     * the person confirms ([chooseSource]); a failed check leaves the step as it was.
+     * A tap on a source in the picker ([SetupMachine.pick], #267): the one in use goes on to its own step; [spec] is
+     * stored at once the first time or when the source stored has nothing to lose; otherwise its confirmation shows
+     * first ([SetupUi.sourceChange]) and nothing changes until the person confirms ([chooseSource]); a failed check
+     * leaves the step as it was.
      */
     fun reviewSource(spec: SourceSpec) {
         if (busy.value) return
@@ -420,11 +437,19 @@ class SetupViewModel(
                 } finally {
                     busy.value = false
                 }
-            when {
-                change == null -> Unit
-                change.link == null && change.loss == null && change.replaces == spec -> afterSource(spec)
-                change.link == null && change.loss == null && change.replaces == null -> chooseSource(spec)
-                else -> sourceChange.value = change
+            if (change == null) return@launch
+            connecting.value = null
+            val replaces = change.replaces
+            val running =
+                replaces != null &&
+                    (
+                        (change.paired && replaces.kind == SourceKind.Sensor) || m.hub.state.value.latest
+                            ?.source in replaces.kind.readings
+                    )
+            when (SetupMachine.pick(spec, replaces, deletes = change.link != null || change.loss != null, running = running)) {
+                SourcePick.Same -> afterSource(spec)
+                SourcePick.Store -> act { storeSource(spec) }
+                SourcePick.Ask -> sourceChange.value = change
             }
         }
     }
@@ -472,11 +497,49 @@ class SetupViewModel(
     }
 
     /**
-     * P10: [spec] is stored (after its confirmation and, when it deletes history, *Delete and continue*). A change of
-     * whose glucose, or of how it alerts (the wearer's own alerts ↔ a stream's), resets the alert runtime first; a source
-     * change for the same person keeps the episodes.
+     * P10: the confirmation's OK (or, when it deletes history, *Delete and continue*): [spec] is stored, or, an online
+     * source of the same person not connected yet ([SetupMachine.switchesWhenConnected]), its Connect step shows and it
+     * replaces the stored source once it connects ([switchWhenConnected]). A change of whose glucose, or of how it
+     * alerts (the wearer's own alerts ↔ a stream's), resets the alert runtime first; a source change for the same
+     * person keeps the episodes.
      */
-    fun chooseSource(spec: SourceSpec) = act { storeSource(spec) }
+    fun chooseSource(spec: SourceSpec) =
+        act {
+            if (SetupMachine.switchesWhenConnected(spec, m.sources.stored.first(), connected(spec))) {
+                sourceChange.value = null
+                connecting.value = idOf(spec)
+                if (mode.value == Mode.Walk.name) shown.value = SetupStep.Sensor.name else alone.value = SetupStep.Sensor.name
+            } else {
+                storeSource(spec)
+            }
+        }
+
+    /** [spec]'s account or site is saved and answering already: picking it is connecting it. */
+    private suspend fun connected(spec: SourceSpec): Boolean =
+        when (spec.kind) {
+            SourceKind.LibreLinkUp -> {
+                m.llu.connection
+                    .first()
+                    .let { it.signedIn && it.patient.isNotEmpty() && it.health != OnlineHealth.SignedOut }
+            }
+
+            SourceKind.Nightscout -> {
+                m.site.connection
+                    .first()
+                    .let { it.saved && it.root.isNotEmpty() && it.health != OnlineHealth.SignedOut }
+            }
+
+            else -> {
+                true
+            }
+        }
+
+    /** The source waiting on its Connect step connected: it replaces the stored one now (#267). */
+    private suspend fun switchWhenConnected() {
+        val spec = connecting.value?.let(::specOf) ?: return
+        connecting.value = null
+        storeSource(spec)
+    }
 
     private suspend fun storeSource(spec: SourceSpec) {
         sourceChange.value = null
@@ -618,8 +681,12 @@ class SetupViewModel(
                     SiteConnectResult.Unreachable
                 }
             siteAttempt.value = SiteUi(connecting = false, result = r)
-            // connected: monitoring starts reading the site now (the step waits for its first reading)
-            if (r == SiteConnectResult.Connected) m.startMonitoring()
+            // connected: the site replaces the source waiting for it, and monitoring reads it now (the step waits for
+            // its first reading)
+            if (r == SiteConnectResult.Connected) {
+                switchWhenConnected()
+                m.startMonitoring()
+            }
         }
     }
 
@@ -652,6 +719,7 @@ class SetupViewModel(
         viewModelScope.launch {
             m.llu.choose(patient)
             lluAttempt.value = LluUi(result = LluConnectOutcome.Connected)
+            switchWhenConnected()
             m.startMonitoring()
         }
     }
@@ -677,8 +745,12 @@ class SetupViewModel(
                     LluConnectOutcome.Unreachable
                 }
             lluAttempt.value = LluUi(connecting = false, result = r)
-            // someone to read: monitoring starts reading LibreLinkUp now (the step waits for its first reading)
-            if (r == LluConnectOutcome.Connected) m.startMonitoring()
+            // someone to read: LibreLinkUp replaces the source waiting for it, and monitoring reads it now (the step
+            // waits for its first reading)
+            if (r == LluConnectOutcome.Connected) {
+                switchWhenConnected()
+                m.startMonitoring()
+            }
         }
     }
 
@@ -832,7 +904,18 @@ class SetupViewModel(
         if (restore.value is RestoreUi.Failed) restore.value = RestoreUi.Idle
     }
 
-    fun skip(step: SetupStep) = record { SetupMachine.skip(it, step) }
+    /**
+     * *Later* / *Skip*: the step goes to *Finish setup*. On the Connect step of a source waiting to connect it drops that
+     * source instead (nothing changed): the walk goes on with the source stored, a step opened on its own leaves.
+     */
+    fun skip(step: SetupStep) {
+        if (step == SetupStep.Sensor && connecting.value != null) {
+            connecting.value = null
+            if (mode.value == Mode.Walk.name) shown.value = null else alone.value = null
+            return
+        }
+        record { SetupMachine.skip(it, step) }
+    }
 
     /** *Set up the rest* on Ready: the walk goes on into the optional steps. */
     fun setUpRest() = record(SetupMachine::continueExtras)
@@ -971,8 +1054,9 @@ class SetupViewModel(
             busy.value = true
             try {
                 block()
-                // the walk goes on from the first unanswered step (a step reached with Back was just answered)
-                if (mode.value == Mode.Walk.name) shown.value = null
+                // the walk goes on from the first unanswered step (a step reached with Back was just answered); a source
+                // waiting to connect keeps its Connect step
+                if (mode.value == Mode.Walk.name && connecting.value == null) shown.value = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1011,6 +1095,14 @@ class SetupViewModel(
         val root: Pair<RootUi, String?>,
     )
 
+    /** Where setup is: the mode, the step shown alone, the walk's Back target, the source waiting to connect. */
+    private data class Where(
+        val mode: String?,
+        val alone: String?,
+        val shown: String?,
+        val connecting: String?,
+    )
+
     private data class Locals(
         val restore: RestoreUi,
         val busy: Boolean,
@@ -1029,6 +1121,12 @@ class SetupViewModel(
         private const val PICKED = "setup.rootPicked"
         private const val PERSON = "setup.person"
         private const val REVIEWED = "setup.reviewed"
+        private const val CONNECTING = "setup.connecting"
+
+        private fun idOf(spec: SourceSpec) = "${spec.person.id}/${spec.kind.id}"
+
+        private fun specOf(id: String): SourceSpec? =
+            id.split('/').takeIf { it.size == 2 }?.let { (p, k) -> SourceSpec.of(Person.of(p), SourceKind.of(k)) }
 
         fun factory(
             module: SetupModule,

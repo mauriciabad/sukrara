@@ -92,6 +92,7 @@ internal fun ColumnScope.SiteStep(
         stringResource(if (person == Person.Yours) R.string.sh_setup_site_body else R.string.sh_setup_site_body_theirs),
         Service.Nightscout,
     )
+    ConnectingNotice(u)
     val reduced = LocalReducedMotion.current
     AnimatedContent(editing, transitionSpec = { Motion.fadeThrough(reduced) }, label = "site-step") { form ->
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

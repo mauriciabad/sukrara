@@ -44,8 +44,8 @@ public final class SetupModel {
     /// recommended answer (one person, one link: following Sukrara brings alerts, treatments and settings too).
     var phone: Bool { pickedPhone ?? settings.source.running.map { $0.kind == .sukrara } ?? true }
 
-    /// *Do you have Sukrara on your phone?*'s Continue: yes stores another Sukrara as the source and goes on to
-    /// Follow; no to the sources this Mac reads itself.
+    /// A click on *Do you have Sukrara on your phone?*'s cards (#267: no *Continue*): yes stores another Sukrara as the
+    /// source and goes on to Follow; no to the sources this Mac reads itself.
     func choosePhone() {
         let yes = phone
         pickedPhone = yes
@@ -72,8 +72,8 @@ public final class SetupModel {
 
     func complete(_ s: SetupFlow.Step) { flow.complete(s); flow.save(to: store) }
 
-    /// The source step's Continue: the source is stored, or another source while following asks *Keep following?*
-    /// first (the walk goes on once it was left: `leftLink`).
+    /// A click on a source (#267: no *Continue*): it is stored, or another source while following asks *Keep
+    /// following?* first (the walk goes on once it was left: `leftLink`); Back returns to the sources.
     func chooseSource() {
         if settings.leave.pick(pickedKind, from: .setup) { complete(.source) }
     }
@@ -153,15 +153,21 @@ public struct SetupView: View {
                 case .welcome: welcome
                 case .phone:
                     page(.phone, L10n.t("Do you have Sukrara on your phone?")) {
-                        PhoneChoice(selected: Binding(get: { model.phone }, set: { model.pickedPhone = $0 }))
+                        PhoneChoice(selected: model.phone) { yes in
+                            model.pickedPhone = yes
+                            model.choosePhone()
+                        }
                         Text(L10n.t("You can change it any time in Settings › Source.")).font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 case .source:
                     page(.source, L10n.t("Where does the glucose come from?")) {
                         SourceKindChoice(
-                            selected: Binding(get: { model.pickedKind }, set: { $0.map { model.pickedKind = $0 } }),
-                            only: model.phone ? nil : model.onlineKinds)
+                            inUse: model.settings.source.stored?.kind, only: model.phone ? nil : model.onlineKinds
+                        ) { kind in
+                            model.pickedKind = kind
+                            model.chooseSource()
+                        }
                     }
                 case .follow:
                     if model.runningKind == .nightscout {
@@ -335,14 +341,16 @@ public struct SetupView: View {
                 if step != .phone && step != .source {
                     Button(L10n.t("Skip")) { model.skip(step) }
                 }
-                // one default button per window: on Follow someone, Return belongs to the invite link's Continue until
-                // the follow is done
-                Button(primaryTitle(step)) { Task { await primary(step) } }
-                    .keyboardShortcut(step == .follow && !followDone ? nil : .defaultAction)
-                    .disabled(
-                        (step == .follow && !followDone) || (step == .openAtLogin && model.loginItem == nil)
-                            || (step == .alerts && !model.thresholdsInOrder)
-                    )
+                // the source's two questions act on click (#267): no Continue. One default button per window: on
+                // Follow someone, Return belongs to the invite link's Continue until the follow is done
+                if step != .phone && step != .source {
+                    Button(primaryTitle(step)) { Task { await primary(step) } }
+                        .keyboardShortcut(step == .follow && !followDone ? nil : .defaultAction)
+                        .disabled(
+                            (step == .follow && !followDone) || (step == .openAtLogin && model.loginItem == nil)
+                                || (step == .alerts && !model.thresholdsInOrder)
+                        )
+                }
             }
         }
     }
@@ -379,8 +387,6 @@ public struct SetupView: View {
             if await model.requestNotifications() { model.complete(s) } else { model.skip(s) }
         case .openAtLogin: model.openAtLogin()
         case .alerts: model.confirmThresholds()
-        case .phone: model.choosePhone()
-        case .source: model.chooseSource()
         default: model.complete(s)
         }
     }
@@ -401,11 +407,15 @@ public struct SetupView: View {
 }
 
 /// *Do you have Sukrara on your phone?*: two big choices side by side (tonal fill, a stronger outline, a spring, a
-/// trackpad tap; Reduce Motion: at once), *Yes* first, preselected and marked *Recommended* (one person, one link).
+/// trackpad tap; Reduce Motion: at once), *Yes* first, marked *Recommended* (one person, one link). A click acts
+/// (#267: no *Continue*): the card lifts, its symbol bounces, then its step slides in (Reduce Motion: at once).
 /// The words fit you following your own phone and a parent following a child's. VoiceOver: two buttons with the
-/// selected trait, the recommendation read with the first.
+/// selected trait on the answer so far, the recommendation read with the first.
 struct PhoneChoice: View {
-    @Binding var selected: Bool
+    /// The answer so far (what Back shows marked).
+    let selected: Bool
+    let choose: (Bool) -> Void
+    @State private var picked: Bool?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Each card's picks: its symbol bounces only when that card is picked (a shared value bounced the card left too).
     @State private var picks: [Bool: Int] = [:]
@@ -428,13 +438,18 @@ struct PhoneChoice: View {
     private func card(_ value: Bool, symbol: String, title: String, means: String, recommended: Bool = false)
         -> some View
     {
-        let on = selected == value
+        let on = (picked ?? selected) == value
         return Button {
-            if !on {
-                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                if !reduceMotion { picks[value, default: 0] += 1 }
+            guard picked == nil else { return }
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            if !reduceMotion { picks[value, default: 0] += 1 }
+            picked = value
+            // the pick shows for a beat, then its step slides in
+            Task { @MainActor in
+                if !reduceMotion { try? await Task.sleep(for: .milliseconds(280)) }
+                choose(value)
+                picked = nil
             }
-            selected = value
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top) {

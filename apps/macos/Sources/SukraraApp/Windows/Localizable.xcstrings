@@ -3668,6 +3668,22 @@
         }
       }
     },
+    "Nothing changes until this connects: the glucose keeps coming from %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes until this connects: the glucose keeps coming from %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada cambia hasta que esto se conecte: la glucosa sigue llegando de %@."
+          }
+        }
+      }
+    },
     "Nothing new from Nightscout" : {
       "localizations" : {
         "en" : {

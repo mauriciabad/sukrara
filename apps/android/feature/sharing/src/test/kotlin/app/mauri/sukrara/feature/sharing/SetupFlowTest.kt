@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -143,14 +144,19 @@ class SetupFlowTest {
     ) = compose.onNodeWithText(text, substring = substring).assertExists()
 
     @Test
-    fun `Back on the step after the role goes home, and Finish setup resumes the walk exactly there`() {
+    fun `Back walks back to the picker and out, and Finish setup resumes the walk exactly there`() {
         val tester = host(open = true)
         tap("Start")
         tap("Yours")
-        tap("Continue")
         shows("Where does your glucose come from?")
-        tap("Continue")
+        tap("Sukrara reads your sensor")
         shows("Let alerts reach you")
+        // #267: the pick acted on tap, so Back shows the picker again, the source in use marked
+        back()
+        shows("Where does your glucose come from?")
+        compose.onNode(hasStateDescription("In use")).assertExists()
+        back()
+        back()
         back()
         shows(HOME)
         // nothing was answered for the steps not reached: they all wait for the banner
@@ -200,9 +206,8 @@ class SetupFlowTest {
     private fun walkTheEssentials() {
         tap("Start")
         tap("Yours")
-        tap("Continue")
         shows("Where does your glucose come from?")
-        tap("Continue")
+        tap("Sukrara reads your sensor")
         shows("Let alerts reach you")
         tap("Continue")
         shows("Connect your sensor")

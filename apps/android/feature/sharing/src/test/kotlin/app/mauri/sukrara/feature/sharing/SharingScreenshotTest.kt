@@ -279,6 +279,8 @@ class SharingScreenshotTest {
             "setup-2-person-yours" to { SetupContent(ui(SetupStep.Person, 2, facts.copy(spec = null)).copy(person = Person.Yours), a) },
             "setup-3-source-yours" to { SetupContent(ui(SetupStep.Source, 3, facts.copy(spec = null)).copy(person = Person.Yours), a) },
             "setup-3-source-theirs" to { SetupContent(ui(SetupStep.Source, 3, facts.copy(spec = null)).copy(person = Person.Theirs), a) },
+            // #267: the picker acts on tap; Back from the next step shows it with the source in use marked
+            "setup-3-source-in-use" to { SetupContent(ui(SetupStep.Source, 3, facts).copy(person = Person.Yours), a) },
             "setup-3-source-change" to {
                 val juggluco = SourceSpec(Person.Yours, SourceKind.PhoneApp)
                 SetupContent(ui(SetupStep.Source, 3, facts).copy(sourceChange = SourceChange(juggluco, null, SourceSpec.YourSensor)), a)
@@ -344,6 +346,10 @@ class SharingScreenshotTest {
                 SetupContent(ui(SetupStep.Sensor, 5, llu).copy(llu = LluUi(LluConnection(libreViewEmail = "alex@example.com"))), a)
             },
             "setup-5-llu-form" to { SetupContent(ui(SetupStep.Sensor, 5, llu), a) },
+            // #267: LibreLinkUp picked while the sensor reads: it switches only once it connects
+            "setup-5-llu-switching" to {
+                SetupContent(ui(SetupStep.Sensor, 5, facts).copy(connecting = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)), a)
+            },
             "setup-5-llu-theirs" to {
                 SetupContent(ui(SetupStep.Sensor, 5, llu.copy(spec = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))), a)
             },

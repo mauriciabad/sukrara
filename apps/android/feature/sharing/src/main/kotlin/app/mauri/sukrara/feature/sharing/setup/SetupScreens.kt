@@ -410,7 +410,8 @@ fun SetupContent(
                         }
 
                         SetupStep.Sensor -> {
-                            when ((u.facts.spec ?: u.facts.running)?.kind) {
+                            // a source waiting to connect shows its own Connect step (#267)
+                            when ((u.connecting ?: u.facts.spec ?: u.facts.running)?.kind) {
                                 SourceKind.PhoneApp -> JugglucoStep(u, actions)
                                 SourceKind.Nightscout -> SiteStep(u, actions)
                                 SourceKind.LibreLinkUp -> LluStep(u, actions)

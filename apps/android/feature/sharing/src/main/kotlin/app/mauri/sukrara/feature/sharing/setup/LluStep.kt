@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +40,7 @@ import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
-import app.mauri.sukrara.designsystem.rows.RadioRow
+import app.mauri.sukrara.designsystem.rows.ChoiceRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.source.ReadAnotherPersonDialog
 import app.mauri.sukrara.designsystem.source.iconRes
@@ -131,6 +130,7 @@ internal fun ColumnScope.LluStep(
         ),
         Service.LibreLinkUp,
     )
+    ConnectingNotice(u)
     val reduced = LocalReducedMotion.current
     AnimatedContent(mode, transitionSpec = { Motion.fadeThrough(reduced) }, label = "llu-step") { m ->
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -198,12 +198,16 @@ internal fun ColumnScope.LluStep(
                     var picked by rememberSaveable { mutableStateOf<String?>(null) }
                     // another person than the one whose readings this phone holds: asked first
                     var confirming by rememberSaveable { mutableStateOf(false) }
-                    SettingsGroup(modifier = Modifier.selectableGroup()) {
+                    // a tap reads the person (#267: no *Continue*); the one whose readings this phone holds says *In use*
+                    SettingsGroup {
                         for (p in c.people) {
-                            RadioRow(
+                            ChoiceRow(
                                 title = p.name.ifBlank { stringResource(R.string.sh_setup_llu_unnamed) },
-                                selected = picked == p.id,
-                                onSelect = { picked = p.id },
+                                onClick = {
+                                    picked = p.id
+                                    if (c.held.isNotEmpty() && p.id != c.held) confirming = true else actions.chooseLlu(p.id)
+                                },
+                                inUse = p.id == c.held,
                             )
                         }
                     }
@@ -224,9 +228,8 @@ internal fun ColumnScope.LluStep(
                         )
                     }
                     StepButtons(
-                        stringResource(R.string.sh_setup_continue),
-                        { picked?.let { id -> if (c.held.isNotEmpty() && id != c.held) confirming = true else actions.chooseLlu(id) } },
-                        enabled = picked != null,
+                        null,
+                        {},
                         secondary = listOf(stringResource(R.string.sh_setup_llu_change) to { changing = true }),
                     )
                 }

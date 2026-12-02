@@ -79,7 +79,10 @@ enum class BleFailure {
 sealed interface NewSensorStep {
     data object Idle : NewSensorStep
 
-    /** Which sensor? The Libre 3 preselected; the families never tested on a real sensor are tagged "Untested". */
+    /**
+     * Which sensor? Each family is a button that goes on (#267: no *Continue*); the families never tested on a real
+     * sensor are tagged "Untested". [selected] = the one a Back came from (the Libre 3 at first).
+     */
     data class ChooseSensor(val selected: SensorProfile) : NewSensorStep
 
     /**
@@ -223,6 +226,8 @@ data class NewSensorState(
     val env: SensorEnv? = null,
     val officialAcknowledged: Boolean = false,
     val notificationsSkipped: Boolean = false,
+    /** The flow opened on the choice: *Cancel* before the tap goes back to it (#267), not out. */
+    val listed: Boolean = false,
 )
 
 /** The pure transition table (NewSensorMachineTest). The receiver-ID order is in `ReceiverIds`. */
@@ -267,14 +272,29 @@ object NewSensorMachine {
             NewSensorEvent.Cancel -> {
                 when {
                     // the tap is under way: stopping now could leave a started sensor without its pairing
-                    step == NewSensorStep.ReadingNfc -> state
+                    step == NewSensorStep.ReadingNfc -> {
+                        state
+                    }
 
-                    step.isPaired -> state.copy(step = NewSensorStep.LeftRunning)
+                    step.isPaired -> {
+                        state.copy(step = NewSensorStep.LeftRunning)
+                    }
 
                     // the warning's Cancel goes back to the choice, never on
-                    step is NewSensorStep.ConfirmUntested -> state.copy(step = NewSensorStep.ChooseSensor(step.profile))
+                    step is NewSensorStep.ConfirmUntested -> {
+                        state.copy(step = NewSensorStep.ChooseSensor(step.profile))
+                    }
 
-                    else -> state.copy(step = NewSensorStep.Cancelled)
+                    // #267: a family acts on tap, so Cancel on what it opened (its gates, setup or tap page) takes the
+                    // tap back: the choice again, the family marked, nothing acknowledged
+                    state.listed && state.profile != null &&
+                        (step.isGate() || step is NewSensorStep.SensorSetupStep || step is NewSensorStep.TakeoverFromLibreApp) -> {
+                        NewSensorState(step = NewSensorStep.ChooseSensor(state.profile), env = state.env, listed = true)
+                    }
+
+                    else -> {
+                        state.copy(step = NewSensorStep.Cancelled)
+                    }
                 }
             }
 
@@ -290,7 +310,7 @@ object NewSensorMachine {
             is NewSensorEvent.Start -> {
                 when {
                     state.profile == null && step == NewSensorStep.Idle -> {
-                        state.copy(env = event.env, step = NewSensorStep.ChooseSensor(SensorProfile.Libre3))
+                        state.copy(env = event.env, step = NewSensorStep.ChooseSensor(SensorProfile.Libre3), listed = true)
                     }
 
                     // a setup keeps what was typed when the gates still pass
@@ -310,8 +330,13 @@ object NewSensorMachine {
                 }
             }
 
+            // a tap on a family goes on at once (#267): its gates, or the untested warning
             is NewSensorEvent.Choose -> {
-                if (step is NewSensorStep.ChooseSensor) state.copy(step = NewSensorStep.ChooseSensor(event.profile)) else state
+                if (step is NewSensorStep.ChooseSensor) {
+                    reduce(state.copy(step = NewSensorStep.ChooseSensor(event.profile)), NewSensorEvent.Continue, now)
+                } else {
+                    state
+                }
             }
 
             is NewSensorEvent.IdTyped -> {
