@@ -63,6 +63,8 @@ public enum MacSettings {
     /// The menu bar's value (schema `statusbar.macValue`, `MenubarStyle.Value`): mixed (a pill when very low or very
     /// high), text or pill.
     public static let menubarValue = SettingSpec(key: SettingsSpec.Keys.menubarValue, defaultValue: "mixed")
+    /// The corners of the menu bar's pill (schema `statusbar.macPillCorners`): square, rounded or round (a capsule).
+    public static let menubarPillCorners = SettingSpec(key: SettingsSpec.Keys.menubarPillCorners, defaultValue: "round")
     /// The menu bar coloured by range (schema `statusbar.macColor`); off = the menu bar's own colour.
     public static let menubarColor = SettingSpec(key: SettingsSpec.Keys.menubarColor, defaultValue: true)
     /// The menu bar's trend (schema `statusbar.macTrend`): the arrow or the sparkline of the last hours.

@@ -77,18 +77,30 @@ struct MenubarStyle: Equatable, Sendable {
         case pill
     }
 
+    /// The pill's corners (#258, the owner: "none, like now and fully round. by default fully round").
+    enum Corners: String, CaseIterable, Sendable {
+        case square, rounded
+        /// A capsule: the ends are half circles.
+        case round
+    }
+
     enum Trend: String, CaseIterable, Sendable {
         case arrow
         /// The last hours as a line, Sukrara Aura's (#219).
         case sparkline
+        /// The sparkline, then the arrow (the owner: "arrow and sparkline at the same time"): where the readings came
+        /// from, then where they're heading.
+        case both
     }
 
     var value = Value.mixed
+    var corners = Corners.round
     var color = true
     var trend = Trend.arrow
 
-    init(value: Value = .mixed, color: Bool = true, trend: Trend = .arrow) {
+    init(value: Value = .mixed, corners: Corners = .round, color: Bool = true, trend: Trend = .arrow) {
         self.value = value
+        self.corners = corners
         self.color = color
         self.trend = trend
     }
@@ -96,6 +108,7 @@ struct MenubarStyle: Equatable, Sendable {
     /// The stored choices (unknown values read as the default).
     init(store: SettingsStoring) {
         value = Value(rawValue: store.value(MacSettings.menubarValue)) ?? .mixed
+        corners = Corners(rawValue: store.value(MacSettings.menubarPillCorners)) ?? .round
         color = store.value(MacSettings.menubarColor)
         trend = Trend(rawValue: store.value(MacSettings.menubarTrend)) ?? .arrow
     }
@@ -150,6 +163,10 @@ struct MenubarTitle: Equatable {
     var strike: Bool
     /// The value cut out of a filled pill (`MenubarStyle.pill`): a current value only, never a struck one.
     var pill = false
+    /// The pill's corners.
+    var corners = MenubarStyle.Corners.round
+    /// The sparkline before the arrow (`Trend.both`; without its ray: the arrow says it).
+    var spark: MenubarSpark?
     /// The bell with a slash: Mute all or a side's mute is on (the panel says which and until when).
     var muted: Bool
     /// The VoiceOver sentence: the renderer's value sentence, then the mute.
@@ -191,6 +208,7 @@ struct MenubarTitle: Equatable {
         var mark = Mark.none
         var tint = Tint.plain
         var pill = false
+        var spark: MenubarSpark?
         var tooltip = "Sukrara"
         var label = reason.map { look.state == .value ? spoken : $0 } ?? spoken
         switch look.state {
@@ -207,8 +225,14 @@ struct MenubarTitle: Equatable {
             case .noTrend: mark = .ring
             case nil: mark = .none
             }
-            if style.trend == .sparkline, let data, look.trend != nil {
-                mark = .spark(MenubarSpark(data, config: config, rate: look.trend == .arrow ? look.rate : nil))
+            if style.trend != .arrow, let data, look.trend != nil {
+                let line = MenubarSpark(data, config: config, rate: look.trend == .arrow ? look.rate : nil)
+                if style.trend == .sparkline {
+                    mark = .spark(line)
+                } else {
+                    spark = line
+                    spark?.ray = false
+                }
             }
             // the range in words in the tooltip (#26: never by colour alone; VoiceOver's sentence says it too)
             let range = look.strike ? nil : data.flatMap { GlucoseCard.range($0, config: config) }
@@ -266,8 +290,8 @@ struct MenubarTitle: Equatable {
             label += ". " + L10n.t("Alerts muted")
         }
         return MenubarTitle(
-            text: text, value: value, mark: mark, tint: tint, strike: look.strike, pill: pill, muted: muted,
-            accessibilityLabel: label, tooltip: tooltip)
+            text: text, value: value, mark: mark, tint: tint, strike: look.strike, pill: pill,
+            corners: style.corners, spark: spark, muted: muted, accessibilityLabel: label, tooltip: tooltip)
     }
 }
 
@@ -279,6 +303,8 @@ struct MenubarSpark: Equatable {
     var now: TimeInterval
     var bands: Bands
     var rate: Double?
+    /// The short ray at the trend's angle (off beside the arrow).
+    var ray = true
 
     init(readings: [GraphReading], now: TimeInterval, bands: Bands, rate: Double?) {
         self.readings = readings

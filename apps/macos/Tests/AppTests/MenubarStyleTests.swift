@@ -5,11 +5,11 @@ import AppKit
 import Foundation
 import SukraraAlerts
 import SukraraCore
-import SukraraGraph
 import SukraraTesting
 import Testing
 
 @testable import SukraraApp
+@testable import SukraraGraph
 
 /// The menu bar's styles (#258 the pill, #219 the sparkline): which values are a pill, the colour switch, the trend as
 /// a sparkline, the picture each draws, and that VoiceOver says the same in every style.
@@ -123,7 +123,7 @@ import Testing
         let t = title(50, style: MenubarStyle(value: .pill, color: true, trend: .arrow))
         let img = try #require(MenubarPicture.cgImage(t, dark: false, scale: 2))
         let px = try #require(Pixels(img))
-        let pillW = MenubarPicture.pillWidth(t.value)
+        let pillW = MenubarPicture.pillWidth(t.value, t.corners)
         let size = MenubarPicture.size(t)
         // the fill near the pill's left edge, mid height: the very low ink
         let fill = px.at(x: 2.5, y: size.height / 2)
@@ -131,10 +131,66 @@ import Testing
         #expect(abs(fill.a - 1) < 0.01 && abs(fill.r - ink.r) < 0.02 && abs(fill.g - ink.g) < 0.02)
         // some pixels inside the pill are clear: the cut-out digits
         var clear = 0
-        for x in stride(from: MenubarPicture.pillPadding, to: pillW - MenubarPicture.pillPadding, by: 0.5) {
+        let pad = MenubarPicture.pillPadding(t.corners)
+        for x in stride(from: pad, to: pillW - pad, by: 0.5) {
             if px.at(x: x, y: size.height / 2).a < 0.1 { clear += 1 }
         }
         #expect(clear > 4)
+    }
+
+    /// The owner: square, rounded or round (the default). A capsule's round ends take only the room their curve needs
+    /// at the digits' height, so the item grows by a few points at most, and its digits never touch the curve.
+    @Test func pillCornersKeepTheDigitsClearOfTheEnds() throws {
+        #expect(MenubarStyle().corners == .round)
+        #expect(MenubarPicture.pillRadius(.square) == 0)
+        #expect(MenubarPicture.pillRadius(.round) == MenubarPicture.pillHeight / 2)
+        let cap = CTFontGetCapHeight(MenubarPicture.pillFont)
+        for text in ["51", "276", "2.8", "13.9", "LO"] {
+            let square = MenubarPicture.pillWidth(text, .square)
+            let round = MenubarPicture.pillWidth(text, .round)
+            #expect(round > square && round - square <= 4, "\(text)")
+            #expect(MenubarPicture.pillWidth(text, .rounded) - square <= 1, "\(text)")
+            // where a digit's top corner sits (cap height), the capsule's edge is at least the straight sides' room away
+            let r = MenubarPicture.pillRadius(.round)
+            let edge = r - (r * r - cap * cap / 4).squareRoot()
+            #expect(MenubarPicture.pillPadding(.round) - edge >= MenubarPicture.pillInset - 0.01, "\(text)")
+        }
+    }
+
+    /// The owner: "arrow and sparkline at the same time": the line (without its ray: the arrow says it), then the arrow;
+    /// VoiceOver says the same.
+    @Test func bothDrawTheSparklineThenTheArrow() throws {
+        let t = title(112, style: MenubarStyle(trend: .both))
+        guard case .arrow = t.mark else {
+            Issue.record("no arrow: \(t.mark)")
+            return
+        }
+        let s = try #require(t.spark)
+        #expect(!s.ray && s.rate == -1.2)
+        #expect(t.accessibilityLabel == title(112).accessibilityLabel)
+        let w = MenubarPicture.size(t).width
+        #expect(
+            w == GlucoseCard.sparkSize.width - MenubarPicture.rayRoom + MenubarPicture.gap + MenubarPicture.arrowSize)
+        #expect(title(112, style: MenubarStyle(trend: .sparkline)).spark == nil)
+    }
+
+    /// The owner: the line's tip (the ray) is in the end dot's colour.
+    @Test func theRayIsInTheDotsColour() throws {
+        let t = title(276, rate: 0, style: MenubarStyle(value: .text, trend: .sparkline))
+        guard case .spark(let s) = t.mark else {
+            Issue.record("no sparkline")
+            return
+        }
+        let img = try #require(MenubarPicture.cgImage(t, dark: false, scale: 2))
+        let px = try #require(Pixels(img))
+        // a flat ray: right of the end dot, on the newest reading's height
+        let end = Spark.x(1)
+        let size = MenubarPicture.size(t)
+        let mid = try #require(Spark.mid(Spark.series(s.readings, now: s.now), low: 70, high: 180))
+        let y = size.height - Spark.y0(276, mid: mid)
+        let tip = px.at(x: end + Spark.dot + 1.2, y: y)
+        let ink = try #require(MenubarInk.rgb(.range(.veryHigh), dark: false))
+        #expect(tip.a > 0.5 && abs(tip.r - ink.r) < 0.05 && abs(tip.g - ink.g) < 0.05, "\(tip)")
     }
 
     @Test func styleReadsTheStoredChoices() {
@@ -143,7 +199,9 @@ import Testing
         store.set("pill", for: MacSettings.menubarValue)
         store.set(false, for: MacSettings.menubarColor)
         store.set("sparkline", for: MacSettings.menubarTrend)
-        #expect(MenubarStyle(store: store) == MenubarStyle(value: .pill, color: false, trend: .sparkline))
+        store.set("square", for: MacSettings.menubarPillCorners)
+        #expect(
+            MenubarStyle(store: store) == MenubarStyle(value: .pill, corners: .square, color: false, trend: .sparkline))
         store.set("nonsense", for: MacSettings.menubarValue)
         #expect(MenubarStyle(store: store).value == .mixed)
     }

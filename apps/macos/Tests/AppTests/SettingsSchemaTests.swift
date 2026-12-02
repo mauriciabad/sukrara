@@ -62,6 +62,7 @@ import Testing
             t("alerts.throughFocus", MacSettings.throughFocus), t("alerts.quietHidden", MacSettings.quietHidden),
             t("statusbar.macValue", MacSettings.menubarValue), t("statusbar.macColor", MacSettings.menubarColor),
             t("statusbar.macTrend", MacSettings.menubarTrend),
+            t("statusbar.macPillCorners", MacSettings.menubarPillCorners),
         ]
 
     /// The schema's rows as JSON (the defaults and values the generated spec doesn't carry), by id.

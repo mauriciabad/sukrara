@@ -80,12 +80,13 @@ extension GlucoseCard {
     public static let sparkSize = Spark.size
 
     /// THE sparkline of `readings` up to `now` (`Spark`), `sparkSize` points at `scale` pixels per point: the line, the
-    /// range band (`bands`' low to high) and the ray in `ink`, the end dot in `dot`. `rate` nil = no trend (no ray, a
-    /// hollow dot); `stale` = the reading is old (the line and dot dimmed, the dot hollow). Nil without a reading in
+    /// range band (`bands`' low to high) in `ink`, the ray and the end dot in `dot`. `rate` nil = no trend (no ray, a
+    /// hollow dot); `ray` = draw the ray (off beside the arrow, which says the same); `stale` = the reading is old (the
+    /// line and dot dimmed, the dot hollow). Nil without a reading in
     /// the last 3 hours.
     public static func sparkline(
         _ readings: [GraphReading], now: TimeInterval, bands: Bands, rate: Double?, stale: Bool, ink: CGColor,
-        dot: CGColor, scale: CGFloat = 2
+        dot: CGColor, ray: Bool = true, scale: CGFloat = 2
     ) -> CGImage? {
         let series = Spark.series(readings, now: now)
         let b = bands.sane()
@@ -162,10 +163,10 @@ extension GlucoseCard {
 
         // the ray at the trend's angle and the end dot, at the newest reading
         let end = CGPoint(x: Spark.x(first.age), y: Spark.squeeze(Spark.y0(last, mid: mid)).y)
-        if let rate, !stale {
+        if let rate, !stale, ray {
             let a = CGFloat(TrendAngle.deg(rate)) * .pi / 180
             ctx.setLineWidth(Spark.rayWidth)
-            ctx.setStrokeColor(faded(ink, 0.85))
+            ctx.setStrokeColor(dot)  // the value's colour, like the dot (SPEC §6.5)
             ctx.move(to: end)
             ctx.addLine(to: CGPoint(x: end.x + cos(a) * Spark.ray, y: end.y + sin(a) * Spark.ray))
             ctx.strokePath()

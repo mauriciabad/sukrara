@@ -155,7 +155,9 @@
             }
 
             // the title alone, as a following Mac draws it for a reading (#8: its inks on every kind of bar)
-            func title(_ readings: [Reading], style: MenubarStyle = MenubarStyle()) -> MenubarTitle {
+            func title(_ readings: [Reading], style: MenubarStyle = MenubarStyle(), unit: GlucoseUnit = .mgdl)
+                -> MenubarTitle
+            {
                 let controller = AlertController(
                     settings: AlertSettings(), clock: SystemClock(), store: MemoryAlertState(),
                     notifier: SilentNotifier(),
@@ -165,6 +167,7 @@
                     data: .isolated(root: root))
                 let model = AppModel(plan: plan, alerts: controller)
                 model.menubarStyle = style
+                model.unit = unit
                 var snapshot = FollowerSnapshot.empty
                 snapshot.link = .following(wearer: "Marta", canWrite: true)
                 snapshot.readings = readings
@@ -189,8 +192,8 @@
                 leading(112, rate: -0.4), leading(50, rate: -1.6), leading(62, rate: -1.6), leading(210, rate: 1.2),
                 leading(276, rate: 0.4), leading(320, rate: 1.2), leading(131, rate: 0, age: 12 * 60),
             ]
-            func strips(_ style: MenubarStyle) -> Scene {
-                let titles = values.map { title($0, style: style) }
+            func strips(_ style: MenubarStyle, unit: GlucoseUnit = .mgdl) -> Scene {
+                let titles = values.map { title($0, style: style, unit: unit) }
                 return Scene(
                     view: AnyView(
                         VStack(alignment: .leading, spacing: 6) {
@@ -216,6 +219,16 @@
                                 strips(MenubarStyle(value: value, color: color, trend: trend))
                             ))
                     }
+                }
+            }
+            // the pill's corners, every value a pill, in mg/dL (2 and 3 digits) and mmol/L (2.8, 13.9…)
+            for corners in MenubarStyle.Corners.allCases {
+                for unit in GlucoseUnit.allCases {
+                    styles.append(
+                        (
+                            "menubar-corners-\(corners.rawValue)-\(unit.rawValue)",
+                            strips(MenubarStyle(value: .pill, corners: corners), unit: unit)
+                        ))
                 }
             }
 
