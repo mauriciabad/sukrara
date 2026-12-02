@@ -72,6 +72,20 @@ class PenFillTest {
         }
     }
 
+    @Test fun theFieldHoldsTheReadDoseAtOnce() {
+        // a field shows what it holds: no count through 0.5, 1, 1.5… inside it (the owner, 2026-12-02)
+        ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use { scenario ->
+            scenario.onActivity {
+                it.penRead(fill)
+                assertEquals("8.5", it.form.rapid)
+                assertEquals(Instant.ofEpochSecond(injected), it.form.at)
+            }
+            compose.mainClock.autoAdvance = false
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithText("8.5").assertExists()
+        }
+    }
+
     @Test fun onlyThePensDoseFilledSaveJustCloses() {
         ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use { scenario ->
             scenario.onActivity { it.penRead(fill) }

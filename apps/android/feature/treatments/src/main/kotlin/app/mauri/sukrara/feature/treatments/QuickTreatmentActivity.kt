@@ -111,7 +111,8 @@ class QuickTreatmentActivity : ComponentActivity() {
     /** The one *Closes in 10 seconds* was due (TalkBack hears it once, politely). */
     private var announced by mutableStateOf(false)
     private var unlocking = false
-    private var form = TreatmentFormState()
+    internal var form = TreatmentFormState()
+        private set
 
     /** The countdown left before a configuration change: a recreated activity never gets more time. */
     private var carriedMs: Long? = null
@@ -508,8 +509,6 @@ class QuickTreatmentActivity : ComponentActivity() {
     /** What the dialog shows of the pen (null = pens can't be read into it now). */
     private var penLine by mutableStateOf<PenLine?>(null)
 
-    /** A read that logged a dose, waiting to be counted into its field. */
-    private var pendingFill by mutableStateOf<PenFill.Logged?>(null)
     private var penReader: DialogPen? = null
     private var tapHint = false
 
@@ -556,39 +555,29 @@ class QuickTreatmentActivity : ComponentActivity() {
     /** What a pen read brought into the dialog (also the tests' way in: Robolectric and the emulator have no NFC). */
     internal fun penRead(fill: PenFill) {
         when (fill) {
-            is PenFill.Logged -> pendingFill = fill
+            is PenFill.Logged -> filled(fill)
             is PenFill.Said -> penLine = PenLine.Said(fill.text, fill.error)
         }
     }
 
     /**
-     * A logged dose counts into its field in the pen dial's 0.5u steps (at once with reduced motion), *When* moves to
-     * its time, then the line says it is logged; a field changed afterwards is typed again; the read's words go after 3 s.
+     * A logged dose goes into its field at once (a field shows what it holds; the line under the fields says it came
+     * from the pen) and *When* moves to its time.
      */
+    private fun filled(f: PenFill.Logged) {
+        val text = PenFills.number(f.units, resources.configuration.locales[0])
+        PenFills.setField(f.kind, form, text)
+        form.at = Instant.ofEpochSecond(f.t).takeIf { Duration.between(it, module.clock.now()) >= Duration.ofMinutes(1) }
+        form.ago = null
+        penLine = PenLine.Filled(f, text)
+    }
+
+    /** A field changed after the fill is typed again; the read's words go after 3 s. */
     @Composable
     private fun PenFillEffects() {
-        val reduced = LocalReducedMotion.current
-        val locale = LocalConfiguration.current.locales[0]
-        LaunchedEffect(pendingFill) {
-            val f = pendingFill ?: return@LaunchedEffect
-            val set: (String) -> Unit = if (f.kind == "long") ({ form.long = it }) else ({ form.rapid = it })
-            if (!reduced) {
-                val steps = (f.units * 2).toInt().coerceIn(1, MAX_COUNT_STEPS)
-                for (k in 1 until steps) {
-                    set(PenFills.number(Math.round(f.units * k / steps * 2) / 2.0, locale))
-                    delay(COUNT_MS / steps)
-                }
-            }
-            val text = PenFills.number(f.units, locale)
-            set(text)
-            form.at = Instant.ofEpochSecond(f.t).takeIf { Duration.between(it, module.clock.now()) >= Duration.ofMinutes(1) }
-            form.ago = null
-            penLine = PenLine.Filled(f, text)
-            pendingFill = null
-        }
         LaunchedEffect(form.rapid, form.long) {
             val l = penLine as? PenLine.Filled ?: return@LaunchedEffect
-            if (pendingFill == null && PenFills.fieldText(l, form) != l.text) penLine = PenLine.Ready
+            if (PenFills.fieldText(l, form) != l.text) penLine = PenLine.Ready
         }
         val line = penLine
         LaunchedEffect(line) {
@@ -753,8 +742,6 @@ class QuickTreatmentActivity : ComponentActivity() {
         const val UNDONE_MS = 1_500
         const val READER_FLAGS =
             NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
-        const val MAX_COUNT_STEPS = 20
-        const val COUNT_MS = 350L
         const val SAID_MS = 3000L
     }
 }

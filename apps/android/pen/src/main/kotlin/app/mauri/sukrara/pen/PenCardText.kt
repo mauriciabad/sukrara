@@ -57,14 +57,14 @@ sealed interface PenAction {
     ) : PenAction
 }
 
-/** One card: title, lines, whether it reports an error, its buttons, its glyph and the dose its title counts up to. */
+/** One card: title, lines, whether it reports an error, its buttons, its glyph and the dose its title rolls in. */
 data class PenCard(
     val title: String,
     val lines: List<String>,
     val error: Boolean = false,
     val actions: List<PenAction> = emptyList(),
     val glyph: Glyph = if (error) Glyph.Error else Glyph.Pen,
-    /** A single injection logged: the title is its amount (*8.5u logged*), counting up from 0 as the card arrives. */
+    /** A single injection logged: the title is its amount (*8.5u logged*), its digits rolling in as the card arrives. */
     val count: Double? = null,
 ) {
     /** The glyph in the reading ring: the pen, a check once doses were logged, or the error mark. */
@@ -352,9 +352,6 @@ class PenCardText(
         if (r.pending > 0) return PenCard(s(R.string.pen_read_pending), listOf(s(R.string.pen_read_pending_text)))
         return PenCard(s(R.string.pen_read_nothing), listOfNotNull(st.last?.let { s(R.string.pen_read_last, u(it.a), time(it.t)) }))
     }
-
-    /** The title of a single logged dose while it counts up: *4.5u logged*. */
-    fun logged(a: Double) = s(R.string.pen_read_logged, u(a))
 
     /** What TalkBack says for a card line: amounts as words ("8.5 units"), not "8.5u". */
     fun spoken(text: String): String =
