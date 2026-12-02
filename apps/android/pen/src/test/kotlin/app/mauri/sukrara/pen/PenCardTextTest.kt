@@ -67,13 +67,12 @@ class PenCardTextTest {
         assertTrue(card.actions.none { it is PenAction.Review })
     }
 
-    @Test fun oneLoggedInjectionCountsUpToItsAmountUnderACheck() {
+    @Test fun oneLoggedInjectionRollsInItsAmountUnderACheck() {
         val e = entry("a", 0, 8.5)
         val card = text().card(state(Report("P1", created = listOf("a")), listOf(e)))
         assertEquals("8.5u logged", card.title)
         assertEquals(8.5, card.count!!, 0.0)
         assertEquals(PenCard.Glyph.Check, card.glyph)
-        assertEquals("4.5u logged", text().logged(4.5))
     }
 
     @Test fun aFailedReadShowsTheErrorMarkAndNothingCounts() {

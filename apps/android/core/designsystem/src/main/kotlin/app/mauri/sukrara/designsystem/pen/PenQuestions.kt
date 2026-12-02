@@ -4,8 +4,6 @@
 package app.mauri.sukrara.designsystem.pen
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -25,7 +23,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -295,24 +292,3 @@ private fun ChoiceRow(
         }
     }
 }
-
-/**
- * [units] as it counts towards a new value in the pen dial's 0.5u steps (a total that changed; from [from] the first
- * time, e.g. 0 for a dose that was just read); the final value at once with reduced motion. Only for the eye: give
- * TalkBack the final value.
- */
-@Composable
-fun countedUnits(
-    units: Double,
-    from: Double = units,
-): Double {
-    val reduced = LocalReducedMotion.current
-    val anim = remember { Animatable(if (reduced) units.toFloat() else from.toFloat()) }
-    LaunchedEffect(units, reduced) {
-        if (reduced) anim.snapTo(units.toFloat()) else anim.animateTo(units.toFloat(), tween(COUNT_MS))
-    }
-    val v = anim.value
-    return if (kotlin.math.abs(v - units) < 0.01) units else Math.round(v * 2) / 2.0
-}
-
-private const val COUNT_MS = 350

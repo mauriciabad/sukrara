@@ -887,14 +887,14 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
 - [ ] A bank / transit card or a passport held to the phone (reading on): nothing at all (no card, no vibration, no
       notification); only a pen tap shows the card (the filter is IsoDep + NfcA since 0.11.46).
 - [ ] Failed read → red card, REJECT haptic, nothing logged; a second one within 2 min adds the tips. The card springs
-      up; while reading the wavy ring fills with a tick per segment; a logged dose pops a check and counts up (*8.5u
-      logged*); a failure shakes once. *Remove animations* on: none of it, a still ring, final numbers.
+      up; while reading the wavy ring fills with a tick per segment; a logged dose pops a check and its digits roll in (*8.5u
+      logged*: the old and new value only, never 0.5 → 1 → 1.5); a failure shakes once. *Remove animations* on: none of it, a still ring, final numbers.
 - [ ] Home question card (`PEN_READ` with `1, 1.5` 40 min ago, and a typed 8u near an 8.5u read twice for *Same
       injection?*): under the glucose card, never above it; *Log 1.5u* / *All priming* answer it and the next one fades
       in; several typed treatments → *Choose* → the sheet (radio rows, *None of these*, *Save* disabled until a choice);
       the same sheet from Doses read; TalkBack reads amounts as units. Light, dark, largest font.
 - [ ] Add treatment with a pen (a real pen, on the phone, by the user): *Injected? Hold your pen to the phone.* under
-      the fields; holding the pen → *Reading your pen…*, the dose counts into Rapid (Long-acting for a long pen) and
+      the fields; holding the pen → *Reading your pen…*, the dose is in Rapid at once (Long-acting for a long pen; no count inside the field) and
       *When* moves to its time, *Logged from your pen · 1.5u primed* + *Undo*; type carbs, *Save* → only the carbs are
       new; change the dose by hand → *Already logged by your pen?*. A read card's *Add treatment* → the dialog at the
       injection's time with the other insulin focused. Rapid typed by hand with a pen known → toast *… · Next time,

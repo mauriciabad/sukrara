@@ -48,7 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
-import app.mauri.sukrara.designsystem.pen.countedUnits
+import app.mauri.sukrara.designsystem.motion.RollingNumber
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
@@ -57,8 +57,8 @@ import app.mauri.sukrara.core.designsystem.R as DsR
  * treatment*, *Close*).
  *
  * Feel: the card springs up from the bottom edge; while reading the wavy ring fills as the pen's records arrive (a
- * tick each, [PenHaptics]); a logged dose turns the glyph into a check that pops and its amount counts up in the pen
- * dial's 0.5u steps; a failure shakes the card once. Reduced motion: none of it (a still ring that only fills, the
+ * tick each, [PenHaptics]); a logged dose turns the glyph into a check that pops and its amount's digits roll in
+ * ([RollingNumber]); a failure shakes the card once. Reduced motion: none of it (a still ring that only fills, the
  * final glyph and numbers at once). TalkBack hears only the final title.
  */
 @Composable
@@ -117,19 +117,27 @@ fun PenReadCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PenGlyph(c.glyph, reading, progress)
                     Box(Modifier.width(16.dp))
-                    // a logged dose counts up from 0 (for the eye; TalkBack hears the final title)
-                    val shown = c.count?.let { countedUnits(it, from = 0.0) }
-                    Text(
-                        if (shown != null && shown != c.count) text.logged(shown) else c.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = if (c.error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
-                        modifier =
-                            Modifier.weight(1f).semantics {
-                                heading()
-                                liveRegion = LiveRegionMode.Polite
-                                contentDescription = text.spoken(c.title)
-                            },
-                    )
+                    val titleColor = if (c.error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface
+                    val heading =
+                        Modifier.weight(1f).semantics {
+                            heading()
+                            liveRegion = LiveRegionMode.Polite
+                            contentDescription = text.spoken(c.title)
+                        }
+                    if (c.count != null) {
+                        // a logged dose: its digits roll in (for the eye; TalkBack hears the final title)
+                        Box(heading) {
+                            RollingNumber(
+                                c.title,
+                                MaterialTheme.typography.titleLarge,
+                                color = titleColor,
+                                spoken = text.spoken(c.title),
+                                rollIn = true,
+                            )
+                        }
+                    } else {
+                        Text(c.title, style = MaterialTheme.typography.titleLarge, color = titleColor, modifier = heading)
+                    }
                 }
                 c.lines.forEach { line ->
                     Text(

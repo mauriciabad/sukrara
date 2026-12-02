@@ -67,6 +67,7 @@ import app.mauri.sukrara.core.model.PenDoseInfo
 import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
+import app.mauri.sukrara.designsystem.motion.RollingNumber
 import app.mauri.sukrara.designsystem.sheet.SheetActions
 import app.mauri.sukrara.designsystem.sheet.SheetButton
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
@@ -161,8 +162,8 @@ fun PenDoseRow(
  * *Delete* while nothing is being changed. Built on [SukraraSheet]; every button has its icon.
  *
  * Feel: a flipped dose's amount flies from its row to the total it joins (the injected amount, or *primed*) and both
- * totals count to their new values in 0.5u steps; with reduced motion the numbers simply change. TalkBack hears the
- * final totals (a polite live region), never the counting.
+ * totals roll to their new values ([RollingNumber]); with reduced motion the numbers simply change. TalkBack hears the
+ * final totals (a polite live region), never the roll.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -190,8 +191,6 @@ fun PenEntrySheet(
     val reduced = LocalReducedMotion.current
     val flight = remember { DoseFlight() }
     val amountX = with(LocalDensity.current) { 64.dp.toPx() }
-    val shownA = countedUnits(a)
-    val shownPr = countedUnits(pr)
     val title = if (inj.isEmpty()) stringResource(R.string.ds_pen_nothing_injected) else "${penUnits(a)} $kind"
     val from = stringResource(R.string.ds_pen_from_pen)
     val primedText = pr.takeIf { it > 0 }?.let { stringResource(R.string.ds_pen_primed, penUnits(it)) }
@@ -199,30 +198,25 @@ fun PenEntrySheet(
         Box(Modifier.onGloballyPositioned { flight.origin = it.positionInRoot() }) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (inj.isEmpty() && shownA < 0.01) title else "${penUnits(shownA)} $kind",
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .onGloballyPositioned { flight.injected = it.positionInRoot() }
-                                .semantics {
-                                    liveRegion = LiveRegionMode.Polite
-                                    contentDescription = title
-                                },
+                    RollingNumber(
+                        title,
+                        MaterialTheme.typography.headlineSmall,
+                        Modifier
+                            .weight(1f)
+                            .onGloballyPositioned { flight.injected = it.positionInRoot() }
+                            .semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     Text(time(t), style = MaterialTheme.typography.titleMedium)
                 }
-                Text(
-                    listOfNotNull(from, shownPr.takeIf { it > 0 }?.let { stringResource(R.string.ds_pen_primed, penUnits(it)) })
-                        .joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
+                val primedLine = listOfNotNull(from, primedText).joinToString(" · ")
+                RollingNumber(
+                    primedLine,
+                    MaterialTheme.typography.bodyMedium,
+                    Modifier
+                        .onGloballyPositioned {
+                            flight.primed = it.positionInRoot() + Offset(it.size.width * 0.6f, 0f)
+                        },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier
-                            .onGloballyPositioned {
-                                flight.primed = it.positionInRoot() + Offset(it.size.width * 0.6f, 0f)
-                            }.semantics { contentDescription = listOfNotNull(from, primedText).joinToString(" · ") },
                 )
                 HorizontalDivider()
                 entry.doses.forEachIndexed { i, d ->
