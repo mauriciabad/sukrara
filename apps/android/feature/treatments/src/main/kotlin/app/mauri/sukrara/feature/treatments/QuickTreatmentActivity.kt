@@ -20,7 +20,6 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
@@ -170,7 +169,6 @@ class QuickTreatmentActivity : ComponentActivity() {
             },
             RECEIVER_NOT_EXPORTED,
         )
-        enableEdgeToEdge()
         // adding: the field THE kinds' order puts first (the alert this answers counts as ringing), once known (a moment)
         if (editId == null) lifecycleScope.launch { focus = module.order(QuickTreatmentIntents.alertKind(intent)).first() }
         // *Add treatment* after a pen read: at that injection's time (within the current minute it is simply now)
