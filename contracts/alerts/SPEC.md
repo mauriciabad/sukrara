@@ -480,7 +480,7 @@ expiration now + 1 h, content NIP-44 `D → G_n`:
 - Published on **relays** (Lane LIVE, follows the "Nostr" switch, ignores the batching interval: alerts are always
   sent at once) and over **BLE** to subscribed followers (backlog key `alert`, so a follower that connects within
   minutes still gets the newest one).
-- Followers accept it with the **same checks as live** (author ∈ `roster.devices`, known `gk`, decrypts, `v == 2`),
+- Followers accept it with the **same checks as live** (author ∈ `roster.devices`, known `gk`, decrypts, `v == 3`),
   dedupe by event id (it can arrive over BLE and several relays), and **ignore `at` older than 10 min**.
 - In `"wearer"` mode the follower posts the same kind with its **own** sound choice (unless its own notification
   actions quiet it, §2); `show` posts it without sound (unless its own Mute or Mute all quiets the side; Remind less

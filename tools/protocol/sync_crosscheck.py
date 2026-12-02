@@ -18,7 +18,9 @@ read-only (no bytecode written next to it) and the PROTOCOL-v2 rules it predates
 the latest key, revoked notice vs key delivery ordered by the rumor's `created_at`, a restart, events from an author
 not yet in the roster not remembered, the settings rule, readings in the future (a live event rejected whole, its
 sensor fields too), a roster without a profile keeping the last one, a payload of another version refused as `version`
-and naming the app to update) and `aligned_vectors` (the rekey request's `have`). Both apps implement the same rules (Android `StreamFollower`, Mac `FollowerSession`). Standard
+and naming the app to update, the wearer's source status) and `aligned_vectors` (the rekey request's `have`). The
+reference's payload `v` is the sharing format's current version (contracts/apps/formats.json: 3 since #265), set
+before anything runs; the rules are unchanged by it. Both apps implement the same rules (Android `StreamFollower`, Mac `FollowerSession`). Standard
 library only.
 """
 from __future__ import annotations
@@ -41,6 +43,9 @@ from ogs import model as m  # noqa: E402
 from ogs import vectors as V  # noqa: E402
 from ogs.nostr import Keys, UnwrapError, decrypt, expired, tag, unwrap, verify  # noqa: E402
 
+with open(os.path.join(ROOT, "contracts", "apps", "formats.json"), encoding="utf-8") as _fh:
+    m.WIRE_V = next(f["version"] for f in json.load(_fh)["formats"] if f["format"] == "sharing")
+
 Result = ref.Result
 FUTURE_TOLERANCE = 300
 REKEY_THROTTLE = 300
@@ -55,6 +60,7 @@ class Follower(ref.Follower):
         self.last_key_at = 0  # the newest key delivery's rumor created_at
         self.revoked_at = 0
         self.settings: dict | None = None
+        self.source_status: dict | None = None  # the newest status, with its created_at as "at"
         self.update: str | None = None  # THE VERSION RULE: "this" or "wearer", until the next event accepted
 
     def restart(self):
@@ -148,6 +154,8 @@ class Follower(ref.Follower):
                 return Result("ignored", "settings-older")
             self.settings = {"u": u, "graph": body.get("graph"), "alerts": body.get("alerts")}
             return Result("accepted", "settings")
+        if d == m.H(f"{m.NS}:status:{self.sid}"):
+            return self._on_status(ev, G, author, now)
         if d == m.d_roster(self.sid):
             # Profiles are replaced, never removed: a roster without a valid profile keeps the last one.
             kept = self.profile
@@ -161,6 +169,27 @@ class Follower(ref.Follower):
                                                   any(r.t > now + FUTURE_TOLERANCE for r in rows)):
                 return Result("rejected", "reading-in-future")
         return super()._on_data(ev, n, G, author, now)
+
+    def _on_status(self, ev, G, author, now) -> Result:
+        """PROTOCOL-v2 "Source status": from a roster device, not from a clock more than 5 min ahead, the newest wins."""
+        if author not in self.devices:
+            return Result("rejected", "author-not-device")
+        body = json.loads(decrypt(G, author, ev["content"]))
+        if body.get("v") != m.WIRE_V:
+            raise m.Invalid(f"unsupported v={body.get('v')}")
+        if body.get("type") != "status" or not isinstance(body.get("src"), str) or not isinstance(body.get("st"), str):
+            raise m.Invalid("not a status payload")
+        if ev["created_at"] > now + FUTURE_TOLERANCE:
+            return Result("rejected", "status-in-future")
+        if self.source_status is not None and ev["created_at"] <= self.source_status["at"]:
+            return Result("ignored", "status-older")
+        every = body.get("every")
+        every = 300 if not isinstance(every, int) else min(max(every, 60), 3600)
+        sensor = body.get("sensor") if isinstance(body.get("sensor"), str) else None
+        until = body.get("until") if isinstance(body.get("until"), int) else None
+        self.source_status = {"src": body["src"], "st": body["st"], "sensor": sensor, "until": until, "every": every,
+                              "at": ev["created_at"]}
+        return Result("accepted", "status")
 
     def _on_live(self, ev, body, now) -> Result:
         reading, _, _ = m.parse_live(body)
@@ -248,6 +277,7 @@ def state_json(f: Follower) -> dict:
         "settings": f.settings,
         "alerts": len(f.alerts),
         "update": f.update,
+        "sourceStatus": f.source_status,
     }
 
 
@@ -279,16 +309,26 @@ def check_sequence(name: str, fx: dict) -> list[str]:
 
 def aligned_vectors() -> str:
     """The reference's OGS vectors with one PROTOCOL-v2 alignment: the rekey request's `have` names the newest epoch the
-    follower holds (G1, it saw G2 unknown), not the unknown one. Everything else is the frozen generator's bytes."""
+    follower holds (G1, it saw G2 unknown), not the unknown one, and the sharing version as every payload's and HELLO's
+    `v`. Everything else is the frozen generator's bytes."""
     g1 = m.gk(V.K("read key G epoch 1").pub)
     shim = types.SimpleNamespace(**vars(E))
     shim.rekey_request = lambda F, i_pub, _unknown, **kw: E.rekey_request(F, i_pub, g1, **kw)
-    real, V.E = V.E, shim
+    real_hello, real_info = V.ble.hello, V.ble.info
+
+    def versioned(make):  # HELLO's and INFO's `v` is the sharing version (the reference wrote 2)
+        def call(*args, **kw):
+            out = make(*args, **kw)
+            out[1]["v"] = m.WIRE_V
+            return out
+        return call
+
+    real, V.E, V.ble.hello, V.ble.info = V.E, shim, versioned(real_hello), versioned(real_info)
     try:
         vec = V.generate()
     finally:
-        V.E = real
-    vec["about"] = ("OGS draft 1 (wire version 2) test vectors. Throwaway keys derived from public strings; synthetic "
+        V.E, V.ble.hello, V.ble.info = real, real_hello, real_info
+    vec["about"] = (f"OGS draft 1 (wire version {m.WIRE_V}) test vectors. Throwaway keys derived from public strings; synthetic "
                     "glucose. Generated by poc/spec/reference with PROTOCOL-v2's rekey `have` (the newest gk held): "
                     "python3 tools/protocol/sync_crosscheck.py --write-vectors.")
     return V.dumps(vec)

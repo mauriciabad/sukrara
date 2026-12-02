@@ -6,6 +6,9 @@
 import json, os, struct
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# the sharing format's version (HELLO / INFO `v`), contracts/apps/formats.json
+SHARING_V = next(f["version"] for f in json.load(open(os.path.join(HERE, "..", "..", "apps", "formats.json")))["formats"]
+                 if f["format"] == "sharing")
 OGS = json.load(open(os.path.join(HERE, "..", "ogs", "ogs-draft1.json")))
 MTU = 23
 ATTRIBUTE = 512
@@ -28,7 +31,7 @@ def write_frames(payload):
 
 hid = OGS["ble"]["hello_id"]
 hello = compact(hid["hello"])
-info = compact(["INFO", {"v": 2, "nonce": hid["nonce"], "m": OGS["ble"]["info_m"]["m"]}])
+info = compact(["INFO", {"v": SHARING_V, "nonce": hid["nonce"], "m": OGS["ble"]["info_m"]["m"]}])
 assert hid["nonce"] == OGS["ble"]["info_m"]["nonce"] and hid["sid"] == OGS["ble"]["info_m"]["sid"]
 
 # What a central that sizes frames from CoreBluetooth's `.withResponse` length (512) sends: the whole HELLO in one

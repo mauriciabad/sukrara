@@ -109,7 +109,7 @@ its current version, its spec and the apps that speak it. To be confirmed while 
 
 | Format | Version | Spoken by |
 |---|---|---|
-| Sharing protocol (`contracts/protocol/PROTOCOL-v2.md`, Bluetooth included) | 2 | android, mac |
+| Sharing protocol (`contracts/protocol/PROTOCOL-v2.md`, Bluetooth included) | 3 (the source status, #265) | android, mac |
 | Identity (`PROTOCOL-identity.md`: profile, avatar, invite) | its message versions | android, mac |
 | Watch payload and the watch's writes (`contracts/watchface/payload`) | 5 | android, aura, garmin-app, garmin-field, face-sdk |
 

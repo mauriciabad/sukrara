@@ -6,6 +6,10 @@ request → approve** sharing, **revocation by rotation**, and an **owner backup
 from one password-manager entry. Design notes and sources: [docs/06](../../../docs/06-sharing-and-keys.md).
 Modelled on the open NIP-DA proposal (nostr-protocol/nips#2411, scoped data grants).
 
+**Payload `v` 3** (sharing format 3, `contracts/apps/formats.json`, #265): the wearer's phone also says how its
+source is doing ([Source status](#source-status--v3-addition-2026-12-02-265)). Every payload, rumor and Bluetooth
+`HELLO` / `INFO` below carries `"v":3`; until 1.0.0 an app reads only its own version (THE VERSION RULE).
+
 ## Keys
 
 | Key | Held by | Purpose |
@@ -30,22 +34,23 @@ event's `r` is the trend's rate the wearer's alert showed ([Alerts](#alerts--v2-
 
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
-| **live** | 21078 | `D` | `["gk", gk_n]`, exp now+1 h | `{"v":2,"t":unix_s,"sgv":mgdl,"r":rate|null,"dev":src,"ss"?,"se"?,"sw"?}` → `G_n`; or reading-less `{"v":2,"ss","se","sw"}` ([sensor life](#sensor-life)) |
-| **hour chunk** | 30078 | `D` | `["d", H("cgm2:h:"+sid+":"+hourStart)]`, `["c", H("cgm2:glucose:"+sid)]`, `["gk", gk_n]`, exp hour+7 d | `{"v":2,"h":hourStart,"dev":src,"r":[[dt,sgv,rate100],…]}` → `G_n` |
-| **settings** | 30078 | `D` | `["d", H("cgm2:settings:"+sid)]`, `["gk", gk_n]`, exp now+30 d | `{"v":2,"type":"settings","u","graph":{…},"alerts":{…}}` → `G_n` ([Settings](#settings--v2-addition-2026-10-21-round-f28)) |
-| **roster** | 30078 | `I` | `["d", H("cgm2:roster:"+sid)]`, `["gk", gk_n]`, exp now+30 d (refreshed weekly) | `{"v":2,"epoch":n,"devices":[hex D…],"writers":[hex W…],"relays":[…],"profile":{…}}` → `G_n` (`profile`: the wearer's, see [Profiles](#profiles)) |
-| **owner backup** | 30078 | `I` | `["d", H("cgm2:backup:"+I.pub_hex)]`, exp now+90 d (refreshed weekly) | `{"v":2,"sid","epochs":[{"n","g":nsec}],"followers":[{"f":hex,"name","avatar","since","revoked"?,"left"?}],"invites":[{"t","x"}],"relays":[…],"profile":{…}}` → **`I` itself** |
+| **live** | 21078 | `D` | `["gk", gk_n]`, exp now+1 h | `{"v":3,"t":unix_s,"sgv":mgdl,"r":rate|null,"dev":src,"ss"?,"se"?,"sw"?}` → `G_n`; or reading-less `{"v":3,"ss","se","sw"}` ([sensor life](#sensor-life)) |
+| **hour chunk** | 30078 | `D` | `["d", H("cgm2:h:"+sid+":"+hourStart)]`, `["c", H("cgm2:glucose:"+sid)]`, `["gk", gk_n]`, exp hour+7 d | `{"v":3,"h":hourStart,"dev":src,"r":[[dt,sgv,rate100],…]}` → `G_n` |
+| **settings** | 30078 | `D` | `["d", H("cgm2:settings:"+sid)]`, `["gk", gk_n]`, exp now+30 d | `{"v":3,"type":"settings","u","graph":{…},"alerts":{…}}` → `G_n` ([Settings](#settings--v2-addition-2026-10-21-round-f28)) |
+| **status** | 30078 | `D` | `["d", H("cgm2:status:"+sid)]`, `["gk", gk_n]`, exp now+7 d | `{"v":3,"type":"status","src","st","sensor"?,"until"?,"every"}` → `G_n` ([Source status](#source-status--v3-addition-2026-12-02-265)) |
+| **roster** | 30078 | `I` | `["d", H("cgm2:roster:"+sid)]`, `["gk", gk_n]`, exp now+30 d (refreshed weekly) | `{"v":3,"epoch":n,"devices":[hex D…],"writers":[hex W…],"relays":[…],"profile":{…}}` → `G_n` (`profile`: the wearer's, see [Profiles](#profiles)) |
+| **owner backup** | 30078 | `I` | `["d", H("cgm2:backup:"+I.pub_hex)]`, exp now+90 d (refreshed weekly) | `{"v":3,"sid","epochs":[{"n","g":nsec}],"followers":[{"f":hex,"name","avatar","since","revoked"?,"left"?}],"invites":[{"t","x"}],"relays":[…],"profile":{…}}` → **`I` itself** |
 | **invite** | rumor kind 30502 in gift wrap to `invite_key(secret)` | seal by `I` | wrap exp = invite expiry | `{"v":3,"type":"invite","x":expiry,"r":[relays],"profile":{…}}` ([PROTOCOL-identity](PROTOCOL-identity.md#short-invites-v3)) |
-| **access request** | rumor kind 30500 in NIP-59 gift wrap (1059) to `I` | seal by `F` | — | `{"v":2,"type":"request","token":t,"profile":{"name":"Mom","avatar":{…}}}`; a [nearby](#nearby-pairing) request adds `"n":na` |
-| **profile update** | rumor kind 30500 in gift wrap to `I` | seal by `F` | — | `{"v":2,"type":"profile","profile":{…}}` (applied only for an approved, non-revoked `F`, and only when its rumor `created_at` is not older than the last one applied) |
-| **key delivery** | rumor kind 30501 in gift wrap to `F` | seal by `I` | — | `{"v":2,"type":"key","sid","epoch":n,"g":nsec(G_n),"devices":[…],"relays":[…]}` |
-| **rekey request** | rumor kind 30500 in gift wrap to `I` | seal by `F` | — | `{"v":2,"type":"rekey","have":gk}` (follower saw an unknown `gk`; `have` = the `gk` of the newest epoch it holds, never the unknown one; owners only log it) |
-| **history request** | rumor kind 30500 in gift wrap to `I` | seal by `F` | — | `{"v":2,"type":"history","since":hourStart}` (follower's backfill found hours missing) |
-| **leave** | rumor kind 30500 in gift wrap to `I` | seal by `F` | wrap exp now + 365 d | `{"v":2,"type":"leave"}`: the follower stopped following, or cancelled its request ([Leave](#leave--v2-addition-2026-11-18-213)) |
-| **revoked notice** | rumor kind 30501 in gift wrap to `F` | seal by `I` | — | `{"v":2,"type":"revoked"}` (courtesy; security comes from rotation) |
-| **invite used** | rumor kind 30501 in gift wrap to `F` | seal by `I` | exp +7 d | `{"v":2,"type":"invite-used"}`: another follower's request had already claimed this invite |
-| **declined** | rumor kind 30501 in gift wrap to `F` | seal by `I` | exp +7 d | `{"v":2,"type":"declined"}`: the owner denied the request (no key follows) |
-| **pairing nonce** | rumor kind 30501 in gift wrap to `F` | seal by `I` | exp +7 d | `{"v":2,"type":"pair","n":nb}`: opens the [nearby pairing](#nearby-pairing) commitment to the follower whose request claimed it |
+| **access request** | rumor kind 30500 in NIP-59 gift wrap (1059) to `I` | seal by `F` | — | `{"v":3,"type":"request","token":t,"profile":{"name":"Mom","avatar":{…}}}`; a [nearby](#nearby-pairing) request adds `"n":na` |
+| **profile update** | rumor kind 30500 in gift wrap to `I` | seal by `F` | — | `{"v":3,"type":"profile","profile":{…}}` (applied only for an approved, non-revoked `F`, and only when its rumor `created_at` is not older than the last one applied) |
+| **key delivery** | rumor kind 30501 in gift wrap to `F` | seal by `I` | — | `{"v":3,"type":"key","sid","epoch":n,"g":nsec(G_n),"devices":[…],"relays":[…]}` |
+| **rekey request** | rumor kind 30500 in gift wrap to `I` | seal by `F` | — | `{"v":3,"type":"rekey","have":gk}` (follower saw an unknown `gk`; `have` = the `gk` of the newest epoch it holds, never the unknown one; owners only log it) |
+| **history request** | rumor kind 30500 in gift wrap to `I` | seal by `F` | — | `{"v":3,"type":"history","since":hourStart}` (follower's backfill found hours missing) |
+| **leave** | rumor kind 30500 in gift wrap to `I` | seal by `F` | wrap exp now + 365 d | `{"v":3,"type":"leave"}`: the follower stopped following, or cancelled its request ([Leave](#leave--v2-addition-2026-11-18-213)) |
+| **revoked notice** | rumor kind 30501 in gift wrap to `F` | seal by `I` | — | `{"v":3,"type":"revoked"}` (courtesy; security comes from rotation) |
+| **invite used** | rumor kind 30501 in gift wrap to `F` | seal by `I` | exp +7 d | `{"v":3,"type":"invite-used"}`: another follower's request had already claimed this invite |
+| **declined** | rumor kind 30501 in gift wrap to `F` | seal by `I` | exp +7 d | `{"v":3,"type":"declined"}`: the owner denied the request (no key follows) |
+| **pairing nonce** | rumor kind 30501 in gift wrap to `F` | seal by `I` | exp +7 d | `{"v":3,"type":"pair","n":nb}`: opens the [nearby pairing](#nearby-pairing) commitment to the follower whose request claimed it |
 
 Gift wraps (kind 1059) are signed by a random one-time key and `p`-tag the recipient; the **seal's signer** is the
 authenticated sender. Their NIP-40 `expiration` is **absolute** (now + TTL): NIP-59 backdates the wrap's `created_at`
@@ -222,7 +227,7 @@ settings: [`spikes/alerts/SPEC.md`](../alerts/SPEC.md); report: [docs/15](../../
 
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
-| **alert** | 21079 (ephemeral) | `D` | `["gk", gk_n]`, exp now+1 h | `{"v":2,"type":"alert","id","k","state":"fire"\|"show"\|"clear"\|"answered","at","t","sgv","r","th","n","tr","esc"}` → `G_n` |
+| **alert** | 21079 (ephemeral) | `D` | `["gk", gk_n]`, exp now+1 h | `{"v":3,"type":"alert","id","k","state":"fire"\|"show"\|"clear"\|"answered","at","t","sgv","r","th","n","tr","esc"}` → `G_n` |
 
 - `k` ∈ `very_low|low|high|very_high|extremely_high|falling_fast|rising_fast|no_data`; `id` is random per firing and a `clear`
   repeats it; `n` counts the episode's alerts; `tr` = treatments the headline acknowledges (0, 1, 2 = two or more:
@@ -254,9 +259,9 @@ end (start + the patch info's warm-up, 60 min). All three are left out when the 
 owner's source gives the start only (`sgv.json?sensor=Y`): end = start + 15 days, warm-up 60 min.
 
 - Every reading's live event carries them. A new sensor has no readings for its warm-up, so the owner also publishes
-  a **reading-less live event** `{"v":2,"ss","se","sw"}` (same kind, envelope and expiry, relays and Bluetooth)
+  a **reading-less live event** `{"v":3,"ss","se","sw"}` (same kind, envelope and expiry, relays and Bluetooth)
   whenever its sensor info changes (the first sensor it knows after starting, a new sensor, one that ended early; a
-  sensor removed is `{"v":2}`) and every chunk tick (5 min) while the sensor warms up: from `ss` until the first
+  sensor removed is `{"v":3}`) and every chunk tick (5 min) while the sensor warms up: from `ss` until the first
   reading at or after `ss`, at most until 15 min past `sw`. Live events are ephemeral (relays don't keep them), so the tick is
   what a follower connecting during the warm-up gets. Android `PublishReadings` (`PublishReadingsTest`).
 - Followers and the Mac take the sensor from the live event with the newest `created_at` (an older one from a backlog
@@ -278,7 +283,7 @@ per-place windows and sensor time, the alerts main switch) is per device and nev
 
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
-| **settings** | 30078 (parameterized replaceable) | `D` | `["d", H("cgm2:settings:"+sid)]`, `["gk", gk_n]`, exp now+30 d | `{"v":2,"type":"settings","u":unix_s,"graph":{…},"alerts":{…}}` → `G_n`, NIP-44 from `D` |
+| **settings** | 30078 (parameterized replaceable) | `D` | `["d", H("cgm2:settings:"+sid)]`, `["gk", gk_n]`, exp now+30 d | `{"v":3,"type":"settings","u":unix_s,"graph":{…},"alerts":{…}}` → `G_n`, NIP-44 from `D` |
 
 - `u` = when the wearer last changed one of the mirrored settings (unix s; strictly increasing). `created_at` strictly
   increases per publish (replaceable events, see Relay rules).
@@ -300,10 +305,63 @@ per-place windows and sensor time, the alerts main switch) is per device and nev
   epoch (rotation), at every start and weekly; also over BLE (backlog key `settings`, sent to a central that says
   HELLO) — so a follower in range without internet gets it too.
 - **Followers**: `REQ {"kinds":[30078], "#d":[H("cgm2:settings:"+sid)], "authors": roster.devices}`. Accept iff the
-  signature is valid, author ∈ `roster.devices`, `gk` is a known epoch, it decrypts, `d` matches, `v == 2` and
+  signature is valid, author ∈ `roster.devices`, `gk` is a known epoch, it decrypts, `d` matches, `v == 3` and
   `type == "settings"`; the **newest `u` wins** (an older or equal one is ignored). A follower that stops following
   forgets it (the next wearer's `u` may be older). Android `WearerSettings.received`, Mac `WearerSettings.received`.
 - Privacy: followers already see the readings; the settings are encrypted to the group key like every other event.
+
+## Source status — v3 addition, 2026-12-02 (#265)
+
+**What a follower knew before** (sharing format 2): the readings (live events, hour chunks) and the sensor's life. Its
+"last heard" was the newest reading's time, so a wearer's phone that was on and online while its source brought
+nothing (LibreLinkUp empty, the sensor out of range, Bluetooth off) looked exactly like a phone that was off, offline
+or out of battery, and the follower said *Their phone may be off, offline or out of battery* for both. A parent
+following a child at night needs the difference: a dead phone means calling or going there; a quiet source on a
+working phone means the child's phone shows the problem too (and often its fix), or a wait (LibreView maintenance).
+
+**What the wearer's phone sends** (one small encrypted event, the wearer's phone only):
+
+| Event | kind | signed by | tags | content (decrypted) |
+|---|---|---|---|---|
+| **status** | 30078 (parameterized replaceable) | `D` | `["d", H("cgm2:status:"+sid)]`, `["gk", gk_n]`, exp now+7 d | `{"v":3,"type":"status","src":kind,"st":state,"sensor"?:family,"until"?:unix_s,"every":s}` → `G_n`, NIP-44 from `D` |
+
+- `src`: where the wearer's phone gets the glucose, a [sources.json](../sources/sources.json) id a wearer shares from:
+  `sensor` (Sukrara reads it), `phoneApp` (Juggluco on the phone), `nightscout`, `libreLinkUp`.
+- `st`: how that source is doing, one of [sources/status.json](../sources/status.json) `states`: the online sources'
+  [health](../sources/health.json) states (`live`, `late`, `connecting`, `noNewReadings`, `offline`, `unreachable`,
+  `signedOut`, `rateLimited`, `actionNeeded`, `notShared`, `stopped`, `warmingUp`, `maintenance`) and the phone's own
+  no-data reasons (`noReadings`, `bluetoothOff`, `twoApps`, `scanNeeded`, `pairAgain`, `needsThem`, `ended`,
+  `noSensor`, `monitoringStopped`, `clockBehind`, `appMissing`, `appUnreachable`, `appRefused`). Which wearer state
+  gives which: status.json `wearer` (Android `WearerStatus`, `WearerStatusTest`).
+- `sensor`: the sensor family when the phone reads the sensor itself (`src` `sensor`: `libre3`, `dexcom-g7`,
+  `dexcom-g6`, `accu-chek-smartguide`, `aidex-x`, the reading ids of sources.json). Left out when the source doesn't
+  say it (LibreLinkUp, Nightscout, Juggluco). Never a serial: the family is all a follower shows.
+- `until`: LibreView's maintenance end, with `st` `maintenance`, when Abbott's status page gives one.
+- `every`: the most seconds until the phone's next sign of life (its next status or reading): 300, or the
+  *Upload interval* when longer (60–3600; a receiver clamps it, missing = 300).
+
+**When**: at every start and on a new epoch (rotation), at once (debounced 3 s) when `src`, `st`, `sensor` or `until`
+change, and as a **heartbeat** at the 5-minute chunk tick whenever neither a status nor a reading newer than `every`
+went out (a working source's readings already prove the phone is alive, so a heartbeat costs nothing while readings
+flow: one ~0.4 kB event per 5 min only while they don't). `created_at` strictly increases per publish (replaceable
+event). Relays keep only the newest, so a follower that connects (a Mac waking at night) gets it at once. Over
+Bluetooth it is pushed like any event and rides in the backlog (its `d` slot); with *Over the internet* off it goes
+over Bluetooth only. Not sent: battery, the phone's model, the source's account or address, the sensor's serial.
+Followers already see the glucose; this only says where it stopped.
+
+**Followers** (Android `StreamFollower` / `FollowerEngine`, Mac `FollowerSession` / `FollowerRuntime`):
+- `REQ {"kinds":[30078], "#d":[H("cgm2:settings:"+sid), H("cgm2:status:"+sid)], "authors": roster.devices}` (the
+  settings subscription). Accept iff the signature is valid, author ∈ `roster.devices`, `gk` is a known epoch, it
+  decrypts, `d` matches, `v == 3`, `type == "status"`; `created_at` later than now + 300 s is `rejected:status-in-future`
+  (a clock ahead would keep a dead phone "connected"); the newest `created_at` wins (`ignored:status-older`). Unknown
+  `src`, `st` or `sensor` values are kept and shown as unknown. Pinned by [sync/source-status.json](sync/source-status.json).
+- **Heard** = the newest of the newest reading's `t` and the newest status's `created_at` (never later than now),
+  persisted. **Connected** = heard within `2 × every + 120` s (12 min at 300): status.json `connected`.
+- The follower's no-data reason (once the card hides the value at 20 min, or before a first reading), its no-data
+  alert's headline and Settings' following rows say which side it is: status.json `words` (en + es, every app's
+  tests read them). Not connected: *No readings from their phone* (*Last heard 9:50. Their phone may be off, offline or
+  out of battery.*); connected with a source problem: *No readings from LibreLinkUp* (*It answers, but has nothing new.
+  Their phone is connected: last heard 10:12.*); connected and the source fine: *Readings aren't arriving*.
 
 ## Version notice — frozen, 2026-11-23 (#262)
 
@@ -314,7 +372,7 @@ one message whose shape **never changes in any version** (THE VERSION RULE,
 
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
-| **version** | rumor kind 30500 in NIP-59 gift wrap (1059) to `I` | seal by `F` (or a one-time key, below) | `["p", I]`, `["expiration", now + 7 d]` | `{"v":2,"type":"version"}`: the sender's version, nothing else |
+| **version** | rumor kind 30500 in NIP-59 gift wrap (1059) to `I` | seal by `F` (or a one-time key, below) | `["p", I]`, `["expiration", now + 7 d]` | `{"v":3,"type":"version"}`: the sender's version, nothing else |
 
 - **A follower** whose wearer's events are of an older `v` sends it once a run as soon as it sees one, then at most
   daily while it lasts (Android `FollowerEngine.tellVersion`, Mac `FollowerRuntime.tellVersion`).
@@ -338,7 +396,7 @@ that is off for days and relays that drop events. Pinned by [sync/leave.json](sy
 
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
-| **leave** | rumor kind 30500 in NIP-59 gift wrap (1059) to `I` | seal by `F` | `["p", I]`, `["expiration", now + 365 d]` | `{"v":2,"type":"leave"}` |
+| **leave** | rumor kind 30500 in NIP-59 gift wrap (1059) to `I` | seal by `F` | `["p", I]`, `["expiration", now + 365 d]` | `{"v":3,"type":"leave"}` |
 
 **Follower** (Android and Mac):
 - *Stop following* sends `leave` while the follower is approved or its request waits (status `requested` or `active`);
@@ -494,7 +552,7 @@ profile = {"name": "Alex", "avatar": {"v": 1, "c": 0, "s": "cube", "a": 45, "n":
   restored from a backup without a profile, an older build). They authenticate nothing, so keeping one is safe.
   Pinned by [sync/join-readings.json](sync/join-readings.json) (`roster-no-profile`, `expected.wearer`).
 - **Follower → wearer**: the access request carries `profile`; a later change (Android *How you appear*, Mac
-  Settings › Following › Edit…) is a `profile` rumor: kind 30500 `{"v":2,"type":"profile","profile":{name, avatar}}`
+  Settings › Following › Edit…) is a `profile` rumor: kind 30500 `{"v":3,"type":"profile","profile":{name, avatar}}`
   sealed by `F`, wrapped to `I` (7 d), sent to the relays and over Bluetooth. A blank name keeps the previous one;
   the wearer applies it only from an approved follower.
 - **Editing rules** (name trimmed and cut to 40, v1 numbers normalised: `c` mod 8, unknown shape → `cube`, `a` mod 360
@@ -585,7 +643,7 @@ all unmerged as of 2026-10.)
   for epoch n+1 outranks every roster of epoch ≤ n (its `devices` apply until roster n+1 arrives), so a late or
   refreshed roster from a replaced phone can't bring the old device back ([sync/rotation.json](sync/rotation.json)).
   An accepted roster without a valid `profile` keeps the wearer's last one ([Profiles](#profiles)).
-- Data (live/chunk): author ∈ current `roster.devices`, `gk` matches a known epoch, decrypts, `v == 2`. A chunk's `c`
+- Data (live/chunk): author ∈ current `roster.devices`, `gk` matches a known epoch, decrypts, `v == 3`. A chunk's `c`
   must be `H("cgm2:glucose:"+sid)` and its `d` must be `H("cgm2:h:"+sid+":"+h)` for the payload's own hour `h`. A
   live reading, a chunk's hour or any reading in it later than now + 300 s is rejected (`reading-in-future`): the
   whole event, a live event's sensor fields (`ss`, `se`, `sw`) too, so a wearer clock that runs ahead can't end or
@@ -623,6 +681,8 @@ all unmerged as of 2026-10.)
 - Key delivery: sealed by `I`, and its `sid` equal to the one already known (if any).
 - Settings: author ∈ `roster.devices`, known `gk`, decrypts, `d == H("cgm2:settings:"+sid)`, `type == "settings"`,
   newest `u` wins ([Settings](#settings--v2-addition-2026-10-21-round-f28)).
+- Status: author ∈ `roster.devices`, known `gk`, decrypts, `d == H("cgm2:status:"+sid)`, `type == "status"`, not
+  more than 300 s in the future, newest `created_at` wins ([Source status](#source-status--v3-addition-2026-12-02-265)).
 - Treatments: see [Treatments](#treatments-insulin--carbs--notes--v2-addition-2026-10-16) (writer scope).
 - Never trust a reading because of *where* it came from inside the app — each stored reading records `via`
   (`relay:<host>`), and the follower DB is separate from the owner role's DB.
