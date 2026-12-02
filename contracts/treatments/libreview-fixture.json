@@ -31,7 +31,7 @@
    "k": "note",
    "a": 0,
    "t": 1792069200,
-   "n": "spike \"test\" \\ é\nline2",
+   "n": "spike \"test\" \\ \u00e9\nline2",
    "u": 3,
    "del": true,
    "o": "phone",
@@ -104,6 +104,53 @@
      "p": false
     }
    ]
+  },
+  {
+   "id": "a1a1a1a1-0000-4000-8000-0000000000a1",
+   "k": "rapid",
+   "a": 4,
+   "t": 1792080000,
+   "n": "before the run",
+   "u": 8,
+   "del": false,
+   "o": "phone",
+   "lv": 0
+  },
+  {
+   "id": "a2a2a2a2-0000-4000-8000-0000000000a2",
+   "k": "long",
+   "a": 10,
+   "t": 1792076400,
+   "n": "same note",
+   "u": 9,
+   "del": false,
+   "o": "phone",
+   "lv": 5,
+   "nr": 214198571382544
+  },
+  {
+   "id": "a3a3a3a3-0000-4000-8000-0000000000a3",
+   "k": "rapid",
+   "a": 2,
+   "t": 1792078200,
+   "n": "new text",
+   "u": 10,
+   "del": false,
+   "o": "phone",
+   "lv": 6,
+   "nr": 98387826672656
+  },
+  {
+   "id": "a4a4a4a4-0000-4000-8000-0000000000a4",
+   "k": "carbs",
+   "a": 30,
+   "t": 1792079000,
+   "n": "cake",
+   "u": 11,
+   "del": true,
+   "o": "phone",
+   "lv": 7,
+   "nr": 144463028645904
   }
  ],
  "recordNumbers": [
@@ -176,7 +223,100 @@
    "eeeeeeee-0000-4000-8000-00000000000e",
    7,
    236163389509889
+  ],
+  [
+   "a1a1a1a1-0000-4000-8000-0000000000a1",
+   1,
+   52872548220161
+  ],
+  [
+   "a1a1a1a1-0000-4000-8000-0000000000a1",
+   8,
+   66471422516481
+  ],
+  [
+   "a2a2a2a2-0000-4000-8000-0000000000a2",
+   1,
+   275070977531907
+  ],
+  [
+   "a2a2a2a2-0000-4000-8000-0000000000a2",
+   5,
+   110362058363651
+  ],
+  [
+   "a2a2a2a2-0000-4000-8000-0000000000a2",
+   9,
+   2526459858179
+  ],
+  [
+   "a3a3a3a3-0000-4000-8000-0000000000a3",
+   1,
+   14230737859585
+  ],
+  [
+   "a3a3a3a3-0000-4000-8000-0000000000a3",
+   6,
+   147648454278401
+  ],
+  [
+   "a3a3a3a3-0000-4000-8000-0000000000a3",
+   10,
+   169141569552385
+  ],
+  [
+   "a4a4a4a4-0000-4000-8000-0000000000a4",
+   1,
+   167942070620932
+  ],
+  [
+   "a4a4a4a4-0000-4000-8000-0000000000a4",
+   7,
+   187953073792772
+  ],
+  [
+   "a4a4a4a4-0000-4000-8000-0000000000a4",
+   11,
+   252749395878404
   ]
  ],
- "expectedPayload": "{\"DeviceData\":{\"deviceSettings\":{\"factoryConfig\":{\"UOM\":\"mg/dL\"},\"firmwareVersion\":\"3.3.0\",\"miscellaneous\":{\"selectedLanguage\":\"en-ES\",\"valueGlucoseTargetRangeLowInMgPerDl\":70,\"valueGlucoseTargetRangeHighInMgPerDl\":140,\"selectedTimeFormat\":\"24hr\",\"selectedCarbType\":\"grams of carbs\"},\"timestamp\":\"2026-10-15T20:00:00.000+03:00\"},\"header\":{\"device\":{\"hardwareDescriptor\":\"GlucoBridge-spike\",\"hardwareName\":\"GlucoBridge\",\"modelName\":\"com.freestylelibre3.app.de\",\"osType\":\"Android\",\"osVersion\":\"36\",\"uniqueIdentifier\":\"00000000-0000-4000-8000-000000000001\"}},\"measurementLog\":{\"capabilities\":[\"scheduledContinuousGlucose\",\"unscheduledContinuousGlucose\",\"currentGlucose\",\"insulin\",\"food\",\"generic-com.abbottdiabetescare.informatics.exercise\",\"generic-com.abbottdiabetescare.informatics.ondemandalarm.low\",\"generic-com.abbottdiabetescare.informatics.ondemandalarm.high\",\"generic-com.abbottdiabetescare.informatics.ondemandalarm.projectedlow\",\"generic-com.abbottdiabetescare.informatics.ondemandalarm.projectedhigh\",\"generic-com.abbottdiabetescare.informatics.customnote\",\"generic-com.abbottdiabetescare.informatics.sensorstart\",\"generic-com.abbottdiabetescare.informatics.sensorEnd\",\"generic-com.abbottdiabetescare.informatics.isfGlucoseAlarm\",\"generic-com.abbottdiabetescare.informatics.alarmSetting\",\"generic-com.abbottdiabetescare.informatics.bleDisconnect\",\"generic-com.abbottdiabetescare.informatics.bleReconnect\",\"generic-com.abbottdiabetescare.informatics.error\"],\"currentGlucoseEntries\":[],\"foodEntries\":[{\"foodType\":\"Lunch\",\"gramsCarbs\":60,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T12:30:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":183030992707332,\"timestamp\":\"2026-10-15T15:30:00+03:00\"},{\"foodType\":\"Snack\",\"gramsCarbs\":20,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T16:50:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":51770241761284,\"timestamp\":\"2026-10-15T19:50:00+03:00\"}],\"genericEntries\":[{\"type\":\"com.abbottdiabetescare.informatics.customnote\",\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T13:00:00Z\",\"text\":\"spike \\\"test\\\" \\\\ é\\nline2\",\"action\":\"deleted\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":151401259859216,\"timestamp\":\"2026-10-15T16:00:00+03:00\"}],\"insulinEntries\":[{\"insulinType\":\"LongActing\",\"units\":14.0,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-14T16:00:00Z\",\"action\":\"deleted\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":244090666150147,\"timestamp\":\"2026-10-14T19:00:00+03:00\"},{\"insulinType\":\"LongActing\",\"units\":14.0,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-14T16:00:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":113989242222851,\"timestamp\":\"2026-10-14T19:00:00+03:00\"},{\"insulinType\":\"RapidActing\",\"units\":2.5,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T12:34:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":173429300163841,\"timestamp\":\"2026-10-15T15:34:00+03:00\"},{\"insulinType\":\"RapidActing\",\"units\":8.5,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T14:37:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":236163389509889,\"timestamp\":\"2026-10-15T17:37:00+03:00\"}],\"scheduledContinuousGlucoseEntries\":[],\"unscheduledContinuousGlucoseEntries\":[]}},\"UserToken\":\"TOKEN\",\"Domain\":\"Libreview\",\"GatewayType\":\"FSLibreLink3.Android\"}"
+ "noteRecordNumbers": [
+  [
+   "0b0b0b0b-1111-4222-8333-00000000002a",
+   1792067400,
+   "pasta",
+   32835891986704
+  ],
+  [
+   "a1a1a1a1-0000-4000-8000-0000000000a1",
+   1792080000,
+   "before the run",
+   100680307767056
+  ],
+  [
+   "a2a2a2a2-0000-4000-8000-0000000000a2",
+   1792076400,
+   "same note",
+   214198571382544
+  ],
+  [
+   "a3a3a3a3-0000-4000-8000-0000000000a3",
+   1792078200,
+   "new text",
+   228444297485072
+  ],
+  [
+   "a4a4a4a4-0000-4000-8000-0000000000a4",
+   1792079000,
+   "cake",
+   144463028645904
+  ],
+  [
+   "a3a3a3a3-0000-4000-8000-0000000000a3",
+   1792078200,
+   "old text",
+   98387826672656
+  ]
+ ],
+ "expectedPayload": "{\"DeviceData\":{\"deviceSettings\":{\"factoryConfig\":{\"UOM\":\"mg/dL\"},\"firmwareVersion\":\"3.3.0\",\"miscellaneous\":{\"selectedLanguage\":\"en-ES\",\"valueGlucoseTargetRangeLowInMgPerDl\":70,\"valueGlucoseTargetRangeHighInMgPerDl\":140,\"selectedTimeFormat\":\"24hr\",\"selectedCarbType\":\"grams of carbs\"},\"timestamp\":\"2026-10-15T20:00:00.000+03:00\"},\"header\":{\"device\":{\"hardwareDescriptor\":\"GlucoBridge-spike\",\"hardwareName\":\"GlucoBridge\",\"modelName\":\"com.freestylelibre3.app.de\",\"osType\":\"Android\",\"osVersion\":\"36\",\"uniqueIdentifier\":\"00000000-0000-4000-8000-000000000001\"}},\"measurementLog\":{\"capabilities\":[\"scheduledContinuousGlucose\",\"unscheduledContinuousGlucose\",\"currentGlucose\",\"insulin\",\"food\",\"generic-com.abbottdiabetescare.informatics.exercise\",\"generic-com.abbottdiabetescare.informatics.ondemandalarm.low\",\"generic-com.abbottdiabetescare.informatics.ondemandalarm.high\",\"generic-com.abbottdiabetescare.informatics.ondemandalarm.projectedlow\",\"generic-com.abbottdiabetescare.informatics.ondemandalarm.projectedhigh\",\"generic-com.abbottdiabetescare.informatics.customnote\",\"generic-com.abbottdiabetescare.informatics.sensorstart\",\"generic-com.abbottdiabetescare.informatics.sensorEnd\",\"generic-com.abbottdiabetescare.informatics.isfGlucoseAlarm\",\"generic-com.abbottdiabetescare.informatics.alarmSetting\",\"generic-com.abbottdiabetescare.informatics.bleDisconnect\",\"generic-com.abbottdiabetescare.informatics.bleReconnect\",\"generic-com.abbottdiabetescare.informatics.error\"],\"currentGlucoseEntries\":[],\"foodEntries\":[{\"foodType\":\"Lunch\",\"gramsCarbs\":60,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T12:30:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":183030992707332,\"timestamp\":\"2026-10-15T15:30:00+03:00\"},{\"foodType\":\"Snack\",\"gramsCarbs\":30,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T15:43:00Z\",\"action\":\"deleted\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":187953073792772,\"timestamp\":\"2026-10-15T18:43:00+03:00\"},{\"foodType\":\"Snack\",\"gramsCarbs\":20,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T16:50:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":51770241761284,\"timestamp\":\"2026-10-15T19:50:00+03:00\"}],\"genericEntries\":[{\"type\":\"com.abbottdiabetescare.informatics.customnote\",\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T12:30:00Z\",\"text\":\"pasta\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":32835891986704,\"timestamp\":\"2026-10-15T15:30:00+03:00\"},{\"type\":\"com.abbottdiabetescare.informatics.customnote\",\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T13:00:00Z\",\"text\":\"spike \\\"test\\\" \\\\ \u00e9\\nline2\",\"action\":\"deleted\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":151401259859216,\"timestamp\":\"2026-10-15T16:00:00+03:00\"},{\"type\":\"com.abbottdiabetescare.informatics.customnote\",\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T15:30:00Z\",\"text\":\"new text\",\"action\":\"deleted\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":98387826672656,\"timestamp\":\"2026-10-15T18:30:00+03:00\"},{\"type\":\"com.abbottdiabetescare.informatics.customnote\",\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T15:30:00Z\",\"text\":\"new text\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":228444297485072,\"timestamp\":\"2026-10-15T18:30:00+03:00\"},{\"type\":\"com.abbottdiabetescare.informatics.customnote\",\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T15:43:00Z\",\"text\":\"cake\",\"action\":\"deleted\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":144463028645904,\"timestamp\":\"2026-10-15T18:43:00+03:00\"},{\"type\":\"com.abbottdiabetescare.informatics.customnote\",\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T16:00:00Z\",\"text\":\"before the run\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":100680307767056,\"timestamp\":\"2026-10-15T19:00:00+03:00\"}],\"insulinEntries\":[{\"insulinType\":\"LongActing\",\"units\":14.0,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-14T16:00:00Z\",\"action\":\"deleted\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":244090666150147,\"timestamp\":\"2026-10-14T19:00:00+03:00\"},{\"insulinType\":\"LongActing\",\"units\":14.0,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-14T16:00:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":113989242222851,\"timestamp\":\"2026-10-14T19:00:00+03:00\"},{\"insulinType\":\"RapidActing\",\"units\":2.5,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T12:34:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":173429300163841,\"timestamp\":\"2026-10-15T15:34:00+03:00\"},{\"insulinType\":\"RapidActing\",\"units\":8.5,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T14:37:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":236163389509889,\"timestamp\":\"2026-10-15T17:37:00+03:00\"},{\"insulinType\":\"LongActing\",\"units\":10.0,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T15:00:00Z\",\"action\":\"deleted\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":110362058363651,\"timestamp\":\"2026-10-15T18:00:00+03:00\"},{\"insulinType\":\"LongActing\",\"units\":10.0,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T15:00:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":2526459858179,\"timestamp\":\"2026-10-15T18:00:00+03:00\"},{\"insulinType\":\"RapidActing\",\"units\":2.0,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T15:30:00Z\",\"action\":\"deleted\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":147648454278401,\"timestamp\":\"2026-10-15T18:30:00+03:00\"},{\"insulinType\":\"RapidActing\",\"units\":2.0,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T15:30:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":169141569552385,\"timestamp\":\"2026-10-15T18:30:00+03:00\"},{\"insulinType\":\"RapidActing\",\"units\":4.0,\"extendedProperties\":{\"factoryTimestamp\":\"2026-10-15T16:00:00Z\",\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":66471422516481,\"timestamp\":\"2026-10-15T19:00:00+03:00\"}],\"scheduledContinuousGlucoseEntries\":[],\"unscheduledContinuousGlucoseEntries\":[]}},\"UserToken\":\"TOKEN\",\"Domain\":\"Libreview\",\"GatewayType\":\"FSLibreLink3.Android\"}"
 }

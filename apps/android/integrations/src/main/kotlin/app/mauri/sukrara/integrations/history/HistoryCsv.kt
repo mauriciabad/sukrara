@@ -49,7 +49,8 @@ sealed interface FileProblem {
  *   second pass gets the later offset.
  * - Comma-separated; a file a spreadsheet saved again with `;` or tabs is read too. UTF-8 or UTF-16 ([decode]).
  * - Record type 0 (historic) and 1 (scan) are readings, LO / HI as the flags; 4 rapid / long insulin (meal + correction
- *   + user change when the rapid column is empty), 5 carbs in grams, 6 a note; the note text goes with its entry.
+ *   + user change when the rapid column is empty), 5 carbs in grams, 6 a note; the note text goes with its entry, and a
+ *   note row on the same minute as a dose of the same device is that dose's note ([mergeNotes]).
  *   Strip glucose (finger-stick), ketones, food in servings and non-numeric amounts are counted as skipped: Sukrara
  *   has no record for them. A pen's priming column isn't read (the pen rebuilds its own record at its next read).
  * - Entries get stable ids from what the file says (kind, time, amount, note), so the same file imported again matches
@@ -90,6 +91,8 @@ object HistoryCsv {
 
         val readings = ArrayList<Reading>()
         val treatments = ArrayList<TreatmentRecord>()
+        // each entry's device (name + serial) and minute: a note row joins a dose of the same device and minute
+        val places = ArrayList<String>()
         var skipped = 0
         for ((i, row) in data.withIndex()) {
             val at = iso(row) ?: times[i]
@@ -97,6 +100,7 @@ object HistoryCsv {
                 skipped++
                 continue
             }
+            val before = treatments.size
             when (row[3].trim().toInt()) {
                 0, 1 -> {
                     val mgdl = glucose(row[if (row[3].trim() == "0") 4 else 5], mmol)
@@ -129,8 +133,38 @@ object HistoryCsv {
                     skipped++
                 }
             }
+            repeat(treatments.size - before) { places += "${row[0].trim()}|${row[1].trim()}|${at.epochSecond / 60}" }
         }
-        return Result.Ok(FileHistory(source, readings, treatments, skipped))
+        return Result.Ok(FileHistory(source, readings, mergeNotes(treatments, places), skipped))
+    }
+
+    /**
+     * A note row on the same minute as a dose of the same device becomes that dose's note (#228): the Libre app sends a
+     * dose's note as a note row at the dose's time, and so does Sukrara's LibreView upload. Insulin first, then carbs,
+     * in the file's order; a dose takes one note (the next note row there goes to the minute's next dose, else stays a
+     * note of its own); a note row repeating a dose's own note goes.
+     */
+    internal fun mergeNotes(
+        treatments: List<TreatmentRecord>,
+        places: List<String>,
+    ): List<TreatmentRecord> {
+        val out = treatments.toMutableList()
+        val gone = HashSet<Int>()
+        val doses =
+            treatments.indices
+                .filter { treatments[it].treatment.kind != TreatmentKind.Note }
+                .sortedBy { if (treatments[it].treatment.kind == TreatmentKind.Carbs) 1 else 0 }
+        for (i in treatments.indices) {
+            val note = treatments[i].treatment
+            if (note.kind != TreatmentKind.Note) continue
+            val j =
+                doses.firstOrNull { places[it] == places[i] && out[it].treatment.note.let { n -> n.isEmpty() || n == note.note } }
+                    ?: continue
+            val dose = out[j]
+            if (dose.treatment.note.isEmpty()) out[j] = dose.copy(treatment = dose.treatment.copy(note = note.note))
+            gone += i
+        }
+        return out.filterIndexed { i, _ -> i !in gone }
     }
 
     /** The column-name row: `Device`, `Serial Number`, `Device Timestamp`, `Record Type`, … in any language (by shape). */

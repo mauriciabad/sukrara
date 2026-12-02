@@ -13,7 +13,10 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** One entry as LibreView sees it: [u] = the version to send, [lv] = the version LibreView already has (0 = none). */
+/**
+ * One entry as LibreView sees it: [u] = the version to send, [lv] = the version LibreView already has (0 = none), [nr]
+ * = the record number of the note record LibreView has for it (an insulin or carbs entry's note, 0 = none).
+ */
 data class LvEntry(
     val id: String,
     /** `rapid` | `long` | `carbs` | `note` (contracts/treatments/SPEC.md §1). */
@@ -25,12 +28,28 @@ data class LvEntry(
     val u: Long,
     val del: Boolean,
     val lv: Long,
+    val nr: Long = 0L,
 ) {
+    /** An insulin or carbs entry's note goes up as its own note record (contracts/treatments/SPEC.md §3, #228). */
+    val noteRecord: Long?
+        get() = if (!del && k != "note" && n.isNotEmpty()) LibreViewPayload.noteRecordNumber(id, t, n) else null
+
     companion object {
         fun of(
             t: Treatment,
             uploaded: Long,
-        ) = LvEntry(t.id, kindName(t.kind), t.amount, t.at.epochSecond, t.note, t.modifiedAt.toEpochMilli(), t.deleted, uploaded)
+            noteRecord: Long = 0L,
+        ) = LvEntry(
+            t.id,
+            kindName(t.kind),
+            t.amount,
+            t.at.epochSecond,
+            t.note,
+            t.modifiedAt.toEpochMilli(),
+            t.deleted,
+            uploaded,
+            noteRecord,
+        )
 
         fun kindName(k: TreatmentKind) =
             when (k) {
@@ -164,6 +183,36 @@ object LibreViewPayload {
         return (top shl 8) or TYPE.getValue(kind).toLong()
     }
 
+    /**
+     * The note record of an insulin or carbs entry's note: the first 40 bits of SHA-256("note:id:t:n"), then the note
+     * type. It depends only on the note and its time, so an edit of the amount keeps it; a changed note or time is a
+     * new record (LibreView ignores a changed value under an existing number) and the old one is retracted.
+     */
+    fun noteRecordNumber(
+        id: String,
+        t: Long,
+        n: String,
+    ): Long {
+        val h = MessageDigest.getInstance("SHA-256").digest("note:$id:$t:$n".toByteArray())
+        val top = (0 until 5).fold(0L) { acc, i -> (acc shl 8) or (h[i].toLong() and 0xFF) }
+        return (top shl 8) or TYPE.getValue("note").toLong()
+    }
+
+    /**
+     * An insulin or carbs entry's note records, as the Libre app sends a dose's note (a note row at the dose's time):
+     * the one LibreView has ([LvEntry.nr]) retracted once it's no longer the note's (changed, removed, or the entry
+     * deleted), then the current note's when LibreView lacks it.
+     */
+    fun noteEntries(
+        e: LvEntry,
+        zone: ZoneId,
+    ): List<String> =
+        buildList {
+            val now = e.noteRecord
+            if (e.nr != 0L && e.nr != now) add(note(e, e.nr, deleted = true, zone))
+            if (now != null && now != e.nr) add(note(e, now, deleted = false, zone))
+        }
+
     /** Retracts the uploaded version if it's stale (edited or deleted since), then adds the current one. */
     fun entries(
         e: LvEntry,
@@ -210,11 +259,26 @@ object LibreViewPayload {
             }
 
             else -> {
-                "{\"type\":\"com.abbottdiabetescare.informatics.customnote\",\"extendedProperties\":{$fts" +
-                    "\"text\":${jstr(e.n)},$del$tail"
+                note(e, rn, deleted, zone)
             }
         }
     }
+
+    private fun note(
+        e: LvEntry,
+        rn: Long,
+        deleted: Boolean,
+        zone: ZoneId,
+    ): String =
+        "{\"type\":\"com.abbottdiabetescare.informatics.customnote\",\"extendedProperties\":{" +
+            "\"factoryTimestamp\":\"${utcMin(e.t)}\",\"text\":${jstr(e.n)},${if (deleted) "\"action\":\"deleted\"," else ""}" +
+            "\"linkedGlucoseRecordNumber\":\"0\"},\"recordNumber\":$rn,\"timestamp\":\"${localMin(e.t, zone)}\"}"
+
+    /** The `genericEntries` of [trs] (sorted): note entries, and each insulin or carbs entry's note records, in order. */
+    private fun notes(
+        trs: List<LvEntry>,
+        zone: ZoneId,
+    ): List<String> = trs.flatMap { if (it.k == "note") entries(it, zone) else noteEntries(it, zone) }
 
     // MARK: glucose
 
@@ -290,7 +354,7 @@ object LibreViewPayload {
 
         fun of(vararg kinds: String) = trs.filter { it.k in kinds }.flatMap { entries(it, zone) }
         val h = sensor?.let { histor(it.serial) } ?: 0L
-        val generic = listOfNotNull(sensor?.takeIf { it.sendStart }?.let { sensorStart(h, it, zone) }) + of("note")
+        val generic = listOfNotNull(sensor?.takeIf { it.sendStart }?.let { sensorStart(h, it, zone) }) + notes(trs, zone)
         val currents = listOfNotNull(sensor?.current?.let { current(h, it, zone) })
         val hist = sensor?.history.orEmpty().map { history(h, it, zone) }
         return "{\"DeviceData\":{\"deviceSettings\":{\"factoryConfig\":{\"UOM\":\"mg/dL\"},\"firmwareVersion\":\"3.3.0\"," +
@@ -351,7 +415,9 @@ object LibreViewPayload {
                 zone,
             )}\"},\"forceUpload\":false,\"header\":{$device}," +
             "\"measurementLog\":{\"bloodGlucoseEntries\":[],\"capabilities\":[${LINK_CAPS.joinToString(",") { jstr(it) }}]," +
-            "\"currentGlucoseEntries\":[],$device,\"foodEntries\":[${of("carbs")}],\"genericEntries\":[${of("note")}]," +
+            "\"currentGlucoseEntries\":[],$device,\"foodEntries\":[${of(
+                "carbs",
+            )}],\"genericEntries\":[${notes(trs, zone).joinToString(",")}]," +
             "\"insulinEntries\":[${of("rapid", "long")}],\"ketoneEntries\":[],\"scheduledContinuousGlucoseEntries\":[]," +
             "\"unscheduledContinuousGlucoseEntries\":[]}},\"UserToken\":${jstr(token)},\"Domain\":\"Libreview\"," +
             "\"GatewayType\":\"${LvIdentity.LibreLink.gateway}\"}"

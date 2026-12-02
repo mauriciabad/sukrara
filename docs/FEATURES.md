@@ -1141,8 +1141,8 @@ says the same of its site (*nothing arrives while your site is down*), as on the
   upload, Health Connect, Sukrara followers (your glucose) and Sukrara Aura get it; app broadcasts don't (no sensor
   label for internet readings). LibreLinkUp brings no treatments: those logged in Sukrara stay on the phone and go
   where they always went; those logged in the Libre app are in LibreView, and reach Sukrara only through
-  [Import history](#import-history)'s LibreView file (a dose and its note as two treatments, as LibreView keeps them;
-  never sent back to LibreView). Someone else's glucose: nothing shared or uploaded.
+  [Import history](#import-history)'s LibreView file (a dose and its same-minute note row as one treatment with its
+  note, #228; never sent back to LibreView). Someone else's glucose: nothing shared or uploaded.
 - **Settings › Source › LibreLinkUp** (`LibreLinkUpSourceRows`): *Account* (the email; Connect), *Person* (their name;
   a pick, *Whose glucose?*, when the account follows several people), the status with its one exit (*Sign in again*, *Try again*, *Pick
   again*; asked to wait: the line alone), *Sensor*; **another person than the one whose readings this phone holds**
@@ -2197,7 +2197,10 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   no import either.
 - **What comes back**: the last 90 days (what the phone keeps), readings up to 15 minutes ago (newer ones are the
   sensor's: an imported reading never alerts, the alert rules ignore readings older than 15 minutes, and never shows as
-  the current value), insulin (rapid / long), carbs and notes.
+  the current value), insulin (rapid / long), carbs and notes. A LibreView file's note row on the minute of a dose of
+  the same device is that dose's note again (#228: the Libre app and Sukrara's upload send a dose's note as its own
+  row; insulin first, then carbs, one note per dose; another note there stays a note). Tidepool keeps a dose's note on
+  the dose, so it comes back as it was.
 - **From Tidepool** (signed in on the Tidepool page; *Sign in to Tidepool first* opens it): Tidepool's data API, one
   request per week (`GET /data/{userId}`, types cbg, bolus, insulin, food, wizard) and one for the notes
   (`GET /message/notes/{userId}`), one second apart; a 429 / 503 waits for Tidepool's `Retry-After` (30 s without one,
@@ -4224,7 +4227,10 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   LibreView keeps what it has.
 - What goes up: exactly what the FreeStyle Libre 3 app sends (contracts/treatments/SPEC.md §3, byte for byte). Treatments:
   one record per version (`recordNumber` from the treatment id and version); an edit sends a retraction of the version
-  LibreView has plus the new one, a delete only the retraction, one deleted before it went up nothing. What LibreView
+  LibreView has plus the new one, a delete only the retraction, one deleted before it went up nothing. An insulin or
+  carbs treatment's note goes up as its own note record at the treatment's time, as the Libre app sends a dose's note
+  (#228; `noteRecordNumber` from the id, the time and the text): an amount edit keeps it, a changed note or time retracts
+  it and sends the new one, a removed note or a delete retracts it. What LibreView
   got is remembered for a year (typed store `libreview-upload`), so later edits still retract it; treatments made on
   another device wait 2 min. Glucose ([docs/41](41-libreview-other-sensors.md)), always as this one device and the
   Libre 3 app identity (no second uploader, so no fight over the account's uploading device): a Libre 3 Sukrara reads

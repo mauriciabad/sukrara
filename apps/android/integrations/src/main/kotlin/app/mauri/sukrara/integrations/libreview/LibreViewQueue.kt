@@ -24,6 +24,8 @@ data class LvSent(
      * edits and deletes go there too, never a second copy under the other identity.
      */
     val via: String = "libre3",
+    /** The note record LibreView has for an insulin or carbs entry's note ([LibreViewPayload.noteRecordNumber], 0 = none). */
+    val nr: Long = 0L,
 )
 
 /**
@@ -207,7 +209,7 @@ object LibreViewQueue {
                 // another device's entry: give it a moment to settle
                 t.origin == TreatmentOrigin.Phone ||
                     nowS - (r.receivedAt ?: t.modifiedAt).epochSecond >= GRACE_S
-            }.map { (_, t) -> LvEntry.of(t, ledger[t.id]?.v ?: 0L) }
+            }.map { (_, t) -> LvEntry.of(t, ledger[t.id]?.v ?: 0L, ledger[t.id]?.nr ?: 0L) }
             // deleted before it ever went up: nothing to send
             .filter { it.lv != it.u && !(it.del && it.lv == 0L) }
             .sortedWith(compareBy({ it.t }, { it.id }))
@@ -215,8 +217,9 @@ object LibreViewQueue {
             .flatMap { e ->
                 val had = ledger[e.id]
                 if (had != null && had.v != 0L && had.k.isNotEmpty() && had.k != e.k) {
-                    // the kind changed: retract it under the kind LibreView has, then send it as new (unless deleted)
-                    listOfNotNull(e.copy(k = had.k, del = true), e.copy(lv = 0L).takeIf { !e.del })
+                    // the kind changed: retract it under the kind LibreView has, then send it as new (unless deleted);
+                    // its note record doesn't depend on the kind: it stays unless the note changed or the entry went
+                    listOfNotNull(e.copy(k = had.k, del = true, nr = if (e.del) e.nr else 0L), e.copy(lv = 0L).takeIf { !e.del })
                 } else {
                     listOf(e)
                 }
@@ -267,7 +270,7 @@ object LibreViewQueue {
                     val e = es.firstOrNull { !it.del } ?: es.first()
                     // a retracted entry has no live record: an Undo goes up as new, never retracting a record that
                     // never existed (v = 0 = nothing live; it stays in the ledger so it is still followed)
-                    LvSent(if (e.del) 0L else e.u, e.t, e.k, via.id)
+                    LvSent(if (e.del) 0L else e.u, e.t, e.k, via.id, e.noteRecord ?: 0L)
                 }
         ).filterValues { it.t >= nowS - LEDGER_S }
 

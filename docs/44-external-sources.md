@@ -1042,10 +1042,12 @@ Discarded or deferred, with reasons:
 - **Taking over LibreView for treatments only**: it stops the Libre app's glucose, so the source. *Decision 4 sends
   them as the other identity instead ("In Sukrara", treatments beside the Libre app).*
 - **Joining the Libre app's dose and its same-minute note into one treatment on import**: closer to what was logged,
-  but a person's separate note of that minute would fold into the dose; two rows lose nothing. Later if asked.
+  but a person's separate note of that minute would fold into the dose; two rows lose nothing. Later if asked. *Done
+  in #228 with the upload below (a note row joins a dose of the same device and minute, one note per dose).*
 - **An insulin's or carbs' note to LibreView**: the Libre app sends it as a second record (a custom note of the same
   minute, as the file shows); Sukrara sends notes only for a note (`contracts/treatments/SPEC.md` `n`). Matching the app
-  is a contract change (a second record number per version, its retraction): its own issue.
+  is a contract change (a second record number per version, its retraction): its own issue. *Done in #228: one note
+  record per note and time (`noteRecordNumber`), kept across amount edits, retracted with the treatment.*
 
 **One person, one link (2026-11-18, Android; contracts/sources/link.json, Appendix G).**
 
