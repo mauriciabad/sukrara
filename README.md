@@ -130,7 +130,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Lock screen widget with root. No need to unlock or touch the phone. The glucose notification steps aside while it
   shows; alerts and anything that needs you stay.
 - Persistent notification with the widget.
-- macOS companion app with glucose in the menu bar, alarms and widgets.
+- macOS companion app with glucose in the menu bar (as text, or a pill when very low or very high; with the arrow or
+  a sparkline of the last hours), alarms and widgets.
 - Watch faces for Garmin: Sukrara Aura, for watches with a round 390 × 390 AMOLED screen (Venu 3S, vívoactive 6,
   Forerunner 570, Descent Mk3i 43 mm …), with four fields of your choice: time in range, your last treatment or anything the watch
   has (steps, heart rate, weather, sleep, training…).

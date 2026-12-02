@@ -5,7 +5,7 @@ import SukraraCore
 import SukraraShare
 import SwiftUI
 
-/// General: Settings from (with what's in use and Copy the wearer's settings…), the read-aloud shortcut, startup (open
+/// General: Settings from (with what's in use and Copy the wearer's settings…), the menu bar's look, the read-aloud shortcut, startup (open
 /// at login), Software Update (the version and which one, the updater in the GitHub version), About Sukrara and Quit.
 /// The unit and the trend arrow are in Readings, Juggluco in Following. The medical-device reminder, the privacy policy
 /// and Sukrara on other devices are in the About window (`AboutView`).
@@ -37,6 +37,7 @@ struct GeneralPane: View {
                     .formFooter()
                 }
             }
+            MenubarSection(model: model)
             Section {
                 Toggle(isOn: $model.readAloudShortcut) {
                     Text(L10n.t("Read glucose aloud with \(GlobalShortcut.symbols)"))

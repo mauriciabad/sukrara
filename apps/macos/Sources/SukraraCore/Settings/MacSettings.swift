@@ -60,6 +60,13 @@ public enum MacSettings {
     public static let readAloudShortcut = SettingSpec(key: SettingsSpec.Keys.readAloudShortcut, defaultValue: true)
     /// Let Sukrara through a Focus: alarm-level alerts post Time Sensitive (off by default; #184).
     public static let throughFocus = SettingSpec(key: SettingsSpec.Keys.throughFocus, defaultValue: false)
+    /// The menu bar's value (schema `statusbar.macValue`, `MenubarStyle.Value`): mixed (a pill when very low or very
+    /// high), text or pill.
+    public static let menubarValue = SettingSpec(key: SettingsSpec.Keys.menubarValue, defaultValue: "mixed")
+    /// The menu bar coloured by range (schema `statusbar.macColor`); off = the menu bar's own colour.
+    public static let menubarColor = SettingSpec(key: SettingsSpec.Keys.menubarColor, defaultValue: true)
+    /// The menu bar's trend (schema `statusbar.macTrend`): the arrow or the sparkline of the last hours.
+    public static let menubarTrend = SettingSpec(key: SettingsSpec.Keys.menubarTrend, defaultValue: "arrow")
     /// The quiet-alerts warning hidden for what was off then (`QuietWarning`, comma-separated); empty = not hidden.
     public static let quietHidden = SettingSpec(key: SettingsSpec.Keys.quietHidden, defaultValue: "")
     /// Where it comes from (`SourceKind`: another Sukrara, or Juggluco on the home network); empty = not answered yet.

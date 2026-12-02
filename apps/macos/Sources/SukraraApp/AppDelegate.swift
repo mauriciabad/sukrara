@@ -39,6 +39,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model = services.model()
         model.unit = store.unit
         model.graph = GraphConfig.load(from: store, wearer: nil)
+        model.menubarStyle = MenubarStyle(store: store)
         model.widgetGraph = GraphConfig.load(from: store, wearer: nil, place: .widget)
         if model.lan != nil || model.nightscout != nil {
             secrets = services.secrets
@@ -360,6 +361,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let changed = model.unit != store.unit || model.graph != graph || model.widgetGraph != widgetGraph
         if model.unit != store.unit { model.unit = store.unit }
         if model.graph != graph { model.graph = graph }
+        let menubar = MenubarStyle(store: store)
+        if model.menubarStyle != menubar { model.menubarStyle = menubar }
         if model.widgetGraph != widgetGraph { model.widgetGraph = widgetGraph }
         if changed { model.feedWidget(settingsChanged: true) }
         model.sourceKind = storedKind

@@ -1,0 +1,101 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SukraraCore
+import SukraraGraph
+import SwiftUI
+
+/// Settings › General › Menu bar (#258, #219): the value as text or a pill, coloured by range or not, the trend as the
+/// arrow or a sparkline. Every choice shows its preview, drawn by the status item's own code (`MenubarItemView`) with
+/// made-up readings in this Mac's unit and ranges, and follows the other two choices. Always this Mac's own.
+struct MenubarSection: View {
+    @Bindable var model: SettingsModel
+
+    var body: some View {
+        let style = model.menubarStyle
+        Section {
+            Picker(L10n.t("Value"), selection: $model.menubarStyle.value) {
+                ForEach(MenubarStyle.Value.allCases, id: \.self) { v in
+                    row(
+                        Self.name(v),
+                        previews: Self.values(model.graph.bands).map { sample($0, style.previewing(value: v)) }
+                    )
+                    .tag(v)
+                }
+            }
+            .pickerStyle(.radioGroup)
+            Toggle(isOn: $model.menubarStyle.color) {
+                Text(L10n.t("Colour by range"))
+                Text(L10n.t("Off: the menu bar's colour, like its other icons."))
+            }
+            Picker(L10n.t("Trend"), selection: $model.menubarStyle.trend) {
+                ForEach(MenubarStyle.Trend.allCases, id: \.self) { t in
+                    row(Self.name(t), line: Self.line(t), previews: [sample((112, -0.4), style.with(trend: t))])
+                        .tag(t)
+                }
+            }
+            .pickerStyle(.radioGroup)
+        } header: {
+            Text(L10n.t("Menu bar"))
+        }
+    }
+
+    private func sample(_ v: (Int, Double), _ style: MenubarStyle) -> MenubarTitle {
+        MenubarTitle.sample(v.0, rate: v.1, unit: model.unit, style: style, config: model.graph)
+    }
+
+    /// A choice: its name (and line) and its previews on a strip of menu bar.
+    private func row(_ name: String, line: String? = nil, previews: [MenubarTitle]) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name)
+                if let line { Text(line).font(.callout).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 14) {
+                ForEach(previews.indices, id: \.self) { MenubarItemView(title: previews[$0]) }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 24)
+            .background(.bar, in: RoundedRectangle(cornerRadius: 5))
+            .accessibilityHidden(true)
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// The previews' readings in these ranges: very low, low, in range and very high, each with its trend.
+    static func values(_ bands: Bands) -> [(Int, Double)] {
+        [
+            (bands.veryLow - 4, -1.6), ((bands.veryLow + bands.low) / 2 + 1, -0.8),
+            ((bands.low + bands.high) / 2, 0.2), (bands.veryHigh + 26, 1.2),
+        ]
+    }
+
+    static func name(_ v: MenubarStyle.Value) -> String {
+        switch v {
+        case .mixed: L10n.t("Pill when very low or very high")
+        case .text: L10n.t("Text")
+        case .pill: L10n.t("Pill")
+        }
+    }
+
+    static func name(_ t: MenubarStyle.Trend) -> String {
+        switch t {
+        case .arrow: L10n.t("Arrow")
+        case .sparkline: L10n.t("Sparkline")
+        }
+    }
+
+    static func line(_ t: MenubarStyle.Trend) -> String? {
+        switch t {
+        case .arrow: nil
+        case .sparkline: L10n.t("The last 3 hours, the newest hour widest.")
+        }
+    }
+}
+
+extension MenubarStyle {
+    /// The Value choices preview with the arrow: the value is what they differ in.
+    func previewing(value: Value) -> MenubarStyle { MenubarStyle(value: value, color: color, trend: .arrow) }
+    func with(trend: Trend) -> MenubarStyle { MenubarStyle(value: value, color: color, trend: trend) }
+}

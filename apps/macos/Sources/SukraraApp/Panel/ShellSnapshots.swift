@@ -155,7 +155,7 @@
             }
 
             // the title alone, as a following Mac draws it for a reading (#8: its inks on every kind of bar)
-            func title(_ readings: [Reading]) -> MenubarTitle {
+            func title(_ readings: [Reading], style: MenubarStyle = MenubarStyle()) -> MenubarTitle {
                 let controller = AlertController(
                     settings: AlertSettings(), clock: SystemClock(), store: MemoryAlertState(),
                     notifier: SilentNotifier(),
@@ -164,6 +164,7 @@
                     mode: .normal, services: .all,
                     data: .isolated(root: root))
                 let model = AppModel(plan: plan, alerts: controller)
+                model.menubarStyle = style
                 var snapshot = FollowerSnapshot.empty
                 snapshot.link = .following(wearer: "Marta", canWrite: true)
                 snapshot.readings = readings
@@ -171,19 +172,52 @@
                 controller.refreshUI()
                 return model.menubarTitle
             }
-            let titles = [
-                ending(112, rate: -0.4), ending(50, rate: -1.6), ending(62, rate: -1.6), ending(210, rate: 1.2),
-                ending(276, rate: 0.4), ending(320, rate: 1.2), ending(131, rate: 0, age: 12 * 60),
-            ].map(title)
-            let inks = Scene(
-                view: AnyView(
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(MenubarStrip.Ground.allCases, id: \.self) { ground in
-                            HStack(spacing: 0) {
-                                ForEach(titles.indices, id: \.self) { MenubarStrip(title: titles[$0], ground: ground) }
+            // the last 3 hours lead to the value (Sukrara Aura's made-up hours, SPEC §3: v(k) = g − 40·rate·(1 −
+            // e^(−k/40)) + 24·(1 − e^(−k/45))²·sin(k/28 + 0.6), k minutes before the reading), with a missed reading
+            func leading(_ mgdl: Int, rate: Double, age: TimeInterval = 60) -> [Reading] {
+                let g = Double(mgdl)
+                let hours = stride(from: 180.0, to: 0, by: -5).filter { $0 != 95 }.map { k -> Reading in
+                    let v = g - 40 * rate * (1 - exp(-k / 40)) + 24 * pow(1 - exp(-k / 45), 2) * sin(k / 28 + 0.6)
+                    return Reading(
+                        t: now.addingTimeInterval(-age - k * 60), mgdl: Int(min(400, max(40, v)).rounded()),
+                        sensorRate: rate)
+                }
+                return day.filter { $0.t < now.addingTimeInterval(-age - 181 * 60) } + hours
+                    + [Reading(t: now.addingTimeInterval(-age), mgdl: mgdl, sensorRate: rate)]
+            }
+            let values = [
+                leading(112, rate: -0.4), leading(50, rate: -1.6), leading(62, rate: -1.6), leading(210, rate: 1.2),
+                leading(276, rate: 0.4), leading(320, rate: 1.2), leading(131, rate: 0, age: 12 * 60),
+            ]
+            func strips(_ style: MenubarStyle) -> Scene {
+                let titles = values.map { title($0, style: style) }
+                return Scene(
+                    view: AnyView(
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(MenubarStrip.Ground.allCases, id: \.self) { ground in
+                                HStack(spacing: 0) {
+                                    ForEach(titles.indices, id: \.self) {
+                                        MenubarStrip(title: titles[$0], ground: ground)
+                                    }
+                                }
                             }
-                        }
-                    }))
+                        }))
+            }
+            let inks = strips(MenubarStyle())
+            // every menu bar style (#258, #219): value text / pill when very low or very high / pill, coloured or in
+            // the bar's ink, the arrow or the sparkline
+            var styles: [(String, Scene)] = []
+            for value in MenubarStyle.Value.allCases {
+                for color in [true, false] {
+                    for trend in MenubarStyle.Trend.allCases {
+                        styles.append(
+                            (
+                                "menubar-style-\(value.rawValue)-\(color ? "color" : "ink")-\(trend.rawValue)",
+                                strips(MenubarStyle(value: value, color: color, trend: trend))
+                            ))
+                    }
+                }
+            }
 
             // Nightscout as the source: a sensor its site started 30 min ago (warming, no reading since), and one that
             // started 16 days ago (ended a day ago; its last readings from before)
@@ -260,7 +294,7 @@
                             ]))
                 ),
             ]
-            return nightscout + libreLinkUp + [
+            return nightscout + libreLinkUp + styles + [
                 // in range, every range's colour and stale on the bar, over a wallpaper and with Reduce Transparency
                 ("menubar-inks", inks),
                 ("panel-following", scene(readings: ending(112, rate: -0.4))),
@@ -357,27 +391,22 @@
         var ground = Ground.bar
 
         var body: some View {
-            HStack(spacing: 3) {
-                Text(AttributedString(StatusItemController.attributed(title)))
-                if let image = StatusItemController.image(title) {
-                    Image(nsImage: image).renderingMode(image.isTemplate ? .template : .original)
-                }
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 24)
-            .background {
-                switch ground {
-                case .bar: Rectangle().fill(.bar)
-                case .wallpaper:
-                    ZStack {
-                        LinearGradient(
-                            colors: [.indigo, .orange, .teal, .pink], startPoint: .leading, endPoint: .trailing)
-                        Rectangle().fill(.bar)
+            MenubarItemView(title: title)
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background {
+                    switch ground {
+                    case .bar: Rectangle().fill(.bar)
+                    case .wallpaper:
+                        ZStack {
+                            LinearGradient(
+                                colors: [.indigo, .orange, .teal, .pink], startPoint: .leading, endPoint: .trailing)
+                            Rectangle().fill(.bar)
+                        }
+                    case .solid: Color(nsColor: .windowBackgroundColor)
                     }
-                case .solid: Color(nsColor: .windowBackgroundColor)
                 }
-            }
-            .accessibilityLabel(title.accessibilityLabel)
+                .accessibilityLabel(title.accessibilityLabel)
         }
     }
 

@@ -68,7 +68,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         guard let button = item.button else { return }
         button.attributedTitle = Self.attributed(title)
         button.image = Self.image(title)
-        button.imagePosition = title.value.isEmpty && !title.muted ? .imageOnly : .imageTrailing
+        button.imagePosition = (title.value.isEmpty || title.pill) && !title.muted ? .imageOnly : .imageTrailing
         button.toolTip = title.tooltip
         button.setAccessibilityLabel(title.accessibilityLabel)
     }
@@ -92,7 +92,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         } ?? false
     }
 
-    /// The mute bell before the value, the value (struck when stale) in its range colour.
+    /// The mute bell before the value, the value (struck when stale) in its range colour; a pill's value is in the
+    /// picture instead.
     static func attributed(_ title: MenubarTitle) -> NSAttributedString {
         var attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
@@ -109,41 +110,18 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             out.append(NSAttributedString(attachment: bell))
             out.addAttribute(
                 .foregroundColor, value: NSColor.secondaryLabelColor, range: NSRange(location: 0, length: out.length))
-            if !title.value.isEmpty { out.append(NSAttributedString(string: "\u{2009}", attributes: attributes)) }
+            if !title.value.isEmpty && !title.pill {
+                out.append(NSAttributedString(string: "\u{2009}", attributes: attributes))
+            }
         }
-        out.append(NSAttributedString(string: title.value, attributes: attributes))
+        // a pill carries the value in the picture
+        if !title.pill { out.append(NSAttributedString(string: title.value, attributes: attributes)) }
         return out
     }
 
-    /// The trend arrow at its angle (the card's own, `GlucoseCard.trendImage`), the no-trend ring, or the symbol that
-    /// stands for no readings / the sensor's end. Without a range colour it's a template: it follows the menu bar.
-    static func image(_ title: MenubarTitle) -> NSImage? {
-        let ink = color(title.tint)
-        switch title.mark {
-        case .arrow, .ring:
-            let (rate, band): (Double?, Int?) = if case .arrow(let r, let b) = title.mark { (r, b) } else { (nil, nil) }
-            let size: CGFloat = 15
-            // drawn when the bar draws it, in the ink of the bar's appearance then (light / dark)
-            let img = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
-                let color = (ink ?? .black).cgColor
-                guard
-                    let cg = GlucoseCard.trendImage(rate: rate, band: band, size: size, scale: 2, color: color),
-                    let ctx = NSGraphicsContext.current?.cgContext
-                else { return false }
-                ctx.draw(cg, in: rect)
-                return true
-            }
-            img.isTemplate = ink == nil
-            return img
-        case .symbol(let name):
-            let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: .medium))
-            img?.isTemplate = true
-            return img
-        case .none:
-            return nil
-        }
-    }
+    /// The picture beside the title (`MenubarPicture`): the value's pill, the trend arrow or ring, the sparkline, or
+    /// the symbol that stands for no readings / the sensor's end.
+    static func image(_ title: MenubarTitle) -> NSImage? { MenubarPicture.image(title) }
 
     @objc private func clicked(_ sender: NSStatusBarButton) {
         let event = NSApp.currentEvent

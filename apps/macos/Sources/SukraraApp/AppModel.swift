@@ -231,6 +231,8 @@ public final class AppModel {
     /// the one picked). A leave is final, so it is never left without the person's answer.
     @ObservationIgnored var onFollowBehind: ((SourceKind) -> Void)?
     var unit: GlucoseUnit = .mgdl
+    /// How the status item looks (Settings › General › Menu bar): this Mac's own, never mirrored.
+    var menubarStyle = MenubarStyle()
     /// The card's settings (bands, hours…): this Mac's, or the wearer's mirrored ones (`GraphConfig.load`).
     var graph = GraphConfig() {
         didSet {
@@ -1004,6 +1006,7 @@ public final class AppModel {
         let data = cardData
         return MenubarTitle.of(
             look: GlucoseCard.face(data, unit: unit, surface: .menubarTitle), data: data, config: graph,
+            style: menubarStyle,
             spoken: GlucoseCard.accessibilityLabel(cardData, unit: unit, surface: .menubarTitle, config: graph),
             alerts: alerts?.ui ?? .idle, reason: notMonitoringReason)
     }

@@ -60,6 +60,8 @@ import Testing
             t("report.days", MacSettings.reportDays),
             t("general.readAloudShortcut", MacSettings.readAloudShortcut), t(json, MacSettings.alerts),
             t("alerts.throughFocus", MacSettings.throughFocus), t("alerts.quietHidden", MacSettings.quietHidden),
+            t("statusbar.macValue", MacSettings.menubarValue), t("statusbar.macColor", MacSettings.menubarColor),
+            t("statusbar.macTrend", MacSettings.menubarTrend),
         ]
 
     /// The schema's rows as JSON (the defaults and values the generated spec doesn't carry), by id.

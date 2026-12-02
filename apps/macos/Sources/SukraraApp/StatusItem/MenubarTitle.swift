@@ -66,6 +66,53 @@ enum MenubarInk {
     }
 }
 
+/// How the status item looks (Settings › General › Menu bar; schema `statusbar.macValue`, `statusbar.macColor`,
+/// `statusbar.macTrend`): the value as text or a pill, coloured by range or not, the trend as the arrow or a sparkline.
+struct MenubarStyle: Equatable, Sendable {
+    enum Value: String, CaseIterable, Sendable {
+        /// Text, and a pill when very low or very high (#258, the owner: urgent low and very high; low and high stay
+        /// text).
+        case mixed
+        case text
+        case pill
+    }
+
+    enum Trend: String, CaseIterable, Sendable {
+        case arrow
+        /// The last hours as a line, Sukrara Aura's (#219).
+        case sparkline
+    }
+
+    var value = Value.mixed
+    var color = true
+    var trend = Trend.arrow
+
+    init(value: Value = .mixed, color: Bool = true, trend: Trend = .arrow) {
+        self.value = value
+        self.color = color
+        self.trend = trend
+    }
+
+    /// The stored choices (unknown values read as the default).
+    init(store: SettingsStoring) {
+        value = Value(rawValue: store.value(MacSettings.menubarValue)) ?? .mixed
+        color = store.value(MacSettings.menubarColor)
+        trend = Trend(rawValue: store.value(MacSettings.menubarTrend)) ?? .arrow
+    }
+
+    /// The ranges the mixed style shows as a pill: the urgent ones.
+    static let pillRanges: Set<RangeState> = [.veryLow, .veryHigh, .extremelyHigh]
+
+    /// Whether a current value in `range` (nil = in range) is a pill.
+    func pill(_ range: RangeState?) -> Bool {
+        switch value {
+        case .text: false
+        case .pill: true
+        case .mixed: range.map(Self.pillRanges.contains) ?? false
+        }
+    }
+}
+
 /// What the status item shows: the value's decision from the one renderer (`GlucoseCard.face`, surface
 /// `.menubarTitle`: value, strike when stale, the trend, warm-up / ended / no readings), its range colour
 /// (`GlucoseCard.range`), the mute bell and the tooltip. It adds no freshness or value logic of its own.
@@ -76,6 +123,8 @@ struct MenubarTitle: Equatable {
         case arrow(rate: Double, band: Int)
         /// The "no trend" ring (a value without a rate).
         case ring
+        /// The sparkline of the last hours (`GlucoseCard.sparkline`), with the trend's ray when there's a rate.
+        case spark(MenubarSpark)
         /// An SF Symbol instead of a value (no readings for 20 min, the sensor ended), or beside the warm-up's time left.
         case symbol(String)
         case none
@@ -99,6 +148,8 @@ struct MenubarTitle: Equatable {
     var tint: Tint
     /// Struck through and dimmed: the reading is stale (5–20 min old).
     var strike: Bool
+    /// The value cut out of a filled pill (`MenubarStyle.pill`): a current value only, never a struck one.
+    var pill = false
     /// The bell with a slash: Mute all or a side's mute is on (the panel says which and until when).
     var muted: Bool
     /// The VoiceOver sentence: the renderer's value sentence, then the mute.
@@ -123,8 +174,8 @@ struct MenubarTitle: Equatable {
     static let warmupSymbol = "hourglass"
 
     static func of(
-        look: GlucoseLook, data: CardData? = nil, config: GraphConfig = GraphConfig(), spoken: String,
-        alerts: AlertUIState, reason: String?
+        look: GlucoseLook, data: CardData? = nil, config: GraphConfig = GraphConfig(), style: MenubarStyle = .init(),
+        spoken: String, alerts: AlertUIState, reason: String?
     ) -> MenubarTitle {
         let muted =
             alerts.muteAllUntil != nil
@@ -139,6 +190,7 @@ struct MenubarTitle: Equatable {
         var value: String
         var mark = Mark.none
         var tint = Tint.plain
+        var pill = false
         var tooltip = "Sukrara"
         var label = reason.map { look.state == .value ? spoken : $0 } ?? spoken
         switch look.state {
@@ -155,13 +207,17 @@ struct MenubarTitle: Equatable {
             case .noTrend: mark = .ring
             case nil: mark = .none
             }
+            if style.trend == .sparkline, let data, look.trend != nil {
+                mark = .spark(MenubarSpark(data, config: config, rate: look.trend == .arrow ? look.rate : nil))
+            }
+            // the range in words in the tooltip (#26: never by colour alone; VoiceOver's sentence says it too)
+            let range = look.strike ? nil : data.flatMap { GlucoseCard.range($0, config: config) }
             if look.strike {
                 tint = .grey
-            } else if let range = data.flatMap({ GlucoseCard.range($0, config: config) }) {
+            } else if let range, style.color {
                 tint = .range(range)
             }
-            // the range in words where the colour shows it (#26: never by colour alone; VoiceOver's sentence says it too)
-            let range: RangeState? = if case .range(let r) = tint { r } else { nil }
+            pill = !look.strike && style.pill(range)
             if let readAt {
                 tooltip =
                     if let range {
@@ -210,7 +266,52 @@ struct MenubarTitle: Equatable {
             label += ". " + L10n.t("Alerts muted")
         }
         return MenubarTitle(
-            text: text, value: value, mark: mark, tint: tint, strike: look.strike, muted: muted,
+            text: text, value: value, mark: mark, tint: tint, strike: look.strike, pill: pill, muted: muted,
             accessibilityLabel: label, tooltip: tooltip)
+    }
+}
+
+/// What the menu bar's sparkline draws: the last 3 hours of readings (and 5 min more), the moment it's drawn for, the
+/// range's limits and the trend's rate (nil = no trend: no ray, a hollow dot). Only what the line shows, so the title
+/// changes only when the line does.
+struct MenubarSpark: Equatable {
+    var readings: [GraphReading]
+    var now: TimeInterval
+    var bands: Bands
+    var rate: Double?
+
+    init(readings: [GraphReading], now: TimeInterval, bands: Bands, rate: Double?) {
+        self.readings = readings
+        self.now = now
+        self.bands = bands
+        self.rate = rate
+    }
+
+    init(_ data: CardData, config: GraphConfig, rate: Double?) {
+        let newest = data.latest?.t ?? data.now
+        self.init(
+            readings: data.readings.filter { newest - $0.t <= 185 * 60 }, now: data.now, bands: config.bands,
+            rate: rate)
+    }
+}
+
+extension MenubarTitle {
+    /// A made-up reading of `mgdl` a minute ago with the last 3 hours leading to it (Sukrara Aura's made-up hours,
+    /// SPEC §3), as the status item would show it in `style`: Settings › General › Menu bar's previews.
+    static func sample(
+        _ mgdl: Int, rate: Double, unit: GlucoseUnit, style: MenubarStyle, config: GraphConfig = GraphConfig(),
+        now: Date = Date()
+    ) -> MenubarTitle {
+        let t = now.timeIntervalSince1970 - 60
+        let g = Double(mgdl)
+        let band = TrendRate.plainBand(rate)
+        let readings = stride(from: 180.0, through: 0, by: -5).map { k in
+            let v = g - 40 * rate * (1 - exp(-k / 40)) + 24 * pow(1 - exp(-k / 45), 2) * sin(k / 28 + 0.6)
+            return GraphReading(t: t - k * 60, v: k == 0 ? g : min(400, max(40, v)), rate: rate, band: band)
+        }
+        let data = CardData(readings: readings, now: now.timeIntervalSince1970)
+        return of(
+            look: GlucoseCard.face(data, unit: unit, surface: .menubarTitle), data: data, config: config,
+            style: style, spoken: "", alerts: .idle, reason: nil)
     }
 }
