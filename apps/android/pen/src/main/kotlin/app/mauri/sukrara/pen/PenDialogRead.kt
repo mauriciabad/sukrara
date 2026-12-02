@@ -99,8 +99,7 @@ internal class PenDialogRead(
                             view.post { PenHaptics.play(view, PenHaptics.Moment.Failure) }
                             return@async failed()
                         } ?: return@async null
-                // the dialog shows this read (its own *Undo*): no heads-up over it, and the last read's goes
-                runCatching { module.notices.cancelRead() }
+                runCatching { module.notices.read(st, module.notifyAfterRead(), module.pens.canUndo(st.undo)) }
                 val newest = st.entries.maxByOrNull { it.t }
                 view.post { PenHaptics.play(view, if (newest != null) PenHaptics.Moment.Success else PenHaptics.Moment.Nothing) }
                 if (newest == null) {

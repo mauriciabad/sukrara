@@ -768,6 +768,16 @@ object SettingsIndex {
 
             val pens = SettingsRoute.Pens
             rows(pens, null, R.string.st_pens_reading to null, pensOnly = true)
+            add(
+                SearchEntry(
+                    R.string.st_pens_notify,
+                    SearchTarget.Page(pens),
+                    trail(pens),
+                    summary = R.string.st_pens_notify_summary,
+                    keywords = R.string.st_pens_notify_keywords,
+                    pensOnly = true,
+                ),
+            )
             pageRow(SettingsRoute.PenDetection, null, pensOnly = true)
             rows(pens, R.string.st_pens_yours, R.string.st_pens_yours to null, pensOnly = true)
             val detection = SettingsRoute.PenDetection

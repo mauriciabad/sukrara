@@ -54,13 +54,10 @@ class PenTapActivity : Activity() {
 }
 
 /**
- * The pen tap from any app: a small translucent window at the bottom (no scrim) shows *Reading your pen…* while the pen
- * is read on a background thread. A plain result ([PenShow.Notification]: logged, *Nothing new*, a failure) is then a
- * heads-up notification with its haptic, and the window goes at once: as an activity it takes every touch while it shows
- * (#235: Android's input sink outside it), so it never stays for something that asks nothing. A read that asks something
- * keeps the card, which closes by itself after the user's accessibility timeout (never while TalkBack is inside it); a
- * tap outside, Back or *Close* closes it at once. A tag that never answers the pen's selection (a bank card) shows
- * nothing at all.
+ * The pen tap from any app: a small translucent window at the bottom (no scrim, the app behind stays usable) reads the
+ * pen on a background thread, vibrates, shows the result card and closes by itself after the user's accessibility
+ * timeout (never while TalkBack is inside it). A tap outside, Back or *Close* closes it at once. A tag that never
+ * answers the pen's selection (a bank card) shows nothing at all.
  */
 class PenReadActivity : ComponentActivity() {
     private val module get() = (application as PensHost).pens
@@ -75,14 +72,8 @@ class PenReadActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
         // a debug preview (a made-up read the debug receiver applied) shows the card it left; a recreated window
         // (rotation, dark mode) shows the card it had and never reads the tag again
-        if (savedInstanceState != null) {
+        if (intent.getBooleanExtra(PREVIEW, false) || savedInstanceState != null) {
             showing.value = true
-        } else if (intent.getBooleanExtra(PREVIEW, false)) {
-            showing.value = true
-            module.pens.read.value?.let { st ->
-                val m = if (st.stage == PenReadState.Stage.Failed) PenHaptics.Moment.Failure else PenHaptics.Moment.Success
-                module.scope.launch { result(st, m) }
-            }
         } else {
             start(intent)
         }
@@ -194,8 +185,7 @@ class PenReadActivity : ComponentActivity() {
 
                 PenTag.Outcome.Failed -> {
                     module.pens.failed()
-                    module.pens.read.value
-                        ?.let { result(it, PenHaptics.Moment.Failure) }
+                    view.post { PenHaptics.play(view, PenHaptics.Moment.Failure) }
                 }
 
                 PenTag.Outcome.Pen -> {
@@ -204,8 +194,7 @@ class PenReadActivity : ComponentActivity() {
                             .onFailure { Log.e(TAG, "pen read not applied", it) }
                             .getOrElse {
                                 module.pens.failed()
-                                module.pens.read.value
-                                    ?.let { result(it, PenHaptics.Moment.Failure) }
+                                view.post { PenHaptics.play(view, PenHaptics.Moment.Failure) }
                                 return@launch
                             }
                     if (st == null) {
@@ -215,34 +204,10 @@ class PenReadActivity : ComponentActivity() {
                     val r = st.report
                     val nothing =
                         r != null && !r.first && r.created.isEmpty() && r.merged.isEmpty() && r.updated.isEmpty() && r.asked.isEmpty()
-                    result(st, if (nothing) PenHaptics.Moment.Nothing else PenHaptics.Moment.Success)
+                    view.post { PenHaptics.play(view, if (nothing) PenHaptics.Moment.Nothing else PenHaptics.Moment.Success) }
+                    runCatching { module.notices.read(st, module.notifyAfterRead(), module.pens.canUndo(st.undo)) }
                 }
             }
-        }
-    }
-
-    /**
-     * A finished read: a plain result posts its heads-up, plays its haptic while this window is still in front, and
-     * the window goes (nothing stays over the app); one that asks something stays on the card, and the last read's
-     * notification goes (its *Undo* would only be refused now).
-     */
-    private suspend fun result(
-        st: PenReadState,
-        moment: PenHaptics.Moment,
-    ) {
-        val module = module
-        val view = window.decorView
-        val show = PenShow.of(st, PenCardText(this).card(st), module.notifyBlocked())
-        if (show == PenShow.Notification) {
-            runCatching { module.notices.read(st, module.pens.canUndo(st.undo)) }
-            view.post {
-                showing.value = false
-                PenHaptics.play(view, moment)
-                view.postDelayed({ finish() }, 250)
-            }
-        } else {
-            runCatching { module.notices.cancelRead() }
-            view.post { PenHaptics.play(view, moment) }
         }
     }
 
