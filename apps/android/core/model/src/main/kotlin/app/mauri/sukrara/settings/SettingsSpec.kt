@@ -261,6 +261,7 @@ object SettingsSpec {
         SettingInfo("pens.matchUnits", "number", "penMatchUnits", false, null, "pens:penMatchUnits", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("pens.matchShare", "number", "penMatchShare", false, null, "pens:penMatchShare", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("pens.offer", "number", "penOffer", false, null, "pens:penOffer", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
+        SettingInfo("pens.notify", "bool", null, false, null, "pens:penNotify", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("pens.pen", "group", null, false, null, "pens:pens", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("sensorCalendar.on", "bool", null, false, null, "integrations:sensorCalendar", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
         SettingInfo("sensorCalendar.calendarId", "enum", null, false, null, "integrations:sensorCalendarId", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
@@ -381,6 +382,7 @@ object SettingsSpec {
         const val PEN_MATCH_UNITS = "penMatchUnits"
         const val PEN_MATCH_SHARE = "penMatchShare"
         const val PEN_OFFER = "penOffer"
+        const val PEN_NOTIFY = "penNotify"
         const val PENS = "pens"
         const val SENSOR_CALENDAR = "sensorCalendar"
         const val SENSOR_CALENDAR_ID = "sensorCalendarId"

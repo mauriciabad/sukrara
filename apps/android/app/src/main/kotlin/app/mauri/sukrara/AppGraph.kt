@@ -1567,13 +1567,13 @@ class AppGraph(
         val info = NotificationGroups.Group.INFO
 
         fun id(kind: PenNotificationPorts.Kind) =
-            if (kind == PenNotificationPorts.Kind.Read) NotificationIds.PEN_READS else NotificationIds.PEN_CHECK
+            if (kind == PenNotificationPorts.Kind.Read) NotificationIds.PEN_RESULTS else NotificationIds.PEN_CHECK
 
         fun channel(kind: PenNotificationPorts.Kind) =
             if (kind ==
                 PenNotificationPorts.Kind.Read
             ) {
-                Channels.PEN_READS
+                Channels.PEN_RESULTS
             } else {
                 Channels.PEN_CHECK
             }
@@ -1601,7 +1601,7 @@ class AppGraph(
             scope = scope,
             ports =
                 PenNotificationPorts(
-                    readsChannel = Channels.PEN_READS,
+                    readsChannel = Channels.PEN_RESULTS,
                     checkChannel = Channels.PEN_CHECK,
                     group = info.key,
                     post = { kind, n -> NotificationGroups.post(app, id(kind), n, info, channel(kind)) },

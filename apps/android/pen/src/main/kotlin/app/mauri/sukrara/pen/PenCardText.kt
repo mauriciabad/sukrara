@@ -72,39 +72,6 @@ data class PenCard(
 }
 
 /**
- * Where a read shows (#235): a plain result (logged, *Nothing new*, a failure…) is a heads-up [Notification] that never
- * blocks the app behind it; only a read that asks the person something (*Turn on* / *No*, *Log 1.5u*, *Same injection*,
- * *Review*, *Check it*…) keeps the [Card], an activity window that takes every touch while it shows. Blocked *Pen reads*
- * notifications fall back to the card, so a result is never lost.
- */
-enum class PenShow {
-    Notification,
-    Card,
-    ;
-
-    companion object {
-        /** The card asks something: an answer beyond *Undo* and *Add treatment*. */
-        fun asks(card: PenCard): Boolean = card.actions.any { it != PenAction.Undo && it != PenAction.AddTreatment }
-
-        fun of(
-            st: PenReadState,
-            card: PenCard,
-            notifyBlocked: Boolean,
-        ): PenShow =
-            when {
-                // the read itself (hold still, the ring filling) shows on the card for its second or two
-                st.stage == PenReadState.Stage.Reading -> Card
-
-                asks(card) -> Card
-
-                notifyBlocked -> Card
-
-                else -> Notification
-            }
-    }
-}
-
-/**
  * Every pen sentence the read card and the notifications show (amounts `8.5u`: dot, lowercase `u`, no space; times in
  * the phone's clock format). The strings are resources (en + es); this only composes them.
  */
