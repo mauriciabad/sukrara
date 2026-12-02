@@ -162,7 +162,8 @@ class HistoryImporterTest {
 
     /**
      * #213, the owner's file of 18 Nov (shape only, synthetic ids): the Libre 3 app holding the sensor logs a dose with a
-     * note as two records of the same minute (insulin, then a custom note), next to Sukrara's own upload of a pen dose.
+     * note as two records of the same minute (insulin, then a custom note), next to Sukrara's own upload of a pen dose;
+     * they come back as one dose with its note (#228).
      */
     @Test
     fun `issue 213 - the Libre app's dose and note come in from LibreView's file, Sukrara's own uploaded dose doesn't twice`() =
@@ -193,22 +194,22 @@ class HistoryImporterTest {
             importer.importFile(file)
             val done = importer.state.value as ImportState.Done
             assertEquals(ImportSource.LibreView, done.source)
-            // the 0.1 u long-acting dose and its note (LibreView keeps them as two records); the pen dose is already here
-            assertEquals(2, done.tally.entries)
+            // the 0.1 u long-acting dose with its note (LibreView keeps them as two records of one minute, #228: one entry
+            // again); the pen dose is already here
+            assertEquals(1, done.tally.entries)
             assertEquals(1, done.tally.alreadyHere)
             val added = treatments.all.filter { it.imported }.map { it.treatment }
             assertEquals(
-                setOf(TreatmentKind.LongInsulin to 0.1, TreatmentKind.Note to 0.0),
-                added.map { it.kind to it.amount }.toSet(),
+                listOf(Triple(TreatmentKind.LongInsulin, 0.1, "Test treatment with note")),
+                added.map { Triple(it.kind, it.amount, it.note) },
             )
-            assertEquals("Test treatment with note", added.single { it.kind == TreatmentKind.Note }.note)
             assertTrue(added.all { it.at == Instant.parse("2026-11-14T01:19:00Z") })
             // the pen dose stays Sukrara's own (it goes to LibreView; the imported ones never do)
             assertEquals(null, treatments.get("pen")!!.importedFrom)
 
             importer.importFile(file)
             assertEquals(0, (importer.state.value as ImportState.Done).tally.added)
-            assertEquals(3, treatments.all.size)
+            assertEquals(2, treatments.all.size)
         }
 
     @Test

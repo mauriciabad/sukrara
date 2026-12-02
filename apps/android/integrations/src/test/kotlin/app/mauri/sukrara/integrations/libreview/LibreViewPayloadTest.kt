@@ -33,6 +33,7 @@ class LibreViewPayloadTest {
                 o["u"]!!.jsonPrimitive.long,
                 o["del"]!!.jsonPrimitive.boolean,
                 o["lv"]!!.jsonPrimitive.long,
+                o["nr"]?.jsonPrimitive?.long ?: 0L,
             )
         }
 
@@ -42,6 +43,18 @@ class LibreViewPayloadTest {
         for (r in fx["recordNumbers"]!!.jsonArray) {
             val (id, v, rn) = r.jsonArray.map { it.jsonPrimitive }
             assertEquals(id.content, rn.long, LibreViewPayload.recordNumber(id.content, kinds.getValue(id.content), v.long))
+        }
+    }
+
+    /** #228: an insulin or carbs entry's note goes as its own note record, numbered by the note and its time. */
+    @Test
+    fun `note record numbers match the contract`() {
+        val rows = fx["noteRecordNumbers"]!!.jsonArray
+        assertEquals(true, rows.size >= 5)
+        for (r in rows) {
+            val (id, t, n, rn) = r.jsonArray.map { it.jsonPrimitive }
+            assertEquals(n.content, rn.long, LibreViewPayload.noteRecordNumber(id.content, t.long, n.content))
+            assertEquals(16L, rn.long and 0xFF)
         }
     }
 

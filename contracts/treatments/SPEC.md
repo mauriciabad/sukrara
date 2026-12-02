@@ -18,7 +18,7 @@ One JSON object per treatment. The same shape is stored on disk, sent over BLE a
 | `k` | `rapid` \| `long` (insulin units) · `carbs` (grams) · `note` (text only). Immutable after creation. |
 | `a` | amount: insulin with 1 decimal, carbs whole grams, `0` for notes |
 | `t` | when it happened, epoch **seconds** (UTC) |
-| `n` | free text (LibreView only carries it for `note`); ≤ 100 UTF-8 bytes |
+| `n` | free text (LibreView: a `note`'s text, and an insulin's or carbs' note as its own note record, §3); ≤ 100 UTF-8 bytes |
 | `u` | last modified, epoch **milliseconds** — the version for last-writer-wins |
 | `del` | tombstone (deleted treatments are kept so the delete syncs and reaches LibreView) |
 | `o` | device that created it: `phone` \| `mac` |
@@ -161,6 +161,17 @@ retraction, else empty.
   16 ≤ h < 22 Dinner; otherwise Snack.
 - note → `genericEntries`:
   `{"type":"com.abbottdiabetescare.informatics.customnote","extendedProperties":{"factoryTimestamp":"UTC_MIN","text":"<n>",DEL"linkedGlucoseRecordNumber":"0"},"recordNumber":N,"timestamp":"LOCAL_MIN"}`
+- **an insulin's or carbs' note** (#228) → its own note record in `genericEntries`, the same shape with the
+  treatment's `t` and `n`, as the Libre app sends a dose's note (a note row of the dose's minute). Its number depends
+  on the note and its time only, not on the version, so an edit of the amount leaves it alone:
+  `noteRecordNumber(id, t, n) = (first 5 bytes of SHA-256("note:<id>:<t>:<n>")) << 8 | 16`. The uploader keeps the
+  note record LibreView has per treatment (`nr`, 0 = none; uploader state, like `lv`, never synced). Wanted =
+  not `del` and `n` ≠ `""`; then: a retraction of `nr` (`DEL`, the treatment's current `t` and `n`) if `nr` ≠ 0 and
+  `nr` ≠ the wanted number (note or time changed, note removed, treatment deleted), then the wanted number if it
+  isn't `nr`. A kind change (rapid ↔ long ↔ carbs) leaves the note record alone. In `genericEntries` each treatment
+  sorted as above brings its records in turn: a `note` its versions, an insulin or carbs entry its note records.
+  Vectors: `libreview-fixture.json` (`nr` on a treatment, `noteRecordNumbers` = `[id, t, n, number]`). On import, a
+  note row on the minute of a dose of the same device becomes that dose's note (one note per dose).
 
 **Glucose** (phone only — it has the sensor serial and life counts):
 `histor = fold(c in last 9 chars of serial: acc = acc << 5 | unalf(c)) << 19` (64-bit wrapping),
