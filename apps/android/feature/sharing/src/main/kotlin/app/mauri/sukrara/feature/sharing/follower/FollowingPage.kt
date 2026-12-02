@@ -39,10 +39,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mauri.sukrara.core.model.Link
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.designsystem.avatar.AvatarImage
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.sharing.WearerSourceText
+import app.mauri.sukrara.designsystem.sharing.wearerSourceState
 import app.mauri.sukrara.feature.sharing.ConfirmWhenAllowed
 import app.mauri.sukrara.feature.sharing.FollowerSharing
 import app.mauri.sukrara.feature.sharing.LeaveAnswers
@@ -54,6 +57,7 @@ import app.mauri.sukrara.feature.sharing.NearbyFixRow
 import app.mauri.sukrara.feature.sharing.PairingCodeCard
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.feature.sharing.nearbySummary
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.share.ble.AndroidNearbyCentral
@@ -270,6 +274,7 @@ fun FollowingContent(
                                 },
                                 style = MaterialTheme.typography.bodyLarge,
                             )
+                            state.source?.let { WearerSourceRows(it) }
                             Text(
                                 stringResource(if (state.canWrite) R.string.sh_following_can_write else R.string.sh_following_cannot_write),
                                 style = MaterialTheme.typography.bodyLarge,
@@ -312,5 +317,32 @@ fun FollowingContent(
             }
         }
         links()
+    }
+}
+
+/**
+ * What the followed person's phone says of its source (#265): *Their source: LibreLinkUp* with how it is doing
+ * (*Working*, or the reason's sentence, in the error colour), and *Sensor: FreeStyle Libre 3* when their phone reads it
+ * itself. Nothing to tap: the fix is on their phone.
+ */
+@Composable
+private fun WearerSourceRows(source: WearerSource) {
+    val name = WearerSourceText.name(source.kind)?.let { stringResource(it) } ?: source.src
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.sh_following_row, stringResource(DsR.string.ds_wearer_row_source), name),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            wearerSourceState(source, source.until?.let { ClockText.time(it.epochSecond) }),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (source.fine) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+        )
+        WearerSourceText.sensor(source)?.let {
+            Text(
+                stringResource(R.string.sh_following_row, stringResource(DsR.string.ds_wearer_row_sensor), it),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
     }
 }

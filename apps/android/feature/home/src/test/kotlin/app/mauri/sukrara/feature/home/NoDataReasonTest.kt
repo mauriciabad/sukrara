@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.StopReason
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.feature.home.Samples.NOW
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,7 +29,10 @@ import org.junit.Test
 import java.time.Duration
 
 class NoDataReasonTest {
-    private fun reason(state: GlucoseState) = NoDataReason.of(state, homeLook(state, NOW, GlucoseUnit.MGDL))
+    private fun reason(
+        state: GlucoseState,
+        now: java.time.Instant = NOW,
+    ) = NoDataReason.of(state, homeLook(state, now, GlucoseUnit.MGDL), now = now)
 
     @Test fun `a fresh value has no reason`() = assertNull(reason(Samples.wearer()))
 
@@ -99,7 +103,52 @@ class NoDataReasonTest {
     @Test fun `follower silence names when the wearer was last heard`() {
         val heard = NOW.minus(Duration.ofMinutes(30))
         val state = Samples.wearer(ageMin = 30).copy(spec = SourceSpec.TheirSukrara, link = LinkState("Ana", heard))
-        assertEquals(NoDataReason.WearerSilent(heard), reason(state))
+        assertEquals(NoDataReason.WearerSilent(heard), reason(state, NOW))
+    }
+
+    /**
+     * #265: their phone is heard (a source status 4 min ago) while LibreLinkUp brings nothing: the reason blames the
+     * source, never "their phone may be off"; 13 min without a word, it is their phone again.
+     */
+    @Test fun `a heard phone with a quiet source blames the source, a silent one the phone`() {
+        val heard = NOW.minus(Duration.ofMinutes(4))
+        val source = WearerSource("libreLinkUp", "noNewReadings", at = heard)
+        val state =
+            Samples
+                .wearer(
+                    ageMin = 30,
+                ).copy(spec = SourceSpec.TheirSukrara, link = LinkState("Ana", heard, active = true, source = source))
+        val quiet = reason(state, NOW)
+        assertEquals(NoDataReason.WearerSourceQuiet(source, heard), quiet)
+        assertNull(quiet?.action) // the fix is on their phone
+        // the same status, their phone not heard for 13 min: the phone
+        assertEquals(NoDataReason.WearerSilent(heard), reason(state, NOW.plus(Duration.ofMinutes(9))))
+        // a fresh value: no reason at all
+        assertNull(reason(state.copy(latest = Samples.wearer(ageMin = 1).latest), NOW))
+    }
+
+    /** contracts/sources/status.json `reasons`: which reason each case gets (the words: WearerSourceTextTest). */
+    @Test fun `status json reasons`() {
+        val heard = NOW.minus(Duration.ofMinutes(3))
+        StatusContract.reasons().forEach { c ->
+            val source = c.src?.let { WearerSource(it, c.st!!, until = c.until?.let { NOW.plusSeconds(3600) }, at = heard) }
+            val link =
+                LinkState(
+                    "Ana",
+                    if (c.heard) (if (c.connected) heard else NOW.minus(Duration.ofMinutes(40))) else null,
+                    active = true,
+                    source = source,
+                )
+            val state = Samples.wearer(ageMin = 45).copy(spec = SourceSpec.TheirSukrara, link = link)
+            val r = reason(state, NOW)
+            val kind =
+                when (r) {
+                    is NoDataReason.WearerSilent -> "silent"
+                    is NoDataReason.WearerSourceQuiet -> if (r.source.fine) "notArriving" else "source"
+                    else -> "other: $r"
+                }
+            assertEquals(c.name, c.reason, kind)
+        }
     }
 
     @Test fun `bluetooth off on a wearer with no value asks to turn it on`() {

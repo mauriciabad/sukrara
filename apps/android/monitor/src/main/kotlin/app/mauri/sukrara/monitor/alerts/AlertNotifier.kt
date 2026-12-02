@@ -22,7 +22,9 @@ import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -39,6 +41,7 @@ import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.SoundGap
 import kotlinx.coroutines.delay
+import java.time.Instant
 import java.util.Locale
 
 /**
@@ -73,6 +76,11 @@ class AlertNotifier(
     private val followUpdate: () -> LinkUpdate? = { null },
     /** Another app on this phone has the sensor too: no data says so (copy.json `why: two_apps`). */
     private val twoApps: () -> Boolean = { false },
+    /**
+     * A follower's link to the followed person (#265): no data says which side is quiet, their phone or its source
+     * (copy.json `why: wearer_phone` / `wearer_<src>`, LibreView's maintenance with its end); its timing is unchanged.
+     */
+    private val followLink: () -> LinkState? = { null },
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
 
@@ -134,7 +142,7 @@ class AlertNotifier(
             relaxedMin
                 .takeIf { it > 0 }
                 ?.let { ctx.getString(R.string.alert_relaxed_subtext, Durations.text(it.toLong(), words.durations)) }
-        val why = why()
+        val why = why(now)
         val buttons =
             listOfNotNull(
                 treatment(kind) ?: AlertButton.Update.takeIf { kind == AlertKind.NO_DATA && why == NoDataWhy.UpdateThisApp },
@@ -161,7 +169,7 @@ class AlertNotifier(
     }
 
     /** Why no data comes now, when known: LibreView's maintenance, two apps on the sensor, else a follower's version mismatch. */
-    private fun why(): NoDataWhy? =
+    private fun why(now: Long): NoDataWhy? =
         when {
             maintenance() != null -> {
                 NoDataWhy.Maintenance
@@ -175,13 +183,48 @@ class AlertNotifier(
                 when (runCatching(followUpdate).getOrNull()) {
                     LinkUpdate.ThisApp -> NoDataWhy.UpdateThisApp
                     LinkUpdate.Wearer -> NoDataWhy.UpdateWearer
-                    null -> null
+                    null -> runCatching(followLink).getOrNull()?.let { wearerWhy(it, Instant.ofEpochSecond(now)) }
                 }
             }
         }
 
+    /**
+     * A follower's no data, by which side is quiet (#265, contracts/sources/status.json): their phone isn't heard, or it
+     * is and its source brings nothing (LibreView's maintenance as such); null while following hasn't started or the
+     * source says it is fine (the readings aren't reaching this phone: no side to name).
+     */
+    private fun wearerWhy(
+        link: LinkState,
+        now: Instant,
+    ): NoDataWhy? {
+        if (!link.active) return null
+        if (!link.connected(now)) return NoDataWhy.WearerPhone
+        val source = link.source?.takeUnless { it.fine } ?: return null
+        if (source.st == "maintenance") return NoDataWhy.Maintenance
+        return when (source.kind) {
+            SourceKind.Sensor -> NoDataWhy.WearerSensor
+            SourceKind.PhoneApp -> NoDataWhy.WearerPhoneApp
+            SourceKind.Nightscout -> NoDataWhy.WearerNightscout
+            SourceKind.LibreLinkUp -> NoDataWhy.WearerLibreLinkUp
+            else -> NoDataWhy.WearerPhone
+        }
+    }
+
+    /** LibreView's maintenance on the followed person's phone, its end when known (#265). */
+    private fun wearerMaintenance(now: Long): Instant? =
+        runCatching(followLink)
+            .getOrNull()
+            ?.takeIf { it.active && it.connected(Instant.ofEpochSecond(now)) }
+            ?.source
+            ?.takeIf { it.st == "maintenance" }
+            ?.until
+
     /** LibreView's maintenance end as the card writes a time (*23:00*), null = not in one or no end known. */
     private fun maintenanceEnds(now: Long): String? =
+        wearerMaintenance(now)?.let { Freshness.timeText(it.epochSecond, now, ctx.resources.configuration.locales[0]) }
+            ?: ownMaintenanceEnds(now)
+
+    private fun ownMaintenanceEnds(now: Long): String? =
         maintenance()?.until?.let { Freshness.timeText(it.epochSecond, now, ctx.resources.configuration.locales[0]) }
 
     /** A side's muted note on the glucose notification: "Low alerts muted", its countdown, *Treatment* and *Unmute*. */

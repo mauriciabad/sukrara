@@ -42,6 +42,11 @@
     <string name="alert_context_update">actualiza Sukrara</string>
     <string name="alert_context_update_wearer">su Sukrara necesita actualizarse</string>
     <string name="alert_context_two_apps">tu sensor está en dos apps</string>
+    <string name="alert_context_wearer_phone">nada de su móvil</string>
+    <string name="alert_context_wearer_sensor">nada de su sensor</string>
+    <string name="alert_context_wearer_phone_app">nada de Juggluco</string>
+    <string name="alert_context_wearer_nightscout">nada de su sitio de Nightscout</string>
+    <string name="alert_context_wearer_libre_link_up">nada de LibreLinkUp</string>
     <string name="alert_text_no_data_last">Última lectura %1$s · %2$s</string>
     <string name="alert_relaxed_subtext">Avisos cada %1$s</string>
 

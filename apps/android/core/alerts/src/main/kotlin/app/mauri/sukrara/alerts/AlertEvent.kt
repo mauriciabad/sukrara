@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
  */
 @Serializable
 data class AlertEvent(
-    val v: Int = 2,
+    val v: Int = VERSION,
     val type: String = TYPE,
     val id: String,
     val k: AlertKind,
@@ -97,12 +97,15 @@ data class AlertEvent(
 
         fun answered(kind: AlertKind, id: String, at: Long) = AlertEvent(id = id, k = kind, state = State.ANSWERED, at = at)
 
+        /** The sharing format's version (contracts/apps/formats.json; `:core:protocol` Wire.V, AlertEventVersionTest). */
+        const val VERSION = 3
+
         fun encode(e: AlertEvent): String = json.encodeToString(serializer(), e)
 
         /** A decrypted payload as an alert event, or null (not one, another version, unknown kind). */
         fun decode(text: String): AlertEvent? =
             runCatching { json.decodeFromString(serializer(), text) }
                 .getOrNull()
-                ?.takeIf { it.v == 2 && it.type == TYPE }
+                ?.takeIf { it.v == VERSION && it.type == TYPE }
     }
 }

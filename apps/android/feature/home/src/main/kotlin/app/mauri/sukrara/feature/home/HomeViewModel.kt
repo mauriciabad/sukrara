@@ -358,7 +358,7 @@ class HomeViewModel(
                 glucose = glucose,
                 now = now,
                 look = look,
-                reason = NoDataReason.of(glucose, look, env.phoneApp, env.moveOffered, env.conflict, env.moveBack),
+                reason = NoDataReason.of(glucose, look, env.phoneApp, env.moveOffered, env.conflict, env.moveBack, now),
                 hiddenCountdowns = env.hiddenCountdowns.takeIf { glucose.spec?.owner == true } ?: HiddenCountdowns(),
                 maintenanceAhead =
                     env.maintenanceAhead?.takeIf {
@@ -414,7 +414,7 @@ class HomeViewModel(
             glucose = glucose,
             now = now,
             look = look,
-            reason = NoDataReason.of(glucose, look),
+            reason = NoDataReason.of(glucose, look, now = now),
             banner = null,
             firstProblem = null,
             nextSetupStep = null,

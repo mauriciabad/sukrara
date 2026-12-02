@@ -9,6 +9,7 @@ import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.SettingsPayload
+import app.mauri.sukrara.protocol.event.StatusPayload
 import app.mauri.sukrara.protocol.event.TreatmentPayload
 import app.mauri.sukrara.protocol.event.WireReading
 import app.mauri.sukrara.protocol.follow.FollowResult
@@ -37,6 +38,9 @@ class FollowerModel(private val crypto: NostrCrypto, initial: FollowerState) {
     var sensor: SensorLife? = null
     val treatments = linkedMapOf<String, TreatmentPayload>()
     var settings: SettingsPayload? = null
+
+    /** The newest source status and its `created_at`. */
+    var status: Pair<StatusPayload, Long>? = null
     val alerts = mutableListOf<AlertPayload>()
     var wearer: Profile? = null
 
@@ -132,6 +136,19 @@ class FollowerModel(private val crypto: NostrCrypto, initial: FollowerState) {
             )
             put("alerts", alerts.size)
             put("update", updateJson())
+            put(
+                "sourceStatus",
+                status?.let { (it, at) ->
+                    buildJsonObject {
+                        put("src", it.src)
+                        put("st", it.st)
+                        put("sensor", it.sensor)
+                        put("until", it.until)
+                        put("every", it.every)
+                        put("at", at)
+                    }
+                } ?: JsonNull,
+            )
         }
     }
 
@@ -153,6 +170,10 @@ class FollowerModel(private val crypto: NostrCrypto, initial: FollowerState) {
 
             is Item.Settings -> {
                 settings = item.settings
+            }
+
+            is Item.Status -> {
+                status = item.status to item.at
             }
 
             is Item.Alert -> {

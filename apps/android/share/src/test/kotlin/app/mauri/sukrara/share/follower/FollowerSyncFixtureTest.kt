@@ -68,6 +68,7 @@ class FollowerSyncFixtureTest {
                 "rotation",
                 "sensor-life",
                 "settings-mirror",
+                "source-status",
                 "treatments-writer",
             ),
             files,
@@ -207,6 +208,25 @@ class FollowerSyncFixtureTest {
                 }
             assertEquals("$name update", update, links.lastOrNull()?.update)
             assertEquals("$name stopped-sharing notice", removed, notices.lastOrNull() == FollowerNotice.Revoked)
+            // #265: the wearer's source status, kept in the record and handed to the link (what the reason and rows say)
+            val status = expected["sourceStatus"]?.takeIf { it != JsonNull }?.jsonObject
+            assertEquals(
+                "$name source status",
+                status?.let {
+                    listOf(
+                        it.str("src"),
+                        it.str("st"),
+                        it.getValue("every").jsonPrimitive.long,
+                        it.getValue("at").jsonPrimitive.long,
+                    )
+                },
+                record.status?.let { listOf(it.status.src, it.status.st, it.status.every, it.at) },
+            )
+            if (status != null) {
+                assertEquals("$name link source", status.str("st"), links.lastOrNull()?.source?.st)
+                // the status counts as hearing the phone
+                assertEquals("$name heard", true, (record.lastHeardAt ?: 0) >= status.getValue("at").jsonPrimitive.long)
+            }
         }
 
     private fun pair(o: JsonObject) = KeyPair(SecretKey.ofHex(o.str("sec"))!!, PublicKeyHex(o.str("pub")))

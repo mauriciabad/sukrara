@@ -570,7 +570,9 @@
     <string name="sh_following_waiting">Waiting for %1$s to allow you</string>
     <string name="sh_following_active">You follow %1$s</string>
     <string name="sh_following_ended">Not following %1$s</string>
-    <string name="sh_following_last_heard">Last reading arrived %1$s</string>
+    <string name="sh_following_last_heard">Last heard %1$s</string>
+    <!-- A row of what the followed person's phone says of its source (#265): "Their source: LibreLinkUp" -->
+    <string name="sh_following_row">%1$s: %2$s</string>
     <string name="sh_following_never">No reading has arrived yet</string>
     <string name="sh_following_can_write">You can add treatments to their log</string>
     <string name="sh_following_cannot_write">Only they can add treatments to their log</string>

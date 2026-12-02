@@ -16,8 +16,8 @@ object Wire {
     const val KIND_TO_FOLLOWER = 30501
     const val KIND_INVITE = 30502
 
-    /** Payload `v` of live, chunk, settings, roster, backup and 30500/30501 rumors. */
-    const val V = 2
+    /** Payload `v` of live, chunk, settings, status, roster, backup and 30500/30501 rumors (sharing format 3, #265). */
+    const val V = 3
     const val INVITE_V = 3
     const val TREATMENT_V = 1
 
@@ -27,6 +27,9 @@ object Wire {
     const val TTL_CHUNK_AFTER_HOUR = 7 * DAY
     const val TTL_ROSTER = 30 * DAY
     const val TTL_SETTINGS = 30 * DAY
+
+    /** The wearer's source status (PROTOCOL-v2 "Source status"): a week, so a phone off for days still says when it was heard. */
+    const val TTL_STATUS = 7 * DAY
     const val TTL_TREATMENT = 30 * DAY
     const val TTL_BACKUP = 90 * DAY
 
@@ -71,6 +74,8 @@ object Wire {
     fun treatmentD(sid: String, id: String) = h("cgm2:tr:$sid:$id")
 
     fun settingsD(sid: String) = h("cgm2:settings:$sid")
+
+    fun statusD(sid: String) = h("cgm2:status:$sid")
 
     /** The most relays kept from a received list. */
     const val MAX_RELAYS = 8

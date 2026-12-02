@@ -115,6 +115,11 @@ class AlertCopyTest {
                 "update" to NoDataWhy.UpdateThisApp,
                 "update_wearer" to NoDataWhy.UpdateWearer,
                 "two_apps" to NoDataWhy.TwoApps,
+                "wearer_phone" to NoDataWhy.WearerPhone,
+                "wearer_sensor" to NoDataWhy.WearerSensor,
+                "wearer_phoneApp" to NoDataWhy.WearerPhoneApp,
+                "wearer_nightscout" to NoDataWhy.WearerNightscout,
+                "wearer_libreLinkUp" to NoDataWhy.WearerLibreLinkUp,
             )
     }
 

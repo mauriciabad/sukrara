@@ -223,7 +223,7 @@ class IdentityConflictTest {
     }
 
     @Test fun backupBodyKeepsEveryField() {
-        val body = """{"v":2,"sid":"${v.sid}","epochs":[{"n":1,"g":"${crypto.nsec(g1.secret)}"}],
+        val body = """{"v":3,"sid":"${v.sid}","epochs":[{"n":1,"g":"${crypto.nsec(g1.secret)}"}],
             "followers":[{"f":"${d.public.hex}","name":"Mom","since":5,"avatar":null}],
             "invites":[{"t":"tok","x":9,"label":"Mom","nearby":false,"sentAt":3,"claimedBy":null,"done":true}],
             "relays":["wss://nos.lol","ws://x"],"writers":["${d.public.hex}"],"profile":{"name":"Alex","avatar":null}}"""

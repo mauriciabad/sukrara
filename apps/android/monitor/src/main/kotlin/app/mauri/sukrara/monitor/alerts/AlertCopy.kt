@@ -37,6 +37,21 @@ enum class NoDataWhy(
 
     /** Another app on this phone has the sensor too (docs/44 "The way back"): the person chooses the app that keeps it. */
     TwoApps("alert_context_two_apps"),
+
+    /** A follower: the followed person's phone isn't heard (#265, contracts/sources/status.json). */
+    WearerPhone("alert_context_wearer_phone"),
+
+    /** A follower: their phone is heard and its sensor (read by Sukrara there) brings nothing. */
+    WearerSensor("alert_context_wearer_sensor"),
+
+    /** A follower: their phone is heard and Juggluco on it brings nothing. */
+    WearerPhoneApp("alert_context_wearer_phone_app"),
+
+    /** A follower: their phone is heard and its Nightscout site brings nothing. */
+    WearerNightscout("alert_context_wearer_nightscout"),
+
+    /** A follower: their phone is heard and LibreLinkUp brings nothing. */
+    WearerLibreLinkUp("alert_context_wearer_libre_link_up"),
 }
 
 /**
@@ -69,6 +84,11 @@ object AlertCopy {
             "alert_context_update" to R.string.alert_context_update,
             "alert_context_update_wearer" to R.string.alert_context_update_wearer,
             "alert_context_two_apps" to R.string.alert_context_two_apps,
+            "alert_context_wearer_phone" to R.string.alert_context_wearer_phone,
+            "alert_context_wearer_sensor" to R.string.alert_context_wearer_sensor,
+            "alert_context_wearer_phone_app" to R.string.alert_context_wearer_phone_app,
+            "alert_context_wearer_nightscout" to R.string.alert_context_wearer_nightscout,
+            "alert_context_wearer_libre_link_up" to R.string.alert_context_wearer_libre_link_up,
             "alert_text_no_data_maintenance" to R.string.alert_text_no_data_maintenance,
             "alert_text_value" to R.string.alert_text_value,
             "alert_text_value_at" to R.string.alert_text_value_at,

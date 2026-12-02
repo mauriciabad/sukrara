@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
@@ -106,6 +107,8 @@ sealed interface FollowState {
         val relays: Map<String, RelayStatus>,
         /** Joined with *Pair nearby* and not following yet: the code both phones compare. */
         val pairing: PairingCheck? = null,
+        /** What the wearer's phone last said about its source (#265); null = nothing yet. */
+        val source: WearerSource? = null,
     ) : FollowState
 }
 
@@ -905,7 +908,8 @@ class FollowerEngine(
                 since = chunkSince(newest?.t?.epochSecond, now),
             )
         out[LIVE] = RelayFilter(kinds = listOf(Wire.KIND_LIVE, Wire.KIND_ALERT), authors = devices, since = now - 120)
-        out[SETTINGS] = RelayFilter(kinds = listOf(Wire.KIND_DATA), authors = devices, d = listOf(Wire.settingsD(sid)))
+        // the mirrored settings and the wearer's source status (#265): one subscription
+        out[SETTINGS] = RelayFilter(kinds = listOf(Wire.KIND_DATA), authors = devices, d = listOf(Wire.settingsD(sid), Wire.statusD(sid)))
         out[TREATMENTS] =
             RelayFilter(
                 kinds = listOf(Wire.KIND_DATA),
@@ -1002,6 +1006,15 @@ class FollowerEngine(
                         setSettings(item.settings)
                     }
 
+                    // the phone spoke: heard at its time, never later than now (#265)
+                    is Item.Status -> {
+                        next =
+                            next.copy(
+                                status = HeardStatus(item.status, item.at),
+                                lastHeardAt = maxOf(next.lastHeardAt ?: 0, minOf(now(), item.at)),
+                            )
+                    }
+
                     Item.Revoked -> {
                         resubscribe = true
                         onNotice(FollowerNotice.Revoked, next.wearer)
@@ -1025,7 +1038,12 @@ class FollowerEngine(
         val trustChanged =
             before.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0) !=
                 f.state.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0)
-        commit(next, force = trustChanged || next.wearer != r.wearer || next.settings != r.settings || next.sensor != r.sensor)
+        commit(
+            next,
+            force =
+                trustChanged || next.wearer != r.wearer || next.settings != r.settings || next.sensor != r.sensor ||
+                    next.status != r.status,
+        )
         afterKey(before, next, resubscribe)
     }
 
@@ -1285,6 +1303,7 @@ class FollowerEngine(
                     r.stream.pair
                         ?.takeIf { r.stream.status == FollowStatus.New || r.stream.status == FollowStatus.Requested }
                         ?.let { PairingCheck(it.code, it.confirmed) },
+                source = r.status?.let(::wearerSource),
             )
         val update =
             when (r.stream.update) {
@@ -1293,10 +1312,27 @@ class FollowerEngine(
                 null -> null
             }
         setLink(
-            LinkState(r.wearer?.name, r.lastHeardAt?.let(Instant::ofEpochSecond), revoked, r.stream.status == FollowStatus.Active, update),
+            LinkState(
+                r.wearer?.name,
+                r.lastHeardAt?.let(Instant::ofEpochSecond),
+                revoked,
+                r.stream.status == FollowStatus.Active,
+                update,
+                r.status?.let(::wearerSource),
+            ),
         )
         tellVersion(r)
     }
+
+    private fun wearerSource(h: HeardStatus) =
+        WearerSource(
+            h.status.src,
+            h.status.st,
+            h.status.sensor,
+            h.status.until?.let(Instant::ofEpochSecond),
+            h.status.every,
+            Instant.ofEpochSecond(h.at),
+        )
 
     /** When this follower last sent its `version` notice (in memory: once a run, then at most daily). */
     private var versionToldAt = Long.MIN_VALUE / 2

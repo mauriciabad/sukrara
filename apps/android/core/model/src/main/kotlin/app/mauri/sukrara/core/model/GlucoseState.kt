@@ -309,7 +309,12 @@ data class LinkState(
     val active: Boolean = false,
     /** The wearer's events are of another version (THE VERSION RULE): which app to update; null = they match. */
     val update: LinkUpdate? = null,
-)
+    /** What the wearer's phone last said about its source (#265); null = nothing yet. [lastHeardAt] counts it too. */
+    val source: WearerSource? = null,
+) {
+    /** The wearer's phone is heard now (its newest reading or source status, status.json `connected`). */
+    fun connected(now: Instant): Boolean = WearerSource.connected(lastHeardAt, source?.every, now)
+}
 
 /** Which app must update to read the wearer's events (docs/48 "When versions differ"): this one, or the wearer's. */
 enum class LinkUpdate { ThisApp, Wearer }

@@ -37,6 +37,12 @@
     <string name="alert_context_update_wearer">their Sukrara needs an update</string>
     <!-- No data while another app on this phone has the sensor too (copy.json why: two_apps) -->
     <string name="alert_context_two_apps">your sensor is in two apps</string>
+    <!-- A follower's no-data alert: which side is quiet (#265, contracts/alerts/copy.json `why: wearer_*`) -->
+    <string name="alert_context_wearer_phone">nothing from their phone</string>
+    <string name="alert_context_wearer_sensor">nothing from their sensor</string>
+    <string name="alert_context_wearer_phone_app">nothing from Juggluco</string>
+    <string name="alert_context_wearer_nightscout">nothing from their Nightscout site</string>
+    <string name="alert_context_wearer_libre_link_up">nothing from LibreLinkUp</string>
     <string name="alert_text_value">%1$s %2$s</string>
     <!-- a late reading (#195): %1$s = the value as alert_text_value (and the rate), %2$s = the reading's time (14:05, Tue 14:05) -->
     <string name="alert_text_value_at">%1$s · %2$s</string>

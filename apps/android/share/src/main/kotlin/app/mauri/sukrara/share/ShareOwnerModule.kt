@@ -61,6 +61,8 @@ class ShareOwnerModule(
     private val relays: RelayAccess = RelayAccess.Public,
     /** The wearer's current sensor (`:sensor`'s start, end and warm-up end), sent with the live events. */
     private val sensor: Flow<SensorLife?> = flowOf(null),
+    /** Juggluco's problem on this phone (contracts/sources/status.json: `appMissing`, …), for the source status. */
+    private val phoneApp: Flow<String?> = flowOf(null),
 ) {
     val crypto by lazy { SdkNostrCrypto() }
 
@@ -108,6 +110,7 @@ class ShareOwnerModule(
             onRequest = { requests.onRequest(it) },
             onLeft = requestNotifications::showLeft,
             sensor = sensor,
+            phoneApp = phoneApp,
             network = AndroidNetworkWatch(context),
         ).also { engine ->
             // the notification goes as soon as its request is answered anywhere (app, notification) or paused

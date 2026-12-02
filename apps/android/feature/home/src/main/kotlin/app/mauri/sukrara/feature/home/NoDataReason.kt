@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.SensorRenew
@@ -147,8 +148,23 @@ sealed interface NoDataReason {
         override val action: HomeAction? = HomeAction.UpdateSukrara.takeIf { update == LinkUpdate.ThisApp }
     }
 
-    /** Follower: nothing heard from the wearer's phone since [since] (null = never). */
+    /**
+     * Follower: nothing heard from the wearer's phone since [since] (null = never): neither a reading nor its source
+     * status (#265) within `2 × every + 120` s. Only then "their phone may be off, offline or out of battery".
+     */
     data class WearerSilent(val since: Instant?) : NoDataReason {
+        override val action: HomeAction? = null
+    }
+
+    /**
+     * Follower: the wearer's phone is heard ([heardAt], its newest reading or source status) and says how its source is
+     * doing ([source], #265): the reason blames the source (*No readings from LibreLinkUp*), or, with the source fine,
+     * says the readings aren't arriving here. Nothing to tap: the fix is on the wearer's phone.
+     */
+    data class WearerSourceQuiet(
+        val source: WearerSource,
+        val heardAt: Instant,
+    ) : NoDataReason {
         override val action: HomeAction? = null
     }
 
@@ -218,6 +234,8 @@ sealed interface NoDataReason {
             conflict: SensorConflict? = null,
             /** The way back to the Libre app, null = none. */
             moveBack: MoveProgress? = null,
+            /** Now: whether the followed person's phone is still heard (#265). */
+            now: Instant = Instant.now(),
         ): NoDataReason? {
             val follower = state.spec?.stream == true
             val latest = state.latest
@@ -300,8 +318,18 @@ sealed interface NoDataReason {
                     needed
                 }
 
+                // their phone is heard: blame its source, never "their phone may be off" (#265)
                 follower -> {
-                    WearerSilent(state.link?.lastHeardAt ?: latest?.t)
+                    val link = state.link
+                    val source = link?.source
+                    val heard = link?.lastHeardAt
+                    if (source != null && heard != null &&
+                        link.connected(now)
+                    ) {
+                        WearerSourceQuiet(source, heard)
+                    } else {
+                        WearerSilent(heard ?: latest?.t)
+                    }
                 }
 
                 // an online source knows why nothing comes: say it, with the way to fix it
