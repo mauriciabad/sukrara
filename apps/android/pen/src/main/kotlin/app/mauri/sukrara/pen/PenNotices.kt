@@ -27,9 +27,9 @@ class PenNotificationPorts(
 }
 
 /**
- * The pen's notifications: *Pen reads* carries a read's result (replaced by the next read, gone after 2 h, private on
- * the lock screen) only while *Notification after each read* is on; *Pen doses to check* carries what waits for the
- * person (a question), is ongoing, and is posted again on every change and app start until it's answered.
+ * The pen's notifications: *Pen reads* carries a plain read's result as a heads-up ([read]; a read that asks something
+ * shows the card instead, [PenShow]); *Pen doses to check* carries what waits for the person (a question), is ongoing,
+ * and is posted again on every change and app start until it's answered.
  */
 class PenNotices(
     private val ctx: Context,
@@ -74,18 +74,28 @@ class PenNotices(
             is PenAction.Choose -> ctx.getString(R.string.pen_choose)
         }
 
-    /** One read's result, only when [enabled] (Settings → Insulin pens → *Notification after each read*). */
+    /**
+     * A plain read's result ([PenShow.of] → [PenShow.Notification]) as a heads-up on *Pen reads* (#235): it peeks for a
+     * few seconds without blocking the app behind it, then waits in the shade (replaced by the next read, gone after
+     * 2 h or once undone, swiped away). TalkBack hears its ticker, amounts spoken as units; the lock screen only *Pen
+     * read*. A logged read has *Undo* and *Add treatment*; a failure or *Nothing new* only says so.
+     */
     fun read(
         st: PenReadState,
-        enabled: Boolean,
         canUndo: Boolean,
     ) {
-        if (!enabled || st.stage != PenReadState.Stage.Done || st.undone) return
+        if (st.stage == PenReadState.Stage.Reading || st.undone) return
         val card = text.card(st)
+        val line = card.lines.joinToString(" · ")
         val b =
             base(ports.readsChannel)
+                // every read peeks, also one replacing the last read's notification
+                .setOnlyAlertOnce(false)
                 .setContentTitle(card.title)
-                .setContentText(card.lines.joinToString(" · "))
+                .setContentText(line)
+                .setStyle(Notification.BigTextStyle().bigText(card.lines.joinToString("\n")))
+                .setTicker(text.spoken(listOf(card.title, line).filter { it.isNotEmpty() }.joinToString(". ")))
+                .setCategory(if (card.error) Notification.CATEGORY_ERROR else Notification.CATEGORY_STATUS)
                 // its *Add treatment* has the other insulin first as long as it is up
                 .setTimeoutAfter(KindOrder.PEN_S * 1000)
                 .setAutoCancel(true)
@@ -99,24 +109,8 @@ class PenNotices(
                         .setGroup(ports.group)
                         .build(),
                 )
-        val review = card.actions.filterIsInstance<PenAction.Review>().firstOrNull()
-        if (review != null) {
-            // a big read: *Review* opens its entries in Doses read (with *Undo this read*), as on the card
-            b.addAction(
-                Notification.Action
-                    .Builder(
-                        null,
-                        ctx.getString(R.string.pen_review),
-                        PendingIntent.getActivity(
-                            ctx,
-                            402,
-                            penPage(ctx, review.serial, review = true),
-                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                        ),
-                    ).build(),
-            )
+        if (st.entries.isNotEmpty()) {
             if (canUndo) b.addAction(action(PenAction.Undo, label(PenAction.Undo)))
-        } else if (st.entries.isNotEmpty()) {
             b.addAction(
                 Notification.Action
                     .Builder(
@@ -130,8 +124,18 @@ class PenNotices(
                         ),
                     ).build(),
             )
-            if (canUndo) b.addAction(action(PenAction.Undo, label(PenAction.Undo)))
         }
+        ports.post(PenNotificationPorts.Kind.Read, b.build())
+    }
+
+    /** The notification's *Undo* went through: it says so in place (no second peek) for a minute. */
+    fun undone() {
+        val b =
+            base(ports.readsChannel)
+                .setContentTitle(ctx.getString(R.string.pen_undone))
+                .setContentText(ctx.getString(R.string.pen_undone_text))
+                .setTimeoutAfter(60_000L)
+                .setAutoCancel(true)
         ports.post(PenNotificationPorts.Kind.Read, b.build())
     }
 
@@ -179,7 +183,7 @@ class PenNotices(
         ports.post(PenNotificationPorts.Kind.Check, b.build())
     }
 
-    /** *Pen reads* can't show: the app's notifications or that channel are blocked in Android settings. */
+    /** *Pen reads* can't show: the app's notifications or that channel are blocked in Android settings (results show as the card). */
     fun readBlocked(): Boolean {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         return !nm.areNotificationsEnabled() ||

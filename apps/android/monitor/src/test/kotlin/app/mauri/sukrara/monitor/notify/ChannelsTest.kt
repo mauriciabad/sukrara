@@ -21,7 +21,7 @@ class ChannelsTest {
                 "requests",
                 "sensor",
                 "sensor.countdowns",
-                "pen.results",
+                "pen.reads",
                 "pen.check",
                 "treatment.draft",
                 "libreview.maintenance",
@@ -90,11 +90,20 @@ class ChannelsTest {
         assertEquals(3, countdown.importance)
         assertTrue(countdown.silent)
         assertEquals(
-            listOf(Channels.GLUCOSE, Channels.SENSOR_COUNTDOWN, Channels.TREATMENT_DRAFT, Channels.MAINTENANCE),
+            listOf(Channels.GLUCOSE, Channels.SENSOR_COUNTDOWN, Channels.PEN_READS, Channels.TREATMENT_DRAFT, Channels.MAINTENANCE),
             Channels.ALL.filter { it.silent }.map { it.id },
         )
-        assertEquals(listOf("sensor.countdown", "glucose"), Channels.DELETED)
+        assertEquals(listOf("sensor.countdown", "glucose", "pen.results"), Channels.DELETED)
         assertTrue(Channels.DELETED.none { it in ids })
+    }
+
+    /** #235: a plain pen read is a heads-up (high importance) that never sounds: the read plays its own haptic. */
+    @Test
+    fun `pen reads peek without sound, the old default-importance channel is deleted`() {
+        val reads = Channels.ALL.single { it.id == Channels.PEN_READS }
+        assertEquals(4, reads.importance)
+        assertTrue(reads.silent)
+        assertTrue("pen.results" in Channels.DELETED)
     }
 
     @Test
@@ -108,7 +117,7 @@ class ChannelsTest {
                 NotificationIds.MONITORING_STOPPED,
                 NotificationIds.SENSOR,
                 NotificationIds.SENSOR_COUNTDOWN,
-                NotificationIds.PEN_RESULTS,
+                NotificationIds.PEN_READS,
                 NotificationIds.PEN_CHECK,
                 NotificationIds.TREATMENT_DRAFT,
                 NotificationIds.REQUESTS,

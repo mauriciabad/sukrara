@@ -847,9 +847,14 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
 
 - [ ] Fresh install (*Ask*): the first tap shows *Log this pen in Sukrara?*; nothing logged; *Turn on* → *New pen
       added · … · 412 earlier doses left out* with *Log 8.5u* + *Set up* (opens the pen's page: Name, Insulin, *Log it*; no separate setup screen); *No* → later taps do nothing, Settings off.
-- [ ] `1, 0.5, 8, 0.5` → card *8.5u logged · Rapid · 13:12 · 1.5u primed*, *Add treatment* + *Undo*, no scrim, closes
-      by itself; the low-importance notification has the same text; home row `8.5u rapid · from the pen`.
+- [ ] `1, 0.5, 8, 0.5` (#235) → a heads-up *8.5u logged · Rapid · 13:12 · 1.5u primed* with *Undo* + *Add
+      treatment*, a success haptic, no card left: scroll the app behind (Android's Settings, a long list) while it
+      peeks; home row `8.5u rapid · from the pen`. A second read peeks again. Lock screen: *Pen read* only. TalkBack
+      reads *8.5 units logged…*. *Undo* on it → *Undone* in place.
 - [ ] *Undo* → *Undone*; a merged typed treatment is back with its note; Doses read *Not logged* → *Log this injection*.
+- [ ] A read that asks (`1, 1.5` 40 min ago; a big read; *Ask*) keeps the card; the last read's heads-up goes. *Pen
+      reads* blocked (long-press → off): a plain read shows the card for 6 s, and Settings › Insulin pens shows *Pen
+      read notifications · Blocked…*, which opens the channel page.
 - [ ] Rescan → *Nothing new*; top-up → *Now 8.5u · 0.5u added*; `1, 1.5` 40 min ago → *Priming or injected?* card
       + home card + notification, *Log 1.5u* clears all three.
 - [ ] Pen treatment sheet: flip a dose → header updates, *Save* → snackbar *Treatment changed · Undo*; all priming → *Remove from
@@ -873,7 +878,7 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       read* → dialog → *Undo read* → snackbar *Read undone*, the rows stay as *Not logged*, the graph loses them. Again
       with a row's treatment deleted first (sheet *Delete*) → *Couldn't undo: some of these treatments changed since…*,
       nothing else changes. The pen page shows *Review the last read* until undone. An everyday read (`-30:4` alone)
-      has no *Review*. With *Notification after each read* on, the notification has *Review* and *Undo*. Spanish.
+      has no *Review* (a heads-up instead). Spanish.
 - [ ] Pens page intro: the phone's back with the circle on this phone's NFC antenna (the same spot as the new-sensor
       scan) and *Touch the back of the phone with the end of your pen…*; TalkBack reads the drawing's description and
       the sentence. `PEN_JUGGLUCO --ez installed true` with reading On → footer *A pen tapped while Juggluco is open on screen…*
@@ -897,11 +902,9 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       the pen. Carbs typed alone → *Injected? Hold your pen to the phone.* under the treatments for an hour.
 - [ ] Uploads (LibreView / Nightscout / Tidepool on): a pen dose goes up only 10 min after its last dose; a top-up
       within those 10 min goes up as one treatment.
-- [ ] *Notification after each read* off (default): a read posts no *Pen reads* notification (*Pen doses to check*
-      still posts). On: the read's notification, silent, no heads-up; `dumpsys notification --noredact` shows it in
-      Sukrara's info group (`g:app.mauri.sukrara.INFO`), never in `g:Aggregate_…` with the glucose card or an alert
-      (`ALERTS --es kinds high`), chip on and off. Switching it off removes the shown one. Notifications blocked: the row
-      says *Blocked in Android settings* and opens the channel page.
+- [ ] *Pen reads* (`dumpsys notification --noredact`): channel `pen.reads` importance 4, no sound; in Sukrara's info
+      group (`g:app.mauri.sukrara.INFO`), never in `g:Aggregate_…` with the glucose card or an alert (`ALERTS --es kinds
+      high`), chip on and off; `pen.results` is gone from the app's channels.
 - [ ] Treatment dialog with pen reading on: no pen icon in the title row; a pen with nothing new → *Nothing new* under
       the fields for 3 s; a failed read → red *Couldn't read the pen* for 3 s.
 - [ ] Untested NovoPen 6 (a new pen whose doses are all whole units: `PEN_READ --es serial NP6000001 --es doses

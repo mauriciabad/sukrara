@@ -607,8 +607,7 @@
     <string name="st_pens_reading">Read insulin pens</string>
     <string name="st_pens_reading_ask">Off · asks when you tap a pen</string>
     <string name="st_pens_reading_footer">Hold your pen to the back of the phone, unlocked, from any app: Sukrara logs the insulin you injected and keeps priming apart. Off: pen taps do nothing; your pens and treatments stay.</string>
-    <string name="st_pens_notify">Notification after each read</string>
-    <string name="st_pens_notify_summary">With Undo and Add treatment. Doses to check always notify.</string>
+    <string name="st_pens_notify">Pen read notifications</string>
     <string name="st_pens_detection">Automatic detection</string>
     <string name="st_pens_prime_below">Priming is smaller than</string>
     <string name="st_pens_prime_before">Priming ahead of time</string>
@@ -638,7 +637,7 @@
     <string name="st_pens_antenna_desc">The back of this phone with a circle where its NFC antenna is</string>
     <string name="st_pens_juggluco">A pen tapped while Juggluco is open on screen is read by Juggluco instead, and both apps end up with its doses. Tap it with Juggluco closed.</string>
     <string name="st_pens_nfc_off_summary">Pen taps need NFC · open NFC settings</string>
-    <string name="st_pens_notify_blocked">Blocked in Android settings · tap to allow</string>
+    <string name="st_pens_notify_blocked">Blocked: each read shows a card over the app · tap to allow</string>
     <string name="st_pens_yours">Your pens</string>
     <string name="st_pens_none">No pens yet</string>
     <string name="st_pens_none_summary">Hold your pen to the back of the phone to add it</string>
@@ -868,7 +867,6 @@
     <!-- Settings search: other words that find the lock screen's Time to save row, never shown [CHAR LIMIT=NONE] -->
     <string name="st_lock_time_keywords">countdown, timer, discard, pocket, close</string>
     <!-- Settings search: other words that find the pens' notification row, never shown [CHAR LIMIT=NONE] -->
-    <string name="st_pens_notify_keywords">notification, pen read</string>
     <string name="st_profile_title">Your profile</string>
     <string name="st_active_now">Active now</string>
     <string name="st_from_title">Settings from</string>
