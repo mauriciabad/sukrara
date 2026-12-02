@@ -135,6 +135,40 @@ class TintFilterTest {
         assertEquals(0L, system.color)
     }
 
+    /** Compose's abstract `ColorFilter`, kept as the superclass on the owner's Pixel: it holds the platform filter. */
+    abstract class Base(
+        @JvmField val nativeColorFilter: Native?,
+    )
+
+    /**
+     * What R8 leaves on the owner's Pixel (Android 17, read from its `SystemUIGoogle.apk`, #237): no constructor of its
+     * own (inlined: System UI allocates it and runs `ColorFilter`'s), the colour and mode as plain fields. A JVM class
+     * always has one, so this one takes nothing, as the shape's test needs.
+     */
+    @Suppress("unused")
+    class Inlined private constructor() : Base(null) {
+        @JvmField var blendMode: Int = 0
+
+        @JvmField var color: Long = 0
+    }
+
+    @Test fun `R8's inlined filter class is allocated, its platform filter and colour set`() {
+        val tint = checkNotNull(TintFilter.of(Inlined::class.java, Native::class.java))
+        assertTrue(tint.takesNative)
+        val system = Allocate.instance(Inlined::class.java) as Inlined
+        system.blendMode = 3
+        system.color = TintFilter.packed(0xFFFFFFFF.toInt())
+        val native = Native()
+        val ours = tint.make(system, red, native) as Inlined
+        assertNotSame(system, ours)
+        assertSame(native, ours.nativeColorFilter)
+        assertEquals(TintFilter.packed(red), ours.color)
+        assertEquals(3, ours.blendMode)
+        // the shared one is untouched
+        assertEquals(TintFilter.packed(0xFFFFFFFF.toInt()), system.color)
+        assertNull(system.nativeColorFilter)
+    }
+
     @Test fun `Image is found whether its filter is declared as ColorFilter or as the filter class`() {
         val found = Images::class.java.declaredMethods.filter { ImageShape.matches(it, Merged::class.java) }
         // the Any one (Compose's ColorFilter stands in) and the Merged one; never another class's

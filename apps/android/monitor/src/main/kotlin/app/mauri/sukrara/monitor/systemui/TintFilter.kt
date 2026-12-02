@@ -14,21 +14,29 @@ import java.lang.reflect.Modifier
  * untouched, so no other icon can ever take Sukrara's colour, also if System UI starts sharing one filter between
  * icons. Plain reflection over the filter's class, so the JVM tests run it on classes of the same shapes.
  *
- * Two shapes (#237): Compose's own, a constructor `(color: Long, blendMode: Int, …)` as Kotlin compiles Compose's
+ * Three shapes (#237): Compose's own, a constructor `(color: Long, blendMode: Int, …)` as Kotlin compiles Compose's
  * value classes (any further parameter takes the platform filter when it can, else null: Kotlin's constructor
- * marker); and what R8 leaves in an optimized System UI (Android 17's), the abstract `ColorFilter` merged into it: a
- * constructor that takes only the platform filter, with the colour and the mode set afterwards on its `long` and `int`
- * fields (they make its `equals`, so Compose sees the new filter).
+ * marker); what R8 leaves in an optimized System UI (the Android 17 emulator's), the abstract `ColorFilter` merged
+ * into it: a constructor that takes only the platform filter, with the colour and the mode set afterwards on its
+ * `long` and `int` fields (they make its `equals`, so Compose sees the new filter); and what R8 leaves on the owner's
+ * Pixel (Android 17, read from its `SystemUIGoogle.apk`): **no constructor at all**, R8 inlined it, so System UI
+ * allocates the class and runs `ColorFilter`'s `(platform filter)` constructor itself, then sets the two fields. That
+ * one is built the same way: allocated without a constructor ([Allocate]), the superclass's platform-filter field set,
+ * then the colour and the mode.
  */
 class TintFilter private constructor(
-    private val constructor: Constructor<*>,
+    /** Null = R8 inlined it: the filter is allocated and [nativeField] set instead. */
+    private val constructor: Constructor<*>?,
     private val blendMode: Field?,
-    /** The merged shape's colour field; null = the colour and the mode are the constructor's first two parameters. */
+    /** The merged shapes' colour field; null = the colour and the mode are the constructor's first two parameters. */
     private val colorField: Field?,
     private val nativeType: Class<*>,
+    /** The inlined shape's platform filter, a field of the superclass (`ColorFilter.nativeColorFilter`). */
+    private val nativeField: Field? = null,
+    private val filterClass: Class<*>? = null,
 ) {
     /** The filter takes the platform filter (else Compose builds its own from the colour and the mode). */
-    val takesNative: Boolean get() = constructor.parameterTypes.any { it.isAssignableFrom(nativeType) }
+    val takesNative: Boolean get() = nativeField != null || constructor?.parameterTypes?.any { it.isAssignableFrom(nativeType) } == true
 
     /** A new filter in [argb] with [original]'s blend mode and [native] (the platform filter) where it is taken. */
     fun make(
@@ -38,16 +46,21 @@ class TintFilter private constructor(
     ): Any {
         val mode = blendMode?.getInt(original) ?: SRC_IN
         val inArgs = colorField == null
-        val args =
-            constructor.parameterTypes.mapIndexed { i, type ->
-                when {
-                    inArgs && i == 0 -> packed(argb)
-                    inArgs && i == 1 -> mode
-                    type.isAssignableFrom(nativeType) -> native
-                    else -> null
-                }
+        val made =
+            if (constructor == null) {
+                Allocate.instance(checkNotNull(filterClass)).also { checkNotNull(nativeField).set(it, native) }
+            } else {
+                val args =
+                    constructor.parameterTypes.mapIndexed { i, type ->
+                        when {
+                            inArgs && i == 0 -> packed(argb)
+                            inArgs && i == 1 -> mode
+                            type.isAssignableFrom(nativeType) -> native
+                            else -> null
+                        }
+                    }
+                constructor.newInstance(*args.toTypedArray())
             }
-        val made = constructor.newInstance(*args.toTypedArray())
         if (!inArgs) {
             colorField.setLong(made, packed(argb))
             blendMode?.setInt(made, mode)
@@ -100,10 +113,45 @@ class TintFilter private constructor(
             val merged =
                 filterClass.declaredConstructors.firstOrNull { c ->
                     c.parameterTypes.isNotEmpty() && c.parameterTypes.all { it.isAssignableFrom(nativeType) }
-                } ?: return null
-            return TintFilter(merged.apply { isAccessible = true }, mode, color, nativeType)
+                }
+            if (merged != null) return TintFilter(merged.apply { isAccessible = true }, mode, color, nativeType)
+            // R8's inlined shape: no constructor that takes anything, the platform filter on the superclass
+            if (filterClass.declaredConstructors.any { it.parameterCount > 0 }) return null
+            val native =
+                generateSequence(filterClass.superclass) { it.superclass }
+                    .flatMap { it.declaredFields.asSequence() }
+                    .firstOrNull { !Modifier.isStatic(it.modifiers) && it.type.isAssignableFrom(nativeType) }
+                    ?.apply { isAccessible = true } ?: return null
+            if (!Allocate.available) return null
+            return TintFilter(null, mode, color, nativeType, native, filterClass)
         }
     }
+}
+
+/**
+ * An instance of a class without running a constructor of its own: what System UI's own code does for a filter whose
+ * constructor R8 inlined (`new-instance`, then the superclass's constructor). `sun.misc.Unsafe.allocateInstance`, on
+ * ART as on the JVM (Gson's way); the fields are then set by reflection.
+ */
+internal object Allocate {
+    private val unsafe: Any? =
+        runCatching {
+            val c = Class.forName("sun.misc.Unsafe")
+            c.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
+        }.getOrNull()
+    private val allocate: Method? =
+        unsafe?.let {
+            runCatching {
+                it.javaClass.getMethod(
+                    "allocateInstance",
+                    Class::class.java,
+                )
+            }.getOrNull()
+        }
+
+    val available: Boolean get() = allocate != null
+
+    fun instance(type: Class<*>): Any = checkNotNull(allocate).invoke(unsafe, type)
 }
 
 /**
