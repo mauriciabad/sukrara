@@ -717,6 +717,38 @@ class FollowerEngineTest {
             )
         }
 
+    /**
+     * #265: a record saved before the sharing format moved keeps the follow (keys, epochs, devices); its cached roster and
+     * settings of the old version are dropped with their marks, so the wearer's republished ones are taken as new.
+     */
+    @Test fun aRecordWithAnOlderVersionsCachedRosterAndSettingsKeepsTheFollow() =
+        runTest {
+            val e = engine()
+            val (_, published) = approve(joined(e))
+            deliverAll(published)
+            runCurrent()
+            val saved =
+                kotlinx.serialization.json.Json
+                    .parseToJsonElement(secure.read(FollowerStore.NAME)!!.decodeToString())
+                    .let { it as JsonObject }
+            val old =
+                JsonObject(
+                    saved +
+                        mapOf(
+                            "settings" to JsonPrimitive("""{"v":2,"type":"settings","u":50,"graph":{},"alerts":{}}"""),
+                            "settingsU" to JsonPrimitive(50),
+                            "roster" to JsonPrimitive("""{"v":2,"epoch":1,"devices":[],"relays":[]}"""),
+                            "rosterCreatedAt" to JsonPrimitive(NOW),
+                        ),
+                )
+            val record = FollowerCodec.decode(crypto, old.toString())!!
+            assertEquals(FollowStatus.Active, record.stream.status)
+            assertNull(record.settings)
+            assertEquals(-1L, record.stream.settingsU)
+            assertNull(record.stream.roster)
+            assertEquals(-1L, record.stream.rosterCreatedAt)
+        }
+
     @Test fun aRecordTheKeystoreCantOpenStillGivesTheWearersLastSettings() =
         runTest {
             val payload = SettingsPayload(NOW, JsonObject(mapOf("low" to JsonPrimitive(80))), JsonObject(emptyMap()))

@@ -36,6 +36,9 @@ class PublishReadings(private val ctx: OwnerContext) {
     /** The sensor every live event carries (null = the wearer knows none). */
     private var sensor: SensorLife? = null
 
+    /** The newest reading handed out (unix s, 0 = none): the source status's heartbeat waits while readings flow. */
+    val newestReading: Long get() = readings.lastEntry()?.key ?: 0L
+
     /** Seconds between two publishes of the current hour's chunk ([app.mauri.sukrara.share.owner.RelayPolicy.chunkEvery]). */
     var chunkEvery: Long = CHUNK_EVERY
 

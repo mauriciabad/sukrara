@@ -74,6 +74,12 @@ class EventFactory(private val crypto: NostrCrypto) {
         return data(device, Wire.KIND_DATA, readKey, SettingsCodec.encode(s), tags, createdAt)
     }
 
+    /** the wearer's source status (30078, PROTOCOL-v2 "Source status"), expires now + 7 d. */
+    fun status(device: KeyPair, readKey: PublicKeyHex, sid: String, s: StatusPayload, createdAt: Long): SignedEvent {
+        val tags = listOf(listOf("d", Wire.statusD(sid)), gkTag(readKey), expiration(createdAt + Wire.TTL_STATUS))
+        return data(device, Wire.KIND_DATA, readKey, StatusCodec.encode(s), tags, createdAt)
+    }
+
     /** owner backup (30078) signed by the identity and encrypted to the identity itself, expires now + 90 d. */
     fun backup(identity: KeyPair, b: BackupPayload, createdAt: Long): SignedEvent {
         val tags = listOf(listOf("d", Wire.backupD(identity.public)), expiration(createdAt + Wire.TTL_BACKUP))

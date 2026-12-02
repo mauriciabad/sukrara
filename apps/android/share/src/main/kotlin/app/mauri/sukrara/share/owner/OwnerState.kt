@@ -122,6 +122,11 @@ data class OwnerState(
     val profileJson: String? = null,
     val rosterPublishedAt: Long = 0,
     val backupPublishedAt: Long = 0,
+    /**
+     * The sharing version (`Wire.V`) the roster and backup were last published in: another one (an update that moved
+     * the format, #265) publishes both again at the next start, so nothing on the relays stays of the old version.
+     */
+    val controlV: Int = 0,
     val recoveryExportedAt: Long = 0,
     /** When the identity was handed to the phone's password manager (Credential Manager); 0 = never. */
     val passwordManagerSavedAt: Long = 0,

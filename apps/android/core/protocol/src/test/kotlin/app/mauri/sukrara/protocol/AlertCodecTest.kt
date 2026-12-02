@@ -28,7 +28,7 @@ class AlertCodecTest {
         assertEquals("answered", back.state)
         assertNull(AlertCodec.decode(AlertCodec.encode(fire.copy(fire = false))).esc)
         assertThrows(InvalidPayload::class.java) {
-            AlertCodec.decode("""{"v":2,"type":"alert","id":"a1","k":"very_low","state":"escalate","at":1}""")
+            AlertCodec.decode("""{"v":3,"type":"alert","id":"a1","k":"very_low","state":"escalate","at":1}""")
         }
     }
 
@@ -37,7 +37,7 @@ class AlertCodecTest {
      * ways: an unknown state was dropped on the wearer and refused on the follower).
      */
     @Test fun aSilentShowRoundTrips() {
-        val json = """{"v":2,"type":"alert","id":"s1","k":"low","state":"show","at":100,"t":90,"sgv":66,"r":-0.5,"th":70,"n":1,"tr":0}"""
+        val json = """{"v":3,"type":"alert","id":"s1","k":"low","state":"show","at":100,"t":90,"sgv":66,"r":-0.5,"th":70,"n":1,"tr":0}"""
         val show = AlertCodec.decode(json)
         assertTrue(show.show && !show.fire && !show.answered)
         assertEquals("show", show.state)

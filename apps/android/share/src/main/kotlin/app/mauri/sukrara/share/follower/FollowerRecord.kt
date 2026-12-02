@@ -16,6 +16,7 @@ import app.mauri.sukrara.protocol.event.RumorCodec
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.SettingsCodec
 import app.mauri.sukrara.protocol.event.SettingsPayload
+import app.mauri.sukrara.protocol.event.StatusPayload
 import app.mauri.sukrara.protocol.follow.Epoch
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.protocol.follow.FollowerState
@@ -59,12 +60,17 @@ data class FollowerRecord(
     val lastHeardAt: Long? = null,
     val historyAskedAt: Long = 0,
     val settings: SettingsPayload? = null,
+    /** The wearer's newest source status and its `created_at` (PROTOCOL-v2 "Source status"); null = none yet. */
+    val status: HeardStatus? = null,
 ) {
     /** May add entries: active and F is one of the roster's writers. */
     val canWrite: Boolean get() = stream.status == FollowStatus.Active && stream.follower.public.hex in stream.writers
 
     override fun toString() = "FollowerRecord(${stream.status}, epochs=${stream.epochs.values.map { it.n }})"
 }
+
+/** The wearer's source status as heard: what it said and when (its `created_at`, unix s). */
+data class HeardStatus(val status: StatusPayload, val at: Long)
 
 /** The record as one SecureStore entry (`follower`). Its JSON is private to this app; nothing else reads it. */
 class FollowerStore(private val secure: SecureStore, private val crypto: NostrCrypto) {
@@ -148,6 +154,7 @@ internal object FollowerCodec {
             put("rosterCreatedAt", s.rosterCreatedAt)
             put("sensorCreatedAt", s.sensorCreatedAt)
             put("settingsU", s.settingsU)
+            put("statusAt", s.statusAt)
             put("creators", JsonObject(s.creators.mapValues { JsonPrimitive(it.value) }))
             put(
                 "held",
@@ -198,6 +205,19 @@ internal object FollowerCodec {
             put("lastHeardAt", r.lastHeardAt)
             put("historyAskedAt", r.historyAskedAt)
             put("settings", r.settings?.let { JsonPrimitive(SettingsCodec.encode(it)) } ?: JsonNull)
+            put(
+                "sourceStatus",
+                r.status?.let { h ->
+                    buildJsonObject {
+                        put("src", h.status.src)
+                        put("st", h.status.st)
+                        put("sensor", h.status.sensor)
+                        put("until", h.status.until)
+                        put("every", h.status.every)
+                        put("at", h.at)
+                    }
+                } ?: JsonNull,
+            )
         }.toString()
     }
 
@@ -214,6 +234,10 @@ internal object FollowerCodec {
                     app.mauri.sukrara.protocol.Wire
                         .gk(key.public) to Epoch(eo.int("n")!!, key)
                 }
+            // a cached roster or settings of another version (an update moved the format, #265) is dropped with its mark:
+            // the wearer's phone publishes both again and they are taken as new
+            val roster = o.str("roster")?.let { runCatching { RosterCodec.decode(it) }.getOrNull() }
+            val settings = o.str("settings")?.let { runCatching { SettingsCodec.decode(it) }.getOrNull() }
             val stream =
                 FollowerState(
                     follower = follower,
@@ -224,11 +248,12 @@ internal object FollowerCodec {
                     devices = o.strings("devices"),
                     writers = o.strings("writers"),
                     relays = o.strings("relays"),
-                    roster = o.str("roster")?.let(RosterCodec::decode),
+                    roster = roster,
                     rosterEpoch = o.int("rosterEpoch") ?: -1,
-                    rosterCreatedAt = o.long("rosterCreatedAt") ?: -1,
+                    rosterCreatedAt = if (roster == null) -1 else o.long("rosterCreatedAt") ?: -1,
                     sensorCreatedAt = o.long("sensorCreatedAt") ?: -1,
-                    settingsU = o.long("settingsU") ?: -1,
+                    settingsU = if (settings == null) -1 else o.long("settingsU") ?: -1,
+                    statusAt = o.long("statusAt") ?: -1,
                     creators = o["creators"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }.orEmpty(),
                     held =
                         o["held"]
@@ -263,13 +288,21 @@ internal object FollowerCodec {
                 sensor = sensor,
                 lastHeardAt = o.long("lastHeardAt"),
                 historyAskedAt = o.long("historyAskedAt") ?: 0,
-                settings = o.str("settings")?.let(SettingsCodec::decode),
+                settings = settings,
+                status = (o["sourceStatus"] as? JsonObject)?.let(::status),
             )
         }.getOrNull()
 
     private fun strings(list: List<String>) = buildJsonArray { list.forEach { add(JsonPrimitive(it)) } }
 
     /** A *Pair nearby* join; a held key keeps its rumor JSON (it holds the read key: the record is secret anyway). */
+    private fun status(o: JsonObject): HeardStatus? {
+        val src = o.str("src") ?: return null
+        val st = o.str("st") ?: return null
+        val at = o.long("at") ?: return null
+        return HeardStatus(StatusPayload(src, st, o.str("sensor"), o.long("until"), StatusPayload.everyOf(o.long("every"))), at)
+    }
+
     private fun pair(p: NearbyPair) =
         buildJsonObject {
             put("t", p.token)

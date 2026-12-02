@@ -145,6 +145,8 @@ class AlertsModule(
             },
             // two apps on one sensor: no data says it, so the person knows what to do (docs/44 "The way back")
             twoApps = { hub.state.value.sensor == SensorState.ActionNeeded(SensorAction.TakeOver) },
+            // a follower: their phone or its source is the quiet side (#265)
+            followLink = { hub.state.value.link },
         )
 
     /** Settings' sound preview and *Send a test alert*. */

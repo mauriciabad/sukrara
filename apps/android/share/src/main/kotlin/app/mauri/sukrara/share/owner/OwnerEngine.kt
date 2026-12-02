@@ -32,6 +32,7 @@ import app.mauri.sukrara.share.owner.usecase.OpenNearbyPairing
 import app.mauri.sukrara.share.owner.usecase.OwnerContext
 import app.mauri.sukrara.share.owner.usecase.PublishReadings
 import app.mauri.sukrara.share.owner.usecase.PublishSettingsMirror
+import app.mauri.sukrara.share.owner.usecase.PublishStatus
 import app.mauri.sukrara.share.owner.usecase.RememberNearby
 import app.mauri.sukrara.share.owner.usecase.RemoveFollower
 import app.mauri.sukrara.share.owner.usecase.RestoreIdentity
@@ -40,6 +41,7 @@ import app.mauri.sukrara.share.owner.usecase.SetWriter
 import app.mauri.sukrara.share.owner.usecase.Step
 import app.mauri.sukrara.share.owner.usecase.SyncTreatments
 import app.mauri.sukrara.share.owner.usecase.TellFollowers
+import app.mauri.sukrara.share.owner.usecase.WearerStatus
 import app.mauri.sukrara.share.transport.NetworkWatch
 import app.mauri.sukrara.share.transport.RelayFilter
 import app.mauri.sukrara.share.transport.RelayInbound
@@ -93,6 +95,11 @@ class OwnerEngine(
     private val relayPolicy: Flow<RelayPolicy> = flowOf(RelayPolicy()),
     /** The wearer's current sensor (null = none known): every live event carries it (PROTOCOL-v2 "Sensor life"). */
     private val sensor: Flow<SensorLife?> = flowOf(null),
+    /**
+     * Juggluco's problem on this phone as contracts/sources/status.json writes it (`appMissing`, `appUnreachable`,
+     * `appRefused`; null = none known): the source status says it (PROTOCOL-v2 "Source status").
+     */
+    private val phoneApp: Flow<String?> = flowOf(null),
     /** Called for a new access request (the notification with Allow / Deny lives in the app layer). */
     private val onRequest: (PendingRequest) -> Unit = {},
     /** Called when a follower stopped following (`leave`; the notification lives in the app layer). */
@@ -106,6 +113,7 @@ class OwnerEngine(
     private val conflicts = IdentityConflictDetector(ctx)
     private val treatments = SyncTreatments(ctx, treatmentLog)
     private val settingsMirror = PublishSettingsMirror(ctx)
+    private val sourceStatus = PublishStatus(ctx)
     private val _state = MutableStateFlow<OwnerShareState>(OwnerShareState.Loading)
     val state: StateFlow<OwnerShareState> = _state.asStateFlow()
 
@@ -303,7 +311,10 @@ class OwnerEngine(
                     while (true) {
                         delay(PublishReadings.CHUNK_EVERY * 1000)
                         locked {
-                            owner?.let { publishReadings(readings.tick(it, now())) }
+                            owner?.let {
+                                publishReadings(readings.tick(it, now()))
+                                publish(sourceStatus.tick(it, readings.newestReading, now()))
+                            }
                             refreshControl()
                             refreshShared()
                         }
@@ -315,6 +326,17 @@ class OwnerEngine(
                     nearby.links.collect { links ->
                         locked { owner?.let { s -> RememberNearby(s, links.map { it.follower })?.let { commit(it) } } }
                     }
+                },
+                // the source status (#265): its changes, debounced like the settings (a start settles in a moment)
+                scope.launch(serial) {
+                    combine(
+                        hub.state,
+                        phoneApp,
+                        relayPolicy,
+                    ) { g, app, p -> WearerStatus.payload(g, app, PublishStatus.every(p.chunkEvery)) }
+                        .distinctUntilChanged()
+                        .debounce(SETTINGS_DEBOUNCE_MS)
+                        .collect { st -> locked { owner?.let { publish(sourceStatus.onStatus(it, st, now())) } } }
                 },
                 scope.launch(serial) {
                     settings.settings().debounce(SETTINGS_DEBOUNCE_MS).collect { w ->
@@ -475,9 +497,10 @@ class OwnerEngine(
         val s = owner ?: return
         if (s.conflict != null) return
         var step = Step(s)
-        if (now() - s.rosterPublishedAt > CONTROL_REFRESH) step += { ControlEvents.roster(ctx, it, now()) }
-        if (now() - s.backupPublishedAt > CONTROL_REFRESH) step += { ControlEvents.backup(ctx, it, now()) }
-        if (step.publish.isNotEmpty()) apply(step)
+        val otherVersion = s.controlV != Wire.V
+        if (otherVersion || now() - s.rosterPublishedAt > CONTROL_REFRESH) step += { ControlEvents.roster(ctx, it, now()) }
+        if (otherVersion || now() - s.backupPublishedAt > CONTROL_REFRESH) step += { ControlEvents.backup(ctx, it, now()) }
+        if (step.publish.isNotEmpty()) apply(Step(step.state.copy(controlV = Wire.V), step.publish))
     }
 
     /** The treatment log and the settings again under the current epoch (start, new epoch, weekly, relays back on). */
@@ -485,7 +508,7 @@ class OwnerEngine(
         val s = owner ?: return
         val log = treatments.republish(s, now())
         val mirrored = settingsMirror.republish(log.state, now())
-        apply(Step(mirrored.state, log.publish + mirrored.publish), overBluetooth)
+        apply(Step(mirrored.state, log.publish + mirrored.publish + sourceStatus.republish(mirrored.state, now())), overBluetooth)
     }
 
     private suspend fun refreshShared() {

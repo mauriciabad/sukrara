@@ -97,7 +97,7 @@ class PublishReadingsTest {
         // removed: a live event with no sensor clears what followers knew
         val cleared = publisher.onSensor(s, null, now)
         assertEquals(listOf(LivePayload(null, null)), live(cleared))
-        assertEquals("""{"v":2}""", decrypt(cleared.single().content))
+        assertEquals("""{"v":3}""", decrypt(cleared.single().content))
         assertTrue(live(publisher.tick(s, now + PublishReadings.CHUNK_EVERY)).isEmpty())
     }
 

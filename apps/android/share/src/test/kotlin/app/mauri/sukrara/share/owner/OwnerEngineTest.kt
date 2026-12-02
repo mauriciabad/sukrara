@@ -93,6 +93,25 @@ class OwnerEngineTest {
             e.stop()
         }
 
+    /**
+     * #265: a roster and backup published in another sharing version go out again at the next start (followers and a
+     * restore read only the current one), however fresh they are; then not again until they are due.
+     */
+    @Test fun anotherVersionsRosterAndBackupGoOutAgainAtStart() =
+        runTest {
+            val s = CreateIdentity(ctx)(null, NOW).state
+            store.save(
+                s.copy(controlV = Wire.V - 1, rosterPublishedAt = NOW - 60, backupPublishedAt = NOW - 60, pendingControl = emptyList()),
+            )
+            val e = engine()
+            e.start(backgroundScope)
+            runCurrent()
+            assertTrue(relay.published.any { it.tag("d") == Wire.rosterD(s.sid) })
+            assertTrue(relay.published.any { it.tag("d") == Wire.backupD(s.identity(crypto).public) })
+            assertEquals(Wire.V, (store.load() as OwnerIdentityStore.Load.Loaded).state.controlV)
+            e.stop()
+        }
+
     /** A phone with no identity shares nothing: it watches no network either. */
     @Test fun noIdentityOpensNoNetworkWatch() =
         runTest {
@@ -116,7 +135,11 @@ class OwnerEngineTest {
                 }
             val follower2 = FollowerRecord(crypto.generate().public.hex, "Old", NOW)
             // saved before publishing, then the process died: nothing reached a relay
-            val rotated = RemoveFollower(ctx)(base.copy(followers = base.followers + follower2), follower2.key, NOW)!!.state
+            // controlV: a state this version saved (another one would publish roster and backup again at start)
+            val rotated =
+                RemoveFollower(
+                    ctx,
+                )(base.copy(followers = base.followers + follower2), follower2.key, NOW)!!.state.copy(controlV = Wire.V)
             store.save(rotated)
 
             val e = engine()

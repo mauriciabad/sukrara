@@ -88,7 +88,7 @@ abstract class NostrCryptoContractTest {
 
     /** NIP-59 by hand: a rumor claiming [rumorAuthor], sealed (kind 13) by [sealer], wrapped by a one-time key. */
     private fun handMadeWrap(sealer: KeyPair, rumorAuthor: PublicKeyHex, to: PublicKeyHex): SignedEvent {
-        val content = """{"v":2,"type":"rekey","have":"00000000"}"""
+        val content = """{"v":3,"type":"rekey","have":"00000000"}"""
         val createdAt = v.now
         val serial =
             buildJsonArray {

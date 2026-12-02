@@ -213,7 +213,7 @@ class AlertMachineTest {
         val text = AlertEvent.encode(e)
         assertTrue(text, text.contains("\"k\":\"high\"") && text.contains("\"state\":\"fire\"") && text.contains("\"type\":\"alert\""))
         assertEquals(e, AlertEvent.decode(text))
-        assertNull(AlertEvent.decode(text.replace("\"v\":2", "\"v\":3")))
+        assertNull(AlertEvent.decode(text.replace("\"v\":3", "\"v\":4")))
     }
 
     @Test fun alertsOffClearsEverything() {

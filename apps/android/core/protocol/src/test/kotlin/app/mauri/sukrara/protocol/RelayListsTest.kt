@@ -36,7 +36,7 @@ class RelayListsTest {
     @Test fun aRosterKeepsOnlyValidRelays() {
         val device = "a".repeat(64)
         val relays = """["wss://localhost:7447","ws://nos.lol","wss://10.0.2.2","wss://nos.lol"]"""
-        val body = """{"v":2,"epoch":1,"devices":["$device"],"relays":$relays}"""
+        val body = """{"v":3,"epoch":1,"devices":["$device"],"relays":$relays}"""
         assertEquals(listOf("wss://nos.lol"), RosterCodec.decode(body).relays)
     }
 }

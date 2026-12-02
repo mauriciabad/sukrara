@@ -12,6 +12,7 @@ import app.mauri.sukrara.protocol.event.RosterPayload
 import app.mauri.sukrara.protocol.event.Rumor
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.SettingsPayload
+import app.mauri.sukrara.protocol.event.StatusPayload
 import app.mauri.sukrara.protocol.event.TreatmentPayload
 import app.mauri.sukrara.protocol.event.WireReading
 import app.mauri.sukrara.protocol.follow.FollowResult
@@ -69,6 +70,7 @@ class SyncFixturesTest {
             "conflict-rotation",
             "replace-identity",
             "other-version",
+            "source-status",
         )
 
     /**
@@ -253,6 +255,10 @@ class SyncFixturesTest {
                 base + otherVersion()
             }
 
+            "source-status" -> {
+                base + sourceStatus()
+            }
+
             else -> {
                 error(name)
             }
@@ -288,8 +294,36 @@ class SyncFixturesTest {
     }
 
     /**
+     * The wearer's source status (#265, PROTOCOL-v2 "Source status"): LibreLinkUp working, then quiet (the issue's case)
+     * with the heartbeat repeating it, an older copy from a backlog ignored, one from a roster stranger rejected, one from
+     * a clock more than 5 min ahead rejected (it would keep a dead phone "connected"), LibreView's maintenance with its
+     * end, and the phone reading the sensor itself (its family). The newest `created_at` wins.
+     */
+    private fun sourceStatus(): List<Step> {
+        fun status(dev: KeyPair, p: StatusPayload, at: Long) = f.status(dev, g1.public, v.sid, p, at)
+        val llu = StatusPayload("libreLinkUp", "live")
+        val quiet = StatusPayload("libreLinkUp", "noNewReadings")
+        return listOf(
+            step("roster-1", roster(1, g1, listOf(d)), "accepted:roster"),
+            step("status-live", status(d, llu, now - 3000), "accepted:status"),
+            step("live", live(d, g1, now - 2900, 112, 0.0), "accepted:live"),
+            step("status-quiet", status(d, quiet, now - 1500), "accepted:status"),
+            step("status-heartbeat", status(d, quiet, now - 1200), "accepted:status"),
+            step("status-old-backlog", status(d, llu, now - 2000), "ignored:status-older"),
+            step("status-outsider", status(v.key("X"), llu, now - 1100), "rejected:author-not-device"),
+            step("status-future", status(d, llu, now + 400), "rejected:status-in-future"),
+            step(
+                "status-maintenance",
+                status(d, StatusPayload("libreLinkUp", "maintenance", until = now + 3600, every = 900), now - 900),
+                "accepted:status",
+            ),
+            step("status-sensor", status(d, StatusPayload("sensor", "noReadings", sensor = "libre3"), now - 240), "accepted:status"),
+        )
+    }
+
+    /**
      * THE VERSION RULE (docs/48 "When versions differ"): the wearer's live events of another version are refused, and the
-     * follower knows which app to update: version 3 (newer) → this one, version 1 → the wearer's; the first event it
+     * follower knows which app to update: a newer version → this one, an older one → the wearer's; the first event it
      * reads clears it.
      */
     private fun otherVersion(): List<Step> {
@@ -301,9 +335,9 @@ class SyncFixturesTest {
         return listOf(
             step("roster-1", roster(1, g1, listOf(d)), "accepted:roster", update = JsonNull),
             step("live", live(d, g1, now - 300, 120, 0.0), "accepted:live", update = JsonNull),
-            step("live-v3", liveV(3, now - 240, 124), "rejected:version", update = JsonPrimitive("this")),
+            step("live-newer", liveV(Wire.V + 1, now - 240, 124), "rejected:version", update = JsonPrimitive("this")),
             step("live-readable", live(d, g1, now - 180, 126, 0.5), "accepted:live", update = JsonNull),
-            step("live-v1", liveV(1, now - 120, 128), "rejected:version", update = JsonPrimitive("wearer")),
+            step("live-older", liveV(Wire.V - 1, now - 120, 128), "rejected:version", update = JsonPrimitive("wearer")),
         )
     }
 

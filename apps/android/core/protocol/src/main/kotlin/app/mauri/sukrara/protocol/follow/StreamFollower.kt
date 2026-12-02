@@ -22,6 +22,8 @@ import app.mauri.sukrara.protocol.event.Rumor
 import app.mauri.sukrara.protocol.event.RumorCodec
 import app.mauri.sukrara.protocol.event.SettingsCodec
 import app.mauri.sukrara.protocol.event.SettingsPayload
+import app.mauri.sukrara.protocol.event.StatusCodec
+import app.mauri.sukrara.protocol.event.StatusPayload
 import app.mauri.sukrara.protocol.event.TreatmentCodec
 import app.mauri.sukrara.protocol.event.TreatmentPayload
 import app.mauri.sukrara.protocol.event.WriterScope
@@ -81,6 +83,8 @@ data class FollowerState(
     val rosterCreatedAt: Long = -1,
     val sensorCreatedAt: Long = -1,
     val settingsU: Long = -1,
+    /** `created_at` of the newest accepted source status (PROTOCOL-v2 "Source status"): an older one is ignored. */
+    val statusAt: Long = -1,
     /** Treatment id → key that signed the first accepted version (writer scope). */
     val creators: Map<String, String> = emptyMap(),
     /** Treatment id → `(u, o)` of the version held (merge order and writer scope). */
@@ -157,6 +161,11 @@ sealed interface Item {
 
     data class Settings(val settings: SettingsPayload) : Item {
         override val what = "settings"
+    }
+
+    /** The wearer's source status, written at [at] (its `created_at`): the newest one. */
+    data class Status(val status: StatusPayload, val at: Long) : Item {
+        override val what = "status"
     }
 
     data object Revoked : Item {
@@ -323,6 +332,10 @@ class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
                 onSettings(ev, epoch, author)
             }
 
+            d == Wire.statusD(sid) -> {
+                onStatus(ev, epoch, author, now)
+            }
+
             c == Wire.treatmentsC(sid) -> {
                 onTreatment(ev, epoch, sid, author)
             }
@@ -369,6 +382,16 @@ class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
         if (settings.u <= state.settingsU) return FollowResult.Ignored("settings-older")
         state = state.copy(settingsU = settings.u)
         return FollowResult.Accepted(Item.Settings(settings))
+    }
+
+    /** A clock ahead would keep a dead phone "connected": a status from the future is rejected; the newest wins. */
+    private fun onStatus(ev: SignedEvent, epoch: Epoch, author: String, now: Long): FollowResult {
+        if (author !in state.devices) return notInRosterYet(ev, "author-not-device")
+        val status = StatusCodec.decode(decrypt(epoch, author, ev.content))
+        if (ev.createdAt > now + FUTURE_TOLERANCE) return FollowResult.Rejected("status-in-future")
+        if (ev.createdAt <= state.statusAt) return FollowResult.Ignored("status-older")
+        state = state.copy(statusAt = ev.createdAt)
+        return FollowResult.Accepted(Item.Status(status, ev.createdAt))
     }
 
     private fun onTreatment(ev: SignedEvent, epoch: Epoch, sid: String, author: String): FollowResult {

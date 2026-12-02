@@ -1482,6 +1482,16 @@ class AppGraph(
             relays = launch.relays,
             // the live events' ss / se / sw (PROTOCOL-v2 "Sensor life"): followers see a warm-up and an end with no reading
             sensor = currentSensorInfo.map { it?.let { i -> SensorLife(i.startEpoch, i.endEpoch, i.warmupEndEpoch) } },
+            // the source status (#265): followers say Juggluco's problem, not "their phone may be off"
+            phoneApp =
+                sensor.source.detail
+                    .map { d ->
+                        when ((d as? SensorStatus.Juggluco)?.status) {
+                            is JugglucoStatus.Unreachable -> if (jugglucoInstalled()) "appUnreachable" else "appMissing"
+                            JugglucoStatus.Refused -> "appRefused"
+                            else -> null
+                        }
+                    }.distinctUntilChanged(),
         )
     }
 

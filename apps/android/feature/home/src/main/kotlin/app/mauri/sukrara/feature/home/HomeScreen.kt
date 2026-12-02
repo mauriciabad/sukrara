@@ -134,6 +134,7 @@ import app.mauri.sukrara.designsystem.sharing.FirstThatFits
 import app.mauri.sukrara.designsystem.sharing.LinePart
 import app.mauri.sukrara.designsystem.sharing.MarkedLine
 import app.mauri.sukrara.designsystem.sharing.PathMark
+import app.mauri.sukrara.designsystem.sharing.wearerSourceReason
 import app.mauri.sukrara.designsystem.source.maintenanceAheadText
 import app.mauri.sukrara.designsystem.source.maintenanceTitle
 import app.mauri.sukrara.designsystem.state.StateKind
@@ -1126,6 +1127,16 @@ private fun reasonText(
                     stringResource(R.string.reason_update_wearer_title_unnamed) to stringResource(R.string.reason_update_wearer_body)
                 }
             }
+        }
+
+        is NoDataReason.WearerSourceQuiet -> {
+            val r =
+                wearerSourceReason(
+                    reason.source,
+                    sinceTime(reason.heardAt, now),
+                    reason.source.until?.let(::clockTime),
+                )
+            r.title to r.body
         }
 
         is NoDataReason.WearerSilent -> {
