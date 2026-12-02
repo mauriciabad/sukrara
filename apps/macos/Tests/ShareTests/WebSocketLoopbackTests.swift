@@ -22,7 +22,9 @@ struct WebSocketLoopbackTests {
         for _ in 0..<20 {
             let socket = factory.connect(to: relay.url)
             connections.append(Weak(try #require(Self.connection(of: socket))))
-            #expect(try await socket.receive() == "[\"NOTICE\",\"bye\"]")
+            // URLSession may report the relay's close before the NOTICE it sent just before (about 1 run in 3 locally,
+            // once on CI): this test is about memory, so the NOTICE may or may not arrive; the end always does.
+            if let first = try? await socket.receive() { #expect(first == "[\"NOTICE\",\"bye\"]") }
             await #expect(throws: (any Error).self) { try await socket.receive() }
             socket.cancel()
         }
