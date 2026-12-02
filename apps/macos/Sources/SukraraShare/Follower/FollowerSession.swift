@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
 
 /// The follower side of protocol v2 as a pure state machine: the acceptance rules of PROTOCOL-v2 ("Acceptance rules",
 /// "Treatments", "Settings", "Sensor life", "Alerts"), ported from the reference follower
@@ -42,6 +43,8 @@ public struct FollowerSession: Sendable {
         /// wearer's own entry replaces a writer's forged version whatever its `u`.
         case treatment(TreatmentPayload, fromWearer: Bool, creator: String, override: Bool)
         case settings(SettingsPayload)
+        /// The wearer's newest source status (PROTOCOL-v2 "Source status").
+        case wearerStatus(WearerStatus)
         case status(LinkStatus)
         /// Devices, writers, relays or the wearer's profile changed (persist the state, refresh the UI).
         case roster
@@ -198,7 +201,8 @@ public struct FollowerSession: Sendable {
             kinds: [Wire.kindData], authors: devices, c: [Wire.glucoseC(sid: sid)],
             since: Self.chunkSince(newestStored: newestStored, now: now))
         out["live"] = RelayFilter(kinds: [Wire.kindLive, Wire.kindAlert], authors: devices, since: now - 120)
-        out["settings"] = RelayFilter(kinds: [Wire.kindData], authors: devices, d: [Wire.settingsD(sid: sid)])
+        out["settings"] = RelayFilter(
+            kinds: [Wire.kindData], authors: devices, d: [Wire.settingsD(sid: sid), Wire.statusD(sid: sid)])
         out["treatments"] = RelayFilter(
             kinds: [Wire.kindData], authors: Array(Set(devices + state.writers)).sorted(),
             c: [Wire.treatmentsC(sid: sid)], since: now - Wire.ttlTreatment)
@@ -326,6 +330,22 @@ public struct FollowerSession: Sendable {
             state.settingsU = settings.u
             var outcome = Outcome(.accepted("settings"))
             outcome.deltas = [.settings(settings)]
+            return outcome
+        }
+        if d == Wire.statusD(sid: sid) {
+            guard state.devices.contains(author) else { return notInRosterYet(event, "author-not-device") }
+            let status = try StatusPayload.decode(try decrypt(event, key: g))
+            // a clock ahead would keep a dead phone "connected"
+            guard event.createdAt <= now + Wire.futureTolerance else { return Outcome(.rejected("status-in-future")) }
+            guard event.createdAt > (state.wearerStatus?.at ?? Int.min) else {
+                return Outcome(.ignored("status-older"))
+            }
+            let kept = WearerStatus(
+                src: status.src, st: status.st, sensor: status.sensor, until: status.until, every: status.every,
+                at: event.createdAt)
+            state.wearerStatus = kept
+            var outcome = Outcome(.accepted("status"))
+            outcome.deltas = [.wearerStatus(kept)]
             return outcome
         }
         return Outcome(.ignored("unknown-30078"))

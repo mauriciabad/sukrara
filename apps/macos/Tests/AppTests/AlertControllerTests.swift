@@ -382,14 +382,14 @@ final class RecordingWake: WakeScheduling {
         let at = Int(clock.now.timeIntervalSince1970)
         let extra = esc.map { #","esc":\#($0)"# } ?? ""
         let json =
-            #"{"v":2,"type":"alert","k":"very_low","state":"\#(state)","id":"v1","at":\#(at),"t":\#(at),"sgv":50,"th":55,"n":1\#(extra)}"#
+            #"{"v":3,"type":"alert","k":"very_low","state":"\#(state)","id":"v1","at":\#(at),"t":\#(at),"sgv":50,"th":55,"n":1\#(extra)}"#
         return try AlertPayload.decode(json)
     }
 
     func payload(kind: String, fires: Bool) throws -> AlertPayload {
         let at = Int(clock.now.timeIntervalSince1970)
         let json =
-            #"{"v":2,"type":"alert","k":"\#(kind)","state":"\#(fires ? "fire" : "clear")","id":"w1","at":\#(at),"t":\#(at),"sgv":60,"r":-0.5,"th":70,"n":1}"#
+            #"{"v":3,"type":"alert","k":"\#(kind)","state":"\#(fires ? "fire" : "clear")","id":"w1","at":\#(at),"t":\#(at),"sgv":60,"r":-0.5,"th":70,"n":1}"#
         return try AlertPayload.decode(json)
     }
 }

@@ -28,7 +28,7 @@ struct RelayListsTests {
 
     @Test func aRosterKeepsOnlyValidRelays() throws {
         let relays = #"["wss://localhost:7447","ws://nos.lol","wss://10.0.2.2","wss://nos.lol"]"#
-        let body = #"{"v":2,"epoch":1,"devices":["\#(String(repeating: "a", count: 64))"],"relays":\#(relays)}"#
+        let body = #"{"v":3,"epoch":1,"devices":["\#(String(repeating: "a", count: 64))"],"relays":\#(relays)}"#
         #expect(try RosterPayload.decode(body).relays == ["wss://nos.lol"])
     }
 }

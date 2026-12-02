@@ -753,7 +753,7 @@ public actor FollowerRuntime: FollowerService {
                 await store(treatment: payload, fromWearer: fromWearer, creator: creator, generation: started)
             case .settings(let settings):
                 try? await stores.settings.save(MirroredSettings(u: settings.u, json: settings.json))
-            case .status, .roster: break
+            case .status, .roster, .wearerStatus: break
             }
         }
     }
@@ -897,6 +897,8 @@ public actor FollowerRuntime: FollowerService {
         var part = state
         part.sensorCreatedAt = 0
         part.treatments = [:]
+        // a heartbeat only moves the status's time: saved with the next periodic write, a change at once
+        part.wearerStatus?.at = 0
         return part
     }
 
@@ -930,6 +932,7 @@ public actor FollowerRuntime: FollowerService {
             me: session?.state.me ?? me, wearer: session?.state.wearer,
             untoldLeave: await leaver.outbox().untold.map(\.wearer), identity: session?.state.identity)
         snapshot.update = session?.update
+        snapshot.wearerStatus = session?.state.wearerStatus
         await tellVersion()
         guard snapshot != current else { return }
         current = snapshot

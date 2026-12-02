@@ -27,7 +27,7 @@ import Testing
         snapshot.link = .following(wearer: "Ana", canWrite: false)
         model.apply(snapshot)
         // #40: the follow is the source's start: no data rings 20 min later if no reading ever comes
-        #expect(model.notMonitoringReason == "Waiting for their first reading")
+        #expect(model.notMonitoringReason == StatusWords().titleSilent)
         #expect(wake.at == clock.now.addingTimeInterval(20 * 60))
         snapshot.readings = [Reading(t: clock.now, mgdl: 112, sensorRate: 0)]
         model.apply(snapshot)
@@ -50,7 +50,7 @@ import Testing
             (.requested(code: "1234", wearer: "Ana", pairing: nil), .waitingApproval, .following),
             (.declined, .declined, .follow), (.inviteUsed, .inviteUsed, .follow), (.revoked, .revoked, .follow),
             (.broken(.stateDamaged), .broken(.stateDamaged), .following),
-            (.following(wearer: "Ana", canWrite: false), .wearerSilent(since: nil), nil),
+            (.following(wearer: "Ana", canWrite: false), .wearer(.silent(since: nil)), nil),
         ]
         for (link, reason, action) in cases {
             snapshot.link = link
@@ -64,7 +64,7 @@ import Testing
         let last = clock.now.addingTimeInterval(-45 * 60)
         snapshot.readings = [Reading(t: last, mgdl: 131, sensorRate: 0)]
         model.apply(snapshot)
-        #expect(model.noDataReason == .wearerSilent(since: last.timeIntervalSince1970))
+        #expect(model.noDataReason == .wearer(.silent(since: last.timeIntervalSince1970)))
         // THE VERSION RULE: the wearer's readings of another version name the app to update, over a fresh value too
         snapshot.readings = [Reading(t: clock.now, mgdl: 131, sensorRate: 0)]
         snapshot.update = .thisApp

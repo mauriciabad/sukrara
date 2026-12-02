@@ -32,8 +32,8 @@ import Testing
     /// The no-data reason reaches the widget as the app decided it (#72), every kind with its payload.
     @Test func widgetSnapshotCarriesTheNoDataReason() throws {
         let reasons: [NoDataReason?] = [
-            nil, .notFollowing, .waitingApproval, .broken(.stateDamaged), .wearerSilent(since: now - 3000),
-            .wearerSilent(since: nil), .juggluco(.unreachable(host: "192.168.1.23")),
+            nil, .notFollowing, .waitingApproval, .broken(.stateDamaged), .wearer(.silent(since: now - 3000)),
+            .wearer(.silent(since: nil)), .juggluco(.unreachable(host: "192.168.1.23")),
             .juggluco(.notHomeNetwork(typed: "example.com")),
         ]
         for reason in reasons {

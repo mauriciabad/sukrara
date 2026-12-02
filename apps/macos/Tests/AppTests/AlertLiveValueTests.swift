@@ -277,7 +277,7 @@ import UserNotifications
     func payload(state: String, id: String) throws -> AlertPayload {
         let at = Int(clock.now.timeIntervalSince1970)
         let json =
-            #"{"v":2,"type":"alert","k":"low","state":"\#(state)","id":"\#(id)","at":\#(at),"t":\#(at),"sgv":66,"th":70,"n":1}"#
+            #"{"v":3,"type":"alert","k":"low","state":"\#(state)","id":"\#(id)","at":\#(at),"t":\#(at),"sgv":66,"th":70,"n":1}"#
         return try AlertPayload.decode(json)
     }
 }

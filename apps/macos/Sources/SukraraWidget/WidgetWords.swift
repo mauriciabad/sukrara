@@ -36,7 +36,7 @@ struct WidgetWords: Sendable {
             case .inviteExpired: return ("The invite expired before they answered", follow)
             case .revoked: return ("They stopped sharing", follow)
             case .broken: return ("Following stopped", why)
-            case .wearerSilent: return ("No readings from their phone yet", "Their phone may be off or offline")
+            case .wearer(let quiet): return Self.wearer(quiet, .en)
             case .updateToFollow(let thisApp):
                 return thisApp
                     ? ("Update Sukrara", "Until then, new readings can't be shown")
@@ -81,8 +81,7 @@ struct WidgetWords: Sendable {
             case .inviteExpired: return ("La invitación caducó sin respuesta", follow)
             case .revoked: return ("Ha dejado de compartir", follow)
             case .broken: return ("Se dejó de seguir", why)
-            case .wearerSilent:
-                return ("Aún no llegan lecturas de su móvil", "Su móvil puede estar apagado o sin conexión")
+            case .wearer(let quiet): return Self.wearer(quiet, .es)
             case .updateToFollow(let thisApp):
                 return thisApp
                     ? ("Actualiza Sukrara", "Hasta entonces, no se pueden mostrar las lecturas nuevas")
@@ -109,6 +108,26 @@ struct WidgetWords: Sendable {
             case .libreLinkUp: return ("Sin lecturas de LibreLinkUp", why)
             }
         })
+
+    /// Which side is quiet while following (#265, contracts/sources/status.json): the wearer's phone, its source (the
+    /// panel's title and why), or readings that haven't arrived from a working source.
+    static func wearer(_ quiet: WearerQuiet, _ language: AppLanguage) -> (title: String, next: String) {
+        let words = StatusWords(language)
+        let en = language == .en
+        switch quiet {
+        case .silent:
+            return en
+                ? (words.titleSilent, "Their phone may be off or offline")
+                : (words.titleSilent, "Su móvil puede estar apagado o sin conexión")
+        case .source(let s, _):
+            let connected = en ? "Their phone is connected" : "Su móvil está conectado"
+            guard s.problem else { return (words.titleNotArriving, connected) }
+            if s.st == "maintenance", let until = s.until {
+                return (words.titleSource(s.src), words.maintenanceUntil(clock(TimeInterval(until))))
+            }
+            return (words.titleSource(s.src), words.why(s.st) ?? connected)
+        }
+    }
 
     /// A clock time (epoch s) as THE clock writes it.
     static func clock(_ t: TimeInterval) -> String { Clock.time(Date(timeIntervalSince1970: t)) }

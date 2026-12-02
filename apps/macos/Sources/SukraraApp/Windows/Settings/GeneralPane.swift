@@ -247,6 +247,20 @@ struct FollowingRows: View {
             )
             .foregroundStyle(.secondary)
             if let source = follow.source { Text(source).foregroundStyle(.secondary) }
+            // the wearer's source and sensor, as its phone says them (#265): where a quiet reading comes from
+            if let rows = StatusWords.rows(follow.wearerStatus) {
+                let words = StatusWords()
+                LabeledContent(words.rowSource) {
+                    VStack(alignment: .trailing) {
+                        Text(rows.source)
+                        if let state = rows.state {
+                            Text(state).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                if let sensor = rows.sensor { LabeledContent(words.rowSensor, value: sensor) }
+            }
             Text(canWrite ? L10n.t("Can add treatments") : L10n.t("Can't add treatments (they decide)"))
                 .foregroundStyle(.secondary)
             if let problem = follow.problem {

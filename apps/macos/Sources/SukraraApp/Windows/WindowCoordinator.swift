@@ -84,6 +84,7 @@ final class WindowCoordinator {
             NearbyPhone(wearer: $0.wearerName ?? L10n.t("A phone"), avatar: $0.wearerAvatar, update: $0.update)
         }
         follow.wearer = snapshot.wearer
+        follow.wearerStatus = snapshot.link.isFollowing ? snapshot.wearerStatus : nil
         // the How You Appear row only while a follow exists (the runtime's own profile is just a default before)
         follow.me = snapshot.link == .notFollowing ? nil : snapshot.me
         // one person, one link: nothing of the link while another source is in use

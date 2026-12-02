@@ -59,7 +59,7 @@ actor LinkLeftovers: FollowerService {
         s.nearby = .unauthorized
         s.relaysConnected = 2
         s.wearerSettings = MirroredSettings(
-            u: 1, json: #"{"v":2,"type":"settings","u":1,"alerts":{"alerts":{"low":{"on":true,"mgdl":80}}}}"#)
+            u: 1, json: #"{"v":3,"type":"settings","u":1,"alerts":{"alerts":{"low":{"on":true,"mgdl":80}}}}"#)
         return s
     }
 
