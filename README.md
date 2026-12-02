@@ -48,6 +48,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - Choose who can add treatments to your log when you invite them; change it any time from their sheet.
   - When someone stops following, your phone is told and lists them as a past follower, even if their phone was
     offline then; following again takes a new invite.
+  - Followers see where your glucose comes from (your sensor, Juggluco, Nightscout or LibreLinkUp) and the sensor when
+    your phone reads it. When readings stop, they see which side went quiet: your phone (off, offline, no battery) or
+    its source (*No readings from LibreLinkUp*, Bluetooth off, the sensor out of range, LibreView maintenance), and the
+    no-data alert says it too.
   - When the phones (or the phone and the watch) run different versions, the one you look at says which app to
     update, with one button to that update; the watch keeps showing your glucose meanwhile. The older phone is told
     too, even when nobody looks at the newer one.
