@@ -206,8 +206,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] Keep filling until even the pair can't fit (larger font / display size): number and arrow become the one dot
       together, never the arrow alone; removing icons brings both back.
 - [ ] No readings (> 20 min) / sensor ended: the single icon keeps the same priority.
-- [ ] Range colour (#118): out of range with *Colour* on, the number is in the range colour while Wi-Fi, battery,
-      mobile and every other icon keep the bar's tint; still so after the value goes back in range (number in the
+- [ ] Range colour (#118, #237): out of range with *Colour by range* on, the number and its arrow are in the range
+      colour while Wi-Fi, battery, mobile and every other icon keep the bar's tint, in every system-icon placement
+      (*Before the mobile signal*, *After the Wi-Fi icon*…) as after the clock; *Colour by range* off / on and a ranges
+      change recolour them within a second (a short blink); still so after the value goes back in range (number in the
       bar's tint), after a light / dark bar change (an app with a light status bar, the shade) and on the lock screen.
       `logcat -s LSPosedFramework Sukrara`: `icon tint hook: ok (platform filter)` (or `(Compose's own)`), no `icon tint
       failed`.

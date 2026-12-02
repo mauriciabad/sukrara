@@ -71,7 +71,11 @@ class SystemUiTest {
         assertTrue(SlotIcons.isValue("Sukrara: 112 miligramos por decilitro, bajando, en rango"))
         assertTrue(SlotIcons.isTrend("Sukrara, bajando"))
         assertTrue(SlotIcons.isOurs("Sukrara. Sensor terminado. Cambiar sensor"))
-        assertFalse(SlotIcons.isValue("Sukrara. Sensor ended. Replace sensor")) // a single icon is never coloured
+        assertFalse(SlotIcons.isValue("Sukrara. Sensor ended. Replace sensor"))
+        // the number and the arrow beside it take the range colour (#237); a single icon never does
+        assertTrue(SlotIcons.isTinted("Sukrara: 250 mg/dL, high"))
+        assertTrue(SlotIcons.isTinted("Sukrara, rising"))
+        assertFalse(SlotIcons.isTinted("Sukrara. Sensor ended. Replace sensor"))
         // another app's icons, System UI's own
         for (other in listOf("Glucose 120 mg/dL", "xDrip+ 120", "Wi-Fi three bars.", "Sukrara notification", "")) {
             assertFalse(other, SlotIcons.isOurs(other) || SlotIcons.isTrend(other))

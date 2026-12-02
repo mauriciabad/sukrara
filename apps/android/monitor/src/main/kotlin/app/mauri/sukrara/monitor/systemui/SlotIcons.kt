@@ -38,8 +38,11 @@ object SlotIcons {
     /** The trend icon beside a number. */
     fun isTrend(description: String) = description.startsWith(TREND)
 
-    /** A number icon (the module colours these by range). */
+    /** A number icon. */
     fun isValue(description: String) = description.startsWith(VALUE)
+
+    /** The number or the trend beside it: the module colours both by range, like the text and its arrow (#237). */
+    fun isTinted(description: String) = isValue(description) || isTrend(description)
 
     /**
      * What TalkBack says, in the person's language: [sentence] for the value (or why there is none: no reading since,

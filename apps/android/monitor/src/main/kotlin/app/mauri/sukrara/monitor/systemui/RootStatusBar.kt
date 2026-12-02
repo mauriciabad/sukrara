@@ -61,6 +61,17 @@ data class RootPrefs(
 )
 
 /**
+ * The settings the module's colour for our system icons depends on beside the value ([HookText.iconColor]): when
+ * they change and the icons don't, System UI wouldn't draw them again, so the app sets them again (#237).
+ */
+internal data class IconTint(
+    val color: Boolean,
+    val bands: Bands,
+) {
+    constructor(prefs: RootPrefs, bands: Bands) : this(prefs.color, bands)
+}
+
+/**
  * The value in the status bar with root, two ways (Settings › Status bar, "With root"):
  *  - **system icons** (a `slot:` placement): number + trend beside Wi-Fi and the battery, set by [SlotDaemon] running
  *    as root; System UI draws them itself (tinted). Runs only while the setting is on and root is granted.
@@ -171,7 +182,7 @@ class RootStatusBar(
         val module: ModuleState,
     )
 
-    private fun apply(input: Input) {
+    private suspend fun apply(input: Input) {
         val now = clock.now().epochSecond
         if (input.prefs != lastPrefs) retryAtMs = 0 // a settings change: try the daemon again at once
         lastPrefs = input.prefs
@@ -182,19 +193,41 @@ class RootStatusBar(
         // value never vanishes from the bar and the notification icon is hidden only while one of them shows
         // TalkBack's words in the person's language (#159): System UI can't load the app's translations
         val res = context.resources
+
+        fun hook(iconsShown: Boolean) =
+            hookState(input.state, input.prefs, input.bands, input.unit, input.lock).copy(iconsShown = iconsShown).let {
+                if (it.text) it.copy(spoken = SystemUiWords.text(input.state, it, input.bands, now, res)) else it
+            }
+
+        fun sendHook(iconsShown: Boolean) =
+            gate
+                .next(
+                    hook(iconsShown),
+                    StateGate.mayRun(input.module),
+                )?.let { (state, ask) -> send(state, ask) }
+        // the module colours our icons when System UI draws them, from the state it has then: the state goes first
+        // (#237), and icons whose colour changed while they stayed the same are drawn again
+        val expected = wantIcons && iconsWereShown
+        sendHook(expected)
+        val tint = IconTint(input.prefs, input.bands)
         val iconsShown =
             if (wantIcons) {
-                show(SlotIcons.plan(look(input.state, now), SystemUiWords.icons(input.state, input.bands, now, res)))
+                val plan = SlotIcons.plan(look(input.state, now), SystemUiWords.icons(input.state, input.bands, now, res))
+                show(plan, redraw = expected && tint != lastTint)
             } else {
                 stopDaemon()
                 false
             }
-        val hook =
-            hookState(input.state, input.prefs, input.bands, input.unit, input.lock).copy(iconsShown = iconsShown).let {
-                if (it.text) it.copy(spoken = SystemUiWords.text(input.state, it, input.bands, now, res)) else it
-            }
-        gate.next(hook, StateGate.mayRun(input.module))?.let { (state, ask) -> send(state, ask) }
+        iconsWereShown = iconsShown
+        lastTint = tint
+        if (iconsShown != expected) sendHook(iconsShown)
     }
+
+    /** The icons were on screen after the last update. */
+    private var iconsWereShown = false
+
+    /** What the module's icon colour depended on at the last update. */
+    private var lastTint: IconTint? = null
 
     private var lastPrefs: RootPrefs? = null
 
@@ -217,9 +250,19 @@ class RootStatusBar(
         runCatching { context.sendBroadcast(i, null, options) }.onFailure { Log.w(TAG, "state: ${it.javaClass.simpleName}") }
     }
 
-    /** Sets [plan]'s icons; true when they are on screen (an empty plan counts as shown: nothing to show). */
-    private fun show(plan: SlotIcons.Plan): Boolean {
+    /**
+     * Sets [plan]'s icons; true when they are on screen (an empty plan counts as shown: nothing to show). [redraw]
+     * removes them first, a moment apart: System UI draws (and the module colours) an icon only when it changes.
+     */
+    private suspend fun show(
+        plan: SlotIcons.Plan,
+        redraw: Boolean = false,
+    ): Boolean {
         val d = daemon?.takeIf { it.alive } ?: startDaemon() ?: return false
+        if (redraw) {
+            SlotIcons.ORDER.forEach { d.command("remove $it") }
+            delay(REDRAW_GAP_MS)
+        }
         for (cmd in SlotIcons.commands(plan, ::resId)) {
             val reply = d.command(cmd)
             daemonState = "on ($reply)"
@@ -326,6 +369,9 @@ class RootStatusBar(
         private const val REPLY_WAIT_S = 5L
         private const val RETRY_MIN_MS = 5 * 60_000L
         private const val RETRY_MAX_MS = 30 * 60_000L
+
+        /** Between removing the icons and setting them again: long enough for System UI to draw the bar without them. */
+        private const val REDRAW_GAP_MS = 300L
 
         /** The card's decision for the system icons (mg/dL: the icons are drawables of the mg/dL numbers). */
         fun look(
