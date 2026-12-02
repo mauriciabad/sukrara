@@ -121,7 +121,7 @@ struct AcceptanceRulesTests {
         _ = follower.receive(v.event("key-1"), now: v.now)
         _ = follower.receive(v.event("roster-1"), now: v.now)
         func settings(u: Int, by signer: String, d: String? = nil, createdAt: Int) throws -> SignedEvent {
-            let body = "{\"v\":2,\"type\":\"settings\",\"u\":\(u),\"graph\":{},\"alerts\":{}}"
+            let body = "{\"v\":3,\"type\":\"settings\",\"u\":\(u),\"graph\":{},\"alerts\":{}}"
             let content = try crypto.nip44Encrypt(body, from: v.secret(signer), to: v.pub("G1"))
             return try crypto.sign(
                 kind: Wire.kindData, content: content,
@@ -151,7 +151,7 @@ struct AcceptanceRulesTests {
         var follower = try session()
         _ = follower.receive(v.event("key-1"), now: v.now)
         _ = follower.receive(v.event("roster-1"), now: v.now)
-        let body = "{\"v\":2,\"t\":\(v.now + 3600),\"sgv\":120,\"r\":null,\"dev\":\"x\"}"
+        let body = "{\"v\":3,\"t\":\(v.now + 3600),\"sgv\":120,\"r\":null,\"dev\":\"x\"}"
         let content = try crypto.nip44Encrypt(body, from: v.secret("D"), to: v.pub("G1"))
         let event = try crypto.sign(
             kind: Wire.kindLive, content: content, tags: [["gk", Wire.gk(groupPublicKey: v.pub("G1"))]],
@@ -169,7 +169,7 @@ struct AcceptanceRulesTests {
         func chunk(hour: Int, rows: [(dt: Int, sgv: Int)], createdAt: Int) throws -> SignedEvent {
             let r = rows.map { "[\($0.dt),\($0.sgv)]" }.joined(separator: ",")
             let content = try crypto.nip44Encrypt(
-                "{\"v\":2,\"h\":\(hour),\"r\":[\(r)]}", from: v.secret("D"), to: v.pub("G1"))
+                "{\"v\":3,\"h\":\(hour),\"r\":[\(r)]}", from: v.secret("D"), to: v.pub("G1"))
             return try crypto.sign(
                 kind: Wire.kindData, content: content,
                 tags: [
@@ -205,14 +205,14 @@ struct AcceptanceRulesTests {
     @Test func declinedOnlyWhileWaiting() throws {
         var follower = try session()
         let declined = try crypto.giftWrap(
-            kind: Wire.kindToFollower, content: "{\"v\":2,\"type\":\"declined\"}", from: v.secret("I"),
+            kind: Wire.kindToFollower, content: "{\"v\":3,\"type\":\"declined\"}", from: v.secret("I"),
             to: v.pub("F"), expiration: v.now + 86_400)
         let outcome = follower.receive(declined, now: v.now)
         #expect(outcome.verdict == .accepted("declined"))
         #expect(follower.state.status == .declined)
         var active = try session(status: .active)
         let used = try crypto.giftWrap(
-            kind: Wire.kindToFollower, content: "{\"v\":2,\"type\":\"invite-used\"}", from: v.secret("I"),
+            kind: Wire.kindToFollower, content: "{\"v\":3,\"type\":\"invite-used\"}", from: v.secret("I"),
             to: v.pub("F"), expiration: v.now + 86_400)
         #expect(active.receive(used, now: v.now).verdict == .ignored("invite-used"))
         #expect(active.state.status == .active)

@@ -187,7 +187,7 @@ struct FollowerRuntimeTests {
     /// A notice from the wearer's identity (`declined`, `invite-used`) gift-wrapped to `follower`.
     func notice(_ type: String, to follower: String) throws -> SignedEvent {
         try crypto.giftWrap(
-            kind: Wire.kindToFollower, content: #"{"v":2,"type":"\#(type)"}"#, from: v.secret("I"), to: follower,
+            kind: Wire.kindToFollower, content: #"{"v":3,"type":"\#(type)"}"#, from: v.secret("I"), to: follower,
             expiration: v.now + 3600)
     }
 

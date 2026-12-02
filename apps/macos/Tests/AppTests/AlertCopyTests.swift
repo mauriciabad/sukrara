@@ -86,6 +86,8 @@ import Testing
             case "maintenance": .maintenance(ends: c.ends)
             case "update": .update(thisApp: true)
             case "update_wearer": .update(thisApp: false)
+            // #265: which side of a follow is quiet (`wearer_phone`, `wearer_<src>`)
+            case let w? where w.hasPrefix("wearer_"): .wearer(from: String(w.dropFirst("wearer_".count)))
             default: nil
             }
         switch c.state {

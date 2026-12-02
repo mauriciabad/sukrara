@@ -3027,22 +3027,6 @@
         }
       }
     },
-    "Last reading %@. %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last reading %@. %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Última lectura: %@. %@"
-          }
-        }
-      }
-    },
     "Late · last reading %@" : {
       "localizations" : {
         "en" : {
@@ -5845,22 +5829,6 @@
         }
       }
     },
-    "No readings from their phone" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No readings from their phone"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No llegan lecturas de su móvil"
-          }
-        }
-      }
-    },
     "No sound" : {
       "localizations" : {
         "en" : {
@@ -6129,22 +6097,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nota"
-          }
-        }
-      }
-    },
-    "Nothing heard yet. %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing heard yet. %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no ha llegado nada. %@"
           }
         }
       }
@@ -7141,22 +7093,6 @@
         }
       }
     },
-    "Their phone may be off, offline or out of battery." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Their phone may be off, offline or out of battery."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Su móvil puede estar apagado, sin conexión o sin batería."
-          }
-        }
-      }
-    },
     "The person you followed hasn't been told yet that you stopped. Sukrara tells them once this Mac is online." : {
       "localizations" : {
         "en" : {
@@ -7633,22 +7569,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Incluidas muy baja y sin datos, solo en este Mac"
-          }
-        }
-      }
-    },
-    "Waiting for their first reading" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waiting for their first reading"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esperando su primera lectura"
           }
         }
       }

@@ -169,6 +169,8 @@ public final class AppModel {
     private(set) var keychainUnreadable = false
     /// The wearer's readings are of another version (THE VERSION RULE): which app to update; nil while they match.
     private(set) var followUpdate: FollowerSession.FollowUpdate?
+    /// The wearer's newest source status while following (#265, PROTOCOL-v2 "Source status"); nil before the first.
+    private(set) var wearerStatus: WearerStatus?
     /// Sukrara's page in the Mac App Store, in the app's language (the App Store version's *Update…*; the
     /// website's `STORES.appStore`).
     static var appStorePage: URL {
@@ -356,6 +358,7 @@ public final class AppModel {
         link = snapshot.link
         keychainUnreadable = followsSource && snapshot.keychainUnreadable
         followUpdate = followsSource ? snapshot.update : nil
+        wearerStatus = followsSource ? snapshot.wearerStatus : nil
         // the follow's path and Bluetooth only while it is the source (Appendix G finding 1)
         nearby = followsSource ? snapshot.nearby : nil
         linkPath = followsSource ? LinkPath.of(snapshot) : nil
@@ -1030,7 +1033,7 @@ public final class AppModel {
         if followMonitoring, let followUpdate { return .updateToFollow(thisApp: followUpdate == .thisApp) }
         guard readings.isEmpty else {
             guard look.state == .noReadings else { return nil }
-            if followMonitoring { return .wearerSilent(since: readings.last?.t.timeIntervalSince1970) }
+            if followMonitoring { return .wearer(wearerQuiet) }
             if nightscoutMonitoring { return Self.nightscoutWait(nightscoutSnapshot, now: clock.now) }
             if libreLinkUpMonitoring { return Self.libreLinkUpWait(libreLinkUpSnapshot, now: clock.now) }
             return lanMonitoring ? Self.lanWait(lanSnapshot.state) : nil
@@ -1054,13 +1057,22 @@ public final class AppModel {
         switch link {
         case .notFollowing, .joining: return .notFollowing
         case .requested: return .waitingApproval
-        case .following: return .wearerSilent(since: nil)
+        case .following: return .wearer(wearerQuiet)
         case .declined: return .declined
         case .inviteUsed: return .inviteUsed
         case .inviteExpired: return .inviteExpired
         case .revoked: return .revoked
         case .broken(let why): return .broken(why)
         }
+    }
+
+    /// What the wearer's phone and its source say while no reading comes (#265, contracts/sources/status.json): the
+    /// phone isn't heard, or it is and its source says why. Heard = the newest reading or status, never past now.
+    var wearerQuiet: WearerQuiet {
+        let at = Int(clock.now.timeIntervalSince1970)
+        let reading = followReadings.last.map { Int($0.t.timeIntervalSince1970) }
+        let heard = WearerStatus.heard(reading: reading, status: wearerStatus, now: at)
+        return WearerQuiet.of(status: wearerStatus, heardAt: heard, now: at)
     }
 
     /// The reason in words when it takes the card's place (no reading to draw, an offline run, a broken link), else
@@ -1106,6 +1118,15 @@ public final class AppModel {
     var alertWhy: AlertText.Why? {
         // a follower reading another version than the wearer's: which app updates (docs/48)
         if followMonitoring, let followUpdate { return .update(thisApp: followUpdate == .thisApp) }
+        // a follower: which side is quiet, the wearer's phone or its source (#265, copy.json `why: wearer_*`)
+        if followMonitoring {
+            let quiet = wearerQuiet
+            if case .source(let s, _) = quiet, s.st == "maintenance" {
+                return .maintenance(
+                    ends: s.until.map { SukraraCore.Clock.time(Date(timeIntervalSince1970: TimeInterval($0))) })
+            }
+            return quiet.alert.map { .wearer(from: $0) }
+        }
         guard libreLinkUpActive, libreLinkUpSnapshot.health(at: clock.now) == .maintenance else { return nil }
         return .maintenance(
             ends: libreLinkUpSnapshot.maintenanceUntil(at: clock.now).map { SukraraCore.Clock.time($0) })

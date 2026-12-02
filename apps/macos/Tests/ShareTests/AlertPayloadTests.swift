@@ -10,17 +10,17 @@ import Testing
 struct AlertPayloadTests {
     @Test func anEscalatedFireAndItsAnswerAreRead() throws {
         let fire = try AlertPayload.decode(
-            #"{"v":2,"type":"alert","id":"a1","k":"very_low","state":"fire","at":100,"t":90,"sgv":52,"th":55,"n":2,"tr":0,"esc":5}"#
+            #"{"v":3,"type":"alert","id":"a1","k":"very_low","state":"fire","at":100,"t":90,"sgv":52,"th":55,"n":2,"tr":0,"esc":5}"#
         )
         #expect(fire.fires && fire.esc == 5 && !fire.answered && fire.count == 2)
         let plain = try AlertPayload.decode(
-            #"{"v":2,"type":"alert","id":"a1","k":"very_low","state":"fire","at":100,"n":1}"#)
+            #"{"v":3,"type":"alert","id":"a1","k":"very_low","state":"fire","at":100,"n":1}"#)
         #expect(plain.esc == nil)
         let answered = try AlertPayload.decode(
-            #"{"v":2,"type":"alert","id":"a1","k":"very_low","state":"answered","at":160}"#)
+            #"{"v":3,"type":"alert","id":"a1","k":"very_low","state":"answered","at":160}"#)
         #expect(answered.answered && !answered.fires && answered.esc == nil)
         #expect(throws: PayloadError.self) {
-            try AlertPayload.decode(#"{"v":2,"type":"alert","id":"a1","k":"very_low","state":"escalate","at":1}"#)
+            try AlertPayload.decode(#"{"v":3,"type":"alert","id":"a1","k":"very_low","state":"escalate","at":1}"#)
         }
     }
 }

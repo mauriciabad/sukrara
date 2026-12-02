@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
 
 /// Why a payload was refused. The text names the field, never a value (values can be health data).
 public struct PayloadError: Error, Equatable, Sendable {
@@ -234,6 +235,30 @@ public struct SettingsPayload: Equatable, Sendable {
         try o.requireVersion(Wire.version)
         guard o.string("type") == "settings" else { throw PayloadError("type must be settings") }
         return SettingsPayload(u: try o.int("u"), json: json)
+    }
+}
+
+/// The wearer's source status (PROTOCOL-v2 "Source status", contracts/sources/status.json): `src`, `st`, `sensor`?,
+/// `until`?, `every` (missing = 300, clamped to 60…3600). Unknown values are kept as sent.
+public struct StatusPayload: Equatable, Sendable {
+    public let src: String
+    public let st: String
+    public let sensor: String?
+    public let until: Int?
+    public let every: Int
+
+    static let maxText = 40
+
+    public static func decode(_ json: String) throws(PayloadError) -> StatusPayload {
+        let o = try JSONObject(json: json)
+        try o.requireVersion(Wire.version)
+        guard o.string("type") == "status" else { throw PayloadError("type must be status") }
+        guard let src = o.string("src"), let st = o.string("st") else { throw PayloadError("missing src or st") }
+        guard src.count <= maxText, st.count <= maxText else { throw PayloadError("src or st too long") }
+        let sensor = o.string("sensor").flatMap { $0.count <= maxText ? $0 : nil }
+        return StatusPayload(
+            src: src, st: st, sensor: sensor, until: try o.optionalInt("until"),
+            every: WearerStatus.everyOf(try o.optionalInt("every")))
     }
 }
 

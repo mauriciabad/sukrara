@@ -889,7 +889,7 @@ final class RecordingSender: TreatmentActions {
 
     @Test func wearerSettingsMirrorByWirePath() {
         let json =
-            #"{"v":2,"type":"settings","u":1,"graph":{"low":65,"defaultHours":999},"alerts":{"alerts":{"low":{"on":false,"mgdl":72}}}}"#
+            #"{"v":3,"type":"settings","u":1,"graph":{"low":65,"defaultHours":999},"alerts":{"alerts":{"low":{"on":false,"mgdl":72}}}}"#
         let w = WearerSettings(json: json, wearer: "Ana")!
         #expect(w.number("graph.band.low") == 65)
         #expect(w.number("graph.hours") == 48)  // coerced to the schema's range

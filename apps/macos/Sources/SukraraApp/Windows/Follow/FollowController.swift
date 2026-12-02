@@ -142,6 +142,8 @@ public final class FollowModel {
     public var confirmingUnfollow = false
     /// How the readings arrive while following ("Over the internet · Bluetooth: connected to Pixel"), nil otherwise.
     public var source: String?
+    /// The wearer's source and how it is doing, from its phone's newest status (#265); nil before the first.
+    public var wearerStatus: WearerStatus?
     /// The newest problem with the link in words (Bluetooth not allowed, a damaged file moved aside), nil = none.
     public var problem: String?
     /// Bluetooth isn't allowed while following: the problem line offers System Settings (docs/40).

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
 import SukraraShare
 import SukraraTesting
 import Testing
@@ -40,6 +41,7 @@ struct SyncFixtureTests {
         var sensor: SensorLife?
         var settings: SettingsPayload?
         var alerts = 0
+        var status: WearerStatus?
         for (i, step) in (fixture["steps"] as! [[String: Any]]).enumerated() {
             if step["restart"] as? Bool == true {
                 // A relaunch: the state goes through the Keychain format; seen ids and rekey throttles are forgotten.
@@ -69,6 +71,7 @@ struct SyncFixtureTests {
                 case .sensor(let s): sensor = s
                 case .settings(let s): settings = s
                 case .alert: alerts += 1
+                case .wearerStatus(let s): status = s
                 case .status, .roster: break
                 }
             }
@@ -109,6 +112,16 @@ struct SyncFixtureTests {
             #expect(settings == nil, "\(name)")
         }
         #expect(alerts == expected["alerts"] as? Int, "\(name)")
+        // the wearer's newest source status (PROTOCOL-v2 "Source status", #265), kept in the Keychain state too
+        if let s = expected["sourceStatus"] as? [String: Any] {
+            let want = WearerStatus(
+                src: s["src"] as! String, st: s["st"] as! String, sensor: s["sensor"] as? String,
+                until: s["until"] as? Int, every: s["every"] as! Int, at: s["at"] as! Int)
+            #expect(status == want, "\(name) sourceStatus")
+            #expect(session.state.wearerStatus == want, "\(name) sourceStatus kept")
+        } else {
+            #expect(status == nil && session.state.wearerStatus == nil, "\(name) sourceStatus")
+        }
     }
 }
 

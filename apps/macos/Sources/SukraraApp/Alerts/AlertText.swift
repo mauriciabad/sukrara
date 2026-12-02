@@ -31,6 +31,9 @@ struct AlertText: Equatable {
     enum Why: Equatable, Sendable {
         case maintenance(ends: String?)
         case update(thisApp: Bool)
+        /// A follower's no data (#265): which side is quiet, the wearer's phone (`phone`) or its source (`sensor`,
+        /// `phoneApp`, `nightscout`, `libreLinkUp`: contracts/sources/status.json).
+        case wearer(from: String)
     }
 
     /// The notification title: the headline only (the same words on every platform, contracts/alerts/SPEC.md §1).
@@ -46,6 +49,8 @@ struct AlertText: Equatable {
             case .update(thisApp: true): en ? "update Sukrara" : "actualiza Sukrara"
             case .update(thisApp: false):
                 en ? "their Sukrara needs an update" : "su Sukrara necesita actualizarse"
+            case .wearer(let from):
+                StatusWords(language).alertFrom(from == "phone" ? nil : from)
             }
         return headline(f) + " · " + context
     }

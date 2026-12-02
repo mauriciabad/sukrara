@@ -40,6 +40,8 @@ public struct FollowerSnapshot: Sendable, Equatable {
     public var identity: String?
     /// The wearer's events are of another version (THE VERSION RULE): which app to update; nil while they match.
     public var update: FollowerSession.FollowUpdate?
+    /// The wearer's newest source status (PROTOCOL-v2 "Source status", #265); nil before the first or not following.
+    public var wearerStatus: WearerStatus?
 
     public static let empty = FollowerSnapshot(
         link: .notFollowing, readings: [], sensor: nil, treatments: [], unsentTreatments: 0, deliveries: [:],

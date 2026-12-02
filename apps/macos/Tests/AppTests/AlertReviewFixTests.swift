@@ -25,7 +25,7 @@ import Testing
     func lowPayload() throws -> AlertPayload {
         let at = Int(clock.now.timeIntervalSince1970)
         return try AlertPayload.decode(
-            #"{"v":2,"type":"alert","k":"low","state":"fire","id":"w1","at":\#(at),"t":\#(at),"sgv":60,"th":70,"n":1}"#)
+            #"{"v":3,"type":"alert","k":"low","state":"fire","id":"w1","at":\#(at),"t":\#(at),"sgv":60,"th":70,"n":1}"#)
     }
 
     @Test func unmuteAfterARelaunchShowsTheWearersAlertStillUp() throws {

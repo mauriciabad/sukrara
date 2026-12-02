@@ -86,16 +86,11 @@ struct NoDataText: Equatable {
                 title: name.map { L10n.t("\($0) needs to update Sukrara") }
                     ?? L10n.t("Their phone needs to update Sukrara"),
                 body: L10n.t("Their Sukrara is older than this one. New readings come once they update it."))
-        case .wearerSilent(let since):
-            let why = L10n.t("Their phone may be off, offline or out of battery.")
-            guard let since else {
-                return NoDataText(
-                    title: L10n.t("Waiting for their first reading"),
-                    body: L10n.t("Nothing heard yet. \(why)"))
-            }
-            return NoDataText(
-                title: L10n.t("No readings from their phone"),
-                body: L10n.t("Last reading \(Freshness.timeText(since, now: now)). \(why)"))
+        case .wearer(let quiet):
+            // which side is quiet: the wearer's phone, or its source (#265, contracts/sources/status.json `reasons`);
+            // nothing on this Mac fixes either, so no action
+            let words = StatusWords.reason(quiet, now: now)
+            return NoDataText(title: words.title, body: words.body)
         case .juggluco(let wait):
             let settings = L10n.t("Juggluco Settings…")
             switch wait {

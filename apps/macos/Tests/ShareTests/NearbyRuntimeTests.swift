@@ -105,7 +105,7 @@ struct NearbyRuntimeTests {
         let crypto = NostrSDKCrypto()
         let g = try crypto.nsecEncode(v.secret("G1"))
         return try offerer.wrap(
-            ["v": 2, "type": "key", "sid": v.sid, "epoch": 1, "g": g, "devices": [v.pub("D")], "relays": []],
+            ["v": 3, "type": "key", "sid": v.sid, "epoch": 1, "g": g, "devices": [v.pub("D")], "relays": []],
             to: follower, crypto: crypto, now: v.now)
     }
 
@@ -160,7 +160,7 @@ struct NearbyRuntimeTests {
         #expect(await runtime.confirmNearby(same: true) == false)  // no code yet: nothing to confirm
 
         await h.hub.inject(
-            try impostor.wrap(["v": 2, "type": "pair", "n": impostor.nb], to: follower, crypto: crypto, now: v.now))
+            try impostor.wrap(["v": 3, "type": "pair", "n": impostor.nb], to: follower, crypto: crypto, now: v.now))
         let code = NearbyPairing.code(
             identity: impostor.identity, follower: follower, token: "C_TX2IzrmRf7hg8cATyckQ", followerNonce: na,
             wearerNonce: impostor.nb)
@@ -188,10 +188,10 @@ struct NearbyRuntimeTests {
         // a pair nonce that doesn't open the offer's commitment is not from that phone
         await h.hub.inject(
             try wearer.wrap(
-                ["v": 2, "type": "pair", "n": NearbyPairing.nonce()], to: follower, crypto: crypto, now: v.now))
+                ["v": 3, "type": "pair", "n": NearbyPairing.nonce()], to: follower, crypto: crypto, now: v.now))
         await h.hub.inject(try key(wearer, to: follower))
         await h.hub.inject(
-            try wearer.wrap(["v": 2, "type": "pair", "n": wearer.nb], to: follower, crypto: crypto, now: v.now))
+            try wearer.wrap(["v": 3, "type": "pair", "n": wearer.nb], to: follower, crypto: crypto, now: v.now))
         #expect(
             await eventually {
                 if case .requested(_, _, let pairing?) = await runtime.currentLink { return pairing.code != nil }
@@ -222,7 +222,7 @@ struct NearbyRuntimeTests {
         try await runtime.lookUpAndFollow(link: (v.derivations["invite"] as! [String: Any])["link"] as! String)
         let state = try FollowerState.decode(try #require(try h.secrets.read(account: KeychainStore.followerAccount)))
         let declined = try crypto.giftWrap(
-            kind: Wire.kindToFollower, content: #"{"v":2,"type":"declined"}"#, from: v.secret("I"),
+            kind: Wire.kindToFollower, content: #"{"v":3,"type":"declined"}"#, from: v.secret("I"),
             to: try crypto.publicKey(of: state.follower), expiration: v.now + 3600)
         await h.hub.inject(declined)
         #expect(await eventually { await runtime.currentLink == .declined })

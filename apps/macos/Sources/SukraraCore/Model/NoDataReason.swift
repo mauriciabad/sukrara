@@ -26,8 +26,9 @@ public enum NoDataReason: Codable, Sendable, Equatable {
     case revoked
     /// Following can't continue.
     case broken(LinkProblem)
-    /// Following, but nothing from the wearer's phone: `since` = the last reading (epoch s), nil = none yet.
-    case wearerSilent(since: TimeInterval?)
+    /// Following, but no readings: the wearer's phone isn't heard, or it is and its source says why (#265,
+    /// contracts/sources/status.json `reasons`).
+    case wearer(WearerQuiet)
     /// Following, but the wearer's readings are of another version (THE VERSION RULE, docs/48): `thisApp` = this Mac's
     /// Sukrara is the one to update, else the wearer's. Shown even while the last value shows: every new reading is
     /// being dropped.
@@ -125,7 +126,7 @@ public enum NoDataReason: Codable, Sendable, Equatable {
             .libreLinkUp
         case .libreLinkUp: nil
         case .updateToFollow(let thisApp): thisApp ? .update : nil
-        case .offlineBuild, .wearerSilent: nil
+        case .offlineBuild, .wearer: nil
         }
     }
 }

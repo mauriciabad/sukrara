@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
 
 /// Where this follower stands with the wearer. Every state has an exit: unfollow (discard the state) or join again.
 public enum LinkStatus: String, Codable, Sendable {
@@ -94,6 +95,8 @@ public struct FollowerState: Codable, Equatable, Sendable {
     public var rosterCreatedAt = -1
     public var sensorCreatedAt = -1
     public var settingsU: Int?
+    /// The wearer's newest source status with its `created_at` (PROTOCOL-v2 "Source status"); nil before the first.
+    public var wearerStatus: WearerStatus?
     public var treatments: [String: TreatmentRecord] = [:]
     public var alertKeys: [String] = []
     /// Rumor `created_at` of the newest key delivery and of the revoked notice that removed this follower: relays
