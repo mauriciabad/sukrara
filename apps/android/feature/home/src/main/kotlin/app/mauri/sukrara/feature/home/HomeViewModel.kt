@@ -358,7 +358,16 @@ class HomeViewModel(
                         it.start.isAfter(now) && Duration.between(now, it.start) <= MAINTENANCE_AHEAD &&
                             glucose.spec?.kind == SourceKind.LibreLinkUp
                     },
-                banner = HomeBanners.pick(readiness, env, glucose.service is ServiceState.Stopped, problems.size, memory, now),
+                banner =
+                    HomeBanners.pick(
+                        readiness,
+                        env,
+                        glucose.service is ServiceState.Stopped,
+                        problems.size,
+                        memory,
+                        now,
+                        alerting = glucose.alerts.firingKinds.isNotEmpty(),
+                    ),
                 firstProblem = readiness?.firstProblem,
                 readiness = readiness,
                 nextSetupStep = env.nextSetupStep,

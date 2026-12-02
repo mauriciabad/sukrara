@@ -157,6 +157,16 @@ class NoDataReasonTest {
         assertEquals(NoDataReason.SensorEnded(), reason(state))
     }
 
+    @Test fun `the Libre app's sensor ended offers to start the new one in Sukrara only where the move may be offered`() {
+        val llu = Samples.wearer(sensor = SensorState.Ended).copy(spec = SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
+        val look = homeLook(llu, NOW, GlucoseUnit.MGDL)
+        assertTrue((NoDataReason.of(llu, look, moveOffered = true) as NoDataReason.SensorEnded).move)
+        assertFalse((NoDataReason.of(llu, look) as NoDataReason.SensorEnded).move)
+        // a sensor Sukrara reads: never (it's already here)
+        val here = Samples.wearer(sensor = SensorState.Ended)
+        assertFalse((NoDataReason.of(here, look, moveOffered = true) as NoDataReason.SensorEnded).move)
+    }
+
     @Test fun `ended and warming up replace any number`() {
         assertEquals(NoDataReason.SensorEnded(), reason(Samples.wearer(sensor = SensorState.Ended)))
         val ready = NOW.plus(Duration.ofMinutes(40))

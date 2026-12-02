@@ -235,6 +235,9 @@ class HomeGallery {
             "maintenance-ahead" to
                 ui(Samples.wearer().copy(spec = libreLinkUp))
                     .copy(maintenanceAhead = MaintenanceWindow(NOW.plus(Duration.ofHours(10)), NOW.plus(Duration.ofHours(11)))),
+            // #268: LibreLinkUp from the Libre 3 app for days: home's move tip, and the sensor's end offering Sukrara
+            "move-tip" to ui(Samples.wearer().copy(spec = libreLinkUp), banner = BannerKind.MoveToSukrara),
+            "move-sensor-ended" to ui(Samples.wearer(sensor = SensorState.Ended).copy(spec = libreLinkUp), moveOffered = true),
             // docs/45: the Libre app stopped uploading right after Sukrara's LibreView sign-in beside it
             "libreview-libre-app-stopped" to
                 ui(Samples.wearer(), banner = BannerKind.LibreAppStopped).copy(libreAppStopped = NOW.minus(Duration.ofMinutes(12))),

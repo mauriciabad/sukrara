@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /**
  * One LibreView maintenance window of the LibreLinkUp account's region (contracts/sources/librelinkup/status.json,
@@ -17,9 +19,10 @@ data class MaintenanceWindow(
 
 /**
  * docs/44 "The move": when Sukrara may offer to read the sensor itself instead of an online source. THE never-rules
- * every offer shares (LibreView maintenance's quiet *Read the sensor in Sukrara* on home today, the move suggestion of
- * step 4 later), so they never disagree: your own glucose, a sensor family Sukrara has tested directly, and no loop or
- * pump app holding the CGM (a takeover would cut it off from the pump). Never on the Mac (no phone app is the point).
+ * every offer shares (LibreView maintenance's quiet *Read the sensor in Sukrara*, home's move tip, the LibreLinkUp
+ * sensor's end), so they never disagree: your own glucose, a sensor family Sukrara has tested directly, uploaded by the
+ * app whose sensors Sukrara has taken over (the FreeStyle Libre 3 app), and no loop or pump app holding the CGM (a
+ * takeover would cut it off from the pump). Never on the Mac (no phone app is the point), never a notification.
  */
 object MoveRules {
     /**
@@ -45,10 +48,63 @@ object MoveRules {
      */
     fun testedFamily(pt: Int?): Boolean = pt == 4
 
-    /** Whether reading the sensor in Sukrara may be offered: your glucose, a tested family, no loop or pump app. */
+    /** LibreLinkUp's device type (`dtid`) of the FreeStyle Libre 3 app (contracts/treatments: 40066 / 40067 = LibreLink). */
+    const val LIBRE3_APP: Int = 40068
+
+    /**
+     * The glucose is uploaded by the FreeStyle Libre 3 app ([LIBRE3_APP]): `pt` 4 also matches the new *Libre* app,
+     * whose sensors Sukrara has never taken over (#268); unknown (0, not said yet) = no offer.
+     */
+    fun libre3App(deviceType: Int?): Boolean = deviceType == LIBRE3_APP
+
+    /**
+     * Whether reading the sensor in Sukrara may be offered: your glucose, a tested family uploaded by the Libre 3 app,
+     * no loop or pump app.
+     */
     fun mayOffer(
         yours: Boolean,
         testedFamily: Boolean,
         loopApp: Boolean,
-    ): Boolean = yours && testedFamily && !loopApp
+        libre3App: Boolean,
+    ): Boolean = yours && testedFamily && libre3App && !loopApp
+
+    /** How long LibreLinkUp must have delivered before home's tip (two days and nights are the evidence; docs/44). */
+    val TIP_EVIDENCE: Duration = Duration.ofDays(3)
+
+    /** The share of [TIP_EVIDENCE]'s minutes with a LibreLinkUp reading: it works, so reading the sensor here will too. */
+    const val TIP_COVERAGE: Double = 0.95
+
+    /** The tip shows from 08:00 to 21:00 local time: never at night (the person isn't choosing apps then). */
+    const val TIP_FROM_HOUR: Int = 8
+    const val TIP_UNTIL_HOUR: Int = 21
+
+    /**
+     * LibreLinkUp delivered steadily over the last [TIP_EVIDENCE]: [readings] (the times of its stored readings, any
+     * order) cover at least [TIP_COVERAGE] of the minutes from [now] back. No readings before then = not yet.
+     */
+    fun covered(
+        readings: List<Instant>,
+        now: Instant,
+    ): Boolean {
+        val from = now.minus(TIP_EVIDENCE)
+        val minutes = readings.filter { !it.isBefore(from) && !it.isAfter(now) }.mapTo(HashSet()) { it.epochSecond / 60 }
+        return minutes.size >= TIP_EVIDENCE.toMinutes() * TIP_COVERAGE
+    }
+
+    /**
+     * Home's tip *Read your sensor in Sukrara* (#268) is due now: the move may be offered ([mayOffer]), LibreLinkUp
+     * [covered] the evidence, it is daytime in [zone], no alert is [alerting] and LibreView isn't in [maintenance] (the
+     * tip never competes with glucose or with a wait that has its own way out).
+     */
+    fun tipDue(
+        offered: Boolean,
+        covered: Boolean,
+        now: Instant,
+        zone: ZoneId,
+        alerting: Boolean,
+        maintenance: Boolean,
+    ): Boolean {
+        val hour = now.atZone(zone).hour
+        return offered && covered && hour >= TIP_FROM_HOUR && hour < TIP_UNTIL_HOUR && !alerting && !maintenance
+    }
 }

@@ -284,6 +284,15 @@ first reading* → *Reading received*, the value counting in. Motion and haptics
 
 ### The move
 
+**Built (#268, 2026-12-02)**: the minimum, Android only. `MoveRules.mayOffer` also needs the FreeStyle Libre 3 app as
+the uploader (LibreLinkUp's `dtid` 40068: `pt` 4 matches the new *Libre* app too, whose sensors Sukrara never took
+over). Home's lowest tip *Read your sensor in Sukrara* (*Move to Sukrara* → the new-sensor flow's takeover gate; close
+with *Undo* and *Show closed tips*, the tips' one close) when LibreLinkUp has covered ≥ 95 % of the minutes of the
+last **3 days** (not 7: two days and nights are the evidence, 7 is half a sensor, and the tip closes), 08:00–21:00, no
+alert ringing, no LibreView maintenance; *Not now* / *twice at most* dropped (tips have one close app-wide).
+LibreLinkUp's *Sensor ended* adds *Start it in Sukrara*. Not built: *How it's going*, arrival times, the Move page
+below ([FEATURES](FEATURES.md#move-to-sukrara-tip-android)).
+
 The Source page's *How it's going* card is the evidence (one new field: the arrival time):
 
 ```

@@ -9,10 +9,12 @@ import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.ModuleState
+import app.mauri.sukrara.core.model.MoveRules
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /**
  * The home screen's one non-glucose banner, in priority order (the enum order): banners never stack between the person
@@ -95,6 +97,13 @@ enum class BannerKind(val safety: Boolean) {
     NotBackedUp(safety = false),
     AddWidget(safety = false),
     ShareWithClinic(safety = false),
+
+    /**
+     * #268: your glucose from LibreLinkUp, uploaded by the Libre 3 app, steadily for days ([MoveRules.tipDue]): *Read
+     * your sensor in Sukrara*, *Move to Sukrara* (the new-sensor flow's takeover gate; *Cancel* there keeps the tip) or
+     * close (Undo, Settings › *Show closed tips*). The lowest tip: it never stands before one that fixes something.
+     */
+    MoveToSukrara(safety = false),
 }
 
 /** What the banners depend on besides the alert checklist; null = not known on this build yet (never shown). */
@@ -128,6 +137,8 @@ data class HomeEnvironment(
     val maintenanceAhead: MaintenanceWindow? = null,
     /** Reading the sensor in Sukrara may be offered ([app.mauri.sukrara.core.model.MoveRules]). */
     val moveOffered: Boolean = false,
+    /** LibreLinkUp delivered steadily over the last days ([app.mauri.sukrara.core.model.MoveRules.covered]). */
+    val moveCovered: Boolean = false,
     /** Sukrara's apps on a watch while sending to it is off; null = none known, or sending is on. */
     val garminOff: GarminTip? = null,
     /** One of Sukrara's apps on a watch reads another payload version; null = every one reads this phone's. */
@@ -284,26 +295,88 @@ object HomeBanners {
         dataProblems: Int,
         memory: BannerMemory,
         now: Instant,
+        /** An alert episode is under way (the move tip waits). */
+        alerting: Boolean = false,
+        zone: ZoneId = ZoneId.systemDefault(),
     ): BannerKind? =
         BannerKind.entries.firstOrNull { kind ->
             val wanted =
                 when (kind) {
-                    BannerKind.MonitoringStopped -> monitoringStopped
-                    BannerKind.AlertsUnreliable -> readiness?.ready == false
-                    BannerKind.DataProblem -> dataProblems > 0
-                    BannerKind.TapsBlocked -> env.tapsBlocked.any
-                    BannerKind.FeatureBlocked -> env.blockedShown(memory) != null
-                    BannerKind.LibreAppStopped -> env.stoppedKey?.let { !memory.dismissedKey(it) } == true
-                    BannerKind.ClinicUploadBehind -> env.behindKey?.let { !memory.dismissedKey(it) } == true
-                    BannerKind.RestartSystemUi -> env.restartKey?.let { !memory.dismissedKey(it) } == true
-                    BannerKind.GarminUpdate -> env.garminUpdate != null
-                    BannerKind.SharingUpdate -> env.sharingUpdate != null
-                    BannerKind.FinishSetup -> env.nextSetupStep != null
-                    BannerKind.TurnOnUpdates -> env.updateChecksOff == true
-                    BannerKind.GarminOff -> env.garminShown(memory) != null
-                    BannerKind.NotBackedUp -> env.backedUp == false
-                    BannerKind.AddWidget -> env.widgetPlaced == false
-                    BannerKind.ShareWithClinic -> env.clinicUploadSet == false
+                    BannerKind.MonitoringStopped -> {
+                        monitoringStopped
+                    }
+
+                    BannerKind.AlertsUnreliable -> {
+                        readiness?.ready == false
+                    }
+
+                    BannerKind.DataProblem -> {
+                        dataProblems > 0
+                    }
+
+                    BannerKind.TapsBlocked -> {
+                        env.tapsBlocked.any
+                    }
+
+                    BannerKind.FeatureBlocked -> {
+                        env.blockedShown(memory) != null
+                    }
+
+                    BannerKind.LibreAppStopped -> {
+                        env.stoppedKey?.let { !memory.dismissedKey(it) } == true
+                    }
+
+                    BannerKind.ClinicUploadBehind -> {
+                        env.behindKey?.let { !memory.dismissedKey(it) } == true
+                    }
+
+                    BannerKind.RestartSystemUi -> {
+                        env.restartKey?.let { !memory.dismissedKey(it) } == true
+                    }
+
+                    BannerKind.GarminUpdate -> {
+                        env.garminUpdate != null
+                    }
+
+                    BannerKind.SharingUpdate -> {
+                        env.sharingUpdate != null
+                    }
+
+                    BannerKind.FinishSetup -> {
+                        env.nextSetupStep != null
+                    }
+
+                    BannerKind.TurnOnUpdates -> {
+                        env.updateChecksOff == true
+                    }
+
+                    BannerKind.GarminOff -> {
+                        env.garminShown(memory) != null
+                    }
+
+                    BannerKind.NotBackedUp -> {
+                        env.backedUp == false
+                    }
+
+                    BannerKind.AddWidget -> {
+                        env.widgetPlaced == false
+                    }
+
+                    BannerKind.ShareWithClinic -> {
+                        env.clinicUploadSet == false
+                    }
+
+                    BannerKind.MoveToSukrara -> {
+                        val window = env.maintenanceAhead
+                        MoveRules.tipDue(
+                            offered = env.moveOffered,
+                            covered = env.moveCovered,
+                            now = now,
+                            zone = zone,
+                            alerting = alerting,
+                            maintenance = window != null && (window.live || (!now.isBefore(window.start) && now.isBefore(window.end))),
+                        )
+                    }
                 }
             wanted && (kind.safety || kind in KEYED || !memory.dismissed(kind, now))
         }

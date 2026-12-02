@@ -1311,9 +1311,11 @@ class AppGraph(
             },
             phoneAppInstalled = ::jugglucoInstalled,
             maintenanceAhead = { integrations.libreLinkUpSource.maintenanceAhead },
-            // MoveRules: your glucose from the Libre app (LibreLinkUp), a family Sukrara has tested directly
+            // MoveRules: your glucose from the Libre 3 app (LibreLinkUp), a family Sukrara has tested directly
             moveFamily = {
-                combine(spec, integrations.libreLinkUpSource.testedFamily) { s, tested -> s?.officialAppUploads == true && tested }
+                combine(spec, integrations.libreLinkUpSource.testedFamily, integrations.libreLinkUpSource.libre3App) { s, tested, l3 ->
+                    s?.officialAppUploads == true && tested && l3
+                }
             },
             loopAppInstalled = { MoveRules.LOOP_APPS.any { appInstalled(it) } },
             // one of Sukrara's apps on a watch while sending to it is off

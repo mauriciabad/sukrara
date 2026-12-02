@@ -426,6 +426,9 @@ class LibreLinkUpSource(
      */
     val testedFamily: Flow<Boolean> = store.data.map { MoveRules.testedFamily(it.sensorPt) }.distinctUntilChanged()
 
+    /** The glucose is uploaded by the FreeStyle Libre 3 app ([MoveRules.libre3App]: the last graph answer's `dtid`). */
+    val libre3App: Flow<Boolean> = store.data.map { MoveRules.libre3App(it.deviceType) }.distinctUntilChanged()
+
     /** The next LibreView maintenance window of the account's region (home's line from 12 h before). */
     val maintenanceAhead: Flow<MaintenanceWindow?> = view.map { it.ahead }.distinctUntilChanged()
 
