@@ -40,7 +40,11 @@ internal class ValueFace(
         /** The stacked warm-up's disc: at most this large (dp), this share of the box's width, ≥ this many times its words. */
         const val WARMUP_RING_DP = 84f
         const val WARMUP_RING_SHARE = 0.5f
-        const val WARMUP_STACK_RING = 2.4f
+        const val WARMUP_STACK_RING = 1.6f
+
+        /** The stacked warm-up's words never smaller than this (dp), nor in a box this many times wider than tall. */
+        const val WARMUP_MIN_DP = 6f
+        const val WARMUP_WIDE = 3f
 
         /** The row's disc spans the words and the line under them only from this many times the words' size. */
         const val WARMUP_RING_ROW = 1.6f
@@ -129,12 +133,13 @@ internal class ValueFace(
      * and "Warming up · 42m" ("Almost ready" past the warm-up's end) at the size of "Sensor ended" (at most
      * [WARMUP_TEXT_DP], never the number's), with "Ready at 19:45" / "Waiting for the first reading" under it when
      * there is room. Two layouts (#226, the owner: "left aligned … not artistic nor information hierarchy"):
-     * - **stacked**, in a box tall enough for a disc [WARMUP_STACK_RING] times the words' size: the disc large (at most
-     *   [WARMUP_RING_DP], the widest share [WARMUP_RING_SHARE] of the box) with the words centred under it, the group
-     *   centred in the box: the sensor filling up is the picture, the time left its caption;
-     * - **row**, else: the disc as tall as the words and the line under them, the three left-aligned beside it (as the
-     *   value's number sits), the group centred in the box's height. A box too narrow for one line puts the time left
-     *   on its own line under the words, at the same size.
+     * - **stacked**, wherever it fits (every widget, the lock screen; the owner: small widgets "should center too"): the
+     *   disc at least [WARMUP_STACK_RING] times the words' size, as large as the box lets it (at most [WARMUP_RING_DP],
+     *   the share [WARMUP_RING_SHARE] of its width) with the words centred under it, the group centred in the box: the
+     *   sensor filling up is the picture, the time left its caption;
+     * - **row**, in a wide, short box (the app's card beside its rings: [WARMUP_WIDE]) or one too small to stack: the
+     *   disc as tall as the words and the line under them, the lines left-aligned beside it, the group centred in the
+     *   box. A box too narrow for one line puts the time left on its own line under the words, at the same size.
      */
     private fun drawWarmup(
         cv: Canvas,
@@ -181,15 +186,20 @@ internal class ValueFace(
         val tall = min(groupH0 * 0.9f, box.width() - textW - gap)
         val big = tall >= p.textSize * WARMUP_RING_ROW
         val ds = if (big) tall else p.textSize * 1.05f
-        val x = box.left + if (big) ds + gap else iconW()
-        if (withSub && sub.measureText(line) > box.right - x) sub.textSize *= (box.right - x) / sub.measureText(line)
+        val indent = if (big) ds + gap else iconW()
+        val room = box.width() - indent
+        if (withSub && sub.measureText(line) > room) sub.textSize *= room / sub.measureText(line)
+        // the disc and its lines as one group, centred in the box (#226, the owner: small widgets "should center too")
+        val groupW = indent + max(textW, if (withSub) sub.measureText(line) else 0f)
+        val left = box.left + ((box.width() - groupW) / 2).coerceAtLeast(0f)
+        val x = left + indent
         val groupH = lines.size * lh + if (withSub) sub.textSize * 1.3f else 0f
         val top = box.centerY() - groupH / 2
         val base = top + lh / 2 + p.textSize * 0.36f
         val discY = if (big) top + groupH / 2 - ds / 2 else base - p.textSize * 0.36f - ds / 2
-        SensorBadge.disc(cv, box.left, discY, ds, look, pal)
+        SensorBadge.disc(cv, left, discY, ds, look, pal)
         lines.forEachIndexed { i, t -> cv.drawText(t, x, base + i * lh, p) }
-        rec.add("value.warmup", RectF(box.left, base - p.textSize, x + textW, base), s)
+        rec.add("value.warmup", RectF(left, base - p.textSize, x + textW, base), s)
         rec.add("value.warmup.text", info = title)
         if (withSub) {
             cv.drawText(line, x, top + lines.size * lh + sub.textSize * 1.05f, sub)
@@ -197,7 +207,11 @@ internal class ValueFace(
         }
     }
 
-    /** The stacked warm-up ([drawWarmup]); false = the box is too short for it. */
+    /**
+     * The stacked warm-up ([drawWarmup]), sized to the box: the words on one line or as "Warming up" over "42m", with or
+     * without the line under them, whichever keeps them largest (the line kept while the words stay at least
+     * [WARMUP_MIN_DP]); the disc takes the height left. false = a wide, short box ([WARMUP_WIDE]) or no fit.
+     */
     private fun drawWarmupStacked(
         cv: Canvas,
         box: RectF,
@@ -209,26 +223,48 @@ internal class ValueFace(
         p: Paint,
         sub: Paint,
     ): Boolean {
-        p.textSize = WARMUP_TEXT_DP * d
-        val tw = p.measureText(title)
-        // the words on one line at no less than 80 % of their size
-        if (tw * 0.8f > box.width()) return false
-        if (tw > box.width()) p.textSize *= box.width() / tw
-        if (sub.measureText(line) > box.width()) sub.textSize *= box.width() / sub.measureText(line)
-        val gap = p.textSize * 0.55f
-        val textH = p.textSize * 1.05f + sub.textSize * 1.45f
+        if (box.width() >= box.height() * WARMUP_WIDE) return false
+        val max = WARMUP_TEXT_DP * d
+        p.textSize = max
+        // the line under the words keeps its share of their size
+        val subShare = sub.textSize / max
+        val subUnit = sub.measureText(line) / sub.textSize * subShare
+        val options = if (waiting) listOf(listOf(title)) else listOf(listOf(title), listOf(w.warmingUp, s))
+
+        fun size(
+            lines: List<String>,
+            withSub: Boolean,
+        ): Float {
+            val wUnit = lines.maxOf { p.measureText(it) } / max
+            val hUnit = lines.size * 1.2f + 0.5f + WARMUP_STACK_RING + if (withSub) subShare * 1.45f else 0f
+            return minOf(max, box.width() / wUnit, box.height() / hUnit, if (withSub) box.width() / subUnit else Float.MAX_VALUE)
+        }
+        val (lines, withSub, t) =
+            listOf(true, false)
+                .firstNotNullOfOrNull { withSub ->
+                    options
+                        .map { Triple(it, withSub, size(it, withSub)) }
+                        .maxByOrNull { it.third }
+                        ?.takeIf { it.third >= WARMUP_MIN_DP * d }
+                } ?: return false
+        p.textSize = t
+        sub.textSize = t * subShare
+        val lh = t * 1.2f
+        val gap = t * 0.5f
+        val textH = lines.size * lh + if (withSub) sub.textSize * 1.45f else 0f
         val ring = minOf(box.height() - textH - gap, box.width() * WARMUP_RING_SHARE, WARMUP_RING_DP * d)
-        if (ring < p.textSize * WARMUP_STACK_RING) return false
         val top = box.centerY() - (ring + gap + textH) / 2
         val cx = box.centerX()
         SensorBadge.disc(cv, cx - ring / 2, top, ring, look, pal)
-        val base = top + ring + gap + p.textSize * 0.78f
-        val titleW = p.measureText(title)
-        cv.drawText(title, cx - titleW / 2, base, p)
-        rec.add("value.warmup", RectF(cx - titleW / 2, base - p.textSize, cx + titleW / 2, base), s)
+        val base = top + ring + gap + t * 0.9f
+        lines.forEachIndexed { i, l -> cv.drawText(l, cx - p.measureText(l) / 2, base + i * lh, p) }
+        val titleW = p.measureText(lines.first())
+        rec.add("value.warmup", RectF(cx - titleW / 2, base - t, cx + titleW / 2, base), s)
         rec.add("value.warmup.text", info = title)
-        cv.drawText(line, cx - sub.measureText(line) / 2, base + sub.textSize * 1.45f, sub)
-        if (!waiting) rec.add("time.text", info = line)
+        if (withSub) {
+            cv.drawText(line, cx - sub.measureText(line) / 2, base + (lines.size - 1) * lh + sub.textSize * 1.45f, sub)
+            if (!waiting) rec.add("time.text", info = line)
+        }
         return true
     }
 

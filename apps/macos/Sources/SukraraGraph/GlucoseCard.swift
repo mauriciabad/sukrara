@@ -579,17 +579,21 @@ public enum GlucoseCard {
     /// The stacked warm-up's disc: at most this large (pt), this share of the box's width, ≥ this many times its words.
     static let warmupRingMax: CGFloat = 84
     static let warmupRingShare: CGFloat = 0.5
-    static let warmupStackRing: CGFloat = 2.4
+    static let warmupStackRing: CGFloat = 1.6
+    /// The stacked warm-up's words never smaller than this (pt), nor in a box this many times wider than tall.
+    static let warmupMinText: CGFloat = 6
+    static let warmupWide: CGFloat = 3
     /// The row's disc spans the words and the line under them only from this many times the words' size.
     static let warmupRingRow: CGFloat = 1.6
 
     /// A new sensor warming up, labelled so it can never pass for a value (#27): the sensor's disc filling over the
     /// warm-up and "Warming up · 42m" ("Almost ready" past the warm-up's end) at the size of "Sensor ended" (at most
     /// `warmupTextMax`, never the number's), with "Ready at 19:45" / "Waiting for the first reading" under it when there
-    /// is room. Two layouts (#226): **stacked** in a box tall enough for a disc `warmupStackRing` times the words' size
-    /// (the disc large, the words centred under it, the group centred in the box); else a **row**: the disc as tall as
-    /// the words and the line under them, both left-aligned beside it, the group centred in the box's height; a box too
-    /// narrow for one line puts the time left on its own line under the words (GlucoseCard.drawWarmup on Android).
+    /// is room. Two layouts (#226): **stacked** wherever it fits (every widget; the owner: small widgets "should center
+    /// too"): the disc at least `warmupStackRing` times the words' size, as large as the box lets it, the words centred
+    /// under it, the group centred in the box; a **row** in a wide, short box (the panel's card beside its rings:
+    /// `warmupWide`): the disc as tall as the words and the line under them, the lines left-aligned beside it, the group
+    /// centred in the box (GlucoseCard.drawWarmup on Android).
     private static func drawWarmup(
         _ ctx: CGContext, _ box: CGRect, _ look: SensorBadge.Look, _ small: CTFont, _ now: TimeInterval,
         _ pal: GraphPalette, d: CGFloat, rec: CardLayout
@@ -635,16 +639,21 @@ public enum GlucoseCard {
         let tall = min(groupH0 * 0.9, box.width - textW - gap)
         let big = tall >= size * warmupRingRow
         let ds = big ? tall : size * 1.05
-        let x = box.minX + (big ? ds + gap : size * 1.3)
+        let indent = big ? ds + gap : size * 1.3
+        let room = box.width - indent
         let lw = subWidth(line, subSize)
-        if withSub, lw > box.maxX - x, lw > 0 { subSize *= (box.maxX - x) / lw }
+        if withSub, lw > room, lw > 0 { subSize *= room / lw }
+        // the disc and its lines as one group, centred in the box (#226, the owner: small widgets "should center too")
+        let groupW = indent + max(textW, withSub ? subWidth(line, subSize) : 0)
+        let left = box.minX + max(0, (box.width - groupW) / 2)
+        let x = left + indent
         let groupH = CGFloat(lines.count) * lh + (withSub ? subSize * 1.3 : 0)
         let top = box.midY - groupH / 2
         let base = top + lh / 2 + size * 0.36
         let discY = big ? top + groupH / 2 - ds / 2 : base - size * 0.36 - ds / 2
-        SensorBadge.draw(ctx, x: box.minX, y: discY, h: ds, look, pal, label: false)
+        SensorBadge.draw(ctx, x: left, y: discY, h: ds, look, pal, label: false)
         for (i, t) in lines.enumerated() { Ink.draw(ctx, t, x: x, y: base + CGFloat(i) * lh, f, pal.inkSoft) }
-        rec.add("value.warmup", CGRect(x: box.minX, y: base - size, width: x + textW - box.minX, height: size), s)
+        rec.add("value.warmup", CGRect(x: left, y: base - size, width: x + textW - left, height: size), s)
         rec.add("value.warmup.text", nil, title)
         if withSub {
             Ink.draw(
@@ -655,35 +664,59 @@ public enum GlucoseCard {
         }
     }
 
-    /// The stacked warm-up (`drawWarmup`); false = the box is too short for it.
+    /// The stacked warm-up (`drawWarmup`), sized to the box: the words on one line or as "Warming up" over "42m", with or
+    /// without the line under them, whichever keeps them largest (the line kept while the words stay at least
+    /// `warmupMinText`); the disc takes the height left. false = a wide, short box (`warmupWide`) or no fit.
     private static func drawWarmupStacked(
         _ ctx: CGContext, _ box: CGRect, _ look: SensorBadge.Look, _ s: String, _ title: String, _ line: String,
         _ waiting: Bool, _ sub0: CGFloat, _ pal: GraphPalette, d: CGFloat, rec: CardLayout
     ) -> Bool {
-        var size = warmupTextMax * d
-        let tw = Ink.width(title, Ink.font(size, .semibold))
-        // the words on one line at no less than 80 % of their size
-        if tw * 0.8 > box.width { return false }
-        if tw > box.width { size *= box.width / tw }
-        var subSize = sub0
-        let lw = Ink.width(line, Ink.font(subSize, .regular))
-        if lw > box.width, lw > 0 { subSize *= box.width / lw }
-        let gap = size * 0.55
-        let textH = size * 1.05 + subSize * 1.45
+        if box.width >= box.height * warmupWide { return false }
+        let maxSize = warmupTextMax * d
+        let f0 = Ink.font(maxSize, .semibold)
+        // the line under the words keeps its share of their size
+        let subShare = sub0 / maxSize
+        let subUnit = Ink.width(line, Ink.font(sub0, .regular)) / sub0 * subShare
+        let options: [[String]] = waiting ? [[title]] : [[title], [look.words.drawn.warmingUp, s]]
+        func size(_ lines: [String], _ withSub: Bool) -> CGFloat {
+            let wUnit = (lines.map { Ink.width($0, f0) }.max() ?? 0) / maxSize
+            let hUnit = CGFloat(lines.count) * 1.2 + 0.5 + warmupStackRing + (withSub ? subShare * 1.45 : 0)
+            return min(
+                maxSize, box.width / wUnit, box.height / hUnit, withSub ? box.width / subUnit : .greatestFiniteMagnitude
+            )
+        }
+        var pick: ([String], Bool, CGFloat)?
+        for withSub in [true, false] {
+            let best = options.map { ($0, withSub, size($0, withSub)) }.max { $0.2 < $1.2 }
+            if let best, best.2 >= warmupMinText * d {
+                pick = best
+                break
+            }
+        }
+        guard let (lines, withSub, t) = pick else { return false }
+        let f = Ink.font(t, .semibold)
+        let subSize = t * subShare
+        let sf = Ink.font(subSize, .regular)
+        let lh = t * 1.2
+        let gap = t * 0.5
+        let textH = CGFloat(lines.count) * lh + (withSub ? subSize * 1.45 : 0)
         let ring = min(box.height - textH - gap, box.width * warmupRingShare, warmupRingMax * d)
-        if ring < size * warmupStackRing { return false }
         let top = box.midY - (ring + gap + textH) / 2
         let cx = box.midX
         SensorBadge.draw(ctx, x: cx - ring / 2, y: top, h: ring, look, pal, label: false)
-        let f = Ink.font(size, .semibold)
-        let sf = Ink.font(subSize, .regular)
-        let base = top + ring + gap + size * 0.78
-        let titleW = Ink.width(title, f)
-        Ink.draw(ctx, title, x: cx - titleW / 2, y: base, f, pal.inkSoft)
-        rec.add("value.warmup", CGRect(x: cx - titleW / 2, y: base - size, width: titleW, height: size), s)
+        let base = top + ring + gap + t * 0.9
+        for (i, l) in lines.enumerated() {
+            Ink.draw(ctx, l, x: cx - Ink.width(l, f) / 2, y: base + CGFloat(i) * lh, f, pal.inkSoft)
+        }
+        let titleW = Ink.width(lines[0], f)
+        rec.add("value.warmup", CGRect(x: cx - titleW / 2, y: base - t, width: titleW, height: t), s)
         rec.add("value.warmup.text", nil, title)
-        Ink.draw(ctx, line, x: cx - Ink.width(line, sf) / 2, y: base + subSize * 1.45, sf, pal.inkSoft)
-        if !waiting { rec.add("time.text", nil, line) }
+        if withSub {
+            Ink.draw(
+                ctx, line, x: cx - Ink.width(line, sf) / 2,
+                y: base + CGFloat(lines.count - 1) * lh + subSize * 1.45, sf, pal.inkSoft)
+            if !waiting { rec.add("time.text", nil, line) }
+        }
         return true
     }
 
