@@ -37,6 +37,14 @@ internal class ValueFace(
         /** The largest a warming-up sensor's words are drawn (dp): the size of "Sensor ended", never a value's. */
         const val WARMUP_TEXT_DP = 20f
 
+        /** The stacked warm-up's disc: at most this large (dp), this share of the box's width, ≥ this many times its words. */
+        const val WARMUP_RING_DP = 84f
+        const val WARMUP_RING_SHARE = 0.5f
+        const val WARMUP_STACK_RING = 2.4f
+
+        /** The row's disc spans the words and the line under them only from this many times the words' size. */
+        const val WARMUP_RING_ROW = 1.6f
+
         /** With a pill the number keeps at least this share of its size without it (contracts/graph "The value with a pill"). */
         const val PILL_KEEP = 0.85f
 
@@ -117,10 +125,16 @@ internal class ValueFace(
     }
 
     /**
-     * A new sensor warming up, labelled so it can never pass for a value (#27): the disc filling and "Warming up · 42m"
-     * ("Almost ready" past the warm-up's end) at the size of "Sensor ended" (at most [WARMUP_TEXT_DP], never the
-     * number's), and under it "Ready at 19:45" / "Waiting for the first reading" when there is room. A box too narrow
-     * for one line puts the time left on its own line under the words, at the same size.
+     * A new sensor warming up, labelled so it can never pass for a value (#27): the sensor's disc filling over the warm-up
+     * and "Warming up · 42m" ("Almost ready" past the warm-up's end) at the size of "Sensor ended" (at most
+     * [WARMUP_TEXT_DP], never the number's), with "Ready at 19:45" / "Waiting for the first reading" under it when
+     * there is room. Two layouts (#226, the owner: "left aligned … not artistic nor information hierarchy"):
+     * - **stacked**, in a box tall enough for a disc [WARMUP_STACK_RING] times the words' size: the disc large (at most
+     *   [WARMUP_RING_DP], the widest share [WARMUP_RING_SHARE] of the box) with the words centred under it, the group
+     *   centred in the box: the sensor filling up is the picture, the time left its caption;
+     * - **row**, else: the disc as tall as the words and the line under them, the three left-aligned beside it (as the
+     *   value's number sits), the group centred in the box's height. A box too narrow for one line puts the time left
+     *   on its own line under the words, at the same size.
      */
     private fun drawWarmup(
         cv: Canvas,
@@ -138,12 +152,13 @@ internal class ValueFace(
                 typeface = Typeface.create(Typeface.DEFAULT, 600, false)
             }
         val sub = Paint(small).apply { textSize = min(small.textSize, 15 * d) }
+        if (drawWarmupStacked(cv, box, look, s, title, line, waiting, p, sub)) return
         val subH = sub.textSize * 1.3f
         val withSub = box.height() - subH >= 20 * d
         val textBox = if (withSub) RectF(box.left, box.top, box.right, box.bottom - subH) else box
         p.textSize = min(textBox.height() * 0.5f, WARMUP_TEXT_DP * d)
 
-        // the disc before the words, as the flag before "Sensor ended"
+        // the disc before the words, as the flag before "Sensor ended" (its smallest: one line tall)
         fun iconW() = p.textSize * 1.3f
         val one = iconW() + p.measureText(title)
         val lines =
@@ -158,22 +173,63 @@ internal class ValueFace(
                 listOf(w.warmingUp, s)
             }
         val lh = p.textSize * 1.25f
-        if (withSub && sub.measureText(line) > box.width()) sub.textSize *= box.width() / sub.measureText(line)
-        // the words and the line under them as one group, centred in the box
+        val textW = lines.maxOf { p.measureText(it) }
+        val gap = p.textSize * 0.3f
+        // the disc as tall as the group it heads (the words and the line under them), in the room the words leave; where
+        // that leaves it hardly larger than a line, the small disc beside the first line
+        val groupH0 = lines.size * lh + if (withSub) sub.textSize * 1.3f else 0f
+        val tall = min(groupH0 * 0.9f, box.width() - textW - gap)
+        val big = tall >= p.textSize * WARMUP_RING_ROW
+        val ds = if (big) tall else p.textSize * 1.05f
+        val x = box.left + if (big) ds + gap else iconW()
+        if (withSub && sub.measureText(line) > box.right - x) sub.textSize *= (box.right - x) / sub.measureText(line)
         val groupH = lines.size * lh + if (withSub) sub.textSize * 1.3f else 0f
         val top = box.centerY() - groupH / 2
         val base = top + lh / 2 + p.textSize * 0.36f
-        val ds = p.textSize * 1.05f
-        SensorBadge.disc(cv, box.left, base - p.textSize * 0.36f - ds / 2, ds, look, pal)
-        val x = box.left + iconW()
+        val discY = if (big) top + groupH / 2 - ds / 2 else base - p.textSize * 0.36f - ds / 2
+        SensorBadge.disc(cv, box.left, discY, ds, look, pal)
         lines.forEachIndexed { i, t -> cv.drawText(t, x, base + i * lh, p) }
-        val textW = lines.maxOf { p.measureText(it) }
         rec.add("value.warmup", RectF(box.left, base - p.textSize, x + textW, base), s)
         rec.add("value.warmup.text", info = title)
         if (withSub) {
-            cv.drawText(line, box.left, top + lines.size * lh + sub.textSize * 1.05f, sub)
+            cv.drawText(line, x, top + lines.size * lh + sub.textSize * 1.05f, sub)
             if (!waiting) rec.add("time.text", info = line)
         }
+    }
+
+    /** The stacked warm-up ([drawWarmup]); false = the box is too short for it. */
+    private fun drawWarmupStacked(
+        cv: Canvas,
+        box: RectF,
+        look: SensorBadge.Look,
+        s: String,
+        title: String,
+        line: String,
+        waiting: Boolean,
+        p: Paint,
+        sub: Paint,
+    ): Boolean {
+        p.textSize = WARMUP_TEXT_DP * d
+        val tw = p.measureText(title)
+        // the words on one line at no less than 80 % of their size
+        if (tw * 0.8f > box.width()) return false
+        if (tw > box.width()) p.textSize *= box.width() / tw
+        if (sub.measureText(line) > box.width()) sub.textSize *= box.width() / sub.measureText(line)
+        val gap = p.textSize * 0.55f
+        val textH = p.textSize * 1.05f + sub.textSize * 1.45f
+        val ring = minOf(box.height() - textH - gap, box.width() * WARMUP_RING_SHARE, WARMUP_RING_DP * d)
+        if (ring < p.textSize * WARMUP_STACK_RING) return false
+        val top = box.centerY() - (ring + gap + textH) / 2
+        val cx = box.centerX()
+        SensorBadge.disc(cv, cx - ring / 2, top, ring, look, pal)
+        val base = top + ring + gap + p.textSize * 0.78f
+        val titleW = p.measureText(title)
+        cv.drawText(title, cx - titleW / 2, base, p)
+        rec.add("value.warmup", RectF(cx - titleW / 2, base - p.textSize, cx + titleW / 2, base), s)
+        rec.add("value.warmup.text", info = title)
+        cv.drawText(line, cx - sub.measureText(line) / 2, base + sub.textSize * 1.45f, sub)
+        if (!waiting) rec.add("time.text", info = line)
+        return true
     }
 
     /** No reading yet / none for 20 min: the "no readings" icon (only with a last reading) and the words. */
