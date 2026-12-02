@@ -175,7 +175,7 @@ class MonitoringService : Service() {
         force: Boolean,
     ) {
         val now = m.clock.now()
-        m.freshnessTicker.plan(state.latest?.t, now)
+        m.freshnessTicker.plan(state.latest?.t, now, state.sensor)
         val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val frame = CardFrame(state, inputs.treatments, inputs.config, dark, inputs.stored)
         val prefs =

@@ -143,9 +143,12 @@ class SensorEndPlanTest {
         assertEquals(t("2026-03-10T10:15"), early.tick)
     }
 
-    /** #140: the countdown takes the place of the reminder shown before its window; one shown during it stays. */
+    /**
+     * #140, #226: one sensor-end notice at a time. The countdown takes the place of the reminder shown before its
+     * window, and a slot due while it shows is recorded but not posted.
+     */
     @Test
-    fun `the countdown replaces an earlier reminder`() {
+    fun `the countdown replaces every reminder`() {
         val m = mem("2026-03-10T14:30")
         val dayBefore = cfg.copy(reminders = listOf(SensorReminder(1, 9 * 60)))
         val before = m.copy(lastReminder = t("2026-03-09T09:00"))
@@ -153,7 +156,18 @@ class SensorEndPlanTest {
         assertFalse(SensorEndPlan.plan(dayBefore, 4, t("2026-03-10T10:29"), zone, before).dropReminder) // window at 10:30
         val during = m.copy(lastReminder = t("2026-03-10T09:00"))
         assertFalse(SensorEndPlan.plan(cfg, 4, t("2026-03-10T09:30"), zone, during).dropReminder) // no countdown yet
-        assertFalse(SensorEndPlan.plan(cfg, 8, t("2026-03-10T09:30"), zone, during).dropReminder) // 09:00 is in its window
+        assertTrue(SensorEndPlan.plan(cfg, 8, t("2026-03-10T09:30"), zone, during).dropReminder) // 09:00 is in its window
+        // the end-day slot comes inside the 8 h window: recorded (it never fires later), not posted
+        val due = SensorEndPlan.plan(cfg, 8, t("2026-03-10T09:00"), zone, before)
+        assertEquals(t("2026-03-10T09:00"), due.remind)
+        assertTrue(due.countdown)
+        assertFalse(due.showReminder)
+        // the countdown swiped away: the reminders are the notice again
+        val swiped = SensorEndPlan.plan(cfg, 8, t("2026-03-10T09:00"), zone, before.copy(countdownDismissed = true))
+        assertTrue(swiped.showReminder)
+        assertFalse(swiped.dropReminder)
+        // the countdown off: as before it
+        assertTrue(SensorEndPlan.plan(cfg.copy(countdown = false), 8, t("2026-03-10T09:00"), zone, before).showReminder)
     }
 
     /** #140: after the end *Sensor ended* comes again every 2 h (default), never in the night, until a new sensor. */

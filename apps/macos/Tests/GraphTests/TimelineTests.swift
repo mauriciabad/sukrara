@@ -74,7 +74,11 @@ import Testing
     @Test func sensorEndAndWarmupEndAreEntries() {
         let sensor = SensorInfo(start: now - 600, end: now + 7200, warmupEnd: now + 3000)
         let o = offsets(WidgetTimeline.dates(snapshot(readingAge: nil, sensor: sensor), now: nowDate))
-        #expect(o == [0, 3000, 7200])
+        // #226: no readings in a warm-up, so its figure needs an entry each whole minute; then the give-up 15 min after
+        #expect(o == [0] + stride(from: 60.0, through: 3000, by: 60) + [3900, 7200])
+        // a reading since the start ends the warm-up: only the sensor's own ends
+        let read = offsets(WidgetTimeline.dates(snapshot(readingAge: 30, sensor: sensor), now: nowDate))
+        #expect(!read.contains(2940) && read.contains(3000) && read.contains(7200))
     }
 
     @Test func entriesAreBoundedAndAscending() {

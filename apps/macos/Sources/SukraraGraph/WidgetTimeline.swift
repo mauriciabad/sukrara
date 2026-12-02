@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
 
 /// When the widget's picture changes without the app: the dates of its WidgetKit timeline entries. The app reloads the
 /// widget only when the shown value changes (`WidgetReloadPolicy`), so between readings the timeline alone has to age
@@ -38,7 +39,14 @@ public enum WidgetTimeline {
             for k in countdownTicks { changes.append(end - TimeInterval(k * 60)) }
         }
         // the sensor's own states
-        if let sensor = data.sensor { changes += [sensor.warmupEnd, sensor.end] }
+        if let sensor = data.sensor {
+            changes += [sensor.warmupEnd, sensor.end]
+            // a warm-up without readings (#226): its figure counts down each whole minute (rounded up), then the give-up
+            if SensorLife.warming(sensor, latest: latest, now: t0) {
+                for k in 0..<120 { changes.append(sensor.warmupEnd - TimeInterval(k * 60)) }
+                changes.append(sensor.warmupEnd + SensorTiming.warmupGrace)
+            }
+        }
 
         let future = Set(changes.filter { $0 > t0 && $0 <= t0 + horizon }).sorted().prefix(maxEntries - 1)
         return [now] + future.map { Date(timeIntervalSince1970: $0) }

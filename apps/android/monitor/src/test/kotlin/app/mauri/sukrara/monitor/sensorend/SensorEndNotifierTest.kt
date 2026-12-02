@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.sensorend
 
+import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.testing.FakeClock
@@ -105,6 +106,70 @@ class SensorEndNotifierTest {
             hub()
             notifier.check()
             assertFalse(shown.any { it.startsWith("countdown") })
+        }
+
+    /**
+     * #226: one sensor-end notice at a time. The countdown takes the reminder shown before it down, and a reminder due
+     * while it shows is never posted (nor later, after a swipe).
+     */
+    @Test fun theCountdownIsTheOnlySensorEndNotice() =
+        runTest {
+            hub()
+            wake() // the day before at 09:00
+            assertEquals(listOf("remind:ENDS"), shown)
+            cancelled.clear()
+            wake() // 06:30 on the end day: the window opens
+            assertTrue(shown.last().startsWith("countdown"))
+            assertTrue(SensorNotice.REMINDER in cancelled)
+            clock.instant = Instant.parse("2026-01-17T09:00:00Z") // a reminder slot inside the window
+            notifier.check()
+            assertEquals(1, shown.count { it.startsWith("remind") })
+            assertTrue(shown.last().startsWith("countdown"))
+            notifier.dismissed(warmup = false)
+            notifier.check()
+            assertEquals("a slot the countdown covered never fires later", 1, shown.count { it.startsWith("remind") })
+        }
+
+    /** #226: a swiped countdown (maybe by mistake) comes back only when asked: home's *Show countdown*. */
+    @Test fun showCountdownBringsASwipedCountdownBack() =
+        runTest {
+            clock.instant = end - Duration.ofHours(2)
+            hub()
+            assertEquals(HiddenCountdowns(), notifier.hidden.first())
+            notifier.dismissed(warmup = false)
+            assertEquals(HiddenCountdowns(end = true), notifier.hidden.first())
+            shown.clear()
+            notifier.check()
+            assertFalse("never reposted by itself", shown.any { it.startsWith("countdown") })
+            notifier.showAgain()
+            assertTrue(shown.last().startsWith("countdown"))
+            assertEquals(HiddenCountdowns(), notifier.hidden.first())
+        }
+
+    @Test fun showCountdownBringsTheWarmUpBackAndItsSensorReady() =
+        runTest {
+            val readyAt = clock.now().plus(Duration.ofMinutes(50))
+            hub(SensorState.WarmingUp(readyAt), latest = clock.now().minus(Duration.ofDays(1)))
+            notifier.dismissed(warmup = true)
+            assertEquals(HiddenCountdowns(warmup = true), notifier.hidden.first())
+            clock.instant = clock.now().plus(Duration.ofMinutes(10))
+            notifier.showAgain()
+            assertEquals("warmup", shown.last())
+            clock.instant = readyAt.plusSeconds(60)
+            hub(SensorState.Active(readyAt.plus(Duration.ofDays(15))), latest = clock.now())
+            assertEquals("ready", shown.last())
+            assertEquals("the first reading ends what could be hidden", HiddenCountdowns(), notifier.hidden.first())
+        }
+
+    @Test fun aWarmUpSwipedAndNeverAskedBackSkipsSensorReady() =
+        runTest {
+            val readyAt = clock.now().plus(Duration.ofMinutes(50))
+            hub(SensorState.WarmingUp(readyAt), latest = clock.now().minus(Duration.ofDays(1)))
+            notifier.dismissed(warmup = true)
+            clock.instant = readyAt.plusSeconds(60)
+            hub(SensorState.Active(readyAt.plus(Duration.ofDays(15))), latest = clock.now())
+            assertFalse(shown.contains("ready"))
+            assertEquals(HiddenCountdowns(), notifier.hidden.first())
         }
 
     @Test fun anEarlyEndSaysEndedNow() =

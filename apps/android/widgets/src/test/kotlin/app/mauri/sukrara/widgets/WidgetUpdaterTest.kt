@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
@@ -267,5 +268,38 @@ class WidgetUpdaterTest {
             val u = updater()
             assertEquals(0, redraws)
             assertNotNull(u.current())
+        }
+
+    /**
+     * #226: a new sensor warming up has no readings, so no input changes for an hour; the widget said "1h" for 40 min
+     * (LibreLinkUp, but every source is the same). Each whole minute of its figure redraws, then *Almost ready*.
+     */
+    @Test
+    fun `a warm-up without readings redraws each minute and at Almost ready`() =
+        runTest {
+            val readyAt = t0.plusSeconds(42 * 60 + 30)
+            // the old sensor's last reading, 5 h before: its freshness has no step left before 12 h
+            val old = reading(t0.minus(Duration.ofHours(5)), 120)
+            glucose.value = state(old).copy(sensor = SensorState.WarmingUp(readyAt))
+            val u = updater()
+            assertEquals("the figure drops from 43m to 42m 30 s later", t0.plusSeconds(30), nextRedraw)
+            val first = redraws
+            clock.instant = nextRedraw!!
+            u.tick()
+            assertEquals(first + 1, redraws)
+            assertEquals(t0.plusSeconds(90), nextRedraw)
+            // the same minute: nothing new
+            clock.advance(Duration.ofSeconds(10))
+            u.tick()
+            assertEquals(first + 1, redraws)
+            // the last minute, then Almost ready at the warm-up's end, then the give-up 15 min later
+            clock.instant = readyAt.minusSeconds(30)
+            u.tick()
+            assertEquals(readyAt, nextRedraw)
+            val last = redraws
+            clock.instant = readyAt
+            u.tick()
+            assertEquals("Almost ready", last + 1, redraws)
+            assertEquals(readyAt.plus(Duration.ofMinutes(15)), nextRedraw)
         }
 }

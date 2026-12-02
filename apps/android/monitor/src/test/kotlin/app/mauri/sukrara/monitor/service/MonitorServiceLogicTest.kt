@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.service
 
 import android.bluetooth.BluetoothAdapter
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.StopReason
@@ -219,6 +220,10 @@ class MonitorServiceLogicTest {
         assertEquals(t.plusSeconds(518401), FreshnessTicker.nextStep(t, t.plusSeconds(43201)))
         assertNull(FreshnessTicker.nextStep(t, t.plusSeconds(518401)))
         assertNull(FreshnessTicker.nextStep(null, t))
+        // #226: a warm-up without readings changes each minute (its figure), then at its end (Almost ready)
+        val ready = t.plusSeconds(600)
+        assertEquals(t.plusSeconds(60), FreshnessTicker.nextStep(null, t, SensorState.WarmingUp(ready)))
+        assertEquals(ready, FreshnessTicker.nextStep(null, ready.minusSeconds(20), SensorState.WarmingUp(ready)))
 
         val ticker = FreshnessTicker(alarms)
         ticker.plan(t, t.plusSeconds(30))

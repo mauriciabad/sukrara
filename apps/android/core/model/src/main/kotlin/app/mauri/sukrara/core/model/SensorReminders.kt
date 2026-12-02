@@ -77,3 +77,13 @@ data class SensorEndConfig(
         const val DEFAULT_ENDED_REPEAT_HOURS = 2
     }
 }
+
+/**
+ * The countdowns a swipe hid for the sensor being worn (#226): [end] = the end countdown (until the end), [warmup] = the
+ * warm-up one (until the first reading). Home offers *Show countdown* while the one it would show is hidden; the
+ * Live Update guide asks never to repost one by itself.
+ */
+data class HiddenCountdowns(
+    val end: Boolean = false,
+    val warmup: Boolean = false,
+)

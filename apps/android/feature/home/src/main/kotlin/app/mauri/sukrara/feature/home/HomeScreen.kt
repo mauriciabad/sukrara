@@ -4,8 +4,11 @@
 package app.mauri.sukrara.feature.home
 
 import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
@@ -177,6 +181,7 @@ fun HomeScreen(
                 onRestore = viewModel::restore,
                 onFix = viewModel::fix,
                 onHideQuietWarning = viewModel::hideQuietWarning,
+                onShowCountdown = viewModel::showCountdown,
                 onAllowFeature = allowFeature,
                 onTurnOffFeature = viewModel::turnOff,
                 onAlert = viewModel::alert,
@@ -211,6 +216,8 @@ data class HomeCallbacks(
     val onFix: (AlertRequirement) -> Unit = {},
     /** *Hide warning* on a silenced alert channel's banner (true), and its snackbar's *Undo* (false). */
     val onHideQuietWarning: (Boolean) -> Unit = {},
+    /** *Show countdown* under the card (#226): the sensor countdown a swipe hid comes back. */
+    val onShowCountdown: () -> Unit = {},
     /** A blocked feature's *Allow* (the permission dialog, then Android's screen) and *Turn off* (docs/40). */
     val onAllowFeature: (BlockedFeature) -> Unit = {},
     val onTurnOffFeature: (BlockedFeature) -> Unit = {},
@@ -753,7 +760,7 @@ private fun GlucoseSection(
                     }
                 ReasonRow(compact, state.now) { callbacks.onAction(it) }
                 UntestedSensorCard(state.untestedSensor)
-                SensorLine(state) { callbacks.onAction(HomeAction.PairSensor) }
+                SensorLine(state, callbacks.onShowCountdown) { callbacks.onAction(HomeAction.PairSensor) }
                 MaintenanceAheadLine(state.maintenanceAhead, state.now) { callbacks.onAction(HomeAction.OpenSource) }
             }
         }
@@ -802,13 +809,19 @@ private fun MaintenanceAheadLine(
 /**
  * When the sensor ends; in its last day (the wearer) *Pair new sensor* as a tonal button under it, so the new one can
  * be put on before the old one stops. In a new sensor's first hours ([EarlyReadings]) a note says its readings can be
- * less accurate until when, and what to do; it leaves by itself.
+ * less accurate until when, and what to do; it leaves by itself. A sensor countdown swiped away (#226: maybe by
+ * mistake) is offered back here, where the person looks when they miss it: *Show countdown* beside the end's line, or
+ * alone under the warm-up card; it leaves once the countdown is back.
  */
 @Composable
 private fun SensorLine(
     state: HomeUiState,
+    onShowCountdown: () -> Unit,
     onPair: () -> Unit,
 ) {
+    Reveal(state.hiddenCountdowns.warmup && state.look.state == GlucoseLook.State.WARMING_UP) {
+        ShowCountdownButton(onShowCountdown, Modifier.padding(horizontal = 4.dp))
+    }
     val ends = (state.glucose.sensor as? SensorState.Active)?.endsAt ?: return
     val left = Duration.between(state.now, ends).seconds
     val early = EarlyReadings.until(state.glucose.sensor, state.now)
@@ -824,21 +837,47 @@ private fun SensorLine(
                 modifier = Modifier.padding(bottom = 4.dp).testTag("home-sensor-early"),
             )
         }
-        Text(
-            if (left > 0) {
-                // partial minutes up: never "in 0 min" while it still runs
-                stringResource(R.string.home_sensor_ends, spanText((left + 59) / 60))
-            } else {
-                stringResource(R.string.home_sensor_ended, spanText((-left / 60).coerceAtLeast(1)))
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (left > 0) {
+                    // partial minutes up: never "in 0 min" while it still runs
+                    stringResource(R.string.home_sensor_ends, spanText((left + 59) / 60))
+                } else {
+                    stringResource(R.string.home_sensor_ended, spanText((-left / 60).coerceAtLeast(1)))
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            AnimatedVisibility(state.hiddenCountdowns.end && left > 0, enter = fadeIn(), exit = fadeOut()) {
+                ShowCountdownButton(onShowCountdown)
+            }
+        }
         Reveal(lastDay(state)) {
             FilledTonalButton(onClick = onPair, modifier = Modifier.padding(top = 8.dp).fillMaxWidth()) {
                 Text(stringResource(R.string.home_pair_new_sensor))
             }
         }
+    }
+}
+
+/** *Show countdown* (#226): the timer icon and the words; a confirming haptic, then the countdown is back in the shade. */
+@Composable
+private fun ShowCountdownButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    TextButton(
+        onClick = {
+            haptics.confirm()
+            onClick()
+        },
+        modifier = modifier.testTag("home-show-countdown"),
+    ) {
+        Icon(painterResource(DsR.drawable.ds_ic_timer), contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.home_show_countdown))
     }
 }
 

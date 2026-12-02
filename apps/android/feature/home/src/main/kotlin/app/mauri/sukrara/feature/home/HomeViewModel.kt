@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.ModuleState
@@ -105,6 +106,9 @@ interface HomeDeps {
 
     /** *Hide warning* / its Undo for a silenced alert channel ([app.mauri.sukrara.core.model.QuietWarning]). */
     fun hideQuietWarning(hide: Boolean) {}
+
+    /** *Show countdown* (#226): the sensor countdowns a swipe hid come back for this sensor. */
+    fun showCountdown() {}
 
     /** The features Android blocks (the banner after the taps one) and their ways out (docs/40). */
     val featureChecks: FeatureChecksSource get() = FeatureChecksSource.None
@@ -286,6 +290,8 @@ data class HomeUiState(
      * [MAINTENANCE_AHEAD] (contracts/sources/librelinkup/status.json `warnHome_s`): home's quiet line under the card.
      */
     val maintenanceAhead: MaintenanceWindow? = null,
+    /** The sensor countdowns a swipe hid (#226): *Show countdown* under the card while the one it would show is hidden. */
+    val hiddenCountdowns: HiddenCountdowns = HiddenCountdowns(),
 ) {
     val mutedUntil: Instant? get() = glucose.alerts.mutedUntil?.takeIf { it > now }
 }
@@ -353,6 +359,7 @@ class HomeViewModel(
                 now = now,
                 look = look,
                 reason = NoDataReason.of(glucose, look, env.phoneApp, env.moveOffered, env.conflict, env.moveBack),
+                hiddenCountdowns = env.hiddenCountdowns.takeIf { glucose.spec?.owner == true } ?: HiddenCountdowns(),
                 maintenanceAhead =
                     env.maintenanceAhead?.takeIf {
                         it.start.isAfter(now) && Duration.between(now, it.start) <= MAINTENANCE_AHEAD &&
@@ -463,6 +470,8 @@ class HomeViewModel(
     fun fix(requirement: AlertRequirement) = deps.fix(requirement)
 
     fun hideQuietWarning(hide: Boolean) = deps.hideQuietWarning(hide)
+
+    fun showCountdown() = deps.showCountdown()
 
     /** The blocked features' checklist (*Allow* asks through it). */
     val featureChecks: FeatureChecksSource get() = deps.featureChecks

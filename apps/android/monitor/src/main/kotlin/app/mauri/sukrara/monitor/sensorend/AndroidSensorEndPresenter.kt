@@ -81,7 +81,6 @@ class AndroidSensorEndPresenter(
             SensorNotice.COUNTDOWN,
             listOf(end, bar / 10, promote),
             ctx.getString(R.string.sensor_countdown_title, ClockText.time(end)),
-            ctx.getString(R.string.sensor_countdown_text),
             until = end,
             perMille = bar,
             promote = promote,
@@ -101,7 +100,6 @@ class AndroidSensorEndPresenter(
             live(
                 SensorNotice.WARMUP,
                 listOf(true),
-                ctx.getString(R.string.sensor_almost_ready),
                 ctx.getString(R.string.sensor_waiting_first_reading),
                 until = null,
                 perMille = 1000,
@@ -112,8 +110,7 @@ class AndroidSensorEndPresenter(
             live(
                 SensorNotice.WARMUP,
                 listOf(false, warmupEnd, bar / 20),
-                ctx.getString(R.string.sensor_warmup_title),
-                ctx.getString(R.string.sensor_warmup_text, ClockText.time(warmupEnd)),
+                ctx.getString(R.string.sensor_warmup_title, ClockText.time(warmupEnd)),
                 until = warmupEnd,
                 perMille = bar,
                 promote = true,
@@ -137,18 +134,22 @@ class AndroidSensorEndPresenter(
 
     override fun ended() {
         val replace = sensorSetup()
-        info(
-            SensorNotice.ENDED,
-            listOf(System.nanoTime()),
+        val b =
             builder(Channels.SENSOR)
                 .setContentTitle(ctx.getString(R.string.sensor_ended_title))
                 .setContentText(ctx.getString(R.string.sensor_ended_text))
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(replace)
                 .addAction(Notification.Action.Builder(null, ctx.getString(R.string.monitor_action_replace_sensor), replace).build())
-                .setAutoCancel(true),
-        )
+                .setAutoCancel(true)
+        // #226: the glucose notification says *Sensor ended* with *Replace sensor* too; this one rings and then leaves
+        // it alone (one notice stays). Without the glucose notification (its channel off, swiped) it stays.
+        if (glucoseShown()) b.setTimeoutAfter(ENDED_SHOWN_MS)
+        info(SensorNotice.ENDED, listOf(System.nanoTime()), b)
     }
+
+    private fun glucoseShown(): Boolean =
+        runCatching { nm.activeNotifications.any { it.notification.channelId == Channels.GLUCOSE } }.getOrDefault(false)
 
     override fun cancel(notice: SensorNotice) {
         // nothing posted by this process: a notification from before a restart may still show
@@ -191,7 +192,6 @@ class AndroidSensorEndPresenter(
         notice: SensorNotice,
         key: List<Any?>,
         title: String,
-        text: String,
         until: Long?,
         perMille: Int,
         promote: Boolean,
@@ -206,8 +206,8 @@ class AndroidSensorEndPresenter(
         val b =
             builder(Channels.SENSOR_COUNTDOWN)
                 .setSmallIcon(R.drawable.monitor_ic_timer)
+                // the title alone (#226): the timer and the bar say the rest
                 .setContentTitle(title)
-                .setContentText(text)
                 .setStyle(style)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -294,6 +294,9 @@ class AndroidSensorEndPresenter(
     companion object {
         private const val TAG = "Sukrara.sensorEnd"
         private const val READY_SHOWN_MS = 10 * 60_000L
+
+        /** *Sensor ended* beside the glucose notification that says the same: long enough to be seen after its sound. */
+        private const val ENDED_SHOWN_MS = 60_000L
         private const val REQUEST_OPEN = 10
         private const val REQUEST_SETUP = 11
         private const val REQUEST_COUNTDOWN_DISMISSED = 12
