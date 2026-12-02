@@ -20,7 +20,7 @@ enum MenubarPicture {
     static let pillInset: CGFloat = 5
     static let arrowSize: CGFloat = 15
     static let gap: CGFloat = 3
-    /// The room the sparkline keeps past its end dot for the ray, which it leaves out beside the arrow: the arrow takes it.
+    /// The room the sparkline keeps past its end dot for the ray, which it leaves out after the arrow: cut off.
     static let rayRoom: CGFloat = 3.5
 
     /// The digits cut out of the pill: bold, so the strokes stay open at menu bar size.
@@ -86,17 +86,13 @@ enum MenubarPicture {
                 ]))
     }
 
-    /// The parts left to right: the pill (when the value is one), the sparkline beside the arrow (where the readings
-    /// came from, then where they're heading), then the mark.
+    /// The parts left to right: the pill (when the value is one), the mark right beside the value (the owner: a value
+    /// and its arrow always side by side), then the sparkline after the arrow (`Trend.both`).
     static func size(_ title: MenubarTitle) -> CGSize {
         var w: CGFloat = 0, h: CGFloat = 0
         if title.pill, !title.value.isEmpty {
             w += pillWidth(title.value, title.corners)
             h = pillHeight
-        }
-        if title.spark != nil {
-            w += (w > 0 ? gap : 0) + GlucoseCard.sparkSize.width - rayRoom
-            h = max(h, GlucoseCard.sparkSize.height)
         }
         let mark: CGSize? =
             switch title.mark {
@@ -107,6 +103,10 @@ enum MenubarPicture {
         if let mark {
             w += (w > 0 ? gap : 0) + mark.width
             h = max(h, mark.height)
+        }
+        if title.spark != nil {
+            w += (w > 0 ? gap : 0) + GlucoseCard.sparkSize.width - rayRoom
+            h = max(h, GlucoseCard.sparkSize.height)
         }
         return CGSize(width: w, height: h)
     }
@@ -146,21 +146,20 @@ enum MenubarPicture {
             drawPill(ctx, title.value, in: rect, fill: ink, radius: pillRadius(title.corners))
             x = w + gap
         }
-        if let s = title.spark {
-            drawMark(ctx, spark(s), x, size)
-            x += GlucoseCard.sparkSize.width - rayRoom + gap
-        }
         switch title.mark {
         case .arrow(let rate, let band):
             drawMark(
                 ctx, GlucoseCard.trendImage(rate: rate, band: band, size: arrowSize, scale: scale, color: ink), x, size)
+            x += arrowSize + gap
         case .ring:
             drawMark(
                 ctx, GlucoseCard.trendImage(rate: nil, band: nil, size: arrowSize, scale: scale, color: ink), x, size)
+            x += arrowSize + gap
         case .spark(let s):
             drawMark(ctx, spark(s), x, size)
         case .symbol, .none: break
         }
+        if let s = title.spark { drawMark(ctx, spark(s), x, size) }
         return ctx.makeImage()
     }
 

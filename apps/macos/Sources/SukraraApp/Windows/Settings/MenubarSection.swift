@@ -106,7 +106,7 @@ struct MenubarSection: View {
         switch t {
         case .arrow: L10n.t("Arrow")
         case .sparkline: L10n.t("Sparkline")
-        case .both: L10n.t("Sparkline and arrow")
+        case .both: L10n.t("Arrow and sparkline")
         }
     }
 
