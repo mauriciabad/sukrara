@@ -1212,10 +1212,10 @@ says the same of its site (*nothing arrives while your site is down*), as on the
   Libre 3 / 3 Plus (`pt` 4) uploaded by the FreeStyle Libre 3 app (`dtid` 40068) once known, else the FreeStyle Libre
   3 app installed on this phone; never for someone else's glucose, never when LibreLinkUp is already the source. The
   sheet draws the comparison instead of a paragraph: two lanes with the path the glucose travels, each stop the real
-  app icon (*Sukrara reads your sensor* · *Recommended*: sensor → Sukrara, *Every minute*, *No internet needed*;
+  app icon (*Sukrara reads your sensor* · *Recommended*: sensor → Sukrara → LibreView, Sukrara's upload dashed, *Every minute*, *No internet needed*;
   *Through LibreLinkUp*: sensor → the Libre app → LibreView → LibreLinkUp → Sukrara with the internet hops dashed, *Up
-  to 1 min late*, *Needs internet*), a drop running each path on the same clock (the direct one lands at once and
-  Sukrara's icon pops; LibreLinkUp's waits in every app; reduced motion: still, with the arrows), then *Still uploads to
+  to 1 min late*, *Needs internet*), a drop running each path on the same clock (the direct one lands at once,
+  Sukrara's icon pops and it goes on up to LibreView; LibreLinkUp's waits in every app; reduced motion: still, with the arrows), then *Still uploads to
   LibreView*, *Back to the Libre app any time* (the same sensor, without losing it) and *Move in mid-sensor* (one scan,
   with its days left). **Read it directly** (the sensor picked as from the list; confirm haptic) or *Use LibreLinkUp*
   (the pick goes on, not asked again in that visit). The same explainer sits on the sensor's connect step (*Connect

@@ -62,9 +62,10 @@ import kotlin.math.sin
  * Why Sukrara recommends reading the sensor directly over LibreLinkUp (docs/44 "The move", the owner's reasons,
  * 2026-12-03), drawn so the eye takes it in at once (NN/g: say the difference explicitly, highlight the recommended
  * option; one comparison, not a paragraph): two lanes with the path the glucose travels, each node the real app's icon
- * (sensor → Sukrara, Bluetooth; sensor → the Libre app → LibreView → LibreLinkUp → Sukrara, the internet hops dashed),
- * a drop running each path on the same clock (the direct one lands at once, LibreLinkUp's waits in every app; Sukrara's
- * icon pops as it lands), each lane's delay and internet need as icon facts; then what reading directly keeps (the
+ * (sensor → Sukrara → LibreView, Bluetooth then Sukrara's upload; sensor → the Libre app → LibreView → LibreLinkUp →
+ * Sukrara; the internet hops dashed), a drop running each path on the same clock (the direct one lands at once, then
+ * goes on up to LibreView; LibreLinkUp's waits in every app; Sukrara's icon pops as it lands), each lane's delay and
+ * internet need as icon facts; then what reading directly keeps (the
  * LibreView upload) and the two ways that make it safe to try (back to the Libre app any time, in mid-sensor). Reduced
  * motion: the paths still, with their arrows. TalkBack reads each lane (title, path, facts) and each point.
  * [libreAppPackage]: the Libre app installed here (its real icon), null = a phone.
@@ -102,8 +103,10 @@ fun DirectReadExplainer(
             container = scheme.primaryContainer,
             content = scheme.onPrimaryContainer,
             line = scheme.primary,
-            nodes = listOf(sensorNode(), sukraraNode()),
-            internet = listOf(false),
+            // Sukrara uploads to LibreView too (owner, 2026-12-03): the reading lands in Sukrara, then goes on up
+            nodes = listOf(sensorNode(), sukraraNode(), Node("LibreView") { ServiceIcon(Service.LibreView) }),
+            internet = listOf(false, true),
+            pops = 1,
             drop = phase?.let { p -> { directDrop(p.value) } },
             landed = phase?.let { p -> { landing(p.value, DIRECT_LANDS) } },
             facts =
@@ -129,6 +132,7 @@ fun DirectReadExplainer(
                     sukraraNode(),
                 ),
             internet = listOf(false, true, true, true),
+            pops = 4,
             drop = phase?.let { p -> { lluDrop(p.value) } },
             landed = phase?.let { p -> { landing(p.value, LLU_LANDS) } },
             facts = listOf(R.drawable.ds_ic_hourglass_top to R.string.ds_llu_late, R.drawable.ds_ic_public to R.string.ds_llu_internet),
@@ -174,6 +178,8 @@ private fun Lane(
     line: Color,
     nodes: List<Node>,
     internet: List<Boolean>,
+    /** The node that pops as the drop lands: Sukrara's. */
+    pops: Int,
     drop: (() -> Float?)?,
     landed: (() -> Float)?,
     facts: List<Pair<Int, Int>>,
@@ -206,6 +212,7 @@ private fun Lane(
         PathLine(
             nodes,
             internet,
+            pops,
             line,
             MaterialTheme.colorScheme.primary,
             container,
@@ -237,6 +244,7 @@ private fun Lane(
 private fun PathLine(
     nodes: List<Node>,
     internet: List<Boolean>,
+    pops: Int,
     line: Color,
     dropColor: Color,
     background: Color,
@@ -249,13 +257,12 @@ private fun PathLine(
     Layout(
         content = {
             nodes.forEachIndexed { i, node ->
-                val last = i == n - 1
                 Box(
                     Modifier
                         .size(NODE)
                         .graphicsLayer {
                             // Sukrara's icon pops as the drop lands (a sine bump, 15 %)
-                            val bump = if (last && landed != null) landed() else 0f
+                            val bump = if (i == pops && landed != null) landed() else 0f
                             scaleX = 1f + 0.15f * bump
                             scaleY = 1f + 0.15f * bump
                         }.clip(CircleShape)
@@ -352,15 +359,23 @@ private fun Point(
 /** One cycle of both drops (ms): long enough for LibreLinkUp's waits to read as waits. */
 private const val CYCLE_MS = 6_000
 
-/** The direct drop crosses its one hop in the first 12 % of the cycle, then waits for the next reading. */
+/** The direct drop crosses to Sukrara in the first 12 % of the cycle, then is uploaded to LibreView. */
 private const val DIRECT_LANDS = 0.12f
+
+/** When the direct drop leaves Sukrara for LibreView (after Sukrara's pop), one [HOP] long. */
+private const val UPLOAD_STARTS = 0.22f
 
 /** LibreLinkUp's drop: four hops, each [HOP] long, held in every app between them; it lands at 87 %. */
 private const val HOP = 0.12f
 private val LLU_HOPS = floatArrayOf(0f, 0.25f, 0.5f, 0.75f)
 private val LLU_LANDS = LLU_HOPS.last() + HOP
 
-internal fun directDrop(phase: Float): Float? = if (phase < DIRECT_LANDS) phase / DIRECT_LANDS else null
+internal fun directDrop(phase: Float): Float? =
+    when {
+        phase < DIRECT_LANDS -> phase / DIRECT_LANDS
+        phase >= UPLOAD_STARTS && phase < UPLOAD_STARTS + HOP -> 1 + (phase - UPLOAD_STARTS) / HOP
+        else -> null
+    }
 
 internal fun lluDrop(phase: Float): Float? {
     LLU_HOPS.forEachIndexed { i, start ->
