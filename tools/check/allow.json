@@ -1,5 +1,5 @@
 {
-  "_about": "Allowlists for tools/check/check.py. Keep them short; every entry is an exception someone has to justify. App paths only (the frozen poc/ is checked by java / secrets / large / images only). Every cleartext_ok / network_ok entry has its reason. vendored: third-party code kept as upstream wrote it: its files carry upstream's license header (the entry's 'header' text) instead of the GPL one, and its NOTICE must exist; every other check still applies. permissions / queries: the release APK's exact uses-permission list and <queries> entries (package:<name>, intent:<action>), each with the reason; ManifestTest (merged manifest) and tools/release/verify-apk.sh (the APK) fail on any difference. play_permissions: what the Google Play build (play flavor) removes from and adds to that list, each with the reason (ManifestTest on the play manifest, verify-apk.sh --play). prerelease_ok: every alpha / beta / rc library in apps/android/gradle/libs.versions.toml, its exact version and why no stable one will do; android-release.sh prints them for the release notes.",
+  "_about": "Allowlists for tools/check/check.py. Keep them short; every entry is an exception someone has to justify. App paths only (the frozen poc/ is checked by java / secrets / large / images only). Every cleartext_ok / network_ok entry has its reason. vendored: third-party code kept as upstream wrote it: its files carry upstream's license header (the entry's 'header' text) instead of the GPL one, and its NOTICE must exist; every other check still applies. permissions / queries: the release APK's exact uses-permission list and <queries> entries (package:<name>, intent:<action>), each with the reason; ManifestTest (merged manifest) and tools/release/verify-apk.sh (the APK) fail on any difference. play_permissions: what the Google Play build (play flavor) removes from and adds to that list, each with the reason (ManifestTest on the play manifest, verify-apk.sh --play). prerelease_ok: every alpha / beta / rc library in apps/android/gradle/libs.versions.toml, its exact version and why no stable one will do; android-release.sh prints them for the release notes. img_webp / img_budget: where a new or changed picture must be WebP and within check.py's IMG_BUDGET (tools/img/webp.py converts); img_webp_ok / img_budget_ok: the exceptions, each with the reason.",
   "header_exts": [
     ".kt",
     ".swift",
@@ -46,6 +46,16 @@
     "apps/garmin/*/resources-launcher*/*"
   ],
   "images_extra": [],
+  "img_webp": ["docs/img/*", "website/src/assets/*"],
+  "img_webp_ok": [
+    {"path": "docs/img/*/store/ciq/*", "reason": "Connect IQ store uploads: PNG hero and icon, JPEG screens (connectiq/render.mjs; tools/release checks the store's formats)"},
+    {"path": "website/src/assets/badges/*", "reason": "the stores' official badges, kept as their owners give them"},
+    {"path": "website/src/assets/logos/*", "reason": "other projects' logos, kept as their owners give them (logos/README.md)"}
+  ],
+  "img_budget": ["docs/img/*", "website/src/assets/*", "assets/brand/*"],
+  "img_budget_ok": [
+    {"path": "docs/img/*/store/ciq/hero-*.png", "reason": "Connect IQ store hero, 1440 × 720 PNG as the store asks (~460 KB); tools/release checks the store's limits"}
+  ],
   "large_bytes": 2000000,
   "large_ok": ["contracts/watchface/aura/expect.json"],
   "secret_ok": [

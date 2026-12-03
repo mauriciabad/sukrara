@@ -188,6 +188,16 @@ case_ "a new URLSession in Mac Swift fails" fail cleartext apps/macos/Sources/Su
 let s = URLSession(configuration: .ephemeral)"
 case_ "an image outside the allowed folders fails" fail images apps/android/x/shot.png 'not really a png'
 case_ "an image in the frozen PoC passes" pass "" poc/spikes/brand/assets/x/icon.png 'not really a png'
+case_ "a PNG docs picture fails (WebP)" fail images docs/img/x/shot.png 'not really a png'
+case_ "a WebP docs picture passes" pass images docs/img/x/shot.webp 'not really a webp'
+case_ "a Connect IQ store PNG passes (img_webp_ok)" pass images docs/img/app/store/ciq/x.png 'not really a png'
+case_ "a PNG website asset fails (WebP)" fail images website/src/assets/mac/en/x.png 'not really a png'
+# big <bytes>: that many bytes of picture-like filler, for the budget cases
+big() { head -c "$1" /dev/zero | tr '\0' 'x'; }
+case_ "a docs picture over the budget fails" fail images docs/img/x/big.webp "$(big 400000)"
+case_ "a Connect IQ hero over the budget passes (img_budget_ok)" pass images docs/img/app/store/ciq/hero-en.png "$(big 400000)"
+case_ "a brand picture over the budget fails" fail images assets/brand/sukrara/x.png "$(big 400000)"
+case_ "a res picture over the budget passes (outside img_budget)" pass images apps/android/app/src/main/res/drawable/x.png "$(big 400000)"
 case_ "an nsec in app code fails" fail secrets apps/android/x/src/main/kotlin/K.kt "$HDR
 val k = \"nsec1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\""
 

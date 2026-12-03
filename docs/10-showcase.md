@@ -235,8 +235,8 @@ API 102 module, `resources/META-INF/xposed/`), the 403 `sb_*` drawables (kept fr
 with a reason while it's off: "Colour by range" and "Placement" (current value as summary; radio buttons in a
 dialog, like a ListPreference). A footer below a divider explains the root/LSPosed requirements.
 
-<img src="img/settings/statusbar.png" alt="Status bar settings without root: the Root needed banner with Check again" width="270"> <img src="img/sukrara-statusbar-settings-dialog.png" alt="Placement dialog" width="270">
-<img src="img/settings/statusbar-root-off.png" alt="The rows that need root, disabled with the reason" width="270">
+<img src="img/settings/statusbar.webp" alt="Status bar settings without root: the Root needed banner with Check again" width="270"> <img src="img/sukrara-statusbar-settings-dialog.webp" alt="Placement dialog" width="270">
+<img src="img/settings/statusbar-root-off.webp" alt="The rows that need root, disabled with the reason" width="270">
 
 (Screenshots from 0.11.13 on the emulator, which has no root: Settings says what's missing; see "Settings" below.)
 
@@ -245,9 +245,9 @@ recognised by their content description); the digits match the clock's height (2
 trimmed to their width. Verified on the phone (release, updated in place): system icons `on (ok)`, module
 "attached to MAIN/KEYGUARD", "icon order hooks: 1", after clock / before clock / icons after Wi-Fi.
 
-![Hook after the clock, system icons after Wi-Fi, hook before the clock](img/sukrara-root-statusbar.png)
+![Hook after the clock, system icons after Wi-Fi, hook before the clock](img/sukrara-root-statusbar.webp)
 
-![System icons after Wi-Fi, coloured: 212 high, in range, 54 low, in range](img/sukrara-root-statusbar-colour.png)
+![System icons after Wi-Fi, coloured: 212 high, in range, 54 low, in range](img/sukrara-root-statusbar-colour.webp)
 
 **A full status bar** (round f34, 2026-10-22; [05 › In Sukrara](05-android-status-bar.md#in-sukrara)): with the
 module, the system-icon pair has priority over other icons in SystemUI's row (they fold into Android's overflow dot
@@ -700,7 +700,7 @@ Sukrara widget inside SystemUI. Full report, rootless options and the fingerprin
 
 ## Settings like Android 16/17 (v0.11.13)
 
-<img src="img/settings/settings.png" alt="Settings overview" width="250"> <img src="img/settings/search.png" alt="Search results for alert" width="250"> <img src="img/settings/apps.png" alt="Share with apps" width="250">
+<img src="img/settings/settings.webp" alt="Settings overview" width="250"> <img src="img/settings/search.webp" alt="Search results for alert" width="250"> <img src="img/settings/apps.webp" alt="Share with apps" width="250">
 
 Settings rebuilt after the system Settings app and its guidelines
 ([pattern](https://developer.android.com/design/ui/mobile/guides/patterns/settings),
@@ -904,15 +904,15 @@ terrible. Guidelines read for every decision: Apple HIG [The menu bar](https://d
 [Color](https://developer.apple.com/design/human-interface-guidelines/color),
 [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility).
 
-![Before: the old menu](img/mac-ux/menu-before-dark.png) ![After: dark](img/mac-ux/menu-dark.png) ![After: light](img/mac-ux/menu-light.png)
+![Before: the old menu](img/mac-ux/menu-before-dark.webp) ![After: dark](img/mac-ux/menu-dark.webp) ![After: light](img/mac-ux/menu-light.webp)
 
 *Synthetic data (`GlucoseBar -menuPreview`). Left: the menu before this round (report, follow items, Graph
 submenu, Alerts…, Refresh). Middle/right: now, on a simulated menu material over a bright wallpaper.*
-Old menu [light](img/mac-ux/menu-before-light.png) · no platter, same wallpaper: [light](img/mac-ux/card-no-platter-light.png), [dark](img/mac-ux/card-no-platter-dark.png) ·
-[Increase Contrast, dark](img/mac-ux/menu-dark-hc.png) · [light](img/mac-ux/menu-light-hc.png)
+Old menu [light](img/mac-ux/menu-before-light.webp) · no platter, same wallpaper: [light](img/mac-ux/card-no-platter-light.webp), [dark](img/mac-ux/card-no-platter-dark.webp) ·
+[Increase Contrast, dark](img/mac-ux/menu-dark-hc.webp) · [light](img/mac-ux/menu-light-hc.webp)
 
-![Settings → Alerts](img/mac-ux/settings-alerts.png) ![Details sheet](img/mac-ux/settings-alert-details.png)
-![Settings → Graph](img/mac-ux/settings-graph.png) ![General](img/mac-ux/settings-general.png) ![Following](img/mac-ux/settings-following.png)
+![Settings → Alerts](img/mac-ux/settings-alerts.webp) ![Details sheet](img/mac-ux/settings-alert-details.webp)
+![Settings → Graph](img/mac-ux/settings-graph.webp) ![General](img/mac-ux/settings-general.webp) ![Following](img/mac-ux/settings-following.webp)
 
 | Added | Why (guideline) | Where |
 |---|---|---|
@@ -965,11 +965,11 @@ unnecessary. So the menu became a panel, designed from the HIG
 [Materials](https://developer.apple.com/design/human-interface-guidelines/materials)) and the system's own panels
 (Control Center, Wi-Fi, Bluetooth; SwiftUI's `MenuBarExtra(.window)`).
 
-![Dark over a bright wallpaper](img/mac-ux/panel-dark-bright.png) ![Light over a dark wallpaper](img/mac-ux/panel-light-dark.png)
+![Dark over a bright wallpaper](img/mac-ux/panel-dark-bright.webp) ![Light over a dark wallpaper](img/mac-ux/panel-light-dark.webp)
 
 *Synthetic data, the real `PanelView` on the real menu material (`GlucoseBar -panelPreview`), captured with
-`screencapture`. Also: [dark over dark](img/mac-ux/panel-dark-dark.png), [light over bright](img/mac-ux/panel-light-bright.png).
-Before: [the first round's menu](img/mac-ux/menu-light.png).*
+`screencapture`. Also: [dark over dark](img/mac-ux/panel-dark-dark.webp), [light over bright](img/mac-ux/panel-light-bright.webp).
+Before: [the first round's menu](img/mac-ux/menu-light.webp).*
 
 | Added | Why | Where |
 |---|---|---|
@@ -1000,7 +1000,7 @@ The user: "v2 accepted" makes no sense; treatments miss their relative times; no
 | Protocol words out of every Mac text: source `Internet` / `Bluetooth · phone`, `Following Ana`, the pairing window, the alerts source note, the invite error | `NostrV2.label`, `NostrSource`, `main.swift`, `FollowUI`, `AlertsUI` |
 | Notification body = value + arrow (rate for fast changes), Android and Mac | `AlertNotifier.kt`, `Alerts.swift`, SPEC §1 |
 
-![Treatments, light](img/mac-ux/treatments-light.png) ![Treatments, dark](img/mac-ux/treatments-dark.png)
+![Treatments, light](img/mac-ux/treatments-light.webp) ![Treatments, dark](img/mac-ux/treatments-dark.webp)
 
 | Discarded | Why |
 |---|---|
@@ -1025,7 +1025,7 @@ screenshots and the full added / discarded tables: [docs/21](21-new-sensor-flow.
 | Scanning on the Settings → Sensor page | Replaced by the New sensor screen |
 | A permanent home button | Noise while the sensor works; it shows when it's due |
 
-![New sensor flow](img/21/flow-new-sensor.png)
+![New sensor flow](img/21/flow-new-sensor.webp)
 
 ## Sharing security fixes (investigation 24 integration, 2026-10-19)
 
@@ -1074,7 +1074,7 @@ GlucoDataHandler 2.5; details, screenshots and the full tables: [docs/22](22-eco
 | Follower broadcasts | A follower's copy must not reach AAPS as a local sensor |
 | Broadcasts in Juggluco mode | Juggluco broadcasts itself |
 
-![Share with apps](img/22/sukrara-share-with-apps.png)
+![Share with apps](img/22/sukrara-share-with-apps.webp)
 
 ## CSV export (docs/22 gap #4)
 

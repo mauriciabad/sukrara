@@ -8,7 +8,7 @@ Sukrara for Mac renders (ImageRenderer)*
 One improved picture for every place Sukrara shows glucose (app, home-screen widgets, the notification, the Mac
 menubar and Mac widgets), from the user's draft:
 
-![draft](img/16/draft.png)
+![draft](img/16/draft.webp)
 
 - **Distribution on the left of the chart.** It grows rightwards from the chart's left edge and shows how much time
   was spent at each glucose level over the chart's window. The lines underneath stop short of its dots (they faded
@@ -32,7 +32,7 @@ renders the picture sheets below on the JVM, so the report pictures are the real
 
 | | |
 |---|---|
-| ![card dark](img/16/card-dark.png) | ![card light](img/16/card-light.png) |
+| ![card dark](img/16/card-dark.webp) | ![card light](img/16/card-light.webp) |
 
 *12 h chart, distribution as rows of dots (like the line), % of time below / in / above range, rings for today and the
 last 7 days (the main ring on the right, the second faded). Synthetic two-week history with meals, a dawn rise and
@@ -54,7 +54,7 @@ user side by side. All of them weigh every reading by the time it stands for (un
 15 min), so 1-minute live readings and 5/15-minute backfilled history count the same per hour, and a gap counts as
 nothing.
 
-![the six options as they were compared](img/16/profiles-dark.png)
+![the six options as they were compared](img/16/profiles-dark.webp)
 
 | Option | How | Good | Bad |
 |---|---|---|---|
@@ -87,14 +87,14 @@ surface. The pictures in this report show the current design, except the options
 90 s, not 60: readings come every minute, so one a few seconds past a minute is still on time. 20 min is when the
 "no data" alert fires. A clock time instead of "3 min ago" also means a fresh widget never redraws just to tick.
 
-![freshness](img/16/freshness.png)
+![freshness](img/16/freshness.webp)
 
 Applied everywhere: app panel, widgets, notification (title "No reading since …" when old; no rate, no age while
 fresh; the Live Update card's metrics are value + arrow, plus the reading's time when late), Mac menubar.
 
 ## Rings
 
-![rings](img/16/rings.png)
+![rings](img/16/rings.webp)
 
 - Segments clockwise from 12 o'clock, by default (the user, 0.11.9): very good, in range, low, very low, high,
   very high. In range starts at the top, the lows follow, then the highs, very high last. The order is a setting (Android:
@@ -108,7 +108,7 @@ fresh; the Live Update card's metrics are value + arrow, plus the reading's time
 
 ## Sizes and per-widget settings
 
-![sizes](img/16/sizes-dark.png)
+![sizes](img/16/sizes-dark.webp)
 
 - The three widgets now draw the same card at the real pixel size of each placement (value: number + rings; graph:
   chart; combined: all). Short wide placements put the value beside the chart; rings that don't fit go.
@@ -142,7 +142,7 @@ Alert thresholds are separate (investigation 15) and unchanged.
 
 | | | |
 |---|---|---|
-| ![app](img/home/home.png) | ![settings](img/settings/graph.png) | ![config](img/16/android-config.png) |
+| ![app](img/home/home.webp) | ![settings](img/settings/graph.webp) | ![config](img/16/android-config.webp) |
 | App home (0.11.13, synthetic source on the emulator) | Settings → Graph & time in range: live preview, the ranges as sliders | A widget's own settings (touch & hold → Reconfigure), preview at that widget's size |
 
 The emulator ran under very heavy host load (load average 30–46 from parallel sessions); its "isn't responding"
@@ -157,10 +157,10 @@ algorithms, freshness steps, colours and layout.
 
 | | |
 |---|---|
-| ![menubar](img/16/mac-menubar-dropdown-dark.png) | ![large](img/16/mac-widget-large-light.png) |
+| ![menubar](img/16/mac-menubar-dropdown-dark.webp) | ![large](img/16/mac-widget-large-light.webp) |
 | Menubar dropdown: the card (12 h) replaces the 3 h sparkline and the "x min ago / rate" lines; treatments as before | Large widget, light |
 
-![two configs](img/16/mac-widget-two-configs-dark.png)
+![two configs](img/16/mac-widget-two-configs-dark.webp)
 
 *The per-widget settings render (left: app settings, right: its own) from 0.11.7; on the real desktop they never
 worked and were removed in 0.11.8, see below.*
@@ -183,7 +183,7 @@ worked and were removed in 0.11.8, see below.*
 
 | small | medium | xl |
 |---|---|---|
-| ![s](img/16/mac-widget-small-dark.png) | ![m](img/16/mac-widget-medium-dark.png) | ![xl](img/16/mac-widget-xl-dark.png) |
+| ![s](img/16/mac-widget-small-dark.webp) | ![m](img/16/mac-widget-medium-dark.webp) | ![xl](img/16/mac-widget-xl-dark.webp) |
 
 ## Code
 
@@ -269,7 +269,7 @@ still runs, what to do when out of range, and the last treatment beside the numb
 rules through one shared, pure function (`alerts/AlertStatus.kt`: `of()` → None / Needed / Taken, `muteUntil()`), so
 the chart, the badge, the slot and the alerts can't disagree.
 
-![marks](img/16/marks-dark.png)
+![marks](img/16/marks-dark.webp)
 
 *Marks: amount + time since (`4.5u · 45g 1h 35m` for a meal; labels under the markers since the
 [label layout](#treatment-labels-under-the-markers-2026-10-18)), and a line from each rapid / carbs mark to the end of its
@@ -278,15 +278,15 @@ short (~25 dp on a 4×2 widget); at 3 h it reads at a glance.*
 
 | | |
 |---|---|
-| ![badge](img/16/badge-dark.png) | ![badge small](img/16/badge-small-light.png) |
+| ![badge](img/16/badge-dark.webp) | ![badge small](img/16/badge-small-light.webp) |
 | Badge on a 4×2 widget: none in range; *Eat carbs* / *Take insulin* (filled); muted after a logged treatment (tonal, paused bell, time left); extremely high is never muted | 2×1 value widget, light |
 
-![last treatment](img/16/last-treatment-dark.png)
+![last treatment](img/16/last-treatment-dark.webp)
 
 *The last-treatment slot: rapid 12 min ago (ring 80 % of the 60-min mute left), carbs 10 min ago, rapid 2 h ago
 (grey: mute over), 5 h ago (hidden → the 30-day ring), long-acting only (never shown).*
 
-![places](img/16/last-treatment-places-dark.png)
+![places](img/16/last-treatment-places-dark.webp)
 
 - **Badge**, not a Material badge (those are counts on icons) and not an assist chip (it isn't an action): a status
   pill with the chip shape. Needed is filled (highest emphasis: act now); Taken is tonal, the Material 3 way to lower
@@ -346,7 +346,7 @@ each other at the left edge); for every graph, Android and Mac.
 
 | | |
 |---|---|
-| ![close, Android](img/16/marks-close-dark.png) | ![close, Mac](img/16/mac-marks-close-dark.png) |
+| ![close, Android](img/16/marks-close-dark.webp) | ![close, Mac](img/16/mac-marks-close-dark.webp) |
 | Android (`GraphGallery.marksClose`) | Mac (`render treatments`, `mac-marks-close`): the same labels in the same places |
 
 **Which parts show (2026-10-21).** The user: "I don't care about the carbs amount and time label (and also
@@ -420,7 +420,7 @@ The user: "On Mac I like the round font on the graph's big numbers, can't we hav
 Mac draws them in SF Pro Rounded (value bold; the ring and slot numbers and their window labels semibold: a slot's
 number heavier than the value read as a second reading, #70).
 
-![SF Pro Rounded and Google Sans Flex rounded](img/16/rounded-numbers.png)
+![SF Pro Rounded and Google Sans Flex rounded](img/16/rounded-numbers.webp)
 
 | Option | Verdict |
 |---|---|

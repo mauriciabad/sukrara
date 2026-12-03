@@ -142,10 +142,10 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
 - Durations (round f30; the user: "Showing 60 min and 120 min is long, 1 h and 2 h is better"): every duration in words goes through one formatter per platform (Android `:core:model` `Durations.kt`, Mac `SukraraCore/Durations.swift`, cases `contracts/settings/durations.json`): *45 min*, *1 h*, *1 h 30 min*; the card keeps its compact *1h 4m*. tools/check rule `durations` fails on a duration written by hand.
 
 <p>
-  <img src="img/notification/v3-b-between-android37.png" alt="Android 17 emulator (synthetic data): the glucose notification as the card with the graph carrying a low alert, Low glucose, Treatment, Remind less and Mute with its lengths 15m 30m 1h 2h" width="600">
-  <img src="img/notification/v3-a-muted-android37.png" alt="After Mute in the Live Update: the lengths dialog, then Lows muted with the time left, Treatment and Unmute" width="600">
-  <img src="img/home/mute-alerts.png" alt="Home card with Mute all on: the Muted pill and Alerts muted with the time left, Unmute and Change time" width="230">
-  <img src="img/settings/alerts-from-notification.png" alt="Settings › Alerts › From the notification: Mute: suggested time 30 min, Remind less every 30 min until back in range, the margin 10 mg/dL for 10 min" width="300">
+  <img src="img/notification/v3-b-between-android37.webp" alt="Android 17 emulator (synthetic data): the glucose notification as the card with the graph carrying a low alert, Low glucose, Treatment, Remind less and Mute with its lengths 15m 30m 1h 2h" width="600">
+  <img src="img/notification/v3-a-muted-android37.webp" alt="After Mute in the Live Update: the lengths dialog, then Lows muted with the time left, Treatment and Unmute" width="600">
+  <img src="img/home/mute-alerts.webp" alt="Home card with Mute all on: the Muted pill and Alerts muted with the time left, Unmute and Change time" width="230">
+  <img src="img/settings/alerts-from-notification.webp" alt="Settings › Alerts › From the notification: Mute: suggested time 30 min, Remind less every 30 min until back in range, the margin 10 mg/dL for 10 min" width="300">
 </p>
 
 - Countdown and copy (round f31; the user, 2026-10-22: "muted alerts should show a countdown, and the Never option makes no sense … figure out the best copywriting"): every muted state counts down. Android's muted notification uses a count-down chronometer (`when` = the mute's end) titled *Low alerts muted* with *Until 10:42*; the pill, sheet, Active now and Mute-all line tick on each minute boundary; widgets and the lock screen re-render each minute while a mute runs. Mac rows, pill, Active now and menu-bar tooltip tick; Mac notifications say *Until 10:42* (they can't count down). The state lines come from one builder per platform (Android `MuteText`, Mac `MuteCopy`) and the notification's own words (title, body in the person's unit, actions, test alert) from Android `AlertCopy` / the Mac's `AlertText`, all tested against `contracts/alerts/copy.json` in en and es on both platforms (#42: Android `AlertCopyTest`, Mac `MuteCopyTests` + `AlertCopyTests`; the same words on both: es *Bajada rápida* / *Subida rápida*, *Avisar menos*, *Avisar como siempre*, *Cambiar duración*; the Mac's actions in title case, *Change Time…*): *Low alerts muted · 12 min left*, *Low reminders every 30 min*, *Alerts muted · 1 h 12 min left*, *Alerts muted until you turn it off*; choices *For 30 min* … *For 8 h*, *Until you turn it off* (AOSP DND's *Until you turn off* / *For 1 hour*); buttons *Unmute* / *Change time*, *Remind less* / *Remind as usual*; pill *Muted · 1h 12m* / *Muted*. Mac uses title-style buttons and menu items (*Change Time*, *Remind as Usual*, *Until You Turn It Off*). Round f33: the quiets after a treatment say it the same way and count down to the rule's end like a mute (*Lows muted after carbs · 12 min left*, *High alerts muted after insulin · 1 h left*; was *Low quiet after carbs until 10:42*), and the falling rule reads *Highs muted while falling back into range*; the badge's screen-reader words (TalkBack on the widgets and the card, Mac VoiceOver) are the same line as the app's rows, a comma for the `·` (`contracts/graph/spoken`). Spanish agrees with the time left: *queda 1 h* / *queda 1 min*, *quedan 2 h* / *quedan 1 h 5 min* (Android: `plurals` for the pill *queda 1 h* and *Sensor: queda 1 d*, `_one` / `_other` string pairs for the mute lines (`MuteText`); the quantity is the duration's one number, `Durations.*Quantity`; `StringsParityTest` fails on a *queda(n) %s* in a plain string or in the wrong form). The Mac is English only (*left* doesn't change).
@@ -498,10 +498,10 @@ TalkBack reads each row's title and summary.
 ## Mac menu and windows
 
 <p>
-  <img src="img/mac/menubar.png" alt="Mac menubar item: 143 and a falling trend arrow" width="120">
-  <img src="img/mac/dropdown.png" alt="The panel: the glucose card in its module (113, rings, a 4.5u + 30g slot, 12 h chart with treatment labels and the sensor 12d), then Add Treatment… ↩, Treatments…, Glucose Report… and Settings… ⌘," width="300">
-  <img src="img/mac/add-treatment.png" alt="Add Treatment window: Rapid 4.5u, Long 12u, Carbs 30g side by side, a note, and the quiet line Highs quiet for 60 min · lows quiet for 15 min" width="330">
-  <img src="img/mac/treatments.png" alt="Treatments window: the last 7 days grouped Today / Yesterday, each row with its kind's chart marker on a tinted circle, amount, time of day and time since, and the glucose then with its arrow at the end" width="300">
+  <img src="img/mac/menubar.webp" alt="Mac menubar item: 143 and a falling trend arrow" width="120">
+  <img src="img/mac/dropdown.webp" alt="The panel: the glucose card in its module (113, rings, a 4.5u + 30g slot, 12 h chart with treatment labels and the sensor 12d), then Add Treatment… ↩, Treatments…, Glucose Report… and Settings… ⌘," width="300">
+  <img src="img/mac/add-treatment.webp" alt="Add Treatment window: Rapid 4.5u, Long 12u, Carbs 30g side by side, a note, and the quiet line Highs quiet for 60 min · lows quiet for 15 min" width="330">
+  <img src="img/mac/treatments.webp" alt="Treatments window: the last 7 days grouped Today / Yesterday, each row with its kind's chart marker on a tinted circle, amount, time of day and time since, and the glucose then with its arrow at the end" width="300">
 </p>
 
 
@@ -1433,8 +1433,8 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 ## Graph and value card
 
 <p>
-  <img src="img/widgets/widgets-light.png" alt="Home-screen widgets, light: Glucose + graph (value, arrow, 7d and 1d rings, 12 h chart of a day with meals, the % column and the sensor's days left) and the value widget" width="270">
-  <img src="img/widgets/widgets-dark.png" alt="The same widgets in the dark theme" width="270">
+  <img src="img/widgets/widgets-light.webp" alt="Home-screen widgets, light: Glucose + graph (value, arrow, 7d and 1d rings, 12 h chart of a day with meals, the % column and the sensor's days left) and the value widget" width="270">
+  <img src="img/widgets/widgets-dark.webp" alt="The same widgets in the dark theme" width="270">
 </p>
 
 
@@ -1462,7 +1462,7 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 - Insulin and carbs together (the user, 2026-10-21): while rapid insulin's mute runs, the newest carbs still inside their keep time (3 min per gram, 30 min–3 h) ride along in the same slot (`LastTreatment.Info.carbs`, fixtures `status.json` `last.with`): two concentric rings, the outer one (0.16 × the radius) the insulin's mute left, the inner one (0.13 ×, 0.05 × apart) the carbs' mute left, each in its kind's colour over a grey track, and inside the insulin's time as the main number over the two amounts in their colours on one line (`40m` over `8u 5g`, #206); no markers (the colours and units say which is which). Only on slots at least 40 dp across (radius ≥ 20 dp: every card size, the app panel, the lock screen, the notification strip without a laurel); a smaller slot shows the insulin alone (the priority below). Same on the Mac (`LastSlot.drawPair`).
 
 <p>
-  <img src="img/home/insulin-carbs-slot.png" alt="The app card with 4u of rapid insulin and 40g of carbs logged a minute ago: one slot, insulin in the outer blue ring and carbs in the inner orange one, amounts stacked; the badge under 91 shows the carbs mute with 14m left" width="540">
+  <img src="img/home/insulin-carbs-slot.webp" alt="The app card with 4u of rapid insulin and 40g of carbs logged a minute ago: one slot, insulin in the outer blue ring and carbs in the inner orange one, amounts stacked; the badge under 91 shows the carbs mute with 14m left" width="540">
 </p>
 
 - The slot shows rapid insulin while its mute runs (carbs logged on top of it show only once that mute is over, or in the inner ring above), else the treatment that mutes the current alert, else the newest rapid insulin (kept 4 h) or carbs (kept 3 min per gram, 30 min–3 h: 15 g → 45 min, 60 g → 3 h); a meal logged at the same minute shows the insulin. Long-acting insulin and notes never show.
@@ -1482,8 +1482,8 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 ## Metrics beside the value
 
 <p>
-  <img src="img/metrics/metrics-light.png" alt="Settings › Metrics on Android: the live card on top, then Main metric (Time in range · 1 day), Second metric (Time in range · 7 days) and Third metric (Off) each with its switch, Last treatment (Next to the value) and No recent treatment (Time in range · 30 days), Time-in-range rings" width="270">
-  <img src="img/metrics/metric-third-light.png" alt="Settings › Metrics › Third metric: the main switch on, Shows: Time in range, GMI (selected, Estimated A1c · goal under 7 %), Average glucose, Variability; Period 14 days; Dimmed" width="270">
+  <img src="img/metrics/metrics-light.webp" alt="Settings › Metrics on Android: the live card on top, then Main metric (Time in range · 1 day), Second metric (Time in range · 7 days) and Third metric (Off) each with its switch, Last treatment (Next to the value) and No recent treatment (Time in range · 30 days), Time-in-range rings" width="270">
+  <img src="img/metrics/metric-third-light.webp" alt="Settings › Metrics › Third metric: the main switch on, Shows: Time in range, GMI (selected, Estimated A1c · goal under 7 %), Average glucose, Variability; Period 14 days; Dimmed" width="270">
 </p>
 
 What sits beside the value on every card (app panel, notification, widgets, lock screen; Mac panel and widgets): once
@@ -1617,7 +1617,7 @@ buttons.
 ## Freshness (every glucose surface)
 
 <p>
-  <img src="img/freshness/steps.png" alt="Renderer sheet (GraphGallery.freshness, the app's own card code, synthetic data): fresh (30 s); late (3 min) with the reading's time; struck through and grey with the no-trend ring (12 min); the no-readings icon and 'No reading since 8:59 PM' over the chart (75 min); no chart (5 h)" width="540">
+  <img src="img/freshness/steps.webp" alt="Renderer sheet (GraphGallery.freshness, the app's own card code, synthetic data): fresh (30 s); late (3 min) with the reading's time; struck through and grey with the no-trend ring (12 min); the no-readings icon and 'No reading since 8:59 PM' over the chart (75 min); no chart (5 h)" width="540">
 </p>
 
 
@@ -1659,8 +1659,8 @@ buttons.
 - Setting *Sensor time left* (#209, docs/38): **the app's** (`graph.sensorTime`, on; Mac: the menu bar panel's), and the places that can differ (`graph.sensorTime.place`: *Same as the app* / *On* / *Off*; Android Notification and Widgets = home widgets and lock screen, keys `placeSensorTimeNotification`, `placeSensorTimeWidgets`; Mac widgets, `placeSensorTimeWidget`), each device's own whatever Settings from says. Android: Sensor end (its home, in its own *On the graph* group: the page is about the sensor's end, so the group says where the time left shows) and Graph show the same two-part row (the switch = the app's; the text opens the Sensor time left page; summary *Off on widgets*); a home widget's own settings add one more level (`sensor`, *Same as in Settings*). Mac: Settings › Graph › *Sensor time left* opens its page. es *Tiempo restante del sensor*. Off leaves the badge out of that place's cards; the warm-up, *Sensor ended* and the countdown ring stay.
 
 <p>
-  <img src="img/widgets/sensor-time-left.png" alt="The sensor's time left (12d) at the start of the chart's time row, under the % of time in range" width="260">
-  <img src="img/settings/overrides/android-sensor-after-dark.png" alt="Settings › Sensor time left: the main switch on, Notification Same as the app, Widgets Off" width="300">
+  <img src="img/widgets/sensor-time-left.webp" alt="The sensor's time left (12d) at the start of the chart's time row, under the % of time in range" width="260">
+  <img src="img/settings/overrides/android-sensor-after-dark.webp" alt="Settings › Sensor time left: the main switch on, Notification Same as the app, Widgets Off" width="300">
 </p>
 
 - Countdown ring: in the sensor's last `countdownHours` (1–24, default 8; Android: `SensorLife.setCountdownHours`, shared with the end-countdown notification; Mac: Settings → Graph → *Sensor countdown*, UserDefaults `countdownHours`), a ring over the main slot (the first ring; else the only slot) drains clockwise from 12 o'clock, full at N h left, empty at the end; same size as the slot ring (on its stroke's centre line), ink 0.3 × the ring's stroke on a background halo 0.62 × (black / white where the background is transparent, cut out in tinted Mac widgets), round caps. Also on the glucose notification's slots and the lock screen's slots. No ring when no slot is drawn.
@@ -2179,7 +2179,7 @@ is focusable.
 Android, wearer and follower homes (`:widgets` `WidgetPresence` feeds home's `widgetPlaced` and `widgetPinnable` on every resume and the pin callback; `:feature:home` `BannerKind.AddWidget`; tests `BannerSlotTest`, `HomeTextTest` `widgetBanner*`, gallery `widget-banner`, `widget-banner-manual`). Sukrara is meant to be used through the big home-screen widget, so while no graph widget is placed (`AppWidgetManager.getAppWidgetIds` of *Glucose + graph* or *Glucose graph* is empty; the value widget and the lock screen widget don't count) home shows a card under the glucose panel: the widgets icon, *Put your glucose on the home screen* (es *Pon tu glucosa en la pantalla de inicio*), a close button and the pill *Add widget* (es *Añadir widget*). The pill asks the launcher to place *Glucose + graph* (`requestPinAppWidget`; the launcher's own dialog, with the widget's preview in the request: `EXTRA_APPWIDGET_PREVIEW` = Glance `composeForPreview` of the picker's `providePreview`, one layout per preview size: without it Pixel Launcher shows a blank card with the app icon). When the launcher can't pin (`isRequestPinAppWidgetSupported` false, or it refused a request in this run of the app) the card has no button and says *Touch & hold the home screen, then tap Widgets › Sukrara.* (es *Mantén pulsada la pantalla de inicio y toca Widgets › Sukrara.*); a refusal switches it at once. Checked again whenever home resumes and on the pin's success callback, so the card leaves as soon as the widget is placed; the same callback (it carries the new widget's id) opens that widget's *Widget settings* over the app, as placing it from the picker does. Not red, not before setup. Close hides it for good on this phone (`home-banners` `BannerMemory`, not in the settings export: widgets are per launcher; Settings → *Show closed tips* brings it back); placing a widget is not a dismissal, so removing it later (or a launcher reset) brings the card back. No debug command: on the emulator, remove the graph widgets to see it. Mac: none (the menubar is its main surface; macOS has no API to place a widget).
 
 <p>
-  <img src="img/home/add-widget-banner.png" alt="Home's banner while no graph widget is placed: Put your glucose on the home screen, a close button and the Add widget pill" width="400">
+  <img src="img/home/add-widget-banner.webp" alt="Home's banner while no graph widget is placed: Put your glucose on the home screen, a close button and the Add widget pill" width="400">
 </p>
 
 **States and exits**: *shown* (no graph widget placed) → *Add widget* (the launcher's dialog: *Add* places it and opens its *Widget settings*, whose *Cancel* / back keeps the app's settings; the dialog's cancel leaves the card as it was), or, when the launcher can't pin, the touch-and-hold hint with × as the way out; it leaves when a widget is placed and comes back when none is. *Closed* (on this phone) → *Undo* in the snackbar right after, or later Settings → *Show closed tips* ([Closed tips](#closed-tips)); placing a widget from the launcher still works.
@@ -2937,8 +2937,8 @@ disable the module in LSPosed (gone after the next System UI restart), or the ki
   every opacity lifted (`DimmedDesktop`, measured on macOS 27, #189); a see-through background came out as a light
   card under the dark theme's light inks (value washed out, the dark grid strongest); on its own dark card the value,
   arrow and ring numbers stay light on dark and the grid and band stay faint, as in Apple's widgets
-  ([before](img/widgets/dimmed-before-dark.png), [after](img/widgets/dimmed-after-dark.png),
-  [light](img/widgets/dimmed-after-light.png)). The image is marked desaturated for accented rendering (never one
+  ([before](img/widgets/dimmed-before-dark.webp), [after](img/widgets/dimmed-after-dark.webp),
+  [light](img/widgets/dimmed-after-light.webp)). The image is marked desaturated for accented rendering (never one
   solid silhouette). When the system does ask for accented / vibrant rendering, the widget shows the renderer's tinted
   card as a mask (`GlucoseCard.tintedMask`: white, each pixel's brightness × opacity) filled with the system's primary
   ink (template image).

@@ -26,7 +26,7 @@ How we got there: six name + icon pairs in round 1 and fourteen "Sucre…" candi
 (`poc/spikes/brand/build/gallery/index.html`) and, on the phone, in a preview app where every candidate is a real
 launcher entry. `brand.py export <id>` turns the chosen one into macOS, Android, Garmin and web assets.
 
-![The six candidates](img/brand-lineup.png)
+![The six candidates](img/brand-lineup.webp)
 
 | Name | Domain | Idea | Icon |
 |---|---|---|---|
@@ -51,7 +51,7 @@ The user liked *Sucre* but wanted a compound name that is easy to say and write 
 search. So round 2 is "Sucre" plus a word about what the app does: 12 names, with three icon takes for SucreHub.
 The badges show what a web search for the exact name found on 2026-10-16:
 
-![Round 2](img/brand-round2.png)
+![Round 2](img/brand-round2.webp)
 
 | Name | Search | Notes |
 |---|---|---|
@@ -77,7 +77,7 @@ technical blues with a neon "now" dot, deliberately far from the pink/floral loo
 apps. The user liked the **live** idea (a sugar cube with a live signal), so it has five variants: live, signal,
 beacon, lit top and ring. There is also an **S curve** monogram.
 
-![Sukrara variants](img/brand-sukrara.png)
+![Sukrara variants](img/brand-sukrara.webp)
 
 The user found the small one-colour version weak: the semi-transparent faces turned grey and the badge ring merged
 into the cube. Two generator changes fix that for every candidate:
@@ -101,11 +101,11 @@ Each candidate is shown where it will live: a macOS notification and Dock, the A
 squircle masks, themed light/dark), the status bar, a notification row, a Garmin watch, and a browser tab with the
 link-preview image:
 
-![Vane in context](img/brand-vane.png)
+![Vane in context](img/brand-vane.webp)
 
 ### On the phone
 
-<img src="img/brand-phone.png" alt="Preview app on the Pixel" width="360" align="right">
+<img src="img/brand-phone.webp" alt="Preview app on the Pixel" width="360" align="right">
 
 `poc/spikes/brand/android` (**Brand preview**, `dev.spike.brandpreview`) puts every candidate in the app drawer under
 its own name, using one `activity-alias` per icon. In the app, each row shows:
@@ -127,7 +127,7 @@ Findings on the Pixel 10 Pro (Android 17):
 
 ### Style decisions
 
-![Range colours and number fonts](img/brand-style.png)
+![Range colours and number fonts](img/brand-style.webp)
 
 These are rendered by the real `TrendArrow.swift` and AppKit fonts, on light and dark menubars:
 

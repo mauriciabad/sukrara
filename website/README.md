@@ -52,15 +52,17 @@ From where they're already kept, never copied: the Android snapshot goldens (`ap
 light + dark, drawn by the app's code from synthetic data and kept current by its tests; the card is
 `panel-in-range`, which leaves room for what the card draws past its edges), report pictures in `docs/img`, the
 Mac renders in `src/assets/mac/{en,es}` (`sukrara-snap`, synthetic data) and the Garmin face's in `src/assets/garmin`. A picture drawn edge to edge on a plain
-ground gets a margin of that ground (`ground` in `screens.ts`), so nothing looks cut. Render those again when
+ground gets a margin of that ground (`ground` in `screens.ts`), so nothing looks cut. The files are lossless WebP
+(docs/DEVELOPMENT.md › Pictures; `cwebp`: `brew install webp`). Render those again when
 the menu bar panel, the report or Add Treatment change visibly:
 
 ```sh
 cd apps/macos && swift build --product sukrara-snap && SNAP="$(swift build --product sukrara-snap --show-bin-path)/sukrara-snap"
 R=$(mktemp -d); "$SNAP" shell $R/en/shell; "$SNAP" windows $R/en/windows; "$SNAP" shell-es $R/es/shell; "$SNAP" windows-es $R/es/windows
 for l in en es; do for t in light dark; do A=../../website/src/assets/mac/$l
-  cp $R/$l/shell/panel-nearby-$t.png $A/panel-$t.png; cp $R/$l/windows/report-$t.png $A/report-$t.png
-  cp $R/$l/windows/treatment-add-$t.png $A/treatment-add-$t.png; done; done; rm -rf $R
+  cwebp -quiet -lossless -z 9 $R/$l/shell/panel-nearby-$t.png -o $A/panel-$t.webp
+  cwebp -quiet -lossless -z 9 $R/$l/windows/report-$t.png -o $A/report-$t.webp
+  cwebp -quiet -lossless -z 9 $R/$l/windows/treatment-add-$t.png -o $A/treatment-add-$t.webp; done; done; rm -rf $R
 ```
 
 Sukrara Aura's pictures (`src/assets/garmin/{en,es}`, synthetic data) are renders of its reference implementation at
@@ -71,7 +73,7 @@ face changes visibly (from the repository root):
 ```sh
 for l in en es; do for p in hero:hero grain-high:high glow-low:low lasers-very-high:very-high sparkline:sparkline \
   modes-private-held:private glucose-old:old always-on:always-on night:night; do
-  node tools/watchface/build.mjs --case ${p%%:*} --size 640 --cfg "{\"lang\":\"$l\"}" --out website/src/assets/garmin/$l/${p##*:}.png
+  node tools/watchface/build.mjs --case ${p%%:*} --size 640 --cfg "{\"lang\":\"$l\"}" --out website/src/assets/garmin/$l/${p##*:}.webp
 done; done
 ```
 

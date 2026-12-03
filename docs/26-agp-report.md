@@ -49,10 +49,10 @@ implementation? Where does it go in Sukrara?
 
 | JVM (Java2D) | Mac (CoreGraphics, from the same display list) |
 |---|---|
-| ![spring](img/26/page-spring-jvm.png) | ![autumn](img/26/page-autumn-mac.png) |
+| ![spring](img/26/page-spring-jvm.webp) | ![autumn](img/26/page-autumn-mac.webp) |
 | `spring-dst`: 14 days over the spring-forward night, 1 h sensor warm-up on 31 Mar, 4 signal gaps | `autumn-dst`: 14 days over the fall-back night (25 Oct is 25 h long), the sensor ended at 22:00 on 26 Oct and the next one started at 08:00, 6 signal gaps |
 
-![sparse](img/26/page-sparse-jvm.png)
+![sparse](img/26/page-sparse-jvm.webp)
 
 *`sparse`: a 14-day period with data on 5 days. The metrics and the daily strips are drawn, and the page says the
 numbers need care. The percentile profile is withheld (it needs 7 days at 70 %). The vector PDF of the first page:

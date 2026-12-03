@@ -44,8 +44,8 @@ class Groups(unittest.TestCase):
         # the face (apps/: the site shows the apps), the reference renderer, its CI setup (tools/: android too); the
         # committed design pictures are the site's only (the tests draw their references, #254)
         self.assertEqual(changes.groups(DIFFS["garmin"]), dict(none, website=True, garmin=True))
-        self.assertEqual(changes.groups(["docs/img/aura/ref/glucose-old.png"]), dict(none, website=True))
-        self.assertEqual(changes.groups(["docs/img/aura/store/hero.png"]), dict(none, website=True))
+        self.assertEqual(changes.groups(["docs/img/aura/ref/glucose-old.webp"]), dict(none, website=True))
+        self.assertEqual(changes.groups(["docs/img/aura/store/hero.webp"]), dict(none, website=True))
         self.assertEqual(changes.groups(["tools/ci/garmin.lock"]), dict(none, android=True, garmin=True))
         # the reference renderer: the face's tests and the site's playground draw with it
         self.assertEqual(changes.groups(["tools/watchface/aura.js"]), dict(none, android=True, website=True, garmin=True))

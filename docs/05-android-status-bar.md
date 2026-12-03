@@ -14,7 +14,7 @@ module).
 
 **All approaches work on the phone**, side by side:
 
-![All four at once](img/statusbar-all.png)
+![All four at once](img/statusbar-all.webp)
 
 *From left: LSPosed hook after the clock (red = above 185), the Live Update chip (its icon is approach 2's bitmap),
 and the system-icon pair next to the VPN key, Wi-Fi and battery.*
@@ -33,7 +33,7 @@ on the lock screen/AOD card.
 
 ## 1 — Live Update chip
 
-![Chip](img/statusbar-chip.png)
+![Chip](img/statusbar-chip.webp)
 
 The foreground-service notification asks to be promoted (`setRequestPromotedOngoing(true)`) and sets
 `setShortCriticalText("138⇈")`. Android 17 granted it straight away (`FLAG_PROMOTED_ONGOING`), no user action.
@@ -55,7 +55,7 @@ lost anyway. Implemented instead: a `NotificationListenerService` watches other 
 `FLAG_PROMOTED_ONGOING` (it is visible to listeners) and re-posts ours **without** the promotion request while one
 exists. Tested with the Clock stopwatch:
 
-![Yielding to the stopwatch](img/statusbar-yield.png)
+![Yielding to the stopwatch](img/statusbar-yield.webp)
 
 *Only the stopwatch chip shows; the value stays visible through 3a/3b. When the stopwatch was reset, our chip came
 back by itself.* While yielding, the notification is posted as a **colorized** foreground-service notification,
@@ -67,7 +67,7 @@ mapped here to in range / slightly high / low-or-high. It does *not* colour the 
 
 ## 2 — Number as the notification icon
 
-![Dynamic icon](img/statusbar-icon.png)
+![Dynamic icon](img/statusbar-icon.webp)
 
 The small icon is `Icon.createWithBitmap(…)`, re-rendered on every reading: number on top, rotated trend arrow below
 (the `97` further right is the user's existing GlucoDataHandler doing the same thing).
@@ -91,7 +91,7 @@ IStatusBarService.setIcon(slot, iconPackage, iconResId, iconLevel, contentDescri
 It needs `android.permission.STATUS_BAR`, which **the adb shell already holds** — so it works from adb, from a
 Shizuku-style helper, or as root. SystemUI then loads the icon **from our APK's resources**:
 
-![System icons, lock screen](img/statusbar-lockscreen.png) ![System icons via root helper](img/statusbar-slot.png)
+![System icons, lock screen](img/statusbar-lockscreen.webp) ![System icons via root helper](img/statusbar-slot.webp)
 
 *Right: `385 ↘` set by the app through its root helper. Left: lock screen, with the hook's coloured view (3b) next
 to it.*
@@ -117,7 +117,7 @@ helper runs as the shell user) — the only rootless route to a true system-icon
 
 ## 3b — LSPosed hook inside SystemUI
 
-![Hook positions](img/statusbar-hook-positions.png)
+![Hook positions](img/statusbar-hook-positions.webp)
 
 *Before the clock (58, red = low), after the clock (250, red = high), left of the system icons (160, orange =
 slightly high). The right-side pair in the first rows is 3a running at the same time.*
@@ -139,7 +139,7 @@ System UI) hooks:
 be inserted between them. Instead the hook reorders the list SystemUI renders, moving 3a's two icons right after the
 chosen slot (the list is built in an R8-named lambda, found by its shape rather than its name):
 
-![After Wi-Fi](img/statusbar-slot-after-wifi.png)
+![After Wi-Fi](img/statusbar-slot-after-wifi.webp)
 
 Not viable: *right of the battery* — the end of that container is clipped by the rounded screen corner.
 

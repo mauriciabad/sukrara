@@ -317,6 +317,29 @@ where it is: its own title, or a group / section header (or a footer) that says 
 fails on a control label written in two settings / setup files without an `allow.json` `reused_ok` entry. Row icons
 tell rows apart: none repeats on a page, a list of one kind of thing has none (`SettingsIndexTest`, the galleries).
 
+## Pictures (docs and website)
+
+Report and docs pictures go in `docs/img/<report or topic>/`, the website's own in `website/src/assets/`, as **WebP**
+(synthetic data only, cropped: CLAUDE.md). Take the PNG (emulator, `sukrara-snap`, Roborazzi gallery), then
+
+```sh
+brew install webp                          # once: cwebp
+python3 -I tools/img/webp.py shot.png …    # → shot.webp, the PNG removed, every reference in the repo pointed at it
+```
+
+It encodes **lossless** (screenshots, renders and diagrams stay pixel-exact: text crisp; on the docs pictures −60 %
+against PNG), and only a picture still over the budget **near-lossless** (`-near_lossless 60`: each pixel within a few
+levels, no blocks or ringing around text); a JPEG photo goes to lossy q85. Measured on 486 pictures: PNG 50.2 MB,
+lossless 20.3 MB, near-lossless 18.2 MB, lossy q90 18.5 MB: lossy buys little over lossless and blurs small text.
+
+The `images` check fails on a new or changed picture that isn't WebP where `allow.json` `img_webp` says so, or over
+**300 KB** (`IMG_BUDGET` in `tools/check/check.py`) where `img_budget` says so (docs/img, website/src/assets,
+assets/brand); both messages give the command. Over the budget even near-lossless: crop it or scale it down (a phone
+screenshot at 1080 px wide is plenty). Exceptions are `img_webp_ok` / `img_budget_ok` entries with the reason: the
+Connect IQ store's uploads (`docs/img/*/store/ciq`: PNG / JPEG as the store asks), the stores' badges and other
+projects' logos as their owners give them. The generated pictures (`tools/watchface/build.mjs`, `app-build.mjs`) are
+written as lossless WebP by the generators themselves (`tools/watchface/webp.mjs`).
+
 ## Debug and test code
 
 Debug commands that replace the sensor or make up data live only in `src/debug` (Android) or `#if DEBUG` / the

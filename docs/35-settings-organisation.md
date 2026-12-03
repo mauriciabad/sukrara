@@ -362,7 +362,7 @@ ids, stores and wire keys unchanged so a later one stays cheap.
 
 ### Icons
 
-![Section icons, Android rows and Mac panes, light and dark](img/settings/sections-icons.png)
+![Section icons, Android rows and Mac panes, light and dark](img/settings/sections-icons.webp)
 
 ### Building it
 

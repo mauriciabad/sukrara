@@ -17,7 +17,7 @@ Sukrara as *Settings → Lock screen → Glucose on the lock screen* (on by defa
 with five backgrounds for busy wallpapers ([Contrast](#contrast-on-busy-wallpapers)), light or dark
 ([Light and dark](#light-and-dark-2026-10-18)).
 
-![Lock screen widget](img/17/lockscreen-widget.png)
+![Lock screen widget](img/17/lockscreen-widget.webp)
 
 *Investigation 16's card, arranged around the fingerprint icon: the value and trend arrow on the left, the
 time-in-range rings (7 d, 1 d) on the right, and the chart with the distribution and treatments below. It has no
@@ -38,7 +38,7 @@ background, so it floats on the wallpaper like the clock.*
 | Keeps updating | DebugReceiver style switches 100 s after the last redraw | before: no redraw (`LockscreenWidget ids=0`); after: every switch redraws within 3 s |
 | Contrast options | each background + white on the user's green wallpaper | all five drawn as intended; the fingerprint icon, shortcuts and indication text stay on top |
 
-![Treatment dialog over the lock screen](img/17/dialog-over-lockscreen.png)
+![Treatment dialog over the lock screen](img/17/dialog-over-lockscreen.webp)
 
 ## How it works (root)
 
@@ -97,7 +97,7 @@ padding (8 dp per side here). The module had removed that padding from the view 
 edge, so Glance drew a bitmap 42 px smaller in each direction than the view and `FillBounds` stretched it. The module
 now adds `getDefaultPaddingForWidget` back to the size it reports: 262 × 262 px, exact.
 
-![Before: stretched](img/17/aspect-before.png) ![After: exact](img/17/aspect-after.png)
+![Before: stretched](img/17/aspect-before.webp) ![After: exact](img/17/aspect-after.webp)
 
 **Stale after a while.** `AppWidgetManager.getAppWidgetIds(provider)`, which Glance's `updateAll` uses, does not list
 a widget bound by SystemUI's host (`dumpsys appwidget` shows it bound to our provider all the same). So the lock
@@ -137,7 +137,7 @@ every glyph ([Smashing Magazine](https://www.smashingmagazine.com/2023/08/design
 Card and frosted glass keep the content 12 dp off their edge. (*In range in white* was dropped in the light/dark
 round below.)
 
-![The backgrounds on the user's wallpaper](img/17/contrast-options.png)
+![The backgrounds on the user's wallpaper](img/17/contrast-options.webp)
 
 ## Light and dark (2026-10-18)
 

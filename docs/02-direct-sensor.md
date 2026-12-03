@@ -29,7 +29,7 @@ Libre 3 sensor ──BLE──▶ GlucoBridge (Android) ──BLE GATT──▶ 
 
 No Juggluco, no HTTP server, no network of any kind.
 
-![GlucoBridge reading the sensor directly](img/glucobridge-direct.png)
+![GlucoBridge reading the sensor directly](img/glucobridge-direct.webp)
 
 *99 mg/dL at +0.40 mg/dL/min, 36 readings over 3 h — all from the sensor. "BLE advertising: off · Mac subscribed: 1"
 is the power optimisation below doing its job: a client is connected, so the phone stops advertising.*

@@ -46,7 +46,7 @@ the [Live Update design guide](https://developer.android.com/design/ui/mobile/gu
 
 | | | |
 |---|---|---|
-| ![live](img/19/a17-liveupdate.png) | ![bands](img/19/a17-progress-bands.png) | ![picture](img/19/a17-bigpicture.png) |
+| ![live](img/19/a17-liveupdate.webp) | ![bands](img/19/a17-progress-bands.webp) | ![picture](img/19/a17-bigpicture.webp) |
 | `live` (promoted, on the lock screen) | `bands` (not promoted, shade) | `picture` (BigPictureStyle, shade) |
 
 **Only the promoted card uses the space under the icon.** In the Live Update (`live`), the range bar and the
@@ -60,20 +60,20 @@ sub text · time) is gone: the sub text becomes a line under the title.
 
 | | |
 |---|---|
-| ![baseline](img/19/baseline-expanded.png) | ![bands](img/19/progress-bands.png) |
+| ![baseline](img/19/baseline-expanded.webp) | ![bands](img/19/progress-bands.webp) |
 | `baseline` (Sukrara today, API 36.1) | `bands`: ProgressStyle, range segments, tracker at the value |
-| ![tir](img/19/progress-tir.png) | ![timeline](img/19/progress-timeline.png) |
+| ![tir](img/19/progress-tir.webp) | ![timeline](img/19/progress-timeline.webp) |
 | `tir`: time in ranges as segments | `timeline`: last 3 h; 6 points were sent, 4 drawn |
-| ![picture](img/19/bigpicture.png) | ![live dark](img/19/liveupdate-dark.png) |
+| ![picture](img/19/bigpicture.webp) | ![live dark](img/19/liveupdate-dark.webp) |
 | `picture`: BigPictureStyle with the graph | `live` (promoted) in dark mode |
-| ![bands colorized](img/19/progress-bands-colorized.png) | ![picture colorized](img/19/bigpicture-colorized.png) |
+| ![bands colorized](img/19/progress-bands-colorized.webp) | ![picture colorized](img/19/bigpicture-colorized.webp) |
 | `bands_c`: colorized, segment colours darkened | `picture_c`: colorized |
-| ![collapsed](img/19/progress-collapsed.png) ![baseline collapsed](img/19/baseline-collapsed.png) | ![chip](img/19/liveupdate-chip.png) |
+| ![collapsed](img/19/progress-collapsed.webp) ![baseline collapsed](img/19/baseline-collapsed.webp) | ![chip](img/19/liveupdate-chip.webp) |
 | collapsed: ProgressStyle (no bar) / baseline | the `live` variant's chip |
 
 **Full width.** On Android 16 and 16 QPR **no template uses the space under the icon**, promoted or not: the
 ProgressStyle bar, the big picture, the action row and the custom layout all start at the text column (API 36.0:
-[same bar](img/19/api36-progress-bands.png)). The full-width bar and button are Android 17's **promoted** layout
+[same bar](img/19/api36-progress-bands.webp)). The full-width bar and button are Android 17's **promoted** layout
 (above; also the design guide's Rideshare / Delivery / Navigation figures). On Android 17, Sukrara's MetricStyle Live
 Update keeps its metrics in the text column.
 

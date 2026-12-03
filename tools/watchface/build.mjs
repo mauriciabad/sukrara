@@ -4,12 +4,13 @@
 //
 // Sukrara Aura: regenerate the expectations and the pictures from the reference implementation (aura.js).
 //   node tools/watchface/build.mjs            expect.json, the SPEC's pictures (PICTURED → docs/img/aura/ref/) and the
-//                                             store's (needs Google Chrome; set CHROME to its binary)
+//                                             store's, as lossless WebP (needs Google Chrome, set CHROME to its binary,
+//                                             and cwebp: `brew install webp`)
 //   node tools/watchface/build.mjs --json     expect.json only
 //   node tools/watchface/build.mjs --refs <dir>   every case's picture → <dir>/<id>.png (a folder outside the repo: to
 //                                             look at; garmin_test.py run draws its own into OUTDIR/ref)
-//   node tools/watchface/build.mjs --case <id> [--out <file.png>] [--size 390] [--bezel] [--cfg '{"lang":"es"}']   one
-//     picture; --cfg adds or replaces the case's inputs (SPEC.md §3), e.g. the same state in Spanish
+//   node tools/watchface/build.mjs --case <id> [--out <file.png|file.webp>] [--size 390] [--bezel] [--cfg '{"lang":"es"}']
+//     one picture (a .webp is lossless); --cfg adds or replaces the case's inputs (SPEC.md §3), e.g. the same state in Spanish
 // Also writes a gallery of every case to the system temp folder (printed at the end) for a quick look.
 
 import { createRequire } from 'node:module';
@@ -18,6 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { shootAs } from './webp.mjs';
 
 const require = createRequire(import.meta.url);
 const Aura = require('./aura.js');
@@ -84,7 +86,7 @@ if (flag('--case')) {
   if (!c) throw new Error('no case ' + id);
   const size = Number(opt('--size', flag('--bezel') ? 1168 : 390));
   const file = path.resolve(opt('--out', id + '.png'));
-  await shoot(Object.assign({ size, bezel: flag('--bezel') }, c.cfg, JSON.parse(opt('--cfg', '{}'))), file, size);
+  await shootAs(file, (f) => shoot(Object.assign({ size, bezel: flag('--bezel') }, c.cfg, JSON.parse(opt('--cfg', '{}'))), f, size));
   console.log('wrote', file);
 } else if (flag('--refs')) {
   const dir = path.resolve(opt('--refs'));
@@ -99,9 +101,9 @@ if (flag('--case')) {
     fs.mkdirSync(refDir, { recursive: true });
     fs.mkdirSync(storeDir, { recursive: true });
     // the SPEC's pictures, and nothing else in their folder
-    for (const f of fs.readdirSync(refDir)) if (f.endsWith('.png') && !PICTURED.includes(f.slice(0, -4))) fs.rmSync(path.join(refDir, f));
-    const jobs = cases.filter((c) => PICTURED.includes(c.id)).map((c) => () => shoot(screen(c.cfg), path.join(refDir, c.id + '.png'), 390))
-      .concat(store.map((s) => () => shoot(Object.assign({ size: 1168, bezel: true }, s.cfg), path.join(storeDir, s.id + '.png'), 1168)));
+    for (const f of fs.readdirSync(refDir)) if (!f.endsWith('.webp') || !PICTURED.includes(f.slice(0, -5))) fs.rmSync(path.join(refDir, f));
+    const jobs = cases.filter((c) => PICTURED.includes(c.id)).map((c) => () => shootAs(path.join(refDir, c.id + '.webp'), (f) => shoot(screen(c.cfg), f, 390)))
+      .concat(store.map((s) => () => shootAs(path.join(storeDir, s.id + '.webp'), (f) => shoot(Object.assign({ size: 1168, bezel: true }, s.cfg), f, 1168))));
     await pool(jobs, 4);
     console.log('wrote', PICTURED.length, 'reference and', store.length, 'store pictures');
   }

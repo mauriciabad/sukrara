@@ -18,17 +18,17 @@ reproduced here (it's their health data).
 
 | | |
 |---|---|
-| ![report](img/18/report-light.png) | ![report dark](img/18/report-dark.png) |
+| ![report](img/18/report-light.webp) | ![report dark](img/18/report-dark.webp) |
 
 *The **Glucose report** card on the home screen (wearer and follower), 14 days by default (1, 7, 14, 30). Synthetic
 data.*
 
-![slots](img/18/slots-dark.png)
+![slots](img/18/slots-dark.webp)
 
 *The slots beside the number: a time-in-range ring or a report number (GMI, average glucose, CV) over its own window,
 faded by position or at full strength. Last row: GMI, average and CV for 14 days.*
 
-![widget](img/18/widget-gmi-light.png)
+![widget](img/18/widget-gmi-light.webp)
 
 *A 4×2 widget with GMI for 30 days in the third slot, at full strength.*
 
@@ -74,7 +74,7 @@ The same numbers through the shared Swift renderer (`SukraraGraph.swift`): metri
 
 | | |
 |---|---|
-| ![menubar report](img/18/mac-menubar-report-dark.png) | ![widget gmi](img/18/mac-widget-medium-gmi-light.png) |
+| ![menubar report](img/18/mac-menubar-report-dark.webp) | ![widget gmi](img/18/mac-widget-medium-gmi-light.webp) |
 | The menubar dropdown: the card, then *Glucose report (14d)* in the LibreView layout (window in the Graph submenu, `reportDays`) | A medium widget with GMI 14 d in the third slot at full strength |
 
 - Slots are `UserDefaults` `slots` (`"TIR:86400:1,TIR:604800:1,GMI:1209600:1"`), editable per slot (kind, window,

@@ -7,7 +7,7 @@ design canvases ([round 4, final](https://claude.ai/code/artifact/5566d39a-3822-
 [3](https://claude.ai/code/artifact/e688cba0-0747-4025-b524-82ec60451605)) · research behind every choice:
 [docs/42](../../../docs/42-watch-faces.md)*
 
-<img src="../../../docs/img/aura/store/hero.png" alt="Sukrara Aura on the Descent Mk3i, in range" width="420">
+<img src="../../../docs/img/aura/store/hero.webp" alt="Sukrara Aura on the Descent Mk3i, in range" width="420">
 
 **What it is.** A Sukrara face where the dial is the *aura* of your glucose: it gathers at your level, spreads the
 further out of range you are, fades as you head back to the ideal and strengthens as you head away. Around it, an
@@ -24,7 +24,7 @@ seconds as a faint sweep at the rim.
 | [`cases.json`](cases.json) | 193 states (every state of §9), each with its inputs and **what must be true, in words** | Acceptance, state by state |
 | [`expect.json`](expect.json) | Every value `layout()` returns for each case (positions, sizes, colours, texts, angles) | Unit-test the port's numbers (§10) |
 | [`docs/img/aura/ref/`](../../../docs/img/aura/ref/) | The cases §9 shows, drawn at **390 × 390, the screen 1:1**, no bezel; every case: `node tools/watchface/build.mjs --refs <dir>` (a folder outside the repo) | Compare with the simulator's screenshot (§10) |
-| [`docs/img/aura/store/*.png`](../../../docs/img/aura/store/) | 10 renders on the Descent, 1168 px, transparent | Connect IQ store, website (§12) |
+| [`docs/img/aura/store/*.webp`](../../../docs/img/aura/store/) | 10 renders on the Descent, 1168 px, transparent | Connect IQ store, website (§12) |
 | [`tools/watchface/build.mjs`](../../../tools/watchface/build.mjs) | Regenerates `expect.json` and the committed PNGs from `aura.js` (needs Node and Google Chrome) | After any design change |
 | [`tools/watchface/render.html`](../../../tools/watchface/render.html) | Draws one face in a browser: `render.html#cfg={"glucose":62,"rate":-1.4,"size":390,"bezel":false}` | Look at any state, any input |
 
@@ -661,7 +661,7 @@ Common inputs (awake and at night; nothing in always-on):
 | **map** | Decorative, never reacts: 12 rings centred (−38, 52), r = 24k·(1 + 0.12 sin(3t + 1.3) + 0.07 sin(5t + 0.4) + 0.05 sin(2t + 2.2)) + 5 sin(4t + 0.9k), 120 samples, texture `#19191C`, 1.2 px. |
 | **black** | Nothing. |
 
-<img src="../../../docs/img/aura/store/contours-high.png" width="200"> <img src="../../../docs/img/aura/store/waterline-high.png" width="200"> <img src="../../../docs/img/aura/store/lasers-very-high.png" width="200"> <img src="../../../docs/img/aura/store/glow-low.png" width="200">
+<img src="../../../docs/img/aura/store/contours-high.webp" width="200"> <img src="../../../docs/img/aura/store/waterline-high.webp" width="200"> <img src="../../../docs/img/aura/store/lasers-very-high.webp" width="200"> <img src="../../../docs/img/aura/store/glow-low.webp" width="200">
 
 ### 6.13 Halo (setting: outline, box, none)
 The dial stops short of every text, so no dial line reads as a strike-through (which means "old").
@@ -748,7 +748,7 @@ must match [`expect.json`](expect.json) (§10) and its picture (`aura.js` drawn 
 | halo | outline, box, none | the halo |
 | update | phone, face-es, old, no-readings, aod, private | a payload of another version: the glucose alone and the update line (§6.6b) |
 
-<img src="../../../docs/img/aura/ref/glucose-in-range.png" width="160"> <img src="../../../docs/img/aura/ref/alerts-very-low.png" width="160"> <img src="../../../docs/img/aura/ref/glucose-old.png" width="160"> <img src="../../../docs/img/aura/ref/glucose-no-readings.png" width="160"> <img src="../../../docs/img/aura/ref/sensor-warmup.png" width="160"> <img src="../../../docs/img/aura/ref/modes-aod.png" width="160">
+<img src="../../../docs/img/aura/ref/glucose-in-range.webp" width="160"> <img src="../../../docs/img/aura/ref/alerts-very-low.webp" width="160"> <img src="../../../docs/img/aura/ref/glucose-old.webp" width="160"> <img src="../../../docs/img/aura/ref/glucose-no-readings.webp" width="160"> <img src="../../../docs/img/aura/ref/sensor-warmup.webp" width="160"> <img src="../../../docs/img/aura/ref/modes-aod.webp" width="160">
 
 **Edge cases** (each must hold; most have a case):
 - One-digit hours (`9:05`) re-centre the time; 12 h shows no AM/PM; midnight `0:00` (24 h) / `12:00` (12 h).

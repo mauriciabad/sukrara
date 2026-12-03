@@ -9,7 +9,7 @@
  * Each file's `# H1` becomes the page title and its first paragraph the description. Its links are written for
  * GitHub, relative to docs/; here they become site links:
  *   - another published doc (`03-nostr.md#goal`)        → its page (`/research/03-nostr/#goal`)
- *   - an image in docs/img (`img/x.png`)                → `/img/x.png` (docs/img is served as is: astro.config.ts)
+ *   - an image in docs/img (`img/x.webp`)               → `/img/x.webp` (docs/img is served as is: astro.config.ts)
  *   - anything else in the repo (`../poc/…`, `evidence/…`) → the file on GitHub at this commit (images: the raw file)
  *   - `https://sukrara.mauri.app/…`                     → the same page on this site (works in dev and previews)
  */

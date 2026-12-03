@@ -91,8 +91,8 @@ on the live card (a renderer change on both platforms); a live card in the Mac p
 
 | Before | After |
 |---|---|
-| ![Android before](img/metrics/rings-before-android-light.png) | ![Android after](img/metrics/metrics-rows-light.png) |
-| ![Mac before](img/metrics/rings-before-mac-light.png) | ![Mac after](img/metrics/mac-metrics-light.png) |
+| ![Android before](img/metrics/rings-before-android-light.webp) | ![Android after](img/metrics/metrics-rows-light.webp) |
+| ![Mac before](img/metrics/rings-before-mac-light.webp) | ![Mac after](img/metrics/mac-metrics-light.webp) |
 
 [`img/metrics/`](img/metrics/): Android on an emulator with the synthetic sensor and 4 u of rapid insulin just logged
 (the defaults: the panel shows the last treatment and the 1-day ring; a fresh emulator hasn't the data a 7-day ring

@@ -286,9 +286,9 @@ submit feedback as a GitHub issue."* Only the Libre 3 is tested on hardware; the
 driver, same bytes, transport by address, never a scan; `Libre3DriverTest` untouched). Also in
 [docs/10](10-showcase.md#other-sensor-brands-untested-investigation-23-steps-25).
 
-![Brand step](img/23/brand-step.png) ![Untested confirmation, counting](img/23/confirm-wait.png)
-![Untested confirmation, enabled](img/23/confirm-enabled.png) ![Banner under the graph](img/23/banner.png)
-![Settings → Glucose source](img/23/settings-after.png)
+![Brand step](img/23/brand-step.webp) ![Untested confirmation, counting](img/23/confirm-wait.webp)
+![Untested confirmation, enabled](img/23/confirm-enabled.webp) ![Banner under the graph](img/23/banner.webp)
+![Settings → Glucose source](img/23/settings-after.webp)
 
 **0.11.28, after the user tried 0.11.27** ("glucose source settings page doesn't make sense … the confirm dialog
 should be a bit more time, and should be in red … untested should show a lab-flask icon and be in red … it should show
@@ -297,8 +297,8 @@ is red; the *Untested* tag is red with the `science` flask; Settings → Glucose
 with *Pair new sensor*, *Read glucose from* *This phone* / *Juggluco*, the sensor's options) instead of a two-way
 "Libre 3 directly / Juggluco" choice plus a nested *Sensor* page. Before:
 
-![0.11.27 brand step](img/23/brand-step-before.png) ![0.11.27 confirmation](img/23/confirm-before.png)
-![0.11.27 Glucose source](img/23/settings-before-source.png) ![0.11.27 Sensor page](img/23/settings-before-sensor.png)
+![0.11.27 brand step](img/23/brand-step-before.webp) ![0.11.27 confirmation](img/23/confirm-before.webp)
+![0.11.27 Glucose source](img/23/settings-before-source.webp) ![0.11.27 Sensor page](img/23/settings-before-sensor.webp)
 
 *Synthetic emulator data.*
 

@@ -120,7 +120,7 @@ serial `SPIKE0000022`.
 | `PayloadsTest.kt` | 5 tests: keys and **types** against the receivers above (a wrong type is silent on Android: `getDouble` on a Long returns 0) |
 | `evidence/` | the AAPS scratch test and its result, GDH logcat excerpts |
 
-<img src="img/22/outputs-spike.png" alt="Outputs spike on the emulator: buttons and a log of synthetic readings sent each minute to the xDrip+, LibreLink and glucodata broadcasts, plus 36 Health Connect records written" width="300">
+<img src="img/22/outputs-spike.webp" alt="Outputs spike on the emulator: buttons and a log of synthetic readings sent each minute to the xDrip+, LibreLink and glucodata broadcasts, plus 36 Health Connect records written" width="300">
 
 ## 4. Verification
 
@@ -137,7 +137,7 @@ afterwards. Not on the user's phone or the shared emulators. No real sensor.
 | **Health Connect** (platform, Android 16) | `requestPermissions(WRITE_BLOOD_GLUCOSE)` → Health Connect's own sheet; *write the last 3 h* | `36 records written`; Health Connect → Blood glucose lists them as "Outputs spike", *Interstitial fluid* (shown in mmol/L by the emulator locale: 75 mg/dL → 4.167) |
 | Spike unit tests | `./gradlew testDebugUnitTest` | 5/5 |
 
-<img src="img/22/gdh-from-xdrip-broadcast.png" alt="GlucoDataHandler on the emulator showing 74 mg/dL with a down-right arrow, 1 min ago, delta -1, and a short graph line, all from the spike's synthetic broadcasts" width="260"> <img src="img/22/health-connect-permission.png" alt="Health Connect permission sheet asking to allow Outputs spike to access fitness and wellness data" width="260"> <img src="img/22/health-connect-glucose.png" alt="Health Connect blood glucose entries from Outputs spike, each with interstitial fluid as the specimen source" width="260">
+<img src="img/22/gdh-from-xdrip-broadcast.webp" alt="GlucoDataHandler on the emulator showing 74 mg/dL with a down-right arrow, 1 min ago, delta -1, and a short graph line, all from the spike's synthetic broadcasts" width="260"> <img src="img/22/health-connect-permission.webp" alt="Health Connect permission sheet asking to allow Outputs spike to access fitness and wellness data" width="260"> <img src="img/22/health-connect-glucose.webp" alt="Health Connect blood glucose entries from Outputs spike, each with interstitial fluid as the specimen source" width="260">
 
 Notes from the run:
 - GDH logged each broadcast **up to four times**: one explicit broadcast reaches every matching receiver inside the
@@ -274,7 +274,7 @@ Settings → Share with apps has two new groups for the wearer: **Apps on this p
 that listens for any of the broadcasts, all off) and **Health Connect** (one switch, off; it opens Health Connect's
 own permission sheet). Followers see neither.
 
-<img src="img/22/sukrara-share-with-apps.png" alt="Sukrara Settings, Share with apps: LibreView not set up, Apps on this phone with a GlucoDataHandler switch on, Health Connect on (Writing every reading), xDrip+ server off" width="260"> <img src="img/22/sukrara-health-connect-sheet.png" alt="Health Connect's own sheet asking to allow Sukrara to write blood glucose" width="260"> <img src="img/22/sukrara-health-connect-entries.png" alt="Health Connect blood glucose entries from Sukrara, one per minute, interstitial fluid" width="260"> <img src="img/22/sukrara-gdh.png" alt="GlucoDataHandler showing 142 mg/dL with a down-right arrow, 1 min ago, from Sukrara's synthetic readings" width="260">
+<img src="img/22/sukrara-share-with-apps.webp" alt="Sukrara Settings, Share with apps: LibreView not set up, Apps on this phone with a GlucoDataHandler switch on, Health Connect on (Writing every reading), xDrip+ server off" width="260"> <img src="img/22/sukrara-health-connect-sheet.webp" alt="Health Connect's own sheet asking to allow Sukrara to write blood glucose" width="260"> <img src="img/22/sukrara-health-connect-entries.webp" alt="Health Connect blood glucose entries from Sukrara, one per minute, interstitial fluid" width="260"> <img src="img/22/sukrara-gdh.webp" alt="GlucoDataHandler showing 142 mg/dL with a down-right arrow, 1 min ago, from Sukrara's synthetic readings" width="260">
 
 | Added | Where |
 |---|---|
@@ -380,7 +380,7 @@ serial. Emulator check (debug build, synthetic data, Android 16): *Save file* wr
 quoting, the formula guard and `phone`), Tidepool's driver read it as 293 CBG records; *Share* offers the file by its
 dates only; the page in Spanish.
 
-![Export data](img/22/export-data.png) ![Share sheet](img/22/export-share.png) ![Spanish](img/22/export-data-es.png)
+![Export data](img/22/export-data.webp) ![Share sheet](img/22/export-share.webp) ![Spanish](img/22/export-data-es.webp)
 
 | Added | Why |
 |---|---|

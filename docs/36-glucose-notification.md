@@ -457,29 +457,29 @@ low falling to 62. Dark theme, like the owner's phone.
 **A. The chip by default (Live Update: MetricStyle on Android 17, BigText on 16).** The bar shows `→ 138` / `↘ 62`
 in a pill. The card has no graph.
 
-![A, normal](img/notification/one-a-normal-android37.png)
-![A, low ringing](img/notification/one-a-ring-android37.png)
-![A, between rings](img/notification/one-a-between-android37.png)
-![A, muted](img/notification/one-a-muted-android37.png)
-![A on Android 16, normal](img/notification/one-a-normal-android36.png)
-![A on Android 16, low ringing](img/notification/one-a-ring-android36.png)
+![A, normal](img/notification/one-a-normal-android37.webp)
+![A, low ringing](img/notification/one-a-ring-android37.webp)
+![A, between rings](img/notification/one-a-between-android37.webp)
+![A, muted](img/notification/one-a-muted-android37.webp)
+![A on Android 16, normal](img/notification/one-a-normal-android36.webp)
+![A on Android 16, low ringing](img/notification/one-a-ring-android36.webp)
 
 **B. The card with the graph by default (the number icon in the bar).** The renderer's card in the range colour, with
 its pill (*Eat carbs*; *1h left · Low*). The bar shows the small number icon.
 
-![B, normal](img/notification/one-b-normal-android37.png)
-![B, low ringing](img/notification/one-b-ring-android37.png)
-![B, between rings](img/notification/one-b-between-android37.png)
-![B, muted](img/notification/one-b-muted-android37.png)
-![B on Android 16, normal](img/notification/one-b-normal-android36.png)
-![B on Android 16, low ringing](img/notification/one-b-ring-android36.png)
+![B, normal](img/notification/one-b-normal-android37.webp)
+![B, low ringing](img/notification/one-b-ring-android37.webp)
+![B, between rings](img/notification/one-b-between-android37.webp)
+![B, muted](img/notification/one-b-muted-android37.webp)
+![B on Android 16, normal](img/notification/one-b-normal-android36.webp)
+![B on Android 16, low ringing](img/notification/one-b-ring-android36.webp)
 
 **C. A "graph" inside the Live Update (a ProgressStyle range strip + a sparkline as the large icon).**
 
-![C, normal](img/notification/one-c-normal-android37.png)
-![C, low ringing](img/notification/one-c-ring-android37.png)
-![C on Android 16, normal](img/notification/one-c-normal-android36.png)
-![C on Android 16, low ringing](img/notification/one-c-ring-android36.png)
+![C, normal](img/notification/one-c-normal-android37.webp)
+![C, low ringing](img/notification/one-c-ring-android37.webp)
+![C on Android 16, normal](img/notification/one-c-normal-android36.webp)
+![C on Android 16, low ringing](img/notification/one-c-ring-android36.webp)
 
 **D. Today: 0.14.5's default, the Live Update (with the `mg/dL` line and *Open Sukrara*) plus the alert as a
 notification of its own.**
@@ -488,11 +488,11 @@ notification of its own.**
 - The shade and the lock screen hold two Sukrara notifications that both say 62.
 - On the Android 17 lock screen, the alert that was already seen even collapses to a dot under the Live Update.
 
-![D, normal](img/notification/one-d-normal-android37.png)
-![D, low ringing](img/notification/one-d-ring-android37.png)
-![D, muted](img/notification/one-d-muted-android37.png)
-![D on Android 16, normal](img/notification/one-d-normal-android36.png)
-![D on Android 16, low ringing](img/notification/one-d-ring-android36.png)
+![D, normal](img/notification/one-d-normal-android37.webp)
+![D, low ringing](img/notification/one-d-ring-android37.webp)
+![D, muted](img/notification/one-d-muted-android37.webp)
+![D on Android 16, normal](img/notification/one-d-normal-android36.webp)
+![D on Android 16, low ringing](img/notification/one-d-ring-android36.webp)
 
 ### 8.7 Comparison
 
@@ -583,8 +583,8 @@ goes through the same presenter). No real data.*
 Replaced by §10.3's v3 pictures after the owner's review; the Android 16 in-range pictures (nothing changed in
 them) stay:
 
-![](img/notification/v2-a-normal-android36.png)
-![](img/notification/v2-b-normal-android36.png)
+![](img/notification/v2-a-normal-android36.webp)
+![](img/notification/v2-b-normal-android36.webp)
 
 Found and fixed on the emulator: the card's title TextView took a RemoteViews call (`setImportantForAccessibility`) that
 System UI refuses, which crashed the foreground service (`BadForegroundServiceNotificationException`); it's in the
@@ -650,19 +650,19 @@ renderer picture as on 17.
 
 | Picture | What |
 |---|---|
-| ![](img/notification/v3-a-normal-android37.png) | A in range: title *In range*, the value labelled *Rising fast*, *In range 1d* · *In range 7d* (the rings) |
-| ![](img/notification/v3-a-ring-android37.png) | A, a low ringing: *Low*, *Falling fast* `56 ↓` (a muted side's countdown would add *Time left*) |
-| ![](img/notification/v3-a-between-android37.png) | A between rings, back on the silent channel: *Low*, *Falling* |
-| ![](img/notification/v3-a-muted-android37.png) | A, *Mute*: the length dialog, then *Lows muted* · *Time left 29m*, *Treatment* · *Unmute* |
-| ![](img/notification/v3-a-ring-android36.png) | A on Android 16 ringing: `60 ↓ · Low · eat carbs`; the always-on display |
-| ![](img/notification/v3-b-normal-android37.png) | B in range: the value large, two rings, expanded and collapsed |
-| ![](img/notification/v3-b-ring-android37.png) | B, a low ringing: *Low · eat carbs*, the chips 15m 30m 1h 2h |
-| ![](img/notification/v3-b-between-android37.png) | B between rings |
-| ![](img/notification/v3-b-muted-android37.png) | B muted: *Lows muted · 29m left*, no range word |
-| ![](img/notification/v3-b-background-android37.png) | *Coloured background* off and on, dark and light |
+| ![](img/notification/v3-a-normal-android37.webp) | A in range: title *In range*, the value labelled *Rising fast*, *In range 1d* · *In range 7d* (the rings) |
+| ![](img/notification/v3-a-ring-android37.webp) | A, a low ringing: *Low*, *Falling fast* `56 ↓` (a muted side's countdown would add *Time left*) |
+| ![](img/notification/v3-a-between-android37.webp) | A between rings, back on the silent channel: *Low*, *Falling* |
+| ![](img/notification/v3-a-muted-android37.webp) | A, *Mute*: the length dialog, then *Lows muted* · *Time left 29m*, *Treatment* · *Unmute* |
+| ![](img/notification/v3-a-ring-android36.webp) | A on Android 16 ringing: `60 ↓ · Low · eat carbs`; the always-on display |
+| ![](img/notification/v3-b-normal-android37.webp) | B in range: the value large, two rings, expanded and collapsed |
+| ![](img/notification/v3-b-ring-android37.webp) | B, a low ringing: *Low · eat carbs*, the chips 15m 30m 1h 2h |
+| ![](img/notification/v3-b-between-android37.webp) | B between rings |
+| ![](img/notification/v3-b-muted-android37.webp) | B muted: *Lows muted · 29m left*, no range word |
+| ![](img/notification/v3-b-background-android37.webp) | *Coloured background* off and on, dark and light |
 | (Settings › Status bar) | Replaced by `v4-settings-glucose-notification` (§11) |
-| ![](img/notification/v3-separate-alerts-android37.png) | *Separate alert notifications* on: the alert of its own above the glucose card, which carries none |
-| ![](img/notification/v3-arrows-android37.png) | Arrow sets in the system font (1 = THE text arrows, 2 = Dingbats / Misc Symbols, 3–5 = Supplemental Arrows-C: not in the font) and the Live Update's value |
+| ![](img/notification/v3-separate-alerts-android37.webp) | *Separate alert notifications* on: the alert of its own above the glucose card, which carries none |
+| ![](img/notification/v3-arrows-android37.webp) | Arrow sets in the system font (1 = THE text arrows, 2 = Dingbats / Misc Symbols, 3–5 = Supplemental Arrows-C: not in the font) and the Live Update's value |
 
 Seen on the way: a ring that comes while the monitoring service starts (here a debug `SYNTHETIC` restart) is posted
 first as the text notification (the foreground start never draws the card), then the service's own post follows.
@@ -766,9 +766,9 @@ choice with root picked.
 | Picture | What |
 |---|---|
 | (Live Update after treatments) | Replaced by `v5-a-treatments-android37` (§12: the kind before the amount) |
-| ![](img/notification/v4-settings-glucose-notification.png) | Settings › Glucose notification: chip (light), notification icon (light), status bar text with root (dark) |
-| ![](img/notification/v4-setup-root-notification.png) | Setup: *Root*; after *Yes* on a phone without usable root; *Glucose notification* without root; with root granted, *Status bar text* picked |
-| ![](img/notification/v4-separate-alerts-icon-android37.png) | Settings › Alerts › *Separate alert notifications* with its new icon |
+| ![](img/notification/v4-settings-glucose-notification.webp) | Settings › Glucose notification: chip (light), notification icon (light), status bar text with root (dark) |
+| ![](img/notification/v4-setup-root-notification.webp) | Setup: *Root*; after *Yes* on a phone without usable root; *Glucose notification* without root; with root granted, *Status bar text* picked |
+| ![](img/notification/v4-separate-alerts-icon-android37.webp) | Settings › Alerts › *Separate alert notifications* with its new icon |
 
 ## 12. Round 5: which insulin
 
@@ -797,7 +797,7 @@ Android's Live Update writes these labels: the Mac has no text-only slot place.
 
 | Picture | What |
 |---|---|
-| ![](img/notification/v5-a-treatments-android37.png) | Live Update on 17: *Rapid 4u*; *Carbs 30g*; *Rapid 4u · 30g*; a large pair as a metric each, English and Spanish; carbs in the dark theme |
+| ![](img/notification/v5-a-treatments-android37.webp) | Live Update on 17: *Rapid 4u*; *Carbs 30g*; *Rapid 4u · 30g*; a large pair as a metric each, English and Spanish; carbs in the dark theme |
 
 
 ## 13. Round 6: Spanish words that fit, Spanish decimals
@@ -836,7 +836,7 @@ Update's rate. Kept with a point: the wire formats (Nightscout, LibreView, expor
 
 | Picture | What |
 |---|---|
-| ![](img/notification/v6-es-labels-android37.png) | Live Update on 17 in Spanish with three metrics (a high muted, the synthetic sensor rising fast): *Subida rápida* · *Restante* · *En rango 1 d*, all whole |
+| ![](img/notification/v6-es-labels-android37.webp) | Live Update on 17 in Spanish with three metrics (a high muted, the synthetic sensor rising fast): *Subida rápida* · *Restante* · *En rango 1 d*, all whole |
 
 ## 14. Round 7: Status bar & notification, no notification, the arrow cut
 
@@ -944,7 +944,7 @@ lost at a glance), always two metrics (drops a ring for every value), a fixed wi
 
 | Picture | What |
 |---|---|
-| ![](img/notification/v7-status-bar-and-notification-android37.png) | Android 17.0 emulator, synthetic sensor: *Notification icon* with *What the icon shows* (109 ↓ in the bar); *Nothing* with its step while Android still shows the drop; a low ringing as its own notification with the glucose notification off |
+| ![](img/notification/v7-status-bar-and-notification-android37.webp) | Android 17.0 emulator, synthetic sensor: *Notification icon* with *What the icon shows* (109 ↓ in the bar); *Nothing* with its step while Android still shows the drop; a low ringing as its own notification with the glucose notification off |
 
 **In Sukrara (round 7).** Added: everything above. Left out: hiding the notification for the person through root
 (`INotificationManager` as uid 0 to set the channel MIN or off: it changes the person's own channel behind Android's

@@ -28,7 +28,8 @@ Checks
   secrets     nsec/private keys/tokens in added lines; secrets/, keys, APKs, build dirs as paths
   large       blobs over allow.json large_bytes
   images      new images only under docs/img, poc/spikes/*/evidence, assets/brand, res, snapshot goldens; full-phone
-              captures flagged
+              captures flagged; a new or changed docs picture is WebP (allow.json img_webp, except img_webp_ok) and
+              within IMG_BUDGET (img_budget, except img_budget_ok); tools/img/webp.py converts
   strings     new hardcoded UI text in Android Kotlin; each module's values/ and values-es/ keys in sync
   cleartext   the app permits cleartext only to loopback (network_security_config, for Juggluco): every
               http:// / ws:// literal or "http"/"ws" scheme in Android Kotlin and Mac Swift, and every place that opens a
@@ -207,6 +208,7 @@ class Change:
         self.files = {}
         self.origin = {}  # renamed / copied path -> where it came from
         self.sha = {}  # path -> new blob id
+        self.score = {}  # renamed / copied path -> similarity (100: the same bytes)
         self._sizes = None
         # Renames are detected (a moved file is R and its unchanged lines aren't "added"), so a tree move such as
         # spikes/ -> poc/spikes/ isn't re-checked as thousands of new files. -l0: no rename-detection limit.
@@ -219,6 +221,7 @@ class Change:
                 self.sha[path] = parts[3]
                 if parts[4][0] in "RC":
                     self.origin[path] = paths.split("\t")[0]
+                    self.score[path] = int(parts[4][1:] or 0)
         self.added = {}
         path, n = None, 0
         for line in git("diff", "-U0", "--no-color", *RENAMES, "--no-ext-diff", *diff_args).splitlines():
@@ -235,6 +238,11 @@ class Change:
         """Added, or moved / copied out of the frozen PoC into an app (a move doesn't make PoC code clean)."""
         st = self.files[path][0]
         return st == "A" or (st in "RC" and self.origin.get(path, "").startswith(POC) and not path.startswith(POC))
+
+    def changed(self, path):
+        """Added, modified, or moved with other bytes (a plain move or copy keeps what was already judged)."""
+        st = self.files[path][0]
+        return st in "AM" or (st in "RC" and self.score.get(path, 0) < 100)
 
     def live(self):
         """Added or modified regular files (no deletions, no symlinks, no submodules)."""
@@ -429,6 +437,9 @@ def vendored_entry(path, allow):
     """The allow.json 'vendored' entry whose path covers [path] (upstream code with its own license), or None."""
     return next((v for v in allow.get("vendored", []) if fnmatch.fnmatchcase(path, v["path"])), None)
 IMAGE = re.compile(r"\.(png|jpe?g|webp|gif|heic)$", re.I)
+# The docs pictures' size budget per file (allow.json img_budget: where it applies); tools/img/webp.py encodes to it.
+IMG_BUDGET = 300 * 1024
+IMG_FIX = "python3 -I tools/img/webp.py %s  (lossless WebP, near-lossless over the budget; rewrites the references)"
 UI_TEXT = re.compile(r'\bText\(\s*"((?:[^"\\]|\\.)*)"'
                      r'|setTextViewText\([^,]+,\s*"((?:[^"\\]|\\.)*)"'
                      r'|\b(?:title|text|contentDescription|placeholder|supportingText)\s*=\s*"((?:[^"\\]|\\.)*)"'
@@ -1285,6 +1296,23 @@ def check_room_schema(ch, rep):
                     break
 
 
+def image_size(head):
+    """(width, height) from a PNG's or WebP's first 32 bytes, or None."""
+    if head[:8] == b"\x89PNG\r\n\x1a\n" and len(head) >= 24:
+        return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+    if head[:4] != b"RIFF" or head[8:12] != b"WEBP" or len(head) < 30:
+        return None
+    kind = head[12:16]
+    if kind == b"VP8L":  # lossless: 14-bit width - 1, 14-bit height - 1 after the 0x2f signature
+        b = int.from_bytes(head[21:25], "little")
+        return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+    if kind == b"VP8X":  # extended: 24-bit canvas width - 1, height - 1
+        return int.from_bytes(head[24:27], "little") + 1, int.from_bytes(head[27:30], "little") + 1
+    if kind == b"VP8 ":  # lossy: after the frame tag and start code
+        return int.from_bytes(head[26:28], "little") & 0x3FFF, int.from_bytes(head[28:30], "little") & 0x3FFF
+    return None
+
+
 def check_static(ch, rep):
     allow = load("allow.json")
     live = ch.live()
@@ -1308,13 +1336,25 @@ def check_static(ch, rep):
         size = ch.size(p)
         if size > allow["large_bytes"] and not match(p, allow["large_ok"]):
             rep.add("FAIL", "large", "%s: %d KB. Shrink it (crop/resize/pngquant) or list it in tools/check/allow.json large_ok." % (p, size // 1024))
+        if IMAGE.search(p) and ch.changed(p) and not p.startswith(POC):
+            webp = match(p, allow["img_webp"]) and not match(p, [e["path"] for e in allow["img_webp_ok"]])
+            if webp and not p.lower().endswith(".webp"):
+                rep.add("FAIL", "images", "%s: docs pictures are WebP (allow.json img_webp). Convert it:\n  %s\n"
+                        "A store / platform picture that must stay PNG or JPEG goes on allow.json img_webp_ok with the reason."
+                        % (p, IMG_FIX % p))
+            if size > IMG_BUDGET and match(p, allow["img_budget"]) \
+                    and not match(p, [e["path"] for e in allow["img_budget_ok"]]):
+                how = ("encode its PNG / JPEG source with  " + IMG_FIX % "<source>") if p.lower().endswith(".webp") \
+                    else IMG_FIX % p
+                rep.add("FAIL", "images", "%s: %d KB, over the pictures' budget of %d KB. Crop it, scale it down or\n"
+                        "  %s\n(or allow.json img_budget_ok with the reason)" % (p, size // 1024, IMG_BUDGET // 1024, how))
         if IMAGE.search(p) and ch.new(p) and not p.startswith(POC):
             if not match(p, allow["images_ok"]) and p not in allow["images_extra"]:
                 rep.add("FAIL", "images", "%s: images go to docs/img/**, assets/brand/**, res/ or the snapshot goldens\n"
                         "(allow.json images_ok; synthetic data only), or allow.json images_extra with the reason." % p)
-            head = ch.blob(p, binary=True)[:24]
-            if head[:8] == b"\x89PNG\r\n\x1a\n" and len(head) >= 24:
-                w, h = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+            dims = image_size(ch.blob(p, binary=True)[:32])
+            if dims:
+                w, h = dims
                 if w >= 900 and h >= 1.9 * w:
                     rep.add("WARN", "images", "%s: %dx%d looks like a full phone screenshot. Crop it (no other apps'\n"
                             "notifications) and make sure it shows synthetic/emulator data, never the user's real glucose." % (p, w, h))

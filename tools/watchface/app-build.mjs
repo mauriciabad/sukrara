@@ -4,7 +4,7 @@
 //
 // Sukrara on Garmin: the reference pictures of the screens on every screen class, from the reference (app.js).
 //   node tools/watchface/app-build.mjs                  the committed set: one picture per screen (PICTURED) on every
-//                                                       class → docs/img/app/ref/<class>/<case>.png (SPEC §14)
+//                                                       class → docs/img/app/ref/<class>/<case>.webp (SPEC §14)
 //   node tools/watchface/app-build.mjs --all <dir>      every case on every class → <dir>/<class>/<case>.png (a folder
 //                                                       outside the repo: to look at, never committed)
 //   node tools/watchface/app-build.mjs --sheets <dir>   a contact sheet of every case per class (<dir>/<class>.png),
@@ -13,7 +13,7 @@
 //   node tools/watchface/app-build.mjs --list           the cases
 //   node tools/watchface/app-build.mjs --check          only the checks: no text cut by the screen or the rim, no word
 //                                                       under the watch's FONT_XTINY
-// Needs Google Chrome (set CHROME to its binary), as build.mjs. The tests draw their own references (app_test.py,
+// Needs Google Chrome (set CHROME to its binary) and cwebp (`brew install webp`), as build.mjs. The tests draw their own references (app_test.py,
 // field_test.py): no picture here is a test's baseline.
 
 import { createRequire } from 'node:module';
@@ -21,6 +21,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { shootAs } from './webp.mjs';
 
 const require = createRequire(import.meta.url);
 const WL = require('./app.js');
@@ -142,9 +143,10 @@ for (const k of classes) {
     // the committed set, and nothing else in its folder
     const dir = path.join(refDir, DIRS[k]);
     fs.mkdirSync(dir, { recursive: true });
-    for (const f of fs.readdirSync(dir)) if (f.endsWith('.png') && !PICTURED.includes(f.slice(0, -4))) fs.rmSync(path.join(dir, f));
+    for (const f of fs.readdirSync(dir)) if (!f.endsWith('.webp') || !PICTURED.includes(f.slice(0, -5))) fs.rmSync(path.join(dir, f));
     for (const [id, cfg] of CASES.filter(([id]) => PICTURED.includes(id))) {
-      jobs.push(() => shoot('cfg=' + encodeURIComponent(JSON.stringify(Object.assign({ cls: k }, cfg))), path.join(dir, id + '.png'), cl.w, cl.h));
+      const hash = 'cfg=' + encodeURIComponent(JSON.stringify(Object.assign({ cls: k }, cfg)));
+      jobs.push(() => shootAs(path.join(dir, id + '.webp'), (f) => shoot(hash, f, cl.w, cl.h)));
     }
   }
   if (sheets) {

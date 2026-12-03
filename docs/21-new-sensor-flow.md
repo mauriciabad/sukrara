@@ -67,21 +67,21 @@ Screenshots, emulator, synthetic data:
 Home in the sensor's last day (tonal button). Settings → Sensor, which now holds the sensor's details and its
 options.
 
-![Entry points](img/21/entry-points.png)
+![Entry points](img/21/entry-points.webp)
 
 **The main path.** Waiting for the tap, reading, Bluetooth pairing, warm-up countdown, sensor ready with the first
 reading.
 
-![New sensor flow](img/21/flow-new-sensor.png)
+![New sensor flow](img/21/flow-new-sensor.webp)
 
 **Detours.** LibreView sign-in, pairing that takes long, a sensor that has ended, a failed scan, a Libre 2,
 Bluetooth off.
 
-![Detours](img/21/flow-detours.png)
+![Detours](img/21/flow-detours.webp)
 
 **Dark theme, Spanish.**
 
-![Dark, Spanish](img/21/flow-dark-es.png)
+![Dark, Spanish](img/21/flow-dark-es.webp)
 
 (On the emulator the waiting screen also shows the *Starting a new sensor?* card and the *Juggluco reads your glucose
 now* card, because that emulator has no LibreView account and Juggluco is its source. On the user's phone, with the

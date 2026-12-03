@@ -82,11 +82,11 @@ if it is made. The fix is to make it at the right moment.
 
 | Home: Bluetooth sharing blocked | A follower's Bluetooth (no switch) | Mac panel |
 |---|---|---|
-| <img src="img/permissions/android-home-blocked-light.png" width="260"> | <img src="img/permissions/android-home-blocked-follower-light.png" width="260"> | <img src="img/permissions/mac-panel-bluetooth-blocked-light.png" width="260"> |
+| <img src="img/permissions/android-home-blocked-light.webp" width="260"> | <img src="img/permissions/android-home-blocked-follower-light.webp" width="260"> | <img src="img/permissions/mac-panel-bluetooth-blocked-light.webp" width="260"> |
 
 | Share with someone | Approve | Followers | Follower sheet |
 |---|---|---|---|
-| <img src="img/permissions/android-share-invite-light.png" width="200"> | <img src="img/permissions/android-approve-writer-light.png" width="200"> | <img src="img/permissions/android-followers-light.png" width="200"> | <img src="img/permissions/android-follower-sheet-light.png" width="200"> |
+| <img src="img/permissions/android-share-invite-light.webp" width="200"> | <img src="img/permissions/android-approve-writer-light.webp" width="200"> | <img src="img/permissions/android-followers-light.webp" width="200"> | <img src="img/permissions/android-follower-sheet-light.webp" width="200"> |
 
 The *Can add treatments* switch has no icon anywhere (the owner's earlier "no icon" on it; FEATURES "Settings"); the
 mark is on the follower's picture.

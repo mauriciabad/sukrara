@@ -133,7 +133,7 @@ Raw log: [evidence/01-transport-tests.log](evidence/01-transport-tests.log). (Wi
 
 ## 4. Menubar UI (GlucoseBar)
 
-<img src="img/trend-arrows.png" alt="Trend arrows for −4…+4 mg/dL/min">
+<img src="img/trend-arrows.webp" alt="Trend arrows for −4…+4 mg/dL/min">
 
 - **Arrow**: drawn in code (template image, so it follows light/dark menubar). Angle = rate / 3 mg/dL/min × 90°,
   clamped; a second chevron at ≥ 3 mg/dL/min. Keeps Libre's bucket centres (±1.5 → 45°) but shows 0.4 vs 0.9.
@@ -141,7 +141,7 @@ Raw log: [evidence/01-transport-tests.log](evidence/01-transport-tests.log). (Wi
 - **Colour**: red < 65 or > 185, orange > 145. **Stale** (> 5 min): dimmed + strikethrough.
 - **Dropdown**: value + rate, reading time and age, a 3 h sparkline, which transport delivered the latest reading.
 
-<img src="img/menubar-button.png" alt="Menubar item" height="44"> <img src="img/menubar-sparkline.png" alt="Sparkline" height="70">
+<img src="img/menubar-button.webp" alt="Menubar item" height="44"> <img src="img/menubar-sparkline.webp" alt="Sparkline" height="70">
 
 ## Decisions
 
