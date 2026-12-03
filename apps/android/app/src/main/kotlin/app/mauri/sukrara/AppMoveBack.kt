@@ -234,7 +234,6 @@ class AppMoveBack(
                     val link = (d as? SensorStatus.Direct)?.link
                     KeepHereUi(
                         other = c.other,
-                        appPackage = c.appPackage,
                         connected = link == LinkStatus.Authorized || link == LinkStatus.Live,
                         readingsBack = d !is SensorStatus.OwnedByAnotherApp && g.latest?.t?.isAfter(openedAt) == true,
                     )

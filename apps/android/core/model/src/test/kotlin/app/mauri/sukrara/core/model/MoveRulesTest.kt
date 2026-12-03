@@ -36,6 +36,26 @@ class MoveRulesTest {
         assertFalse(MoveRules.mayOffer(yours = false, testedFamily = true, loopApp = false, libre3App = true))
     }
 
+    @Test fun `LibreLinkUp picked, reading directly is recommended for a Libre 3 from the Libre 3 app, never beside a loop app`() {
+        fun rec(
+            loop: Boolean = false,
+            family: Boolean? = null,
+            l3: Boolean? = null,
+            here: Boolean = false,
+        ) = MoveRules.recommendDirect(loop, family, l3, here)
+        // the account's sensor known: the Libre 3 app's Libre 3 only
+        assertTrue(rec(family = true, l3 = true))
+        assertFalse(rec(family = false, l3 = true, here = true))
+        assertFalse(rec(family = true, l3 = false, here = true))
+        // not known yet: the Libre 3 app on this phone is the evidence
+        assertTrue(rec(here = true))
+        assertTrue(rec(family = true, here = true))
+        assertFalse(rec())
+        assertFalse(rec(family = true))
+        // a loop or pump app holds the CGM: never
+        assertFalse(rec(loop = true, family = true, l3 = true, here = true))
+    }
+
     @Test fun `three days at 95 percent of minutes are the evidence`() {
         assertTrue(MoveRules.covered(everyMinute(afternoon), afternoon))
         // 5 % missing (216 of 4,320 minutes) still counts; more doesn't

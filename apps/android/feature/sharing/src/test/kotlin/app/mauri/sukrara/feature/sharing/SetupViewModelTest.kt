@@ -101,10 +101,14 @@ class SetupViewModelTest {
             follower = follower,
             systemAccess = FakeSystemAccess(),
             llu = llu,
+            directOffer = { direct },
             link = link,
             untoldLeave = untold,
         )
     }
+
+    /** Whether reading the sensor directly is worth recommending on this phone (`MoveRules.recommendDirect`). */
+    private var direct = DirectOffer()
 
     /** A follow left offline whose wearer isn't told yet. */
     private val untold = MutableStateFlow<String?>(null)
@@ -206,6 +210,68 @@ class SetupViewModelTest {
             assertEquals(SetupStep.Permissions, vm.ui.first { it?.step == SetupStep.Permissions }!!.step)
             assertEquals(listOf("reset", "source:yours:sensor", "start"), events)
             assertEquals(null, vm.ui.value!!.sourceChange)
+        }
+
+    /**
+     * The owner, 2026-12-03: *LibreLinkUp* picked for your own glucose while Sukrara could read the sensor asks *Read
+     * your sensor directly?* first; nothing changes until a choice; swiping it away is the picker as it was; *Use
+     * LibreLinkUp* goes on and isn't asked again; *Read it directly* picks the sensor.
+     */
+    @Test
+    fun `LibreLinkUp for your glucose recommends reading the sensor directly first, never a dead end`() =
+        runTest {
+            direct = DirectOffer(recommended = true, libreApp = "com.freestylelibre3.app.es")
+            val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            val vm = vm()
+            vm.ui.launchIn(backgroundScope)
+            vm.continueWelcome()
+            vm.choosePerson(Person.Yours)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(llu)
+            assertEquals("com.freestylelibre3.app.es", vm.direct.first { it.asking }.libreApp)
+            assertTrue("nothing stored while it asks", events.isEmpty())
+            vm.dismissDirect()
+            assertFalse(vm.direct.value.asking)
+            assertTrue(events.isEmpty())
+            vm.reviewSource(llu)
+            vm.direct.first { it.asking }
+            vm.readDirectly()
+            vm.ui.first { it?.step == SetupStep.Permissions }
+            assertEquals(listOf("reset", "source:yours:sensor", "start"), events)
+        }
+
+    @Test
+    fun `Use LibreLinkUp goes on and isn't asked again, someone else's glucose or no direct read never asks`() =
+        runTest {
+            direct = DirectOffer(recommended = true)
+            val vm = vm()
+            vm.ui.launchIn(backgroundScope)
+            vm.continueWelcome()
+            vm.choosePerson(Person.Yours)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
+            vm.direct.first { it.asking }
+            vm.keepLlu()
+            vm.ui.first { it?.step != SetupStep.Source }
+            assertEquals(listOf("reset", "source:yours:libreLinkUp", "start"), events)
+            assertFalse(vm.direct.value.asking)
+
+            events.clear()
+            val theirs = vm()
+            theirs.ui.launchIn(backgroundScope)
+            theirs.reviewSource(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))
+            theirs.ui.first { "source:theirs:libreLinkUp" in events }
+            assertFalse(theirs.direct.value.asking)
+
+            events.clear()
+            direct = DirectOffer(recommended = false)
+            val none = vm(startAt = SetupStep.Source)
+            none.ui.launchIn(backgroundScope)
+            none.reviewSource(SourceSpec(Person.Yours, SourceKind.Nightscout))
+            none.ui.first { "source:yours:nightscout" in events }
+            none.reviewSource(SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
+            none.ui.first { it?.sourceChange != null || "source:yours:libreLinkUp" in events }
+            assertFalse(none.direct.value.asking)
         }
 
     /**

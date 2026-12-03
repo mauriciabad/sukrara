@@ -248,6 +248,22 @@
     <string name="ds_person_theirs">Someone else\'s</string>
     <string name="ds_source_sensor">Sukrara reads your sensor</string>
     <string name="ds_source_sensor_means">Live every minute · no other app</string>
+    <!-- DirectReadExplainer: reading the sensor directly vs LibreLinkUp, two drawn paths and three points -->
+    <string name="ds_direct_lane">Sukrara reads your sensor</string>
+    <string name="ds_direct_recommended">Recommended</string>
+    <string name="ds_direct_every_minute">Every minute</string>
+    <string name="ds_direct_offline">No internet needed</string>
+    <string name="ds_llu_lane">Through LibreLinkUp</string>
+    <string name="ds_llu_late">Up to 1 min late</string>
+    <string name="ds_llu_internet">Needs internet</string>
+    <string name="ds_path_sensor">Sensor</string>
+    <string name="ds_path_libre_app">Libre app</string>
+    <string name="ds_direct_point_upload">Still uploads to LibreView</string>
+    <string name="ds_direct_point_upload_text">Your clinic and LibreLinkUp followers keep seeing your glucose.</string>
+    <string name="ds_direct_point_back">Back to the Libre app any time</string>
+    <string name="ds_direct_point_back_text">The same sensor, without losing it.</string>
+    <string name="ds_direct_point_mid">Move in mid-sensor</string>
+    <string name="ds_direct_point_mid_text">One scan takes the sensor you wear, with its days left.</string>
     <string name="ds_source_phone_app">Juggluco on this phone</string>
     <string name="ds_source_phone_app_means">Juggluco reads the sensor, Sukrara reads Juggluco</string>
     <string name="ds_source_phone_app_means_theirs">Juggluco gets their glucose, Sukrara reads Juggluco</string>

@@ -16,12 +16,17 @@
     <string name="newsensor_nfc_off_text">The sensor is started by holding the phone to it. NFC has to be on for that.</string>
     <string name="newsensor_signin_title">Sign in to LibreView</string>
     <string name="newsensor_signin_text">Sukrara starts the sensor with your LibreView account, like the Libre app does. Then the Libre app can take it back later. You sign in once, and nothing goes to LibreView unless you turn its upload on.</string>
-    <string name="newsensor_official_title">Stop the Libre app first</string>
-    <string name="newsensor_official_text">If the Libre app and Sukrara both read the sensor, it can stop working. Swiping it away isn\'t enough: force-stop it (App info › Force stop) or uninstall it before you go on.</string>
+    <!-- A reader app (the Libre app, Juggluco, xDrip+) installed and able to run: each one in a row that ticks once force-stopped -->
+    <string name="newsensor_stop_app_title">Stop the other app first</string>
+    <string name="newsensor_stop_apps_title">Stop the other apps first</string>
+    <string name="newsensor_stop_text">Two apps on one sensor drop each other: neither gets readings. Swiping an app away isn\'t enough.</string>
+    <!-- One app's row: %1$s = its name on this phone (FreeStyle Libre 3, Juggluco) -->
+    <string name="other_app_stop">Force-stop %1$s</string>
     <string name="newsensor_takeover_libre_title">Take the sensor from the Libre app</string>
     <string name="newsensor_takeover_libre_text">From the tap on, Sukrara reads your sensor and rings your alerts; the Libre app gets no readings and rings no alarms. Sukrara takes over its LibreView upload, so your clinic and LibreLinkUp followers keep seeing your glucose.\n\nForce-stop the Libre app first: with both on the sensor, neither gets readings.</string>
+    <!-- The same, with the Libre app installed here: its row below says to force-stop it -->
+    <string name="newsensor_takeover_libre_text_here">From the tap on, Sukrara reads your sensor and rings your alerts; the Libre app gets no readings and rings no alarms. Sukrara takes over its LibreView upload, so your clinic and LibreLinkUp followers keep seeing your glucose.</string>
     <string name="newsensor_takeover_libre_back">To go back: Settings › Sensor › Move to the Libre app.</string>
-    <string name="newsensor_action_libre_app_info">Open the Libre app’s info</string>
     <string name="newsensor_action_take_over">Take over</string>
     <string name="newsensor_bt_permission_title">Allow nearby devices</string>
     <string name="newsensor_bt_permission_text">Sukrara reads the sensor over Bluetooth. It needs the Nearby devices permission for that.</string>

@@ -4,6 +4,9 @@
 package app.mauri.sukrara.feature.sensor.newsensor
 
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.feature.sensor.OtherApp
+import app.mauri.sukrara.feature.sensor.anyRunning
+import app.mauri.sukrara.feature.sensor.fightingFor
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.SensorSetup
 import app.mauri.sukrara.sensor.ble.FailReason
@@ -21,8 +24,6 @@ data class SensorEnv(
     val nfcOn: Boolean,
     /** A LibreView account receiver ID is known (never start a sensor with a random ID). */
     val signedIn: Boolean,
-    /** LibreLink / Libre by Abbott is installed: running both loses the sensor. */
-    val officialAppInstalled: Boolean,
     /** Nearby devices (BLUETOOTH_CONNECT) is granted. */
     val bluetoothPermission: Boolean,
     val bluetoothOn: Boolean,
@@ -35,8 +36,11 @@ data class SensorEnv(
      * tap takes it over (docs/44 "The move"): the person is told first that the Libre app stops getting readings.
      */
     val takeoverFromLibreApp: Boolean = false,
-    /** The Libre app installed here (its App info, to force-stop it), null = none. */
-    val officialAppPackage: String? = null,
+    /**
+     * The reader apps installed here (the Libre app, Juggluco, xDrip+), each with whether it can run now: one that runs
+     * next to Sukrara takes the sensor too, and both lose it ([OtherApp], re-read at every gate).
+     */
+    val otherApps: List<OtherApp> = emptyList(),
 )
 
 enum class NfcFailure {
@@ -110,16 +114,21 @@ sealed interface NewSensorStep {
     /** No LibreView receiver ID: nothing is sent to the sensor until the person signs in. */
     data object NeedsLibreViewSignIn : NewSensorStep
 
-    data object OfficialAppWarning : NewSensorStep
+    /**
+     * *Stop the other app first*: a reader app installed here can run and would take the sensor too ([apps]: those that
+     * could fight for the chosen family, each ticking once it can't run). Shown while one can run, and kept once shown
+     * so its ticks are seen; *Continue* (or *Continue anyway* while one still runs) goes on.
+     */
+    data class StopOtherApps(val apps: List<OtherApp>) : NewSensorStep
 
     /**
      * LibreLinkUp is the source, so the Libre app holds the running sensor: from the tap on it gets no readings and
      * rings no alarms, LibreLinkUp gets nothing until Sukrara uploads to LibreView, and the way back is scanning the
-     * sensor with the Libre app. Shown instead of [OfficialAppWarning]; *Take over* goes on.
+     * sensor with the Libre app. Shown instead of [StopOtherApps]; *Take over* goes on.
      */
     data class TakeoverFromLibreApp(
-        /** The Libre app is installed on this phone: its App info (Force stop) is offered. */
-        val appHere: Boolean,
+        /** The reader apps on this phone, each to force-stop (none: the Libre app holds it from another phone). */
+        val apps: List<OtherApp> = emptyList(),
     ) : NewSensorStep
 
     data object NeedsBluetoothPermission : NewSensorStep
@@ -254,7 +263,6 @@ object NewSensorMachine {
             NewSensorStep.Idle,
             NewSensorStep.CoreMissing,
             NewSensorStep.NeedsLibreViewSignIn,
-            NewSensorStep.OfficialAppWarning,
             NewSensorStep.NoNfc,
             NewSensorStep.NfcOff,
             NewSensorStep.NeedsBluetoothPermission,
@@ -263,7 +271,8 @@ object NewSensorMachine {
         )
 
     private fun NewSensorStep.isGate() =
-        this in GATES || this is NewSensorStep.SensorSetupStep || this is NewSensorStep.TakeoverFromLibreApp
+        this in GATES || this is NewSensorStep.SensorSetupStep || this is NewSensorStep.TakeoverFromLibreApp ||
+            this is NewSensorStep.StopOtherApps
 
     fun reduce(state: NewSensorState, event: NewSensorEvent, now: Instant): NewSensorState {
         val step = state.step
@@ -370,7 +379,7 @@ object NewSensorMachine {
                         if (now.isBefore(step.since.plus(UNTESTED_WAIT))) state else gate(state.copy(profile = step.profile))
                     }
 
-                    NewSensorStep.OfficialAppWarning, is NewSensorStep.TakeoverFromLibreApp -> {
+                    is NewSensorStep.StopOtherApps, is NewSensorStep.TakeoverFromLibreApp -> {
                         gate(state.copy(officialAcknowledged = true))
                     }
 
@@ -407,8 +416,8 @@ object NewSensorMachine {
     }
 
     /**
-     * The gates in order, all before anything is sent to a sensor: core → NFC → LibreView account → official app
-     * → Bluetooth permission → Bluetooth on → notifications (skippable) → tap.
+     * The gates in order, all before anything is sent to a sensor: core → NFC → LibreView account → the other
+     * reader apps stopped → Bluetooth permission → Bluetooth on → notifications (skippable) → tap.
      */
     private fun gate(state: NewSensorState): NewSensorState {
         val env = state.env ?: return state
@@ -433,13 +442,11 @@ object NewSensorMachine {
                 }
 
                 env.takeoverFromLibreApp && !state.officialAcknowledged -> {
-                    NewSensorStep.TakeoverFromLibreApp(
-                        env.officialAppPackage != null,
-                    )
+                    NewSensorStep.TakeoverFromLibreApp(env.otherApps.fightingFor(profile))
                 }
 
-                env.officialAppInstalled && !state.officialAcknowledged -> {
-                    NewSensorStep.OfficialAppWarning
+                stopOthers(state, env, profile) -> {
+                    NewSensorStep.StopOtherApps(env.otherApps.fightingFor(profile))
                 }
 
                 !env.bluetoothPermission -> {
@@ -461,7 +468,24 @@ object NewSensorMachine {
         return state.copy(step = next)
     }
 
-    /** A scanned family: Bluetooth (permission incl. scanning, on) → notifications (skippable) → its setup. */
+    /**
+     * *Stop the other app first* is due: an app that could take [profile]'s sensor runs (never when none is installed,
+     * or all are force-stopped), or the page is already shown (its rows tick there, it doesn't vanish), until *Continue*.
+     */
+    private fun stopOthers(
+        state: NewSensorState,
+        env: SensorEnv,
+        profile: SensorProfile,
+    ): Boolean {
+        if (state.officialAcknowledged) return false
+        val apps = env.otherApps.fightingFor(profile)
+        return apps.anyRunning || (state.step is NewSensorStep.StopOtherApps && apps.isNotEmpty())
+    }
+
+    /**
+     * A scanned family: Bluetooth (permission incl. scanning, on) → notifications (skippable) → the other apps stopped
+     * → its setup.
+     */
     private fun scannedGate(
         state: NewSensorState,
         env: SensorEnv,
@@ -478,6 +502,10 @@ object NewSensorMachine {
 
             !env.notificationsAllowed && !state.notificationsSkipped -> {
                 NewSensorStep.NeedsNotifications
+            }
+
+            stopOthers(state, env, profile) -> {
+                NewSensorStep.StopOtherApps(env.otherApps.fightingFor(profile))
             }
 
             else -> {

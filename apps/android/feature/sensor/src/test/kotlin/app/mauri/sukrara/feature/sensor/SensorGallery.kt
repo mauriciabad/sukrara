@@ -77,11 +77,17 @@ class SensorGallery {
             "move-done-alone" to MoveBackUi(progress = moving.copy(viaLlu = false, signIn = false, scannedAt = 2), appPackage = "x"),
             "move-not-installed" to MoveBackUi(progress = moving.copy(viaLlu = false), app = LibreAppHere.None),
         )
+    private val libreApp = OtherApp("com.freestylelibre3.app.es", "FreeStyle Libre 3", official = true, stopped = false)
+    private val juggluco = OtherApp("tk.glucodata", "Juggluco", official = false, stopped = false)
     private val keeps =
         listOf(
-            "keep-libre" to (KeepHereUi(OtherReader.LibreApp, "x") to false),
-            "keep-stopped" to (KeepHereUi(OtherReader.LibreApp, "x", connected = true) to true),
-            "keep-back" to (KeepHereUi(OtherReader.Juggluco, "x", connected = true, readingsBack = true) to true),
+            "keep-libre" to (KeepHereUi(OtherReader.LibreApp) to listOf(libreApp)),
+            "keep-stopped" to (KeepHereUi(OtherReader.LibreApp, connected = true) to listOf(libreApp.copy(stopped = true))),
+            // two reader apps here: each its own row (the conflict names none)
+            "keep-two-apps" to (KeepHereUi(OtherReader.Unknown) to listOf(libreApp.copy(stopped = true), juggluco)),
+            "keep-back" to (KeepHereUi(OtherReader.Juggluco, connected = true, readingsBack = true) to listOf(juggluco)),
+            // the other app is on another phone: nothing to open here
+            "keep-elsewhere" to (KeepHereUi(OtherReader.LibreApp) to emptyList()),
         )
 
     @Composable
@@ -102,7 +108,7 @@ class SensorGallery {
         var ui by mutableStateOf<SignInUi>(SignInUi.SignedOut())
         var showSignIn by mutableStateOf(false)
         var move by mutableStateOf<MoveBackUi?>(null)
-        var keep by mutableStateOf<Pair<KeepHereUi, Boolean>?>(null)
+        var keep by mutableStateOf<Pair<KeepHereUi, List<OtherApp>>?>(null)
         compose.mainClock.autoAdvance = true
         compose.setContent {
             Frame(dark, fontScale) {
@@ -163,6 +169,7 @@ class SensorGallery {
                 setOf(
                     "needs-libreview",
                     "takeover-from-libre-app",
+                    "stop-other-apps-one-left",
                     "takeover-failed",
                     "warming-up",
                     "accept-terms",

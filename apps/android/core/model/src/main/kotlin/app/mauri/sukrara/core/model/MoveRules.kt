@@ -68,6 +68,23 @@ object MoveRules {
         libre3App: Boolean,
     ): Boolean = yours && testedFamily && libre3App && !loopApp
 
+    /**
+     * *LibreLinkUp* picked for your own glucose (setup, Settings › Source): recommend reading the sensor directly first,
+     * and explain it on the direct option. The same never-rules as [mayOffer], with what is known at the pick: the
+     * LibreLinkUp account's sensor once it has been read ([testedFamily] by `pt`, [libre3App] by `dtid`; null = not
+     * known yet), else the FreeStyle Libre 3 app on this phone ([libre3AppHere]: the sensor is likely right here). Any
+     * known fact against it (a Libre 2, the new *Libre* app) = no recommendation; a loop or pump app = never.
+     */
+    fun recommendDirect(
+        loopApp: Boolean,
+        testedFamily: Boolean?,
+        libre3App: Boolean?,
+        libre3AppHere: Boolean,
+    ): Boolean {
+        if (loopApp || testedFamily == false || libre3App == false) return false
+        return (testedFamily == true && libre3App == true) || libre3AppHere
+    }
+
     /** How long LibreLinkUp must have delivered before home's tip (two days and nights are the evidence; docs/44). */
     val TIP_EVIDENCE: Duration = Duration.ofDays(3)
 

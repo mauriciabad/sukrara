@@ -36,6 +36,7 @@ import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessState
+import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.sharing.PathMark
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.sharing.backup.BackupScreen
@@ -55,6 +56,8 @@ import app.mauri.sukrara.feature.sharing.followers.NearbyPage
 import app.mauri.sukrara.feature.sharing.profile.ProfileSave
 import app.mauri.sukrara.feature.sharing.profile.ProfileScreen
 import app.mauri.sukrara.feature.sharing.setup.AlertThresholds
+import app.mauri.sukrara.feature.sharing.setup.DirectReadContent
+import app.mauri.sukrara.feature.sharing.setup.DirectUi
 import app.mauri.sukrara.feature.sharing.setup.JoinUi
 import app.mauri.sukrara.feature.sharing.setup.LluChoice
 import app.mauri.sukrara.feature.sharing.setup.LluConnectOutcome
@@ -388,6 +391,22 @@ class SharingScreenshotTest {
             "setup-7-history-llu" to { SetupContent(ui(SetupStep.History, 7, llu.copy(ownSensorLive = true)), a) },
             "setup-7-history-nightscout" to { SetupContent(ui(SetupStep.History, 7, nightscout.copy(ownSensorLive = true)), a) },
             "setup-4-sensor-waiting" to { SetupContent(ui(SetupStep.Sensor, 4), a) },
+            // the owner, 2026-12-03: why reading the sensor directly beats LibreLinkUp, drawn (reduced motion: still)
+            "setup-4-sensor-direct" to {
+                CompositionLocalProvider(LocalReducedMotion provides true) {
+                    SetupContent(ui(SetupStep.Sensor, 4).copy(direct = DirectUi(worth = true)), a)
+                }
+            },
+            "setup-3-source-compare" to {
+                SetupContent(
+                    ui(SetupStep.Source, 3, facts.copy(spec = null)).copy(person = Person.Yours, direct = DirectUi(worth = true)),
+                    a,
+                )
+            },
+            // *Read your sensor directly?*: the sheet's content (a sheet's window isn't in the capture), drops held mid-way
+            "setup-3-direct-read" to {
+                Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) { DirectReadContent(null, {}, {}, dropAt = DROP_PHASE) }
+            },
             "setup-4-sensor-live" to { SetupContent(ui(SetupStep.Sensor, 4, live), a) },
             "setup-5-alerts" to { SetupContent(ui(SetupStep.Alerts, 5, live), a) },
             "setup-5-alerts-out-of-order" to {
@@ -746,6 +765,9 @@ class SharingScreenshotTest {
         }
     }
 }
+
+/** The explainer's drops in screenshots: the direct one landed, LibreLinkUp's between the Libre app and LibreView. */
+private const val DROP_PHASE = 0.3f
 
 /** The scenes with Find phones nearby's search spinner, which never goes idle. */
 internal val SEARCHING = setOf("setup-join-find-nearby", "setup-join-find-nearby-update", "setup-join-find-nearby-off")

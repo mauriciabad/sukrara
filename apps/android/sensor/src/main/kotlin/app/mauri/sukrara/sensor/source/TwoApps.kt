@@ -133,7 +133,7 @@ internal interface LinkProbe {
 }
 
 /** The families whose sensor Sukrara holds a session with (two apps fight over it); never the G7, read along. */
-internal val SensorProfile.holdsSession: Boolean
+val SensorProfile.holdsSession: Boolean
     get() = this != SensorProfile.DexcomG7 && this != SensorProfile.DexcomG7Long && this != SensorProfile.Juggluco
 
 /**

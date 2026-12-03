@@ -136,6 +136,15 @@ data class SetupGarminUpdate(
 )
 
 /**
+ * Reading your own sensor directly vs LibreLinkUp: [recommended] = *LibreLinkUp* picked asks first and the direct
+ * option explains why (`MoveRules.recommendDirect`); [libreApp] = the FreeStyle Libre 3 app installed here, null = none.
+ */
+data class DirectOffer(
+    val recommended: Boolean = false,
+    val libreApp: String? = null,
+)
+
+/**
  * One of Sukrara's watch apps on setup's Garmin step: its [name] and what it gives in one line ([what]; the
  * integrations' strings), its kind's Connect IQ [icon], its Connect IQ store listing for a language ([url]) and
  * whether a watch has it already ([onWatch]).
@@ -199,6 +208,11 @@ class SetupModule(
     val sensorPaired: suspend () -> Boolean = { false },
     /** A Libre 3 is read on this phone: *LibreLinkUp* opens *Move to the Libre app* instead of a switch (#272). */
     val libre3Read: suspend () -> Boolean = { false },
+    /**
+     * Reading your sensor directly is worth recommending over LibreLinkUp (`MoveRules.recommendDirect`: a Libre 3 from
+     * the Libre 3 app, no loop or pump app), and the Libre app installed here (its icon in the explainer); read fresh.
+     */
+    val directOffer: suspend () -> DirectOffer = { DirectOffer() },
     /** Leaving the Sukrara link (one person, one link): what it asks and the leave itself. */
     val link: LinkPort = LinkPort.None,
     /**

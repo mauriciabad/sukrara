@@ -54,6 +54,7 @@ import app.mauri.sukrara.feature.settings.BackupState
 import app.mauri.sukrara.feature.settings.OverviewSharing
 import app.mauri.sukrara.feature.settings.SettingsModule
 import app.mauri.sukrara.feature.settings.sensor.LifeRows
+import app.mauri.sukrara.feature.sharing.DirectOffer
 import app.mauri.sukrara.feature.sharing.EngineOwnerSharing
 import app.mauri.sukrara.feature.sharing.SetupGarmin
 import app.mauri.sukrara.feature.sharing.SetupModule
@@ -131,6 +132,7 @@ import app.mauri.sukrara.sensor.ble.SensorGlucose
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
 import app.mauri.sukrara.sensor.pairing.PairingLoad
 import app.mauri.sukrara.sensor.pairing.ReceiverIdState
+import app.mauri.sukrara.sensor.source.ReaderApps
 import app.mauri.sukrara.sensor.source.SensorSourceKind
 import app.mauri.sukrara.sensor.source.SensorStatus
 import app.mauri.sukrara.settings.SettingsSpec
@@ -940,6 +942,21 @@ class AppGraph(
             // what a source change says stays: a sensor's pairing only when one is paired
             sensorPaired = { sensor.pairings.exists() },
             libre3Read = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile == SensorProfile.Libre3 },
+            // *Read your sensor directly?*: the LibreLinkUp account's sensor when known, else the Libre 3 app here
+            directOffer = {
+                val (family, l3) = integrations.libreLinkUpSource.knownSensor.first()
+                val libre3Here = ReaderApps.LIBRE_3.firstOrNull(::appInstalled)
+                DirectOffer(
+                    recommended =
+                        MoveRules.recommendDirect(
+                            loopApp = MoveRules.LOOP_APPS.any { appInstalled(it) },
+                            testedFamily = family,
+                            libre3App = l3,
+                            libre3AppHere = libre3Here != null,
+                        ),
+                    libreApp = libre3Here,
+                )
+            },
             link = link,
             untoldLeave = untoldLeave,
         )

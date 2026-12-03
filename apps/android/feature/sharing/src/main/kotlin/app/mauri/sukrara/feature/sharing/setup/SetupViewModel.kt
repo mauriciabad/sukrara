@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
+import app.mauri.sukrara.feature.sharing.DirectOffer
 import app.mauri.sukrara.feature.sharing.HistoryLoss
 import app.mauri.sukrara.feature.sharing.LeaveAnswers
 import app.mauri.sukrara.feature.sharing.LeaveFacts
@@ -156,7 +157,22 @@ data class SetupUi(
     val garminApps: List<SetupWatchApp> = emptyList(),
     /** The Garmin step's update notice: a watch app reads another version; null = none. */
     val garminUpdate: SetupGarminUpdate? = null,
+    /** Reading your sensor directly vs LibreLinkUp: explained, and asked when LibreLinkUp is picked. */
+    val direct: DirectUi = DirectUi(),
 )
+
+/**
+ * Reading your sensor directly vs LibreLinkUp (`DirectReadExplainer`): [worth] = it applies to this phone
+ * ([DirectOffer.recommended]: the picker's *Compare with LibreLinkUp* and the sensor's connect step explain it),
+ * [asking] = *Read your sensor directly?* is open, [libreApp] = the Libre app's package (its icon).
+ */
+data class DirectUi(
+    val worth: Boolean = false,
+    val asking: Boolean = false,
+    val libreApp: String? = null,
+)
+
+private val LLU_YOURS = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
 
 /** The root step's and the glucose notification step's state. */
 data class RootUi(
@@ -345,6 +361,7 @@ class SetupViewModel(
 
     fun onResume() {
         m.refresh()
+        viewModelScope.launch { offerDirect() }
     }
 
     /**
@@ -439,8 +456,14 @@ class SetupViewModel(
                 }
             if (change == null) return@launch
             // LibreLinkUp while a Libre 3 is read here: giving the sensor back is its own page (#272)
-            if (spec == SourceSpec(Person.Yours, SourceKind.LibreLinkUp) && change.replaces?.kind == SourceKind.Sensor && m.libre3Read()) {
+            if (spec == LLU_YOURS && change.replaces?.kind == SourceKind.Sensor && m.libre3Read()) {
                 moveBack.value = true
+                return@launch
+            }
+            // LibreLinkUp for your own glucose while Sukrara could read the sensor: *Read your sensor directly?* first,
+            // nothing changes until a choice (once per visit: *Use LibreLinkUp* isn't asked again)
+            if (spec == LLU_YOURS && change.replaces != spec && !keptLlu && offerDirect().recommended) {
+                direct.value = direct.value.copy(asking = true)
                 return@launch
             }
             connecting.value = null
@@ -495,6 +518,52 @@ class SetupViewModel(
             if (!m.link.leave(answers, change.spec)) return@act
             storeSource(change.spec)
         }
+
+    /**
+     * Reading your sensor directly vs LibreLinkUp ([SetupUi.direct]): whether it is worth explaining (re-read on resume
+     * and at each pick) and whether *Read your sensor directly?* is open.
+     */
+    val direct = MutableStateFlow(DirectUi())
+
+    /** *Use LibreLinkUp* answered in this visit: the pick goes on without asking again. */
+    private var keptLlu = false
+
+    private suspend fun offerDirect(): DirectOffer {
+        val offer =
+            try {
+                m.directOffer()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("Sukrara.setup", "direct offer failed: ${e.javaClass.simpleName}")
+                DirectOffer()
+            }
+        direct.value = direct.value.copy(worth = offer.recommended, libreApp = offer.libreApp)
+        return offer
+    }
+
+    /** *Compare with LibreLinkUp* under the picker: the same question, opened by the person. */
+    fun compareDirect() {
+        direct.value = direct.value.copy(asking = true)
+    }
+
+    /** *Read it directly*: the sensor is picked as if tapped in the list (its own step follows). */
+    fun readDirectly() {
+        direct.value = direct.value.copy(asking = false)
+        reviewSource(SourceSpec(Person.Yours, SourceKind.Sensor))
+    }
+
+    /** *Use LibreLinkUp*: the pick goes on as it was (not asked again in this visit). */
+    fun keepLlu() {
+        keptLlu = true
+        direct.value = direct.value.copy(asking = false)
+        reviewSource(LLU_YOURS)
+    }
+
+    /** The sheet swiped away (or Back): the picker as it was, nothing changed. */
+    fun dismissDirect() {
+        direct.value = direct.value.copy(asking = false)
+    }
 
     /** *LibreLinkUp* picked while a Libre 3 is read here: the screen opens *Move to the Libre app* (once). */
     val moveBack = MutableStateFlow(false)

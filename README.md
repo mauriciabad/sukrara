@@ -66,7 +66,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   treatment in one app only); on the phone, take the sensor over in Sukrara with an NFC tap whenever you're ready (after three steady days with the Libre 3 app, home suggests it, and a sensor's end
   offers it; the LibreView upload follows by itself, so your clinic and LibreLinkUp followers keep seeing your glucose) and give it back to the Libre app any day
   (*Move to the Libre app*: Sukrara lets go at once and ticks off each step); when the Libre app and Sukrara both
-  connect to the sensor and neither gets readings, Sukrara steps back and asks which app keeps it; on the Mac, your treatments stay on the Mac. Abbott may
+  connect to the sensor and neither gets readings, Sukrara steps back and asks which app keeps it, and every way to pair
+  or take over a sensor first checks that the Libre app, Juggluco or xDrip+ is force-stopped (*Open App info*, a tick
+  as soon as it is); picking LibreLinkUp for your own Libre 3 first shows, drawn side by side, why reading the sensor
+  directly is better (every minute, no internet, still uploaded to LibreView, back to the Libre app any day); on the Mac, your treatments stay on the Mac. Abbott may
   change or end LibreLinkUp any day: Sukrara says so when it stops. LibreLinkUp stops during LibreView's maintenance
   too: Sukrara says so and until when (Abbott's status page), warns before a planned window, and the no-data alert
   says why.

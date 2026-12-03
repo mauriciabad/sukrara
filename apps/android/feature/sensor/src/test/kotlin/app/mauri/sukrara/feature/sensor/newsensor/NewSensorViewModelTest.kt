@@ -51,7 +51,7 @@ class NewSensorViewModelTest {
         }
 
     private class FakePort : NewSensorPort {
-        var env = SensorEnv(true, true, true, true, false, true, true, true)
+        var env = SensorEnv(true, true, true, true, true, true, true)
         var retries = 0
         var juggluco = 0
         var libre3 = 0

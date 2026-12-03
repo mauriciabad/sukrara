@@ -31,6 +31,10 @@
     <string name="sh_setup_source_group_offline">En este móvil · sin internet</string>
     <string name="sh_setup_source_group_sukrara">Desde otro Sukrara · por internet o Bluetooth cerca</string>
     <string name="sh_setup_source_recommended">Recomendado · %1$s</string>
+    <string name="sh_direct_title">¿Leer tu sensor directamente?</string>
+    <string name="sh_direct_read">Leerlo directamente</string>
+    <string name="sh_direct_keep_llu">Usar LibreLinkUp</string>
+    <string name="sh_direct_compare">Comparar con LibreLinkUp</string>
     <string name="sh_setup_source_change_title">¿Cambiar a «%1$s»?</string>
     <string name="sh_setup_source_change_sensor">Sukrara se conecta al sensor por sí mismo, así que ninguna otra app puede tenerlo. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_phone_app_from_sensor">Sukrara deja de conectarse al sensor y lee Juggluco en este móvil, que debe estar abierto con su servidor web activado (Ajustes › Servidor web). El emparejamiento del sensor y el historial se quedan.</string>

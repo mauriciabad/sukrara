@@ -4,6 +4,8 @@
 package app.mauri.sukrara.feature.sensor.newsensor
 
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.feature.sensor.OtherApp
+import app.mauri.sukrara.feature.sensor.R
 import app.mauri.sukrara.feature.sensor.newsensor.NewSensorEvent.Cancel
 import app.mauri.sukrara.feature.sensor.newsensor.NewSensorEvent.Continue
 import app.mauri.sukrara.feature.sensor.newsensor.NewSensorEvent.Retry
@@ -33,11 +35,12 @@ class NewSensorMachineTest {
             nfcAvailable = true,
             nfcOn = true,
             signedIn = true,
-            officialAppInstalled = false,
             bluetoothPermission = true,
             bluetoothOn = true,
             notificationsAllowed = true,
         )
+    private val libreApp = OtherApp("com.freestylelibre3.app.es", "FreeStyle Libre 3", official = true, stopped = false)
+    private val juggluco = OtherApp("tk.glucodata", "Juggluco", official = false, stopped = true)
 
     private fun run(
         vararg events: NewSensorEvent,
@@ -65,8 +68,8 @@ class NewSensorMachineTest {
                 ok.copy(coreAvailable = false, nfcAvailable = false, signedIn = false) to NewSensorStep.CoreMissing,
                 ok.copy(nfcAvailable = false, signedIn = false) to NewSensorStep.NoNfc,
                 ok.copy(nfcOn = false, signedIn = false) to NewSensorStep.NfcOff,
-                ok.copy(signedIn = false, officialAppInstalled = true) to NewSensorStep.NeedsLibreViewSignIn,
-                ok.copy(officialAppInstalled = true, bluetoothPermission = false) to NewSensorStep.OfficialAppWarning,
+                ok.copy(signedIn = false, otherApps = listOf(libreApp)) to NewSensorStep.NeedsLibreViewSignIn,
+                ok.copy(otherApps = listOf(libreApp), bluetoothPermission = false) to NewSensorStep.StopOtherApps(listOf(libreApp)),
                 ok.copy(bluetoothPermission = false, bluetoothOn = false) to NewSensorStep.NeedsBluetoothPermission,
                 ok.copy(bluetoothOn = false, notificationsAllowed = false) to NewSensorStep.BluetoothOff,
                 ok.copy(notificationsAllowed = false) to NewSensorStep.NeedsNotifications,
@@ -92,28 +95,51 @@ class NewSensorMachineTest {
             step(Start(ok), TagFound, Tapped(PairOutcome.NeedsLibreViewSignIn("ABC", neverStarted = true))),
         )
 
-    @Test fun `official app warning, continued once`() {
-        val env = ok.copy(officialAppInstalled = true)
-        assertEquals(NewSensorStep.OfficialAppWarning, step(Start(env)))
-        assertEquals(NewSensorStep.WaitingForTap, step(Start(env), Continue))
+    @Test fun `a reader app that can run stops the flow before the tap, and its row ticks there once force-stopped`() {
+        val running = ok.copy(otherApps = listOf(libreApp))
+        val stopped = ok.copy(otherApps = listOf(libreApp.copy(stopped = true)))
+        assertEquals(NewSensorStep.StopOtherApps(listOf(libreApp)), step(Start(running)))
+        // nothing installed, or everything already force-stopped: no page, nothing to nag about
+        assertEquals(NewSensorStep.WaitingForTap, step(Start(ok)))
+        assertEquals(NewSensorStep.WaitingForTap, step(Start(stopped)))
+        // back from App info with it stopped: the page stays, its row ticked, until Continue
+        assertEquals(NewSensorStep.StopOtherApps(listOf(libreApp.copy(stopped = true))), step(Start(running), Start(stopped)))
+        assertEquals(NewSensorStep.WaitingForTap, step(Start(running), Start(stopped), Continue))
+        // it guides, it doesn't block: Continue anyway goes on (the two-apps detection is the backstop)
+        assertEquals(NewSensorStep.WaitingForTap, step(Start(running), Continue))
         // re-checking after coming back doesn't ask again
-        assertEquals(NewSensorStep.WaitingForTap, step(Start(env), Continue, Start(env)))
+        assertEquals(NewSensorStep.WaitingForTap, step(Start(running), Continue, Start(running)))
+    }
+
+    @Test fun `the page's main button is quiet and says anyway while an app runs`() {
+        val running = NewSensorStep.StopOtherApps(listOf(libreApp, juggluco)).page()
+        assertEquals(NewSensorAction.ContinueAnyway, running.actions.first())
+        assertTrue(running.quietMain)
+        assertEquals(R.string.newsensor_stop_apps_title, running.title)
+        val done = NewSensorStep.StopOtherApps(listOf(libreApp.copy(stopped = true))).page()
+        assertEquals(NewSensorAction.Continue, done.actions.first())
+        assertFalse(done.quietMain)
+        assertEquals(R.string.newsensor_stop_app_title, done.title)
+    }
+
+    @Test fun `a scanned family checks only the DIY readers, a sensor read along none`() {
+        val env = ok.copy(otherApps = listOf(libreApp, juggluco.copy(stopped = false)))
+        val g6 = NewSensorState(profile = SensorProfile.DexcomG6)
+        assertEquals(
+            NewSensorStep.StopOtherApps(listOf(juggluco.copy(stopped = false))),
+            NewSensorMachine.reduce(g6, Start(env), t0).step,
+        )
+        val g7 = NewSensorState(profile = SensorProfile.DexcomG7)
+        assertTrue(NewSensorMachine.reduce(g7, Start(env), t0).step is NewSensorStep.SensorSetupStep)
     }
 
     @Test fun `LibreLinkUp as the source, the takeover says what the Libre app loses, once, before the tap`() {
-        // the Libre app may hold the sensor from another phone: the warning shows whether or not it is installed here
-        val here = ok.copy(takeoverFromLibreApp = true, officialAppInstalled = true, officialAppPackage = "com.freestylelibre3.app")
+        // the Libre app may hold the sensor from another phone: the warning shows whether or not it is installed here;
+        // its rows (Force stop) only for the apps installed here: never a button that does nothing
+        val here = ok.copy(takeoverFromLibreApp = true, otherApps = listOf(libreApp))
         for (env in listOf(ok.copy(takeoverFromLibreApp = true), here)) {
-            val appHere = env.officialAppPackage != null
-            assertEquals(NewSensorStep.TakeoverFromLibreApp(appHere), step(Start(env)))
-            // its App info (Force stop) only where the Libre app is installed: never a button that does nothing
-            assertEquals(
-                appHere,
-                NewSensorAction.LibreAppInfo in
-                    step(Start(env))
-                        .page()
-                        .actions,
-            )
+            assertEquals(NewSensorStep.TakeoverFromLibreApp(env.otherApps), step(Start(env)))
+            assertEquals(env.otherApps.isNotEmpty(), step(Start(env)).page().quietMain)
             assertEquals(NewSensorStep.WaitingForTap, step(Start(env), Continue))
             assertEquals(NewSensorStep.WaitingForTap, step(Start(env), Continue, Start(env)))
         }
@@ -263,7 +289,7 @@ class NewSensorMachineTest {
                 arrayOf<NewSensorEvent>(Start(ok.copy(nfcAvailable = false))),
                 arrayOf<NewSensorEvent>(Start(ok.copy(nfcOn = false))),
                 arrayOf<NewSensorEvent>(Start(ok.copy(signedIn = false))),
-                arrayOf<NewSensorEvent>(Start(ok.copy(officialAppInstalled = true))),
+                arrayOf<NewSensorEvent>(Start(ok.copy(otherApps = listOf(libreApp)))),
                 arrayOf<NewSensorEvent>(Start(ok.copy(bluetoothPermission = false))),
                 arrayOf<NewSensorEvent>(Start(ok.copy(bluetoothOn = false))),
                 arrayOf<NewSensorEvent>(Start(ok.copy(notificationsAllowed = false))),

@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.sensor.newsensor
 
 import androidx.annotation.StringRes
 import app.mauri.sukrara.feature.sensor.R
+import app.mauri.sukrara.feature.sensor.anyRunning
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.sensor.IdKind
 import app.mauri.sukrara.sensor.SensorSetup
@@ -26,9 +27,6 @@ enum class NewSensorAction(
     Pair(R.string.newsensor_action_pair),
     NotNow(R.string.newsensor_action_not_now),
     UseJuggluco(R.string.newsensor_action_use_juggluco),
-
-    /** The Libre app's App info (Force stop), before the takeover. */
-    LibreAppInfo(R.string.newsensor_action_libre_app_info),
 
     /** Goes on past the takeover warning. */
     TakeOver(R.string.newsensor_action_take_over),
@@ -61,6 +59,8 @@ data class NewSensorPage(
     val arg: String? = null,
     /** The warning look (the untested-sensor confirmation). */
     val warning: Boolean = false,
+    /** The first button outlined, not filled: the page's rows hold what to do first (an app to force-stop). */
+    val quietMain: Boolean = false,
 )
 
 fun NewSensorStep.page(): NewSensorPage =
@@ -146,21 +146,24 @@ fun NewSensorStep.page(): NewSensorPage =
             )
         }
 
-        NewSensorStep.OfficialAppWarning -> {
+        // the rows ([StopAppSteps]) carry the main action while an app runs: *Continue anyway* is then the quiet one
+        is NewSensorStep.StopOtherApps -> {
             NewSensorPage(
-                R.string.newsensor_official_title,
-                R.string.newsensor_official_text,
-                listOf(NewSensorAction.Continue, NewSensorAction.Cancel),
+                if (apps.size > 1) R.string.newsensor_stop_apps_title else R.string.newsensor_stop_app_title,
+                R.string.newsensor_stop_text,
+                listOf(if (apps.anyRunning) NewSensorAction.ContinueAnyway else NewSensorAction.Continue, NewSensorAction.Cancel),
+                quietMain = apps.anyRunning,
             )
         }
 
+        // the Libre app's rows only where it is installed (it may hold the sensor from another phone)
         is NewSensorStep.TakeoverFromLibreApp -> {
             NewSensorPage(
                 R.string.newsensor_takeover_libre_title,
-                R.string.newsensor_takeover_libre_text,
-                // the Libre app's info only where it is installed (it may hold the sensor from another phone)
-                listOfNotNull(NewSensorAction.TakeOver, NewSensorAction.LibreAppInfo.takeIf { appHere }, NewSensorAction.Cancel),
+                if (apps.isEmpty()) R.string.newsensor_takeover_libre_text else R.string.newsensor_takeover_libre_text_here,
+                listOf(NewSensorAction.TakeOver, NewSensorAction.Cancel),
                 note = R.string.newsensor_takeover_libre_back,
+                quietMain = apps.anyRunning,
             )
         }
 
