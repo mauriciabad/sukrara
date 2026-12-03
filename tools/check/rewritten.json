@@ -1,4 +1,6 @@
 {
   "why": "#254: the history was rewritten to drop old picture versions (Garmin references, Android goldens, docs pictures). These are the first commits the rewrite changed, as they were before it: any old commit after them descends from one, so a clone that still has them must never merge them back (check 'rewritten').",
-  "old": []
+  "old": [
+    "58bc89fbf5690cb801db44fd737eb2c9b0065095"
+  ]
 }
