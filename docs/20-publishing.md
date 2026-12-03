@@ -906,7 +906,7 @@ other devices* opens the website, #179). The Android GitHub version's updater (#
 computes on upload): keep that name. **Releases are immutable** since 2026-11-15 (Settings › General › Releases, the
 owner's OK; off for the #254 history rewrite on 2026-12-03, when the 13 releases v0.15.0 … v0.19.0, mac-v0.18.0 /
 0.19.0, aura-v0.18.1, garmin-app-v0.18.0, garmin-field-v0.18.0 / 0.18.1 and face-sdk-v5.1.0 were deleted after
-0.19.1 / 5.1.1 replaced them: those tag names can never be used again; their files are in the owner's backups): once published, a release's assets and tag can't change, and GitHub keeps a signed record of them, which
+0.19.1 / 5.1.1 replaced them: those tag names can never be used again; their files are in the owner's backups, their code at these commits: v0.15.0 85b16cd8b, v0.16.0 ae7b45f46, v0.17.0 3b35541ce, v0.17.1 84175fb04, v0.18.0 / mac-v0.18.0 7a98d711e, v0.19.0 / mac-v0.19.0 c15d36cb6, aura-v0.18.1 / garmin-app-v0.18.0 / garmin-field-v0.18.0 / face-sdk-v5.1.0 1935a9848, garmin-field-v0.18.1 f0926cf6e): once published, a release's assets and tag can't change, and GitHub keeps a signed record of them, which
 `gh release verify-asset <tag> <file> -R mauriciabad/sukrara` checks a download against (the website's *Check
 it's the real Sukrara* shows the command; `gh release create` with the files uploads them to a draft first, so the
 one-command release is unaffected). A wrong asset needs a new version. Play builds need no
