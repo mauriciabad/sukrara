@@ -66,20 +66,36 @@ import Testing
         #expect(!MenubarPicture.template(title(276)))
     }
 
-    @Test func sparklineReplacesTheArrow() {
-        let t = title(112, style: MenubarStyle(trend: .sparkline))
-        guard case .spark(let s) = t.mark else {
-            Issue.record("no sparkline: \(t.mark)")
-            return
-        }
-        #expect(s.rate == -1.2)
+    @Test func sparklineAloneHasItsRay() throws {
+        let t = title(112, style: MenubarStyle(trend: .sparkRight))
+        #expect(t.mark == .none)
+        let s = try #require(t.spark)
+        #expect(s.rate == -1.2 && s.ray && !t.sparkLeft)
         #expect(s.readings.count == 37)
         // without a rate: the line with a hollow dot and no ray
-        guard case .spark(let none) = title(112, rate: nil, style: MenubarStyle(trend: .sparkline)).mark else {
-            Issue.record("no sparkline without a rate")
-            return
+        #expect(try #require(title(112, rate: nil, style: MenubarStyle(trend: .sparkRight)).spark).rate == nil)
+        #expect(title(112, style: MenubarStyle(trend: .arrow)).spark == nil)
+    }
+
+    /// Every layout puts the value's arrow right after it: in the picture after a pill, or in the title right after
+    /// the text when the sparkline is on the left (the picture then goes before the title).
+    @Test func everyLayoutKeepsTheArrowBesideTheValue() {
+        let parts: [MenubarStyle.Trend: [MenubarPicture.Part]] = [
+            .arrowSparkRight: [.pill, .mark, .spark], .arrowSparkLeft: [.spark, .pill, .mark], .arrow: [.pill, .mark],
+            .sparkRight: [.pill, .spark], .sparkLeft: [.spark, .pill],
+        ]
+        for (trend, want) in parts {
+            let pill = title(50, style: MenubarStyle(trend: trend))
+            #expect(MenubarPicture.parts(pill) == want, "\(trend) pill")
+            #expect(!MenubarPicture.leading(pill) && MenubarPicture.arrowImage(pill) == nil, "\(trend) pill")
+            let text = title(112, style: MenubarStyle(trend: trend))
+            let left = trend.spark == .left
+            #expect(MenubarPicture.leading(text) == left, "\(trend) text")
+            #expect((MenubarPicture.arrowImage(text) != nil) == (left && trend.arrow), "\(trend) text")
+            #expect(StatusItemController.imagePosition(text) == (left ? .imageLeading : .imageTrailing), "\(trend)")
+            let picture = MenubarPicture.parts(text)
+            #expect(picture == (left ? [.spark] : want.filter { $0 != .pill }), "\(trend) text")
         }
-        #expect(none.rate == nil)
     }
 
     /// VoiceOver reads the same sentence in every style: the pill, the colour and the line add nothing to it.
@@ -160,8 +176,8 @@ import Testing
     /// The owner: "arrow and trendline by default", in the order value, arrow, sparkline (a value and its arrow always
     /// side by side); the line without its ray (the arrow says it); VoiceOver says the same.
     @Test func bothDrawTheArrowBesideTheValueThenTheSparkline() throws {
-        #expect(MenubarStyle().trend == .both)
-        let t = title(112, style: MenubarStyle(trend: .both))
+        #expect(MenubarStyle().trend == .arrowSparkRight)
+        let t = title(112, style: MenubarStyle(trend: .arrowSparkRight))
         guard case .arrow = t.mark else {
             Issue.record("no arrow: \(t.mark)")
             return
@@ -172,9 +188,8 @@ import Testing
         let w = MenubarPicture.size(t).width
         #expect(
             w == GlucoseCard.sparkSize.width - MenubarPicture.rayRoom + MenubarPicture.gap + MenubarPicture.arrowSize)
-        #expect(title(112, style: MenubarStyle(trend: .sparkline)).spark == nil)
         // with a pill: the arrow right after it, the line after the arrow
-        let p = title(276, rate: 1.2, style: MenubarStyle(value: .pill, trend: .both))
+        let p = title(276, rate: 1.2, style: MenubarStyle(value: .pill, trend: .arrowSparkRight))
         let img = try #require(MenubarPicture.cgImage(p, dark: false, scale: 2))
         let px = try #require(Pixels(img))
         let pill = MenubarPicture.pillWidth(p.value, p.corners)
@@ -193,11 +208,8 @@ import Testing
 
     /// The owner: the line's tip (the ray) is in the end dot's colour.
     @Test func theRayIsInTheDotsColour() throws {
-        let t = title(276, rate: 0, style: MenubarStyle(value: .text, trend: .sparkline))
-        guard case .spark(let s) = t.mark else {
-            Issue.record("no sparkline")
-            return
-        }
+        let t = title(276, rate: 0, style: MenubarStyle(value: .text, trend: .sparkRight))
+        let s = try #require(t.spark)
         let img = try #require(MenubarPicture.cgImage(t, dark: false, scale: 2))
         let px = try #require(Pixels(img))
         // a flat ray: right of the end dot, on the newest reading's height
@@ -215,10 +227,10 @@ import Testing
         #expect(MenubarStyle(store: store) == MenubarStyle())
         store.set("pill", for: MacSettings.menubarValue)
         store.set(false, for: MacSettings.menubarColor)
-        store.set("sparkline", for: MacSettings.menubarTrend)
+        store.set("sparkLeft", for: MacSettings.menubarTrend)
         store.set("square", for: MacSettings.menubarPillCorners)
         #expect(
-            MenubarStyle(store: store) == MenubarStyle(value: .pill, corners: .square, color: false, trend: .sparkline))
+            MenubarStyle(store: store) == MenubarStyle(value: .pill, corners: .square, color: false, trend: .sparkLeft))
         store.set("nonsense", for: MacSettings.menubarValue)
         #expect(MenubarStyle(store: store).value == .mixed)
     }

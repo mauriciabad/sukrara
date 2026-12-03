@@ -84,22 +84,40 @@ struct MenubarStyle: Equatable, Sendable {
         case round
     }
 
-    /// In the Settings order: the default first.
+    /// What goes beside the value, in the Settings order (the default first). The arrow is the value's companion, always
+    /// right after it (the owner: "when there's an arrow and a value, they should always go side to side"); the
+    /// sparkline (Sukrara Aura's, #219) goes to the left or the right of the value and its arrow (the owner: "choose if
+    /// the sparkline is at the left of the value or at the right"). Every layout is a valid one: no builder to get wrong.
     enum Trend: String, CaseIterable, Sendable {
-        /// The arrow beside the value, then the sparkline (the owner: "arrow and trendline by default", in the order
-        /// value, arrow, sparkline: a value and its arrow always side by side).
-        case both
+        /// Value, arrow, sparkline (the default: "arrow and trendline by default").
+        case arrowSparkRight
+        /// Sparkline, value, arrow.
+        case arrowSparkLeft
         case arrow
-        /// The last hours as a line, Sukrara Aura's (#219).
-        case sparkline
+        /// Value, sparkline (with its ray: the trend's angle).
+        case sparkRight
+        /// Sparkline, value.
+        case sparkLeft
+
+        enum Side { case left, right }
+
+        var arrow: Bool { self == .arrowSparkRight || self == .arrowSparkLeft || self == .arrow }
+
+        var spark: Side? {
+            switch self {
+            case .arrowSparkRight, .sparkRight: .right
+            case .arrowSparkLeft, .sparkLeft: .left
+            case .arrow: nil
+            }
+        }
     }
 
     var value = Value.mixed
     var corners = Corners.round
     var color = true
-    var trend = Trend.both
+    var trend = Trend.arrowSparkRight
 
-    init(value: Value = .mixed, corners: Corners = .round, color: Bool = true, trend: Trend = .both) {
+    init(value: Value = .mixed, corners: Corners = .round, color: Bool = true, trend: Trend = .arrowSparkRight) {
         self.value = value
         self.corners = corners
         self.color = color
@@ -111,7 +129,7 @@ struct MenubarStyle: Equatable, Sendable {
         value = Value(rawValue: store.value(MacSettings.menubarValue)) ?? .mixed
         corners = Corners(rawValue: store.value(MacSettings.menubarPillCorners)) ?? .round
         color = store.value(MacSettings.menubarColor)
-        trend = Trend(rawValue: store.value(MacSettings.menubarTrend)) ?? .both
+        trend = Trend(rawValue: store.value(MacSettings.menubarTrend)) ?? .arrowSparkRight
     }
 
     /// The ranges the mixed style shows as a pill: the urgent ones.
@@ -137,8 +155,6 @@ struct MenubarTitle: Equatable {
         case arrow(rate: Double, band: Int)
         /// The "no trend" ring (a value without a rate).
         case ring
-        /// The sparkline of the last hours (`GlucoseCard.sparkline`), with the trend's ray when there's a rate.
-        case spark(MenubarSpark)
         /// An SF Symbol instead of a value (no readings for 20 min, the sensor ended), or beside the warm-up's time left.
         case symbol(String)
         case none
@@ -166,8 +182,10 @@ struct MenubarTitle: Equatable {
     var pill = false
     /// The pill's corners.
     var corners = MenubarStyle.Corners.round
-    /// The sparkline after the arrow (`Trend.both`; without its ray: the arrow says it).
+    /// The sparkline of the last hours (`GlucoseCard.sparkline`; without its ray beside the arrow, which says it).
     var spark: MenubarSpark?
+    /// The sparkline goes before the value (`Trend.Side.left`), else after the value and its arrow.
+    var sparkLeft = false
     /// The bell with a slash: Mute all or a side's mute is on (the panel says which and until when).
     var muted: Bool
     /// The VoiceOver sentence: the renderer's value sentence, then the mute.
@@ -210,6 +228,7 @@ struct MenubarTitle: Equatable {
         var tint = Tint.plain
         var pill = false
         var spark: MenubarSpark?
+        var sparkLeft = false
         var tooltip = "Sukrara"
         var label = reason.map { look.state == .value ? spoken : $0 } ?? spoken
         switch look.state {
@@ -226,14 +245,11 @@ struct MenubarTitle: Equatable {
             case .noTrend: mark = .ring
             case nil: mark = .none
             }
-            if style.trend != .arrow, let data, look.trend != nil {
-                let line = MenubarSpark(data, config: config, rate: look.trend == .arrow ? look.rate : nil)
-                if style.trend == .sparkline {
-                    mark = .spark(line)
-                } else {
-                    spark = line
-                    spark?.ray = false
-                }
+            if !style.trend.arrow { mark = .none }
+            if let side = style.trend.spark, let data, look.trend != nil {
+                spark = MenubarSpark(data, config: config, rate: look.trend == .arrow ? look.rate : nil)
+                spark?.ray = !style.trend.arrow
+                sparkLeft = side == .left
             }
             // the range in words in the tooltip (#26: never by colour alone; VoiceOver's sentence says it too)
             let range = look.strike ? nil : data.flatMap { GlucoseCard.range($0, config: config) }
@@ -292,7 +308,8 @@ struct MenubarTitle: Equatable {
         }
         return MenubarTitle(
             text: text, value: value, mark: mark, tint: tint, strike: look.strike, pill: pill,
-            corners: style.corners, spark: spark, muted: muted, accessibilityLabel: label, tooltip: tooltip)
+            corners: style.corners, spark: spark, sparkLeft: sparkLeft, muted: muted, accessibilityLabel: label,
+            tooltip: tooltip)
     }
 }
 

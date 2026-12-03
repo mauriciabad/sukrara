@@ -66,9 +66,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             Task { @MainActor in self?.render() }
         }
         guard let button = item.button else { return }
-        button.attributedTitle = Self.attributed(title)
+        button.attributedTitle = Self.buttonTitle(title)
         button.image = Self.image(title)
-        button.imagePosition = (title.value.isEmpty || title.pill) && !title.muted ? .imageOnly : .imageTrailing
+        button.imagePosition = Self.imagePosition(title)
         button.toolTip = title.tooltip
         button.setAccessibilityLabel(title.accessibilityLabel)
     }
@@ -94,6 +94,29 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     /// The mute bell before the value, the value (struck when stale) in its range colour; a pill's value is in the
     /// picture instead.
+    /// Where the picture goes: before the title when the sparkline is on a text value's left, else after it (alone
+    /// when the title has nothing to write).
+    static func imagePosition(_ title: MenubarTitle) -> NSControl.ImagePosition {
+        if MenubarPicture.leading(title) { return .imageLeading }
+        return (title.value.isEmpty || title.pill) && !title.muted ? .imageOnly : .imageTrailing
+    }
+
+    /// The button's title: `attributed`, then the arrow right after the value when the picture is on its left
+    /// (`MenubarPicture.attachedArrow`), centred on the digits.
+    static func buttonTitle(_ title: MenubarTitle) -> NSAttributedString {
+        let text = attributed(title)
+        guard let arrow = MenubarPicture.arrowImage(title) else { return text }
+        let out = NSMutableAttributedString(attributedString: text)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+        let attachment = NSTextAttachment()
+        attachment.image = arrow
+        let s = MenubarPicture.arrowSize
+        attachment.bounds = CGRect(x: 0, y: (font.capHeight - s) / 2, width: s, height: s)
+        out.append(NSAttributedString(string: "\u{2009}", attributes: [.font: font]))
+        out.append(NSAttributedString(attachment: attachment))
+        return out
+    }
+
     static func attributed(_ title: MenubarTitle) -> NSAttributedString {
         var attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)

@@ -40,15 +40,24 @@ struct MenubarSection: View {
                 Text(L10n.t("Colour by range"))
                 Text(L10n.t("Off: the menu bar's colour, like its other icons."))
             }
+            // five whole layouts as radio buttons, each previewed (HIG Toggles: mutually exclusive choices, two to
+            // five): every one valid, the result seen before it is picked; no builder to drag or get wrong
             Picker(L10n.t("Trend"), selection: $model.menubarStyle.trend) {
                 ForEach(MenubarStyle.Trend.allCases, id: \.self) { t in
-                    row(Self.name(t), line: Self.line(t), previews: [sample((112, -0.4), style.with(trend: t))])
+                    row(Self.name(t), previews: [sample((112, -0.4), style.with(trend: t))])
                         .tag(t)
                 }
             }
             .pickerStyle(.radioGroup)
         } header: {
             Text(L10n.t("Menu bar"))
+        } footer: {
+            Text(
+                L10n.t(
+                    "The sparkline shows the last 3 hours, the newest hour widest. On a Mac with a notch, a wider menu bar item may hide sooner."
+                )
+            )
+            .formFooter()
         }
     }
 
@@ -102,19 +111,14 @@ struct MenubarSection: View {
         }
     }
 
+    /// A layout's name, in the order it shows.
     static func name(_ t: MenubarStyle.Trend) -> String {
         switch t {
+        case .arrowSparkRight: L10n.t("Arrow and sparkline to the right")
+        case .arrowSparkLeft: L10n.t("Arrow, sparkline to the left")
         case .arrow: L10n.t("Arrow")
-        case .sparkline: L10n.t("Sparkline")
-        case .both: L10n.t("Arrow and sparkline")
-        }
-    }
-
-    static func line(_ t: MenubarStyle.Trend) -> String? {
-        switch t {
-        case .arrow: nil
-        case .sparkline: L10n.t("The last 3 hours, the newest hour widest.")
-        case .both: L10n.t("The widest: on a Mac with a notch it may hide sooner.")
+        case .sparkRight: L10n.t("Sparkline to the right")
+        case .sparkLeft: L10n.t("Sparkline to the left")
         }
     }
 }

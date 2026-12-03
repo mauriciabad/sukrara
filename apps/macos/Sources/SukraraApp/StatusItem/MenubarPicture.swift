@@ -5,8 +5,8 @@ import AppKit
 import CoreText
 import SukraraGraph
 
-/// The status item's picture beside the title: the value's pill, the trend arrow or ring, or the sparkline
-/// (`MenubarTitle`). The pill is the battery's way (macOS and iOS draw the percentage cut out of the filled battery,
+/// The status item's picture beside the title: the value's pill, the trend arrow or ring and the sparkline, in the
+/// person's layout (`MenubarStyle.Trend`, `parts`). The pill is the battery's way (macOS and iOS draw the percentage cut out of the filled battery,
 /// #258): a filled shape with the value cut out, so the digits show the bar itself on any bar, light, dark, tinted by
 /// the wallpaper or solid with Reduce Transparency. With nothing in a range colour the whole picture is a template
 /// image (black and clear: the system inks it like every other icon, highlights it when the panel is open and dims it
@@ -20,7 +20,7 @@ enum MenubarPicture {
     static let pillInset: CGFloat = 5
     static let arrowSize: CGFloat = 15
     static let gap: CGFloat = 3
-    /// The room the sparkline keeps past its end dot for the ray, which it leaves out after the arrow: cut off.
+    /// The room the sparkline keeps past its end dot for its ray, cut off when it has none (beside the arrow).
     static let rayRoom: CGFloat = 3.5
 
     /// The digits cut out of the pill: bold, so the strokes stay open at menu bar size.
@@ -86,29 +86,93 @@ enum MenubarPicture {
                 ]))
     }
 
-    /// The parts left to right: the pill (when the value is one), the mark right beside the value (the owner: a value
-    /// and its arrow always side by side), then the sparkline after the arrow (`Trend.both`).
+    /// One piece of the picture.
+    enum Part: Equatable { case pill, mark, spark }
+
+    /// The picture's pieces left to right. The arrow (or ring) always follows the value: after the pill, or, when the
+    /// value is text and the sparkline goes on its left, in the title right after the text (`attachedArrow`), the
+    /// picture then being the sparkline alone before the title (`leading`).
+    static func parts(_ title: MenubarTitle) -> [Part] {
+        let pill = title.pill && !title.value.isEmpty
+        let mark: Bool =
+            switch title.mark {
+            case .arrow, .ring: true
+            case .symbol, .none: false
+            }
+        let spark = title.spark != nil
+        if pill {
+            return (spark && title.sparkLeft ? [.spark] : []) + [.pill] + (mark ? [.mark] : [])
+                + (spark && !title.sparkLeft ? [.spark] : [])
+        }
+        if spark && title.sparkLeft { return [.spark] }
+        return (mark ? [.mark] : []) + (spark ? [.spark] : [])
+    }
+
+    /// The picture goes before the title (the sparkline on the left of a text value).
+    static func leading(_ title: MenubarTitle) -> Bool {
+        title.sparkLeft && title.spark != nil && !(title.pill && !title.value.isEmpty)
+    }
+
+    /// The arrow is in the title, right after the value's text (`arrowImage`): the picture is on the value's left.
+    static func attachedArrow(_ title: MenubarTitle) -> Bool {
+        guard leading(title) else { return false }
+        if case .arrow = title.mark { return true }
+        return title.mark == .ring
+    }
+
+    /// The sparkline's width: without its ray it leaves out the room the ray takes.
+    static func sparkWidth(_ s: MenubarSpark) -> CGFloat { GlucoseCard.sparkSize.width - (s.ray ? 0 : rayRoom) }
+
     static func size(_ title: MenubarTitle) -> CGSize {
         var w: CGFloat = 0, h: CGFloat = 0
-        if title.pill, !title.value.isEmpty {
-            w += pillWidth(title.value, title.corners)
-            h = pillHeight
-        }
-        let mark: CGSize? =
-            switch title.mark {
-            case .arrow, .ring: CGSize(width: arrowSize, height: arrowSize)
-            case .spark: GlucoseCard.sparkSize
-            case .symbol, .none: nil
-            }
-        if let mark {
-            w += (w > 0 ? gap : 0) + mark.width
-            h = max(h, mark.height)
-        }
-        if title.spark != nil {
-            w += (w > 0 ? gap : 0) + GlucoseCard.sparkSize.width - rayRoom
-            h = max(h, GlucoseCard.sparkSize.height)
+        for part in parts(title) {
+            let size: CGSize =
+                switch part {
+                case .pill: CGSize(width: pillWidth(title.value, title.corners), height: pillHeight)
+                case .mark: CGSize(width: arrowSize, height: arrowSize)
+                case .spark:
+                    CGSize(width: title.spark.map(sparkWidth) ?? 0, height: GlucoseCard.sparkSize.height)
+                }
+            w += (w > 0 ? gap : 0) + size.width
+            h = max(h, size.height)
         }
         return CGSize(width: w, height: h)
+    }
+
+    /// The trend arrow (or ring) alone, as the title's attachment after the value's text: a template unless coloured.
+    static func arrowImage(_ title: MenubarTitle) -> NSImage? {
+        guard attachedArrow(title) else { return nil }
+        let img = NSImage(size: NSSize(width: arrowSize, height: arrowSize), flipped: false) { rect in
+            let dark = StatusItemController.isDark(NSAppearance.currentDrawing())
+            guard let ctx = NSGraphicsContext.current?.cgContext,
+                let cg = markImage(
+                    title, ink: inks(title, dark: dark).ink, scale: max(2, ctx.userSpaceToDeviceSpaceTransform.a))
+            else { return false }
+            ctx.draw(cg, in: rect)
+            return true
+        }
+        img.isTemplate = template(title)
+        return img
+    }
+
+    /// The bar's own ink (what its text is drawn in) and the value's: black for a template.
+    static func inks(_ title: MenubarTitle, dark: Bool) -> (bar: CGColor, ink: CGColor) {
+        let black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+        if template(title) { return (black, black) }
+        let bar = CGColor(srgbRed: dark ? 1 : 0, green: dark ? 1 : 0, blue: dark ? 1 : 0, alpha: 0.85)
+        let ink =
+            MenubarInk.rgb(title.tint, dark: dark).map { CGColor(srgbRed: $0.r, green: $0.g, blue: $0.b, alpha: 1) }
+            ?? bar
+        return (bar, ink)
+    }
+
+    private static func markImage(_ title: MenubarTitle, ink: CGColor, scale: CGFloat) -> CGImage? {
+        switch title.mark {
+        case .arrow(let rate, let band):
+            GlucoseCard.trendImage(rate: rate, band: band, size: arrowSize, scale: scale, color: ink)
+        case .ring: GlucoseCard.trendImage(rate: nil, band: nil, size: arrowSize, scale: scale, color: ink)
+        case .symbol, .none: nil
+        }
     }
 
     /// The picture as pixels for a bar of that appearance (the app, the snapshots and the tests draw this one):
@@ -122,44 +186,30 @@ enum MenubarPicture {
                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         ctx.scaleBy(x: scale, y: scale)
-        let template = template(title)
-        let black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
-        // the bar's own ink (what its text is drawn in) and the value's
-        let bar =
-            template ? black : CGColor(srgbRed: dark ? 1 : 0, green: dark ? 1 : 0, blue: dark ? 1 : 0, alpha: 0.85)
-        let ink =
-            template
-            ? black
-            : MenubarInk.rgb(title.tint, dark: dark).map { CGColor(srgbRed: $0.r, green: $0.g, blue: $0.b, alpha: 1) }
-                ?? bar
-        // the line in the bar's ink (grey when stale), the end dot in the value's
+        let (bar, ink) = inks(title, dark: dark)
+        // the line in the bar's ink (grey when stale), its tip and end dot in the value's
         let line = title.tint == .grey ? ink : bar
-        func spark(_ s: MenubarSpark) -> CGImage? {
-            GlucoseCard.sparkline(
-                s.readings, now: s.now, bands: s.bands, rate: s.rate, stale: title.strike, ink: line, dot: ink,
-                ray: s.ray, scale: scale)
-        }
         var x: CGFloat = 0
-        if title.pill, !title.value.isEmpty {
-            let w = pillWidth(title.value, title.corners)
-            let rect = CGRect(x: 0, y: (size.height - pillHeight) / 2, width: w, height: pillHeight)
-            drawPill(ctx, title.value, in: rect, fill: ink, radius: pillRadius(title.corners))
-            x = w + gap
+        for part in parts(title) {
+            switch part {
+            case .pill:
+                let w = pillWidth(title.value, title.corners)
+                let rect = CGRect(x: x, y: (size.height - pillHeight) / 2, width: w, height: pillHeight)
+                drawPill(ctx, title.value, in: rect, fill: ink, radius: pillRadius(title.corners))
+                x += w + gap
+            case .mark:
+                drawMark(ctx, markImage(title, ink: ink, scale: scale), x, size)
+                x += arrowSize + gap
+            case .spark:
+                guard let s = title.spark else { continue }
+                drawMark(
+                    ctx,
+                    GlucoseCard.sparkline(
+                        s.readings, now: s.now, bands: s.bands, rate: s.rate, stale: title.strike, ink: line,
+                        dot: ink, ray: s.ray, scale: scale), x, size)
+                x += sparkWidth(s) + gap
+            }
         }
-        switch title.mark {
-        case .arrow(let rate, let band):
-            drawMark(
-                ctx, GlucoseCard.trendImage(rate: rate, band: band, size: arrowSize, scale: scale, color: ink), x, size)
-            x += arrowSize + gap
-        case .ring:
-            drawMark(
-                ctx, GlucoseCard.trendImage(rate: nil, band: nil, size: arrowSize, scale: scale, color: ink), x, size)
-            x += arrowSize + gap
-        case .spark(let s):
-            drawMark(ctx, spark(s), x, size)
-        case .symbol, .none: break
-        }
-        if let s = title.spark { drawMark(ctx, spark(s), x, size) }
         return ctx.makeImage()
     }
 
