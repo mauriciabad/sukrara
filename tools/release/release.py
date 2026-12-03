@@ -893,6 +893,9 @@ class Release:
                 return "failure: the cask's sha256 isn't the dmg's"
             if "auto_updates true" not in out:
                 return "failure: the cask lacks auto_updates true (#91)"
+            # the Mac's tag is mac-v… since 0.18.0: a cask that downloads from v… 404s (brew install failed on 0.19.0)
+            if '/releases/download/mac-v#{version}/Sukrara-#{version}.dmg"' not in out:
+                return "failure: the cask's url isn't the mac-v release's dmg"
             return "success"
         self.wait("the Homebrew cask at %s (%s)" % (v, TAP), cask, 20 * 60)
 

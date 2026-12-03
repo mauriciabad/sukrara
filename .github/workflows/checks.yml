@@ -51,6 +51,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none # every commit, only the tip's files (#254: history's pictures stay on GitHub)
       - name: What changed since the newest green commit
         id: plan
         env:
@@ -68,6 +69,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none # every commit, only the tip's files (#254: history's pictures stay on GitHub)
       - name: tools/check/run.sh since the newest green commit (a PR's base)
         env:
           RANGE: ${{ needs.changes.outputs.range }}

@@ -64,6 +64,8 @@ jobs:
         run: |
           sed -i -E "s/^  version \".*\"/  version \"$VER\"/; s/^  sha256 \".*\"/  sha256 \"$SHA\"/" Casks/sukrara.rb
           grep -q "version \"$VER\"" Casks/sukrara.rb && grep -q "sha256 \"$SHA\"" Casks/sukrara.rb
+          # the dmg is the mac-v… release's (Mac tags since 0.18.0; a v… url 404s)
+          grep -qF '/releases/download/mac-v#{version}/Sukrara-#{version}.dmg"' Casks/sukrara.rb
           # Releases from this workflow's version on update themselves with Sparkle (#91): `auto_updates true` makes
           # `brew upgrade` leave them to it. Added with the first such release, so 0.13.0 (no updater) still upgrades.
           if ! grep -q '^  auto_updates true$' Casks/sukrara.rb; then
