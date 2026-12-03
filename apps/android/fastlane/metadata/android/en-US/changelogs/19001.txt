@@ -1,0 +1,1 @@
+• Read your sensor directly? now shows that Sukrara still uploads your readings to LibreView: the direct path goes sensor → Sukrara → LibreView.

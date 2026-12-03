@@ -1,0 +1,1 @@
+• ¿Leer tu sensor directamente? ahora muestra que Sukrara sigue subiendo tus lecturas a LibreView: el camino directo es sensor → Sukrara → LibreView.
