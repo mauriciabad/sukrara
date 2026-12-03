@@ -1,0 +1,4 @@
+• Estilo de la barra de menús (Ajustes › General › Barra de menús): el valor como una píldora sólida cuando está muy bajo o muy alto, siempre o nunca; esquinas rectas, redondeadas o redondas; color por rango o el propio de la barra de menús; la flecha de tendencia junto al valor con una línea de las últimas 3 horas a su derecha o izquierda, o solo una de las dos.
+• Seguir: el móvil al que sigues dice de dónde le llega la glucosa (su sensor, Juggluco, Nightscout o LibreLinkUp), y cuando las lecturas se paran Sukrara dice qué lado dejó de responder.
+• Las opciones avanzan en cuanto haces clic.
+• Un solo aviso de fin de sensor a la vez, y los widgets cuentan el calentamiento de un sensor nuevo minuto a minuto.

@@ -1,0 +1,4 @@
+• Menu bar style (Settings › General › Menu bar): the value as a solid pill when very low or very high, always or never; square, rounded or round corners; colour by range or the menu bar's own colour; the trend arrow beside the value with a 3-hour sparkline to its right or left, or either alone.
+• Following: the phone you follow says where its glucose comes from (its sensor, Juggluco, Nightscout or LibreLinkUp), and when readings stop Sukrara says which side went quiet.
+• Choices go on as soon as you click them.
+• One sensor-end notice at a time, and the widgets count a new sensor's warm-up down minute by minute.

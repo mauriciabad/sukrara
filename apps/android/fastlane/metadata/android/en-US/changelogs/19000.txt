@@ -1,0 +1,6 @@
+• Tap your pen and the dose shows big, full screen, over the app you're in, with Undo and room for carbs or the other insulin.
+• Move a sensor back to the Libre app any day, and Sukrara says when two apps fight over one sensor.
+• Pairing first checks the other reader apps are stopped.
+• Sensor reminders: 3 days before by default, any days or hours before.
+• Followers see where the readings stopped.
+• Choices go on as soon as you tap them.
