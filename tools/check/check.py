@@ -27,6 +27,9 @@ Checks
               header instead, and its NOTICE is tracked (paths)
   secrets     nsec/private keys/tokens in added lines; secrets/, keys, APKs, build dirs as paths
   large       blobs over allow.json large_bytes
+  rewritten   the history from before the #254 rewrite never comes back: none of tools/check/rewritten.json's old
+              commits is an ancestor of what's checked (a stale branch, worktree or stash merged into the new history
+              would bring every old picture back). Only where those commits exist (an old clone): a fresh clone passes.
   images      new images only under docs/img, poc/spikes/*/evidence, assets/brand, res, snapshot goldens; full-phone
               captures flagged; a new or changed docs picture is WebP (allow.json img_webp, except img_webp_ok) and
               within IMG_BUDGET (img_budget, except img_budget_ok); tools/img/webp.py converts
@@ -1446,6 +1449,20 @@ CATALOG = ANDROID + "gradle/libs.versions.toml"
 PRERELEASE = re.compile(r"(?i)-(alpha|beta|rc|dev|eap|snapshot)")
 
 
+def check_rewritten(ch, rep):
+    """rewritten: see the module doc."""
+    head = ch.rev or "HEAD"
+    olds = os.environ.get("SUKRARA_REWRITTEN_OLD", "").split() or load("rewritten.json").get("old", [])  # env: selftest
+    for old in olds:
+        if subprocess.run(["git", "cat-file", "-e", old + "^{commit}"], cwd=ROOT, capture_output=True).returncode:
+            continue  # not in this clone: nothing can bring it in from here
+        r = subprocess.run(["git", "merge-base", "--is-ancestor", old, head], cwd=ROOT, capture_output=True)
+        if r.returncode == 0:
+            rep.add("FAIL", "rewritten", "%s contains %s, a commit of the history from before the #254 rewrite (every old\n"
+                    "picture comes back with it). It came from a stale branch, worktree or stash: redo its work on top of\n"
+                    "origin/next (cherry-pick its own commits) instead of merging it." % (head, old[:12]))
+
+
 def check_prerelease(ch, rep):
     """prerelease: see the module doc."""
     text = ch.blob(CATALOG)
@@ -1582,6 +1599,7 @@ def main(argv):
         check_reused(ch, rep)
         check_durations(ch, rep)
         check_prerelease(ch, rep)
+        check_rewritten(ch, rep)
         check_format(ch, rep)
     rep.show()
     if only in (None, "coupling"):

@@ -265,5 +265,14 @@ coupling "a Parity-skip on the merge commit itself passes" pass parity:graph --m
 
 Parity-skip: graph: said once for the whole branch")"
 
+# rewritten: a commit of the old history (listed through SUKRARA_REWRITTEN_OLD) must never be an ancestor again
+static_range() { python3 -I "$root/tools/check/check.py" --only static --range "$1" 2>&1 | grep '^FAIL'; }
+old="$(commit "$base" "an old-history commit" docs/x.txt 'old')"
+merged="$(merge "$base" "$old" "Merge a stale branch")"
+other="$(commit "$base" "new work" docs/y.txt 'new')"
+judge "a merge bringing back an old-history commit fails" fail rewritten "$(SUKRARA_REWRITTEN_OLD="$old" static_range "$base..$merged")"
+judge "new work beside the old history passes" pass rewritten "$(SUKRARA_REWRITTEN_OLD="$old" static_range "$base..$other")"
+judge "an old commit this clone lacks passes" pass rewritten "$(SUKRARA_REWRITTEN_OLD=0123456789abcdef0123456789abcdef01234567 static_range "$base..$merged")"
+
 if [ "$fails" -gt 0 ]; then echo "$fails self-test case(s) failed"; exit 1; fi
 echo "all check self-tests passed"
