@@ -4,6 +4,10 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.19.1 — 2026-12-03
+
+- **Reading directly still reaches LibreView, drawn**: *Read your sensor directly?* now draws Sukrara's path as sensor → Sukrara → LibreView, the reading going on up to LibreView after it lands in Sukrara, as Sukrara uploads it there.
+
 ## 0.19.0 — 2026-12-03
 
 - **Choices act on tap**: *Whose glucose*, *Where does your glucose come from?*, LibreLinkUp's *Whose glucose?* and the new sensor's *Which sensor?* go on as soon as you tap an option, no *Continue* ([#267](https://github.com/mauriciabad/sukrara/issues/267)); the source in use says *In use*, Back returns to the list, and a dialog asks only when a change takes something away. Switching to LibreLinkUp or Nightscout keeps your current source running until the new one connects, so backing out changes nothing.

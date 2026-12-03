@@ -4,6 +4,10 @@ Each release of SukraraFace (GitHub tag `face-sdk-v<version>`), newest first: `t
 entry from the [change files](../../../changes/README.md) that name it. Up to Sukrara 0.17.1 it went out with every
 Sukrara release (as 5.0.0), in the shared [changelog](../../../CHANGELOG.md).
 
+## 5.1.1 — 2026-12-03
+
+- **Published again**: this release replaces the previous version's GitHub release, which was removed when the repository's history was slimmed ([#254](https://github.com/mauriciabad/sukrara/issues/254)); nothing changed in it.
+
 ## 5.1.0 — 2026-11-24
 
 - **When the phone and the watch speak different versions, Sukrara says which to update**: a watch app that can't
