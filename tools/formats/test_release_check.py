@@ -22,8 +22,16 @@ def registry(**changed):
     return f
 
 
-def spoken(sharing=2, payload=5, garmin_payload=None):
-    s = {a: {"sharing": sharing, "treatment": 1, "invite": 3, "avatar": 1, "watch-payload": payload}
+def current(name):
+    return next(x["version"] for x in registry()["formats"] if x["format"] == name)
+
+
+def spoken(sharing=None, payload=None, garmin_payload=None):
+    """What the apps speak: by default the registry's current versions."""
+    sharing = sharing or current("sharing")
+    payload = payload or current("watch-payload")
+    s = {a: {"sharing": sharing, "treatment": current("treatment"), "invite": current("invite"),
+             "avatar": current("avatar"), "watch-payload": payload}
          for a in ["android", "mac"]}
     for a in GARMIN:
         s[a] = {"watch-payload": garmin_payload or payload}
@@ -44,13 +52,15 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertEqual([], release_check.check(registry(), spoken(), {"mac": "0.17.2"}))
 
     def test_a_sharing_change_takes_every_speaker(self):
-        f = registry(sharing=3)
+        old = current("sharing")
+        f = registry(sharing=old + 1)
         self.assertEqual(1, len(release_check.check(f, spoken(), {"android": "0.18.0"})))
-        self.assertIn("mac speaks 2", release_check.check(f, spoken(), {"android": "0.18.0"})[0])
+        self.assertIn("mac speaks %d" % old, release_check.check(f, spoken(), {"android": "0.18.0"})[0])
         self.assertEqual([], release_check.check(f, spoken(), {"android": "0.18.0", "mac": "0.18.0"}))
 
     def test_a_payload_change_releases_the_watch_apps_first_then_the_phone(self):
-        f = registry(watch_payload=6)
+        new = current("watch-payload") + 1
+        f = registry(watch_payload=new)
         everyone = {a: "1.0.0" for a in GARMIN + ["android"]}
         # all at once: the phone would ask for watch updates Connect IQ hasn't approved
         self.assertTrue(release_check.check(f, spoken(), everyone))
@@ -60,8 +70,8 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertTrue(release_check.check(f, spoken(), {"aura": "0.18.0"}))
         # the watch apps together: fine, the phone comes next
         self.assertEqual([], release_check.check(f, spoken(), {a: "0.18.0" for a in GARMIN}))
-        # once they are out at 6, the phone
-        self.assertEqual([], release_check.check(f, spoken(garmin_payload=6), {"android": "0.18.0"}))
+        # once they are out at the new version, the phone
+        self.assertEqual([], release_check.check(f, spoken(garmin_payload=new), {"android": "0.18.0"}))
 
     def test_an_apps_last_release_is_its_newest_tag_else_the_shared_one(self):
         tags = ["v0.17.1", "v0.9.0", "aura-v0.17.2", "aura-v0.17.10", "android-v9.9.9"]
