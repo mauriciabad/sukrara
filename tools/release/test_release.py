@@ -874,13 +874,13 @@ class WorktreeGitTest(GitRepo):
         r.resume_check()  # no Stop: the branch isn't next
 
     def test_resuming_needs_each_app_built_from_its_release_commit(self):
-        self.commit(self.wt, "apps/android/VERSION", "0.19.0\n")  # the release commit
+        self.commit(self.wt, "apps/android/VERSION", "9.19.0\n")  # the release commit (never the repo's own version)
         self.commit(self.wt, "apps/garmin/aura/source/AuraDraw.mc", "fix\n")  # another app's release since
         self.commit(self.wt, "docs/DEVELOPMENT.md", "more\n")
-        release.Release({"android": "0.19.0"}, False, apps=APPS).resume_check()  # no Stop: Android's build is the same
+        release.Release({"android": "9.19.0"}, False, apps=APPS).resume_check()  # no Stop: Android's build is the same
         self.commit(self.wt, "apps/android/app/Main.kt", "changed\n")
         with self.assertRaisesRegex(release.Stop, "Sukrara for Android changed since its release commit .*Main.kt"):
-            release.Release({"android": "0.19.0"}, False, apps=APPS).resume_check()
+            release.Release({"android": "9.19.0"}, False, apps=APPS).resume_check()
         release.Release({"mac": "0.18.0"}, False, apps=APPS).resume_check()  # not the Mac's
         self.commit(self.wt, "apps/garmin/shared/link/Link.mc", "changed\n")  # every Garmin app's
         with self.assertRaisesRegex(release.Stop, "Sukrara watch app changed since"):
