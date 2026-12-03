@@ -3,11 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sensor.move
 
-import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,16 +13,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -35,20 +25,23 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
 import app.mauri.sukrara.designsystem.rows.StepRow
+import app.mauri.sukrara.feature.sensor.OtherApp
 import app.mauri.sukrara.feature.sensor.R
+import app.mauri.sukrara.feature.sensor.StopAppSteps
+import app.mauri.sukrara.feature.sensor.rememberOpenAppInfo
+import app.mauri.sukrara.feature.sensor.rememberOtherApps
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * *Keep it in Sukrara* while the sensor is in two apps: [other] app ([appPackage] when known), Sukrara connected to the
- * sensor again ([connected]: the scan's row ticks by itself when it reconnects first) and [readingsBack] (the first
- * reading since the page opened).
+ * *Keep it in Sukrara* while the sensor is in two apps: [other] app (named when exactly one known reader is installed),
+ * Sukrara connected to the sensor again ([connected]: the scan's row ticks by itself when it reconnects first) and
+ * [readingsBack] (the first reading since the page opened).
  */
 data class KeepHereUi(
     val other: OtherReader = OtherReader.Unknown,
-    val appPackage: String? = null,
     val connected: Boolean = false,
     val readingsBack: Boolean = false,
 )
@@ -73,9 +66,10 @@ class KeepHereViewModel(private val port: KeepHerePort) : ViewModel() {
 }
 
 /**
- * *Keep it in Sukrara* (docs/44 "The way back", two apps on one sensor): three steps that tick by themselves: stop the
- * other app (re-read on every return: App info is another app), scan the sensor ([onScan]: the new-sensor flow), the
- * readings back. [onBack] any time: the state stays on home and Settings › Sensor until a reading comes.
+ * *Keep it in Sukrara* (docs/44 "The way back", two apps on one sensor): steps that tick by themselves: stop every reader
+ * app installed here (the one [StopAppSteps] every pairing path shows, re-read on every return: App info is another
+ * app), scan the sensor ([onScan]: the new-sensor flow), the readings back. [onBack] any time: the state stays on home
+ * and Settings › Sensor until a reading comes.
  */
 @Composable
 fun KeepHereRoute(
@@ -84,67 +78,40 @@ fun KeepHereRoute(
     onScan: () -> Unit,
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val pkg = ui?.appPackage
-    var stopped by remember(pkg) { mutableStateOf(false) }
-    LifecycleResumeEffect(pkg) {
-        stopped = cantRun(context.packageManager, pkg)
-        onPauseOrDispose { }
-    }
     KeepHerePage(
         ui = ui ?: return,
-        stopped = stopped,
+        apps = rememberOtherApps(),
         onBack = onBack,
-        onOpenAppInfo =
-            pkg?.let { p ->
-                {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", p, null))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                }
-            },
+        onOpenAppInfo = rememberOpenAppInfo(),
         onScan = onScan,
     )
 }
 
-/** The other app can't connect now: removed, or force-stopped (`FLAG_STOPPED`, unverified for another app). */
-private fun cantRun(
-    pm: PackageManager,
-    pkg: String?,
-): Boolean {
-    if (pkg == null) return false
-    val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return true
-    return info.flags and ApplicationInfo.FLAG_STOPPED != 0
-}
-
-/** Stateless (the gallery renders it). */
+/** Stateless (the gallery renders it). [apps]: the reader apps installed here; none = the other app is elsewhere. */
 @Composable
 fun KeepHerePage(
     ui: KeepHereUi,
-    stopped: Boolean,
+    apps: List<OtherApp>,
     onBack: () -> Unit,
-    onOpenAppInfo: (() -> Unit)?,
+    onOpenAppInfo: (String) -> Unit,
     onScan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SettingsScaffoldPage(stringResource(R.string.keep_title), onBack, modifier) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.keep_intro), style = MaterialTheme.typography.bodyLarge)
-            val stopTitle =
-                when (ui.other) {
-                    OtherReader.LibreApp -> R.string.keep_row_stop_libre
-                    OtherReader.Juggluco -> R.string.keep_row_stop_juggluco
-                    OtherReader.Unknown -> R.string.keep_row_stop_other
-                }
-            StepRow(
-                stringResource(stopTitle),
-                stringResource(R.string.keep_row_stop_text),
-                stopped || ui.readingsBack,
-                action = onOpenAppInfo?.let { stringResource(R.string.keep_open_app_info) to it },
-            )
+            if (apps.isNotEmpty()) {
+                StopAppSteps(apps, onOpenAppInfo, allDone = ui.readingsBack)
+            } else {
+                // no reader app on this phone: the other one is elsewhere (another phone), nothing to open here
+                val stopTitle =
+                    when (ui.other) {
+                        OtherReader.LibreApp -> R.string.keep_row_stop_libre
+                        OtherReader.Juggluco -> R.string.keep_row_stop_juggluco
+                        OtherReader.Unknown -> R.string.keep_row_stop_other
+                    }
+                StepRow(stringResource(stopTitle), stringResource(R.string.keep_row_stop_text), ui.readingsBack)
+            }
             StepRow(
                 stringResource(R.string.keep_row_scan),
                 stringResource(R.string.keep_row_scan_text),

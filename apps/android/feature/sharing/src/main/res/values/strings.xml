@@ -54,6 +54,11 @@
     <string name="sh_setup_source_group_sukrara">From another Sukrara · internet or Bluetooth nearby</string>
     <!-- Setup source step: the most direct source's line; %1$s = what it brings -->
     <string name="sh_setup_source_recommended">Recommended · %1$s</string>
+    <!-- LibreLinkUp picked for your own glucose while Sukrara could read the sensor: a sheet with the drawn comparison -->
+    <string name="sh_direct_title">Read your sensor directly?</string>
+    <string name="sh_direct_read">Read it directly</string>
+    <string name="sh_direct_keep_llu">Use LibreLinkUp</string>
+    <string name="sh_direct_compare">Compare with LibreLinkUp</string>
     <!-- Setup source step: changing a stored source, dialog title; %1$s = the source ("Juggluco on this phone") -->
     <string name="sh_setup_source_change_title">Switch to “%1$s”?</string>
     <!-- Setup source step: switching to the sensor Sukrara reads -->

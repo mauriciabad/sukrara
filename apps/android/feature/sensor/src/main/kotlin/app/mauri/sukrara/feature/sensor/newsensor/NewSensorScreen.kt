@@ -73,6 +73,8 @@ import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.designsystem.nfc.DefaultAntenna
 import app.mauri.sukrara.designsystem.nfc.antennaSpot
 import app.mauri.sukrara.feature.sensor.R
+import app.mauri.sukrara.feature.sensor.StopAppSteps
+import app.mauri.sukrara.feature.sensor.rememberOpenAppInfo
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.sensor.SensorProfile
@@ -165,6 +167,8 @@ fun NewSensorRoute(
         graphConfig = graphConfig,
         onChoose = viewModel::onChoose,
         onIdChange = viewModel::onIdChange,
+        // App info is another app: the gates re-read the apps when this screen resumes, and the row ticks
+        onOpenAppInfo = rememberOpenAppInfo(),
     ) { action ->
         when (action) {
             NewSensorAction.ContinueAnyway -> {
@@ -205,12 +209,6 @@ fun NewSensorRoute(
 
             NewSensorAction.Continue, NewSensorAction.NotNow, NewSensorAction.TakeOver -> {
                 viewModel.onContinue()
-            }
-
-            NewSensorAction.LibreAppInfo -> {
-                state.env?.officialAppPackage?.let { p ->
-                    context.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", p, null)))
-                }
             }
 
             NewSensorAction.UseJuggluco -> {
@@ -255,6 +253,7 @@ fun NewSensorContent(
     graphConfig: GraphConfig = GraphConfig(),
     onChoose: (SensorProfile) -> Unit = {},
     onIdChange: (String) -> Unit = {},
+    onOpenAppInfo: (String) -> Unit = {},
     onAction: (NewSensorAction) -> Unit = {},
 ) {
     Column(modifier.fillMaxSize()) {
@@ -270,7 +269,7 @@ fun NewSensorContent(
         Swap(Paged(step), Modifier.weight(1f).fillMaxWidth()) { shown ->
             // the page on its way out keeps its own step; the current one follows every change
             val page = if (shown == Paged(step)) step else shown.step
-            StepPage(page, now, antenna, tipsOpen, onChoose, onIdChange, onAction) {
+            StepPage(page, now, antenna, tipsOpen, onChoose, onIdChange, onOpenAppInfo, onAction) {
                 if (page == NewSensorStep.Ready) firstReading?.let { FirstReadingCard(it, now, graphConfig) }
             }
         }
@@ -291,6 +290,11 @@ private fun NewSensorStep.pageKey(): Any =
 
         is NewSensorStep.SensorSetupStep -> NewSensorStep.SensorSetupStep::class to profile
 
+        // an app force-stopped ticks its row in place
+        is NewSensorStep.StopOtherApps -> NewSensorStep.StopOtherApps::class
+
+        is NewSensorStep.TakeoverFromLibreApp -> NewSensorStep.TakeoverFromLibreApp::class
+
         // a new text is a new page; the link moving the ticked pairing steps is not
         is NewSensorStep.ConnectingBle -> Triple(NewSensorStep.ConnectingBle::class, profile, page().text)
 
@@ -305,6 +309,7 @@ private fun StepPage(
     tipsOpen: Boolean,
     onChoose: (SensorProfile) -> Unit,
     onIdChange: (String) -> Unit,
+    onOpenAppInfo: (String) -> Unit,
     onAction: (NewSensorAction) -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
@@ -338,6 +343,8 @@ private fun StepPage(
             textAlign = TextAlign.Center,
         )
         extra()
+        if (step is NewSensorStep.StopOtherApps) StopAppSteps(step.apps, onOpenAppInfo)
+        if (step is NewSensorStep.TakeoverFromLibreApp) StopAppSteps(step.apps, onOpenAppInfo)
         if (step is NewSensorStep.ChooseSensor) SensorChoices(onChoose)
         if (step is NewSensorStep.SensorSetupStep) step.typedId?.let { IdField(step.id, it.length, step.canPair, onIdChange) }
         if (step is NewSensorStep.ConnectingBle) {
@@ -361,6 +368,7 @@ private fun StepPage(
         val waitLeft = (step as? NewSensorStep.ConfirmUntested)?.let { secondsLeft(it, now) } ?: 0
         Actions(
             page.actions,
+            quietMain = page.quietMain,
             enabled = { action ->
                 when (action) {
                     NewSensorAction.ContinueAnyway -> waitLeft == 0
@@ -504,10 +512,14 @@ private fun Countdown(readyAt: Instant, now: Instant) {
     )
 }
 
-/** The main action filled, the others outlined, the exit last and quiet. Full width so big fonts wrap, not clip. */
+/**
+ * The main action filled (outlined when [quietMain]), the others outlined, the exit last and quiet. Full width so big
+ * fonts wrap, not clip.
+ */
 @Composable
 private fun Actions(
     actions: List<NewSensorAction>,
+    quietMain: Boolean = false,
     enabled: (NewSensorAction) -> Boolean = { true },
     label: @Composable (NewSensorAction) -> String = { stringResource(it.label) },
     onAction: (NewSensorAction) -> Unit = {},
@@ -519,7 +531,7 @@ private fun Actions(
             val on = enabled(action)
             when {
                 action.isExit -> TextButton({ onAction(action) }, wide) { text() }
-                i == 0 -> Button({ onAction(action) }, wide, enabled = on) { text() }
+                i == 0 && !quietMain -> Button({ onAction(action) }, wide, enabled = on) { text() }
                 else -> OutlinedButton({ onAction(action) }, wide, enabled = on) { text() }
             }
         }

@@ -429,6 +429,15 @@ class LibreLinkUpSource(
     /** The glucose is uploaded by the FreeStyle Libre 3 app ([MoveRules.libre3App]: the last graph answer's `dtid`). */
     val libre3App: Flow<Boolean> = store.data.map { MoveRules.libre3App(it.deviceType) }.distinctUntilChanged()
 
+    /**
+     * The same two facts, null while not known (no sensor read yet, `dtid` not said): *LibreLinkUp* picked asks whether
+     * to read the sensor directly ([MoveRules.recommendDirect]), which then falls back on the apps on this phone.
+     */
+    val knownSensor: Flow<Pair<Boolean?, Boolean?>> =
+        store.data
+            .map { st -> st.sensorPt?.let(MoveRules::testedFamily) to st.deviceType.takeIf { it != 0 }?.let(MoveRules::libre3App) }
+            .distinctUntilChanged()
+
     /** The next LibreView maintenance window of the account's region (home's line from 12 h before). */
     val maintenanceAhead: Flow<MaintenanceWindow?> = view.map { it.ahead }.distinctUntilChanged()
 

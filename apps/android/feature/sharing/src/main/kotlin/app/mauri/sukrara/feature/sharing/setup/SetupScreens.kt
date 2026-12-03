@@ -85,6 +85,7 @@ import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.designsystem.rows.groupsBackground
 import app.mauri.sukrara.designsystem.rows.nameRes
 import app.mauri.sukrara.designsystem.rows.whyRes
+import app.mauri.sukrara.designsystem.source.DirectReadExplainer
 import app.mauri.sukrara.feature.sharing.LeaveAnswers
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.feature.sharing.UntoldLeaveNotice
@@ -134,7 +135,10 @@ fun SetupScreen(
     val llu by viewModel.llu.collectAsStateWithLifecycle()
     val garminApps by viewModel.garminApps.collectAsStateWithLifecycle()
     val garminUpdate by viewModel.garminUpdate.collectAsStateWithLifecycle()
-    val u = ui?.copy(nearby = search, site = site, llu = llu, garminApps = garminApps, garminUpdate = garminUpdate) ?: return
+    val direct by viewModel.direct.collectAsStateWithLifecycle()
+    val u =
+        ui?.copy(nearby = search, site = site, llu = llu, garminApps = garminApps, garminUpdate = garminUpdate, direct = direct)
+            ?: return
     val haptics = rememberHaptics()
     // nothing left to show (the view model decides: the walk's end, the last Finish-setup step, the one step answered)
     if (u.step == null) {
@@ -176,6 +180,12 @@ data class SetupActions(
     val reviewSource: (SourceSpec) -> Unit = {},
     /** Cancel on the source's confirmation: nothing changes. */
     val cancelSource: () -> Unit = {},
+    /** *Compare with LibreLinkUp* under the picker: *Read your sensor directly?* opens. */
+    val compareDirect: () -> Unit = {},
+    /** *Read it directly* / *Use LibreLinkUp* on *Read your sensor directly?*, or the sheet dismissed (nothing changes). */
+    val readDirectly: () -> Unit = {},
+    val keepLlu: () -> Unit = {},
+    val dismissDirect: () -> Unit = {},
     /** *Export CSV first* in the delete-history dialog: the CSV export on everything, the dialog stays. */
     val exportHistory: () -> Unit = {},
     val chooseSource: (SourceSpec) -> Unit = {},
@@ -282,6 +292,10 @@ private fun SetupViewModel.actions(
             choosePerson = ::choosePerson,
             reviewSource = ::reviewSource,
             cancelSource = ::cancelSource,
+            compareDirect = ::compareDirect,
+            readDirectly = ::readDirectly,
+            keepLlu = ::keepLlu,
+            dismissDirect = ::dismissDirect,
             exportHistory = onExportHistory,
             chooseSource = ::chooseSource,
             stopFollowingFirst = ::stopFollowingFirst,
@@ -779,6 +793,9 @@ private fun ColumnScope.SensorStep(
     actions: SetupActions,
 ) {
     StepHeader(stringResource(R.string.sh_setup_sensor_title), stringResource(R.string.sh_setup_sensor_body))
+    // the Libre 3 app on this phone (or a LibreLinkUp account with its Libre 3): why reading it here is better, and
+    // safe to try, before the first tap
+    if (u.direct.worth && !u.facts.ownSensorLive) DirectReadExplainer(libreAppPackage = u.direct.libreApp)
     if (u.facts.ownSensorLive) {
         NoticeCard(stringResource(R.string.sh_setup_sensor_live), icon = DsR.drawable.ds_ic_check_circle)
         StepButtons(stringResource(R.string.sh_setup_continue), actions.completeSensor)

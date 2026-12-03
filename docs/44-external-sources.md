@@ -1164,6 +1164,40 @@ Discarded or changed, with the reason:
   another package, the hand-over's sign-in on the owner's account. Every probe step is logged (`Sukrara.sensor`,
   "two apps: …"; `Sukrara.move`).
 
+**No fight at the start, and *Read your sensor directly?* (2026-12-03, Android; the owner after confirming the
+detection on the phone).**
+
+Added:
+- **One check at every pairing** (`:feature:sensor` `OtherApps`, `StopAppSteps`): the new-sensor flow's gate
+  *Stop the other app first* replaces *Stop the Libre app first*; every way to pair or take over a sensor goes through
+  it (setup's *Set up sensor*, *Pair new sensor*, the takeover from LibreLinkUp, *Keep it in Sukrara*'s *Scan*). One
+  `StepRow` per reader app installed that could hold the family's sensor (`ReaderApps`, named as on the phone), *Open
+  App info*, ticking in place when the gates re-read the apps on return (`FLAG_STOPPED`). The takeover page and *Keep
+  it in Sukrara* show the same rows. Never shown when none is installed or all are stopped.
+- **The recommendation** (`MoveRules.recommendDirect`, designsystem `DirectReadExplainer`, setup `DirectReadSheet`):
+  LibreLinkUp picked for your own glucose asks first, with the owner's reasons drawn, not written: two lanes with the
+  glucose's path (each stop the real app icon, internet hops dashed), a drop running both on one clock, the delay and
+  internet need as icon facts, then the three reassurances (LibreView upload kept, back any time, mid-sensor). The
+  same explainer on the sensor's connect step and behind *Compare with LibreLinkUp* under the picker.
+- How good apps present such a choice: say the difference explicitly and highlight the recommended option
+  ([NN/g, explicit differences](https://www.nngroup.com/articles/explicit-differences/); [NN/g, comparison
+  tables](https://www.nngroup.com/articles/comparison-tables/): few options, scannable, short text); give the verdict
+  and when the runner-up is better ([UX Tigers](https://www.uxtigers.com/post/comparison-tables)). The direct path's
+  facts: the Libre 3 sends every minute and holds one app at a time
+  ([AAPS, Libre 3](https://androidaps.readthedocs.io/en/latest/CompatibleCgms/Libre3.html)); a follower read goes
+  through Abbott's servers first ([xDrip #4102](https://github.com/NightscoutFoundation/xDrip/discussions/4102)).
+
+Discarded or changed, with the reason:
+- It guides, it doesn't block: `FLAG_STOPPED` of another package is still unverified on a phone, and a block that
+  never ticks would be a dead end; while an app runs the main button is the quiet *Continue anyway*, and the two-apps
+  detection (the start probe) is the backstop.
+- With the LibreLinkUp account's sensor not read yet (a first setup), the FreeStyle Libre 3 app on this phone is the
+  evidence; without it no recommendation (an iPhone's Libre app, a Libre 2, the new *Libre* app: reading here could
+  take a sensor from elsewhere or fail).
+- The sheet's two choices are stacked full-width buttons, not `SheetActions`' one row: both labels at the largest font
+  don't fit one line.
+- Not on the Mac (no phone app is the point) and not in the move tip (#268 keeps its one line).
+
 ## Decisions for the owner
 
 **Built (2026-11-18): the `leave`.** A follower that stops tells the wearer, hard to lose (Appendix G, *In Sukrara:

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sensor.newsensor
 
+import app.mauri.sukrara.feature.sensor.OtherApp
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.LinkStatus
 import java.time.Duration
@@ -12,6 +13,8 @@ import java.time.Instant
 internal object Steps {
     val NOW: Instant = Instant.parse("2026-10-27T08:00:00Z")
     private const val SERIAL = "0D00012345"
+    private val LIBRE_APP = OtherApp("com.freestylelibre3.app.es", "FreeStyle Libre 3", official = true, stopped = false)
+    private val JUGGLUCO = OtherApp("tk.glucodata", "Juggluco", official = false, stopped = false)
 
     val all: List<Pair<String, NewSensorStep>> =
         listOf(
@@ -48,9 +51,13 @@ internal object Steps {
             "no-nfc" to NewSensorStep.NoNfc,
             "nfc-off" to NewSensorStep.NfcOff,
             "needs-libreview" to NewSensorStep.NeedsLibreViewSignIn,
-            "official-app-warning" to NewSensorStep.OfficialAppWarning,
-            "takeover-from-libre-app" to NewSensorStep.TakeoverFromLibreApp(appHere = true),
-            "takeover-from-libre-app-elsewhere" to NewSensorStep.TakeoverFromLibreApp(appHere = false),
+            "stop-other-app" to NewSensorStep.StopOtherApps(listOf(LIBRE_APP)),
+            // two apps: the Libre app force-stopped (ticked), Juggluco still running
+            "stop-other-apps-one-left" to NewSensorStep.StopOtherApps(listOf(LIBRE_APP.copy(stopped = true), JUGGLUCO)),
+            "stop-other-app-done" to NewSensorStep.StopOtherApps(listOf(LIBRE_APP.copy(stopped = true))),
+            "takeover-from-libre-app" to NewSensorStep.TakeoverFromLibreApp(listOf(LIBRE_APP)),
+            "takeover-from-libre-app-stopped" to NewSensorStep.TakeoverFromLibreApp(listOf(LIBRE_APP.copy(stopped = true))),
+            "takeover-from-libre-app-elsewhere" to NewSensorStep.TakeoverFromLibreApp(),
             "needs-bt-permission" to NewSensorStep.NeedsBluetoothPermission,
             "bluetooth-off" to NewSensorStep.BluetoothOff,
             "needs-notifications" to NewSensorStep.NeedsNotifications,

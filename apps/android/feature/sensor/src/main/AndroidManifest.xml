@@ -4,8 +4,8 @@
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The official Libre apps (OfficialApps.PACKAGES, keep both lists equal): one running next to Sukrara can make
-         the sensor stop working, so the new-sensor flow warns first. -->
+    <!-- The official Libre apps (OtherApps.OFFICIAL, keep both lists equal): one running next to Sukrara can make
+         the sensor stop working, so every way to pair a sensor checks it is force-stopped first. -->
     <queries>
         <package android:name="com.freestylelibre3.app" />
         <package android:name="com.freestylelibre3.app.us" />

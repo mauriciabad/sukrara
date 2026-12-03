@@ -561,6 +561,11 @@ over nothing:
       readings tagged with an untested family; a Libre 3 → the line is gone and the allowed apps get readings again.
       Unit tests: `BroadcastPayloadsTest` (no broadcast without a verified label), `SensorOutputsTest` (Health
       Connect, Tidepool, Nightscout, phone APIs, CSV), `LibreViewUploaderTest`.
+- [ ] Other reader apps (emulator; install a stand-in APK under a reader's package, e.g. `tk.glucodata`): *Pair new
+      sensor* → Libre 3 → *Stop the other app first* with *Force-stop <its name>*; *Open App info* → Force stop → Back:
+      the row ticks in place (haptic, TalkBack announces it) and *Continue* turns filled; not stopped: *Continue anyway*
+      quiet and outlined, it goes on. Uninstalled / nothing installed: no page. Dexcom G6: only Juggluco / xDrip+ rows;
+      G7: none. *Keep it in Sukrara*: one row per installed reader, the same rows.
 
 ## Q13 Sensor end in calendar
 
@@ -1418,6 +1423,12 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       Offline (the wearer's phone or the relay unreachable) at *Stop following*: where the person lands (Android setup's
       source step and Settings › Source; Mac under *Not following anyone* and at the top of Settings › Source) says
       *<name> hasn't been told yet* until the leave is delivered, then it goes by itself (bring the relay back).
+- [ ] *Read your sensor directly?* (Android, emulator with a stand-in APK under `com.freestylelibre3.app.es`): Source
+      (yours) shows *Compare with LibreLinkUp*; tap *LibreLinkUp* → the sheet: both lanes with real icons, the drop runs
+      the direct path at once and waits in each app on LibreLinkUp's (light and dark; *Remove animations*: still, the
+      arrows only); swipe down → the picker, nothing stored; *Use LibreLinkUp* → its Connect, not asked again; *Read it
+      directly* → *Connect your sensor* with the same explainer. Someone else's glucose, a loop app (stand-in
+      `info.nightscout.androidaps`) or no Libre 3 app: no sheet, no compare button. TalkBack reads each lane and point.
       Also: the name, picture, path badge and blocked-feature warning of the link appear nowhere on a non-link source
       (card, alerts, notification, widgets, Settings); the no-data reason is the source's; rings and reports count over
       the shown person's history (Mac: the kept history continues with the next source after *Keep it*); a hidden ring

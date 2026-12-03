@@ -15,12 +15,14 @@
     <string name="newsensor_nfc_off_text">El sensor se inicia acercándole el móvil. Para eso el NFC tiene que estar activado.</string>
     <string name="newsensor_signin_title">Inicia sesión en LibreView</string>
     <string name="newsensor_signin_text">Sukrara inicia el sensor con tu cuenta de LibreView, como la app Libre. Así la app Libre puede recuperarlo más tarde. Inicias sesión una vez, y no se envía nada a LibreView salvo que actives su subida.</string>
-    <string name="newsensor_official_title">Primero detén la app Libre</string>
-    <string name="newsensor_official_text">Si la app Libre y Sukrara leen el sensor a la vez, puede dejar de funcionar. Deslizarla para cerrarla no basta: fuerza su detención (Información de la app › Forzar detención) o desinstálala antes de seguir.</string>
+    <string name="newsensor_stop_app_title">Primero detén la otra app</string>
+    <string name="newsensor_stop_apps_title">Primero detén las otras apps</string>
+    <string name="newsensor_stop_text">Dos apps en un sensor se echan la una a la otra: ninguna recibe lecturas. Deslizar una app para cerrarla no basta.</string>
+    <string name="other_app_stop">Forzar detención de %1$s</string>
     <string name="newsensor_takeover_libre_title">Toma el sensor de la app Libre</string>
     <string name="newsensor_takeover_libre_text">Desde el toque, Sukrara lee tu sensor y hace sonar tus avisos; la app Libre no recibe lecturas ni hace sonar alarmas. Sukrara se queda su subida a LibreView, así que tu clínica y tus seguidores de LibreLinkUp siguen viendo tu glucosa.\n\nFuerza antes la detención de la app Libre: con las dos en el sensor, ninguna recibe lecturas.</string>
+    <string name="newsensor_takeover_libre_text_here">Desde el toque, Sukrara lee tu sensor y hace sonar tus avisos; la app Libre no recibe lecturas ni hace sonar alarmas. Sukrara se queda su subida a LibreView, así que tu clínica y tus seguidores de LibreLinkUp siguen viendo tu glucosa.</string>
     <string name="newsensor_takeover_libre_back">Para volver: Ajustes › Sensor › Pasar a la app Libre.</string>
-    <string name="newsensor_action_libre_app_info">Abrir la información de la app Libre</string>
     <string name="newsensor_action_take_over">Tomar el sensor</string>
     <string name="newsensor_bt_permission_title">Permite dispositivos cercanos</string>
     <string name="newsensor_bt_permission_text">Sukrara lee el sensor por Bluetooth. Para eso necesita el permiso de dispositivos cercanos.</string>

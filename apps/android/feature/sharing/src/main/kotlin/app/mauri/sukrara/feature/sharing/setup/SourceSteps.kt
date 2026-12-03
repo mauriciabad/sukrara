@@ -152,7 +152,10 @@ internal fun ColumnScope.SourceStep(
                 )
             }
         }
+        // reading your sensor directly vs LibreLinkUp: explained under the direct option, before picking
+        if (person == Person.Yours && u.direct.worth && SourceKind.Sensor in inGroup) CompareDirectButton(actions.compareDirect)
     }
+    if (u.direct.asking) DirectReadSheet(u.direct.libreApp, actions.readDirectly, actions.keepLlu, actions.dismissDirect)
     val change = u.sourceChange ?: return
     // one person, one link: another source picked on a phone that follows a Sukrara asks first
     change.link?.let { link ->
