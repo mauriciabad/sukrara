@@ -34,6 +34,7 @@
                 android:name="android.nfc.action.TECH_DISCOVERED"
                 android:resource="@xml/nfc_tech_pen" />
         </activity>
+        <!-- the read's full-screen moment; the keyboard resizes it (the result scrolls, the way out stays above the keys) -->
         <activity
             android:name=".PenReadActivity"
             android:enabled="false"
@@ -42,7 +43,8 @@
             android:launchMode="singleTask"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.Sukrara.Window.Overlay" />
+            android:theme="@style/Theme.Sukrara.Window.Overlay"
+            android:windowSoftInputMode="adjustResize" />
         <!-- the pen notifications' buttons (only Sukrara's own PendingIntents) -->
         <receiver
             android:name=".PenActionReceiver"

@@ -103,7 +103,8 @@ class PenReadActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // the app behind stays in sight, blurred under this window's own surface (frame-synced, so the close can
-        // unwind it; the theme is translucent, edge to edge)
+        // unwind it; the theme is translucent, edge to edge). The blur lives on the decor view: create it first
+        window.decorView
         window.setBackgroundDrawable(ColorDrawable(0))
         window.setBackgroundBlurRadius(blurPx)
         // the close is the app's own animation ([PenMomentClose]): no system one after it
