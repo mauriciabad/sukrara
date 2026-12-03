@@ -289,7 +289,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       what the status item shows once picked; *Pill when very low or very high*: a very low / very high value is a
       pill with the digits cut out (the bar shows through, like the battery's percentage), low / high stay text; a
       stale value is struck text in every style; *Colour by range* off: everything in the bar's ink, the item highlights
-      with the panel open and dims on the inactive display like the other icons; *Sparkline*: the line, its range band
+      with the panel open and dims on the inactive display like the other icons; each *Trend* layout (the arrow right after the value in all of them, the line on the side picked; with the line on the left of a text value the arrow is the title's attachment: check its colour follows the bar, the highlight and an inactive display): the line, its range band
       and the end dot, no shift of the neighbouring items as readings come; light and dark bar, the transparent bar
       over a bright and a dark wallpaper, *Show menu bar background*, Increase Contrast, Reduce Transparency, a second
       display; VoiceOver reads the same sentence in every style. Synthetic: `sukrara-snap shell <dir>` →

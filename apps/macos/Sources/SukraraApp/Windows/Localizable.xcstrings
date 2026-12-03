@@ -14197,38 +14197,6 @@
         }
       }
     },
-    "Sparkline" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sparkline"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minigráfico"
-          }
-        }
-      }
-    },
-    "The last 3 hours, the newest hour widest." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The last 3 hours, the newest hour widest."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las últimas 3 horas, la más reciente más ancha."
-          }
-        }
-      }
-    },
     "Pill corners" : {
       "localizations" : {
         "en" : {
@@ -14293,34 +14261,82 @@
         }
       }
     },
-    "Arrow and sparkline" : {
+    "Arrow and sparkline to the right" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrow and sparkline"
+            "value" : "Arrow and sparkline to the right"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flecha y minigráfico"
+            "value" : "Flecha y minigráfico a la derecha"
           }
         }
       }
     },
-    "The widest: on a Mac with a notch it may hide sooner." : {
+    "Arrow, sparkline to the left" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The widest: on a Mac with a notch it may hide sooner."
+            "value" : "Arrow, sparkline to the left"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La más ancha: en un Mac con muesca puede ocultarse antes."
+            "value" : "Flecha, minigráfico a la izquierda"
+          }
+        }
+      }
+    },
+    "Sparkline to the right" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sparkline to the right"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minigráfico a la derecha"
+          }
+        }
+      }
+    },
+    "Sparkline to the left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sparkline to the left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minigráfico a la izquierda"
+          }
+        }
+      }
+    },
+    "The sparkline shows the last 3 hours, the newest hour widest. On a Mac with a notch, a wider menu bar item may hide sooner." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sparkline shows the last 3 hours, the newest hour widest. On a Mac with a notch, a wider menu bar item may hide sooner."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El minigráfico muestra las últimas 3 horas, la más reciente más ancha. En un Mac con muesca, un elemento más ancho de la barra de menús puede ocultarse antes."
           }
         }
       }
