@@ -59,7 +59,7 @@ object OpenNovReader {
      * Reads the pen's identity and its whole dose history. [stopBefore] (epoch s), when set, ends the transfer once a
      * chunk reaches a dose older than it (the pen sends newest first) — a rescan then takes one chunk instead of ~45.
      * [onSelected] runs once the tag answered the pen's selection (it is a pen: show the reading card). [progress] gets the share of the records transferred so far (0–1) after each message, once the pen said how
-     * many it holds (the read card's ring). [stopBeforeFor] does the same with a limit chosen from the pen's serial (null = read everything).
+     * many it holds (the read moment's ring). [stopBeforeFor] does the same with a limit chosen from the pen's serial (null = read everything).
      * Throws [IOException] when the pen can't be selected, the session breaks off, or no serial arrived.
      */
     fun read(

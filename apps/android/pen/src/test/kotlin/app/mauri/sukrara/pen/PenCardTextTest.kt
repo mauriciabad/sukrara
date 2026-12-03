@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.TimeZone
 
-/** The read card's words for a big read (*Review*) and for a read that brings earlier days' injections (en + es). */
+/** The read's words for a big read (*Review*) and for a read that brings earlier days' injections (en + es). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class PenCardTextTest {
@@ -59,26 +59,28 @@ class PenCardTextTest {
         assertEquals(PenAction.Review("P1"), card.actions.first())
     }
 
-    @Test fun anEverydayReadWithYesterdaysInjectionNamesTheDay() {
+    /** Separate injections are never added up: each its own, newest first, yesterday's with its day. */
+    @Test fun severalInjectionsAreEachNamedNeverSummed() {
         val es = listOf(entry("a", 1, 6.0), entry("b", 0, 4.0))
         val card = text().card(state(Report("P1", created = listOf("a", "b")), es))
         assertEquals("2 injections logged", card.title)
-        assertTrue(card.lines[0], card.lines[0].startsWith("10u since 19 Oct"))
+        assertTrue(card.lines[0], card.lines[0].startsWith("4u at "))
+        assertTrue(card.lines[0], card.lines[0].contains(" · 6u at 19 Oct"))
+        assertTrue(card.lines.none { "10u" in it })
         assertTrue(card.actions.none { it is PenAction.Review })
     }
 
-    @Test fun oneLoggedInjectionRollsInItsAmountUnderACheck() {
+    @Test fun oneLoggedInjectionIsItsAmountUnderACheck() {
         val e = entry("a", 0, 8.5)
         val card = text().card(state(Report("P1", created = listOf("a")), listOf(e)))
         assertEquals("8.5u logged", card.title)
-        assertEquals(8.5, card.count!!, 0.0)
         assertEquals(PenCard.Glyph.Check, card.glyph)
     }
 
-    @Test fun aFailedReadShowsTheErrorMarkAndNothingCounts() {
+    @Test fun aFailedReadShowsTheErrorMark() {
         val card = text().card(PenReadState(PenReadState.Stage.Failed))
         assertEquals(PenCard.Glyph.Error, card.glyph)
-        assertEquals(null, card.count)
+        assertTrue(card.error)
     }
 
     @Test fun anInjectionNearSeveralTypedEntriesOffersChooseFirst() {

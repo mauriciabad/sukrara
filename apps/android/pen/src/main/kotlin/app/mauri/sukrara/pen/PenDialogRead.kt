@@ -35,7 +35,7 @@ data class PenTapHint(
 /**
  * A pen held to the phone while Add treatment is open: the same read as a tap from any app (in the module's scope, so
  * closing the dialog never cancels a read or a write half way; the same haptics and the *Pen reads* notification),
- * then what the dialog shows: the newest injection the read logged, or the card's words.
+ * then what the dialog shows: the newest injection the read logged, or the read's words.
  */
 internal class PenDialogRead(
     private val module: PensModule,

@@ -101,7 +101,7 @@ class PenNotices(
                 )
         val review = card.actions.filterIsInstance<PenAction.Review>().firstOrNull()
         if (review != null) {
-            // a big read: *Review* opens its entries in Doses read (with *Undo this read*), as on the card
+            // a big read: *Review* opens its entries in Doses read (with *Undo this read*), as on the moment
             b.addAction(
                 Notification.Action
                     .Builder(

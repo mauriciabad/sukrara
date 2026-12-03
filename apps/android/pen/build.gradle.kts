@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Insulin pens: NFC read (OpenNov), PenEngine, the pen ledger, the read card and the pen notifications.
+// Insulin pens: NFC read (OpenNov), PenEngine, the pen ledger, the read's full-screen moment and the pen notifications.
 plugins {
     id("sukrara.android.library")
     id("sukrara.android.compose")
@@ -17,6 +17,8 @@ dependencies {
     implementation(project(":core:designsystem"))
     // THE clock formatter (the 24-hour setting) for dose times
     implementation(project(":core:graph"))
+    // the read's moment: Add treatment's own amount field, rules and save (*Also took*), and the glucose it shows
+    implementation(project(":feature:treatments"))
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
