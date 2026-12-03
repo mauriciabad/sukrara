@@ -52,9 +52,9 @@ sections your change touches.
 - **Never commit secrets** (`nsec1…`, `secrets/`, keys, keystores, APKs/dmgs, build dirs) **or the owner's health
   screenshots** (synthetic/emulator data, cropped). The Android release key lives outside the repo
   (`~/.android/sukrara-release.jks`, password in the Keychain). *(checks `secrets`, `large`, `images`: images only
-  under `docs/img/`, `assets/brand/`, `res/`, the snapshot goldens, `website/src/assets/` or `poc/spikes/*/evidence/`;
-  docs and website pictures WebP, each within the size budget: `tools/img/webp.py`, docs/DEVELOPMENT.md "Pictures";
-  full-phone captures flagged)*
+  under `docs/img/`, `assets/brand/`, `res/`, `website/src/assets/` or `poc/spikes/*/evidence/` (screenshot goldens are
+  fingerprints: docs/DEVELOPMENT.md "Screenshot goldens"); docs and website pictures WebP, each within the size
+  budget: `tools/img/webp.py`, docs/DEVELOPMENT.md "Pictures"; full-phone captures flagged)*
 - **Whoever creates a leftover removes it.** Every worktree, branch, emulator, background process and temp file is
   removed by the session or agent that made it, as soon as it's no longer needed: it alone knows whether it still is.
   An agent stops its emulators and background processes and deletes its temp files before reporting; it can't remove
