@@ -14,6 +14,17 @@
     <description>Updates of Sukrara for Mac (the GitHub and Homebrew version).</description>
     <language>en</language>
     <item>
+      <title>Sukrara 0.19.1</title>
+      <pubDate>Thu, 03 Dec 2026 16:04:02 GMT</pubDate>
+      <sparkle:version>19001</sparkle:version>
+      <sparkle:shortVersionString>0.19.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/mauriciabad/sukrara/releases/tag/mac-v0.19.1</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<ul><li><b>Published again</b>: this release replaces the previous version's GitHub release, which was removed when the repository's history was slimmed (<a href="https://github.com/mauriciabad/sukrara/issues/254"><a href="https://github.com/mauriciabad/sukrara/issues/254">#254</a></a>); nothing changed in it.</li></ul>]]></description>
+      <enclosure url="https://github.com/mauriciabad/sukrara/releases/download/mac-v0.19.1/Sukrara-0.19.1.dmg" length="16948148" type="application/octet-stream"
+        sparkle:edSignature="KJyPwZlWJCck1YsYBG0YC5G/9ClZ2ih4zozhoaSQIWPWhnOmN1Ub9WskLM9l4+5j2HaJ7HlPYltkvnOEZnYbCg=="/>
+    </item>
+    <item>
       <title>Sukrara 0.19.0</title>
       <pubDate>Thu, 03 Dec 2026 01:06:12 GMT</pubDate>
       <sparkle:version>19000</sparkle:version>
