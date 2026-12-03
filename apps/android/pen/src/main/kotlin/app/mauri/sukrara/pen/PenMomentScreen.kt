@@ -89,6 +89,8 @@ import app.mauri.sukrara.feature.treatments.TreatmentAmountField
 import app.mauri.sukrara.feature.treatments.TreatmentForm
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.TreatmentKindBadge
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.feature.treatments.R as TreatmentsR
 
@@ -405,7 +407,7 @@ private fun Dose(
             Text(headline, style = MaterialTheme.typography.titleMedium, color = LocalContentColor.current.copy(alpha = 0.8f))
         }
         val amount = text.u(big.a)
-        DoseNumber(amount, text.spoken("$amount · $headline"), compact)
+        DoseNumber(amount, text.spoken("$amount, $headline"), compact)
         if (compact) return@Column
         Spacer(Modifier.height(8.dp))
         FlowRow(
@@ -462,7 +464,7 @@ private fun Fact(
 ) {
     val text = PenCardText(LocalContext.current)
     Surface(
-        Modifier.clearAndSetSemantics { contentDescription = text.spoken(words) },
+        Modifier.clearAndSetSemantics { contentDescription = text.spoken(words.replace(" · ", ", ")) },
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
     ) {
@@ -756,10 +758,13 @@ private fun DoneButton(
 ) {
     val left = remember { Animatable(1f) }
     val done by rememberUpdatedState(onDone)
+    val reduced = LocalReducedMotion.current
     LaunchedEffect(autoMs, touched) {
         left.snapTo(1f)
         if (autoMs == null) return@LaunchedEffect
-        left.animateTo(0f, tween(autoMs.toInt(), easing = LinearEasing))
+        // the time is a timer, never the animation's length: with *Remove animations* an animation ends at once
+        if (!reduced) launch { left.animateTo(0f, tween(autoMs.toInt(), easing = LinearEasing)) }
+        delay(autoMs)
         done()
     }
     val fill = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
@@ -773,7 +778,7 @@ private fun DoneButton(
                 .drawWithContent {
                     drawContent()
                     // the time left, over the button (its own container would hide it behind)
-                    if (autoMs != null && enabled) drawRect(fill, size = size.copy(width = size.width * left.value))
+                    if (autoMs != null && enabled && !reduced) drawRect(fill, size = size.copy(width = size.width * left.value))
                 }.testTag("pen-moment-done"),
         shape = CircleShape,
     ) {
