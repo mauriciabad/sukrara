@@ -1,0 +1,1 @@
+• Mensajes más rápidos a tu reloj Garmin: el historial de glucosa va empaquetado, así que el mensaje de un día completo para la app del reloj es un tercio más pequeño (3,8 → 2,6 KB) y llega al reloj segundos antes. Las apps de Sukrara para Garmin necesitan su actualización 0.19.0 (de la tienda Connect IQ); hasta entonces mantienen la glucosa actual y dicen que las actualices.

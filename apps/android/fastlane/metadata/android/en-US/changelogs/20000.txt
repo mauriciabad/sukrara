@@ -1,0 +1,1 @@
+• Quicker messages to your Garmin watch: the glucose history goes packed, so the watch app's message for a full day is a third smaller (3.8 → 2.6 KB) and reaches the watch seconds sooner. Sukrara's Garmin apps need their 0.19.0 update (from the Connect IQ store); until then they keep the current glucose and say to update them.
