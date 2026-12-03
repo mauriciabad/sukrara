@@ -11,24 +11,25 @@ regression test of every case of contracts/watchface/app/cases.json.
         OUTDIR/sim, ref, diff, pairs (simulator | reference) and report.txt. Exit 1 when a case fails:
           - its input differs from contracts/watchface/app/expect.json's (numbers ±0.01, everything else exact): the
             watch made something else of the same payload;
-          - its screenshot differs from its reference docs/img/app/cases/<watch>/<id>.png in more pixels (over 15 %) than
-            expect.json's budget for it: the drawing changed.
-        A reference app.js now draws differently from the committed one is reported, not failed (the design changed:
-        look at the pairs, then update). CIQ_DEVICE=<product> runs another watch (default descentmk343mm): its screen
-        class's reference (app.js cfg.cls; two-button rounds cfg.buttons 'two'), its own expectations
-        (expect.json[<product>]) and references (docs/img/app/cases/<product>/); one watch per class family has them
-        (DEVICES below, QA Q32), another gets a report only. APP_CASES=id,id… only those cases.
+          - its screenshot differs from the reference drawn now in more pixels (over 15 %) than expect.json's budget
+            for it: the drawing changed.
+        A reference whose fingerprint (apps/garmin/tools/refs.py) isn't expect.json's is reported, not failed (app.js
+        draws it differently now: the design changed; look at the pairs, then update). CIQ_DEVICE=<product> runs another
+        watch (default descentmk343mm): its screen class's reference (app.js cfg.cls; two-button rounds cfg.buttons
+        'two') and its own expectations (expect.json[<product>]); one watch per class family has them (DEVICES below,
+        QA Q32), another gets a report only. APP_CASES=id,id… only those cases.
   … app_test.py update OUTDIR
-        the same run, then writes expect.json (each case's input, and its budget: the pixels it differs by now, + 15 %
-        and 150) and the references. Look at OUTDIR/pairs first: the update accepts what the watch draws.
+        the same run, then writes expect.json (each case's input, its reference's fingerprint and its budget: the pixels
+        it differs by now, + 15 % and 150). Look at OUTDIR/pairs first: the update accepts what the watch draws.
 
-The budgets hold what app.js can't match yet (the % column's approximation, SPEC §4.1; AMOLED alpha) so a new
-difference shows. Not in CI (the simulator's clock is the Mac's time zone: the clock and the reading's time are drawn).
+The pictures stay in OUTDIR (outside the repo), never committed (#254); every screen on every class as the design
+draws it: node tools/watchface/app-build.mjs --all DIR (or --sheets DIR). The budgets hold what app.js can't match yet
+(the % column's approximation, SPEC §4.1; AMOLED alpha) so a new difference shows. Not in CI (the simulator's clock is
+the Mac's time zone: the clock and the reading's time are drawn).
 """
 import importlib.util
 import json
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -43,10 +44,8 @@ DEVICE = os.environ.get("CIQ_DEVICE", "descentmk343mm")
 DEVICES_DIR = os.path.expanduser(os.environ.get("CIQ_DEVICES", "~/Library/Application Support/Garmin/ConnectIQ/Devices"))
 # the watches with expectations: one per screen class family (SPEC §14)
 DEVICES = ("descentmk343mm", "fr265s", "fenix843mm", "fenix847mm", "fenix9pro51mm", "fr255s", "fenix7", "venusq2", "venux1")
-CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 RENDER = os.path.join(ROOT, "tools", "watchface", "app-render.html")
 EXPECT = os.path.join(ROOT, "contracts", "watchface", "app", "expect.json")
-REFS = os.path.join(ROOT, "docs", "img", "app", "cases")
 
 
 def load(name, path):
@@ -58,6 +57,7 @@ def load(name, path):
 
 GT = load("garmin_test", os.path.join(GARMIN, "aura", "tools", "garmin_test.py"))
 sys.path.insert(0, os.path.join(GARMIN, "tools"))
+import refs  # noqa: E402
 import simshot  # noqa: E402
 
 
@@ -168,10 +168,7 @@ def reference(x, path):
     if k["two"]:
         extra["buttons"] = "two"
     url = "file://" + urllib.parse.quote(RENDER) + "#cfg=" + urllib.parse.quote(json.dumps({"watch": x, "extra": extra}))
-    a = [CHROME, "--headless=new", "--hide-scrollbars", "--force-device-scale-factor=1", "--allow-file-access-from-files",
-         "--window-size=%d,%d" % (k["w"], k["h"]), "--virtual-time-budget=4000", "--screenshot=" + path, url]
-    subprocess.run(a, check=True, timeout=60, capture_output=True)
-    return path
+    return refs.shoot(url, path, k["w"], k["h"])
 
 
 def pair(sim, ref, out, glance):
@@ -208,13 +205,6 @@ def same(a, b, path=""):
     return [] if a == b else [path]
 
 
-def pixels(a, b):
-    """Pixels over 15 % different between two pictures (the drift of a reference)."""
-    from PIL import Image, ImageChops
-    d = ImageChops.difference(Image.open(a).convert("RGB"), Image.open(b).convert("RGB")).convert("L")
-    return sum(1 for v in d.tobytes() if v > 255 * 0.15)
-
-
 def run(outdir, update=False):
     for sub in ("sim", "ref", "diff", "pairs"):
         os.makedirs(os.path.join(outdir, sub), exist_ok=True)
@@ -222,8 +212,7 @@ def run(outdir, update=False):
     check = DEVICE in DEVICES
     expect = json.load(open(EXPECT, encoding="utf-8")) if os.path.exists(EXPECT) else {}
     cases = expect.setdefault(DEVICE, {})
-    refs = os.path.join(REFS, DEVICE)
-    fails, notes, copies = [], [], []
+    fails, notes = [], []
     report = ["pictures: pixels over 15 % different inside the screen (the glance: its band), simulator against app.js"
               " (now | budget)"]
     for cid in sorted(inputs):
@@ -237,22 +226,19 @@ def run(outdir, update=False):
         n = GT.diff(shots[cid], ref, os.path.join(outdir, "diff", cid + ".png")) if ref else None
         want = cases.get(cid)
         if update and check:
-            cases[cid] = {"input": x, "budget": None if n is None else int(n * 1.15) + 150}
-            if ref:
-                copies.append((ref, os.path.join(refs, cid + ".png")))
+            cases[cid] = {"input": x, "budget": None if n is None else int(n * 1.15) + 150,
+                          "ref": refs.fingerprint(ref) if ref else None}
         elif check and want is None:
             fails.append("%s: not in expect.json (update)" % cid)
         elif check:
             bad = same(want["input"], x)
             if bad:
                 fails.append("%s: the input differs at %s" % (cid, ", ".join(bad[:6])))
-            committed = os.path.join(refs, cid + ".png")
-            if ref and os.path.exists(committed):
-                m = GT.diff(shots[cid], committed, os.path.join(outdir, "diff", cid + ".committed.png"))
-                if want["budget"] is not None and m > want["budget"]:
-                    fails.append("%s: %d pixels differ from its reference (budget %d)" % (cid, m, want["budget"]))
-                if pixels(ref, committed) > 400:
-                    notes.append("%s: app.js now draws it differently from docs/img/app/cases (the design changed?)" % cid)
+            if want["budget"] is not None and n is not None and n > want["budget"]:
+                fails.append("%s: %d pixels differ from its reference (budget %d)" % (cid, n, want["budget"]))
+            if (want.get("ref") is None) != (ref is None) or ref and refs.changed(want["ref"], refs.fingerprint(ref)):
+                notes.append("%s: app.js now draws it differently from expect.json's fingerprint (the design changed?)"
+                             % cid)
         report.append("  %-28s %s | %s" % (cid, "-" if n is None else n, (want or {}).get("budget", "-")))
     report += ["", "cost: layout ms | paint ms | memory used / total | elements"]
     for l in perf:
@@ -268,17 +254,15 @@ def run(outdir, update=False):
     if update and check and missing:
         report.append("not updated: a run with every case first")
     elif update and check:
-        os.makedirs(refs, exist_ok=True)
-        for src, dst in copies:
-            shutil.copyfile(src, dst)
         expect["about"] = ("Per watch (one per screen class family), each case of cases.json as the watch app takes it (its"
-                           " input: the AppData it draws from) and its picture budget against"
-                           " docs/img/app/cases/<watch>/<id>.png (pixels over 15 % different):"
-                           " apps/garmin/app/tools/app_test.py run checks both, update writes them (CIQ_DEVICE=<watch>).")
+                           " input: the AppData it draws from), the fingerprint of app.js's picture of that input"
+                           " (ref: apps/garmin/tools/refs.py; a new one means the design changed) and the simulator's"
+                           " picture budget against it (pixels over 15 % different): apps/garmin/app/tools/app_test.py"
+                           " run checks them, update writes them (CIQ_DEVICE=<watch>).")
         with open(EXPECT, "w", encoding="utf-8") as f:
             json.dump(expect, f, indent=1, ensure_ascii=False, sort_keys=True)
             f.write("\n")
-        report += ["", "updated %s and %s" % (EXPECT, refs)]
+        report += ["", "updated %s" % EXPECT]
     report += [""] + ["FAIL " + f for f in fails] + ["NOTE " + m for m in notes]
     text = "\n".join(report) + "\n"
     open(os.path.join(outdir, "report.txt"), "w").write(text)

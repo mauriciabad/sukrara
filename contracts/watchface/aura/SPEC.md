@@ -23,9 +23,9 @@ seconds as a faint sweep at the rim.
 | [`tools/watchface/aura.js`](../../../tools/watchface/aura.js) | **The reference implementation**: one pure function, `layout(cfg)`, giving every value of the face, and `svg(cfg)` drawing it. Where this text and the code disagree, the code wins (and this text gets fixed). | Read the exact formula of anything; port it |
 | [`cases.json`](cases.json) | 193 states (every state of §9), each with its inputs and **what must be true, in words** | Acceptance, state by state |
 | [`expect.json`](expect.json) | Every value `layout()` returns for each case (positions, sizes, colours, texts, angles) | Unit-test the port's numbers (§10) |
-| [`docs/img/aura/ref/<case>.png`](../../../docs/img/aura/ref/) | Each case drawn at **390 × 390, the screen 1:1**, no bezel | Compare with the simulator's screenshot (§10) |
+| [`docs/img/aura/ref/`](../../../docs/img/aura/ref/) | The cases §9 shows, drawn at **390 × 390, the screen 1:1**, no bezel; every case: `node tools/watchface/build.mjs --refs <dir>` (a folder outside the repo) | Compare with the simulator's screenshot (§10) |
 | [`docs/img/aura/store/*.png`](../../../docs/img/aura/store/) | 10 renders on the Descent, 1168 px, transparent | Connect IQ store, website (§12) |
-| [`tools/watchface/build.mjs`](../../../tools/watchface/build.mjs) | Regenerates `expect.json` and every PNG from `aura.js` (needs Node and Google Chrome) | After any design change |
+| [`tools/watchface/build.mjs`](../../../tools/watchface/build.mjs) | Regenerates `expect.json` and the committed PNGs from `aura.js` (needs Node and Google Chrome) | After any design change |
 | [`tools/watchface/render.html`](../../../tools/watchface/render.html) | Draws one face in a browser: `render.html#cfg={"glucose":62,"rate":-1.4,"size":390,"bezel":false}` | Look at any state, any input |
 
 **Ground rules** (from docs/42 §4 and CLAUDE.md, binding):
@@ -734,7 +734,7 @@ The dial stops short of every text, so no dial line reads as a strike-through (w
 
 ## 9. Every state (acceptance, one by one)
 Every case in [`cases.json`](cases.json) is an acceptance criterion: its `expect` sentence must be true, its numbers
-must match [`expect.json`](expect.json) (§10) and its picture `docs/img/aura/ref/<id>.png`. The groups:
+must match [`expect.json`](expect.json) (§10) and its picture (`aura.js` drawn at 390 px: `build.mjs --refs`). The groups:
 
 | Group | Cases | Covers |
 |---|---|---|
@@ -784,7 +784,8 @@ turns saturated in range except the slow sweep; night stays dim and calm (the di
    other numbers are computed even when hidden, so compare them only where it is drawn, and compare `disp` always.
    `layout` holds the row maths (§4), `info` the dial's inputs (ext, toward, I, spd, levelY, idealY, colour).
 2. **Pictures.** Add a debug-only way to load a case into the face (CLAUDE.md: debug code never in release builds),
-   take the simulator's 390 × 390 screenshot, and diff it with `docs/img/aura/ref/<id>.png` (for example ImageMagick
+   take the simulator's 390 × 390 screenshot, and diff it with the case's reference (`build.mjs --refs <dir>`, or
+   `garmin_test.py run`, which draws them into its `ref/`) (for example ImageMagick
    `compare -metric AE -fuzz 15% ref.png sim.png diff.png`). Fonts rasterise differently, so expect differences on
    glyph edges only: **any difference that is not a glyph edge is a bug** (an element moved, a colour, a missing
    piece). Keep the diff images for review.

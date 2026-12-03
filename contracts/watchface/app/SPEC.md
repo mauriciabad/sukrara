@@ -304,21 +304,22 @@ two top fields and more field options (#240, design-first in `aura.js`).
 The 390 × 390 design (§1–§12) on every screen the manifests target (docs/47 §9: 73 products, API 5+, all but the 1-bit
 Instinct 3 Solar / E). The reference is `app.js` with `cfg.cls` (its table `CLS`: one watch per class, read from that
 watch's SDK 9.3 device files: screen, panel, touch, the glance's icon and content areas, the data-field slots, the
-button angles); `tools/watchface/app-build.mjs` renders every screen of §1 on each into `docs/img/app/ref/<class>/`.
+button angles); `tools/watchface/app-build.mjs` renders one case per screen of §1 (its `PICTURED`) on each into
+`docs/img/app/ref/<class>/`, and every case on demand (`--all <dir>`, `--sheets <dir>`: a folder outside the repo).
 
 | Class | Reference watch (cls) | Same screen | Pictures |
 |---|---|---|---|
-| Round AMOLED 360 | FR 265S (`r360`) | Venu 2S | `round-360/` |
-| Round AMOLED 390 | Descent Mk3 43 (`r390`, the design) | docs/47 §9's 19 | `round-390/` |
-| Round AMOLED 416 | fēnix 8 43 (`r416`) | epix 2 / Pro 47, fēnix 9 43 / Pro 43, fēnix E, FR 265, Venu 2 / 2 Plus, D2 Air X10, D2 Mach 1, Approach S72 43, Instinct 3 AMOLED 50 | `round-416/` |
-| Round AMOLED 454 | fēnix 8 47 / 51 (`r454`) | fēnix 8 Pro, fēnix 9 47 / Pro 47, Descent Mk3 51, epix Pro 51, FR 965 / 970 / 570 47, Venu 3, Venu 4 45, MARQ 3, D2 Mach 2, Approach S70 47 / S72 47 | `round-454/` |
-| Round AMOLED 466 | fēnix 9 Pro 51 (`r466`) | — | `round-466/` |
-| Round MIP 218 | FR 255S (`m218`, no touch) | FR 255S Music | `mip-218/` |
-| Round MIP 240 | fēnix 7S (`m240`) | fēnix 7S Pro | `mip-240/` |
-| Round MIP 260 | fēnix 7 (`m260`) | fēnix 7 Pro, FR 255 / 955, fēnix 8 Solar 47, fēnix 9 Pro Solar 47 | `mip-260/` |
-| Round MIP 280 | fēnix 7X (`m280`) | fēnix 7X Pro, enduro 3 / 4, fēnix 8 Solar 51, fēnix 9 Pro Solar 51 | `mip-280/` |
-| Rectangle 320 × 360 | Venu Sq 2 (`sq2`) | Venu Sq 2 Music | `rect-venu-sq2/` |
-| Rectangle 448 × 486 | Venu X1 (`x1`) | — | `rect-venu-x1/` |
+| Round AMOLED 360 | FR 265S (`r360`) | Venu 2S | [`round-360/`](../../../docs/img/app/ref/round-360/) |
+| Round AMOLED 390 | Descent Mk3 43 (`r390`, the design) | docs/47 §9's 19 | [`round-390/`](../../../docs/img/app/ref/round-390/) |
+| Round AMOLED 416 | fēnix 8 43 (`r416`) | epix 2 / Pro 47, fēnix 9 43 / Pro 43, fēnix E, FR 265, Venu 2 / 2 Plus, D2 Air X10, D2 Mach 1, Approach S72 43, Instinct 3 AMOLED 50 | [`round-416/`](../../../docs/img/app/ref/round-416/) |
+| Round AMOLED 454 | fēnix 8 47 / 51 (`r454`) | fēnix 8 Pro, fēnix 9 47 / Pro 47, Descent Mk3 51, epix Pro 51, FR 965 / 970 / 570 47, Venu 3, Venu 4 45, MARQ 3, D2 Mach 2, Approach S70 47 / S72 47 | [`round-454/`](../../../docs/img/app/ref/round-454/) |
+| Round AMOLED 466 | fēnix 9 Pro 51 (`r466`) | — | [`round-466/`](../../../docs/img/app/ref/round-466/) |
+| Round MIP 218 | FR 255S (`m218`, no touch) | FR 255S Music | [`mip-218/`](../../../docs/img/app/ref/mip-218/) |
+| Round MIP 240 | fēnix 7S (`m240`) | fēnix 7S Pro | [`mip-240/`](../../../docs/img/app/ref/mip-240/) |
+| Round MIP 260 | fēnix 7 (`m260`) | fēnix 7 Pro, FR 255 / 955, fēnix 8 Solar 47, fēnix 9 Pro Solar 47 | [`mip-260/`](../../../docs/img/app/ref/mip-260/) |
+| Round MIP 280 | fēnix 7X (`m280`) | fēnix 7X Pro, enduro 3 / 4, fēnix 8 Solar 51, fēnix 9 Pro Solar 51 | [`mip-280/`](../../../docs/img/app/ref/mip-280/) |
+| Rectangle 320 × 360 | Venu Sq 2 (`sq2`) | Venu Sq 2 Music | [`rect-venu-sq2/`](../../../docs/img/app/ref/rect-venu-sq2/) |
+| Rectangle 448 × 486 | Venu X1 (`x1`) | — | [`rect-venu-x1/`](../../../docs/img/app/ref/rect-venu-x1/) |
 
 ### 14.1 What scales and what doesn't (every class)
 - **Layout units.** Round classes draw the 390's layout × s (s = W / 390: 0.56 – 1.19). Rectangles have their own

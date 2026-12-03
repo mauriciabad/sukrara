@@ -3512,7 +3512,8 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   (`slotsExpiryPlan`, `linkBackgroundStale`), the ring decision; the
   field's place from its obscured sides, what it records, its form by slot room. The field's screens against the
   reference (`apps/garmin/field/tools/field_test.py`: every form and state of `contracts/watchface/field/cases.json`
-  per watch, pictures in `docs/img/field/ref/<watch>/`, budgets in `expect.json`).
+  per watch, the references drawn from app.js on each run; budgets, inputs and the references' fingerprints in
+  `expect.json`).
 
 **States and exits**: a complication is placed and removed in the face's own editor; holding one opens the app. Glance →
 select → the app. *Waiting for your phone* → *Open on phone* (→ *Look at your phone* 5 s → the button again) / the

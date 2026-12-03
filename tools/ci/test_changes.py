@@ -41,10 +41,10 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups(DIFFS["website"]), dict(none, website=True))
         # App Links name the release key: the site checks it
         self.assertEqual(changes.groups(["tools/release/android-cert.sha256"]), dict(none, android=True, website=True))
-        # the face (apps/: the site shows the apps), the pictures its screenshots are diffed against (docs/: on the site
-        # too), the reference renderer, its CI setup (tools/: android too)
+        # the face (apps/: the site shows the apps), the reference renderer, its CI setup (tools/: android too); the
+        # committed design pictures are the site's only (the tests draw their references, #254)
         self.assertEqual(changes.groups(DIFFS["garmin"]), dict(none, website=True, garmin=True))
-        self.assertEqual(changes.groups(["docs/img/aura/ref/hero.png"]), dict(none, website=True, garmin=True))
+        self.assertEqual(changes.groups(["docs/img/aura/ref/glucose-old.png"]), dict(none, website=True))
         self.assertEqual(changes.groups(["docs/img/aura/store/hero.png"]), dict(none, website=True))
         self.assertEqual(changes.groups(["tools/ci/garmin.lock"]), dict(none, android=True, garmin=True))
         # the reference renderer: the face's tests and the site's playground draw with it

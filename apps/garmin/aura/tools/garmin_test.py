@@ -7,9 +7,11 @@
   python3 apps/garmin/aura/tools/garmin_test.py numbers LOG        a case-loader log (D|case|path|value lines) against expect.json
   uv run --with pillow --with pyobjc-framework-Quartz apps/garmin/aura/tools/garmin_test.py run OUTDIR [COREREFS]
         builds the case loader, runs it in the Connect IQ simulator (started if needed), checks every case's numbers and
-        diffs a screenshot of every case with docs/img/aura/ref/<id>.png and, given, the references without the dial
-        (core_refs.mjs) (OUTDIR: sim, diff, diff-core images, report.txt). Exit 1 on a number that differs.
-        Linux (CI): python3 with Pillow 9+ and ImageMagick, under Xvfb (xvfb-run); the simulator starts on $DISPLAY.
+        diffs a screenshot of every case with its reference, drawn now from aura.js into OUTDIR/ref (render.html in
+        headless Chrome; set CHROME to its binary; without Chrome the pictures are left out, with a NOTE), and, given,
+        the references without the dial (core_refs.mjs) (OUTDIR: sim, ref, diff, diff-core images, report.txt). Exit 1
+        on a number that differs. Linux (CI): python3 with Pillow 9+, ImageMagick and Google Chrome, under Xvfb
+        (xvfb-run); the simulator starts on $DISPLAY.
         CIQ_DEVICE=<product> runs it on another watch of manifest-cases.xml (default descentmk343mm); AURA_CASES=id,id…
         only those cases.
 
@@ -31,7 +33,7 @@ GARMIN = os.path.dirname(APP)  # apps/garmin
 ROOT = os.path.dirname(os.path.dirname(GARMIN))
 EXPECT = os.path.join(ROOT, "contracts", "watchface", "aura", "expect.json")
 CASES = os.path.join(ROOT, "contracts", "watchface", "aura", "cases.json")
-REF = os.path.join(ROOT, "docs", "img", "aura", "ref")
+RENDER = os.path.join(ROOT, "tools", "watchface", "render.html")
 WORDS = os.path.join(ROOT, "contracts", "graph", "words", "words.json")
 # the watch the simulator runs (build.sh's CIQ_DEVICE): every product of manifest.xml draws the same 390 x 390 pictures
 DEVICE = os.environ.get("CIQ_DEVICE", "descentmk343mm")
@@ -341,21 +343,49 @@ def always_on(cases, shots):
     return out, fails
 
 
+def references(outdir, ids):
+    """Every case's reference picture, drawn now from aura.js (render.html, as build.mjs draws them: 390 px, no bezel)
+    into OUTDIR/ref, four Chromes at a time. None without Chrome."""
+    import urllib.parse
+    from concurrent.futures import ThreadPoolExecutor
+    sys.path.insert(0, os.path.join(GARMIN, "tools"))
+    import refs  # noqa: E402
+    if not refs.chrome():
+        return None
+    out = os.path.join(outdir, "ref")
+    os.makedirs(out, exist_ok=True)
+    cfg = {c["id"]: c["cfg"] for c in json.load(open(CASES, encoding="utf-8"))["cases"]}
+
+    def one(cid):
+        c = dict({"size": 390, "bezel": False}, **cfg[cid])
+        url = "file://" + urllib.parse.quote(RENDER) + "#cfg=" + urllib.parse.quote(json.dumps(c))
+        refs.shoot(url, os.path.join(out, cid + ".png"), 390, 390, transparent=True, budget=6000)
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(one, [i for i in ids if i in cfg]))
+    return out
+
+
 def pictures(outdir, ids, shots, core=None):
-    """Diff every screenshot with its reference (and with the reference without the dial, halo and sweep, core_refs.mjs,
-    when given): the report's lines, worst first."""
+    """Diff every screenshot with its reference (OUTDIR/ref, references()) and with the reference without the dial,
+    halo and sweep (core_refs.mjs), when given: the report's lines, worst first."""
+    ref = os.path.join(outdir, "ref")
+    if not os.path.isdir(ref) or not os.listdir(ref):
+        return ["", "pictures: NOTE: no references drawn (no Google Chrome: set CHROME), the screenshots are in %s"
+                % os.path.join(outdir, "sim")]
     rows = []
     os.makedirs(os.path.join(outdir, "diff-core"), exist_ok=True)
     for cid in ids:
         if cid not in shots:
             rows.append((10 ** 9, 0, cid, "no screenshot"))
             continue
-        n = diff(shots[cid], os.path.join(REF, cid + ".png"), os.path.join(outdir, "diff", cid + ".png"))
+        n = diff(shots[cid], os.path.join(ref, cid + ".png"), os.path.join(outdir, "diff", cid + ".png"))
         k = diff(shots[cid], os.path.join(core, cid + ".png"), os.path.join(outdir, "diff-core", cid + ".png")) if core else 0
         rows.append((k if core else n, n, cid, ""))
     rows.sort(reverse=True)
-    out = ["", "pictures: pixels over 15 %% different inside the screen, worst first; 'ref' against docs/img/aura/ref (%s),"
-           % os.path.join(outdir, "diff"), "'core' against the reference without dial, halo and sweep (%s)" % os.path.join(outdir, "diff-core"),
+    out = ["", "pictures: pixels over 15 %% different inside the screen, worst first; 'ref' against aura.js's (%s, diffs in"
+           " %s)," % (ref, os.path.join(outdir, "diff")),
+           "'core' against the reference without dial, halo and sweep (%s)" % os.path.join(outdir, "diff-core"),
            "   core     ref  case"]
     out += ["%7s %7s  %s %s" % (k if n < 10 ** 9 else "-", n if n < 10 ** 9 else "-", cid, note) for k, n, cid, note in rows]
     return out
@@ -489,6 +519,7 @@ def run(outdir, core=None):
         report += bad[:40]
         if bad:
             fails.append("combinations")
+    references(outdir, refs)
     report += pictures(outdir, refs, shots, core)
     lines, aod_fails = always_on(cases, shots)
     report += lines
@@ -542,7 +573,7 @@ def main(argv):
     if argv[0] == "run":
         return run(argv[1], argv[2] if len(argv) > 2 else None)
     if argv[0] == "pictures":
-        # re-diff the screenshots of an earlier run: pictures OUTDIR [CORE]
+        # re-diff the screenshots of an earlier run against its references (OUTDIR/ref): pictures OUTDIR [CORE]
         shots = {f[:-4]: os.path.join(argv[1], "sim", f) for f in os.listdir(os.path.join(argv[1], "sim"))}
         ids = [c["id"] for c in json.load(open(CASES, encoding="utf-8"))["cases"]]
         print("\n".join(pictures(argv[1], ids, shots, argv[2] if len(argv) > 2 else None)))

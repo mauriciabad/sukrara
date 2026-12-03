@@ -5,7 +5,7 @@
 // Sukrara Aura: the reference implementation of the watch face (contracts/watchface/aura/SPEC.md).
 // THE source of truth for every number in the spec: the layout, the geometry and the look of every state, as one pure
 // function of the inputs. It is the design canvas's face component, unchanged in logic; the Garmin face must produce the
-// same numbers (contracts/watchface/aura/expect.json) and the same pictures (docs/img/aura/ref/*.png).
+// same numbers (contracts/watchface/aura/expect.json) and the same pictures (build.mjs --refs; garmin_test.py run).
 //
 // Use: node tools/watchface/build.mjs (writes expect.json and the PNGs), or open tools/watchface/render.html#cfg=<json>.
 // Coordinates: the screen's centre is (0, 0), y grows down, the screen is the circle r = 195 (device pixel = x + 195).

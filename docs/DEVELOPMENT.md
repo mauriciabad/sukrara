@@ -240,7 +240,7 @@ tools/release/test_release.py` (CI).
 
 ## Garmin face on CI
 
-Checks' `garmin` job (when `apps/garmin`, `contracts/`, `assets/`, `docs/img/aura/ref`, `tools/watchface` or its
+Checks' `garmin` job (when `apps/garmin`, `contracts/`, `assets/`, `tools/watchface` or its
 setup change) checks the face's words (`garmin_test.py words`, no SDK needed) and builds it on Linux (`ubuntu:22.04`:
 the SDK's simulator needs WebKitGTK 4.0) with `apps/garmin/build.sh aura`. The simulator runs there headless under Xvfb
 (`xvfb-run`; tried 2026-11-16 in that image: unit tests `PASSED`, the face drawn), and with no window manager its
@@ -255,7 +255,8 @@ muted, sensor ended, phone lost), one case per dial, always-on, private and Span
 compiles every watch of the manifest, and holds the face's peak memory to its budget (`face_memory.py`, ~2 min). `garmin-all` runs only on `gh workflow run checks.yml --ref next -f full=true`,
 after `garmin` and outside `gate` (180-minute timeout): a matrix with one job per watch of `apps/garmin/aura/manifest.xml`
 (`garmin-sdk.sh plan`'s `devices-json`), every case on the Descent, the fixed set (`AURA_GATE_CASES`) on the others
-(artifacts `garmin-test-all-<watch>`). Both jobs start from `.github/actions/garmin` (packages, SDK, device files, cache).
+(artifacts `garmin-test-all-<watch>`). Both jobs start from `.github/actions/garmin` (packages, SDK, device files, cache,
+Google Chrome for the reference pictures).
 
 `tools/ci/garmin-sdk.sh` gets what it needs, pinned in `tools/ci/garmin.lock`: the Connect IQ
 SDK (public download, sha256 checked) and the manifest's device files with their simulator fonts, which need a Garmin
@@ -428,7 +429,8 @@ The debug case loader (`build.sh aura cases`, `aura/manifest-cases.xml` with its
 every case of `cases.json` for 6 s each at the reference's clock, printing each case's layout; `garmin_test.py run`
 reads the prints (numbers against `expect.json`: positions ±0.5 px, angles ±0.1°, opacities ±0.01, strings and
 colours exact) and screenshots each case (`simshot.py`: `screencapture` of the simulator's window, cropped where the
-calibration marks are) to diff with `docs/img/aura/ref/` (`compare -fuzz 15%` equivalent; diff images in `<dir>/diff`
+calibration marks are) to diff with each case's reference, drawn from `aura.js` in the same run (`<dir>/ref`, headless
+Chrome) (`compare -fuzz 15%` equivalent; diff images in `<dir>/diff`
 and, against the dial-less references, `<dir>/diff-core`). The loader is debug only: `source-cases/` (every symbol
 `(:debug)`) is built by `cases.jungle` alone; the `debug` check fails if the face's `source/` names it or
 `monkey.jungle` builds it, and `verify_prg.sh` refuses a `.prg` that carries it.
@@ -456,7 +458,15 @@ use the watch's Customize menu.
 
 **CI**: [Garmin face on CI](#garmin-face-on-ci) (the SDK, a CI account's device files, a key made for the run).
 `fonts.py --check`, `gen.py --check` (settings) and `garmin_test.py words` need only Python; `garmin_test.py run`
-runs there under Xvfb (`xvfb-run`, Pillow 9+, ImageMagick's `import` for the screen).
+runs there under Xvfb (`xvfb-run`, Pillow 9+, ImageMagick's `import` for the screen, Google Chrome for the references).
+
+**Reference pictures** (#254): the Garmin tests draw their references from `tools/watchface` on every run, into their
+output folder (`apps/garmin/tools/refs.py`: headless Chrome, `CHROME` = its binary); none is committed. The watch app's
+and the data field's `expect.json` keep each case's input, budget and a fingerprint of its reference (mean colour per
+8 × 8 px cell): a new fingerprint is a NOTE, *the design changed*, never a failure (the budget is checked against the
+picture drawn now). `docs/img/app/ref` and `docs/img/aura/ref` hold only what the SPECs show (`app-build.mjs`,
+`build.mjs`); every picture on demand, into a folder outside the repo: `node tools/watchface/app-build.mjs --all <dir>`
+(or `--sheets <dir>`), `node tools/watchface/build.mjs --refs <dir>`.
 
 **Platform decisions** (research with sources in the round's notes; the Garmin facts in
 [docs/evidence/42-watch-faces/garmin.md](evidence/42-watch-faces/garmin.md)):

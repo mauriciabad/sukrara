@@ -33,8 +33,8 @@ import sys
 #   reads the alert contracts (the sound test page), draws the watch face with tools/watchface (the playground), and
 #   checks every site URL the apps' code opens and the release key App Links name (tools/release/android-cert.sha256).
 # - garmin: the Garmin apps (apps/garmin: the face, the watch app, the data field), the contracts their tests read (the watchface spec's cases and expect.json, the
-#   words, settings), the brand assets (its icons), the reference pictures its screenshots are diffed against
-#   (docs/img/aura/ref), the reference renderer (tools/watchface) and the CI setup it runs (tools/ci/garmin*,
+#   words, settings), the brand assets (its icons), the reference renderer its screenshots are diffed against
+#   (tools/watchface: the tests draw their references, #254) and the CI setup it runs (tools/ci/garmin*,
 #   .github/actions/garmin).
 GROUPS = {
     "android": (["apps/android/", "contracts/", "tools/", "assets/"], ["apps/android/fastlane/", "apps/android/CHANGELOG.md",
@@ -47,7 +47,7 @@ GROUPS = {
                  "apps/android/CHANGELOG.md",
                  "apps/macos/CHANGELOG.md", "apps/garmin/aura/CHANGELOG.md", "apps/garmin/app/CHANGELOG.md",
                  "apps/garmin/field/CHANGELOG.md", "apps/garmin/sdk/CHANGELOG.md"]),
-    "garmin": (["apps/garmin/", "contracts/", "assets/", "docs/img/aura/ref/", "tools/watchface/", "tools/garmin/",
+    "garmin": (["apps/garmin/", "contracts/", "assets/", "tools/watchface/", "tools/garmin/",
                 "tools/ci/garmin-sdk.sh", "tools/ci/garmin.lock", ".github/actions/garmin/"],
                ["apps/garmin/aura/CHANGELOG.md", "apps/garmin/app/CHANGELOG.md", "apps/garmin/field/CHANGELOG.md",
                 "apps/garmin/sdk/CHANGELOG.md", "contracts/apps/apps.json"]),

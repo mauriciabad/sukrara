@@ -1,5 +1,5 @@
 {
- "about": "Sukrara Aura reference cases (SPEC.md §9). Each case: id, group, title, expect (what must be true, in words), cfg (the inputs; anything missing takes the default in SPEC.md §3). Reference renders: docs/img/aura/ref/<id>.png (390×390, the screen 1:1, no bezel). Expected numbers: expect.json. Store/web renders: docs/img/aura/store/<id>.png (1168 px with the bezel, transparent). Regenerate both with node tools/watchface/build.mjs.",
+ "about": "Sukrara Aura reference cases (SPEC.md §9). Each case: id, group, title, expect (what must be true, in words), cfg (the inputs; anything missing takes the default in SPEC.md §3). Reference renders (390×390, the screen 1:1, no bezel): drawn by the tests (garmin_test.py run) and on demand (node tools/watchface/build.mjs --refs <dir>); the SPEC's few in docs/img/aura/ref. Expected numbers: expect.json. Store/web renders: docs/img/aura/store/<id>.png (1168 px with the bezel, transparent). Regenerate both with node tools/watchface/build.mjs.",
  "defaults": {
   "time": "10:09:36",
   "date": "Monday 16 November 2026"

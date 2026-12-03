@@ -2,9 +2,12 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sukrara Aura: regenerate the expectations and the reference pictures from the reference implementation (aura.js).
-//   node tools/watchface/build.mjs            expect.json + every PNG (needs Google Chrome; set CHROME to its binary)
+// Sukrara Aura: regenerate the expectations and the pictures from the reference implementation (aura.js).
+//   node tools/watchface/build.mjs            expect.json, the SPEC's pictures (PICTURED → docs/img/aura/ref/) and the
+//                                             store's (needs Google Chrome; set CHROME to its binary)
 //   node tools/watchface/build.mjs --json     expect.json only
+//   node tools/watchface/build.mjs --refs <dir>   every case's picture → <dir>/<id>.png (a folder outside the repo: to
+//                                             look at; garmin_test.py run draws its own into OUTDIR/ref)
 //   node tools/watchface/build.mjs --case <id> [--out <file.png>] [--size 390] [--bezel] [--cfg '{"lang":"es"}']   one
 //     picture; --cfg adds or replaces the case's inputs (SPEC.md §3), e.g. the same state in Spanish
 // Also writes a gallery of every case to the system temp folder (printed at the end) for a quick look.
@@ -42,6 +45,8 @@ function slim(v) {
   }
   return v;
 }
+// the committed reference pictures: the ones SPEC.md §9 shows; every other case is drawn on demand (--refs, the tests)
+export const PICTURED = ['glucose-in-range', 'alerts-very-low', 'glucose-old', 'glucose-no-readings', 'sensor-warmup', 'modes-aod'];
 const screen = (cfg) => Object.assign({ size: 390, bezel: false }, cfg);
 
 function writeExpect() {
@@ -81,15 +86,24 @@ if (flag('--case')) {
   const file = path.resolve(opt('--out', id + '.png'));
   await shoot(Object.assign({ size, bezel: flag('--bezel') }, c.cfg, JSON.parse(opt('--cfg', '{}'))), file, size);
   console.log('wrote', file);
+} else if (flag('--refs')) {
+  const dir = path.resolve(opt('--refs'));
+  const rel = path.relative(root, dir);
+  if (!rel.startsWith('..') && !path.isAbsolute(rel)) throw new Error(dir + ' is inside the repo: pick a folder outside it');
+  fs.mkdirSync(dir, { recursive: true });
+  await pool(cases.map((c) => () => shoot(screen(c.cfg), path.join(dir, c.id + '.png'), 390)), 4);
+  console.log('wrote', cases.length, 'reference pictures to', dir);
 } else {
   writeExpect();
   if (!flag('--json')) {
     fs.mkdirSync(refDir, { recursive: true });
     fs.mkdirSync(storeDir, { recursive: true });
-    const jobs = cases.map((c) => () => shoot(screen(c.cfg), path.join(refDir, c.id + '.png'), 390))
+    // the SPEC's pictures, and nothing else in their folder
+    for (const f of fs.readdirSync(refDir)) if (f.endsWith('.png') && !PICTURED.includes(f.slice(0, -4))) fs.rmSync(path.join(refDir, f));
+    const jobs = cases.filter((c) => PICTURED.includes(c.id)).map((c) => () => shoot(screen(c.cfg), path.join(refDir, c.id + '.png'), 390))
       .concat(store.map((s) => () => shoot(Object.assign({ size: 1168, bezel: true }, s.cfg), path.join(storeDir, s.id + '.png'), 1168)));
     await pool(jobs, 4);
-    console.log('wrote', cases.length, 'reference and', store.length, 'store pictures');
+    console.log('wrote', PICTURED.length, 'reference and', store.length, 'store pictures');
   }
   gallery();
 }

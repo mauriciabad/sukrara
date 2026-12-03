@@ -2,14 +2,19 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sukrara on Garmin: the reference pictures of every screen on every screen class, from the reference (app.js).
-//   node tools/watchface/app-build.mjs                  every class → docs/img/app/ref/<class>/<case>.png
-//   node tools/watchface/app-build.mjs --class r360     one class (ids: app.js CLS)
-//   node tools/watchface/app-build.mjs --sheets <dir>   also a contact sheet per class (<dir>/<class>.png)
+// Sukrara on Garmin: the reference pictures of the screens on every screen class, from the reference (app.js).
+//   node tools/watchface/app-build.mjs                  the committed set: one picture per screen (PICTURED) on every
+//                                                       class → docs/img/app/ref/<class>/<case>.png (SPEC §14)
+//   node tools/watchface/app-build.mjs --all <dir>      every case on every class → <dir>/<class>/<case>.png (a folder
+//                                                       outside the repo: to look at, never committed)
+//   node tools/watchface/app-build.mjs --sheets <dir>   a contact sheet of every case per class (<dir>/<class>.png),
+//                                                       outside the repo too
+//   node tools/watchface/app-build.mjs --class r360     one class (ids: app.js CLS), with any of the above
 //   node tools/watchface/app-build.mjs --list           the cases
 //   node tools/watchface/app-build.mjs --check          only the checks: no text cut by the screen or the rim, no word
 //                                                       under the watch's FONT_XTINY
-// Needs Google Chrome (set CHROME to its binary), as build.mjs.
+// Needs Google Chrome (set CHROME to its binary), as build.mjs. The tests draw their own references (app_test.py,
+// field_test.py): no picture here is a test's baseline.
 
 import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
@@ -89,6 +94,10 @@ export const CASES = [
   ['complications', { screen: 'faceCx' }],
 ];
 
+// the committed pictures: one case per screen of SPEC §1 (§14.6's rows), the rest on demand (--all, --sheets)
+export const PICTURED = ['glance', 'setup', 'update-phone', 'app', 'app-numbers', 'list', 'log-amount', 'log-hold',
+  'mute-lengths', 'muted', 'notification', 'alert-low', 'field-band', 'complications'];
+
 function shoot(hash, file, w, h) {
   const url = pathToFileURL(path.join(here, 'app-render.html')).href + '#' + hash;
   const a = ['--headless=new', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000',
@@ -115,23 +124,37 @@ if (args.includes('--check')) process.exit(clippedN ? 1 : 0);
 if (clippedN && !args.includes('--force')) { console.log(clippedN, 'screens cut a text or draw a word under xtiny'); process.exit(1); }
 const only = opt('--class');
 const classes = Object.keys(WL.CLS).filter((k) => !only || k === only);
-const sheets = opt('--sheets');
+const all = opt('--all'), sheets = opt('--sheets');
+// on-demand pictures go outside the repo (they are looked at, never committed)
+for (const d of [all, sheets].filter(Boolean)) {
+  const rel = path.relative(root, path.resolve(d));
+  if (!rel.startsWith('..') && !path.isAbsolute(rel)) { console.log('app-build: ' + d + ' is inside the repo: pick a folder outside it'); process.exit(2); }
+}
 const jobs = [];
 for (const k of classes) {
-  const cl = WL.CLS[k], dir = path.join(refDir, DIRS[k]);
-  fs.mkdirSync(dir, { recursive: true });
-  for (const [id, cfg] of CASES) {
-    const c = Object.assign({ cls: k }, cfg);
-    jobs.push(() => shoot('cfg=' + encodeURIComponent(JSON.stringify(c)), path.join(dir, id + '.png'), cl.w, cl.h));
+  const cl = WL.CLS[k];
+  if (all) {
+    const dir = path.join(path.resolve(all), DIRS[k]);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const [id, cfg] of CASES) jobs.push(() => shoot('cfg=' + encodeURIComponent(JSON.stringify(Object.assign({ cls: k }, cfg))), path.join(dir, id + '.png'), cl.w, cl.h));
+  }
+  if (!all && !sheets) {
+    // the committed set, and nothing else in its folder
+    const dir = path.join(refDir, DIRS[k]);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const f of fs.readdirSync(dir)) if (f.endsWith('.png') && !PICTURED.includes(f.slice(0, -4))) fs.rmSync(path.join(dir, f));
+    for (const [id, cfg] of CASES.filter(([id]) => PICTURED.includes(id))) {
+      jobs.push(() => shoot('cfg=' + encodeURIComponent(JSON.stringify(Object.assign({ cls: k }, cfg))), path.join(dir, id + '.png'), cl.w, cl.h));
+    }
   }
   if (sheets) {
-    fs.mkdirSync(sheets, { recursive: true });
+    fs.mkdirSync(path.resolve(sheets), { recursive: true });
     const cols = Math.max(4, Math.floor(3000 / (cl.w + 16))), rows = Math.ceil(CASES.length / cols);
     const W = 40 + cols * (cl.w + 16), H = 120 + rows * (cl.h + 44);
     const sh = { title: DIRS[k] + ' · ' + cl.name + ' (' + cl.w + ' × ' + cl.h + (cl.mip ? ', MIP 64 colours' : ', AMOLED') + (cl.touch ? ', touch' : ', buttons only') + ')',
       sub: 'Every screen of contracts/watchface/app/SPEC.md §1 from tools/watchface/app.js at 1:1 px (cls: ' + k + ').', items: CASES.map(([id, cfg]) => ({ id, cfg: Object.assign({ cls: k }, cfg) })) };
-    jobs.push(() => shoot('sheet=' + encodeURIComponent(JSON.stringify(sh)), path.join(sheets, DIRS[k] + '.png'), W, H));
+    jobs.push(() => shoot('sheet=' + encodeURIComponent(JSON.stringify(sh)), path.join(path.resolve(sheets), DIRS[k] + '.png'), W, H));
   }
 }
 await pool(jobs, 4);
-console.log('wrote', jobs.length, 'pictures for', classes.join(', '));
+console.log('wrote', jobs.length, 'pictures for', classes.join(', '), all || sheets ? 'to ' + [all, sheets].filter(Boolean).join(', ') : 'to ' + path.relative(root, refDir));
