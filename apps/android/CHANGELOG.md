@@ -4,6 +4,10 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.20.0 — 2026-12-04
+
+- **Quicker messages to the Garmin watch**: Sukrara sends the glucose history packed, a character per reading instead of a number, and the watch app's day of it as many points as its chart can show (every 5 minutes for the last 12 hours, every 10 before): the watch app's message for a full day is a third smaller (3.8 → 2.6 KB) and reaches the watch seconds sooner. Sukrara's Garmin apps need their update with the same watch format (6); until then they keep the current glucose and say to update them, as the Garmin page does ([#255](https://github.com/mauriciabad/sukrara/issues/255)).
+
 ## 0.19.1 — 2026-12-03
 
 - **Reading directly still reaches LibreView, drawn**: *Read your sensor directly?* now draws Sukrara's path as sensor → Sukrara → LibreView, the reading going on up to LibreView after it lands in Sukrara, as Sukrara uploads it there.
