@@ -273,6 +273,11 @@ other="$(commit "$base" "new work" docs/y.txt 'new')"
 judge "a merge bringing back an old-history commit fails" fail rewritten "$(SUKRARA_REWRITTEN_OLD="$old" static_range "$base..$merged")"
 judge "new work beside the old history passes" pass rewritten "$(SUKRARA_REWRITTEN_OLD="$old" static_range "$base..$other")"
 judge "an old commit this clone lacks passes" pass rewritten "$(SUKRARA_REWRITTEN_OLD=0123456789abcdef0123456789abcdef01234567 static_range "$base..$merged")"
+# the real case: the old history shares no commit with the new one (its root was rewritten), so there's no merge base
+oldroot="$(git -C "$root" commit-tree "$(git -C "$root" rev-parse "$base^{tree}")" -m "the old history's root")"
+stale="$(commit "$oldroot" "a stale branch's work" docs/z.txt 'stale')"
+judge "a stale old-history branch pushed as a range fails" fail rewritten "$(SUKRARA_REWRITTEN_OLD="$oldroot" static_range "$base..$stale")"
+judge "merging an unrelated old-history branch fails" fail rewritten "$(SUKRARA_REWRITTEN_OLD="$oldroot" python3 -I "$root/tools/check/check.py" --only coupling --merge-of "$(merge "$base" "$stale" "Merge unrelated")" 2>&1 | grep '^FAIL')"
 
 if [ "$fails" -gt 0 ]; then echo "$fails self-test case(s) failed"; exit 1; fi
 echo "all check self-tests passed"

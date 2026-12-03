@@ -1449,18 +1449,41 @@ CATALOG = ANDROID + "gradle/libs.versions.toml"
 PRERELEASE = re.compile(r"(?i)-(alpha|beta|rc|dev|eap|snapshot)")
 
 
-def check_rewritten(ch, rep):
-    """rewritten: see the module doc."""
-    head = ch.rev or "HEAD"
+def rewritten_in(head):
+    """The first old-history commit (tools/check/rewritten.json) that `head` contains, or None."""
     olds = os.environ.get("SUKRARA_REWRITTEN_OLD", "").split() or load("rewritten.json").get("old", [])  # env: selftest
     for old in olds:
         if subprocess.run(["git", "cat-file", "-e", old + "^{commit}"], cwd=ROOT, capture_output=True).returncode:
             continue  # not in this clone: nothing can bring it in from here
-        r = subprocess.run(["git", "merge-base", "--is-ancestor", old, head], cwd=ROOT, capture_output=True)
-        if r.returncode == 0:
-            rep.add("FAIL", "rewritten", "%s contains %s, a commit of the history from before the #254 rewrite (every old\n"
-                    "picture comes back with it). It came from a stale branch, worktree or stash: redo its work on top of\n"
-                    "origin/next (cherry-pick its own commits) instead of merging it." % (head, old[:12]))
+        if subprocess.run(["git", "merge-base", "--is-ancestor", old, head], cwd=ROOT, capture_output=True).returncode == 0:
+            return old
+    return None
+
+
+def rewritten_text(head, old):
+    return ("%s contains %s, a commit of the history from before the #254 rewrite (every old\n"
+            "picture comes back with it). It came from a stale branch, worktree or stash: redo its work on top of\n"
+            "origin/next (cherry-pick its own commits) instead of merging it." % (head, old[:12]))
+
+
+def check_rewritten(ch, rep):
+    """rewritten: see the module doc."""
+    head = ch.rev or "HEAD"
+    old = rewritten_in(head)
+    if old:
+        rep.add("FAIL", "rewritten", rewritten_text(head, old))
+
+
+def refuse_rewritten(head):
+    """Check rewritten before any merge-base: the old history shares no commit with the new one, so a range or merge
+    that brings it has no merge base and would otherwise stop at a bare git error."""
+    old = rewritten_in(head)
+    if old:
+        rep = Report()
+        rep.add("FAIL", "rewritten", rewritten_text(head, old))
+        rep.show()
+        print("\nChecks failed (tools/check/run.sh). Fix them; the rules and why are in CLAUDE.md.")
+        sys.exit(1)
 
 
 def check_prerelease(ch, rep):
@@ -1553,6 +1576,7 @@ def main(argv):
         ch = Change(["--cached"], "")
     elif mode == "merge-of":  # re-judge a past merge commit as the commit-msg hook would have (calibration)
         p1, p2 = git("rev-parse", arg + "^1", arg + "^2").split()
+        refuse_rewritten(p2)
         ch = Change([git("merge-base", p1, p2).strip(), p2], p2)
         messages = git("log", "--format=%B%x00", "%s..%s" % (p1, p2)).split("\0") + [git("log", "-1", "--format=%B", arg)]
         strict = True
@@ -1561,6 +1585,7 @@ def main(argv):
             messages = [f.read()]
         merge_head = git("rev-parse", "-q", "--verify", "MERGE_HEAD", ok=True).strip()
         if merge_head:  # a merge brings in a whole branch: judge the branch, strictly
+            refuse_rewritten(merge_head)
             base = git("merge-base", "HEAD", merge_head).strip()
             ch = Change([base, merge_head], merge_head)
             messages += git("log", "--format=%B%x00", "HEAD.." + merge_head).split("\0")
@@ -1572,6 +1597,7 @@ def main(argv):
             arg = "origin/main..HEAD" if main_ref else "HEAD~1..HEAD"
         a, _, b = arg.partition("..")
         b = b.lstrip(".") or "HEAD"
+        refuse_rewritten(b)
         base = git("merge-base", a, b).strip()
         ch = Change([base, b], b)
         messages = git("log", "--format=%B%x00", "%s..%s" % (a, b)).split("\0")
