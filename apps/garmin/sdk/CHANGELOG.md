@@ -4,6 +4,10 @@ Each release of SukraraFace (GitHub tag `face-sdk-v<version>`), newest first: `t
 entry from the [change files](../../../changes/README.md) that name it. Up to Sukrara 0.17.1 it went out with every
 Sukrara release (as 5.0.0), in the shared [changelog](../../../CHANGELOG.md).
 
+## 6.0.0 — 2026-12-03
+
+- **Quicker messages from the phone**: the glucose history comes packed, a character per reading instead of a number, and the watch app's day of it as many points as its chart can show (every 5 minutes for the last 12 hours, every 10 before), so the watch app's message for a full day is a third smaller (3.8 → 2.6 KB) and reaches the watch seconds sooner; a face's is up to a fifth smaller (720 → 580 bytes), the data field's up to a third (460 → 320). Needs Sukrara for Android with the same watch format (6): until both are updated, the watch keeps the current glucose and says which one to update ([#255](https://github.com/mauriciabad/sukrara/issues/255)).
+
 ## 5.1.1 — 2026-12-03
 
 - **Published again**: this release replaces the previous version's GitHub release, which was removed when the repository's history was slimmed ([#254](https://github.com/mauriciabad/sukrara/issues/254)); nothing changed in it.
