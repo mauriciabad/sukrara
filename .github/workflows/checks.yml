@@ -116,8 +116,9 @@ jobs:
         # without the owner's key; the guard on preReleaseBuild only stops real release builds.
         # verifyGoldens compares every golden the tests drew with its module's goldens/ (recorded on this same runner
         # image by goldens.yml, so pixel by pixel); a difference leaves the pictures in build/goldens-report.
-        # `check` includes spotlessCheck (ktlint + Compose rules + GPL header; QualityConventionPlugin).
-        run: ./gradlew --no-daemon check -x lint
+        # `check` includes spotlessCheck (ktlint + Compose rules + GPL header; QualityConventionPlugin). --continue: every
+        # module's failures (and goldens report) in one run, not only the first module's.
+        run: ./gradlew --no-daemon --continue check -x lint
       # Room exports each schema version while compiling; one the build changed but nobody committed would ship a
       # database that old installs can't open (tools/check room-schema keeps committed versions unchanged).
       - name: Room schemas the build exported are committed
