@@ -74,9 +74,9 @@ class NoticeCardTest {
             Regex(
                 """\b(SettingsBanner|SettingsBannerContent|BannerTitleHeader|BannerHeader)\(|colorScheme\.errorContainer|cs\.errorContainer""",
             )
-        // the error container elsewhere is no notice: the theme, a swipe's armed delete, the pen's floating read card
+        // the error container elsewhere is no notice: the theme, a swipe's armed delete, the pen read's moment
         // (it shakes on a failed read) and the new-sensor page's "untested" tag
-        val allowed = setOf("Notice.kt", "SukraraTheme.kt", "SwipeToDelete.kt", "PenReadCard.kt", "NewSensorScreen.kt")
+        val allowed = setOf("Notice.kt", "SukraraTheme.kt", "SwipeToDelete.kt", "PenMomentScreen.kt", "NewSensorScreen.kt")
         val android = File("../..").canonicalFile
         val hits =
             android

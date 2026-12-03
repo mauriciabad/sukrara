@@ -68,7 +68,7 @@ enum class PenReading(
     }
 }
 
-/** What the read card shows; [stage] first, the rest filled by the stage. */
+/** What the read's moment shows; [stage] first, the rest filled by the stage. */
 data class PenReadState(
     val stage: Stage,
     val serial: String? = null,
@@ -133,7 +133,7 @@ class Pens(
     /** The ledger as the screens see it (pens, open questions). */
     val ledger: StateFlow<Ledger> = _ledger.asStateFlow()
 
-    /** The read card's state (null = no card). */
+    /** The read moment's state (null = none). */
     val read: StateFlow<PenReadState?> = _read.asStateFlow()
 
     private val _progress = MutableStateFlow<Float?>(null)

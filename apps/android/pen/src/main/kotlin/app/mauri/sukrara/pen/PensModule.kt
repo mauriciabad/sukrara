@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
- * The pens area (`AppGraph` composes it with one line): [pens] (the runtime), the read card's notifications, the tap
+ * The pens area (`AppGraph` composes it with one line): [pens] (the runtime), the read's notifications, the tap
  * component that is enabled only while pens can be read, and the pen timer.
  */
 class PensModule(
@@ -175,7 +175,7 @@ class PensModule(
         notices.sync(pens.ledger.value, log.all().map(PenRecords::entry))
     }
 
-    /** The notification's *Undo*: the card's read, while nothing changed since. */
+    /** The notification's *Undo*: the read's, while nothing changed since. */
     suspend fun undoLast() {
         val undone =
             pens.read.value
@@ -337,7 +337,7 @@ class PensModule(
     }
 }
 
-/** The `Application` gives the pen components (read card, notification buttons, timer) their module. */
+/** The `Application` gives the pen components (read moment, notification buttons, timer) their module. */
 interface PensHost {
     val pens: PensModule
 }
