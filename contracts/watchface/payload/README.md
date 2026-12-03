@@ -1,4 +1,4 @@
-# Sukrara's watch payload (version 5)
+# Sukrara's watch payload (version 6)
 
 What the phone sends Sukrara's Connect IQ apps, and what they send back: everything a watch shows from Sukrara
 (`../aura/SPEC.md` §3 for the face, `../app/SPEC.md` for the app once designed), decided by Sukrara exactly as the card
@@ -54,7 +54,7 @@ The same dictionary, two ways (both carry it whole, so either alone keeps the ap
    treatment, a setting, a ring), to each installed Sukrara app id on each connected watch, each with its own profile.
    Wire format: Garmin's Monkey C serialization (string block `0xABCDABCD`, data block `0xDA7ADA7A`, big-endian;
    Android writes it itself, `MonkeyC`). The app's background wakes on it (`registerForPhoneAppMessageEvent`) and
-   hands it on (`Background.exit`, under its ~8 KB; the app profile stays under 6 KB with a full day and 64 entries, `theAppsDayFitsItsBackground`). Every background run
+   hands it on (`Background.exit`, under its ~8 KB; the app profile stays under 5 KB with a full day and 64 entries, `theAppsDayFitsItsBackground`). Every background run
    (push or fetch) also leaves its result in the app's storage (`linkHandoff`, with a run id), picked up at
    the next draw when Garmin doesn't call `onBackgroundData` (#244); the id makes a run count once. Retries and the
    stuck rule (docs/43) hold **per app on each watch**: one app's failed message is sent again without sending the
@@ -77,7 +77,7 @@ phone shows it (*On the watch*) and logs it (`adb logcat -s Sukrara.Garmin`, wit
 | Key | `face` | `app` | `field` |
 |---|---|---|---|
 | `v`, `p`, `sent`, `unit`, `bands`, `g`, `st` | ✓ | ✓ | ✓ |
-| `hist` | 36 (3 h) | 288 (24 h: the app zooms 3 / 6 / 12 / 24 h itself, 12 h by default) | 36 (3 h: its sparkline, up to 3 h as the slot's width allows) |
+| `hist` | 36 (3 h) | 216 (24 h: every 5 min for 12 h, then every 10; the app zooms 3 / 6 / 12 / 24 h itself, 12 h by default) | 36 (3 h: its sparkline, up to 3 h as the slot's width allows) |
 | `ring` | — (a face can't vibrate) | ✓ | ✓ |
 | `last`, `sensor` | ✓ | ✓ | — |
 | `tir` (today) | ✓ | — | — |
@@ -93,14 +93,33 @@ Every profile:
 
 | Key | Value |
 |---|---|
-| `v` | `5`. An app of another version reads only what never moves (below, *Versions*); it ignores any other profile and anything that isn't a dictionary with a whole-number `v`, `p` and `sent` |
+| `v` | `6`. An app of another version reads only what never moves (below, *Versions*); it ignores any other profile and anything that isn't a dictionary with a whole-number `v`, `p` and `sent` |
 | `p` | the profile: `face` (every watch face) / `app` / `field` |
 | `sent` | the phone's clock when it was built |
 | `unit` | `mgdl` / `mmol` (the watch converts: mg/dL ÷ 18.0182, one decimal) |
 | `bands` | the person's limits, mg/dL: `[veryLow, low, tight, high, veryHigh, extremelyHigh]` (Sukrara's `Bands`, in order) |
 | `g` | the newest reading, or null (none, or not monitoring): `t` its time, `v` mg/dL (39 = LO, 401 = HI), `rate` mg/dL/min, `band` THE trend's band −3…3 (±3 = the doubled arrow), `deg` the arrow's rotation (negative = up); `rate` / `band` / `deg` null without a trend (and always for LO / HI) |
-| `hist` | the profile's number of readings before `g` (above), oldest first: slot i of n is the reading nearest `g.t − 300 s × (n − i)` within 150 s, else null; `[]` without `g` |
+| `hist` | the profile's number of readings before `g` (above) as one string, oldest first (below, *hist*); `""` without `g` |
 | `st` | the pill's status (Sukrara's alert runtime), null = none: `{k: needed, side}`, `{k: taken, side, until}` (quiet after a treatment), `{k: paused, side, until}` (a side muted), `{k: muted, until}` (Mute all); `side` `low` / `high`; `until` −1 = no end |
+
+### `hist`
+
+**The slots.** Slot k, counted back from `g` (1 = the one before it), stands `5k` minutes before `g.t` for k ≤ 144
+(12 h), then every 10 minutes: `5 × (144 + 2 × (k − 144))` (slot 216 = 24 h); each holds the reading nearest its time
+within 150 s, else none (a gap). Never more points than a chart shows (#255): the app's chart is up to about 355 px
+wide (the widest watch), so at each zoom a point is every 2–3 px there (24 h every 10 min, 12 h every 5) or as dense as
+the readings come (6 h, 3 h); the face's and the field's sparklines take 3 h every 5 min.
+
+**The string.** A character per slot, oldest first, each one of the 91 from `#` (0x23) to `~` (0x7E) without `\` (none
+that JSON or Monkey C escapes), its index i the slot's reading:
+- i 0…88: the reading before it (the slot's nearest older reading, across gaps) + (i − 44) mg/dL;
+- i 89 (`}`): no reading in this slot;
+- i 90 (`~`): the reading on its own in the next two characters, `91 × i₁ + i₂` mg/dL: the first reading always, and
+  any more than 44 from the one before (LO 39 and HI 401 as everywhere).
+
+A day of readings is 218 characters (a list of numbers was 1,440 bytes in Garmin's serialization, 5 each; a string
+is its bytes plus 3, its reference 5). The phone writes it (Android `WatchHistory.pack`), every watch reads it with
+`SukraraFace.readings` (the barrel; `slotMin(k)` its minutes); `cases.json` `hist` checks both ways.
 
 The face and the app:
 
@@ -318,5 +337,9 @@ an older app would misread it (CLAUDE.md: the wire formats are versioned; every 
 an older app ignores needs no raise. Version 4 (#199): the profiles and `p`, the app's and the data field's keys, the
 entries, undo and mute endpoints; the face's keys as in version 3. Version 5 (#199): the face profile is `face` (was
 `aura`) at `GET /sukrara/face` (was `/sukrara/aura`), the one profile of every watch face, Sukrara's or another's;
-its keys as in version 4. Another face reads `v` too: a raise is said on the developer page, and the SukraraFace
-barrel's major version (`apps/garmin/sdk/manifest.xml`, `SukraraFace.VERSION`) is the new `v`.
+its keys as in version 4. Version 6 (#255): `hist` is one string, a character per slot (*hist*), and the app's is 216
+slots, every 10 minutes past 12 h (it was 288 numbers, every 5 minutes: the app's message for a full day goes from 3.8
+to 2.6 KB); everything else as in version 5. Another face reads `v` too: a raise is said on the developer page, and the
+SukraraFace barrel's major version (`apps/garmin/sdk/manifest.xml`, `SukraraFace.VERSION`) is the new `v` (its release
+sets it: `release.py face-sdk=<v>.0.0`; until then `link_cases.py --check` lets the major before stand while a change
+file names `face-sdk`).

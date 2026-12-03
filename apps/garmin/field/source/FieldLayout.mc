@@ -48,7 +48,7 @@ class FieldInput {
         var n = h.size();
         for (var i = 0; i < n; i++) {
             if (h[i] instanceof Number || h[i] instanceof Float) {
-                hm.add(5 * (n - i));
+                hm.add(SukraraFace.slotMin(n - i));
                 hv.add(h[i]);
             }
         }
@@ -116,15 +116,17 @@ module FieldLayout {
     const BIGV = [0.656, 0.43, 0.569, 0.592, 0.621, 0.602, 0.617, 0.529, 0.621, 0.578, 0.253, 0.253, 0.548, 0.737, 0.699, 0.415];
     const GREY_LIMIT = 0x5C5C62;
 
-    // the class's palette (app.js PAL / PAL_MIP)
+    // the class's palette (app.js PAL / PAL_MIP). Constants, not array literals in the call: a literal takes a stack
+    // slot per item while it is built, and the data field's stack is small (#276)
+    const PAL_KEYS = ["ink", "soft", "dim", "faint", "grey", "veryLow", "low", "tight", "target", "high", "veryHigh", "extremelyHigh"];
+    const PAL_MIP = [0xFFFFFF, 0xAAAAAA, 0x555555, 0x555555, 0xAAAAAA, 0xFF0000, 0xFF5555, 0x00FF55, 0xAAFF00, 0xFFAA00, 0xFF5500,
+        0xFF55FF];
+    const PAL_AMOLED = [0xFFFFFF, 0xA3A3A8, 0x6E6E73, 0x3A3A3E, 0x8E8E93, 0xC2413B, 0xF0524F, 0x3DD47A, 0x8CC63F, 0xF5A524, 0xFF7A45,
+        0xE35BD0];
+
     function pal(k as String) as Number {
-        var mip = FieldFontTable.MIP;
-        var keys = ["ink", "soft", "dim", "faint", "grey", "veryLow", "low", "tight", "target", "high", "veryHigh", "extremelyHigh"];
-        var i = keys.indexOf(k);
-        var a = mip
-            ? [0xFFFFFF, 0xAAAAAA, 0x555555, 0x555555, 0xAAAAAA, 0xFF0000, 0xFF5555, 0x00FF55, 0xAAFF00, 0xFFAA00, 0xFF5500, 0xFF55FF]
-            : [0xFFFFFF, 0xA3A3A8, 0x6E6E73, 0x3A3A3E, 0x8E8E93, 0xC2413B, 0xF0524F, 0x3DD47A, 0x8CC63F, 0xF5A524, 0xFF7A45, 0xE35BD0];
-        return a[i < 0 ? 0 : i] as Number;
+        var i = PAL_KEYS.indexOf(k);
+        return (FieldFontTable.MIP ? PAL_MIP : PAL_AMOLED)[i < 0 ? 0 : i] as Number;
     }
 
     function bw(s as String, fs as Numeric) as Float {
@@ -201,37 +203,33 @@ module FieldLayout {
         return pal(d.band(d.g as Number));
     }
 
-    // the value and its arrow as one group (app.js value()); [anchor] -1 start, 0 middle; [col] null = its colour
+    // the value and its arrow as one group (app.js value()); [anchor] -1 start, 0 middle; [col] null = its colour. Its
+    // arguments hold what it works out (no other locals) and its atlas key comes from here: the data field's stack is
+    // small (the alert's value overflowed it, #276). The value's cap is fs × 0.668, the arrow's box 0.78 caps, after a
+    // gap of fs × 0.1
     function value(g as FieldG, d as FieldInput, x as Numeric, y as Numeric, fs as Numeric, anchor as Number, arrow as Boolean,
             inverted as Boolean, col as Number?) as Void {
         var str = fmtG(d);
         var vw = bw(str, fs);
-        var cap = fs * 0.668;
-        var box = cap * 0.78;
-        var gap = fs * 0.1;
-        var showArrow = arrow && d.deg != null && !str.equals("LO") && !str.equals("HI");
-        var w = vw + (showArrow ? gap + box : 0);
-        var x0 = anchor < 0 ? x : x - w / 2.0;
-        var c = col != null ? col : valColour(d, inverted);
-        g.t(x0, y, str, fs, c, -1, 0);
+        arrow = arrow && d.deg != null && !str.equals("LO") && !str.equals("HI");
+        x = anchor < 0 ? x : x - (vw + (arrow ? fs * 0.1 + fs * 0.668 * 0.78 : 0)) / 2.0;
+        col = col != null ? col as Number : valColour(d, inverted);
+        g.t(x, y, str, FieldDraw.font(fs), col, -1, 0);
         if (d.age >= 5) {
-            g.l(FieldMath.r1(x0 - 4), FieldMath.r1(y - cap / 2), FieldMath.r1(x0 + vw + 4), FieldMath.r1(y - cap / 2), c, 1.0,
-                FieldMath.max(3, fs * 0.05), 0, 0, true);
+            g.l(FieldMath.r1(x - 4), FieldMath.r1(y - fs * 0.668 / 2), FieldMath.r1(x + vw + 4), FieldMath.r1(y - fs * 0.668 / 2),
+                col, 1.0, FieldMath.max(3, fs * 0.05), 0, 0, true);
         }
-        if (showArrow) {
-            var ax = x0 + vw + gap + box / 2;
-            var ay = y - cap / 2;
-            if (d.age >= 5) {
-                g.c(FieldMath.r1(ax), FieldMath.r1(ay), FieldMath.r1(box * 0.28), c, 1.0, box * 0.1);
-            } else {
-                g.arrow(FieldMath.r1(ax), FieldMath.r1(ay), box, FieldMath.r1(d.deg as Float), d.doubled, c);
-            }
+        if (!arrow) {
+            return;
         }
-    }
-
-    // Sukrara Aura's sparkline (app.js auraSpark, Aura's SPEC §6.5), scaled by [sc], in the box x0 … x1, y0 … y1
-    function spark(g as FieldG, d as FieldInput, x0 as Float, x1 as Float, y0 as Float, y1 as Float, sc as Float) as Void {
-        new FieldSpark(d, x0, x1, y0, y1, sc).draw(g, d);
+        // the arrow's centre
+        x = x + vw + fs * 0.1 + fs * 0.668 * 0.78 / 2;
+        y = y - fs * 0.668 / 2;
+        if (d.age >= 5) {
+            g.c(FieldMath.r1(x), FieldMath.r1(y), FieldMath.r1(fs * 0.668 * 0.78 * 0.28), col, 1.0, fs * 0.668 * 0.78 * 0.1);
+        } else {
+            g.arrow(FieldMath.r1(x), FieldMath.r1(y), fs * 0.668 * 0.78, FieldMath.r1(d.deg as Float), d.doubled, col);
+        }
     }
 
     // half the screen's width at height [y] (units), 2 px in (app.js edgeX: the field draws no rim)
@@ -337,7 +335,7 @@ module FieldLayout {
         value(g, d, 0, -8, 116, 0, true, ink != null, ink);
         if (ink == null) {
             var Wd = 100 / Math.ln(7) * 1.4 * Math.ln(19) + 24 * 1.4;
-            spark(g, d, -Wd / 2, Wd / 2, 26.0, 110.0, 1.4);
+            new FieldSpark(d, -Wd / 2, Wd / 2, 26.0, 110.0, 1.4).draw(g, d);
         }
         if (d.age >= 1.5) {
             g.w(0, 150, d.readAt, FieldDraw.XT, ink != null ? ink : pal("soft"), 0);
@@ -365,7 +363,7 @@ module FieldLayout {
             }
             h = (sb[3] as Float) - 16; // the value's baseline
             value(g, d, x0, h, fs, -1, false, false, null);
-            spark(g, d, x0 + vw + 14, x0 + gw, h - fs * 0.668 - 8, h, FieldMath.min(1.0, fs / 88.0));
+            new FieldSpark(d, x0 + vw + 14, x0 + gw, h - fs * 0.668 - 8, h, FieldMath.min(1.0, fs / 88.0)).draw(g, d);
             return true;
         }
         return false;
@@ -426,7 +424,7 @@ module FieldLayout {
             var why = d.g == null ? WatchUi.loadResource(Rez.Strings.NoReadings) as String
                 : Lang.format(WatchUi.loadResource(Rez.Strings.NoReadingSince) as String, [d.readAt]);
             label(g, 0, FieldFontTable.RECT ? -FieldDraw.hh() + 40 : -128, pal("soft"), 0);
-            g.t(0, -8, "---", 116, pal("grey"), 0, 0);
+            g.t(0, -8, "---", FieldDraw.font(116), pal("grey"), 0, 0);
             g.w(0, 60, why, FieldDraw.fitRole(why, FieldDraw.TI, 2 * FieldDraw.hw() - 60), pal("soft"), 0);
             return;
         }
@@ -438,38 +436,54 @@ module FieldLayout {
         if (fv[5]) {
             label(g, cx, (fv[2] as Float) + FieldDraw.capOf(FieldDraw.XT) + 3, pal("soft"), 0);
         }
-        g.t(cx, (fv[3] as Float) - 4, "---", fv[4] as Float, pal("grey"), 0, 0);
+        g.t(cx, (fv[3] as Float) - 4, "---", FieldDraw.font(fv[4] as Float), pal("grey"), 0, 0);
     }
 
     // --- the field's own alert, the whole page (app.js S.dfAlert) ---
-    // [kind] the phone's (very_low … no_data), [word] its word, [line] "Sukrara · now"
+    // [kind] the phone's (very_low … no_data), [word] its word, [line] "Sukrara · now". The data field's stack is about
+    // 100 slots under the view's onUpdate (each argument and local takes one, a call a few more): the alert's value
+    // overflowed it on every class but the 390's (#276), so the alert keeps few locals and lays its word and its line
+    // out in calls of their own that return before the value is laid out
     function alert(d as FieldInput, kind as String, word as String, line as String) as FieldG {
         var g = new FieldG();
-        var bands = {"very_low" => "veryLow", "low" => "low", "high" => "high", "very_high" => "veryHigh",
-            "extremely_high" => "extremelyHigh"};
-        var b = kind.equals("no_data") ? "grey" : bands[kind] != null ? bands[kind] as String
-            : d.g != null ? d.band(d.g as Number) : "grey";
+        var b = alertBand(d, kind);
         var col = pal(b);
-        var hw = FieldDraw.hw();
-        var hh = FieldDraw.hh();
-        g.r(-hw - 2, -hh - 2, 2 * hw + 4, 2 * hh + 4, col, 1.0);
-        var W0 = b.equals("veryLow") || b.equals("low") ? inkOn(col) : inkBy(col);
-        // the word in medium, else smaller (never under xtiny), the bell before it: both inside the screen's width at
-        // the word's top (the circle cuts it there); the line inside it where it stands
-        // the bell's box 1.2 × the word's capitals (its drawing about as tall as them), 4 units before it (app.js)
-        var wf = FieldDraw.fitRole(word, FieldDraw.ME, FieldMath.min(2 * hw - 90,
+        g.r(-FieldDraw.hw() - 2, -FieldDraw.hh() - 2, 2 * FieldDraw.hw() + 4, 2 * FieldDraw.hh() + 4, col, 1.0);
+        var ink = b.equals("veryLow") || b.equals("low") ? inkOn(col) : inkBy(col);
+        alertWord(g, word, ink);
+        if (d.g != null) {
+            value(g, d, 0, 30, 116, 0, true, true, ink);
+        }
+        alertLine(g, line, ink);
+        return g;
+    }
+
+    // the alert's colour: its level's band; a rate alert the value's (grey without one), no data grey
+    function alertBand(d as FieldInput, kind as String) as String {
+        var i = ["very_low", "low", "high", "very_high", "extremely_high"].indexOf(kind);
+        if (i >= 0) {
+            return ["veryLow", "low", "high", "veryHigh", "extremelyHigh"][i] as String;
+        }
+        return kind.equals("no_data") || d.g == null ? "grey" : d.band(d.g as Number);
+    }
+
+    // the word in medium, else smaller (never under xtiny), the bell before it: both inside the screen's width at the
+    // word's top (the circle cuts it there); the bell's box 1.2 × the word's capitals (its drawing about as tall as
+    // them), 4 units before it (app.js)
+    function alertWord(g as FieldG, word as String, ink as Number) as Void {
+        var wf = FieldDraw.fitRole(word, FieldDraw.ME, FieldMath.min(2 * FieldDraw.hw() - 90,
             2 * edgeX(-88 - FieldDraw.capOf(FieldDraw.ME)) - FieldDraw.capOf(FieldDraw.ME) * 1.2 - 12));
         var bs = FieldDraw.capOf(wf) * 1.2;
         var wd = FieldDraw.ww(word, wf) + bs + 4;
-        g.icon(-wd / 2 + bs / 2, -88 - FieldDraw.capOf(wf) / 2, bs, W0);
-        g.w(-wd / 2 + bs + 4, -88, word, wf, W0, -1);
-        if (d.g != null) {
-            value(g, d, 0, 30, 116, 0, true, true, W0);
-        }
+        g.icon(-wd / 2 + bs / 2, -88 - FieldDraw.capOf(wf) / 2, bs, ink);
+        g.w(-wd / 2 + bs + 4, -88, word, wf, ink, -1);
+    }
+
+    // the line under the value ("Sukrara · now"), inside the screen's width where it stands
+    function alertLine(g as FieldG, line as String, ink as Number) as Void {
         var c = FieldDraw.capOf(FieldDraw.TI);
-        g.w(0, 92, line, FieldDraw.fitRole(line, FieldDraw.TI, FieldMath.min(2 * hw - 80,
-            2 * FieldMath.min(edgeX(92 - c), edgeX(92 + c * 0.3)) - 4)), W0, 0);
-        return g;
+        g.w(0, 92, line, FieldDraw.fitRole(line, FieldDraw.TI, FieldMath.min(2 * FieldDraw.hw() - 80,
+            2 * FieldMath.min(edgeX(92 - c), edgeX(92 + c * 0.3)) - 4)), ink, 0);
     }
 }
 
@@ -549,15 +563,20 @@ class FieldSpark {
     }
 
     // the band between the limits, the limits dotted, the line (a piece per pair, each faded by its height), the trend
-    // ray, the end dot
+    // ray, the end dot; each part in a call of its own, few locals in each (the data field's stack is small, #276)
     function draw(g as FieldG, d as FieldInput) as Void {
-        var L = d.bands[1] as Number;
-        var H = d.bands[3] as Number;
-        var yH = Y(H);
-        var yL = Y(L);
-        g.r(x0, FieldMath.min(yH, yL), xNow - x0, FieldMath.abs(yL - yH), FieldLayout.pal("tight"), 0.09);
-        limit(g, yH, OP(H));
-        limit(g, yL, OP(L));
+        band(g, d.bands[1] as Number, d.bands[3] as Number);
+        line(g, d);
+        end(g, d);
+    }
+
+    function band(g as FieldG, L as Number, H as Number) as Void {
+        g.r(x0, FieldMath.min(Y(H), Y(L)), xNow - x0, FieldMath.abs(Y(L) - Y(H)), FieldLayout.pal("tight"), 0.09);
+        limit(g, Y(H), OP(H));
+        limit(g, Y(L), OP(L));
+    }
+
+    function line(g as FieldG, d as FieldInput) as Void {
         var col = d.age >= 5 ? FieldLayout.pal("dim") : FieldLayout.pal("soft");
         var prev = -1;
         for (var k = 0; k < d.hm.size(); k++) {
@@ -571,7 +590,6 @@ class FieldSpark {
             }
             prev = k;
         }
-        end(g, d);
     }
 
     function limit(g as FieldG, y as Float, op as Float) as Void {
@@ -589,9 +607,10 @@ class FieldSpark {
             return;
         }
         if (d.deg != null) {
+            // the ray's colour first: a call while the line's arguments wait goes deeper
+            var col = b.equals("veryLow") ? FieldLayout.pal("veryLow") : FieldLayout.valColour(d, false);
             var a = (d.deg as Float) * Math.PI / 180;
-            g.l(ex, ey, FieldMath.r1(ex + 22 * sc * Math.cos(a)), FieldMath.r1(ey + 22 * sc * Math.sin(a)),
-                b.equals("veryLow") ? FieldLayout.pal("veryLow") : FieldLayout.valColour(d, false), 1.0, 3.4 * sc,
+            g.l(ex, ey, FieldMath.r1(ex + 22 * sc * Math.cos(a)), FieldMath.r1(ey + 22 * sc * Math.sin(a)), col, 1.0, 3.4 * sc,
                 FieldMath.r1(4.5 * sc), FieldMath.r1(4.5 * sc), false);
         }
         g.c(ex, ey, FieldMath.r1(7.5 * sc), FieldLayout.pal(b), 1.0, 0);

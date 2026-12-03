@@ -1,5 +1,5 @@
 {
-  "about": "The watch payload, version 5 (README.md), one list per profile: 'cases' (the face profile, every watch face's), 'app' (Sukrara, the watch app) and 'field' (Sukrara data field). Each case is a phone state ('phone', times in seconds relative to 'now'; the app's 'metrics' = the report numbers per window, as GlucoseMetrics gives them, 'slots' / 'lastElse' / 'ringRange' / 'lastPlace' = the person's metric settings, 'alerts' = the kinds Sukrara's alert runtime rings, 'shown' = the ones whose notification is up on the phone (default: every one in 'alerts'), 'locked' = they rang with the phone locked and it hasn't been unlocked since (default true; false: seen on the phone, `ring` carries nothing, #248), 'open' = whether this phone takes entries now, 'addQuiet' = the minutes its Add treatment's quiet line says (rapid: highs, carbs: lows; absent = off), 'kinds' = what THE kinds' order is decided from, in contracts/treatments/kind-order.json's shape) → the exact payload the phone sends ('payload', absolute epoch seconds; the app's push adds 'key', README) → for the face, what it makes of it at a watch time ('watch': 'at' = the watch clock relative to 'now', 'received' = the watch clock when the message arrived, default 'now'; 'expect' = the face's inputs, README 'On the watch'). Run by WatchPayloadFixtureTest (Android: phone → payload for every profile, and the payload through MonkeyC and back) and the face's link test (Garmin: 'cases' → watch; the app's and the data field's watch side comes with their builds). 'bytes' is a payload as Garmin's own serializer (ciq-companion-app-sdk 2.4.0) wrote it, kept from version 1 (the serialization doesn't change with the payload's version): every reader must decode it to 'bytes.payload'.",
+  "about": "The watch payload, version 6 (README.md), one list per profile: 'cases' (the face profile, every watch face's), 'app' (Sukrara, the watch app) and 'field' (Sukrara data field). Each case is a phone state ('phone', times in seconds relative to 'now'; the app's 'metrics' = the report numbers per window, as GlucoseMetrics gives them, 'slots' / 'lastElse' / 'ringRange' / 'lastPlace' = the person's metric settings, 'alerts' = the kinds Sukrara's alert runtime rings, 'shown' = the ones whose notification is up on the phone (default: every one in 'alerts'), 'locked' = they rang with the phone locked and it hasn't been unlocked since (default true; false: seen on the phone, `ring` carries nothing, #248), 'open' = whether this phone takes entries now, 'addQuiet' = the minutes its Add treatment's quiet line says (rapid: highs, carbs: lows; absent = off), 'kinds' = what THE kinds' order is decided from, in contracts/treatments/kind-order.json's shape) → the exact payload the phone sends ('payload', absolute epoch seconds; the app's push adds 'key', README) → for the face, what it makes of it at a watch time ('watch': 'at' = the watch clock relative to 'now', 'received' = the watch clock when the message arrived, default 'now'; 'expect' = the face's inputs, README 'On the watch'). Run by WatchPayloadFixtureTest (Android: phone → payload for every profile, and the payload through MonkeyC and back) and the face's link test (Garmin: 'cases' → watch; the app's and the data field's watch side comes with their builds). 'hist' is the history's packing both ways. 'bytes' is a payload as Garmin's own serializer (ciq-companion-app-sdk 2.4.0) wrote it, kept from version 1 (the serialization doesn't change with the payload's version): every reader must decode it to 'bytes.payload'.",
   "now": 1794823776,
   "cases": [
     {
@@ -25,11 +25,9 @@
         "dayEnd": 49824
       },
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0},
-        "hist": [94, 96, 100, 106, 114, 123, 132, 140, 146, 150, 151, 149,
-          145, 139, 132, 124, 117, 111, 106, 102, 99, 97, 95, 95,
-          96, 97, 98, 99, 100, 101, 103, 104, 105, 107, 108, 110],
+        "hist": "~$&QSUWXXWUSPMKIHGHIJKLMMOPPPPPPQPPQPQ",
         "st": null,
         "last": {"t": 1794818976, "items": [{"k": "rapid", "a": 2.0, "t": 1794818976, "m": 1794822576}], "until": 1794833376, "next": null},
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -49,11 +47,9 @@
       "name": "LO: no number and no trend",
       "phone": {"readings": [{"t": -60, "mgdl": 39}], "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823716, "v": 39, "rate": null, "band": null, "deg": null},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null,
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
         "tir": null
@@ -64,11 +60,9 @@
       "name": "HI: a rate the sensor sent is dropped (LO / HI have no trend)",
       "phone": {"readings": [{"t": -60, "mgdl": 401, "rate": 2.0, "band": 2}], "status": {"k": "needed", "low": false}, "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823716, "v": 401, "rate": null, "band": null, "deg": null},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "needed", "side": "high"}, "last": null,
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
         "tir": null
@@ -79,11 +73,9 @@
       "name": "low and falling, nothing logged: eat carbs",
       "phone": {"readings": [{"t": -20, "mgdl": 65, "rate": -1.2, "band": -1}], "status": {"k": "needed", "low": true}, "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823756, "v": 65, "rate": -1.2, "band": -1, "deg": 36.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "needed", "side": "low"}, "last": null,
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
         "tir": null
@@ -100,11 +92,9 @@
         "sensor": {"state": "active", "start": -864000, "end": 432000}
       },
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823736, "v": 236, "rate": 0.9, "band": 0, "deg": -27.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "taken", "side": "high", "until": 1794826476},
         "last": {"t": 1794822876, "items": [{"k": "rapid", "a": 3.0, "t": 1794822876, "m": 1794826476}], "until": 1794837276, "next": null},
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -120,11 +110,9 @@
       "name": "Mute all until turned off, in range",
       "phone": {"readings": [{"t": -30, "mgdl": 128, "rate": 0.2, "band": 0}], "status": {"k": "muted", "until": "never"}, "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 128, "rate": 0.2, "band": 0, "deg": -6.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "muted", "until": -1}, "last": null,
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
         "tir": null
@@ -135,11 +123,9 @@
       "name": "low muted from the notification, 10 min left, flat",
       "phone": {"readings": [{"t": -30, "mgdl": 65, "rate": 0.0, "band": 0}], "status": {"k": "paused", "low": true, "until": 600}, "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 65, "rate": 0.0, "band": 0, "deg": 0.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "paused", "side": "low", "until": 1794824376}, "last": null,
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
         "tir": null
@@ -155,11 +141,9 @@
         "sensor": {"state": "active", "start": -864000, "end": 432000}
       },
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null,
         "last": {"t": 1794821676, "items": [{"k": "rapid", "a": 4.5, "t": 1794821676, "m": 1794825276}, {"k": "carbs", "a": 45.0, "t": 1794821676, "m": 1794822576}], "until": 1794825276, "next": {"t": 1794821676, "items": [{"k": "rapid", "a": 4.5, "t": 1794821676, "m": 1794825276}], "until": 1794836076, "next": null}},
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -181,11 +165,9 @@
         "sensor": {"state": "active", "start": -864000, "end": 432000}
       },
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null,
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
         "tir": null
@@ -201,11 +183,9 @@
         "sensor": {"state": "active", "start": -864000, "end": 432000}
       },
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null,
         "last": {"t": 1794809436, "items": [{"k": "rapid", "a": 5.0, "t": 1794809436, "m": 1794813036}], "until": 1794823836, "next": null},
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -227,11 +207,9 @@
         "sensor": {"state": "active", "start": -864000, "end": 432000}
       },
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null,
         "last": {"t": 1794823176, "items": [{"k": "carbs", "a": 5.0, "t": 1794823176, "m": 1794824076}], "until": 1794824976, "next": {"t": 1794816576, "items": [{"k": "carbs", "a": 80.0, "t": 1794816576, "m": 1794817476}], "until": 1794827376, "next": null}},
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -249,8 +227,8 @@
       "name": "warming up, 18 min in: no reading yet",
       "phone": {"readings": [], "sensor": {"state": "warmup", "start": -1080, "ready": 2520, "lifeEnd": 1294920}},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": null, "hist": [], "st": null, "last": null,
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "g": null, "hist": "", "st": null, "last": null,
         "sensor": {"s": "warmup", "start": 1794822696, "ready": 1794826296, "hold": 1794827196, "end": 1796118696},
         "tir": null
       },
@@ -264,8 +242,8 @@
       "name": "the warm-up is over, no reading yet: almost ready",
       "phone": {"readings": [], "sensor": {"state": "warmup", "start": -3660, "ready": -60, "lifeEnd": 1292340}},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": null, "hist": [], "st": null, "last": null,
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "g": null, "hist": "", "st": null, "last": null,
         "sensor": {"s": "warmup", "start": 1794820116, "ready": 1794823716, "hold": 1794824616, "end": 1796116116},
         "tir": null
       },
@@ -275,11 +253,9 @@
       "name": "sensor ended but still sending",
       "phone": {"readings": [{"t": -30, "mgdl": 104, "rate": -0.1, "band": 0}], "sensor": {"state": "ended"}},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 104, "rate": -0.1, "band": 0, "deg": 3.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null, "sensor": {"s": "ended"}, "tir": null
       },
       "watch": [{"at": 0, "expect": {"sensor": "ended", "glucose": 104}}]
@@ -288,11 +264,9 @@
       "name": "sensor ending: its last 8 h (the countdown setting), 5 h left",
       "phone": {"readings": [{"t": -30, "mgdl": 118, "rate": -0.2, "band": 0}], "sensor": {"state": "active", "start": -1278000, "end": 18000}},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 118, "rate": -0.2, "band": 0, "deg": 6.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null,
         "sensor": {"s": "active", "start": 1793545776, "end": 1794841776, "warn": 1794812976},
         "tir": null
@@ -307,8 +281,8 @@
       "name": "nothing paired (not monitoring): no value, nothing else from Sukrara",
       "phone": {"monitoring": false, "readings": [], "treatments": [{"id": "r3", "k": "rapid", "a": 2, "t": -600}], "sensor": {"state": "none"}, "tir": 0.9, "dayEnd": 49824},
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": null, "hist": [], "st": null, "last": null, "sensor": {"s": "none"}, "tir": null
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "g": null, "hist": "", "st": null, "last": null, "sensor": {"s": "none"}, "tir": null
       },
       "watch": [{"at": 0, "expect": {"glucose": null, "sensor": "none", "last": null, "tir": null}}]
     },
@@ -320,11 +294,9 @@
         "sensor": {"state": "active", "start": -864000, "end": 432000}
       },
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mmol", "bands": [60, 75, 150, 200, 260, 320],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mmol", "bands": [60, 75, 150, 200, 260, 320],
         "g": {"t": 1794823731, "v": 160, "rate": 3.2, "band": 3, "deg": -90.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null,
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795212576},
         "tir": null
@@ -341,11 +313,9 @@
         "sensor": {"state": "active", "start": -864000, "end": 432000}
       },
       "payload": {
-        "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823056, "v": 150, "rate": 0.5, "band": 0, "deg": -15.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, 138, null, 140, null, 146, 148],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}~$R}Q}UQ",
         "st": null, "last": null,
         "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
         "tir": null
@@ -458,26 +428,13 @@
         "kinds": {"reading": 120, "lowBelow": 70, "ringing": [], "pen": {"k": "rapid", "ago_s": 2100}}
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "app",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 120, "rate": 0.4, "band": 0, "deg": -12.0},
-        "hist": [
-          84, 82, 81, 81, 80, 80, 80, 80, 81, 82, 83, 84, 86, 88, 90, 92, 95, 98, 101, 103, 107, 110, 113, 116,
-          120, 123, 126, 130, 133, 136, 139, 142, 144, 147, 149, 152, 153, 155, 157, 158, 159, 159, 160, 160, 160, 159, 159, 158,
-          157, 155, 153, 151, 149, 147, 144, 141, 139, 136, 132, 129, 126, 123, 119, 116, 113, 109, 106, 103, 100, 97, 95, 92,
-          90, 88, 86, 84, 83, 82, 81, 80, 80, 80, 80, 81, 82, 83, 84, 85, 87, 89, 92, 94, 97, 99, 102, 105,
-          108, 112, 115, 118, 122, 125, 128, 131, 135, 138, 141, 143, 146, 148, 151, 153, 155, 156, 157, 158, 159, 160, 160, 160,
-          160, 159, 158, 157, 156, 154, 152, 150, 148, 145, 143, 140, 137, 134, 131, 127, 124, 121, 117, 114, 111, 108, 104, 101,
-          99, 96, 93, 91, 89, 87, 85, 83, 82, 81, 81, 80, 80, 80, 81, 81, 82, 83, 85, 87, 88, 91, 93, 96,
-          98, 101, 104, 107, 110, 114, 117, 120, 124, 127, 130, 133, 136, 139, 142, 145, 148, 150, 152, 154, 155, 157, 158, 159,
-          160, 160, 160, 160, 159, 159, 158, 156, 155, 153, 151, 149, 146, 144, 141, 138, 135, 132, 129, 125, 122, 119, 115, 112,
-          109, 106, 103, 100, 97, 94, 92, 90, 87, 86, 84, 83, 82, 81, 80, 80, 80, 80, 81, 82, 83, 84, 86, 88,
-          90, 92, 94, 97, 100, 103, 106, 109, 112, 116, 119, 122, 126, 129, 132, 135, 138, 141, 144, 147, 149, 151, 153, 155,
-          156, 158, 159, 159, 160, 160, 160, 160, 159, 158, 157, 155, 154, 152, 150, 147, 145, 142, 139, 136, 133, 130, 127, 123
-        ],
+        "hist": "~#xLNOPQRSTUUUVUVUTTSSQPONMKKJJHIHIHIJJKLMNOQQRTTTUVVUVUTTSQQPOMMKKJIIHHIHJLLMMMMMNNONOOPOPPQQPRQRQRRRRSRRSRRRRRRRRQQQPQPPPOOONONMNMMMLMLLLLLKLLKLLLLLLLMMLNMNNNNOOOPPPPQQQQQRRRRRRSRRSRRRRRRRQQQQPQPOPOOONNNMNMMLMLLLLLLK",
         "st": null,
         "ring": [],
         "last": {"t": 1794821676, "items": [{"k": "rapid", "a": 4.5, "t": 1794821676, "m": 1794825276}, {"k": "carbs", "a": 45.0, "t": 1794821676, "m": 1794822576}], "until": 1794825276, "next": {"t": 1794821676, "items": [{"k": "rapid", "a": 4.5, "t": 1794821676, "m": 1794825276}], "until": 1794836076, "next": null}},
@@ -522,26 +479,13 @@
         "sides": [{"kind": "very_low", "relaxMin": 0, "canLess": true}]
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "app",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0},
-        "hist": [
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, 53, 54, 54, 55, 55, 56, 56, 57, 57, 58, 59, 59
-        ],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}~#XPOPOPOPOPPO",
         "st": {"k": "needed", "side": "low"},
         "ring": [{"k": "very_low", "side": "low", "relaxed": false, "less": true}, {"k": "falling_fast", "side": "low", "relaxed": false, "less": false}],
         "last": null,
@@ -586,26 +530,13 @@
         "sides": [{"kind": "very_low", "relaxMin": 0, "canLess": true}]
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "app",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0},
-        "hist": [
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, 53, 54, 54, 55, 55, 56, 56, 57, 57, 58, 59, 59
-        ],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}~#XPOPOPOPOPPO",
         "st": {"k": "needed", "side": "low"},
         "ring": [],
         "last": null,
@@ -650,26 +581,13 @@
         "sides": [{"kind": "very_low", "relaxMin": 0, "canLess": true}]
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "app",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0},
-        "hist": [
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, 53, 54, 54, 55, 55, 56, 56, 57, 57, 58, 59, 59
-        ],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}~#XPOPOPOPOPPO",
         "st": {"k": "needed", "side": "low"},
         "ring": [{"k": "falling_fast", "side": "low", "relaxed": false, "less": false}],
         "last": null,
@@ -706,26 +624,13 @@
         ]
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "app",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794822276, "v": 141, "rate": null, "band": null, "deg": null},
-        "hist": [
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-          null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null
-        ],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null,
         "ring": [{"k": "no_data", "side": "none", "relaxed": false, "less": false}],
         "last": null,
@@ -760,13 +665,13 @@
         "open": true
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "app",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": null,
-        "hist": [],
+        "hist": "",
         "st": null,
         "ring": [],
         "last": null,
@@ -806,13 +711,13 @@
         "sensor": {"state": "active", "start": -864000, "end": 432000}
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "field",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0},
-        "hist": [94, 96, 100, 106, 114, 123, 132, 140, 146, 150, 151, 149, 145, 139, 132, 124, 117, 111, 106, 102, 99, 97, 95, 95, 96, 97, 98, 99, 100, 101, 103, 104, 105, 107, 108, 110],
+        "hist": "~$&QSUWXXWUSPMKIHGHIJKLMMOPPPPPPQPPQPQ",
         "st": null,
         "ring": []
       }
@@ -832,13 +737,13 @@
         "sides": [{"kind": "very_high", "relaxMin": 30, "canLess": false}, {"kind": "rising_fast", "relaxMin": 0, "canLess": true}]
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "field",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 268, "rate": 2.1, "band": 2, "deg": -63.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 270, 270, 269, 269, 268, 268, 267, 266, 265, 264, 264, 263],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}~%|ONONONNNNON",
         "st": {"k": "taken", "side": "high", "until": 1794826476},
         "ring": [{"k": "very_high", "side": "high", "relaxed": true, "less": false}, {"k": "rising_fast", "side": "high", "relaxed": false, "less": true}]
       }
@@ -859,13 +764,13 @@
         "sides": [{"kind": "very_high", "relaxMin": 30, "canLess": false}, {"kind": "rising_fast", "relaxMin": 0, "canLess": true}]
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "field",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": {"t": 1794823746, "v": 268, "rate": 2.1, "band": 2, "deg": -63.0},
-        "hist": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 270, 270, 269, 269, 268, 268, 267, 266, 265, 264, 264, 263],
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}~%|ONONONNNNON",
         "st": {"k": "taken", "side": "high", "until": 1794826476},
         "ring": []
       }
@@ -878,18 +783,29 @@
         "alerts": ["no_data"]
       },
       "payload": {
-        "v": 5,
+        "v": 6,
         "p": "field",
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
         "g": null,
-        "hist": [],
+        "hist": "",
         "st": null,
         "ring": []
       }
     }
   ],
+  "hist": {
+    "about": "The history's packing (README 'hist'): the slots (mg/dL, null = a gap, oldest first) and the string 'hist' that carries them. The phone writes 'slots' as 'hist' (WatchHistory.pack), every watch reads 'hist' as 'slots' (SukraraFace.readings).",
+    "cases": [
+      {"name": "no reading", "slots": [], "hist": ""},
+      {"name": "one reading: on its own (the first always is)", "slots": [112], "hist": "~$8"},
+      {"name": "changes of up to 44 mg/dL a character each, either way", "slots": [100, 144, 100, 101, 57], "hist": "~$,|#P#"},
+      {"name": "a change of 45 or more: the reading on its own again", "slots": [100, 145, 99, 54], "hist": "~$,~$Y~$+~#Y"},
+      {"name": "gaps, before the first reading too; a change counts from the reading before the gap", "slots": [null, null, 120, null, 130, null], "hist": "}}~$@}Y}"},
+      {"name": "LO and HI travel as 39 and 401", "slots": [39, 40, 401, 400], "hist": "~#JP~'HN"}
+    ]
+  },
   "older": {
     "about": "Messages can arrive out of order (a burst of queued ones when the face becomes active again): the watch keeps the newest by 'sent' and drops an older one; a stored payload sent more than 5 min ahead of the watch's clock (the phone's clock was wrong, then fixed) gives way to any new one.",
     "cases": [
@@ -900,18 +816,18 @@
     ]
   },
   "versions": {
-    "about": "THE VERSION RULE (docs/48 'When versions differ', contracts/apps/formats.json). A dictionary with a whole-number 'v', the app's own profile 'p' and a whole-number 'sent' is a payload; one of version 5 is read whole. One of another version ('other') is read only for the parts that never move: the watch keeps its glucose alone ('keeps': v, p, sent, unit, bands and g's t and v, as a payload of version 5 with no trend, history or anything else, under the order rule) and says which app to update ('update'): 'app' when the payload is newer (this app is older), 'phone' when it is older (Sukrara on the phone is). The next payload of version 5 clears it. Anything else is ignored (the stored one stays and ages): no 'v', 'p' or 'sent', another profile (version 4's 'aura' among them), not a dictionary. The lists are the face profile's ('face'); each app reads them with its own profile. 'fetch': the version a fetch's query says ('v', none = 5: the builds from before it said one) and the side the phone shows needing an update ('watch', 'phone', null = none).",
-    "ignored": [{"v": 4, "p": "aura", "sent": 1794823776}, {"v": 5, "sent": 1794823776}, {"v": 5, "p": "app", "sent": 1794823776}, {"v": 6, "p": "app", "sent": 1794823776}, {"v": "6", "p": "face", "sent": 1794823776}, {"p": "face", "sent": 1794823776}, {"v": 5, "p": "face"}, {"v": 6, "p": "face"}, "hello", [1, 2]],
+    "about": "THE VERSION RULE (docs/48 'When versions differ', contracts/apps/formats.json). A dictionary with a whole-number 'v', the app's own profile 'p' and a whole-number 'sent' is a payload; one of version 6 is read whole. One of another version ('other') is read only for the parts that never move: the watch keeps its glucose alone ('keeps': v, p, sent, unit, bands and g's t and v, as a payload of version 6 with no trend, history or anything else, under the order rule) and says which app to update ('update'): 'app' when the payload is newer (this app is older), 'phone' when it is older (Sukrara on the phone is). The next payload of version 6 clears it. Anything else is ignored (the stored one stays and ages): no 'v', 'p' or 'sent', another profile (version 4's 'aura' among them), not a dictionary. The lists are the face profile's ('face'); each app reads them with its own profile. 'fetch': the version a fetch's query says ('v', none = 5: the builds from before it said one) and the side the phone shows needing an update ('watch', 'phone', null = none).",
+    "ignored": [{"v": 4, "p": "aura", "sent": 1794823776}, {"v": 6, "sent": 1794823776}, {"v": 6, "p": "app", "sent": 1794823776}, {"v": 7, "p": "app", "sent": 1794823776}, {"v": "7", "p": "face", "sent": 1794823776}, {"p": "face", "sent": 1794823776}, {"v": 6, "p": "face"}, {"v": 7, "p": "face"}, "hello", [1, 2]],
     "other": [
-      {"name": "a newer phone (version 6): the current glucose stays, the face says to update itself", "payload": {"v": 6, "p": "face", "sent": 1794823776, "unit": "mmol", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -20.0, "src": "new"}, "hist": [110, 108], "st": {"k": "needed", "side": "high"}, "next": {"a": 1}}, "keeps": {"v": 5, "p": "face", "sent": 1794823776, "unit": "mmol", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823746, "v": 112, "rate": null, "band": null, "deg": null}, "hist": []}, "update": "app"},
-      {"name": "an older phone (version 4, the face profile): the glucose stays, the face says to update Sukrara on the phone", "payload": {"v": 4, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823576, "v": 39, "rate": null, "band": null, "deg": null}, "hist": [], "st": null, "last": null, "sensor": {"s": "none"}, "tir": null}, "keeps": {"v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823576, "v": 39, "rate": null, "band": null, "deg": null}, "hist": []}, "update": "phone"},
-      {"name": "a newer phone with no reading: the update line alone", "payload": {"v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": null}, "keeps": {"v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": null, "hist": []}, "update": "app"}
+      {"name": "a newer phone (version 7): the current glucose stays, the face says to update itself", "payload": {"v": 7, "p": "face", "sent": 1794823776, "unit": "mmol", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -20.0, "src": "new"}, "hist": [110, 108], "st": {"k": "needed", "side": "high"}, "next": {"a": 1}}, "keeps": {"v": 6, "p": "face", "sent": 1794823776, "unit": "mmol", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823746, "v": 112, "rate": null, "band": null, "deg": null}, "hist": ""}, "update": "app"},
+      {"name": "an older phone (version 5: the history a list of numbers): the glucose stays, the face says to update Sukrara on the phone", "payload": {"v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823576, "v": 39, "rate": null, "band": null, "deg": null}, "hist": [null, 41, 40], "st": null, "last": null, "sensor": {"s": "none"}, "tir": null}, "keeps": {"v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823576, "v": 39, "rate": null, "band": null, "deg": null}, "hist": ""}, "update": "phone"},
+      {"name": "a newer phone with no reading: the update line alone", "payload": {"v": 8, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": null}, "keeps": {"v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": null, "hist": ""}, "update": "app"}
     ],
     "fetch": [
-      {"query": "r=p.1794823700.1794823700.1794823680&d=1794823680.1794823700&v=5", "version": 5, "update": null},
-      {"query": "r=p.1794823700.1794823700.1794823680&d=1794823680.1794823700", "version": 5, "update": null},
+      {"query": "r=p.1794823700.1794823700.1794823680&d=1794823680.1794823700&v=6", "version": 6, "update": null},
+      {"query": "r=p.1794823700.1794823700.1794823680&d=1794823680.1794823700", "version": 5, "update": "watch"},
       {"query": "v=4", "version": 4, "update": "watch"},
-      {"query": "r=f.1794823700.1794823700.1794823680&d=1794823680.1794823700&w=3141592653&v=6", "version": 6, "update": "phone"}
+      {"query": "r=f.1794823700.1794823700.1794823680&d=1794823680.1794823700&w=3141592653&v=7", "version": 7, "update": "phone"}
     ]
   },
   "bytes": {"payload": {"v": 1, "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0}, "hist": [96, 97, 98, 99, 100, 101, 103, 104, 105, 107, 108, 110], "st": null, "last": {"t": 1794818976, "items": [{"k": "rapid", "a": 2.0}]}, "sensor": {"s": "active", "end": 1795255776, "warn": 1795226976}, "tir": {"pct": 82, "until": 1794873600}}, "by": "Garmin's Serializer.serialize, ciq-companion-app-sdk 2.4.0 (maps come out in hash order, strings depth first: a reader follows the offsets, not an order)",

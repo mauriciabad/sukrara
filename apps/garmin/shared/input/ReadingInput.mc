@@ -16,7 +16,7 @@ class ReadingInput {
     var ageS as Number = 0; // its age at now, s
     var deg as Float? = null; // the trend arrow's rotation (negative = up); null = no trend
     var doubled as Boolean = false; // the doubled arrow
-    var history as Array = [] as Array; // the readings before it, 5 min apart, oldest first (null = a gap)
+    var history as Array = [] as Array; // the readings before it, oldest first, null = a gap (SukraraFace.Reading.history)
     var bands as Array = [55, 70, 140, 180, 250, 300] as Array; // the person's limits, mg/dL
     var status as String = "none"; // the pill: none, auto, quiet, muted
     var ring as Array = [] as Array; // what rings now on the phone: [{k, side}] (app and field profiles)
@@ -55,10 +55,7 @@ module Readings {
             var deg = g.get("deg");
             r.deg = deg != null ? (deg as Numeric).toFloat() : null;
             r.doubled = x.doubled;
-            var h = p.get("hist");
-            if (h instanceof Array) {
-                r.history = h;
-            }
+            r.history = x.history;
         }
         return r;
     }

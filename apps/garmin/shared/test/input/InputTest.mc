@@ -37,7 +37,7 @@ function inputFromOwnProfile(logger as Logger) as Boolean {
         if (g instanceof Dictionary) {
             Test.assertEqual(r.mgdl, g.get("v"));
             Test.assertEqual(r.ageS, sent - (g.get("t") as Number));
-            Test.assertEqual(r.history.size(), (p.get("hist") as Array).size());
+            Test.assertEqual(r.history.size(), SukraraFace.readings(p.get("hist")).size());
             var m = new PlainModel();
             PlainLayout.fill(m, r, "none", "wait");
             Test.assertEqual(m.value != null, Glucose.shown(r.ageS));

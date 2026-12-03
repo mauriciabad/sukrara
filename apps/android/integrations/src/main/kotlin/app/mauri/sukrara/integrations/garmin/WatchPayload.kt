@@ -76,19 +76,26 @@ data class PayloadInputs(
  */
 object WatchPayload {
     /** The format's version (`v`); an app ignores a message of another version or another profile (`p`). */
-    const val VERSION = 5
+    const val VERSION = 6
 
-    /** History slots before the newest reading, per profile: the face and the field 3 h (their sparklines), the app 24 h. */
+    /**
+     * History slots before the newest reading, per profile: the face and the field 3 h (their sparklines), the app 24 h
+     * (its chart zooms 3 / 6 / 12 / 24 h: [slotS] keeps a point every 2–3 px at each zoom on the widest watch).
+     */
     fun history(profile: WatchProfile) =
         when (profile) {
             WatchProfile.Face -> 36
-            WatchProfile.App -> 288
+            WatchProfile.App -> 216
             WatchProfile.Field -> 36
         }
 
-    /** History step and the tolerance a reading may be off its slot (s). */
+    /** The history's step for its first [FINE] slots (12 h), twice it after; the tolerance a reading may be off its slot (s). */
     const val STEP_S = 300L
+    const val FINE = 144
     private const val SLACK_S = 150L
+
+    /** How long before the newest reading history slot [k] stands (1 = the slot before it), s: README "hist". */
+    fun slotS(k: Int): Long = STEP_S * (if (k <= FINE) k else FINE + 2 * (k - FINE))
 
     /** `until` for a mute with no end. */
     const val NEVER = -1
@@ -134,7 +141,7 @@ object WatchPayload {
                 "unit" to i.unit.key,
                 "bands" to listOf(b.veryLow, b.low, b.tight, b.high, b.veryHigh, b.extremelyHigh),
                 "g" to latest?.let(::glucose),
-                "hist" to (latest?.let { history(it, state.recent, history(profile)) } ?: emptyList<Int?>()),
+                "hist" to WatchHistory.pack(latest?.let { history(it, state.recent, history(profile)) } ?: emptyList()),
                 "st" to status(state.alerts.status).takeIf { monitoring },
             )
         if (profile !=
@@ -359,8 +366,8 @@ object WatchPayload {
     }
 
     /**
-     * Slot i of [slots] (oldest first) holds the reading nearest to `latest − 300 s · (slots − i)` within 150 s; a gap is null.
-     * LO / HI travel as 39 / 401, as everywhere.
+     * Slot i of [slots] (oldest first) holds the reading nearest to `latest − slotS(slots − i)` within 150 s; a gap is null.
+     * LO / HI travel as 39 / 401, as everywhere. [WatchHistory.pack] writes them.
      */
     internal fun history(
         latest: Reading,
@@ -369,7 +376,7 @@ object WatchPayload {
     ): List<Int?> {
         val t0 = latest.t.epochSecond
         return (slots downTo 1).map { k ->
-            val at = t0 - STEP_S * k
+            val at = t0 - slotS(k)
             recent
                 .filter { abs(it.t.epochSecond - at) <= SLACK_S }
                 .minWithOrNull(compareBy<Reading> { abs(it.t.epochSecond - at) }.thenBy { it.t })

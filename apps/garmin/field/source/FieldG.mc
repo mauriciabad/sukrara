@@ -29,13 +29,16 @@ class FieldG {
         els.add([0, x, y, w < 0 ? 0 : w, h < 0 ? 0 : h, col, op]);
     }
 
+    // (the stroke's width worked out before the element is: the data field's stack is small, #276)
     function c(cx as Numeric, cy as Numeric, rad as Numeric, col as Number, op as Float, sw as Numeric) as Void {
-        els.add([1, cx, cy, rad, col, op, FieldDraw.sw(sw)]);
+        sw = FieldDraw.sw(sw);
+        els.add([1, cx, cy, rad, col, op, sw]);
     }
 
     function l(x1 as Numeric, y1 as Numeric, x2 as Numeric, y2 as Numeric, col as Number, op as Float, sw as Numeric,
             on as Numeric, off as Numeric, round as Boolean) as Void {
-        els.add([2, x1, y1, x2, y2, col, op, FieldDraw.sw(sw), on, off, round]);
+        sw = FieldDraw.sw(sw);
+        els.add([2, x1, y1, x2, y2, col, op, sw, on, off, round]);
     }
 
     function p(pts as Array, col as Number, op as Float) as Void {
@@ -47,36 +50,34 @@ class FieldG {
         els.add([4, x, y, s, role, col, anchor, 0]);
     }
 
-    // a big number in Atkinson at [fs] units (the value, LO / HI, "---"; weight 700), [ls] letter spacing (units)
-    function t(x as Numeric, y as Numeric, s as String, fs as Numeric, col as Number, anchor as Number, ls as Numeric) as Void {
-        els.add([4, x, y, s, FieldDraw.font(fs), col, anchor, ls]);
+    // a big number in Atkinson (the value, LO / HI, "---"; weight 700) in the atlas [key] (FieldDraw.font of its size:
+    // the caller works it out, one call less deep on the data field's small stack, #276), [ls] letter spacing (units)
+    function t(x as Numeric, y as Numeric, s as String, key as String, col as Number, anchor as Number, ls as Numeric) as Void {
+        els.add([4, x, y, s, key, col, anchor, ls]);
     }
 
     function icon(cx as Numeric, cy as Numeric, size as Numeric, col as Number) as Void {
         els.add([5, cx, cy, size, col]);
     }
 
-    // Sukrara's arrow (aura.js): pointing right, turned by [deg] (negative = up); doubled. Few locals: the data field's
-    // stack is small
+    // Sukrara's arrow (aura.js): pointing right, turned by [deg] (negative = up); doubled: its shaft and head, and the
+    // second head, each a polygon of its points in box units. No call under it: the data field's stack is small (#276)
     function arrow(cx as Numeric, cy as Numeric, box as Numeric, deg as Numeric, doubled as Boolean, col as Number) as Void {
-        var t = [box * 1.05, Math.cos(deg * Math.PI / 180.0), Math.sin(deg * Math.PI / 180.0), cx, cy];
-        shape(t, [-0.42, -0.07, 0.25, -0.07, 0.25, 0.07, -0.42, 0.07], col);
-        shape(t, [0.46, 0, 0.06, 0.3, 0.16, 0, 0.06, -0.3], col);
-        if (doubled) {
-            shape(t, [0.12, 0, -0.28, 0.3, -0.18, 0, -0.28, -0.3], col);
+        var q = [-0.42, -0.07, 0.25, -0.07, 0.25, 0.07, -0.42, 0.07, 0.46, 0, 0.06, 0.3, 0.16, 0, 0.06, -0.3,
+            0.12, 0, -0.28, 0.3, -0.18, 0, -0.28, -0.3];
+        var c = Math.cos(deg * Math.PI / 180.0);
+        var s = Math.sin(deg * Math.PI / 180.0);
+        box = box * 1.05;
+        for (var k = 0; k < (doubled ? 24 : 16); k += 8) {
+            var out = [];
+            for (var j = k; j < k + 8; j += 2) {
+                var x = Math.round(q[j] * box * 10) / 10.0;
+                var y = Math.round(q[j + 1] * box * 10) / 10.0;
+                out.add(cx + x * c - y * s);
+                out.add(cy + x * s + y * c);
+            }
+            els.add([3, out, col, 1.0]);
         }
-    }
-
-    // [q] the shape's points in box units; t = [size, cos, sin, cx, cy]
-    function shape(t as Array, q as Array, col as Number) as Void {
-        var out = [];
-        for (var j = 0; j < q.size(); j += 2) {
-            var x = Math.round(q[j] * t[0] * 10) / 10.0;
-            var y = Math.round(q[j + 1] * t[0] * 10) / 10.0;
-            out.add(t[3] + x * t[1] - y * t[2]);
-            out.add(t[4] + x * t[2] + y * t[1]);
-        }
-        p(out, col, 1.0);
     }
 }
 
@@ -180,9 +181,12 @@ module FieldDraw {
         var px = fs * FieldFontTable.S;
         var set = FieldFontTable.ATLAS;
         var best = set[0] as Number;
+        // the distances without a call (the data field's stack is small: #276)
         for (var i = 0; i < set.size(); i++) {
-            var d = FieldMath.abs(set[i] - px);
-            var bd = FieldMath.abs(best - px);
+            var d = set[i] - px;
+            d = d < 0 ? -d : d;
+            var bd = best - px;
+            bd = bd < 0 ? -bd : bd;
             if (d < bd || (d == bd && set[i] > best)) {
                 best = set[i] as Number;
             }
@@ -434,56 +438,51 @@ module FieldDraw {
     }
 
     // a text with its baseline at y, anchored by its drawn width: a word in the watch's system font; a big number's
-    // atlas glyphs (letter spacing after every glyph, as SVG), or a font resource on the watches without tinted bitmaps
+    // atlas glyphs (letter spacing after every glyph, as SVG), or a font resource on the watches without tinted bitmaps.
+    // Its frame stays small and the glyphs are drawn in one of their own: the data field's stack is small, and loading
+    // the atlas goes deep (#276)
     function text(dc as Dc, e as Array) as Void {
-        var s0 = e[3] as String;
         var f = e[4];
         if (f instanceof Number) {
-            var an = e[6] as Number;
             dc.setColor(paintCol(e[5] as Number, 1.0, 2) & 0xFFFFFF, Graphics.COLOR_TRANSPARENT);
             dc.drawText(Math.round(X(e[1]) + 0.5), Math.round(Y(e[2]) + 0.5) - Graphics.getFontAscent(f as Graphics.FontDefinition),
-                f as Graphics.FontDefinition, s0,
-                an < 0 ? Graphics.TEXT_JUSTIFY_LEFT : an == 0 ? Graphics.TEXT_JUSTIFY_CENTER : Graphics.TEXT_JUSTIFY_RIGHT);
+                f as Graphics.FontDefinition, e[3] as String, (e[6] as Number) < 0 ? Graphics.TEXT_JUSTIFY_LEFT
+                : e[6] == 0 ? Graphics.TEXT_JUSTIFY_CENTER : Graphics.TEXT_JUSTIFY_RIGHT);
             return;
         }
         var a = loadFont(f as String);
-        if (a.size() == 0) {
-            return;
+        if (a.size() == 2) {
+            fontText(dc, e, a, paintCol(e[5] as Number, 1.0, 2), X(e[1]) + 0.5, Y(e[2]) + 0.5 - (a[1] as Number) - 1);
+        } else if (a.size() > 0) {
+            glyphs(dc, e, a, paintCol(e[5] as Number, 1.0, 2));
         }
-        var col = paintCol(e[5] as Number, 1.0, 2);
-        var anchor = e[6] as Number;
+    }
+
+    // a big number's glyphs from the atlas [a] (loadFont) in [col] (paintCol)
+    function glyphs(dc as Dc, e as Array, a as Array, col as Number) as Void {
         var ls = (e[7] as Numeric) * s;
         var x = X(e[1]) + 0.5;
-        var base = Y(e[2]) + 0.5;
-        if (a.size() == 2) {
-            fontText(dc, e, a, col, x, base - (a[1] as Number) - 1);
-            return;
-        }
-        var chars = a[1] as String;
         var m = a[2] as ByteArray;
-        var cs = s0.toCharArray();
-        if (anchor >= 0) {
-            var w = width(a, s0) + ls * cs.size();
-            x -= anchor == 0 ? w / 2.0 : w;
+        var cs = (e[3] as String).toCharArray();
+        if ((e[6] as Number) >= 0) {
+            var w = width(a, e[3] as String) + ls * cs.size();
+            x -= e[6] == 0 ? w / 2.0 : w;
         }
-        var top = base - (a[3] as Number);
-        var bm = a[0];
+        var top = Y(e[2]) + 0.5 - (a[3] as Number);
         for (var i = 0; i < cs.size(); i++) {
-            var k = chars.find(cs[i].toString());
-            if (k == null) {
+            var o = (a[1] as String).find(cs[i].toString());
+            if (o == null) {
                 continue;
             }
-            var o = k * 10;
-            var gw = m[o + 4];
-            var gh = m[o + 5];
-            if (gw > 1 || gh > 1) {
+            o = o * 10;
+            if (m[o + 4] > 1 || m[o + 5] > 1) {
                 var xo = m[o + 6] > 127 ? m[o + 6] - 256 : m[o + 6];
                 var yo = m[o + 7] > 127 ? m[o + 7] - 256 : m[o + 7];
-                var gx = (m[o] << 8) | m[o + 1];
-                var gy = (m[o + 2] << 8) | m[o + 3];
-                dc.drawBitmap2(Math.floor(x + xo + 0.5) - gx, Math.floor(top + yo + 0.5) - gy, bm, {
-                    :bitmapX => gx, :bitmapY => gy, :bitmapWidth => gw, :bitmapHeight => gh, :tintColor => col,
-                });
+                dc.drawBitmap2(Math.floor(x + xo + 0.5) - ((m[o] << 8) | m[o + 1]), Math.floor(top + yo + 0.5) - ((m[o + 2] << 8) | m[o + 3]),
+                    a[0], {
+                        :bitmapX => (m[o] << 8) | m[o + 1], :bitmapY => (m[o + 2] << 8) | m[o + 3], :bitmapWidth => m[o + 4],
+                        :bitmapHeight => m[o + 5], :tintColor => col,
+                    });
             }
             x += ((m[o + 8] << 8) | m[o + 9]) / 16.0 + ls;
         }

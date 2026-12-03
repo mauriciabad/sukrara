@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sukrara.mauri.app/schemas/watch-payload.json",
-  "title": "Sukrara's watch payload, version 5",
+  "title": "Sukrara's watch payload, version 6",
   "description": "What the phone sends Sukrara's Connect IQ apps, one branch per profile (README.md): face (every watch face), app, field. Times are absolute epoch seconds.",
   "$defs": {
     "time": {
@@ -295,6 +295,10 @@
           }
         }
       }
+    },
+    "hist": {
+      "type": "string",
+      "description": "the readings before g, oldest first, a character per slot (README 'hist'): one of the 91 from '#' to '~' without '\\', its index the change from the reading before (index - 44 mg/dL), '}' a gap, '~' a reading of its own in the next two (91 x the first + the second); slot k back from g stands 5k min before it up to 12 h, then every 10 min"
     }
   },
   "oneOf": [
@@ -316,7 +320,7 @@
       ],
       "properties": {
         "v": {
-          "const": 5
+          "const": 6
         },
         "p": {
           "const": "face"
@@ -457,27 +461,9 @@
           ]
         },
         "hist": {
-          "type": "array",
-          "description": "empty without g, else 36 slots (3 h) oldest first",
-          "oneOf": [
-            {
-              "maxItems": 0
-            },
-            {
-              "minItems": 36,
-              "maxItems": 36
-            }
-          ],
-          "items": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/$defs/mgdl"
-              }
-            ]
-          }
+          "$ref": "#/$defs/hist",
+          "description": "empty without g, else 36 slots (3 h)",
+          "pattern": "^(?:(?:[#-\\[\\]-}]|~[#-\\[\\]-~]{2}){36})?$"
         },
         "last": {
           "$ref": "#/$defs/last"
@@ -603,7 +589,7 @@
       ],
       "properties": {
         "v": {
-          "const": 5
+          "const": 6
         },
         "p": {
           "const": "app"
@@ -744,27 +730,9 @@
           ]
         },
         "hist": {
-          "type": "array",
-          "description": "empty without g, else 288 slots (24 h) oldest first",
-          "oneOf": [
-            {
-              "maxItems": 0
-            },
-            {
-              "minItems": 288,
-              "maxItems": 288
-            }
-          ],
-          "items": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/$defs/mgdl"
-              }
-            ]
-          }
+          "$ref": "#/$defs/hist",
+          "description": "empty without g, else 216 slots (24 h: 144 every 5 min, then 72 every 10 min)",
+          "pattern": "^(?:(?:[#-\\[\\]-}]|~[#-\\[\\]-~]{2}){216})?$"
         },
         "ring": {
           "$ref": "#/$defs/ring"
@@ -1165,7 +1133,7 @@
       ],
       "properties": {
         "v": {
-          "const": 5
+          "const": 6
         },
         "p": {
           "const": "field"
@@ -1306,27 +1274,9 @@
           ]
         },
         "hist": {
-          "type": "array",
-          "description": "empty without g, else 36 slots (3 h) oldest first",
-          "oneOf": [
-            {
-              "maxItems": 0
-            },
-            {
-              "minItems": 36,
-              "maxItems": 36
-            }
-          ],
-          "items": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/$defs/mgdl"
-              }
-            ]
-          }
+          "$ref": "#/$defs/hist",
+          "description": "empty without g, else 36 slots (3 h)",
+          "pattern": "^(?:(?:[#-\\[\\]-}]|~[#-\\[\\]-~]{2}){36})?$"
         },
         "ring": {
           "$ref": "#/$defs/ring"

@@ -198,8 +198,8 @@ data class LinkReport(
     val runs: List<LinkRun>,
     val drawn: Instant?,
     val drawnSince: Instant?,
-    /** The payload version the app reads (the fetch's `v`; none = [WatchWrites.UNVERSIONED]). */
-    val version: Int = WatchWrites.UNVERSIONED,
+    /** The payload version the app reads (the fetch's `v`; [parse] reads none as [WatchWrites.UNVERSIONED]). */
+    val version: Int = WatchPayload.VERSION,
 ) {
     /**
      * THE VERSION RULE (contracts/apps/formats.json, docs/48 "When versions differ"): the app reads another version

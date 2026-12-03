@@ -247,7 +247,7 @@ class GarminStatusTest {
 
     @Test
     fun anAppOfAnotherVersionNamesTheAppToUpdate() {
-        // THE VERSION RULE: the face's fetch says it reads version 4, this phone builds 5: the face needs updating
+        // THE VERSION RULE: the face's fetch says it reads version 4, this phone builds 6: the face needs updating
         val runs = listOf(LinkRun("p", 1, 1, 1), LinkRun("f", 2, 2, 1))
         val w = watch.copy(delivered = ago(1), reading = ago(1))
         val face = LinkReport(now, runs, drawn = null, drawnSince = null, version = 4)
@@ -256,16 +256,16 @@ class GarminStatusTest {
         assertEquals(WatchLine.Problem.Outdated, line(w, older).problem)
         assertEquals(GarminStatus.Outdated("Descent", GarminApp.Aura, UpdateSide.Watch), of(older))
         assertTrue(of(older).isProblem())
-        // a face that reads version 6: this phone's Sukrara is the one to update
-        val newer = older.copy(report = face.copy(version = 6), reports = mapOf(WatchProfile.Face to face.copy(version = 6)))
+        // a face that reads version 7: this phone's Sukrara is the one to update
+        val newer = older.copy(report = face.copy(version = 7), reports = mapOf(WatchProfile.Face to face.copy(version = 7)))
         assertEquals(WatchLine.Problem.PhoneOutdated, line(w, newer).problem)
         assertEquals(GarminStatus.Outdated("Descent", GarminApp.Aura, UpdateSide.Phone), of(newer))
-        // the same version (a fetch without v is version 5): nothing to update
+        // the same version: nothing to update
         val same = face.copy(version = WatchPayload.VERSION)
         assertTrue(of(older.copy(report = same, reports = mapOf(WatchProfile.Face to same))) !is GarminStatus.Outdated)
         // the same rule for the app and the field (their own reports)
         val app = GarminWatch.of(7, "Descent", true, mapOf(GarminApp.App.id to AppLink(installed = true, delivered = ago(1))))
-        val r = LinkReport(now, runs, drawn = null, drawnSince = null, version = 6)
+        val r = LinkReport(now, runs, drawn = null, drawnSince = null, version = 7)
         assertEquals(
             AppLine.Outdated(UpdateSide.Phone),
             AppLine.on(GarminApp.App, app, base.copy(watches = listOf(app), reports = mapOf(WatchProfile.App to r)), now),

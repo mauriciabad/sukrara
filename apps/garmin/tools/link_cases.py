@@ -90,6 +90,8 @@ def render():
     for profile in ("app", "field"):
         lines += ["        ];", "    }", "", "    function %s() as Array {" % profile, "        return ["]
         lines += ["            %s," % mc({"name": x["name"], "payload": x["payload"]}) for x in c[profile]]
+    lines += ["        ];", "    }", "", "    function hist() as Array {", "        return ["]
+    lines += ["            %s," % mc(x) for x in c["hist"]["cases"]]
     lines += ["        ];", "    }", "}", ""]
     return "\n".join(lines)
 
@@ -116,10 +118,14 @@ def registry():
     url = 'const URL = "http://127.0.0.1:%d/%s";' % (reg["port"], face["fetch"])
     if url not in (ROOT / "apps/garmin/sdk/source/face/SukraraFaceLink.mc").read_text():
         bad.append("apps/garmin/sdk/source/face/SukraraFaceLink.mc: no %s" % url)
-    # the barrel's major version is the payload's v; the sample depends on the barrel's version
+    # the barrel's major version is the payload's v; the sample depends on the barrel's version. A raised v waits for
+    # its barrel's major release (release.py face-sdk=<v>.0.0 sets the version: it only raises one) while a change file
+    # names face-sdk: until then the barrel may be the major before
     v = json.loads(SCHEMA.read_text())["oneOf"][0]["properties"]["v"]["const"]
     barrel = re.search(r'module="SukraraFace" version="([0-9.]+)"', (ROOT / "apps/garmin/sdk/manifest.xml").read_text()).group(1)
-    if barrel.split(".")[0] != str(v):
+    pending = int(barrel.split(".")[0]) == v - 1 and any(
+        re.search(r"^apps:.*\bface-sdk\b", f.read_text(), re.M) for f in (ROOT / "changes").glob("*.md"))
+    if barrel.split(".")[0] != str(v) and not pending:
         bad.append("apps/garmin/sdk/manifest.xml: version %s, but the payload is version %s" % (barrel, v))
     if "const VERSION = %d;" % v not in (ROOT / "apps/garmin/sdk/source/read/SukraraFace.mc").read_text():
         bad.append("apps/garmin/sdk/source/read/SukraraFace.mc: no const VERSION = %d;" % v)

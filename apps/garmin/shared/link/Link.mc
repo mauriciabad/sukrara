@@ -8,7 +8,7 @@ import Toybox.Math;
 import Toybox.Time;
 
 // What an app knows from Sukrara (every Sukrara Garmin app, apps/garmin/README.md): the newest payload
-// (contracts/watchface/payload, version 5, the app's own profile), kept in storage so a restart shows it at once, the
+// (contracts/watchface/payload, version 6, the app's own profile), kept in storage so a restart shows it at once, the
 // phone's clock lead, the run report the fetch carries back, and the payload at every draw (README "On the watch").
 // The rules (the version, the order, the clock lead, what the payload says at a watch time) are the SukraraFace
 // barrel's own code (apps/garmin/sdk/source/read), the one implementation every face shares. Sukrara decides; this

@@ -123,8 +123,8 @@ function sukraraFaceValue(logger as Logger) as Boolean {
     Test.assertEqual(SukraraFace.freshness(1200), SukraraFace.STRUCK);
     Test.assertEqual(SukraraFace.freshness(1201), SukraraFace.GONE);
     var now = SukraraFaceCases.NOW;
-    var p = {"v" => 5, "p" => "face", "sent" => now, "unit" => "mgdl", "bands" => [55, 70, 140, 180, 250, 300],
-        "g" => {"t" => now, "v" => 180, "rate" => 1.0, "band" => 1, "deg" => -30.0}, "hist" => [], "st" => null,
+    var p = {"v" => SukraraFace.VERSION, "p" => "face", "sent" => now, "unit" => "mgdl", "bands" => [55, 70, 140, 180, 250, 300],
+        "g" => {"t" => now, "v" => 180, "rate" => 1.0, "band" => 1, "deg" => -30.0}, "hist" => "", "st" => null,
         "last" => null, "sensor" => {"s" => "active"}, "tir" => null};
     var levels = [[55, -2], [56, -1], [69, -1], [70, 0], [179, 0], [180, 1], [250, 2], [300, 3]];
     for (var i = 0; i < levels.size(); i++) {
@@ -142,4 +142,25 @@ function sukraraFaceValue(logger as Logger) as Boolean {
     r = new SukraraFace.Reading(p, 60, now);
     Test.assertEqualMessage(r.ageS, 60, "the skew");
     return true;
+}
+
+// the history's packing (cases.json 'hist'): each string read back to its slots; the slots' minutes
+(:test)
+function sukraraFaceHistory(logger as Logger) as Boolean {
+    var ok = true;
+    var cases = SukraraFaceCases.hist();
+    for (var i = 0; i < cases.size(); i++) {
+        var c = cases[i] as Dictionary;
+        var got = SukraraFace.readings(c.get("hist"));
+        if (!SukraraFaceExpect.same(c.get("slots"), got)) {
+            logger.error(c.get("name") + ": " + got);
+            ok = false;
+        }
+    }
+    Test.assertMessage(SukraraFace.readings(null).size() == 0, "no hist");
+    Test.assertEqual(SukraraFace.slotMin(1), 5);
+    Test.assertEqual(SukraraFace.slotMin(144), 720);
+    Test.assertEqual(SukraraFace.slotMin(145), 730);
+    Test.assertEqual(SukraraFace.slotMin(216), 1440);
+    return ok;
 }

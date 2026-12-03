@@ -3072,7 +3072,7 @@ ages by itself from its own time with the phone away.
   alert runtime's pill, the sensor with its life's start and end from the sensor screen's dates (the sensor rail), the
   card's last treatment with when it ends and what it gives way to, today's time in range, the person's unit and
   limits), with absolute times so the watch keeps every age and countdown right between messages (`:integrations`
-  `garmin/WatchPayload`; format and fixtures `contracts/watchface/payload`, version 5, the face profile `face`, every watch face's; tests
+  `garmin/WatchPayload`; format and fixtures `contracts/watchface/payload`, version 6, the face profile `face`, every watch face's; tests
   `WatchPayloadFixtureTest`).
 - **Two ways, nothing to set up** (`garmin/GarminLink`, on by default whenever Garmin Connect is installed; schema
   `apps.garmin`, the one switch for Sukrara's own Garmin apps: the watch faces, the app and the data field):
@@ -3197,10 +3197,12 @@ as a button named by its label.
 
 Beside the watch faces, two more Connect IQ apps get what this phone shows (docs/47; their watch side and look come in
 their own rounds): the **Sukrara watch app** (with a glance and complications) and the **Sukrara data field**. Each gets
-its own payload from THE glucose state, with only what it draws (`contracts/watchface/payload`, version 5: profile
+its own payload from THE glucose state, with only what it draws (`contracts/watchface/payload`, version 6: profile
 `app` and `field`; the registry of every app id and beta id, `apps.json`, `GarminAppsTest`).
-- **The app's payload** (`garmin/WatchPayload`, `GarminDisplay`; `WatchPayloadFixtureTest`): 24 h of readings at 5 min
-  (the app zooms 3 / 6 / 12 / 24 h itself), the day's treatments (with their ids), time in range per band over a day
+- **The app's payload** (`garmin/WatchPayload`, `GarminDisplay`; `WatchPayloadFixtureTest`): 24 h of readings, every
+  5 min for 12 h and every 10 before (the app zooms 3 / 6 / 12 / 24 h itself: a point every 2–3 px at each zoom on the
+  widest watch), packed a character per reading (`WatchHistory`; #255: the full day's message 3.8 → 2.6 KB; every
+  profile's `hist` so), the day's treatments (with their ids), time in range per band over a day
   and a week, the card's metrics as the person set them (`graph.slots`, the fallback, the ring order), the Numbers
   page for 1 / 7 / 14 / 30 days with which of the report card's goals each meets (`ok`, `Goal.met`: the watch keeps no
   threshold), the display settings it follows (`graph.hours`, `graph.marks`, `graph.side`, `graph.columnCrown`, the
@@ -3409,8 +3411,9 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   fetch, so faces update with the app closed. *CGM-GB-value* (Face It "Sukrara glucose", the glance folder's preview):
   "175", "9.7", "LO", "HI", or "---" from 5 min old, with no reading or while the sensor warms up; *CGM-GB-data*: the
   same and CGM+ GB's numbers (unit, the trend as 0–9 from THE trend's band, the limits, the reading's time, when it is
-  old and too old); *CGM-GB-graph*: 24 h every 5 min, newest first; *Sukrara log* (the insulin pen): the watch's last
-  treatment as *Log complication shows* says (the time since "1h 5m", the amount "4.5u", or both "4.5u 1h5m"), "Log"
+  old and too old); *CGM-GB-graph*: 24 h every 5 min, newest first (past 12 h the history is every 10 min: a mark
+  between two readings is their mean, the line a graph draws through them); *Sukrara log* (the insulin pen): the
+  watch's last treatment as *Log complication shows* says (the time since "1h 5m", the amount "4.5u", or both "4.5u 1h5m"), "Log"
   without one. The glucose ones keep CGM+ GB's names so its faces find them too. Latin letters and digits only (the
   watches' fonts draw no arrows). **Never old as current**: the next background run is set at the reading's time +
   5 min (never sooner than Garmin's 5 min after the last run, never later than 5 min after this one), so "---"

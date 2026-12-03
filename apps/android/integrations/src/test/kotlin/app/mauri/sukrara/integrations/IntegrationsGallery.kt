@@ -44,6 +44,7 @@ import app.mauri.sukrara.integrations.garmin.GarminLinkState
 import app.mauri.sukrara.integrations.garmin.GarminUi
 import app.mauri.sukrara.integrations.garmin.GarminWatch
 import app.mauri.sukrara.integrations.garmin.LinkReport
+import app.mauri.sukrara.integrations.garmin.WatchPayload
 import app.mauri.sukrara.integrations.garmin.WatchProfile
 import app.mauri.sukrara.integrations.healthconnect.HcActions
 import app.mauri.sukrara.integrations.healthconnect.HcStatus
@@ -161,9 +162,21 @@ class IntegrationsGallery {
             "garmin-sent" to { GarminContent(GarminUi(sent, XdripState.Off, listOf(gcm)), now, GarminActions()) },
             // THE VERSION RULE: the face reads an older payload version (update it), or a newer one (update Sukrara)
             "garmin-update-watch" to
-                { GarminContent(GarminUi(sent.reading(version = 4), XdripState.Off, listOf(gcm)), now, GarminActions()) },
+                {
+                    GarminContent(
+                        GarminUi(sent.reading(version = WatchPayload.VERSION - 1), XdripState.Off, listOf(gcm)),
+                        now,
+                        GarminActions(),
+                    )
+                },
             "garmin-update-phone" to
-                { GarminContent(GarminUi(sent.reading(version = 6), XdripState.Off, listOf(gcm)), now, GarminActions()) },
+                {
+                    GarminContent(
+                        GarminUi(sent.reading(version = WatchPayload.VERSION + 1), XdripState.Off, listOf(gcm)),
+                        now,
+                        GarminActions(),
+                    )
+                },
             // two watches: one away with an older reading, one without the face; the xDrip+ server on for other faces
             "garmin-two-watches" to {
                 GarminContent(

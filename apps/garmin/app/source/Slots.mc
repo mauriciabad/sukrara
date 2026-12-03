@@ -98,18 +98,33 @@ module Slots {
         return ((t >> e) << e).toFloat();
     }
 
-    // the last 24 h every 5 min, newest first: the reading, then the history from its end; 0 = no reading there
+    // the last 24 h every 5 min, newest first: the reading, then the history from its end; 0 = no reading there. The
+    // history is every 5 min for 12 h, then every 10 (SukraraFace.slotMin): a 5-min mark between two of those is their
+    // mean (the line a graph draws through them), 0 beside a gap
     function graph(p as Dictionary?) as Array<Float> {
         var out = new [GRAPH_N] as Array<Float>;
         var unit = unitOf(p);
         var g = p != null ? p.get("g") : null;
-        var h = p != null && p.get("hist") instanceof Array ? p.get("hist") as Array : [] as Array;
+        var h = g instanceof Dictionary ? SukraraFace.readings((p as Dictionary).get("hist")) : [] as Array;
+        var n = h.size();
         for (var i = 0; i < GRAPH_N; i++) {
             var v = null;
-            if (g instanceof Dictionary) {
-                v = i == 0 ? g.get("v") : (h.size() - i >= 0 ? h[h.size() - i] : null);
+            if (i == 0) {
+                v = g instanceof Dictionary ? g.get("v") : null;
+            } else if (i <= SukraraFace.HIST_FINE) {
+                v = n - i >= 0 ? h[n - i] : null;
+            } else {
+                // slot k of the 10-min part is 5 × (2k − 144) min back: mark i is slot (i + 144) / 2, or between two
+                var k = (i + SukraraFace.HIST_FINE) / 2;
+                var a = n - k >= 0 ? h[n - k] : null;
+                if ((i + SukraraFace.HIST_FINE) % 2 == 0) {
+                    v = a;
+                } else {
+                    var b = n - k - 1 >= 0 ? h[n - k - 1] : null;
+                    v = a instanceof Number && b instanceof Number ? (a + b) / 2.0 : null;
+                }
             }
-            out[i] = v instanceof Number ? Glucose.inUnit(v, unit) : 0.0;
+            out[i] = v instanceof Number || v instanceof Float ? Glucose.inUnit(v, unit) : 0.0;
         }
         return out;
     }

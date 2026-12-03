@@ -78,7 +78,7 @@ class FieldCasesView extends WatchUi.DataField {
         FieldDraw.H = H;
         if ((c["screen"] as String).equals("dfAlert")) {
             var kind = c["kind"] as String;
-            g = FieldWords.alert(d as FieldInput, kind);
+            g = FieldLayout.alert(d as FieldInput, kind, FieldWords.word(kind), FieldWords.line(d as FieldInput));
             word = (g as FieldG).els[2][3] as String; // the word, as drawn (the bell, the word: FieldLayout.alert)
         } else {
             var sl = c["slots"] as Dictionary;
@@ -117,7 +117,28 @@ class FieldCasesView extends WatchUi.DataField {
         return b;
     }
 
+    // THE STACK MARGIN (#276): a data field's stack holds about 100 slots under its onUpdate (each argument and local
+    // takes one, each call a few more), the same on every watch. Every frame of the loader runs MARGIN calls deeper
+    // than it needs, so a case that draws here leaves at least that much to spare on the watch (the field's own views
+    // start from smaller frames than the loader's onUpdate and build)
+    const MARGIN = 3;
+    var _dc as Graphics.Dc? = null;
+
     function onUpdate(dc as Graphics.Dc) as Void {
+        _dc = dc;
+        deeper(MARGIN);
+        _dc = null;
+    }
+
+    function deeper(n as Number) as Void {
+        if (n > 0) {
+            deeper(n - 1);
+        } else {
+            frame(_dc as Graphics.Dc);
+        }
+    }
+
+    function frame(dc as Graphics.Dc) as Void {
         var k = (System.getTimer() - start) / PERIOD_MS;
         var W = dc.getWidth();
         var H = dc.getHeight();
@@ -191,11 +212,11 @@ class FieldCasesView extends WatchUi.DataField {
         System.println("");
     }
 
-    // the history slots as the payload has them (null = a gap), oldest first, without the reading
+    // the history's slots as the payload has them (null = a gap), oldest first, without the reading: the field's 3 h,
+    // 5 min apart (field-input.js)
     function hist(x as FieldInput) as Array {
         var p = Link.payload();
-        var h = p != null ? p.get("hist") : null;
-        return h instanceof Array && x.g != null ? h as Array : [] as Array;
+        return p != null && x.g != null ? SukraraFace.readings(p.get("hist")) : [] as Array;
     }
 }
 

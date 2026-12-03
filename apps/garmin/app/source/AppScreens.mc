@@ -509,8 +509,9 @@ module AppScreens {
         var b = d.bands;
         var n = MAX_MG - MIN_MG + 1;
         if (st == 0) {
-            // the time at each level (index mg/dL − MIN_MG), followed level by level between readings ≤ 15 min apart,
-            // and the readings per band; up to 96 readings a callback ([8] the next one, [9] the one before it)
+            // the time at each level (index mg/dL − MIN_MG), followed level by level between consecutive readings, and
+            // the readings per band, each by the time it stands for (the history is every 5 min for 12 h, then every
+            // 10: SukraraFace.slotMin); up to 96 readings a callback ([8] the next one, [9] the one before it)
             var occ = w[6];
             var share = w[7];
             if (occ == null) {
@@ -535,12 +536,13 @@ module AppScreens {
                 }
                 var vv = v < MIN_MG ? MIN_MG : v > MAX_MG ? MAX_MG : v as Number;
                 var si = v <= b[0] ? 0 : v < b[1] ? 1 : v <= b[2] ? 2 : v < b[3] ? 3 : v < b[4] ? 4 : v < b[5] ? 5 : 6;
-                share[si] = share[si] + 1.0;
+                // a reading of the 10-min part stands for twice the time
+                share[si] = share[si] + ((d.hm[k] as Float) - d.age > SukraraFace.HIST_STEP_MIN * SukraraFace.HIST_FINE + 1 ? 2.0 : 1.0);
                 if (prev != null) {
                     var pv = prev as Number;
                     var lo = pv < vv ? pv : vv;
                     var hi = pv < vv ? vv : pv;
-                    var each = 300.0 / (hi - lo + 1);
+                    var each = 60.0 * ((d.hm[k - 1] as Float) - (d.hm[k] as Float)) / (hi - lo + 1);
                     for (var gg = lo - MIN_MG; gg <= hi - MIN_MG; gg++) {
                         occ[gg] += each;
                     }

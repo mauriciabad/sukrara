@@ -83,9 +83,30 @@ class WatchPayloadFixtureTest {
     }
 
     @Test
+    fun theHistoryPacksBothWays() {
+        // cases.json 'hist': the phone writes the slots as the string, the watch reads them back
+        for (c in file
+            .getValue("hist")
+            .jsonObject
+            .getValue("cases")
+            .jsonArray
+            .map { it.jsonObject }) {
+            val name = c.getValue("name").jsonPrimitive.content
+            val slots = c.getValue("slots").jsonArray.map { it.jsonPrimitive.intOrNull }
+            val hist = c.getValue("hist").jsonPrimitive.content
+            assertEquals(name, hist, WatchHistory.pack(slots))
+            assertEquals(name, slots, WatchHistory.unpack(hist))
+        }
+        // a whole day, every slot a reading: one character each, the first on its own (#255: a number was 5 bytes)
+        val day = (0 until 216).map { 100 + (it % 30) }
+        assertEquals(218, WatchHistory.pack(day).length)
+        assertEquals(day, WatchHistory.unpack(WatchHistory.pack(day)))
+    }
+
+    @Test
     fun theAppsDayFitsItsBackground() {
-        // the app's full day (288 slots, the day's entries, every metric) with a heavy day of 64 entries and the key: well
-        // under Background.exit's ~8 KB, for a background of 64 KB
+        // the app's full day (216 history slots, the day's entries, every metric) with a heavy day of 64 entries and the
+        // key: well under Background.exit's ~8 KB, for a background of 64 KB
         val phone =
             file
                 .getValue("app")
@@ -116,7 +137,7 @@ class WatchPayloadFixtureTest {
         // the push's own keys too
         PayloadSchema.assertValid("a heavy day, pushed", GarminLink.json(p))
         val size = MonkeyC.encode(p).size
-        assertTrue("$size bytes", size < 6 * 1024)
+        assertTrue("$size bytes", size < 5 * 1024)
     }
 
     @Test

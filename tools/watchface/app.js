@@ -262,8 +262,12 @@ var WL = (function () {
       }
       return kf[kf.length - 1][1];
     }
+    // the payload's history slots (contracts/watchface/payload README 'hist'): every 5 min for 12 h, then every 10 to 24 h
     var hist = [];
-    for (var n = 288; n >= 0; n--) hist.push({ m: n * 5, v: Math.round(at(nowH - n * 5 / 60)) });
+    for (var n = 216; n >= 0; n--) {
+      var hm = n <= 144 ? n * 5 : (144 + 2 * (n - 144)) * 5;
+      hist.push({ m: hm, v: Math.round(at(nowH - hm / 60)) });
+    }
     var g = TAIL[scn][TAIL[scn].length - 1][1];
     hist[hist.length - 1].v = g;
     var rate = { day: -1.1, low: -1.6, veryLow: -2.2, high: 1.7, inRange: 0.2 }[scn];
@@ -613,11 +617,13 @@ var WL = (function () {
   function pctColumn(g, d, sc, bx, o) {
     o = o || {};
     var hours = o.hours || 12, pts = d.hist.filter(function (p) { return p.m <= hours * 60; });
-    var bins = {}, max = 0, n = pts.length, above = 0, below = 0, maxLen = (bx.x1 - bx.x0) * (o.share || 0.22);
+    var bins = {}, max = 0, n = 0, above = 0, below = 0, maxLen = (bx.x1 - bx.x0) * (o.share || 0.22);
     pts.forEach(function (p) {
-      var b = Math.floor(clamp(p.v, 40, 299) / 10) * 10;
-      bins[b] = (bins[b] || 0) + 1; if (bins[b] > max) max = bins[b];
-      if (p.v >= 180) above++; else if (p.v < 70) below++;
+      // a reading of the history's 10-min part (past 12 h: payload README 'hist') stands for twice the time
+      var w = p.m - d.age > 721 ? 2 : 1, b = Math.floor(clamp(p.v, 40, 299) / 10) * 10;
+      bins[b] = (bins[b] || 0) + w; if (bins[b] > max) max = bins[b];
+      n += w;
+      if (p.v >= 180) above += w; else if (p.v < 70) below += w;
     });
     Object.keys(bins).forEach(function (k) {
       var v = Number(k), y0 = sc.Y(v + 10), y1 = sc.Y(v), len = (bins[k] / max) * maxLen;

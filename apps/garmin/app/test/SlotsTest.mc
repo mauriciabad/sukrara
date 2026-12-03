@@ -13,10 +13,13 @@ module SlotCases {
 
     // an app payload at the phone's time T with a reading [v] mg/dL taken [ago] s before, in [unit]
     function payload(v as Number, ago as Number, unit as String) as Dictionary {
-        var hist = [] as Array;
-        for (var i = 0; i < 288; i++) {
-            hist.add(i == 287 ? 110 : (i == 286 ? null : 100));
+        // the history's 216 slots (24 h): 100 mg/dL ("~$," on its own), 213 times no change ("O"), a gap ("}"), 110
+        // ("Y": +10)
+        var hist = "~$,";
+        for (var i = 0; i < 213; i++) {
+            hist += "O";
         }
+        hist += "}Y";
         return {"v" => SukraraFace.VERSION, "p" => "app", "sent" => T, "unit" => unit, "bands" => [55, 70, 140, 180, 250, 300],
             "g" => {"t" => T - ago, "v" => v, "rate" => 1.0, "band" => 1, "deg" => -45}, "hist" => hist, "st" => null,
             "sensor" => {"s" => "active"}, "ring" => [], "last" => null};
@@ -83,6 +86,8 @@ function slotsDataAndGraph(logger as Logger) as Boolean {
     var g = Slots.graph(Link.payload());
     Test.assertEqual(g.size(), 288);
     Test.assertEqualMessage(([g[0], g[1], g[2], g[3]]).toString(), ([175.0, 110.0, 0.0, 100.0]).toString(), "newest first, a gap is 0");
+    // past 12 h the history is every 10 min: a mark on one, a mark between two (their mean), the oldest
+    Test.assertEqualMessage(([g[144], g[145], g[146], g[287]]).toString(), ([100.0, 100.0, 100.0, 100.0]).toString(), "24 h");
     SlotCases.take(SlotCases.payload(175, 60, "mmol"));
     d = Slots.data(Link.payload(), T);
     Test.assertEqualMessage(([d[0], d[2], d[3]]).toString(), ([1.0, 3.9, 10.0]).toString(), "mmol/L");

@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: 0BSD
 import Toybox.Lang;
+import Toybox.StringUtil;
 
-// What a watch face makes of Sukrara's payload (https://sukrara.mauri.app/schemas/watch-payload.json, version 5) at
+// What a watch face makes of Sukrara's payload (https://sukrara.mauri.app/schemas/watch-payload.json, version 6) at
 // the watch time it draws: the value in the person's unit, LO / HI, its age and freshness, the trend, what Sukrara
 // asks, the last treatment, the sensor, today's time in range. Every age is worked out again at every draw from the
 // payload's absolute times, so an old value is never shown as current. Sukrara on the phone decides everything; this
@@ -13,7 +14,7 @@ import Toybox.Lang;
 (:background :glance)
 module SukraraFace {
     // the payload version this barrel reads; the barrel's major version is the same number
-    const VERSION = 5;
+    const VERSION = 6;
     // the freshness steps, seconds since the reading: from LATE_S its age is shown, from STRUCK_S it is struck through
     // and grey without the trend, from GONE_S there is no value ("No reading since"), from NO_CHART_S no chart
     const LATE_S = 90;
@@ -69,8 +70,65 @@ module SukraraFace {
         out.put("g", g instanceof Dictionary && g.get("t") instanceof Number && g.get("v") instanceof Number
             ? {"t" => g.get("t"), "v" => g.get("v"), "rate" => null, "band" => null, "deg" => null}
             : null);
-        out.put("hist", []);
+        out.put("hist", "");
         return out;
+    }
+
+    // The history's slots (the payload's `hist`): slot k counted back from the newest reading (1 = the one before it)
+    // stands HIST_STEP_MIN × k minutes before it for the first HIST_FINE slots (12 h), then every 2 × HIST_STEP_MIN
+    // (the app's 24 h: a point every 2–3 px at each of its zooms on the widest watch)
+    const HIST_STEP_MIN = 5;
+    const HIST_FINE = 144;
+
+    // The minutes before the newest reading of the history's slot [k] (1 = the one before it).
+    function slotMin(k as Number) as Number {
+        return k <= HIST_FINE ? HIST_STEP_MIN * k : HIST_STEP_MIN * (HIST_FINE + 2 * (k - HIST_FINE));
+    }
+
+    // The payload's `hist` as readings, oldest first: mg/dL, null = no reading in that slot; [] when it is none.
+    // `hist` is a string, a character per slot, oldest first (README "hist"): each character one of the 91 from "#" to
+    // "~" without "\", its index the reading's change from the one before it (index − 44 mg/dL); "}" (89) a gap; "~"
+    // (90) a reading of its own in the next two characters (91 × the first + the second), as the first one is.
+    function readings(hist as Object?) as Array {
+        if (!(hist instanceof String) || (hist as String).length() == 0) {
+            return [] as Array;
+        }
+        // its bytes (a byte each: the 64 KB background and glance decode it too), then the slots counted, then read
+        var b = StringUtil.convertEncodedString(hist as String, {
+            :fromRepresentation => StringUtil.REPRESENTATION_STRING_PLAIN_TEXT,
+            :toRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY,
+        }) as ByteArray;
+        var n = b.size();
+        for (var i = 0; i < b.size(); i++) {
+            if (b[i] == 126) {
+                n -= 2;
+                i += 2;
+            }
+        }
+        var out = new [n > 0 ? n : 0] as Array;
+        var v = 0;
+        var j = 0;
+        for (var i = 0; i < b.size() && j < out.size(); i++) {
+            var k = histSymbol(b[i]);
+            if (k == 89) {
+                j++;
+                continue;
+            }
+            if (k == 90 && i + 2 < b.size()) {
+                v = histSymbol(b[i + 1]) * 91 + histSymbol(b[i + 2]);
+                i += 2;
+            } else {
+                v += k - 44;
+            }
+            out[j] = v;
+            j++;
+        }
+        return out;
+    }
+
+    // a character's index among the 91 (byte [c]: "#" 35 is 0; "\" 92 is skipped)
+    function histSymbol(c as Number) as Number {
+        return c - (c > 92 ? 36 : 35);
     }
 
     // toUpdate's answers: this app (the phone is newer), or Sukrara on the phone (it is older)
@@ -148,7 +206,9 @@ module SukraraFace {
         var band as Number? = null; // the trend's band −3…3 (±3 = the doubled arrow); null = no trend
         var deg as Float? = null; // the arrow's rotation, degrees (negative = up); null = no trend
         var doubled as Boolean = false; // the doubled arrow
-        var history as Array = [] as Array; // the readings before it, 5 min apart, oldest first (null = a gap)
+        // the readings before it, oldest first (null = a gap): history[i] stands slotMin(history.size() - i) minutes before
+        // it (a face gets 3 h, 5 min apart)
+        var history as Array = [] as Array;
 
         // --- what Sukrara asks (the pill) ---
         var status as String = "none"; // none, auto (treat the side), quiet (treated), muted (a side or all)
@@ -192,10 +252,7 @@ module SukraraFace {
                 doubled = k == 3 || k == -3;
                 var d = g.get("deg");
                 deg = d != null ? (d as Numeric).toFloat() : null;
-                var h = p.get("hist");
-                if (h instanceof Array) {
-                    history = h;
-                }
+                history = readings(p.get("hist"));
             }
             pill(dict(p.get("st")), t);
             var l = treatment(payload, t);

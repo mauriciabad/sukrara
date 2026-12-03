@@ -286,8 +286,8 @@ class GarminLinkTest {
             assertEquals(WatchKey.hex(key.get()!!), port.sent[1]["key"])
             assertNull(port.sent[0]["key"])
             assertNull(port.sent[2]["key"])
-            assertEquals(288, (port.sent[1]["hist"] as List<*>).size)
-            assertEquals(36, (port.sent[2]["hist"] as List<*>).size)
+            assertEquals(216, WatchHistory.unpack(port.sent[1]["hist"] as String).size)
+            assertEquals(36, WatchHistory.unpack(port.sent[2]["hist"] as String).size)
             val w =
                 link.state.value.watches
                     .single()

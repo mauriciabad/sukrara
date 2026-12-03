@@ -36,8 +36,8 @@ every draw); never an old value as current; never colour alone; Aura's palette, 
 
 `d` in `app.js` (`data(cfg)` fills it from a made-up day; the port fills it from the payload + the watch clock):
 `g` (mg/dL; LO < 40, HI > 400), `rate` (mg/dL/min, null = no trend), `age` (min, from the reading's time), `readAt`
-("20:38"), `unit`, `hist` (`{m: minutes ago, v}` every 5 min, ≥ 12 h for the app, ≤ 3 h for the data field),
-`tr` (treatments in the window `{m, k: rapid / long / carbs, a}`), `pill` (Aura's: `{k, text, filled, icon}`), `clock`,
+("20:38"), `unit`, `hist` (`{m: minutes ago, v}`: the payload's slots, every 5 min for 12 h then every 10 to 24 h
+for the app, 3 h every 5 min for the data field), `tr` (treatments in the window `{m, k: rapid / long / carbs, a}`), `pill` (Aura's: `{k, text, filled, icon}`), `clock`,
 `sensorDays`, `sensorState` (`ok` / `warmup` …, Aura's sensor states), `tir1` / `tir7` (`{pct, split}` per band: the
 phone's metrics as set, in the card's priority), `slot` (the watch's last treatment, §8: `{k, m, a}` or null),
 `order` (the kinds' order, §5). Settings (§9) arrive resolved per watch.
@@ -236,7 +236,7 @@ xtiny, the value Atkinson; *Waiting for phone* / *No reading since* tiny, else x
 |---|---|---|---|---|---|---|---|
 | 0 | CGM-GB-value (Face It: "Sukrara glucose"; the glance folder's preview) | CGM | "175", "9.7", "LO", "HI"; "---" when old (≥ 5 min), no data, warming up | null | null | a drop | the app |
 | 1 | CGM-GB-data | D-DATA | the same | null | [unit, trend 0–9, low, high, very low, very high, reading time, +300 s, +1200 s] | a drop | the app |
-| 2 | CGM-GB-graph | D-GRAPH | the same | null | 288 values, 24 h every 5 min, newest first | a drop | the app |
+| 2 | CGM-GB-graph | D-GRAPH | the same | null | 288 values, 24 h every 5 min, newest first (past 12 h the history is every 10 min: a mark between two is their mean) | a drop | the app |
 | 3 | Sukrara log (Face It: "Sukrara log") | LOG (fixed) | §8's treatment as the watch setting *Log complication shows* says: the time since "1h 5m" (default), the amount "4.5u", or both "4.5u 1h5m"; else "Log" | null | null | the app's insulin pen (Android `ds_ic_dia_pen`) | the one list |
 
 - Glucose keeps CGM+ GB's name so it is the generic one and CGM+ GB faces find it too (their code reads only the value).

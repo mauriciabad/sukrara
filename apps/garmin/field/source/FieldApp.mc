@@ -204,26 +204,29 @@ class FieldAlert extends WatchUi.DataFieldAlert {
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
-        var now = Time.now().value();
-        var d = new FieldInput().from(Readings.input(now));
+        var d = new FieldInput().from(Readings.input(Time.now().value()));
         FieldDraw.mdc = dc;
         FieldDraw.W = dc.getWidth();
         FieldDraw.H = dc.getHeight();
-        FieldPlace.paint(dc, FieldWords.alert(d, _kind), 0, 0, dc.getWidth(), dc.getHeight());
+        FieldPlace.paint(dc, FieldLayout.alert(d, _kind, FieldWords.word(_kind), FieldWords.line(d)), 0, 0, dc.getWidth(),
+            dc.getHeight());
     }
 }
 
-// The alert's words in the person's language (resources: en, es)
+// The alert's words in the person's language (resources: en, es). Each returns before the alert is laid out
+// (FieldLayout.alert(d, kind, word(kind), line(d))): the data field's stack is small (#276)
 module FieldWords {
-    function alert(d as FieldInput, kind as String) as FieldG {
-        var words = {"very_low" => Rez.Strings.AlertVeryLow, "low" => Rez.Strings.AlertLow, "high" => Rez.Strings.AlertHigh,
-            "very_high" => Rez.Strings.AlertVeryHigh, "extremely_high" => Rez.Strings.AlertExtremelyHigh,
-            "falling_fast" => Rez.Strings.AlertFallingFast, "rising_fast" => Rez.Strings.AlertRisingFast};
-        var w = words.get(kind);
-        var word = (WatchUi.loadResource(w != null ? w as ResourceId : Rez.Strings.AlertNoData) as String).toUpper();
-        var m = Math.round(d.age).toNumber();
-        var line = d.age < 1 ? WatchUi.loadResource(Rez.Strings.Now) as String
-            : Lang.format(WatchUi.loadResource(Rez.Strings.MinAgo) as String, [m]);
-        return FieldLayout.alert(d, kind, word, line);
+    // the alert's word, "LOW"
+    function word(kind as String) as String {
+        var i = ["very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast"].indexOf(kind);
+        var w = [Rez.Strings.AlertVeryLow, Rez.Strings.AlertLow, Rez.Strings.AlertHigh, Rez.Strings.AlertVeryHigh,
+            Rez.Strings.AlertExtremelyHigh, Rez.Strings.AlertFallingFast, Rez.Strings.AlertRisingFast];
+        return (WatchUi.loadResource(i >= 0 ? w[i] as ResourceId : Rez.Strings.AlertNoData) as String).toUpper();
+    }
+
+    // the line under the value: "Sukrara · now", "Sukrara · 3 min ago"
+    function line(d as FieldInput) as String {
+        return d.age < 1 ? WatchUi.loadResource(Rez.Strings.Now) as String
+            : Lang.format(WatchUi.loadResource(Rez.Strings.MinAgo) as String, [Math.round(d.age).toNumber()]);
     }
 }

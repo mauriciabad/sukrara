@@ -113,11 +113,12 @@ module AppInput {
             d.doubled = x.doubled;
             d.age = ((t - gt) < 0 ? 0 : (t - gt)) / 60.0;
             d.readAt = hm(gt - Link.skew);
-            var h = hist ? p.get("hist") : null;
-            if (h instanceof Array) {
+            if (hist) {
+                // the history's slots: every 5 min for 12 h, then every 10 (SukraraFace.slotMin)
+                var h = x.history;
                 var n = h.size();
                 for (var i = 0; i < n; i++) {
-                    d.hm.add((t - (gt - 300 * (n - i))) / 60.0);
+                    d.hm.add(d.age + SukraraFace.slotMin(n - i));
                     d.hv.add(h[i]);
                 }
             }

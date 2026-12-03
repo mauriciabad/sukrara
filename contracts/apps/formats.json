@@ -60,7 +60,7 @@
     {
       "format": "watch-payload",
       "name": "Watch payload and the watch's writes",
-      "version": 5,
+      "version": 6,
       "spec": "contracts/watchface/payload/README.md",
       "apps": ["android", "aura", "garmin-app", "garmin-field", "face-sdk"],
       "first": ["aura", "garmin-app", "garmin-field", "face-sdk"],

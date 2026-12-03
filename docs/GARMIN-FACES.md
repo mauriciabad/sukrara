@@ -58,14 +58,14 @@ What a `SukraraFace.Reading` says, worked out for the watch time it was made at 
 | `ageS`, `readAt` | its age in seconds, its time |
 | `trend()`, `deg`, `doubled`, `rate`, `band` | whether to draw the arrow now, its rotation (degrees, negative = up), the doubled arrow, mg/dL per minute, the trend's band −3…3 |
 | `level()` | the value among the person's limits: −2 very low, −1 low, 0 in range, 1 high, 2 very high, 3 extremely high |
-| `mgdl`, `unit`, `bands`, `history` | the raw value (mg/dL), `mgdl` / `mmol`, the person's limits, the 3 h before it (5 min apart, `null` = a gap) |
+| `mgdl`, `unit`, `bands`, `history` | the raw value (mg/dL), `mgdl` / `mmol`, the person's limits, the 3 h before it (5 min apart, oldest first, `null` = a gap; `history[i]` is `SukraraFace.slotMin(history.size() - i)` minutes before it) |
 | `status`, `side`, `left` | the pill: `none`, `auto` (treat the `low` / `high` side), `quiet` (treated), `muted`; seconds left (`null` = no end) |
 | `last`, `lastAt` | the last treatment as Sukrara's card shows it (`[{k, a, t, m}]`), its time |
 | `sensor`, `warm`, `readyAt`, `sensorLife`, `sensorLeft` | `none`, `warmup`, `almost`, `ok`, `ending`, `ended`; the warm-up done (0…1) and its end; the sensor's life in days and the hours left |
 | `tir` | today's time in range in whole percent, or `null` |
 
 `SukraraFace.payload()` is the newest payload as it came, for anything else. The barrel's major version is the
-payload's `v` (5.x reads version 5): a raise of `v` comes with a new major version.
+payload's `v` (6.x reads version 6): a raise of `v` comes with a new major version.
 
 ## The fetch
 
@@ -107,11 +107,10 @@ The face profile, as JSON (times in epoch seconds, glucose always in mg/dL; ever
 
 ```json
 {
-  "v": 5, "p": "face", "sent": 1794823776, "unit": "mgdl",
+  "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl",
   "bands": [55, 70, 140, 180, 250, 300],
   "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0},
-  "hist": [94, 96, 100, null, 114, 123, 132, 140, 146, 150, 151, 149, 145, 139, 132, 124, 117, 111,
-           106, 102, 99, 97, 95, 95, 96, 97, 98, 99, 100, 101, 103, 104, 105, 107, 108, 110],
+  "hist": "~$&QS}^XXWUSPMKIHGHIJKLMMOPPPPPPQPPQPQ",
   "st": null,
   "last": {"t": 1794818976, "items": [{"k": "rapid", "a": 2.0, "t": 1794818976, "m": 1794822576}], "until": 1794833376, "next": null},
   "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -121,12 +120,12 @@ The face profile, as JSON (times in epoch seconds, glucose always in mg/dL; ever
 
 | Key | What a face does with it |
 |---|---|
-| `v`, `p` | `5` and `"face"`: read nothing else (another version may mean something else) |
+| `v`, `p` | `6` and `"face"`: read nothing else (another version may mean something else) |
 | `sent` | the phone's clock when it answered: the clock skew (below), and which payload is newer |
 | `unit` | `mgdl` or `mmol`: how the person reads glucose |
 | `bands` | the person's own limits in mg/dL: `[veryLow, low, tight, high, veryHigh, extremelyHigh]`; in range is `low`…`high` |
 | `g` | the newest reading, or `null`: `t` its time, `v` mg/dL (`39` = LO, `401` = HI), `rate` mg/dL per minute, `band` the trend −3…3 (±3 = a doubled arrow), `deg` the arrow's rotation in degrees (negative = up); `rate`, `band`, `deg` are `null` without a trend |
-| `hist` | the 36 readings before `g`, one per 5 minutes, oldest first; `null` = no reading in that slot |
+| `hist` | the 36 readings before `g`, one per 5 minutes, oldest first, packed as a character each (a change of up to 44 mg/dL from the one before, `}` no reading in that slot, `~` and two more a reading of its own: the payload README's *hist*); SukraraFace reads it into `history` |
 | `st` | what Sukrara asks now, or `null`: `needed` (treat a `low` / `high`), `taken` (treated, quiet until `until`), `paused` (that side muted until `until`), `muted` (all alerts muted until `until`); `until` −1 = no end |
 | `last` | the last treatment as Sukrara's card shows it, or `null`; it ends at `until`, then `next` follows (same shape) |
 | `sensor` | `none` (nothing paired), `warmup` (`start`, `ready`), `active` (`start`, `end`, `warn` = from when to count down), `ended` |
@@ -292,15 +291,17 @@ Connect IQ's, not SukraraFace's; what to do about each:
 keeps `v`. Each raise is listed here.
 
 SukraraFace follows [semantic versioning](https://semver.org/) tied to `v`: its **major** version is the payload's
-`v` (5.x reads `v` 5), a **minor** adds something a face can use without changing what it already gets, a **patch**
-fixes the barrel. A face keeps working on any newer 5.x; update the file and the `<iq:depends>` version together.
+`v` (6.x reads `v` 6), a **minor** adds something a face can use without changing what it already gets, a **patch**
+fixes the barrel. A face keeps working on any newer 6.x; update the file and the `<iq:depends>` version together.
 
-**A major version** means Sukrara for Android sends the new format: a face still on the old major gets nothing it can
-read from then on. It keeps its last payload, which ages on the watch like any reading (struck through after 5
-minutes, gone after 20), so it never shows an old value as current, and then shows no glucose until it is updated to
-the new major. Each major is its own SukraraFace release (`face-sdk-v<major>.0.0`), out with the Sukrara for Android
+**A major version** means Sukrara for Android sends the new format: a face still on the old major reads only the
+parts that never move from then on, the current glucose and its age (no trend, history or anything else), and
+`SukraraFace.update()` says which app to update (this face) until it is updated to the new major. Each major is its own SukraraFace release (`face-sdk-v<major>.0.0`), out with the Sukrara for Android
 release that sends the new format; their notes and this section say so. To hear of one: *Watch ›
 Custom › Releases* on [the repository](https://github.com/mauriciabad/sukrara), or this section.
 
 - **5** (2026-11): the face profile at `/sukrara/face`, open to every watch face; SukraraFace 5.0.0, on the Sukrara
   releases 0.17.0 and 0.17.1 (`SukraraFace-5.0.0.barrel`), its own releases (`face-sdk-v…`) since.
+- **6** (2026-12, #255): `hist` is one string, a character per reading (*The payload* above): a face's message is up
+  to a fifth smaller, the watch app's a third. `history` reads the same as before; `SukraraFace.readings(hist)` and
+  `slotMin(k)` are new. SukraraFace 6.0.0.

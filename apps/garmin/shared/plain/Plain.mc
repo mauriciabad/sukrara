@@ -71,6 +71,8 @@ module PlainLayout {
         if (n < 2) {
             return;
         }
+        // each slot at its minutes before the reading (SukraraFace.slotMin: 5 min apart, 10 past 12 h)
+        var span = SukraraFace.slotMin(n - 1);
         var pts = [] as Array<Number>;
         for (var i = 0; i < n; i++) {
             var v = i < n - 1 ? hist[i] : mgdl;
@@ -78,7 +80,7 @@ module PlainLayout {
                 continue;
             }
             var c = v < 40 ? 40 : (v > 300 ? 300 : v);
-            pts.add(x + (w * i) / (n - 1));
+            pts.add(x + w - (w * (i < n - 1 ? SukraraFace.slotMin(n - 1 - i) : 0)) / span);
             pts.add(y + h - (h * (c - 40)) / 260);
         }
         m.line = pts.size() >= 4 ? pts : null;
