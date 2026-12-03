@@ -9,7 +9,7 @@ plugins {
     id("sukrara.android.library")
     id("sukrara.contracts")
     alias(libs.plugins.kotlin.serialization)
-    // goldens of the glucose notification's card (src/test/snapshots)
+    // goldens of the glucose notification's card (NotificationCardShotsTest, goldens/)
     id("sukrara.screenshots.goldens")
 }
 

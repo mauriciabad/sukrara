@@ -10,6 +10,9 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucosePoint
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Before
@@ -27,8 +30,8 @@ import java.util.TimeZone
  * largest font (the card scales its text with the box, so "largest font" is the taller box a surface gives it); the
  * same scenes in Spanish (the longest words: range words, warm-up, sensor ended, no readings); and the app panel as
  * it draws itself (its style, header over chart). The widgets' and the notification's goldens are their modules'
- * (WidgetShotsTest, NotificationCardShotsTest). The Goldens workflow (CI, Linux) records src/test/snapshots;
- * `verifyRoborazziDebug` compares, `compareRoborazziDebug` shows a local diff.
+ * (WidgetShotsTest, NotificationCardShotsTest). Drawn into build/goldens; `verifyGoldens` compares them with goldens/
+ * (docs/DEVELOPMENT.md "Screenshot goldens").
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -102,7 +105,10 @@ class CardScreenshotTest {
             drawColor(pal.bg)
             drawBitmap(card, 0f, 0f, null)
         }
-        bmp.captureRoboImage("src/test/snapshots/card-$name-${if (dark) "dark" else "light"}${if (large) "-largest" else ""}.png")
+        bmp.captureRoboImage(
+            "build/goldens/card-$name-${if (dark) "dark" else "light"}${if (large) "-largest" else ""}.png",
+            roborazziOptions = GOLDEN,
+        )
     }
 
     @Test
@@ -144,7 +150,7 @@ class CardScreenshotTest {
                     drawBitmap(header, 0f, 0f, null)
                     drawBitmap(graph, 0f, header.height.toFloat(), null)
                 }
-                bmp.captureRoboImage("src/test/snapshots/panel-$name-${if (dark) "dark" else "light"}.png")
+                bmp.captureRoboImage("build/goldens/panel-$name-${if (dark) "dark" else "light"}.png", roborazziOptions = GOLDEN)
             }
         }
     }
@@ -184,7 +190,7 @@ class CardScreenshotTest {
                 }
                 top += rows[row]
             }
-            bmp.captureRoboImage("src/test/snapshots/last-slot-${if (dark) "dark" else "light"}.png")
+            bmp.captureRoboImage("build/goldens/last-slot-${if (dark) "dark" else "light"}.png", roborazziOptions = GOLDEN)
         }
     }
 
@@ -196,3 +202,7 @@ class CardScreenshotTest {
         for (dark in listOf(false, true)) shoot("low-mmol", model, dark, large = false, st = mmol)
     }
 }
+
+/** A golden: always drawn into build/goldens, whatever Roborazzi's task; `verifyGoldens` compares its fingerprint. */
+@OptIn(ExperimentalRoborazziApi::class)
+private val GOLDEN = RoborazziOptions(taskType = RoborazziTaskType.Record)

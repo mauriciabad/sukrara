@@ -1,13 +1,13 @@
 # Sukrara — https://github.com/mauriciabad/sukrara
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Records the Android Roborazzi goldens (:core:graph, :widgets, :monitor, :pen, :feature:sharing's Share with someone,
-# :feature:treatments' Add treatment dialog, :feature:home's treatment list → src/test/snapshots) on the same runner image that
-# verifies them in checks.yml, commits them to the branch it was dispatched on and re-runs Checks there.
-# Robolectric's native graphics draw text and alpha blends a little differently on macOS and Linux, so goldens
-# recorded on a Mac fail CI (Roborazzi's FAQ: record and verify in the same environment). A Mac recording is never
-# committed: run `gh workflow run goldens.yml --ref <branch>` after a change that moves pixels, review the commit's
-# images, merge. Locally, `compareRoborazziDebug` shows what changed without failing.
+# Records the Android screenshot goldens (every module with `sukrara.screenshots.goldens`) on the same runner image
+# that verifies them in checks.yml: `./gradlew recordGoldens` writes each module's goldens/<name>.txt (a fingerprint,
+# never the picture) and refreshes the website's copies (website/src/assets/android, lossless WebP). It commits those to the branch it
+# was dispatched on, uploads every picture as the `goldens` artifact for the review, and re-runs Checks there.
+# CI draws every golden to the same pixels, so its recording keeps an exact hash; another machine's recording is
+# compared by its cells only until this workflow records it (docs/DEVELOPMENT.md "Screenshot goldens"). Run
+# `gh workflow run goldens.yml --ref <branch>` after a change that moves pixels, look at the artifact, merge.
 name: Goldens
 on:
   workflow_dispatch:
@@ -27,31 +27,30 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      # cwebp: recordGoldens writes the website's copies of a changed golden as lossless WebP
+      - name: WebP tools
+        run: sudo apt-get install -y -qq webp > /dev/null
       - name: Record the goldens
         working-directory: apps/android
-        run: ./gradlew --no-daemon :core:graph:recordRoborazziDebug :widgets:recordRoborazziDebug :monitor:recordRoborazziDebug :pen:recordRoborazziDebug
-      # :feature:sharing's other screenshot tests are review galleries: only the Share with someone goldens (#170)
-      - name: Record the Share with someone goldens
-        working-directory: apps/android
-        run: ./gradlew --no-daemon :feature:sharing:testDebugUnitTest --tests '*ShareScreenGoldenTest' -Proborazzi.test.record=true
-      # :feature:treatments' other screenshot tests are review galleries too: only the Add treatment dialog's goldens (#181)
-      - name: Record the Add treatment dialog goldens
-        working-directory: apps/android
-        run: ./gradlew --no-daemon :feature:treatments:testDebugUnitTest --tests '*TreatmentDialogGoldenTest' -Proborazzi.test.record=true
-      # :feature:home's other screenshot tests are review galleries too: only the treatment list's goldens (#207)
-      - name: Record the treatment list goldens
-        working-directory: apps/android
-        run: ./gradlew --no-daemon :feature:home:testDebugUnitTest --tests '*TreatmentListGoldenTest' -Proborazzi.test.record=true
+        run: ./gradlew --no-daemon recordGoldens
+      # The full-size pictures: what the fingerprints were recorded from (verify failures point here for references)
+      - name: The pictures, for the review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: goldens
+          path: apps/android/**/build/goldens/*.png
+          retention-days: 90
       - name: Commit them to the branch
         id: commit
         run: |
-          git add -A apps/android/core/graph/src/test/snapshots apps/android/widgets/src/test/snapshots apps/android/monitor/src/test/snapshots apps/android/pen/src/test/snapshots apps/android/feature/sharing/src/test/snapshots apps/android/feature/treatments/src/test/snapshots apps/android/feature/home/src/test/snapshots
+          git add -A -- ':(glob)apps/android/**/goldens/*.txt' website/src/assets/android
           if git diff --cached --quiet; then echo "goldens unchanged"; echo "pushed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           git status --short
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -q -m "Roborazzi goldens recorded on CI (ubuntu-latest)" \
-            -m "Recorded by the Goldens workflow, run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID."
+          git commit -q -m "Screenshot goldens recorded on CI (ubuntu-latest)" \
+            -m "Recorded by the Goldens workflow, run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (pictures: its goldens artifact)." \
+            -m "Changes-skip: test fingerprints recorded on CI"
           git push origin "HEAD:$GITHUB_REF_NAME"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
       # A push made with GITHUB_TOKEN starts no workflow; a dispatch does, so Checks runs on the new commit.

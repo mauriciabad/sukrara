@@ -21,6 +21,9 @@ import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.LockHole
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -44,7 +47,7 @@ import kotlin.math.sin
  * situations the owner checks against the PoC (#181, [situations]: high, low, no readings, no metrics, Spanish, each in
  * light and dark on the phone's dynamic colours); the lock-screen widget through [renderLockWidget] in its looks and
  * freshness steps. What a widget shows is pinned against the PoC by contracts/graph/widgets/poc.json; these show it.
- * The Goldens workflow (CI, Linux) records src/test/snapshots.
+ * Drawn into build/goldens; `verifyGoldens` compares them with goldens/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -107,7 +110,7 @@ class WidgetShotsTest {
             drawColor(widgetPalette(context, frame.dark).bg)
             drawBitmap(card, 0f, 0f, null)
         }
-        bmp.captureRoboImage("src/test/snapshots/widget-${kind.name.lowercase()}-$cell-$name.png")
+        bmp.captureRoboImage("build/goldens/widget-${kind.name.lowercase()}-$cell-$name.png", roborazziOptions = GOLDEN)
         val description = describeCard(context, kind, frame, WidgetOverrides())
         assertTrue("$kind $name has a description", description.isNotBlank())
     }
@@ -234,7 +237,7 @@ class WidgetShotsTest {
                 drawCircle((hole.left + hole.right) / 2 * d, hole.bottom / 2 * d, r, paint)
                 drawBitmap(card, 0f, 0f, null)
             }
-            bmp.captureRoboImage("src/test/snapshots/widget-lock-$name.png")
+            bmp.captureRoboImage("build/goldens/widget-lock-$name.png", roborazziOptions = GOLDEN)
             assertTrue("lock $name has a description", describeLock(context, f).isNotBlank())
         }
     }
@@ -277,7 +280,7 @@ class WidgetShotsTest {
             drawColor(0xFF1F3A2B.toInt())
             drawBitmap(card, 0f, 0f, null)
         }
-        bmp.captureRoboImage("src/test/snapshots/widget-lock-warmup-dark.png")
+        bmp.captureRoboImage("build/goldens/widget-lock-warmup-dark.png", roborazziOptions = GOLDEN)
     }
 
     @Test
@@ -298,3 +301,7 @@ class WidgetShotsTest {
         }
     }
 }
+
+/** A golden: always drawn into build/goldens, whatever Roborazzi's task; `verifyGoldens` compares its fingerprint. */
+@OptIn(ExperimentalRoborazziApi::class)
+private val GOLDEN = RoborazziOptions(taskType = RoborazziTaskType.Record)

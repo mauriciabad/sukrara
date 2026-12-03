@@ -22,6 +22,9 @@ import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.cardModelOf
 import app.mauri.sukrara.graph.notificationCardStyle
 import app.mauri.sukrara.graph.stats.toPoint
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -43,7 +46,7 @@ import kotlin.math.sin
 /**
  * Roborazzi goldens of the glucose notification's custom card ([NotificationCard.renderNotificationArt]: header,
  * collapsed header and chart stacked as the shade shows them), synthetic readings only: light + dark × fresh, struck
- * (8 min old), with the status pill. The Goldens workflow (CI, Linux) records src/test/snapshots.
+ * (8 min old), with the status pill. Drawn into build/goldens; `verifyGoldens` compares them with goldens/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -115,7 +118,7 @@ class NotificationCardShotsTest {
                 y += p.height + gap
             }
         }
-        out.captureRoboImage("src/test/snapshots/notification-card-$name.png")
+        out.captureRoboImage("build/goldens/notification-card-$name.png", roborazziOptions = GOLDEN)
     }
 
     @Test
@@ -169,3 +172,7 @@ class NotificationCardShotsTest {
         val SYNTH = SourceId("synthetic")
     }
 }
+
+/** A golden: always drawn into build/goldens, whatever Roborazzi's task; `verifyGoldens` compares its fingerprint. */
+@OptIn(ExperimentalRoborazziApi::class)
+private val GOLDEN = RoborazziOptions(taskType = RoborazziTaskType.Record)

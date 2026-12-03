@@ -4,8 +4,8 @@
 /**
  * Every app picture the site shows, by name, with its alt text in both languages. Pictures come from where they're
  * already kept, so they follow the apps:
- *   - the Android snapshot goldens (apps/android/<module>/src/test/snapshots): drawn by the app's own code from
- *     synthetic data, light and dark, and updated with the code;
+ *   - Android screenshot goldens (website/src/assets/android): drawn by the app's own code from synthetic data, light
+ *     and dark; recording the goldens (`recordGoldens`, the Goldens workflow) refreshes these copies;
  *   - Mac renders by `sukrara-snap` (website/src/assets/mac: how to render them again is in website/README.md);
  *   - Sukrara Aura renders by its reference implementation (website/src/assets/garmin, the same README);
  *   - report pictures in docs/img.
@@ -14,18 +14,18 @@
 import type { ImageMetadata } from 'astro';
 
 // The card with room for what it draws past its edges (the value, the crown, the laurels).
-import cardDark from '@repo/apps/android/core/graph/src/test/snapshots/panel-in-range-dark.png';
-import cardLight from '@repo/apps/android/core/graph/src/test/snapshots/panel-in-range-light.png';
-import lockscreenDark from '@repo/apps/android/widgets/src/test/snapshots/widget-lock-fresh-dark.png';
-import lockscreenLight from '@repo/apps/android/widgets/src/test/snapshots/widget-lock-fresh-light.png';
-import widgetDark from '@repo/apps/android/widgets/src/test/snapshots/widget-combined-4x2-fresh-dark.png';
-import widgetLight from '@repo/apps/android/widgets/src/test/snapshots/widget-combined-4x2-fresh-light.png';
-import treatmentsDark from '@repo/apps/android/feature/home/src/test/snapshots/treatment-list-dark.png';
-import treatmentsLight from '@repo/apps/android/feature/home/src/test/snapshots/treatment-list-light.png';
-import shareDark from '@repo/apps/android/feature/sharing/src/test/snapshots/share-screen-new-dark.png';
-import shareLight from '@repo/apps/android/feature/sharing/src/test/snapshots/share-screen-new-light.png';
-import lockTreatmentDark from '@repo/apps/android/feature/treatments/src/test/snapshots/treatment-dialog-lock-dark.png';
-import lockTreatmentLight from '@repo/apps/android/feature/treatments/src/test/snapshots/treatment-dialog-lock-light.png';
+import cardDark from '../assets/android/panel-in-range-dark.webp';
+import cardLight from '../assets/android/panel-in-range-light.webp';
+import lockscreenDark from '../assets/android/widget-lock-fresh-dark.webp';
+import lockscreenLight from '../assets/android/widget-lock-fresh-light.webp';
+import widgetDark from '../assets/android/widget-combined-4x2-fresh-dark.webp';
+import widgetLight from '../assets/android/widget-combined-4x2-fresh-light.webp';
+import treatmentsDark from '../assets/android/treatment-list-dark.webp';
+import treatmentsLight from '../assets/android/treatment-list-light.webp';
+import shareDark from '../assets/android/share-screen-new-dark.webp';
+import shareLight from '../assets/android/share-screen-new-light.webp';
+import lockTreatmentDark from '../assets/android/treatment-dialog-lock-dark.webp';
+import lockTreatmentLight from '../assets/android/treatment-dialog-lock-light.webp';
 import home from '@repo/docs/img/home/home.webp';
 import alert from '@repo/docs/img/notification/alert-actions.webp';
 import statusBar from '@repo/docs/img/statusbar-chip.webp';

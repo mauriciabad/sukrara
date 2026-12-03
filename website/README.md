@@ -48,9 +48,12 @@ doesn't exist on the site.
 
 ## Pictures
 
-From where they're already kept, never copied: the Android snapshot goldens (`apps/android/*/src/test/snapshots`,
-light + dark, drawn by the app's code from synthetic data and kept current by its tests; the card is
-`panel-in-range`, which leaves room for what the card draws past its edges), report pictures in `docs/img`, the
+The Android screenshot goldens the site shows, in `src/assets/android` (light + dark, drawn by the app's code from
+synthetic data; the card is `panel-in-range`, which leaves room for what the card draws past its edges): the goldens
+themselves keep only a fingerprint, and recording them (the Goldens workflow, `recordGoldens`) refreshes these copies.
+To show another golden, encode its picture from the module's `build/goldens` here once (docs/DEVELOPMENT.md ›
+Screenshot goldens).
+From where they're already kept: report pictures in `docs/img`, the
 Mac renders in `src/assets/mac/{en,es}` (`sukrara-snap`, synthetic data) and the Garmin face's in `src/assets/garmin`. A picture drawn edge to edge on a plain
 ground gets a margin of that ground (`ground` in `screens.ts`), so nothing looks cut. The files are lossless WebP
 (docs/DEVELOPMENT.md › Pictures; `cwebp`: `brew install webp`). Render those again when

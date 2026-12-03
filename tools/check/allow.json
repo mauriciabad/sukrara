@@ -37,8 +37,6 @@
     "poc/spikes/*/evidence/*",
     "assets/brand/*",
     "apps/android/*/src/main/res/*",
-    "apps/android/*/src/test/snapshots/*",
-    "apps/macos/Tests/*/__Snapshots__/*",
     "apps/macos/Bundle/*.xcassets/*", "apps/macos/Sources/*/Resources/*",
     "apps/macos/Bundle/*.icns",
     "website/src/assets/*",

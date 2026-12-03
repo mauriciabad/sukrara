@@ -75,6 +75,9 @@ import app.mauri.sukrara.pen.engine.Question
 import app.mauri.sukrara.pen.engine.Report
 import app.mauri.sukrara.pen.engine.Seen
 import app.mauri.sukrara.pen.engine.UndoRecord
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.After
@@ -95,7 +98,7 @@ import java.util.TimeZone
  * notification blocked, Juggluco installed, reading off) and *Automatic detection*, a pen's page (tested, the untested pen's check, not usable, a new pen's last injection),
  * *Doses read* and its *Review*, the entry sheet and the *Same injection?* sheet, home's question card and *Pen taps
  * are blocked* banner, and the read's full-screen moment in every state; light + dark × default + largest font.
- * Every screen is also checked for a row icon used twice. The Goldens workflow (CI, Linux) records src/test/snapshots.
+ * Every screen is also checked for a row icon used twice. Drawn into build/goldens; `verifyGoldens` compares them with goldens/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -267,8 +270,15 @@ class PenShotsTest {
                 current = name to content
                 compose.waitForIdle()
                 if (!d && f == 1f) assertNoRepeatedIcons(name)
-                val file = "src/test/snapshots/pen-$name-${if (d) "dark" else "light"}${if (f > 1f) "-largest" else ""}.png"
-                if (screen) captureScreenRoboImage(file) else compose.onRoot().captureRoboImage(file)
+                val file = "build/goldens/pen-$name-${if (d) "dark" else "light"}${if (f > 1f) "-largest" else ""}.png"
+                if (screen) {
+                    captureScreenRoboImage(
+                        file,
+                        roborazziOptions = GOLDEN,
+                    )
+                } else {
+                    compose.onRoot().captureRoboImage(file, roborazziOptions = GOLDEN)
+                }
             }
         }
         current = null
@@ -522,3 +532,7 @@ class PenShotsTest {
         moment("not-usable", check.copy(notUsable = true))
     }
 }
+
+/** A golden: always drawn into build/goldens, whatever Roborazzi's task; `verifyGoldens` compares its fingerprint. */
+@OptIn(ExperimentalRoborazziApi::class)
+private val GOLDEN = RoborazziOptions(taskType = RoborazziTaskType.Record)

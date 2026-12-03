@@ -20,6 +20,9 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.After
@@ -39,8 +42,8 @@ import java.util.TimeZone
  * Goldens of the Add treatment dialog and its lock-screen version (#181: the owner's "huge step backwards" from the
  * PoC): the title with the *When* chip, the kind markers in the labels, the labels on the outline, the units, the
  * quiet line and the action row (*Open Sukrara* / *Unlock* at the start, the countdown ring on *Cancel*). Synthetic
- * entries; the dialog surface only. Recorded on CI by .github/workflows/goldens.yml (only this class: the module's
- * other screenshots are review galleries), compared by checks.yml with `-Proborazzi.test.verify=true`.
+ * entries; the dialog surface only. Drawn into build/goldens on every run (only this class: the
+ * module's other screenshots are review galleries); `verifyGoldens` compares them with goldens/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -88,7 +91,7 @@ class TreatmentDialogGoldenTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("treatment-dialog").captureRoboImage("src/test/snapshots/$name.png")
+        compose.onNodeWithTag("treatment-dialog").captureRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
     }
 
     private fun filled() = TreatmentFormState(rapid = "4.5", carbs = "45", note = "Pasta", at = now.minusSeconds(1200))
@@ -137,7 +140,7 @@ class TreatmentDialogGoldenTest {
             }
         }
         compose.waitForIdle()
-        captureScreenRoboImage("src/test/snapshots/$name.png")
+        captureScreenRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
     }
 
     @Test fun penQuestionLight() = penQuestion("treatment-pen-question-light", dark = false)
@@ -170,10 +173,14 @@ class TreatmentDialogGoldenTest {
             }
         }
         compose.waitForIdle()
-        captureScreenRoboImage("src/test/snapshots/$name.png")
+        captureScreenRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
     }
 
     @Test fun sheetLight() = sheet("treatment-sheet-edit-light", dark = false)
 
     @Test fun sheetDark() = sheet("treatment-sheet-edit-dark", dark = true)
 }
+
+/** A golden: always drawn into build/goldens, whatever Roborazzi's task; `verifyGoldens` compares its fingerprint. */
+@OptIn(ExperimentalRoborazziApi::class)
+private val GOLDEN = RoborazziOptions(taskType = RoborazziTaskType.Record)

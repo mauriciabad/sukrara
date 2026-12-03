@@ -20,7 +20,7 @@ import org.gradle.kotlin.dsl.withType
  * `.editorconfig`) and keeps the GPL header on every Kotlin file: `./gradlew spotlessApply` fixes both.
  *
  * Every test task also takes the module's own `src/` as an input: several tests read files there directly (manifests,
- * drawables, the release source set, jni.c, the goldens in `src/test/snapshots`), and CI keeps Gradle's build cache
+ * drawables, the release source set, jni.c), and CI keeps Gradle's build cache
  * between runs, so without it a hit would reuse a verdict made over the old files (Room's `schemas/` reach the tests
  * as test assets, RoomConventionPlugin). Tests that read other modules' files declare those in their own build file.
  */

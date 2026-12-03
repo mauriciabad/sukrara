@@ -21,15 +21,16 @@ import sys
 
 # A group runs when a changed path starts with one of its prefixes (a prefix without "/" is one file) and isn't under
 # one of its exclusions.
-# - android: its tests read tools/check/allow.json and tools/release/android-cert.sha256, its jobs run
-#   tools/release scripts, and apps/android/VERSION is the versionCode (an :app input). The Play notes (fastlane
+# - android: its tests read tools/check/allow.json and tools/release/android-cert.sha256, `verifyGoldens` reads the
+#   website's copies of the goldens (website/src/assets/android), its jobs run tools/release scripts, and
+#   apps/android/VERSION is the versionCode (an :app input). The Play notes (fastlane
 #   metadata) are text the release command checks and uploads; no build reads them. The same for the Mac's App Store
 #   notes (apps/macos/AppStore/whats-new/) and every app's CHANGELOG.md (release.py writes them from changes/).
 # - mac: no Mac build, test or bundle step reads tools/ (the settings generator's output is checked by the rules job,
 #   the release scripts run on the release Mac). apps/macos/VERSION reaches only Bundle/bundle.sh's Info.plist, and
 #   the release command's gate bundles, notarizes and launch-smokes the app with the new version before anything is
 #   published, so the version commit doesn't run the Mac job again over an unchanged app.
-# - website: it publishes docs/ (the reports and developer docs), shows the Android snapshot goldens and the brand,
+# - website: it publishes docs/ (the reports and developer docs), shows copies of Android goldens and the brand,
 #   reads the alert contracts (the sound test page), draws the watch face with tools/watchface (the playground), and
 #   checks every site URL the apps' code opens and the release key App Links name (tools/release/android-cert.sha256).
 # - garmin: the Garmin apps (apps/garmin: the face, the watch app, the data field), the contracts their tests read (the watchface spec's cases and expect.json, the
@@ -37,8 +38,8 @@ import sys
 #   (tools/watchface: the tests draw their references, #254) and the CI setup it runs (tools/ci/garmin*,
 #   .github/actions/garmin).
 GROUPS = {
-    "android": (["apps/android/", "contracts/", "tools/", "assets/"], ["apps/android/fastlane/", "apps/android/CHANGELOG.md",
-                                                                     "contracts/apps/apps.json"]),
+    "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/"],
+                ["apps/android/fastlane/", "apps/android/CHANGELOG.md", "contracts/apps/apps.json"]),
     "mac": (["apps/macos/", "contracts/", "assets/"], ["apps/macos/AppStore/whats-new/", "apps/macos/VERSION",
                                                         "apps/macos/CHANGELOG.md", "contracts/apps/apps.json"]),
     "website": (["website/", "docs/", "assets/", "contracts/", "apps/", "tools/release/android-cert.sha256",

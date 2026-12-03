@@ -180,9 +180,9 @@ the `api` names in `contracts/graph/surfaces/surfaces.json`).
 - **Tests** (`./gradlew :core:graph:testDebugUnitTest`): `GraphFixtureTest`
   (contracts/graph share, mark, sensor, place, labels, status), `FreshnessFixtureTest`, `ClockTest`, `DurationsTest`
   (contracts/settings/durations.json, en + es), `A11ySentenceTest`, `CardLayoutTest` (contracts/graph/layout rules
-  and `expect.json` over stand-ins for the registered card surfaces until their code lands) and the Roborazzi
-  goldens in `core/graph/src/test/snapshots` (synthetic data, UTC, en-US; recorded on CI by
-  `.github/workflows/goldens.yml`, since macOS renders text a little differently: locally `compareRoborazziDebug`).
+  and `expect.json` over stand-ins for the registered card surfaces until their code lands) and the screenshot
+  goldens `CardScreenshotTest` (synthetic data, UTC, en-US; drawn into `build/goldens`, fingerprints in
+  `core/graph/goldens`, recorded on CI by `.github/workflows/goldens.yml`: docs/DEVELOPMENT.md "Screenshot goldens").
 
 **Screens: `:app` `SukraraNavigation` + `:core:designsystem` `motion/ScreenHost`.** The back stack is Navigation 3's
 (`rememberNavBackStack`, one `NavKey` per screen; `rememberDecoratedNavEntries` gives each entry its saved state and

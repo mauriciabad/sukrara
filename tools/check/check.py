@@ -30,7 +30,7 @@ Checks
   rewritten   the history from before the #254 rewrite never comes back: none of tools/check/rewritten.json's old
               commits is an ancestor of what's checked (a stale branch, worktree or stash merged into the new history
               would bring every old picture back). Only where those commits exist (an old clone): a fresh clone passes.
-  images      new images only under docs/img, poc/spikes/*/evidence, assets/brand, res, snapshot goldens; full-phone
+  images      new images only under docs/img, poc/spikes/*/evidence, assets/brand, res, website/src/assets; full-phone
               captures flagged; a new or changed docs picture is WebP (allow.json img_webp, except img_webp_ok) and
               within IMG_BUDGET (img_budget, except img_budget_ok); tools/img/webp.py converts
   strings     new hardcoded UI text in Android Kotlin; each module's values/ and values-es/ keys in sync
@@ -1353,7 +1353,7 @@ def check_static(ch, rep):
                         "  %s\n(or allow.json img_budget_ok with the reason)" % (p, size // 1024, IMG_BUDGET // 1024, how))
         if IMAGE.search(p) and ch.new(p) and not p.startswith(POC):
             if not match(p, allow["images_ok"]) and p not in allow["images_extra"]:
-                rep.add("FAIL", "images", "%s: images go to docs/img/**, assets/brand/**, res/ or the snapshot goldens\n"
+                rep.add("FAIL", "images", "%s: images go to docs/img/**, assets/brand/**, res/ or website/src/assets/**\n"
                         "(allow.json images_ok; synthetic data only), or allow.json images_extra with the reason." % p)
             dims = image_size(ch.blob(p, binary=True)[:32])
             if dims:

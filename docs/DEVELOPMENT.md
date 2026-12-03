@@ -42,9 +42,9 @@ run over that range, the Android jobs when `apps/android/` (but its `fastlane/` 
 App Store notes), `contracts/` or `assets/` did (no Mac step reads `tools/`; `apps/macos/VERSION` reaches only the
 bundle, which the release gate builds and smokes), the `website` job (build + `website/scripts/check.mjs`) when
 `website/`, `docs/`, `assets/`, `contracts/` or `apps/` (but the VERSION files and CHANGELOGs) did (it publishes docs/,
-shows the goldens and checks every site URL the apps open); a CHANGELOG or a change file alone runs only the rules. The PoC has no build jobs: it is frozen. A commit
+shows the Android pictures and checks every site URL the apps open); a CHANGELOG or a change file alone runs only the rules. The PoC has no build jobs: it is frozen. A commit
 that already has a green run (main fast-forwarded to next's commit, a tag) runs nothing again. `gate` is the only
-required check. Android is four jobs side by side: `android` (`./gradlew check -x lint` + Roborazzi verify),
+required check. Android is four jobs side by side: `android` (`./gradlew check -x lint`, with the [screenshot goldens](#screenshot-goldens-android)),
 `android-lint` (`lint`; the two together are exactly `check`), `android-release` (the shrunk release APK keeps the
 alert sounds) and `android-play`; each keeps Gradle's build cache between runs (`.github/actions/gradle`), so only the
 tasks a change touches run again. That's only right while every file a task reads is one of its declared inputs: a
@@ -302,6 +302,40 @@ delete GARMIN_CI_USERNAME` / `GARMIN_CI_PASSWORD` / `GARMIN_CI_TOKEN`, then dele
 › data management). Either way the cached files keep the job working until a device is missing. When Garmin changes
 the SDK agreement the download stops with a message: read it (`connect-iq-sdk-manager agreement view`) and put its
 hash in `tools/ci/garmin.lock`, with the SDK's new version and sha256 when the SDK moves.
+
+## Screenshot goldens (Android)
+
+The modules with `sukrara.screenshots.goldens` (`:core:graph`, `:widgets`, `:monitor`, `:pen`, and in
+`:feature:sharing` / `:feature:treatments` / `:feature:home` the `*GoldenTest` classes) capture their goldens with
+`RoborazziOptions(taskType = Record)` into `build/goldens/<name>.png` on every test run. Git keeps no picture (#11,
+#254): `<module>/goldens/<name>.txt` holds the machine that recorded it, a SHA-256 of its pixels and the mean colour
+of every 8 × 8 px cell (`GoldenFingerprint` in build-logic). `verifyGoldens` (in `check`) compares: on the recording
+machine (CI's `linux-amd64`) pixel by pixel through the hash, elsewhere by the cells (a channel moved ≥ 4 levels).
+
+| Fingerprint, measured on the 309 goldens | CI vs CI (2 runners) | Committed PNGs (recorded over 3 weeks) vs CI | Mac vs CI | 1,133 synthetic small changes (1–2 px move, 10 px erased, glyph swapped, 16 px recoloured) | Size |
+|---|---|---|---|---|---|
+| Pixel hash (CI's verdict) | 0 differ | 0 differ | 242 differ (±1–2 levels) | 100 % | 64 chars |
+| Garmin's (8 px cells, 16 steps) | 0 | 0 | 0 | 63 % | |
+| **8 px cells, ≥ 4 levels (other machines)** | 0 | 0 | 0 | 95 % (a 1 px line moving inside its cell: hash only) | 4.7 MB in all, pen's 27 KB each |
+| 4 px cells, ≥ 4 levels | 0 | 0 | 0 | 98 % | 11 MB |
+
+- **A golden differs:** the failure lists them and leaves `build/goldens-report/` (`<name>.png` drawn now,
+  `<name>-reference.png` as its cells keep it, `<name>-diff.png` with the changed cells in red); on CI that is the
+  run's `goldens-report` artifact. Full-size references: the `goldens` artifact of the Goldens run named in the last
+  commit of `goldens/` (`git log -1 -- apps/android/<module>/goldens`), kept 90 days.
+- **Record on CI** (the usual way): `gh workflow run goldens.yml --ref <branch>` runs `./gradlew recordGoldens`, commits
+  the changed `goldens/*.txt` and website copies to the branch, uploads every picture as its `goldens` artifact
+  (look at them before merging) and runs Checks again.
+- **Record locally:** `./gradlew recordGoldens` (one module: `./gradlew :pen:recordGoldens`; only some, keeping the
+  rest: `./gradlew :pen:testDebugUnitTest --tests '*PenShotsTest' :pen:recordGoldens`). A golden this machine draws the
+  same as far as the cells see keeps CI's hash; one that changed gets this machine's. Committing that is fine: CI
+  compares those by their cells (it says how many) until the Goldens workflow records them on CI and pins the pixels.
+- **Look at the pictures:** any test run writes them, `./gradlew :pen:testDebugUnitTest` → `pen/build/goldens/`.
+- **The website** shows copies of 12 goldens in `website/src/assets/android` (lossless WebP): recording refreshes the
+  copy of a golden whose cells changed (`cwebp`: `brew install webp`). To show another golden, encode its picture
+  from `build/goldens` there once (`python3 -I tools/img/webp.py --keep <png>`, then move the `.webp`).
+- **A new golden module:** apply `sukrara.screenshots.goldens` and capture into `build/goldens/<name>.png` with the
+  Record task type; both workflows pick it up (`recordGoldens` / `check` run in every module that has them).
 
 ## Strings (Android, English + Spain Spanish)
 

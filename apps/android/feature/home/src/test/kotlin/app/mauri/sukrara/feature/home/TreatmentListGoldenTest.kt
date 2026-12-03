@@ -21,6 +21,9 @@ import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.testing.trended
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.After
@@ -40,8 +43,8 @@ import kotlin.math.sin
 /**
  * Goldens of the treatment list's states (#207): just uploaded (the check), not in LibreView yet, the upload stopped,
  * from the pen, *Sending…*, *Not sent* with *Retry*, with and without the glucose then; and the Treatments page by day.
- * Light and dark, synthetic entries and readings. Recorded on CI by .github/workflows/goldens.yml (only this class:
- * the module's other screenshots are review galleries), compared by checks.yml with `-Proborazzi.test.verify=true`.
+ * Light and dark, synthetic entries and readings. Drawn into build/goldens on every run (only this class: the
+ * module's other screenshots are review galleries); `verifyGoldens` compares them with goldens/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -145,7 +148,7 @@ class TreatmentListGoldenTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("list").captureRoboImage("src/test/snapshots/$name.png")
+        compose.onNodeWithTag("list").captureRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
     }
 
     private fun page(
@@ -159,7 +162,7 @@ class TreatmentListGoldenTest {
             }
         }
         compose.waitForIdle()
-        captureScreenRoboImage("src/test/snapshots/$name.png")
+        captureScreenRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
     }
 
     @Test fun listLight() = list("treatment-list-light", dark = false)
@@ -170,3 +173,7 @@ class TreatmentListGoldenTest {
 
     @Test fun pageDark() = page("treatment-history-dark", dark = true)
 }
+
+/** A golden: always drawn into build/goldens, whatever Roborazzi's task; `verifyGoldens` compares its fingerprint. */
+@OptIn(ExperimentalRoborazziApi::class)
+private val GOLDEN = RoborazziOptions(taskType = RoborazziTaskType.Record)

@@ -127,8 +127,8 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Roborazzi goldens of every setup step and the sharing screens (synthetic data only): one phone size, light + dark ×
- * default + largest font. `recordRoborazziDebug` writes src/test/snapshots (the orchestrator copies them to the UX review).
+ * A review gallery of every setup step and the sharing screens (synthetic data only): one phone size, light + dark ×
+ * default + largest font, into build/outputs/roborazzi (written only with roborazzi.test.record), never compared.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -755,7 +755,7 @@ class SharingScreenshotTest {
                 // the search spinner never lets Robolectric go idle: SharingSearchingScreenshotTest takes those
                 for ((name, content) in scenes().filter { it.first !in SEARCHING }) {
                     val suffix = (if (dark) "-dark" else "-light") + if (largest) "-largest" else ""
-                    captureRoboImage("src/test/snapshots/$name$suffix.png", roborazziComposeOptions = options) {
+                    captureRoboImage("build/outputs/roborazzi/$name$suffix.png", roborazziComposeOptions = options) {
                         SukraraTheme(dark = dark, dynamic = false) {
                             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
                         }
@@ -807,7 +807,7 @@ class SharingSearchingScreenshotTest {
                     scene = content
                     compose.mainClock.advanceTimeBy(2_000)
                     val suffix = (if (d) "-dark" else "-light") + if (largest) "-largest" else ""
-                    compose.onRoot().captureRoboImage("src/test/snapshots/$name$suffix.png")
+                    compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name$suffix.png")
                 }
             }
         }
