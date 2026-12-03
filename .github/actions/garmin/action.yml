@@ -86,3 +86,15 @@ runs:
           ~/.Garmin/ConnectIQ/Devices
           ~/.Garmin/ConnectIQ/Fonts
         key: garmin-devices-${{ steps.plan.outputs.devices-key }}
+    # The tests draw their reference pictures from tools/watchface in headless Chrome (apps/garmin/tools/refs.py; none
+    # are committed, #254): Google Chrome's own package, with the libraries it needs
+    - name: Google Chrome for the reference pictures
+      if: steps.sdk.outputs.ready == 'true'
+      shell: bash
+      env:
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        curl -fsSL -o /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+        apt-get install -y -qq --no-install-recommends /tmp/google-chrome.deb >/dev/null
+        rm /tmp/google-chrome.deb
+        google-chrome --version

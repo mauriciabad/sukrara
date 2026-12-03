@@ -1203,10 +1203,10 @@ watch; the watch shows the real value: check it against the phone, never photogr
       (simulator, ~8 min): numbers for every case, 0 differences; open the worst `diff-core/` images: every red pixel is a
       glyph's edge (fonts rasterise differently) or a dial's anti-aliasing / its 16-bit colour, never a moved, missing or
       wrong-coloured element. `core_refs.mjs` makes the dial-less references.
-- [ ] The `dial-*` matrix and `halo-*` in `sim/` beside `docs/img/aura/ref/`: each dial gathers at the bead's height,
+- [ ] The `dial-*` matrix and `halo-*` in `sim/` beside `ref/` (the run's references): each dial gathers at the bead's height,
       spreads with how far out of range, grey and dashed when old; no dial line touches a digit (never a strike-through)
       with the halo on outline or box.
-- [ ] Look at `sim/` for the safety states side by side with `docs/img/aura/ref/`: old (struck, grey, hollow bead, no
+- [ ] Look at `sim/` for the safety states side by side with `ref/`: old (struck, grey, hollow bead, no
       arrow), no reading since (no figure anywhere), LO / HI (no number, a ring), very low (white on red), warm-up,
       sensor ended, nothing paired. The time is readable in every one, always-on and night included.
 - [ ] The run's "always-on" lines: every `aod-*` case under 10 % luminance (very low and LO the brightest). Simulator ›
@@ -1239,8 +1239,8 @@ watch; the watch shows the real value: check it against the phone, never photogr
       `CIQ_DEVICE` = `descentmk343mm`, `fenix7`, `fr255s` (simulator, ~4 min each): OK, no case over its budget. Open
       `pairs/` (simulator | app.js): every form (whole, half, band, quarter, cap) the same as the reference, the value
       and arrow where the reference has them, the sparkline only where it has it; every red pixel in `diff/` a glyph's
-      or a line's edge, never a moved, missing or wrong-coloured element. A new or changed case: `--update`, look at
-      every pair, commit the references and `expect.json` together.
+      or a line's edge, never a moved, missing or wrong-coloured element. A NOTE (the design changed), a new or changed case: look at every pair, then
+      `--update` and commit `expect.json`.
 - [ ] The safety states in `pairs/`: low and very low a block in the band's colour (white on AMOLED, black on the MIP
       reds), late with the reading's time, old grey and struck with a hollow end and no arrow, "---" from 20 min,
       *Waiting for phone* before the first message, LO / HI without an arrow.
@@ -1261,7 +1261,7 @@ watch; the watch shows the real value: check it against the phone, never photogr
       ~5 min a watch) with `CIQ_DEVICE=` each watch of its `DEVICES` (one per screen class family: descentmk343mm,
       fr265s, fenix843mm, fenix847mm, fenix9pro51mm, fr255s, fenix7, venusq2, venux1): no FAIL (every case's input as
       `contracts/watchface/app/expect.json[<watch>]` says, every picture within its budget against
-      `docs/img/app/cases/<watch>/`). Open `pairs/` for the cases you changed: simulator | app.js on that class, the same
+      app.js's, drawn in the run into `ref/`). Open `pairs/` for the cases you changed: simulator | app.js on that class, the same
       elements in the same places and colours (fonts edge differently; MIP: the 64 colours and the dithers; the %
       column is app.js's approximation, SPEC §4.1). A NOTE means app.js draws differently now: look, then
       `app_test.py update <dir>`. A build with a size the class lacks prints `FONT|missing|<key>` in the log.
