@@ -65,6 +65,17 @@ installer="$(echo "$pkg_line" | awk '{print $2}')"
 echo "app: $(echo "$app_line" | cut -d'"' -f2)"
 echo "pkg: $(echo "$pkg_line" | cut -d'"' -f2)"
 
+# This build can't run here, yet LaunchServices registers it (productbuild reads it) and keeps the record after
+# build/ goes. Its CFBundleVersion (<versionCode>.<yyMMdd>.<HHmm>) outranks the installed app's, so chronod then
+# refuses every timeline of the installed widget ("Bundle version did not match; LaunchServices DB may need to be
+# rebuilt") and the widget stays blank: unregistered on every exit, the pkg keeps the app.
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+unregister() {
+  pluginkit -r "$build/Sukrara.app/Contents/PlugIns/SukraraWidget.appex" >/dev/null 2>&1 || true
+  "$lsregister" -u "$build/Sukrara.app" >/dev/null 2>&1 || true
+}
+trap unregister EXIT
+
 # a release build (tools/release/build-info.sh): only from the release commit; verify-app.sh --release checks it
 SUKRARA_RELEASE_BUILD=1 SIGN_ID="$SIGN_ID" "$root/apps/macos/Bundle/bundle.sh" --app-store
 "$root/tools/release/verify-app.sh" "$build/Sukrara.app" --app-store --release

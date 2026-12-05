@@ -67,7 +67,11 @@ commit SHA with its release tag in a comment (`actions/checkout@<sha> # v7.0.1`)
   SukraraWidget.appex` and keep `pluginkit -mAv | grep sukrara` pointing only at the installed copy. `Bundle/bundle.sh` signs with the provisioning profiles in
   `~/.apple-dev/profiles` when they're there (Developer ID, Time Sensitive, data-protection keychain, universal links:
   docs/20-publishing.md); such a test build also claims `https://sukrara.mauri.app/join`, so unregister it after
-  testing (`lsregister -u <app>`, `pluginkit -r <appex>`).
+  testing (`lsregister -u <app>`, `pluginkit -r <appex>`). A blank widget whose chronod log says `Bundle version did
+  not match; LaunchServices DB may need to be rebuilt` means LaunchServices still holds a copy with a higher
+  CFBundleVersion, often of a deleted path that `pluginkit` no longer lists (`lsregister -dump | awk '/^path:/ { p =
+  $0 } /^identifier: *app\.mauri\.sukrara\.widget$/ { print p }'`): `lsregister -u` it and `pkill -f
+  SukraraWidget.appex`. `mac-appstore.sh` unregisters its own build for this reason.
 - **Windows**: the VM `sukrara-win11` on the Mac ([Windows VM](#windows-vm)); shut down when not in use (6 GB RAM).
 
 ## Install (one build line)
