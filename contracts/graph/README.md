@@ -205,7 +205,8 @@ What every glucose surface shows as the latest reading ages (90 s time, struck +
 min "no readings" icon, 3 h no chart), through the one shared `Freshness.look` per platform. **Old** (`stale`, #216)
 comes once the source's next reading is overdue, never before 5 min: `max(300, every + delay + 60)` s, `every` the
 source's cadence seen in the readings (`ReadingCadence` on Android, `Freshness.every` on the Mac: the lower middle of the
-newest 6 readings' gaps, within 1–5 min) and `delay` its `delay_s` in [sources.json](../sources/sources.json) (Android
+newest 6 readings' gaps, within 1–5 min; before 6 readings the source's declared `start_every_s` when it has one,
+MiniMed's 300) and `delay` its `delay_s` in [sources.json](../sources/sources.json) (Android
 per reading id, the Mac by its one source). Each point carries it (`GlucosePoint.staleS`, `GraphReading.stale`); a case
 with `stale_s` pins a 5-minute source's steps; a sensor past its end keeps
 its value with the `ended` flag while its readings keep arriving, and is "Sensor ended" once they stop (#3). The file also holds the

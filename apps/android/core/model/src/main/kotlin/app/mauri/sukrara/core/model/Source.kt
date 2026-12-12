@@ -61,6 +61,8 @@ enum class SourceChannel(
     val readings: Set<SourceId>,
     /** This app reads it already. A source is offered to a person only through a channel that is ([SourceKind.offered]). */
     val built: Boolean,
+    /** How often its readings come, declared (sources.json `start_every_s`): until its readings show it ([ReadingCadence]). */
+    val startEverySeconds: Int? = null,
 ) {
     /** MiniMed Mobile's ongoing status notification, read on this phone (docs/49): your glucose only. */
     Notification(
@@ -71,6 +73,7 @@ enum class SourceChannel(
         backfill = false,
         readings = setOf(SourceId.MiniMed),
         built = true,
+        startEverySeconds = 300,
     ),
 
     /** Medtronic's CareLink: the wearer's own login, or a care partner's account for someone else's glucose. */
@@ -82,6 +85,7 @@ enum class SourceChannel(
         backfill = true,
         readings = setOf(SourceId.CareLink),
         built = true,
+        startEverySeconds = 300,
     ),
 }
 
@@ -259,6 +263,16 @@ enum class SourceKind(
                     ?: entries.firstOrNull { id in it.readings }?.delaySeconds
                     ?: DEFAULT_DELAY_S
             ).toLong()
+
+        /**
+         * How often readings of [id] come, declared (s, sources.json `start_every_s`: its channel's), null = none: the
+         * cadence [ReadingCadence] uses until the readings show it.
+         */
+        fun startEveryOf(id: SourceId): Long? =
+            SourceChannel.entries
+                .firstOrNull { id in it.readings }
+                ?.startEverySeconds
+                ?.toLong()
 
         /** [delayOf] a reading no source brings. */
         private const val DEFAULT_DELAY_S = 60

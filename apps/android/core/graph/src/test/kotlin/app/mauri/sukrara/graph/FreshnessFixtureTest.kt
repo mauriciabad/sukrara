@@ -122,10 +122,13 @@ class FreshnessFixtureTest {
         for (e in stale["every"]!!.jsonArray) {
             val c = e.jsonObject
             val times = c["times"]!!.jsonArray.map { it.long()!! }
-            val got = ReadingCadence.every(times)
+            val start = c["start"].long()
+            val got = ReadingCadence.every(times, start)
             if (got != c["expect"].long()) fails += "every ${c["name"].str()}: got $got"
-            // annotated readings, shuffled, give their newest the same
-            val readings = times.shuffled(java.util.Random(7)).map { Reading(Instant.ofEpochSecond(it), 120, null, SourceId.MiniMed) }
+            // annotated readings, shuffled, give their newest the same: a MiniMed's declare 5 min, a Libre 3's nothing
+            val id = if (start == null) SourceId.Libre3 else SourceId.MiniMed
+            assertEquals(start, SourceKind.startEveryOf(id))
+            val readings = times.shuffled(java.util.Random(7)).map { Reading(Instant.ofEpochSecond(it), 120, null, id) }
             val newest = ReadingCadence.annotate(readings).last().every
             if (newest != got) fails += "annotate ${c["name"].str()}: got $newest"
         }
@@ -157,6 +160,17 @@ class FreshnessFixtureTest {
         }
         assertTrue(want.isNotEmpty())
         want.forEach { (id, d) -> assertEquals(id, d, SourceKind.delayOf(SourceId(id))) }
+        // the declared cadence until the readings show it (`start_every_s`, a channel's or a source's; none = null)
+        val start = HashMap<String, Long?>()
+        for (src in sources["sources"]!!.jsonArray.map { it.jsonObject }) {
+            if ("android" !in src["platforms"]!!.jsonArray.map { it.str() }) continue
+            src["readings"]!!.jsonArray.forEach { r -> start[r.str()!!] = src["start_every_s"].long() }
+            src["channels"]?.jsonArray?.forEach { ch ->
+                ch.jsonObject["readings"]!!.jsonArray.forEach { r -> start[r.str()!!] = ch.jsonObject["start_every_s"].long() }
+            }
+        }
+        start.forEach { (id, s) -> assertEquals(id, s, SourceKind.startEveryOf(SourceId(id))) }
+        assertEquals(300L, SourceKind.startEveryOf(SourceId.MiniMed))
         // a reading with its cadence and source: a MiniMed notification's is old after 425 s, a Libre 3's after 5 min
         val minimed = Reading(Instant.ofEpochSecond(0), 120, null, SourceId.MiniMed, every = 300).toPoint()
         assertEquals(425L, minimed.staleS)

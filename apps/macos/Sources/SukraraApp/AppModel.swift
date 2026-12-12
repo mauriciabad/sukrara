@@ -18,8 +18,8 @@ public final class AppModel {
     /// the Nightscout site's.
     private(set) var readings: [Reading] = [] {
         didSet {
-            cardReadings = Self.graph(readings, delay: sourceDelay)
-            panelReadings = Self.graph(allReadings, delay: sourceDelay)
+            cardReadings = Self.graph(readings, delay: sourceDelay, start: sourceStartEvery)
+            panelReadings = Self.graph(allReadings, delay: sourceDelay, start: sourceStartEvery)
         }
     }
     /// The source's stored history (up to 31 days), loaded when monitoring starts and again when the panel opens: the
@@ -27,7 +27,7 @@ public final class AppModel {
     private(set) var history: [Reading] = [] {
         didSet {
             historyVersion += 1
-            panelReadings = Self.graph(allReadings, delay: sourceDelay)
+            panelReadings = Self.graph(allReadings, delay: sourceDelay, start: sourceStartEvery)
         }
     }
     /// `readings` and `allReadings` as the card draws them, made once per change: the panel's chart redraws on every
@@ -1049,13 +1049,17 @@ public final class AppModel {
     }
 
     /// `readings` as the card draws them, each old from its `GraphReading.stale` (its cadence and `delay`, #216).
-    static func graph(_ readings: [Reading], delay: TimeInterval = 60) -> [GraphReading] {
-        Freshness.withStale(readings.map(GraphReading.init), delay: delay)
+    static func graph(_ readings: [Reading], delay: TimeInterval = 60, start: TimeInterval? = nil) -> [GraphReading] {
+        Freshness.withStale(readings.map(GraphReading.init), delay: delay, start: start)
     }
 
     /// How late this Mac's source brings a reading (sources.json `delay_s`; following someone: a Sukrara stream's):
     /// the card turns a value old once the next one is overdue (`Freshness.staleAfter`).
     var sourceDelay: TimeInterval { TimeInterval((sourceKind ?? .sukrara).delaySeconds) }
+
+    /// How often this Mac's source says its readings come (sources.json `start_every_s`: MiniMed's 5 min), until its
+    /// readings show it: right after setup a 5-minute value isn't struck at 5 min.
+    var sourceStartEvery: TimeInterval? { (sourceKind ?? .sukrara).startEverySeconds.map(TimeInterval.init) }
 
     /// Counts every slot's numbers over the whole history once (the card surfaces only look them up).
     private func refreshSlots() {

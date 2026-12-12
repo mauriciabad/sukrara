@@ -25,6 +25,7 @@ import Testing
             #expect(d.offline == kind.offline, "\(kind)")
             #expect(d.group == kind.group.rawValue, "\(kind)")
             #expect(d.delay == kind.delaySeconds, "\(kind)")
+            #expect(d.startEvery == kind.startEverySeconds, "\(kind)")
             #expect(d.backfill == kind.backfill, "\(kind)")
             #expect(d.readings == kind.readings, "\(kind)")
             #expect(s["life"] as? String == kind.life.rawValue)
@@ -37,12 +38,12 @@ import Testing
     /// the Mac offers give (sources.json `_about`): offline = any, group = offline when offline else online, the
     /// smallest delay, backfill = any, the readings' union.
     static func onMac(_ s: [String: Any]) -> (
-        offline: Bool?, group: String?, delay: Int?, backfill: Bool?, readings: Set<String>
+        offline: Bool?, group: String?, delay: Int?, backfill: Bool?, readings: Set<String>, startEvery: Int?
     ) {
         guard let channels = s["channels"] as? [[String: Any]] else {
             return (
                 s["offline"] as? Bool, s["group"] as? String, s["delay_s"] as? Int, s["backfill"] as? Bool,
-                Set(s["readings"] as? [String] ?? [])
+                Set(s["readings"] as? [String] ?? []), s["start_every_s"] as? Int
             )
         }
         let mac = channels.filter { ($0["platforms"] as? [String] ?? []).contains("mac") }
@@ -50,7 +51,7 @@ import Testing
         return (
             offline, offline ? "offline" : "online", mac.compactMap { $0["delay_s"] as? Int }.min(),
             mac.contains { $0["backfill"] as? Bool == true },
-            Set(mac.flatMap { $0["readings"] as? [String] ?? [] })
+            Set(mac.flatMap { $0["readings"] as? [String] ?? [] }), mac.compactMap { $0["start_every_s"] as? Int }.min()
         )
     }
 

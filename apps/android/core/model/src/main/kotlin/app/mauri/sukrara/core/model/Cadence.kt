@@ -19,16 +19,36 @@ object ReadingCadence {
     /** How many of the newest reading times count. */
     const val N = 6
 
-    /** The cadence at the newest of [times] (epoch s, any order): the lower middle of their newest [N] gaps. */
-    fun every(times: Collection<Long>): Long = everyOfSorted(times.distinct().sorted().takeLast(N))
+    /**
+     * The cadence at the newest of [times] (epoch s, any order): the lower middle of their newest [N] gaps; while there
+     * are fewer than [N] distinct times, the source's declared [start] when it has one (sources.json `start_every_s`).
+     */
+    fun every(
+        times: Collection<Long>,
+        start: Long? = null,
+    ): Long {
+        val ts = times.distinct().sorted()
+        return if (start != null && ts.size < N) start else everyOfSorted(ts.takeLast(N))
+    }
 
-    /** [readings] sorted by time, each with its [Reading.every] from the reading times at or before it. */
+    /**
+     * [readings] sorted by time, each with its [Reading.every] from the reading times at or before it; while fewer than
+     * [N] times, its source's declared cadence ([SourceKind.startEveryOf]: a MiniMed pump's 5 min right after setup).
+     */
     fun annotate(readings: List<Reading>): List<Reading> {
         if (readings.isEmpty()) return readings
         val ts = readings.map { it.t.epochSecond }.distinct().sorted()
         val at = HashMap<Long, Long>(ts.size)
-        for (i in ts.indices) at[ts[i]] = everyOfSorted(ts.subList(maxOf(0, i - N + 1), i + 1))
-        return readings.sortedBy { it.t }.map { it.copy(every = at.getValue(it.t.epochSecond)) }
+        val early = HashSet<Long>()
+        for (i in ts.indices) {
+            at[ts[i]] = everyOfSorted(ts.subList(maxOf(0, i - N + 1), i + 1))
+            if (i < N - 1) early += ts[i]
+        }
+        return readings.sortedBy { it.t }.map {
+            val t = it.t.epochSecond
+            val start = if (t in early) SourceKind.startEveryOf(it.source) else null
+            it.copy(every = start ?: at.getValue(t))
+        }
     }
 
     private fun everyOfSorted(ts: List<Long>): Long {

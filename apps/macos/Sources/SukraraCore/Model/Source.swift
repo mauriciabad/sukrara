@@ -56,6 +56,9 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
         case .sukrara, .lanJuggluco: 60
         }
     }
+    /// How often its readings come, declared (sources.json `start_every_s`; MiniMed: its `careLink` channel's), nil =
+    /// none: the cadence a value turns old by until its readings show it (`Freshness.withStale`).
+    public var startEverySeconds: Int? { self == .miniMed ? 300 : nil }
     public var backfill: Bool { true }
     public var readings: Set<String> {
         switch self {

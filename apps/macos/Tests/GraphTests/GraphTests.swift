@@ -120,10 +120,11 @@ func fixtureSetHasCases(_ set: String) {
         #expect(stale.number("every_n") == Double(Freshness.everyN))
         for c in try #require(stale["every"] as? [[String: Any]]).map(JSON.init) {
             let times = try #require(c["times"] as? [NSNumber]).map(\.doubleValue)
-            let want = c.number("expect")
-            #expect(Freshness.every(times) == want, "\(c.string("name") ?? "?")")
+            let want = c.number("expect"), start = c.number("start")
+            #expect(Freshness.every(times, start: start) == want, "\(c.string("name") ?? "?")")
             // annotated readings, shuffled, give their newest the stale age of that cadence
-            let readings = Freshness.withStale(times.shuffled().map { GraphReading(t: $0, v: 120) }, delay: 65)
+            let readings = Freshness.withStale(
+                times.shuffled().map { GraphReading(t: $0, v: 120) }, delay: 65, start: start)
             #expect(
                 readings.last?.stale == Freshness.staleAfter(every: want, delay: 65), "\(c.string("name") ?? "?")")
         }

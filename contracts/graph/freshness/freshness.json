@@ -36,7 +36,11 @@
       "polled up to 150 s after it): a reading on time never turns old before the next arrives, and a missed one is old",
       "about a minute after it was due. A 1-minute source is old at 5 min as before (60 + 120 + 60 < 300). The no-data",
       "alert is not this rule: it counts from the reading's time (contracts/alerts/SPEC.md).",
-      "every: 'times' (s, any order, one source) -> the every of the newest. after: every (null = none) + delay -> stale_s.",
+      "start = the source's declared cadence (sources.json 'start_every_s', MiniMed's 300; null = none): used instead of",
+      "the measurement while fewer than every_n distinct reading times exist (right after setup, the few first readings",
+      "of a 5-minute pump measure short: one off the grid, or one alone, gave 5:00 and 5:40 instead of 7:05).",
+      "every: 'times' (s, any order, one source) [+ 'start'] -> the every of the newest. after: every (null = none) +",
+      "delay -> stale_s.",
       "steps: a reading at 0 with stale_s, then nothing: Freshness.nextChangeAt as 'steps' above."
     ],
     "floor_s": 300,
@@ -57,7 +61,12 @@
       {"name": "gaps over 5 min count as 5 min", "times": [0, 900, 1800], "expect": 300},
       {"name": "two readings: their gap", "times": [0, 300], "expect": 300},
       {"name": "one reading: a minute", "times": [1000], "expect": 60},
-      {"name": "a lower middle: two short gaps of four", "times": [0, 60, 120, 420, 720], "expect": 60}
+      {"name": "a lower middle: two short gaps of four", "times": [0, 60, 120, 420, 720], "expect": 60},
+      {"name": "MiniMed's first reading: its declared 5 min", "times": [1000], "start": 300, "expect": 300},
+      {"name": "MiniMed right after setup, one early reading off the grid: still its declared 5 min", "times": [-15, 200, 500], "start": 300, "expect": 300},
+      {"name": "MiniMed with five readings: still declared", "times": [0, 120, 300, 600, 900], "start": 300, "expect": 300},
+      {"name": "six readings measure: a declared 5 min that comes every minute", "times": [0, 60, 120, 180, 240, 300], "start": 300, "expect": 60},
+      {"name": "a source without a declared cadence right after setup: measured", "times": [0, 60, 120], "start": null, "expect": 60}
     ],
     "after": [
       {"name": "a Libre 3 on this phone", "every": 60, "delay": 60, "expect": 300},

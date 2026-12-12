@@ -26,11 +26,14 @@
     "treatment logs stay apart per person by the source's identity (the wearer's key, LibreLinkUp's patient, the",
     "Nightscout site, Juggluco on the network), and a manual start is taken whoever wears the sensor.",
     "'channels' (MiniMed, docs/51 D1): one source, one person, one link, read through several ways at once. Each channel",
-    "declares {id, platforms, persons, offline, delay_s, backfill, readings}; a source with channels has no top-level",
+    "declares {id, platforms, persons, offline, delay_s, start_every_s, backfill, readings}; a source with channels has no top-level",
     "'offline' / 'group' / 'delay_s' / 'backfill': per (platform, person) they come from the channels that platform offers",
     "that person: offline = any channel offline; group = offline when offline, else online; delay_s = the smallest;",
     "backfill = any; the readings = the union (its top-level 'readings' = every channel's). 'maybeEnd' = the source may say",
-    "the sensor's end (its time left), never its start; start = end - the wear setting; nothing said = a manual start."
+    "the sensor's end (its time left), never its start; start = end - the wear setting; nothing said = a manual start.",
+    "'start_every_s' (a source or a channel; absent = none) = how often its readings come, declared: the cadence a",
+    "reading turns old by until its own readings show it (fewer than every_n reading times, contracts/graph/freshness",
+    "'stale'), so a 5-minute source right after setup isn't struck at 5 min. MiniMed's channels: 300."
   ],
   "persons": ["yours", "theirs"],
   "sources": [
@@ -41,8 +44,8 @@
     {"id": "libreLinkUp", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "offline": false, "group": "online", "delay_s": 90, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.libreLinkUpWear", "readings": ["librelinkup", "librelinkup-graph"]},
     {"id": "miniMed", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "brings": ["sensorLife", "treatments"], "life": "maybeEnd", "wear": "source.miniMedWear", "readings": ["minimed", "carelink"],
      "channels": [
-      {"id": "notification", "platforms": ["android"], "persons": ["yours"], "offline": true, "delay_s": 65, "backfill": false, "readings": ["minimed"]},
-      {"id": "careLink", "platforms": ["android", "mac"], "persons": ["yours", "theirs"], "offline": false, "delay_s": 90, "backfill": true, "readings": ["carelink"]}
+      {"id": "notification", "platforms": ["android"], "persons": ["yours"], "offline": true, "delay_s": 65, "start_every_s": 300, "backfill": false, "readings": ["minimed"]},
+      {"id": "careLink", "platforms": ["android", "mac"], "persons": ["yours", "theirs"], "offline": false, "delay_s": 90, "start_every_s": 300, "backfill": true, "readings": ["carelink"]}
      ]},
     {"id": "sukrara", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": false, "offline": false, "group": "sukrara", "delay_s": 60, "backfill": true, "brings": ["sensorLife", "treatments", "alerts", "settings"], "life": "full", "wear": null, "readings": ["relay", "nearby"]}
   ],

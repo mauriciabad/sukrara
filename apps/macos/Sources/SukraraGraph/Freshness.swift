@@ -27,9 +27,12 @@ public enum Freshness: Sendable {
     }
 
     /// How often a source's readings come at the newest of `times` (s, any order), seen in the readings themselves: the
-    /// lower middle of the gaps between the newest `everyN` distinct times, within a minute and 5 min.
-    static func every(_ times: [TimeInterval]) -> TimeInterval {
-        everyOfSorted(Array(Set(times).sorted().suffix(everyN)))
+    /// lower middle of the gaps between the newest `everyN` distinct times, within a minute and 5 min; while there are
+    /// fewer than `everyN` times, the source's declared `start` when it has one (sources.json `start_every_s`).
+    static func every(_ times: [TimeInterval], start: TimeInterval? = nil) -> TimeInterval {
+        let ts = Set(times).sorted()
+        if let start, ts.count < everyN { return start }
+        return everyOfSorted(Array(ts.suffix(everyN)))
     }
 
     private static func everyOfSorted(_ ts: [TimeInterval]) -> TimeInterval {
@@ -39,18 +42,24 @@ public enum Freshness: Sendable {
     }
 
     /// `readings` sorted by time, each with the age it turns old at (`GraphReading.stale`): its cadence from the
-    /// reading times at or before it, and `delay`, how late this Mac's source brings them (sources.json `delay_s`).
-    public static func withStale(_ readings: [GraphReading], delay: TimeInterval) -> [GraphReading] {
+    /// reading times at or before it (the first `everyN - 1`: the source's declared `start`, when it has one), and
+    /// `delay`, how late this Mac's source brings them (sources.json `delay_s`, `start_every_s`).
+    public static func withStale(_ readings: [GraphReading], delay: TimeInterval, start: TimeInterval? = nil)
+        -> [GraphReading]
+    {
         // one pass in time order (a month of history on every new reading): the newest distinct times so far
         var out = readings.sorted { $0.t < $1.t }
         var recent: [TimeInterval] = []
+        var seen = 0
         recent.reserveCapacity(everyN + 1)
         for i in out.indices {
             if recent.last != out[i].t {
                 recent.append(out[i].t)
+                seen += 1
                 if recent.count > everyN { recent.removeFirst() }
             }
-            out[i].stale = staleAfter(every: everyOfSorted(recent), delay: delay)
+            let every = seen < everyN ? start ?? everyOfSorted(recent) : everyOfSorted(recent)
+            out[i].stale = staleAfter(every: every, delay: delay)
         }
         return out
     }
