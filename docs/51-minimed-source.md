@@ -262,6 +262,25 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
 | **`contracts/sources/carelink/`** (new) | `discovery.json`: discover answer → region by country (`supportedCountries` → `CP[]`), SSO config, hosts checked against `*.minimed.eu` / `*.minimed.com`; a missing region gives `unsupportedCountry`. `auth.json`: authorize URL (PKCE S256, state, audience, `response_mode=query`), redirect parse (code + state match / `error=` / state mismatch), token answers, refresh (a rotated token stored **before** use; no `refresh_token` in the answer keeps the old one; 403 "Unknown or invalid refresh token" → `signedOut`; 429; 5xx). `calls.json`: `users/me` role → patient / carepartner, `links/patients` → pick (like `connections.json`), `display/message` outcomes (401 → refresh once, then `signedOut`; 403 "Upgrade application" → `retired`; 5xx → `server`). `display.json`: payload → readings with anchored times (`lastConduitUpdateServerDateTime` − `lastConduitDateTime` offset applied to pump-local stamps), `lastSGTrend` → rate, `sg: 0` / `--` = no reading, the **offline-blank payload** → no readings + `noNewReadings` with the conduit's last upload time, sensor life, `sensorState` → warming / ended, markers → treatments (D4, ids uuidV5(`carelink:<type>:<pump stamp>`)), the pump snapshot fields kept. `poll.json`: `headers` (`appVersion` 3.8.0, discovery path version), `cadence_s` 300, a timed margin of 90 s (+10 when late, max 150), `min_s` 120, `slow_s` 900 while the notification is live, `renewBefore_s` 300, backoff [60, 120, 300, 600], `rateLimited_min_s` 600, `retired_s` 3600 | `CareLinkContractTest` (Android `:core:data`), `CareLinkContractTests` (Mac CoreTests) |
 | `contracts/settings/settings.json` | `source.kind` += `miniMed`. `source.careLinkCountry` (string, both), `source.careLinkPatient` (string, both; a care partner's pick), `source.careLinkSecret` (secret: Android `secure/careLinkSource`, Mac `keychain/careLinkSourceSecret`; never exported), `source.miniMedWear` (number `wear`, both), `source.miniMedTrust` (only android, internal: the MiniMed version that passed the self-check; or keep it in the typed state file instead). Then `python3 tools/settings/gen.py` | `SettingsSchemaTest(s)` |
 
+**M1, as built** (where it differs from the table):
+
+- `source.miniMedTrust` is not a setting: the version that passed the self-check is internal state, kept in the typed
+  state `minimed-source` (M2).
+- `notification.json`: one more state, `IGNORED` (not the status notification: an alert, another ongoing post), and
+  `messageKind` (warmUp / noSignal / calibration / suspended, from `vocabulary.messages`) so M2 can say *Sensor warming
+  up* from MiniMed's own message.
+- `slots.json`: the phase is known after 3 value changes (`learnMin`), a circular median of up to 6.
+- `health.json`: the notification channel also has `appChanged` (self-check failed) and `warmingUp`; `st` maps each
+  state to status.json's.
+- `display.json`: the time anchor is rounded to whole minutes, so a poll's upload delay never moves a stored reading
+  (one source never merges with itself). Discovery path `3.6` (measured), not xDrip+'s 3.8 (E5).
+- `sensor-life.json`: a `maybeEnd` source's `said` is `{id, end}`.
+- Status `src` `miniMed` is named *MiniMed* for followers whichever channel speaks; `sync/source-status.json` gained
+  a MiniMed step (no version change).
+- `SourceId.MiniMed` / `CareLink` are not in `SourceId.FirstHand` yet: output routing (outputs.json) lands with the
+  channels (M2, M3). `SourceKind.MiniMed.offered` / Mac `SourceKind.offered` keep it out of every picker until then.
+- `tools/check` `fixtures`: each `contracts/sources/*/generate.py` must reproduce its folder's JSON.
+
 ### Android
 
 #### Files

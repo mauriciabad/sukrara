@@ -94,6 +94,10 @@ Checks
               (Kotlin, Swift), a minutes placeholder in strings.xml outside the duration_* keys, the Words duration
               formats used outside Durations. Logs and data are exempt (log calls, tests, a line marked
               '// duration-ok: <why>', allow.json 'durations_ok' files with the reason). Whole tree.
+  fixtures    the source fixtures are their generator's output: for each contracts/sources/<source>/generate.py whose
+              folder changed, the folder at the change's revision is copied to a temp dir, the generator runs there
+              (python3 -I) and every .json it writes must equal the committed one (edit the generator, never its
+              output). Stdlib generators only write next to themselves.
   format      changed Mac Swift files pass `swift format lint --strict` (apps/macos/.swift-format; fix with
               `swift format --in-place`). Skipped with a NOTE where no Swift toolchain is installed (the Linux CI
               rules job: the mac job lints the whole package). Kotlin formatting is Spotless in `./gradlew check`;
@@ -1514,6 +1518,36 @@ def check_prerelease(ch, rep):
 SWIFT_FORMATTED = ("apps/macos/Sources/*.swift", "apps/macos/Tests/*.swift")
 
 
+def check_fixtures(ch, rep):
+    """fixtures: see the module doc. Folders the change touched, at its revision."""
+    import tempfile
+    tree = tree_files(ch)
+    gens = [p for p in tree if re.fullmatch(r"contracts/sources/[^/]+/generate\.py", p)]
+    for gen in gens:
+        folder = gen[: -len("generate.py")]
+        files = [p for p in tree if p.startswith(folder) and "/" not in p[len(folder):]]
+        if not any(p in ch.files for p in files):
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            for p in files:
+                with open(os.path.join(tmp, p[len(folder):]), "wb") as f:
+                    f.write(ch.blob(p, binary=True))
+            committed = {p[len(folder):]: ch.blob(p) for p in files if p.endswith(".json")}
+            for name in committed:
+                os.remove(os.path.join(tmp, name))
+            run = subprocess.run([sys.executable, "-I", os.path.join(tmp, "generate.py")], cwd=tmp,
+                                 capture_output=True, text=True)
+            if run.returncode != 0:
+                rep.add("FAIL", "fixtures", "%s failed: %s" % (gen, (run.stderr or run.stdout).strip()[-400:]))
+                continue
+            for name, text in committed.items():
+                out = os.path.join(tmp, name)
+                got = open(out, encoding="utf-8").read() if os.path.exists(out) else None
+                if got != text:
+                    rep.add("FAIL", "fixtures", "%s%s isn't what %s writes: change the generator and run it\n"
+                            "(python3 -I %s), never the JSON by hand." % (folder, name, gen, gen))
+
+
 def check_format(ch, rep):
     """format: see the module doc."""
     files = [p for p in ch.live() if match(p, SWIFT_FORMATTED)]
@@ -1626,6 +1660,7 @@ def main(argv):
         check_durations(ch, rep)
         check_prerelease(ch, rep)
         check_rewritten(ch, rep)
+        check_fixtures(ch, rep)
         check_format(ch, rep)
     rep.show()
     if only in (None, "coupling"):
