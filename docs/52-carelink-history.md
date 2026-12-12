@@ -1,0 +1,246 @@
+# 52 — CareLink in *Bring your history back*: the plan
+
+*2026-12-13 · plan for [#216](https://github.com/mauriciabad/sukrara/issues/216) · the owner: "'bring your history back'
+should also work with carelink … it is similar to tidepool and libreview" · builds on
+[Import history](FEATURES.md#import-history) (Tidepool, LibreView's file, a Sukrara file), [27](27-tidepool.md),
+[49](49-minimed.md) (CareLink), [51](51-minimed-source.md) (the MiniMed source, D2 ranks, D4 manual boluses and meals
+only) · measured on the friend's EU account and her real 14-day export on 2026-12-13 (no values, names or serials
+recorded here) · desk research with cited sources*
+
+## Short answer
+
+- **Two paths, like LibreView and Tidepool together.** **A file** (CareLink's *Data export (CSV)*, chosen in *Import
+  history*) always works and uses no API. **Online** (Sukrara downloads the same CSV through CareLink's report API) only
+  once an experiment shows it can be done without costing the phone its CareLink session.
+- **What comes back**: the last 90 days of sensor glucose, the manual boluses and the bolus wizard's carbs (read-only,
+  *From your pump*, D4), never an automatic dose. Never twice: THE import path's ±2 min rules, plus one new rule (a
+  live CareLink entry replaces its imported copy).
+- **One CareLink session, never two**: the import borrows the MiniMed source's session (its single-flight refresh). It
+  never signs in a second time with the CareLink Connect client while the phone holds a session.
+- **Android only.** The Mac has no Import history (the wearer's Mac follows her phone); a later issue.
+
+## The person
+
+**Lucía** (780G, Instinct, MiniMed Mobile, CareLink for her clinic; [51](51-minimed-source.md#the-person-and-journeys-product-design)).
+
+| Moment | What she needs | What it asks of the import |
+|---|---|---|
+| Switches to Sukrara mid-sensor, day 9 | the sensor's days and her last weeks on the graph, in reports and time in range from the first day | 90 days back, in setup's *Bring your history back*, with no second login |
+| Sets up with the notification only (no CareLink in Sukrara) | the same, without being pushed into a CareLink sign-in she didn't want | the file path, explained in three steps like LibreView's |
+| Clinic visit in 2 weeks | Sukrara's 90-day report (AGP, ranges) right, the boluses she gave | readings and manual boluses; automatic doses can't mute or skew anything |
+| Years of CareLink history | to know they're safe | they stay in CareLink, where the clinic reads them; Sukrara keeps 90 days (said, not imported) |
+| Moves from a 780G to a Libre read by Sukrara | the pump months on her graph | the file path, or a one-off online import that signs out at the end |
+| A CareLink outage or the 2026-12-18 release | to know what happened, retry later | what was added stays; plain reasons; *Import again* adds only what's missing |
+| Her partner, following her with a care partner account | nothing new | Import history is the wearer's (FEATURES); `/patient/reports` is the patient's |
+
+## What CareLink has (measured 2026-12-13)
+
+**The CSV** (*Informes* › period › *Exportación de datos (CSV)*; 14 days = 4985 lines, ~450 KB): UTF-8 with BOM, `;`
+separated, `.` decimals, CRLF, rows `YYYY/MM/DD` + `HH:MM:SS` in **pump-local time** (no zone), English headers on a
+Spanish account (a French account's tool reads the same English header, [4]).
+
+| Part | Holds |
+|---|---|
+| Preamble (3 lines + blank) | name, patient id, period (`dd/mm/yyyy hh:mm:ss`), device `MiniMed 780G MMT-1886`, hardware / firmware, serial, software, date of birth, CGM `Instinct Go`, sensor firmware: **never read beyond the device and the period** |
+| Section line | `-------;<device>;Pump\|Sensor;<serial>;-------` or `…;Aggregated Auto Insulin Data`; each followed by the same 54-column header (`Index;Date;Time;New Device Time;BG Source;BG Reading (mg/dL);…;Bolus Source;…;Sensor State`) |
+| **Pump** (668 rows / 14 d) | each bolus = two rows with one `Bolus Number`: *Selected* only (programmed), then *Selected* + *Delivered*; `Bolus Type` Normal; `Bolus Source` `CLOSED_LOOP_BG_CORRECTION_AND_FOOD_BOLUS` (192 rows) / `CLOSED_LOOP_BG_CORRECTION` (2); 97 wizard rows (`BWZ Status` Delivered, `BWZ Carb Input (grams)`, estimates); 7 cancelled (`Bolus Cancellation Reason`); basal rates (150); `Suspend` (NORMAL_PUMPING / USER_SUSPEND / NEW_RESERVOIR_AND_SET / NEW_RESERVOIR), `Rewind`, `Prime Type` (cannula / tubing fill); meter BGs (`BG Source`); `Alert` (ALERT ON LOW, LOST SENSOR SIGNAL, URGENT LOW SENSOR GLUCOSE, …) |
+| **Aggregated Auto Insulin Data** (14 rows) | automatic insulin as one total per day (`aggregatedCsvEnabled: true`): no microboluses, no auto corrections |
+| **Sensor** (4290 rows) | `Sensor Glucose (mg/dL)` every 5 min (4189), `Event Marker` (57), `Sensor Exception` (44) |
+| Order | rows are not strictly by time within a section (`Index` restarts per section and per export [4]) |
+
+Other exports seen in public: `,` separated with the same `YYYY/MM/DD` dates and a `Sensor Calibration BG` column
+instead of `System BG Check` (a US 780G, [1]); `(mmol/L)` headers on mmol accounts [1]; decimal commas suspected on EU
+accounts but not seen [3]; `CLOSED_LOOP_AUTO_BASAL` / `CLOSED_LOOP_AUTO_BOLUS` rows when automatic insulin isn't
+aggregated [5]; `m/d/yy` dates in pre-2014 exports [8]. Medtronic caps one CSV at 90 days [6]; the 780G site offers 7 /
+14 / 30 days or a custom range [7]. Tidepool doesn't read the 780G at all [9]: no community bridge to copy.
+
+**The report API** (the website, `carelink.minimed.eu`): `POST /patient/reports/generateReport` with a **bearer** (no
+cookies) and `{clientTime, dailyDetailReportDays: [], patientId, reportFileFormat: "CSV", reportShow…: false (12 flags),
+startDate, endDate, aggregatedCsvEnabled: true}` → `{uuid}` → `GET /patient/reports/reportStatus?uuid=` (poll; a tool
+reads `{"status":"READY"}` [4]) → `GET /patient/reports/reportCsv?uuid=&dMInFileName=false`. Availability:
+`GET /patient/reports/snapshotTimelinesRange` (`{start, end}` [2]). The bearer is the **website's** Auth0 client
+(audience `personal.patient.ous` / `.nous` [3]), not the CareLink Connect client Sukrara holds
+(`carepartner.patient.ous`, [49](49-minimed.md#carelink)); its access token lives ~50 min [4]. `patientId` is
+`/patient/users/me`'s `id`, not `accountId` (a wrong pick gave 403 [3]). Another project's EU `generateReport` failed
+with 400 / 403 for months [3]. A website sign-in did **not** sign the phone's Sukrara out (different client).
+
+## Decisions
+
+| # | Question | Options | Recommendation | Why |
+|---|---|---|---|---|
+| D1 | Which paths? | file · online · both | **Both: the file first (H1), online after X1 / X2 (H2)** | the file has no API risk and is what Medtronic offers every user; online saves her four steps but depends on an undocumented endpoint and a token we don't know is accepted |
+| D2 | Online: which token? | **A** the MiniMed source's CareLink Connect session · **B** the website's client, a one-off sign-in · **C** none (file only) | **A if X1 passes; else B with the owner's OK (X2); else C** | A needs no new sign-in. B is a second Medtronic client: its id is public in the website's code, not in a published config ([49](49-minimed.md#carelink) "Identity" asks the owner). C is LibreView's answer |
+| D3 | The one-session rule | sign in for the import · borrow the source's | **Borrow**: the import calls with `CareLinkAccount.session()` (its single-flight refresh, write-before-use), like Tidepool's `withAccount`. MiniMed without CareLink: the import's sign-in **is** *Add CareLink* (kept for the source). Another source: a one-off sign-in, revoked when the import ends. The note says what a sign-in ends | a second CareLink Connect sign-in ends the phone's session at once (E2, measured 2026-12-13); a refused call doesn't end anything, only a sign-in or a reused refresh token does |
+| D4 | Period | 90 d · CareLink's whole history · the site's presets | **90 days** (`HistoryImport.PERIOD`), from `max(now − 90 d, availability start)`; online in **14-day windows** (7 requests, the site's own preset, ~450 KB each) until X5 says more fits | the phone keeps 90 days; older readings would be deleted again; years stay in CareLink |
+| D5 | What's imported | everything · glucose · glucose + manual treatments | **Sensor glucose; manual boluses (delivered amount); the wizard's carbs; event markers per X3**. Not: automatic insulin (the aggregated section, `CLOSED_LOOP_AUTO_*`, any unknown `Bolus Source`), basal, suspends, rewinds, primes, meter BGs, alerts, ISIG, settings: counted as *what Sukrara doesn't keep* | D4 of [51](51-minimed-source.md#decisions): a logged rapid dose mutes highs for 60 min. An allow-list of manual sources, so an unknown one is left out, never guessed |
+| D6 | How imported pump entries look | editable imported entries · read-only pump entries | **Read-only pump entries** (`via` `carelink` → *From your pump · read-only*) that are also **imported** (`importedFrom` `carelink`: never uploaded) | the same bolus looks the same whether the live channel or the import brought it; imported history never goes up anywhere |
+| D7 | Time zone of pump-local times | the phone's zone · CareLink's anchor · the file's clock changes | **Anchor per device section**: (1) the offset (whole minutes) that lines the file's last day up with stored CareLink / notification readings, (2) else the live channel's current offset, (3) else the phone's zone at the export's end; then walk back through `New Device Time` rows (each moves the offset by its change: DST, travel, a reset clock) | the 780G's clock is set by hand; the zone name lies ([49](49-minimed.md#carelink)); identical times make the live and imported copies one |
+| D8 | Imported first, live later (setup before *Add CareLink*) | live skips · live replaces · same ids | **A live pump entry replaces an imported `same()` one** (the import's copy deleted, the live one stored), and **the import gives the live id** (`carelink:<type>:<pump stamp>`) when the stamps match (X3) | today `CareLinkTreatments.store` checks ids only: the import's copy and the live one would both show. Readings already follow the rank rule (imported lowest) |
+| D9 | *Boluses and meals from the pump* off | import them anyway · skip | **Skip them** (counted: *Boluses and meals from the pump are off*). On again un-hides every pump entry the switch hid, imported ones included | the switch is the person's word; pump entries can't be deleted by hand, so every deleted one was the switch's |
+| D10 | Several files at once | one · several | **Several** (the picker's multiple selection; one tally, the period from each file's preamble) | if the site caps a range under 90 days (X5), three 30-day files are the way; costs one picker flag |
+| D11 | Mac | an Import history page · *Bring back 31 days* on its CareLink rows · none | **None this round; an issue** | the Mac has no Import history; the wearer's Mac follows her phone (D8 of 51); a Mac alone on CareLink keeps 31 days: the issue reuses `contracts/history` |
+| D12 | Storage | new table · new ids | **No database change**: `ImportSource.CareLink` (`carelink`) → readings `import-carelink`, rank *imported* | a schema bump wipes history (D7 of 51) |
+| D13 | Where the fixtures live | `contracts/sources/carelink` · `contracts/export` · new | **`contracts/history/`** (new, Android's reader; README says why) + one rank row in `contracts/sources/dedup.json` (both apps) | the `sources` and `export` parity groups fail on a one-app reader |
+
+## Design (Android)
+
+**Import history** (Settings › Share with apps › Files › *Import history*). *From your accounts* gains **CareLink**:
+
+| Source state | Row | Tap |
+|---|---|---|
+| online path available, MiniMed's CareLink signed in | *CareLink* · *Download the last 90 days from lucia_g* | starts the import |
+| online, CareLink not signed in | *CareLink* · *Sign in to CareLink first* | the CareLink page / *Add CareLink* (Back returns); after it, the row above |
+| file path only (C, or online refused) | *CareLink* · *CareLink gives your history as a file: download it there, then choose it here* | the steps dialog |
+
+**Steps dialog** (LibreView's, with CareLink's own labels): *History from CareLink* · "1. Open CareLink and sign in.
+2. Reports › Custom: from 14 Sep to today. 3. Data export (CSV), at the bottom. 4. Choose that file here." (the date
+filled in: now − 90 d) · *Open CareLink* (the browser at the region's site, `carelink.minimed.eu` / `.com`) · *Choose the
+file* · *Cancel*. Shown also as the fallback of every online failure that won't pass by itself.
+
+**File** (*Choose a file*, now several at once): `HistoryCsv` tells the layouts apart (LibreView's *Glucose Data*, a
+Sukrara export, **CareLink's** by its section line or `Index`+`Bolus Source` header) and hands CareLink's to
+`CareLinkCsv`. *This isn't a glucose file* names CareLink's file too.
+
+**Elsewhere**: setup's *Bring your history back* for MiniMed (source-aware, like LibreLinkUp's), and *Bring back 90
+days* on Settings › Source › MiniMed's CareLink page (like Nightscout's), both opening Import history on the CareLink
+row. Progress, *Stop*, done, stopped and failed are the existing card, with *Importing from CareLink…* and per window
+steps.
+
+**What maps to what** (`CareLinkCsv`):
+
+| CSV | Sukrara | Rule |
+|---|---|---|
+| Sensor `Sensor Glucose (mg/dL)` / `(mmol/L)` | reading `import-carelink` | mmol × 18.0182 (`HistoryCsv`'s); `,` or `.` decimals; LO / HI per X3; an empty value or a `Sensor Exception` row is no reading |
+| Pump rows of one `Bolus Number`, `Bolus Source` ∈ {`BOLUS_WIZARD`, `MANUAL`, `CLOSED_LOOP_FOOD_BOLUS`, `CLOSED_LOOP_BG_CORRECTION`, `CLOSED_LOOP_BG_CORRECTION_AND_FOOD_BOLUS`} (X3 completes the list), *Delivered* > 0 | rapid insulin, read-only, at the first row's time | square / dual: the delivered total; cancelled: what was delivered (the programmed dose isn't kept: D7 of 51) |
+| Wizard row, `BWZ Status` Delivered, `BWZ Carb Input (grams)` > 0 | carbs, read-only | `(exchanges)`: skipped (country-dependent grams) |
+| `Event Marker` | per X3: injection → rapid insulin, food → carbs, others → note | the person's own entries, not the pump's |
+| Aggregated section, `CLOSED_LOOP_AUTO_*`, unknown sources, basal, suspend, rewind, prime, BG, alerts | — | counted as *what Sukrara doesn't keep* |
+| `New Device Time` | — | D7's walk |
+| Preamble | — | only the device and the period; name, birth date and serials are never read, kept or logged |
+
+Ids: `HistoryImport.treatmentId(CareLink, "<kind>:<serial>:<pump stamp>")`, or the live id (D8). The file is read in
+memory, never stored; the log says counts only.
+
+**Online** (`CareLinkReports`, H2): `snapshotTimelinesRange` → the period → per 14-day window: `generateReport` →
+`reportStatus` every 2 s up to 90 s → `reportCsv` → `CareLinkCsv` → THE import path (one transaction per window), 1 s
+between windows, one window at a time, never while another runs. Host = the account's region (`baseUrlCareLink`'s
+origin, checked against `*.minimed.eu` / `*.minimed.com`); https only; redirects not followed; 25 MB cap per CSV.
+
+| Answer | What happens | Words (en) |
+|---|---|---|
+| 401 | one refresh through the source's session, the same request again; again 401 → *signed out* | *CareLink signed Sukrara out. Sign in again, then import again: what was added stays.* · *Sign in again* |
+| 403 / 404 on `/patient/reports` (the token not accepted, the route gone) | the online row turns into the file row (kept per app version) | *CareLink doesn't let Sukrara download your history. Download it on CareLink's site and choose the file here.* · *Open CareLink* / *Choose a file* |
+| 429 / 503 | `Retry-After` (30 s without, at most 2 min), three tries (Tidepool's) | — then *network* |
+| 5xx, maintenance page, no answer | stop | *CareLink isn't answering (it may be under maintenance). What was added stays: import again later.* |
+| `reportStatus` not ready in 90 s / FAILED | stop | *CareLink took too long to prepare your history. What was added stays: import again.* |
+| CSV not readable | stop, *Report the problem* (layout only, as the file path) | the file path's words |
+| no internet | stop | `UserErrors`' words |
+
+**States and exits** (FEATURES draft): *No import yet* → the CareLink row (*Download…* / *Sign in to CareLink first* →
+the CareLink page, Back returns / the steps dialog: *Open CareLink* (browser, Back returns) · *Choose the file* ·
+*Cancel*). *Signing in for the import* (another source) → Medtronic's page → back: *Importing* / closed: nothing saved.
+*Picking files* → the system picker (Back imports nothing). *Importing* → the card with *Stop*; leaving the page keeps it
+running; the Share with apps row says *Importing…*. *Stopped* → *What was added stays…* + *OK*. *Imported* → counts
+(added, already here, outside 90 days or the last 15 min, not kept: automatic insulin and pump events, boluses and meals
+skipped by the switch) + *OK*. *Couldn't import* → the reason + its exit (*Sign in again*, *Open CareLink* / *Choose a
+file*, *Report the problem*, *OK*). Setup's step → *Bring back 90 days from CareLink* / *Start empty* / Back. A one-off
+sign-in is revoked at *Imported*, *Stopped* and *Couldn't import* alike. TalkBack reads the steps as a list, the card's
+count as a polite live region, every exit as a button; nothing needs a notification.
+
+**Motion, haptics**: the existing card (slides in, the bar advances per window, counts count up, snaps with *Remove
+animations*), CONFIRM at the end, REJECT on failure; no new pattern (one per kind of action). No sound.
+
+## Copy (en / es)
+
+| Where | en | es |
+|---|---|---|
+| Intro | *…Bring back the last 90 days from where it already is…* (Tidepool, LibreView, **CareLink** or a file) | *…de Tidepool, LibreView, CareLink o un archivo…* |
+| Row, online | *CareLink* · *Download the last 90 days from %1$s* | *CareLink* · *Descarga los últimos 90 días de %1$s* |
+| Row, signed out | *Sign in to CareLink first* | *Primero inicia sesión en CareLink* |
+| Row, file | *CareLink gives your history as a file: download it there, then choose it here* | *CareLink da tu historial como archivo: descárgalo allí y elígelo aquí* |
+| Steps title | *History from CareLink* | *Historial de CareLink* |
+| Steps | *1. Open CareLink and sign in.\n2. Reports › Custom: from %1$s to today.\n3. Data export (CSV), at the bottom.\n4. Choose that file here.* | *1. Abre CareLink e inicia sesión.\n2. Informes › Personalizado: del %1$s a hoy.\n3. Exportación de datos (CSV), abajo.\n4. Elige ese archivo aquí.* |
+| Buttons | *Open CareLink* · *Choose the file* | *Abrir CareLink* · *Elegir el archivo* |
+| One-off sign-in note | *A sign-in ends this login's other CareLink Connect sessions (the app, another Sukrara). Sukrara signs out when the import ends.* | *Iniciar sesión cierra las otras sesiones de CareLink Connect de este usuario (la app, otro Sukrara). Sukrara cierra la sesión al acabar.* |
+| Running / done | *Importing from CareLink…* · *Imported from CareLink* | *Importando de CareLink…* · *Importado de CareLink* |
+| Switch off | *Boluses and meals from the pump are off: %d left out* | *Los bolos y comidas de la bomba están desactivados: %d sin añadir* |
+| Not kept | *%d automatic doses and pump events: Sukrara doesn't keep them* | *%d dosis automáticas y eventos de la bomba: Sukrara no los guarda* |
+| Setup (MiniMed + CareLink) | *Your last 24 hours came with CareLink. For more, bring back 90 days from CareLink, where MiniMed Mobile uploads.* · *Bring back 90 days from CareLink* | *Tus últimas 24 horas llegaron con CareLink. Para más, recupera 90 días de CareLink, donde sube MiniMed Mobile.* · *Recuperar 90 días de CareLink* |
+| Setup (notification only) | *MiniMed Mobile's notification brings what comes from now on. Bring back the last 90 days from CareLink, where MiniMed Mobile uploads.* | *La notificación de MiniMed Mobile trae lo que llegue a partir de ahora. Recupera los últimos 90 días de CareLink, donde sube MiniMed Mobile.* |
+| Not a glucose file | *…Choose a Sukrara export, LibreView's Download glucose data file or CareLink's Data export (CSV).* | *…Elige una exportación de Sukrara, el archivo Descargar datos de glucosa de LibreView o la Exportación de datos (CSV) de CareLink.* |
+| Footer | *…never goes to LibreView, Tidepool, Nightscout or Health Connect…* (unchanged: CareLink never gets anything) | — |
+
+The steps use the site's own labels (Spanish measured; English *Reports* / *Data Export (CSV)* from Medtronic's guides
+[6] [10]); X5 rechecks them.
+
+## Engineering
+
+| Piece | What |
+|---|---|
+| `contracts/history/` (new) | `README.md` (Android's readers; the Mac when it gets Import history, D11). `carelink-csv.json` + `generate.py` (`python3 -I`): **synthetic** exports (`Example;Alex`, serial `NG0000000X`) → expected readings, treatments, counts. Cases: the measured layout (BOM, `;`, CRLF, sections, preamble), the US `,` layout, mmol/L with `,` and `.`, unordered rows, bolus pairs by `Bolus Number`, cancelled, square / dual, every manual source, `CLOSED_LOOP_AUTO_*` and an unknown source left out, the aggregated section skipped, `(exchanges)` skipped, a `New Device Time` (DST forward, travel back), two pump sections with different clocks, the anchor by overlap / live offset / zone, event markers per X3, LO / HI per X3, a translated header (by position). `carelink-reports.json`: the request body, windows over 90 days and an availability start, status answers, outcomes (401 → refresh → signed out, 403, 404, 429, 503 with / without `Retry-After`, 5xx, timeout) |
+| `contracts/sources/dedup.json` | `import-carelink` → `imported`; cases "CareLink over its imported copy", "the notification over imported CareLink" (both apps: `SourcesContractTest`, `SourcesTests`) |
+| `contracts/treatments` (or `history/`) | the live-replaces-imported rule (D8) as cases |
+| `:core:model` | `ImportSource.CareLink`; `HistoryImport` unchanged |
+| `:integrations` `history/` | **`CareLinkCsv.kt`** (pure: sections, pairs, sources, anchor, walk), `HistoryCsv` dispatch, `HistoryImporter.launchFiles` (several) + `launchCareLink`, `ImportPage` (row, dialog, copy) |
+| `:core:data` `carelink/` | **`CareLinkReports.kt`** (H2: the four calls over OkHttp, pure parse in `CareLinkParse`) |
+| `:integrations` `minimed/` | `CareLinkTreatments`: D8 replace, D9 un-hide; a `CareLinkAccount` borrow for the import; for D2-B a `CareLinkWebSignIn` (WebView, non-persistent storage, https redirect caught, PKCE, access token only, never stored) |
+| `:feature:sharing` | the MiniMed history step copy; `:feature:settings`: *Bring back 90 days* on the CareLink page |
+| `tools/carelink-probe/fake.py` | `/patient/users/me`, `snapshotTimelinesRange`, `generateReport`, `reportStatus`, `reportCsv` (the synthetic export of `contracts/history`, its curve = the live fake's); knobs `reports=refused\|gone`, `status=slow\|failed`, `maintenance`, `window_max` |
+| Checks | `allow.json` `network_ok` += `CareLinkReports.kt` (and the WebView sign-in for B); `strings` en + es; `header`; `states` (FEATURES); `qa.json` → Q23 / Q33; `fixtures` (each `generate.py`) |
+| Tests | `CareLinkCsvTest` (fixtures), `HistoryImporterTest` (a CareLink file, several files, the online path over MockWebServer: windows, polling, every outcome, *Stop*), `CareLinkTreatmentsTest` (D8, D9), `CareLinkReportsTest`, `SourcesContractTest`; Mac `SourcesTests` (the rank row); `StringsParityTest`; the Import page golden with the CareLink row and dialog |
+| Docs | FEATURES "Import history" (CareLink, States and exits) + "MiniMed as a source (Android)" (*Bring back 90 days*, setup); README (Import: CareLink); website `features.mdx` + `es/features.mdx` (*Import your history*: "From LibreView, Tidepool, CareLink or a CSV file"), `privacy.md` + es (the CSV read on the phone, never kept; the report call with the person's CareLink session); docs/49 "In Sukrara"; `changes/carelink-history.md` (android, `feature`); QA Q23 (+ CareLink) |
+
+## Experiments (before H2; none may cost the phone its session)
+
+| # | Question | How, safely | Decides |
+|---|---|---|---|
+| X1 | Do `/patient/users/me` and `/patient/reports/*` accept the **CareLink Connect client's** access token? | **Never a second sign-in with her login on that client while the phone holds its session, never the phone's token copied.** Either right after the 2026-12-18 17:00 CareLink release if it signs the phone out anyway, or at a time she agrees (costs her one *Sign in again* on the phone): `cl216.py` sign-in on the Mac → `users/me`, `supported`, `snapshotTimelinesRange`, a 1-day `generateReport` → status → CSV, **no refresh** → `revoke` → she signs in on the phone | D2 A |
+| X2 | If X1 refuses: the website client: its id, audience, redirect, refresh token, token life; does a Sukrara sign-in on it end her browser's site session (expected), and not the phone's (measured: not) | the owner's Chrome with her login and consent, the network log read in place (Claude in Chrome), nothing saved; then a throwaway WebView catch on the emulator | D2 B, the note's words |
+| X3 | Does the CSV line up with the live channel? | her real file + one `display/message` capture of the same day, compared in the scratchpad (never committed): the anchor offset, each manual `INSULIN` marker ↔ which bolus row (time to the second, delivered), each `MEAL` ↔ wizard carbs (and a cancelled bolus's meal), the full `Bolus Source` list, the 57 event markers' and 44 sensor exceptions' kinds, how LO / HI appear | D5, D7, D8 ids, the fixtures |
+| X4 | `aggregatedCsvEnabled: false`: are automatic doses then rows? | one 1-day export each way (with X1 / X2) | the parser drops them either way; Sukrara asks `true` |
+| X5 | The longest range one CSV takes (site and API), how far back her account goes, `reportStatus` answers, time per 14 days, 429s | the website in X2's session, then the API | D4 windows, D10, the steps' labels |
+| X6 | Other layouts: an mmol/L account, a US account, another site language | community samples + whoever has one; the parser stays tolerant (by name, then position) | fixtures |
+
+## Milestones
+
+| # | What | Needs |
+|---|---|---|
+| H1 | **The file**: `contracts/history`, `CareLinkCsv`, several files, `ImportSource.CareLink`, the rank row (both apps), D8 / D9, the CareLink row as the file row + steps dialog, setup's MiniMed copy, docs, website, change file. Shippable alone | X3 (her file, offline) |
+| H2 | **Online**: `CareLinkReports`, the borrow (A) or the one-off web sign-in (B), fake.py, failures, *Bring back 90 days* on the CareLink page | X1, X2, X5 |
+| H3 | QA on her phone: import her 90 days by file and online, then the live channel for 24 h: no doubles on the graph, in the treatments list or on Nightscout | H1, H2 |
+
+## Left out, and why
+
+| Left out | Why |
+|---|---|
+| Automatic insulin (microboluses, auto corrections, daily totals) | D4 of 51 (it would mute highs all day); the insulin lane is #286 |
+| Basal, suspends, rewinds, primes, alerts, settings, ISIG | Sukrara has no record for them; pump status is #287, pump alerts #288 |
+| Meter BGs | as LibreView's finger-sticks: no record yet |
+| More than 90 days | the phone keeps 90; CareLink and the clinic keep the rest |
+| The programmed dose of a stopped bolus (*2.1 of 4u*) on imported entries | no field (D7 of 51: no database change); the live channel keeps it 7 days |
+| The Mac | no Import history there; the issue reuses `contracts/history` (D11) |
+| Someone else's MiniMed (care partner) | Import history is the wearer's; the reports are the patient's |
+| A name check of the file | LibreView's file has none either; the name is never read |
+| Reading CareLink's PDF reports or the dashboard's `personalWebView` | the CSV has everything, in one layout |
+| Catching the site's download inside a WebView (the person clicks, Sukrara takes the file) | the site builds the file with a script, `blob:` downloads need a JS bridge; the system browser + *Choose the file* is the same four steps without one |
+
+## What the owner does
+
+1. Ask the friend for X1's moment (the 2026-12-18 release, or one *Sign in again* on her phone at a time she picks).
+2. X2 / X3 / X5 with her login in Chrome, about 15 min, values kept off the repo.
+3. Decide D2-B (the website's client) if X1 refuses.
+4. H3: she imports on her phone (or the owner, with her phone, as allowed).
+
+## Sources
+
+1. lumose, CareLink CSV parser tests (780G header v15, `Bolus Source`, `;` + decimal comma, mmol/L): [test_carelink_csv.py](https://github.com/lumose-health/lumose/blob/HEAD/apps/api/tests/test_carelink_csv.py)
+2. lumose, CareLink Personal client (users/me, snapshotTimelinesRange, generateReport → reportStatus → reportCsv, bearer): [client.py](https://github.com/lumose-health/lumose/blob/HEAD/apps/api/src/services/integrations/medtronic/client.py)
+3. GlycemicGPT, EU historical import failing (400 / 403, `personal.patient.ous` tokens, `patientId` = `id`): [issue #811](https://github.com/lumose-health/GlycemicGPT/issues/811)
+4. carelink-reports-generator (French account: windows of 15 days, `{"status":"READY"}`, `dMInFileName=false`, token ~50 min, UTF-8 BOM, `;`, `YYYY/MM/DD`): [download_carelink.py, merge_carelink.py](https://github.com/nmoral/carelink-reports-generator)
+5. Basal-Rate-Calculator (780G CSV, 6 preamble lines, `CLOSED_LOOP_AUTO_BASAL` / `_AUTO_BOLUS`): [index.js](https://github.com/marxwes/Basal-Rate-Calculator/blob/main/index.js)
+6. Medtronic, CareLink System User Guide (Data Export (CSV), at most 90 days, column definitions): [PDF](https://www.medtronicdiabetes.com/sites/default/files/library/download-library/workbooks/CareLink-System-User-Guide.pdf)
+7. Medtronic, CareLink Personal guide for the 780G (7 / 14 / 30 days, custom range, 30 / 90-day view): [PDF](https://resources.cloud.medtronic-diabetes.com/sites/prd/files/documents/2024-11/738634065carelink_personal_software_guide_-_minimed_780g_1_0.pdf)
+8. Tidepool's old CareLink CSV reader (Paradigm exports): [mmcsv-carelink-data](https://github.com/tidepool-org/mmcsv-carelink-data); [Carelink Files](https://github.com/tidepool-org/deprecated-data-model/wiki/Carelink-Files)
+9. No 780G in Tidepool: [uploader #1427](https://github.com/tidepool-org/uploader/issues/1427); [SiDiary](https://www.sidiary.org/Medtronic-Carelink-Personal-EN-1071.asp)
+10. A clinic's 780G guide (*Data Export (CSV)* at the bottom right): [DC Berne](https://www.dcberne.com/wp-content/uploads/2025/11/TIMES_Instruction_Medtronic.pdf)
+11. Measured: [49](49-minimed.md) (CareLink, E2 in [51](51-minimed-source.md)), the friend's export and the website's requests on 2026-12-13 (not stored), the code: `HistoryImporter`, `HistoryImport`, `CareLinkParse`, `CareLinkAccount`, `CareLinkTreatments`
