@@ -27,9 +27,9 @@ public struct SensorInfo: Codable, Equatable, Sendable {
 /// Where a new sensor is started once this one ends (contracts/graph/sensor `renew`; Android `SensorRenew`): `here` in
 /// Sukrara (the phone that reads it: *Replace sensor*), else in the app that reads it for this source, which the ended
 /// sensor's pill names (*Replace in Libre app*): the Libre app behind LibreLinkUp, Juggluco, or a Nightscout site's
-/// uploader (*its app*: the site doesn't say which).
+/// uploader (*its app*: the site doesn't say which), or MiniMed's pump (*Replace on your pump*: the pump reads it).
 public enum SensorRenew: String, Codable, Equatable, Sendable {
-    case here, libreApp, juggluco, itsApp
+    case here, libreApp, juggluco, itsApp, pump
 }
 
 /// The sensor's remaining life and warm-up; the same rules as Android's SensorLife (contracts/graph/sensor). The

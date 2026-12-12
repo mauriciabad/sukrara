@@ -55,7 +55,10 @@ import Testing
             t("source.nightscoutUrl", MacSettings.nightscoutURL),
             t("source.nightscoutTreatments", MacSettings.nightscoutTreatments),
             t("source.libreLinkUpPatient", MacSettings.libreLinkUpPatient),
+            t("source.careLinkCountry", MacSettings.careLinkCountry),
+            t("source.careLinkPatient", MacSettings.careLinkPatient),
             n(MacSettings.libreLinkUpWear), n(MacSettings.nightscoutWear), n(MacSettings.jugglucoWear),
+            n(MacSettings.miniMedWear),
             t("sensor.manualStart", MacSettings.manualStart),
             t("report.days", MacSettings.reportDays),
             t("general.readAloudShortcut", MacSettings.readAloudShortcut), t(json, MacSettings.alerts),
@@ -237,6 +240,7 @@ import Testing
             "source.jugglucoSecret": MacSettings.jugglucoSecretAccount,
             "source.nightscoutSecret": MacSettings.nightscoutSecretAccount,
             "source.libreLinkUpSecret": MacSettings.libreLinkUpSecretAccount,
+            "source.careLinkSecret": MacSettings.careLinkSecretAccount,
         ]
         #expect(Set(secrets.map(\.id)) == Set(accounts.keys))
         for info in secrets { #expect(info.mac == "keychain:\(accounts[info.id] ?? "")", "\(info.id)") }

@@ -9,9 +9,11 @@ import Testing
 /// `SensorLives` against contracts/sources/sensor-life.json (the cases Android's `SensorLivesContractTest` passes).
 @Suite struct SensorLivesTests {
     struct Case: Decodable {
+        /// The start the source said, or its end (life `maybeEnd`).
         struct Said: Decodable {
             let id: String
-            let start: Int
+            let start: Int?
+            let end: Int?
         }
         struct Expect: Decodable {
             let id: String
@@ -59,7 +61,10 @@ import Testing
         let life = try #require(Self.lives[c.source])
         let got = SensorLives.life(
             life, person: try #require(Person(rawValue: c.person)),
-            said: c.said.map { SensorLives.Said(id: $0.id, start: now + $0.start) }, wearMin: c.wearMin,
+            said: c.said.map { s in
+                s.start.map { SensorLives.Said(id: s.id, start: now + $0) }
+                    ?? SensorLives.Said(id: s.id, end: now + (s.end ?? 0))
+            }, wearMin: c.wearMin,
             manualStart: c.manualStart.map { now + $0 }, now: TimeInterval(now))
         guard let e = c.expect else {
             #expect(got == nil)

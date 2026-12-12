@@ -617,7 +617,9 @@ public final class AppModel {
         if followMonitoring { return .here }
         if lanMonitoring { return .juggluco }
         if nightscoutMonitoring { return .itsApp }
-        return libreLinkUpMonitoring ? .libreApp : .here
+        if libreLinkUpMonitoring { return .libreApp }
+        // MiniMed: the pump reads its sensor (a new one is started on the pump)
+        return sourceKind == .miniMed ? .pump : .here
     }
 
     /// Monitoring started, stopped or moved to the other source: the alert rules forget the old one and the history
@@ -1049,6 +1051,8 @@ public final class AppModel {
         case .nightscout: return nightscoutActive ? nil : .nightscout(.noSite)
         case .libreLinkUp: return .libreLinkUp(.notSignedIn)
         case .lanJuggluco: return Self.lanWait(lanSnapshot.state) ?? .juggluco(.looking)
+        // nothing reads MiniMed on the Mac until M4 (the CareLink client, docs/51): as if no source were picked
+        case .miniMed: return .noSource
         case .sukrara: break
         case nil:
             // no source: left a link with nothing picked (or never answered), and nothing followed

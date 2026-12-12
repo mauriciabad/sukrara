@@ -32,7 +32,7 @@ struct AlertText: Equatable {
         case maintenance(ends: String?)
         case update(thisApp: Bool)
         /// A follower's no data (#265): which side is quiet, the wearer's phone (`phone`) or its source (`sensor`,
-        /// `phoneApp`, `nightscout`, `libreLinkUp`: contracts/sources/status.json).
+        /// `phoneApp`, `nightscout`, `libreLinkUp`, `miniMed`: contracts/sources/status.json).
         case wearer(from: String)
     }
 

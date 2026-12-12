@@ -29,6 +29,17 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
     /// LibreLinkUp, Abbott's follower service the Libre app uploads to (https): glucose about 10 seconds late and the
     /// sensor's life; no treatments (this Mac keeps its own).
     case libreLinkUp
+    /// A MiniMed 780G's glucose through CareLink, Medtronic's cloud MiniMed Mobile uploads to (https; sources.json
+    /// `channels`: on the Mac only its `careLink` channel): about 90 s late, 24 h back, boluses, meals and the sensor's
+    /// time left (life `maybeEnd`).
+    case miniMed
+
+    /// The picker offers it. MiniMed isn't offered yet: it has no channel on the Mac until M4 (the CareLink client,
+    /// docs/51) turns it on; every other source is.
+    public var offered: Bool { self != .miniMed }
+
+    /// The sources the pickers list, in their order.
+    public static var offeredCases: [SourceKind] { allCases.filter(\.offered) }
 
     public var firstHand: Bool { self != .sukrara }
     public var offline: Bool { self == .lanJuggluco }
@@ -36,13 +47,13 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
         switch self {
         case .sukrara: .sukrara
         case .lanJuggluco: .network
-        case .nightscout, .libreLinkUp: .online
+        case .nightscout, .libreLinkUp, .miniMed: .online
         }
     }
     public var delaySeconds: Int {
         switch self {
         case .nightscout: 120
-        case .libreLinkUp: 90
+        case .libreLinkUp, .miniMed: 90
         case .sukrara, .lanJuggluco: 60
         }
     }
@@ -53,6 +64,7 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
         case .lanJuggluco: ["juggluco-lan"]
         case .nightscout: ["nightscout"]
         case .libreLinkUp: [LibreLinkUp.liveId, LibreLinkUp.graphId]
+        case .miniMed: ["carelink"]
         }
     }
 
@@ -63,6 +75,7 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
         case .sukrara: .full
         case .lanJuggluco, .libreLinkUp: .start
         case .nightscout: .maybeStart
+        case .miniMed: .maybeEnd
         }
     }
 
@@ -73,6 +86,7 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
         case .lanJuggluco: MacSettings.jugglucoWear
         case .nightscout: MacSettings.nightscoutWear
         case .libreLinkUp: MacSettings.libreLinkUpWear
+        case .miniMed: MacSettings.miniMedWear
         }
     }
 }
@@ -150,8 +164,9 @@ public enum ReadingRank {
 
     private static let ranks: [String: Rank] = [
         "libre3": .sensor, "dexcom-g7": .sensor, "dexcom-g6": .sensor, "accu-chek-smartguide": .sensor,
-        "aidex-x": .sensor, "juggluco": .phoneApp, "juggluco-lan": .network, "nightscout": .online,
-        "librelinkup": .online, "librelinkup-graph": .onlineHistory, "relay": .sukrara, "nearby": .sukrara,
+        "aidex-x": .sensor, "juggluco": .phoneApp, "minimed": .phoneApp, "juggluco-lan": .network,
+        "nightscout": .online, "librelinkup": .online, "carelink": .online, "librelinkup-graph": .onlineHistory,
+        "relay": .sukrara, "nearby": .sukrara,
         "import-libreview": .imported, "import-tidepool": .imported, "import-file": .imported,
     ]
 

@@ -40,20 +40,26 @@ public struct CardWords: Sendable {
         /// with the app (`SensorRenew`): the Libre app, Juggluco, a site's uploader ("its app").
         let replaceInApp, sensorEndedInApp: @Sendable (String) -> String
         let appLibre, appJuggluco, appIts: String
+        /// MiniMed's pump starts the new sensor: whole sentences ("on", not the app template's "in").
+        let replaceOnPump, sensorEndedOnPump: String
 
-        /// The app `renew` names; nil = Sukrara itself.
+        /// The app `renew` names; nil = Sukrara itself (or the pump: its own sentences).
         func app(_ renew: SensorRenew) -> String? {
             switch renew {
-            case .here: nil
+            case .here, .pump: nil
             case .libreApp: appLibre
             case .juggluco: appJuggluco
             case .itsApp: appIts
             }
         }
-        /// The ended sensor's action pill: "Replace sensor", or where ("Replace in Libre app").
-        func replaceIn(_ renew: SensorRenew) -> String { app(renew).map(replaceInApp) ?? replaceSensor }
+        /// The ended sensor's action pill: "Replace sensor", or where ("Replace in Libre app", "Replace on your pump").
+        func replaceIn(_ renew: SensorRenew) -> String {
+            renew == .pump ? replaceOnPump : app(renew).map(replaceInApp) ?? replaceSensor
+        }
         /// The pill beside a value past the sensor's end: "Ended · Replace sensor", or where.
-        func sensorEndedIn(_ renew: SensorRenew) -> String { app(renew).map(sensorEndedInApp) ?? sensorEndedPill }
+        func sensorEndedIn(_ renew: SensorRenew) -> String {
+            renew == .pump ? sensorEndedOnPump : app(renew).map(sensorEndedInApp) ?? sensorEndedPill
+        }
     }
     let unit: (mgdl: String, mmol: String)
     let below, above: @Sendable (String) -> String
@@ -79,8 +85,12 @@ public struct CardWords: Sendable {
     let almostReady, sensorEnded: String
     /// "Sensor ended. Replace it in %@" (the app, `Drawn.app`).
     let sensorEndedInApp: @Sendable (String) -> String
+    /// "Sensor ended. Replace it on your pump" (MiniMed).
+    let sensorEndedOnPump: String
     /// What VoiceOver says of an ended sensor, with where to replace it.
-    func sensorEnded(_ renew: SensorRenew) -> String { drawn.app(renew).map(sensorEndedInApp) ?? sensorEnded }
+    func sensorEnded(_ renew: SensorRenew) -> String {
+        renew == .pump ? sensorEndedOnPump : drawn.app(renew).map(sensorEndedInApp) ?? sensorEnded
+    }
     /// LibreView's maintenance as said after "no reading since 22:04": "LibreView maintenance until 23:00".
     func paused(_ p: CardPause) -> String {
         p.until.map { maintenanceUntil(Clock.time(Date(timeIntervalSince1970: $0))) } ?? maintenance
@@ -117,7 +127,7 @@ public struct CardWords: Sendable {
             readyAt: { "Ready at \($0)" }, maintenance: "LibreView maintenance", until: { "until \($0)" },
             replaceInApp: { "Replace in \($0)" },
             sensorEndedInApp: { "Ended · Replace in \($0)" }, appLibre: "Libre app", appJuggluco: "Juggluco",
-            appIts: "its app"),
+            appIts: "its app", replaceOnPump: "Replace on your pump", sensorEndedOnPump: "Ended · Replace on your pump"),
         unit: ("milligrams per decilitre", "millimoles per litre"),
         below: { "below \($0)" }, above: { "above \($0)" }, old: "old reading", inRange: "in range",
         justNow: "just now", ago: { "\($0) ago" },
@@ -132,6 +142,7 @@ public struct CardWords: Sendable {
         warmingUp: { left, _ in "Sensor warming up, \(left) left" },
         almostReady: "Sensor almost ready, waiting for the first reading", sensorEnded: "Sensor ended. Replace sensor",
         sensorEndedInApp: { "Sensor ended. Replace it in \($0)" },
+        sensorEndedOnPump: "Sensor ended. Replace it on your pump",
         sensorEnds: { "Sensor ends in \($0)" }, days: { $0 == 1 ? "1 day" : "\($0) days" },
         hours: { $0 == 1 ? "1 hour" : "\($0) hours" },
         eatCarbs: "Eat carbs", takeInsulin: "Take insulin", mutedForever: "Alerts muted until you turn it off",
@@ -164,7 +175,8 @@ public struct CardWords: Sendable {
             almostReady: "Casi listo", waitingReading: "Esperando la primera lectura", readyAt: { "Listo a las \($0)" },
             maintenance: "Mantenimiento de LibreView", until: { "hasta las \($0)" },
             replaceInApp: { "Cambiar en \($0)" }, sensorEndedInApp: { "Terminado · Cambiar en \($0)" },
-            appLibre: "la app Libre", appJuggluco: "Juggluco", appIts: "su app"),
+            appLibre: "la app Libre", appJuggluco: "Juggluco", appIts: "su app", replaceOnPump: "Cambiar en tu bomba",
+            sensorEndedOnPump: "Terminado · Cambiar en tu bomba"),
         unit: ("miligramos por decilitro", "milimoles por litro"),
         below: { "por debajo de \($0)" }, above: { "por encima de \($0)" }, old: "lectura antigua",
         inRange: "en rango", justNow: "ahora mismo", ago: { "hace \($0)" },
@@ -179,6 +191,7 @@ public struct CardWords: Sendable {
         warmingUp: { "Sensor calentando, \(queda($1)) \($0)" },
         almostReady: "Sensor casi listo, esperando la primera lectura", sensorEnded: "Sensor terminado. Cambiar sensor",
         sensorEndedInApp: { "Sensor terminado. Cámbialo en \($0)" },
+        sensorEndedOnPump: "Sensor terminado. Cámbialo en tu bomba",
         sensorEnds: { "El sensor termina en \($0)" }, days: { $0 == 1 ? "1 día" : "\($0) días" },
         hours: { $0 == 1 ? "1 hora" : "\($0) horas" },
         eatCarbs: "Come hidratos", takeInsulin: "Ponte insulina",

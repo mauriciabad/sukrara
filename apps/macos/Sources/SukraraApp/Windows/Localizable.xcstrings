@@ -2547,6 +2547,22 @@
         }
       }
     },
+    "Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa, bolos y comidas · unos 2 min tarde · no llega nada mientras CareLink no funcione"
+          }
+        }
+      }
+    },
     "Glucose and treatments from a site · about 2 min late · nothing arrives while the site is down" : {
       "localizations" : {
         "en" : {

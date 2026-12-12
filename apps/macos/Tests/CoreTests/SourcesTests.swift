@@ -21,15 +21,37 @@ import Testing
         for s in mac {
             let kind = try #require(SourceKind(rawValue: s["id"] as? String ?? ""))
             #expect(s["firstHand"] as? Bool == kind.firstHand)
-            #expect(s["offline"] as? Bool == kind.offline)
-            #expect(s["group"] as? String == kind.group.rawValue)
-            #expect(s["delay_s"] as? Int == kind.delaySeconds)
-            #expect(s["backfill"] as? Bool == kind.backfill)
-            #expect(Set(s["readings"] as? [String] ?? []) == kind.readings)
+            let d = Self.onMac(s)
+            #expect(d.offline == kind.offline, "\(kind)")
+            #expect(d.group == kind.group.rawValue, "\(kind)")
+            #expect(d.delay == kind.delaySeconds, "\(kind)")
+            #expect(d.backfill == kind.backfill, "\(kind)")
+            #expect(d.readings == kind.readings, "\(kind)")
             #expect(s["life"] as? String == kind.life.rawValue)
             #expect((s["wear"] as? String) == kind.wear?.id)
         }
         #expect(try json("sources/sources.json")["persons"] as? [String] == Person.allCases.map(\.rawValue))
+    }
+
+    /// What a source declares on the Mac: its own fields, or for a source with `channels` (MiniMed) what the channels
+    /// the Mac offers give (sources.json `_about`): offline = any, group = offline when offline else online, the
+    /// smallest delay, backfill = any, the readings' union.
+    static func onMac(_ s: [String: Any]) -> (
+        offline: Bool?, group: String?, delay: Int?, backfill: Bool?, readings: Set<String>
+    ) {
+        guard let channels = s["channels"] as? [[String: Any]] else {
+            return (
+                s["offline"] as? Bool, s["group"] as? String, s["delay_s"] as? Int, s["backfill"] as? Bool,
+                Set(s["readings"] as? [String] ?? [])
+            )
+        }
+        let mac = channels.filter { ($0["platforms"] as? [String] ?? []).contains("mac") }
+        let offline = mac.contains { $0["offline"] as? Bool == true }
+        return (
+            offline, offline ? "offline" : "online", mac.compactMap { $0["delay_s"] as? Int }.min(),
+            mac.contains { $0["backfill"] as? Bool == true },
+            Set(mac.flatMap { $0["readings"] as? [String] ?? [] })
+        )
     }
 
     /// The Mac doesn't ask whose glucose: each source (and *Settings from*) gets what `macKeying` says, and no Mac

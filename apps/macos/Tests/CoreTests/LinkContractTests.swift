@@ -29,7 +29,7 @@ import Testing
                 LinkRules.pickAsks(linked: linked, picked: picked)?.rawValue == c["asks"] as? String, "\(c["name"]!)")
             checked += 1
         }
-        #expect(checked == 8)
+        #expect(checked == 9)
     }
 
     @Test func aFollowFoundBehindAnotherSourceIsAskedAboutWhileLive() throws {

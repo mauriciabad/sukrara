@@ -119,6 +119,7 @@ struct SensorLifeRows: View {
         case .nightscout: "Nightscout"
         case .libreLinkUp: "LibreLinkUp"
         case .lanJuggluco: "Juggluco"
+        case .miniMed: "MiniMed"
         case .sukrara: "Sukrara"
         }
     }

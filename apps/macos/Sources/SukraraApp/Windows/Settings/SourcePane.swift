@@ -64,6 +64,7 @@ public final class SourceChoiceModel {
         case .lanJuggluco: L10n.t("Juggluco on this network")
         case .nightscout: "Nightscout"
         case .libreLinkUp: "LibreLinkUp"
+        case .miniMed: "MiniMed CareLink"
         }
     }
 
@@ -89,6 +90,8 @@ public final class SourceChoiceModel {
             L10n.t(
                 "The Libre app shares with a LibreLinkUp account · about 1 min late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day"
             )
+        case .miniMed:
+            L10n.t("Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down")
         }
     }
 }
@@ -129,7 +132,7 @@ struct SourceKindChoice: View {
     var pick: (SourceKind) -> Void
 
     var body: some View {
-        let kinds = SourceKind.allCases.filter { only?.contains($0) ?? true }
+        let kinds = SourceKind.offeredCases.filter { only?.contains($0) ?? true }
         VStack(alignment: .leading, spacing: 10) {
             ForEach(SourceGroup.allCases.filter { g in kinds.contains { $0.group == g } }, id: \.self) { group in
                 VStack(alignment: .leading, spacing: 4) {
@@ -219,6 +222,8 @@ struct SourcePane: View {
         case .nightscout: !model.nightscout.site.isEmpty
         case .libreLinkUp: !model.libreLinkUp.patient.isEmpty
         case .sukrara, .lanJuggluco: true
+        // not offered until M4 (the CareLink client, docs/51): never connected
+        case .miniMed: false
         }
     }
 
@@ -276,7 +281,7 @@ struct SourcePane: View {
                         switch pending {
                         case .nightscout: NightscoutConnect(model: model.nightscout)
                         case .libreLinkUp: LibreLinkUpConnect(model: model.libreLinkUp)
-                        case .sukrara, .lanJuggluco: EmptyView()
+                        case .sukrara, .lanJuggluco, .miniMed: EmptyView()
                         }
                     } header: {
                         Text(SourceChoiceModel.title(pending))
@@ -328,6 +333,9 @@ struct SourcePane: View {
                         .onAppear(perform: model.nightscout.load)
                 case .libreLinkUp:
                     LibreLinkUpRows(model: model.libreLinkUp)
+                case .miniMed:
+                    // its CareLink rows come with M4 (docs/51); it isn't offered before
+                    EmptyView()
                 }
                 // the sensor's start and length where the source doesn't say them (docs/44 decision 10)
                 if running.kind.wear != nil {

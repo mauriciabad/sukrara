@@ -163,7 +163,7 @@ public enum KeptHistory {
         case .libreLinkUp:
             return state.flatMap { try? JSONDecoder().decode(LibreLinkUpState.self, from: $0) }?.live ?? []
         case .nightscout: return state.flatMap { try? JSONDecoder().decode(NightscoutState.self, from: $0) }?.live ?? []
-        case .lanJuggluco, nil: return []
+        case .lanJuggluco, .miniMed, nil: return []
         }
     }
 

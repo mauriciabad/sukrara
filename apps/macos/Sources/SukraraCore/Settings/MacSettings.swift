@@ -93,6 +93,14 @@ public enum MacSettings {
     /// How long a sensor read through LibreLinkUp lasts (minutes: 14 or 15 days; it says the start, not the length).
     public static let libreLinkUpWear = number(
         "source.libreLinkUpWear", SettingsSpec.Keys.libreLinkUpWear, SettingsSpec.wearLibre)
+    /// The MiniMed source's CareLink country (schema `source.careLinkCountry`: an ISO code; "" = this Mac's region).
+    public static let careLinkCountry = SettingSpec(key: SettingsSpec.Keys.careLinkCountry, defaultValue: "")
+    /// Whom a CareLink care partner account reads (schema `source.careLinkPatient`: a username; "" = its own, or pick).
+    public static let careLinkPatient = SettingSpec(key: SettingsSpec.Keys.careLinkPatient, defaultValue: "")
+    /// The Keychain account of the MiniMed source's CareLink sign-in (schema `source.careLinkSecret`).
+    public static let careLinkSecretAccount = "careLinkSourceSecret"
+    /// How long a sensor read through MiniMed lasts (minutes: CareLink says the time left, never the start).
+    public static let miniMedWear = number("source.miniMedWear", SettingsSpec.Keys.miniMedWear, SettingsSpec.wear)
     /// How long a sensor read through the Nightscout source lasts (minutes), also a manual start's length.
     public static let nightscoutWear = number(
         "source.nightscoutWear", SettingsSpec.Keys.nightscoutWear, SettingsSpec.wear)

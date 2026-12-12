@@ -15,20 +15,28 @@ public enum SensorLives {
         case start
         /// A start only when one is logged (a Nightscout site's Sensor Start), never the length.
         case maybeStart
+        /// The end at most (CareLink's time left), never the start: start = end − the wear length.
+        case maybeEnd
         /// Nothing (later: Dexcom Share, an official app's notification).
         case none
 
         /// A manual start may stand in for the start (your glucose only).
-        public var takesManualStart: Bool { self == .maybeStart || self == .none }
+        public var takesManualStart: Bool { self == .maybeStart || self == .maybeEnd || self == .none }
     }
 
-    /// The sensor a source said: its id (a new id = a new sensor) and start (epoch s).
+    /// The sensor a source said: its id (a new id = a new sensor) and start (epoch s), or its end instead (life
+    /// `maybeEnd`: the start is then the end less the wear length).
     public struct Said: Equatable, Sendable {
         public var id: String
-        public var start: Int
+        public var start: Int?
+        public var end: Int?
         public init(id: String, start: Int) {
             self.id = id
             self.start = start
+        }
+        public init(id: String, end: Int) {
+            self.id = id
+            self.end = end
         }
     }
 
@@ -53,17 +61,22 @@ public enum SensorLives {
     public static func life(
         _ life: Life, person: Person, said: Said?, wearMin: Double, manualStart: Int?, now: TimeInterval
     ) -> Sensor? {
-        let source = said.flatMap { TimeInterval($0.start) <= now ? $0 : nil }
+        let wear = wearMin > 0 ? Int(wearMin * 60) : Int(SensorTiming.defaultWear)
+        // the source's start, or its end less the wear length; not ahead of now
+        let source: (id: String, start: Int, end: Int)? = said.flatMap { s in
+            guard let start = s.start ?? s.end.map({ $0 - wear }), TimeInterval(start) <= now else { return nil }
+            return (s.id, start, s.end ?? start + wear)
+        }
         let manual = manualStart.flatMap { m in
             life.takesManualStart && person == .yours && m > 0 && TimeInterval(m) <= now ? m : nil
         }
-        let wear = wearMin > 0 ? Int(wearMin * 60) : Int(SensorTiming.defaultWear)
-        func sensor(_ id: String, _ start: Int, _ from: From) -> Sensor {
-            Sensor(
-                id: id, start: start, warmupEnd: start + Int(SensorTiming.defaultWarmup), end: start + wear, from: from)
+        func sensor(_ id: String, _ start: Int, _ end: Int, _ from: From) -> Sensor {
+            Sensor(id: id, start: start, warmupEnd: start + Int(SensorTiming.defaultWarmup), end: end, from: from)
         }
-        if let source, manual.map({ source.start >= $0 }) ?? true { return sensor(source.id, source.start, .source) }
-        if let manual { return sensor("manual-\(manual)", manual, .manual) }
+        if let source, manual.map({ source.start >= $0 }) ?? true {
+            return sensor(source.id, source.start, source.end, .source)
+        }
+        if let manual { return sensor("manual-\(manual)", manual, manual + wear, .manual) }
         return nil
     }
 

@@ -68,7 +68,7 @@ public final class SetupModel {
     func back() { flow.back(over: phone == true ? [.source] : []) }
 
     /// The sources the source step offers: those this Mac reads itself (another Sukrara is the first question's yes).
-    var onlineKinds: Set<SourceKind> { Set(SourceKind.allCases.filter { $0 != .sukrara }) }
+    var onlineKinds: Set<SourceKind> { Set(SourceKind.offeredCases.filter { $0 != .sukrara }) }
 
     func complete(_ s: SetupFlow.Step) { flow.complete(s); flow.save(to: store) }
 

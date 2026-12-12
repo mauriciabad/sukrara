@@ -39,10 +39,11 @@ public struct WearerStatus: Codable, Sendable, Equatable {
         "noReadings", "bluetoothOff", "twoApps", "scanNeeded", "pairAgain", "needsThem", "ended", "noSensor",
         "monitoringStopped", "clockBehind", "appMissing", "appUnreachable", "appRefused", "noNewReadings", "offline",
         "unreachable", "signedOut", "rateLimited", "actionNeeded", "notShared", "stopped", "maintenance",
+        "notificationAccess", "pumpOutOfRange", "pumpAppQuiet", "pumpAppChanged",
     ])
 
     /// The sources a wearer shares from (status.json `sources`).
-    public static let sources = ["sensor", "phoneApp", "nightscout", "libreLinkUp"]
+    public static let sources = ["sensor", "phoneApp", "nightscout", "libreLinkUp", "miniMed"]
 
     /// A known state that says why nothing comes.
     public var problem: Bool { Self.states.contains(st) && !Self.fine.contains(st) }
@@ -111,6 +112,7 @@ public struct StatusWords: Sendable {
         case "phoneApp": "Juggluco"
         case "nightscout": "Nightscout"
         case "libreLinkUp": "LibreLinkUp"
+        case "miniMed": "MiniMed"
         default: nil
         }
     }
@@ -122,6 +124,7 @@ public struct StatusWords: Sendable {
         case "phoneApp": "Juggluco"
         case "nightscout": en ? "their Nightscout site" : "su sitio de Nightscout"
         case "libreLinkUp": "LibreLinkUp"
+        case "miniMed": "MiniMed"
         default: en ? "their phone" : "su móvil"
         }
     }
@@ -195,6 +198,18 @@ public struct StatusWords: Sendable {
             en
                 ? "LibreView is down for maintenance; it comes back by itself."
                 : "LibreView está en mantenimiento; vuelve solo."
+        case "notificationAccess":
+            en
+                ? "Sukrara on their phone can't read MiniMed Mobile's notification."
+                : "Sukrara en su móvil no puede leer la notificación de MiniMed Mobile."
+        case "pumpOutOfRange":
+            en ? "Their pump is out of range of their phone." : "Su bomba está fuera del alcance de su móvil."
+        case "pumpAppQuiet":
+            en ? "MiniMed Mobile on their phone isn't posting." : "MiniMed Mobile no publica nada en su móvil."
+        case "pumpAppChanged":
+            en
+                ? "Sukrara can't read MiniMed Mobile since its update."
+                : "Sukrara no puede leer MiniMed Mobile desde su actualización."
         default: nil
         }
     }
