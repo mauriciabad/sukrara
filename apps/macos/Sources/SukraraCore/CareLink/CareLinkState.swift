@@ -42,7 +42,9 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     public var live: [Treatment] { entries.values.filter { !$0.del }.sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
 
     /// The pump's entries, oldest first.
-    public var pumpEntries: [CareLinkTreatment] { fromPump.values.sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
+    public var pumpEntries: [CareLinkTreatment] {
+        fromPump.values.sorted { ($0.t, $0.kind.rawValue, $0.id) < ($1.t, $1.kind.rawValue, $1.id) }
+    }
 
     /// The id the readings and logs are kept under: the account and whose glucose it reads (its own: the account).
     public static func whose(account: String, patient: String?) -> String {

@@ -154,7 +154,7 @@ public enum KeptHistory {
     }
 
     /// The live treatments of a kept history, in the format its source keeps them (the follow's `treatments.json`,
-    /// LibreLinkUp's or Nightscout's `state.json`), oldest first.
+    /// LibreLinkUp's, Nightscout's or MiniMed's `state.json`: its pump's entries with this Mac's), oldest first.
     public static func treatments(_ info: Info, in kept: URL) async -> [Treatment] {
         let folder = folder(info.id, in: kept)
         let state = try? Data(contentsOf: folder.appending(path: stateFile, directoryHint: .notDirectory))
@@ -163,7 +163,10 @@ public enum KeptHistory {
         case .libreLinkUp:
             return state.flatMap { try? JSONDecoder().decode(LibreLinkUpState.self, from: $0) }?.live ?? []
         case .nightscout: return state.flatMap { try? JSONDecoder().decode(NightscoutState.self, from: $0) }?.live ?? []
-        case .lanJuggluco, .miniMed, nil: return []
+        case .miniMed:
+            let s = state.flatMap { try? JSONDecoder().decode(CareLinkState.self, from: $0) }
+            return ((s?.live ?? []) + (s?.pumpEntries.map(\.treatment) ?? [])).sorted { ($0.t, $0.id) < ($1.t, $1.id) }
+        case .lanJuggluco, nil: return []
         }
     }
 
