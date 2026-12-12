@@ -197,7 +197,7 @@ fun MiniMedSourceRows(
                 summary =
                     when {
                         c.username.isEmpty() -> {
-                            stringResource(R.string.in_carelink_add_text)
+                            stringResource(R.string.in_carelink_add)
                         }
 
                         problem -> {

@@ -1476,7 +1476,7 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   grid places the notification's slots, its sensor's end is the sensor's life (`maybeEnd`: start = end − *Lasts*).
   Outputs (`outputs.json` `carelink`, `carelink-treatments`): as the notification's; never back to CareLink.
 - **Your glucose with CareLink**: *Read MiniMed Mobile* ends with *Add CareLink* (*The last 24 hours, exact times,
-  boluses, meals and sensor life. Needs internet.*): it opens the two channels as lanes (*From MiniMed Mobile's
+  boluses, meals and sensor life. Needs internet.*, *Sign in to CareLink*): it opens the two channels as lanes (*From MiniMed Mobile's
   notification* · *About 1 min late* · *No internet needed*; *From CareLink*, the internet hops dashed · *About 1.5 min
   late* · *The last 24 h, boluses, meals*; a drop runs each lane on one clock, the notification's lands first) and the
   sign-in. *Continue* also once CareLink reads (MiniMed Mobile on an iPhone: the sign-in in the step). The notification
@@ -1486,7 +1486,8 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   saved.
 - **Settings › Source › MiniMed › CareLink** (your glucose: the *CareLink* row, *Signed in as …* or *Add CareLink*; the
   state in words when it needs you) and, for someone else's, Settings › Source itself: the status with its one exit
-  (*Sign in again*, *Try again*, *Pick again*; live / late say nothing: *Last reading* does), *Account* (*Change
+  (*Sign in again*, *Try again*, *Pick again*; live / late only on CareLink's own page: Settings › Source's *Last
+  reading* says them), *Account* (*Change
   account*: the sign-in, *Keep this account*), *Region*, *Person* (a care partner's pick), *Boluses and meals from the
   pump* (`source.careLinkTreatments`, on), *Sign out of CareLink* (confirmed: the session revoked, the readings stay).
   Another source in use: *Also saved on this phone › Sign out of CareLink*.

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -271,6 +272,8 @@ fun CareLinkFlow(
     modifier: Modifier = Modifier,
     /** The margin of the flow's text and buttons beside its row groups (a settings page's; setup's step has its own). */
     inset: Dp = 0.dp,
+    /** The sign-in is the second action of the page (setup's *Add CareLink*: *Continue* is the main one). */
+    second: Boolean = false,
 ) {
     val reduced = LocalReducedMotion.current
     val mode = modeOf(view, signIn.changing)
@@ -288,7 +291,7 @@ fun CareLinkFlow(
                             )
                         }
                     }
-                    CareLinkSignInRows(view, signIn, country, onRegion, person, inset)
+                    CareLinkSignInRows(view, signIn, country, onRegion, person, inset, second)
                 }
 
                 CareLinkMode.Choose -> {
@@ -337,6 +340,7 @@ private fun CareLinkSignInRows(
     onRegion: (Boolean) -> Unit,
     person: Person,
     inset: Dp,
+    second: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         var picking by rememberSaveable { mutableStateOf(false) }
@@ -356,8 +360,17 @@ private fun CareLinkSignInRows(
                 if (person == Person.Theirs) Note(stringResource(R.string.in_carelink_note_partner))
             }
             AnimatedVisibility(signIn.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            Button({ signIn.signIn(country) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !signIn.busy) {
+            val label: @Composable () -> Unit = {
                 Text(stringResource(if (signIn.signingIn) R.string.in_carelink_signing_in else R.string.in_carelink_sign_in))
+            }
+            if (second) {
+                FilledTonalButton(
+                    { signIn.signIn(country) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    enabled = !signIn.busy,
+                ) { label() }
+            } else {
+                Button({ signIn.signIn(country) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !signIn.busy) { label() }
             }
             if (signIn.changing && view.signedIn) {
                 TextButton({
@@ -558,6 +571,8 @@ fun CareLinkPage(
     now: Instant,
     actions: CareLinkPageActions,
     modifier: Modifier = Modifier,
+    /** Its own page (Settings › Source › MiniMed › CareLink): no group title, and the status says live too (no *Last reading* row). */
+    standalone: Boolean = false,
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
     val mode = modeOf(view, signIn.changing)
@@ -567,7 +582,7 @@ fun CareLinkPage(
     if (mode != CareLinkMode.Connected) {
         CareLinkFlow(view, signIn, country, onRegion, person, now, Modifier.padding(vertical = 8.dp), inset = 16.dp)
     } else {
-        SettingsGroup(title = stringResource(R.string.in_carelink_title)) {
+        SettingsGroup(title = if (standalone) null else stringResource(R.string.in_carelink_title)) {
             val health = view.health ?: OnlineHealth.Connecting
             AnimatedContent(health to careLinkHealthText(view, health, now), transitionSpec = {
                 Motion.fadeThrough(reduced)
@@ -608,9 +623,9 @@ fun CareLinkPage(
                             )
                         }
 
-                        // live, late, connecting: the page's *Last reading* says it already
+                        // live, late, connecting: Settings › Source's *Last reading* says it already
                         OnlineHealth.Live, OnlineHealth.Late, OnlineHealth.Connecting -> {
-                            Unit
+                            if (standalone) InfoRow(stringResource(R.string.in_carelink_status), summary = text, icon = h.iconRes())
                         }
 
                         // a wait that ends by itself: the line, no action
@@ -736,7 +751,7 @@ fun CareLinkAdd(
                     stringResource(R.string.in_carelink_add_text),
                     title = stringResource(R.string.in_carelink_add),
                     icon = DsR.drawable.ds_ic_cloud,
-                    action = NoticeAction(stringResource(R.string.in_carelink_add), { opened = true }),
+                    action = NoticeAction(stringResource(R.string.in_carelink_sign_in), { opened = true }),
                 )
             } else {
                 Text(
@@ -748,7 +763,7 @@ fun CareLinkAdd(
                     MiniMedLanes()
                     Text(stringResource(R.string.in_carelink_intro), style = MaterialTheme.typography.bodyMedium)
                 }
-                CareLinkFlow(view, signIn, country, onRegion, Person.Yours, now)
+                CareLinkFlow(view, signIn, country, onRegion, Person.Yours, now, second = true)
             }
         }
     }

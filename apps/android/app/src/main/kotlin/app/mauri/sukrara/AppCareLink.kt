@@ -105,6 +105,7 @@ internal fun CareLinkSetup(
 internal fun CareLinkRows(
     graph: AppGraph,
     openSensor: () -> Unit,
+    standalone: Boolean = false,
 ) {
     val f = careLinkFacts(graph)
     val signIn = rememberCareLinkSignIn(graph.integrations.careLinkChannel, graph.integrations.careLinkWebView)
@@ -122,6 +123,7 @@ internal fun CareLinkRows(
             setTreatments = { on -> scope.launch { graph.careLinkConfig.setTreatments(on) } },
             openSensor = openSensor,
         ),
+        standalone = standalone,
     )
 }
 
@@ -133,7 +135,7 @@ internal fun CareLinkScreen(
     onBack: () -> Unit,
 ) {
     SettingsPage(stringResource(R.string.in_carelink_title), onBack) {
-        CareLinkRows(graph, openSensor)
+        CareLinkRows(graph, openSensor, standalone = true)
     }
 }
 
