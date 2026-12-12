@@ -1,0 +1,463 @@
+# 51 — MiniMed as a source: the plan
+
+*2026-12-12 · plan for [#216](https://github.com/mauriciabad/sukrara/issues/216) · from the live tests in
+[49](49-minimed.md), the pump-user research in [50](50-pump-users.md) (mostly a later round) and the source model of
+[44](44-external-sources.md) · a product / UX design and an engineering plan written in parallel, merged here; where
+they differed, the choice and why is in Decisions · the owner: "take the recommended decisions … if i dont like some i
+will ask to change later"*
+
+## Scope
+
+This round: **glucose from a MiniMed 780G**, offline from MiniMed Mobile's notification on Android and online from
+CareLink on both apps, plus what glucose directly needs (sensor life, the pump's arrow, manual boluses and meals
+read-only, every state with its exit). Not this round (issues): active insulin on the card, the insulin lane and
+automatic doses, pump status, pump alerts, "pump arrow first", which app rings ([Later](#later)).
+
+## Decisions
+
+| # | Decision | Why | Where the two plans differed |
+|---|---|---|---|
+| D1 | **One source *MiniMed*, two channels**: Android `notification` (offline) + optional `careLink`; Mac and someone else's glucose: `careLink` only. Like *Sukrara on another phone* (relay + nearby in one source) | one pump, one person, one link; the notification gives offline glucose within ~1 min, CareLink exact times, 24 h back, boluses, meals, sensor life. Channels of one source, not #230's fallback between sources | — |
+| D2 | **The notification ranks above CareLink; its times snap to the pump's 5-min grid; CareLink fills gaps and never replaces a stored reading** | replacing a reading's time leaves duplicates downstream (followers' relay store, Nightscout identifiers, Health Connect); identical times are idempotent everywhere | the UX design had CareLink's time replace the estimate: dropped for the duplicates |
+| D3 | **The pump's arrow is stored as the reading's sensor rate** (0 / ±1.5 / ±2.5 / ±3.5 for 0–3 arrows: Medtronic's 1–2 / 2–3 / >3 bands are Sukrara's ±1 / 2 / 3). THE trend stays computed; *Trend arrow › From the sensor* shows the pump's own | no change to `contracts/trend` or to what the rate alerts judge this round | the UX design made the pump's arrow THE trend (an alert-rule change needing a scenario): "pump arrow first" is an issue |
+| D4 | **CareLink's manual boluses and meals are read-only treatments** (*From your pump*); `AUTOCORRECTION` and `AUTO_BASAL_DELIVERY` are **not imported** | a logged rapid dose mutes highs for 60 min; ~26 auto corrections and ~150 microboluses a day would mute them all day (xDrip+ imports every marker: the trap). Manual boluses keep today's rule for a logged dose: no alert-rule change | — |
+| D5 | **Sign-in in the system browser**: Android Auth Tab (androidx.browser ≥ 1.9, Chrome 137+; no intent filter, so no clash with the CareLink Connect app), WebView fallback; Mac `ASWebAuthenticationSession(.customScheme)`, `WKWebView` sheet fallback. Medtronic's scheme is never declared in a manifest or Info.plist. Through the CareLink Connect app's **public** client ([49](49-minimed.md) "Identity") | RFC 8252; the browser brings the password manager, captcha and email 2FA as Medtronic made them | — |
+| D6 | **Sukrara's alert defaults unchanged**, one line in the alert step: the pump and MiniMed Mobile ring about 1 min earlier | changing defaults is an alert change; *which app rings* is an issue | — |
+| D7 | **No database change** this round (treatments by `via`, readings by new source ids, pump values in the source's typed state) | a schema bump wipes history and CareLink gives back only 24 h | — |
+| D8 | **The wearer's Mac follows her phone**, not CareLink; CareLink on the Mac is for someone who doesn't run Sukrara on a phone, or a follower with a **care partner account** | a new CareLink sign-in with the same login ends the older session | — |
+| D9 | **Developer Options are watched, never changed**: a warning with *Turn off* (opens them) | MiniMed Mobile won't start with them on ([49](49-minimed.md)) | — |
+| D10 | Outputs: LibreView **no**, CareLink **never**, Tidepool **off by default** (CareLink may already reach it), Nightscout, Health Connect, followers, Garmin **yes**, app broadcasts **no** this round (a loop must not dose from a notification read) | the UX design said Tidepool on, the engineering plan off: off is the safe default for doubled data |
+
+## The person and journeys (product design)
+
+**Lucía, 780G + Instinct + MiniMed Mobile EU on a Pixel, Spain, mg/dL.** The pump boluses, corrects every 5 min and
+alarms; MiniMed Mobile repeats the alarms on the phone with its own melody, every minute (docs/50 §4). She doesn't
+need a third alarm or a second place to type boluses. She comes to Sukrara for what Medtronic doesn't give:
+
+| Moment | What she needs from Sukrara | What the data path must survive |
+|---|---|---|
+| Meal out, phone in the bag | glucose on the watch / lock screen at a glance; the bolus she gave on the pump visible later | basement, no signal: the **notification** path is offline (docs/49 offline test) |
+| Night | nothing new ringing; the partner sees she's fine | pump under the pillow, phone on the charger: *Reconnecting to pump…* for minutes |
+| Flight / roaming | glucose with Wi-Fi and data off | CareLink goes blank (`sg: 0`), never 0 mg/dL |
+| Sensor every 15 d, set every 2–7 d | the countdown; Sukrara never trying to pair the Instinct | warm-up ~1 h with no value; a new sensor is started in MiniMed Mobile |
+| Play updates MiniMed at 03:50 | Sukrara still right in the morning, or saying plainly it isn't | the self-check on her phone |
+| Phone restart | everything back with no tap | the listener rebinds; MiniMed's Developer Options check runs at its start |
+| At the office | the Mac's menu bar | one CareLink login per device |
+
+**Her partner / a parent** use CareLink Connect today: 2.0★ / 2.2★, "logs me out far too often", "select country,
+user name, password, bot verify, email 2FA, skip tips…" to see a low at night [1]. Sukrara's link (relay + Bluetooth)
+is the better follow; CareLink is for when she doesn't run Sukrara (iPhone, or a parent following a child's pump).
+
+### Journeys
+
+| # | Who | Path | How they find it |
+|---|---|---|---|
+| J1 | Wearer, MiniMed Mobile on this Android | **MiniMed** source, notification channel (offline), CareLink added optionally | setup / Settings › Source: the row says *On this phone* (package found); home's no-data reason when MiniMed is installed and the source is quiet; *Pair new sensor* while MiniMed is installed asks first |
+| J2 | Wearer, MiniMed Mobile on an iPhone, Sukrara on Android (rare) or Mac | MiniMed source, CareLink channel only, her own login | the online group's *MiniMed CareLink* row |
+| J3 | Wearer's Mac, her phone runs Sukrara | **follows the phone** (existing *Sukrara on a phone*): everything incl. CareLink's data, no second login | setup's *Do you have Sukrara on your phone? Yes* (unchanged) |
+| J4 | Partner / parent, wearer runs Sukrara | Sukrara link (invite / nearby), unchanged; gets the new status reasons | unchanged |
+| J5 | Partner / parent, wearer doesn't run Sukrara | *Someone else's* → MiniMed CareLink with **a care partner account for Sukrara** (she accepts it in MiniMed Mobile › Sync to CareLink › Manage Care Partners, 24 h, up to 5 [2]) | Android *Someone else's* list; Mac *No · Read it online* |
+| J6 | Sukrara user who moves to a 780G | J1 | the Libre sensor ends; home's reason offers *Read it from MiniMed Mobile* (only while no readings flow) |
+
+Nothing is advertised while readings flow (docs/44 "Discovery"). Website Features tile + README in the same change.
+
+## Design per surface
+
+**Model** (`contracts/sources/sources.json`): new source `minimed`, persons yours / theirs, platforms android / mac,
+`life` `maybeEnd` (CareLink's time left; the notification alone: a manual start),
+wear `source.minimedWear` (default 15: Instinct; 7 for Guardian 4 / Simplera). Channels:
+
+| Channel | Platforms | Offline | Delay | Backfill | Brings | Reading id / rank |
+|---|---|---|---|---|---|---|
+| notification | android | yes | ~60 s (55–76 measured) | no | glucose, pump arrow, warm-up / sensor messages, link state | `minimed-notification`, *phone app* |
+| carelink | android, mac | no | ~90 s | 24 h | glucose with exact time, trend, manual boluses, meals, sensor time left | `carelink`, *online* |
+
+- Reading time from the notification: snapped to the pump's 5-min grid (D2; the phase learned from the posts, or from
+  CareLink when signed in). A new reading = a value change, or the next grid slot (a steady value is still a reading;
+  the double post of docs/49 is one). CareLink fills gaps and never replaces a stored reading.
+- Readings belong to the person: a CareLink login of another patient asks *Read Leo's glucose?* (LibreLinkUp's rule).
+- Region: Android from MiniMed's package (`.eu` → outside the US, `.us` → US); else the phone's / Mac's region; a
+  *Region* row changes it.
+- Outputs (`outputs.json` row `minimed`): LibreView **no** (the pump's sensor; the clinic reads CareLink), CareLink
+  **never** (MiniMed uploads), Tidepool **off** by default (D10),
+  Nightscout, Health Connect, Sukrara followers, Garmin **yes**, app broadcasts **no** (they carry a Libre 3's reading).
+
+**Android, setup (J1)**: Whose glucose → Source → **Read MiniMed Mobile** (replaces the Sensor step) → Permissions →
+Alerts → done. The step is a self-ticking checklist (the pattern of the move's checklist), each line ticking by itself:
+
+```
+ [MiniMed icon] Read MiniMed Mobile
+ (art: pump → phone with MiniMed's notification → Sukrara; a dot travels, Bluetooth only, no cloud)
+ ✓ Notification access            Sukrara reads only MiniMed Mobile's notification.     [Allow]
+     Greyed out? Android blocks it for apps installed from a file:
+     App info › ⋮ › Allow restricted settings.                                    [Open App info]
+ ◌ MiniMed Mobile 3.4.0 checked   236 checks · glucose, arrow, active insulin
+ ◌ Waiting for MiniMed's next reading · every 5 min
+ ──────────────────────────────────────────────
+ [+] Add CareLink                 The last 24 hours, exact times, boluses, meals and sensor life. Needs internet.
+                                                                        [Sign in to CareLink]   Later
+```
+
+- *Allow* opens the app's own access page (`ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`, API 30+, fallback to the
+  list [8]); the line re-reads on resume. The restricted-settings help shows only on the GitHub build, after a return
+  without access (Google's path: Settings › Apps › the app › More › *Allow restricted settings* [9]); Play installs
+  don't need it. xDrip+ users hit exactly this greyed toggle [7].
+- The check runs as soon as access is on (MiniMed's installed resources, MiniMed never started; docs/49 SelfTest).
+- *MiniMed shows mmol/L. Show mmol/L in Sukrara too?* *Switch* / *Keep* (once, when units differ; Sukrara converts
+  either way).
+- *Developer options are on: MiniMed Mobile won't open after a restart or an update.* *Turn off* (opens them), when on.
+- *Continue* once access is on and the check passed (a reading isn't required: *Waiting…* says why, as Nightscout).
+- **Add CareLink** shows the two channels as lanes (the `DirectReadExplainer` pattern): *From the notification* pump →
+  MiniMed → Sukrara, *About 1 min late*, *No internet needed*; *From CareLink* pump → MiniMed → CareLink → Sukrara,
+  dashed hops, *About 1.5 min late*, *24 h back, boluses, meals*.
+
+**CareLink sign-in (both apps, J1 add / J2 / J5)**: *Sign in to CareLink*: *Region* row, the line *Use a login no
+other device or app uses: a new sign-in ends the older one.* (J5 adds *A care partner account just for Sukrara: she
+can accept up to 5.*), button → Medtronic's page in Auth Tab / the Mac's sheet → back: *Signing in…* → *Signed in as
+lucia_g* → several patients (care partner) → *Whose glucose?* rows → *Reading Lucía's glucose* + the health → *Reading
+received*. Back / closing the browser: nothing saved. Tokens in the Keystore / Keychain only.
+
+**Android, Settings › Source › MiniMed** (`MiniMedSourceRows`):
+
+| Row | Shows | Tap |
+|---|---|---|
+| *MiniMed Mobile* | health line (*Live · last reading 2 min ago*, or the state) | the checklist step alone |
+| *Notification access* | *On* / *Off* | the access page |
+| *Checked with* | *MiniMed Mobile 3.4.0 · 236 checks* | *Check again* (runs it, counting) |
+| *CareLink* | *Signed in as … · Live* / *Add CareLink* | the CareLink page: *Account*, *Region*, *Person*, status with its one exit, *Boluses and meals from the pump* (switch, on), *Sign out of CareLink* |
+| *Sensor* | *Started … · ends Sat 20:10 · from CareLink* | Settings › Sensor |
+
+Leaving MiniMed: *Also saved on this phone* lists *Sign out of CareLink* and **Notification access · On · Turn off**
+(Sukrara reads nothing while another source is in use; the row lets the person take the access back).
+
+**Home, notification, widgets, Garmin**: the card as for any source (value, the pump's arrow, age). No new element this
+round. The no-data reason, the glucose notification's line and the widgets' short reason name the MiniMed state (table
+below). An online-only MiniMed shows the existing path badge *CareLink* on the Mac.
+
+**Sensor (Android)**: Settings › Sensor for MiniMed: *Your pump reads this sensor. Start a new one with your pump and
+MiniMed Mobile.*, *Status* (*Warming up* from MiniMed's message / CareLink's state), *Ends* (CareLink's time left),
+*Lasts*; no *Pair new sensor*, no *This phone*, no LibreView. Reminders and *Sensor end in calendar* as for any source;
+*Replace sensor* says *Start it on your pump*. *Pair new sensor* reached anyway (a notification, a shortcut) while
+MiniMed is the source or installed: **Is this sensor on your pump?** *Yes · read it from MiniMed Mobile* / *No, pair
+it here*. The reader-mode scan never activates or takes over a sensor while MiniMed is the source (an Instinct is a
+Libre 3 Plus inside: a takeover would cut SmartGuard's CGM, docs/49).
+
+**Treatments (D4)**: rows and ▼ / ● marks with a pump mark, *From your pump · read-only* (no edit, no swipe), a stopped
+bolus *2.1 of 4u*; a meal joined to its bolus (*6.5u · 55g*). Mac: the same, beside its own log.
+
+**Followers over Sukrara's link**: the wearer's `status` event gains the source *MiniMed Mobile* / *CareLink* and its
+reasons (*Their pump is out of range of their phone.*, *MiniMed Mobile on their phone isn't posting.*, *Sukrara can't
+read MiniMed Mobile since its update.*). A new status value: a shared-format change in every app (formats.json).
+
+**Mac**: *MiniMed CareLink* in *Online · needs internet* (*Glucose, boluses and meals · about 2 min late · nothing
+arrives while CareLink is down*); the sign-in sheet; Settings › Source rows as Android's CareLink page; the panel's
+reasons and *CareLink* path badge; the sensor section as LibreLinkUp's. The wearer's Mac follows her phone instead
+(J3): her login stays on one device.
+
+## States and exits
+
+| State | Seen on | Words (en) | Exit |
+|---|---|---|---|
+| Access off (never, or revoked) | checklist, Settings, home reason, notification line | *Sukrara can't read notifications* | *Allow* → the access page |
+| Restricted (GitHub build) | checklist | the greyed-out help | *Open App info* → *Allow restricted settings* |
+| Listener unbound (after an update / reboot) | — first, then Settings | *Notification access stopped after an update. Turn it off and on.* | rebind by itself (rebind, then the component toggle, as other listeners do [10]); else *Open* |
+| MiniMed not installed | Settings, home | *MiniMed Mobile isn't on this phone.* | *Change source* / CareLink |
+| MiniMed not posting (> 6 min, access on) | home reason, Settings, no-data alert title | *No notification from MiniMed Mobile since 21:04. It may be closed, or its status notification off.* | *Open MiniMed Mobile*, *Its notifications* (MiniMed's app notification page); clears with a post |
+| Pump out of range of the phone | home reason (once the value hides), Settings, followers | *Pump out of range of the phone · since 02:10* | bring them together; clears by itself |
+| Updating / no reading (`---`) | Settings only, home after 10 min | *MiniMed Mobile has no reading yet* | by itself |
+| MiniMed's sensor message (warm-up, no signal, calibration, suspended) | Settings, home reason | *MiniMed Mobile says: "Calentamiento…"* (its own words, read in its language) ; warm-up → *Sensor warming up* | on the pump; by itself |
+| Developer Options on | checklist, Settings (warning, not an error) | *Developer options are on: MiniMed Mobile won't open after a restart or an update.* | *Turn off*; leaves when off |
+| Checking (MiniMed updated) | Settings | *Checking MiniMed Mobile 3.5.0…* | seconds |
+| Check passed | Settings | *Checked with MiniMed Mobile 3.5.0* | — |
+| Check failed | home reason, notification, Settings, followers | *MiniMed Mobile 3.5.0 changed its notification. Sukrara shows no glucose from it until an update of Sukrara reads it.* (+ *Glucose comes from CareLink meanwhile.* when signed in) | *Check for updates* (GitHub) / Play page, *Send report* (versions + failed checks, no readings) |
+| Reduced (layout gone, text passes) | Settings | *Read from its text since MiniMed's update: Sukrara's arrow meanwhile.* | an update of Sukrara |
+| Not recognised (two posts in a row refused) | Settings, home reason | *Sukrara couldn't read MiniMed Mobile's notification at 21:14.* | *Send report*; clears with a readable post |
+| CareLink signing in / refused / no internet | sign-in | *CareLink didn't accept the sign-in.* / *No internet* | *Try again*, Back |
+| CareLink live / late / no internet / no answer | Settings (home only if CareLink is the only channel) | health.json words | by themselves |
+| CareLink blank (phone offline / pump or sensor out of range) | Settings | *Nothing new from CareLink since 20:24: MiniMed Mobile hasn't uploaded. It catches up when it's online.* | by itself (MiniMed backfills) |
+| CareLink signed out (another sign-in, a CareLink release like 2026-12-18 17:00) | Settings; home only if CareLink-only | *CareLink signed Sukrara out. Another device may have signed in with this login.* | *Sign in again* |
+| CareLink stopped (*Upgrade application*) | Settings, home if only channel | *CareLink stopped answering Sukrara: Medtronic changed it. An update of Sukrara may bring it back.* | update; *Where it comes from* |
+| Before the first unlock | existing notice | *Unlock to resume MiniMed* | unlock |
+
+**FEATURES.md "States and exits" draft**: Source → *MiniMed Mobile* (on this phone) → *Read MiniMed Mobile*:
+*Allow* → the access page → back (ticks) / greyed out → *Open App info* → *Allow restricted settings* → back; the check
+→ passed / failed (*Send report*, *Later*); *Waiting for MiniMed's next reading* → *Reading received* → *Continue*;
+*Later* → home's *Finish setup*; Back → the picker, nothing stored. *Add CareLink* → *Sign in to CareLink* →
+Medtronic's page → signed in → (several) *Whose glucose?* → *Reading …* / closed or Back (nothing saved) / refused →
+*Try again*; *Later*. Live: nothing to do. Not posting → *Open MiniMed Mobile* / *Its notifications*; out of range,
+updating, MiniMed's own messages, CareLink blank → clear by themselves. Access off → *Allow*. Developer options on →
+*Turn off*. Check failed → an update of Sukrara / *Send report*; CareLink carries glucose meanwhile when signed in.
+CareLink signed out → *Sign in again*; *Sign out of CareLink* (confirmed) → the notification alone. Leaving: *Where it
+comes from* → another source (*Switch to …?*); *Also saved on this phone*: *Sign out of CareLink*, *Notification
+access* → *Turn off*. Coming back: access still on and the token valid → reading at once. Sensor: *Pair new sensor* →
+*Is this sensor on your pump?* → *Read it from MiniMed Mobile* / *No, pair it here* / Back. Mac: *MiniMed CareLink* →
+the sign-in sheet (Escape: nothing saved) → the same states; *Sign Out of CareLink…*. Everything reachable from
+Settings › Source without a notification; TalkBack / VoiceOver read each checklist line with its state (*Notification
+access, done*), MiniMed's quoted words in MiniMed's language (a locale span), and the status lines as polite live
+regions.
+
+## Motion, haptics, sound
+
+| Moment | Motion (M3 expressive springs for space, effects springs never bounce [11]) | Haptic [12] |
+|---|---|---|
+| Checklist line ticks | the existing check pop; the next line's spinner fades in | CONFIRM |
+| Self-check | a ring fills as the checks run, *236* counting up beside it; passed: check pops in the ring | CONFIRM; failed: the ring turns the error colour, REJECT |
+| Channel lanes (explainer, Add CareLink) | a drop runs each lane on one clock (the notification lands first, CareLink waits in the cloud) | — |
+| Auth Tab / sheet return | *Signing in…* → *Signed in as …* cross-fade, check pops | CONFIRM / REJECT |
+| First reading | value counts in from *—* (existing) | CONFIRM |
+| CareLink's 24 h arriving | the chart draws in from the left once (≈600 ms, emphasized decelerate) with *288 readings from the last 24 h* | — |
+| Time correction | none (≤ 1 min at 5-min spacing: motion would say "something changed" when nothing did) | — |
+| Pump out of range / back | the status line cross-fades; the pump icon's waves fade out, return once | none (alerts own strong haptics) |
+| Mac | SwiftUI springs; `.levelChange` on the first reading and sign-in | trackpad |
+
+Reduced motion / Reduce Motion: final states at once, cross-fades only, information kept in words (HIG: replace
+movement with fades [13]). No sounds beyond the alerts.
+
+## Copy (en / es)
+
+| Where | en | es |
+|---|---|---|
+| Row (offline group) | *MiniMed Mobile* · *Every 5 min from its notification* | *MiniMed Mobile* · *Cada 5 min desde su notificación* |
+| Row (online group) | *MiniMed CareLink* · *Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down* | *MiniMed CareLink* · *Glucosa, bolos y comidas · unos 2 min tarde · no llega nada mientras CareLink no funcione* |
+| Step title | *Read MiniMed Mobile* | *Leer MiniMed Mobile* |
+| Access | *Notification access* · *Sukrara reads only MiniMed Mobile's notification.* · *Allow* | *Acceso a notificaciones* · *Sukrara solo lee la notificación de MiniMed Mobile.* · *Permitir* |
+| Restricted | *Greyed out? Android blocks it for apps installed from a file: App info › ⋮ › Allow restricted settings.* · *Open App info* | *¿Aparece en gris? Android lo bloquea en apps instaladas desde un archivo: Información de la app › ⋮ › Permitir ajustes restringidos.* · *Abrir información* |
+| Check | *Checked with MiniMed Mobile 3.4.0* · *Check again* | *Comprobado con MiniMed Mobile 3.4.0* · *Comprobar de nuevo* |
+| Waiting | *Waiting for MiniMed's next reading · every 5 min* | *Esperando la próxima lectura de MiniMed · cada 5 min* |
+| Add CareLink | *Add CareLink* · *The last 24 hours, exact times, boluses, meals and sensor life. Needs internet.* | *Añadir CareLink* · *Las últimas 24 horas, horas exactas, bolos, comidas y vida del sensor. Necesita internet.* |
+| Sign-in note | *Use a login no other device or app uses: a new sign-in ends the older one.* | *Usa un usuario que no use otro dispositivo ni app: un inicio de sesión nuevo cierra el anterior.* |
+| Region | *Region* · *Outside the US* / *United States* | *Región* · *Fuera de EE. UU.* / *Estados Unidos* |
+| Out of range | *Pump out of range of the phone · since 02:10* | *Bomba fuera del alcance del teléfono · desde las 02:10* |
+| Not posting | *No notification from MiniMed Mobile since 21:04. It may be closed, or its status notification off.* · *Open MiniMed Mobile* · *Its notifications* | *Sin notificación de MiniMed Mobile desde las 21:04. Puede estar cerrada o con su notificación de estado desactivada.* · *Abrir MiniMed Mobile* · *Sus notificaciones* |
+| Dev options | *Developer options are on: MiniMed Mobile won't open after a restart or an update.* · *Turn off* | *Las opciones para desarrolladores están activadas: MiniMed Mobile no se abrirá tras reiniciar o actualizarse.* · *Desactivar* |
+| Check failed | *MiniMed Mobile 3.5.0 changed its notification. Sukrara shows no glucose from it until an update of Sukrara reads it.* · *Send report* | *MiniMed Mobile 3.5.0 cambió su notificación. Sukrara no muestra glucosa de ella hasta que una actualización de Sukrara la lea.* · *Enviar informe* |
+| Signed out | *CareLink signed Sukrara out. Another device may have signed in with this login.* · *Sign in again* | *CareLink cerró la sesión de Sukrara. Puede que otro dispositivo haya entrado con este usuario.* · *Volver a entrar* |
+| Sensor | *Your pump reads this sensor. Start a new one with your pump and MiniMed Mobile.* | *Tu bomba lee este sensor. Inicia uno nuevo con tu bomba y MiniMed Mobile.* |
+| Gate | *Is this sensor on your pump?* · *Yes · read it from MiniMed Mobile* · *No, pair it here* | *¿Este sensor está en tu bomba?* · *Sí · leerlo de MiniMed Mobile* · *No, emparejarlo aquí* |
+| Treatment | *From your pump · read-only* | *De tu bomba · solo lectura* |
+| Alerts line | *Your pump and MiniMed Mobile alert too. Sukrara's alerts come about 1 min after theirs.* | *Tu bomba y MiniMed Mobile también avisan. Las alertas de Sukrara llegan como 1 min después.* |
+
+Status icons take the text's colour; the MiniMed / CareLink icons are the apps' own (`SourceIcon`).
+
+## Engineering
+
+### Contracts
+
+Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs, as `librelinkup/` has.
+
+| File | New content | Run by |
+|---|---|---|
+| `contracts/sources/sources.json` | Source `miniMed`: `persons` [yours, theirs], `platforms` [android, mac], `firstHand` true, `brings` [sensorLife, treatments], `life` `maybeEnd`, `wear` `source.miniMedWear`, `readings` [minimed, carelink]. **New `channels`** array, each with `{id, platforms, persons, offline, delay_s, backfill, readings}`: `notification` (android, yours, offline, 65 s, no backfill, [minimed]) and `careLink` (android+mac, yours+theirs, online, 90 s, 24 h backfill, [carelink]). The source's `offline` / `group` per (platform, person) are derived from its channels: Android "yours" = offline, everything else online. `keying` rows: (yours, miniMed, wearer) owner WEARER; (theirs, miniMed, custom) FOLLOWER_OWN. `macKeying`: (miniMed, custom) FOLLOWER_OWN | Android `SourcesContractTest`, Mac `SourcesTests` |
+| `contracts/sources/dedup.json` | `readingRank`: `minimed` → phoneApp, `carelink` → online. Cases: same slot with the notification first, CareLink dropped; CareLink backfill first, then the notification at the same `t`, notification replaces it (idempotent downstream); CareLink fills a gap between notification readings; two notification slots 300 s apart stay two readings; an unsnapped first reading (±15 s) vs CareLink, the same measurement | `ReadingRank` tests, both apps |
+| `contracts/sources/sensor-life.json` | Life `maybeEnd`: the source says the end (CareLink `sensorDurationHours/Minutes`, the time left); start = end − wear. When nothing is said (notification only), a manual start is offered (yours). A jump of the end by more than 1 h = a new sensor, `id` = `carelink-<end epoch>`. Cases: Instinct 15 d, Simplera / Guardian 7 d, warm-up from `sensorState: WARM_UP`, end ahead/behind now | `SensorLivesContractTest` / `SensorLivesTests` |
+| `contracts/sources/outputs.json` | Rows `minimed`, `carelink`, `carelink-treatments`. `libreView` no; `tidepool` off (CareLink may already reach Tidepool: owner); `nightscoutOther`, `healthConnect`, `followers`, `garmin` yes; `broadcasts` no (D10) | Output routing tests |
+| `contracts/sources/link.json` | `pick` case "linked, MiniMed picked" → keepFollowing | `LinkContractTest(s)` |
+| `contracts/sources/status.json` | `sources.miniMed` words. New `st`: `notificationAccess`, `pumpOutOfRange` ("Reconnecting to pump…"), `pumpAppQuiet` (no status notification), `pumpAppChanged` (self-check failed after a MiniMed update). CareLink problems reuse the online states. `wearer` rules plus `reasons` cases (an unknown `st` already falls back to `notArriving`). Copy is product's; the ids are fixed here | `WearerStatusTest`, Mac `NoDataReason` tests |
+| `contracts/protocol/PROTOCOL-v2.md` + `sync/source-status.json` | `src` list += `miniMed`; `st` list += the 4 above. **No sharing version bump**: followers keep unknown `src` / `st` and show them generically (spec line 357), the pump arrow already travels as `r`, and `dev` stays "". `formats.json` is unchanged | `FormatsTest` / `FormatsTests` unchanged; `protocol-v2` group |
+| `contracts/alerts/copy.json` | No-data headline `why` = `wearer_miniMed` (follower), plus a wearer-side "nothing from MiniMed Mobile" if product wants one. Copy only, no rule change | `AlertCopyTest(s)` (`alert-spec` group) |
+| `contracts/graph/sensor/life.json` (+ `spoken/card.json`) | `renew` = `pump` (*Replace on your pump*; the Instinct belongs to the pump). Android `SensorRenew.of` and the Mac equivalent | graph tests (`graph`, `graph-fixtures`) |
+| **`contracts/sources/minimed/notification.json`** (new) | **The reader fixture.** A synthetic `vocabulary` (unit words and the high / low phrases in 3 languages, incl. a comma decimal; arrow drawable names) plus cases `{snapshot, expect}`. `snapshot` = `{ongoing, channel, postTime, title, text, views: {sg_value: {shown, text}, sg_trend: {shown, drawable}, sg, updating, reconnecting_to_pump, message, message_icon, message_active_insulin_value, auto_mode_shield, plgm_state}}` (`null` = the layout is missing). `expect` = `{state: VALUE / HIGH / LOW / NO_VALUE / UPDATING / RECONNECTING / MESSAGE / NOT_RECOGNISED, mgdl, unit, arrows, iob, smartGuard, message, via: layout / text}`. Covers the spike's 236-case matrix in shape (languages × units × 7 arrows, high / low in 3 forms, the refusals, the text-only path, a foreign layout, a non-ongoing alert notification ignored) | Android `MiniMedReadTest` (pure JVM). Any future reader uses the same snapshot shape |
+| **`contracts/sources/minimed/slots.json`** (new) | Posts → readings. Inputs: `delay_s` 65 (measured 55–76), `settle_s` 5 (a burst of posts settles to its last), `slot_s` 300, `window` [40, 150] s after a slot, phase learning (median of `(post − 65) mod 300` over the last 6 value changes; reset when one is off by more than 30 s), the phase from CareLink when known. Sequences: the 20:19 double post (old glucose, then the new one 1 s later → one reading); steady glucose re-posted (one per slot, **only once the phase is known**); IOB-only posts mid-cycle ignored; reconnect → updating → `---` → value; an active notification found at connect | `MiniMedSlotsTest` |
+| **`contracts/sources/minimed/health.json`** (new) | The channels' states → the source's state and **which channel speaks** (a `MiniMedPath`: notification / careLink / none, like `LinkPath`). Notification states: `accessNeeded`, `appMissing`, `notPosting`, `pumpOutOfRange`, `noReading(message)`, `notRecognised`, `live`. CareLink: health.json's states. Cases include: access revoked with CareLink live (live through CareLink, plus a problem line); notification live with CareLink signed out (live, plus a quiet line) | `MiniMedHealthTest` + Mac (CareLink half only) |
+| **`contracts/sources/carelink/`** (new) | `discovery.json`: discover answer → region by country (`supportedCountries` → `CP[]`), SSO config, hosts checked against `*.minimed.eu` / `*.minimed.com`; a missing region gives `unsupportedCountry`. `auth.json`: authorize URL (PKCE S256, state, audience, `response_mode=query`), redirect parse (code + state match / `error=` / state mismatch), token answers, refresh (a rotated token stored **before** use; no `refresh_token` in the answer keeps the old one; 403 "Unknown or invalid refresh token" → `signedOut`; 429; 5xx). `calls.json`: `users/me` role → patient / carepartner, `links/patients` → pick (like `connections.json`), `display/message` outcomes (401 → refresh once, then `signedOut`; 403 "Upgrade application" → `retired`; 5xx → `server`). `display.json`: payload → readings with anchored times (`lastConduitUpdateServerDateTime` − `lastConduitDateTime` offset applied to pump-local stamps), `lastSGTrend` → rate, `sg: 0` / `--` = no reading, the **offline-blank payload** → no readings + `noNewReadings` with the conduit's last upload time, sensor life, `sensorState` → warming / ended, markers → treatments (D4, ids uuidV5(`carelink:<type>:<pump stamp>`)), the pump snapshot fields kept. `poll.json`: `headers` (`appVersion` 3.8.0, discovery path version), `cadence_s` 300, a timed margin of 90 s (+10 when late, max 150), `min_s` 120, `slow_s` 900 while the notification is live, `renewBefore_s` 300, backoff [60, 120, 300, 600], `rateLimited_min_s` 600, `retired_s` 3600 | `CareLinkContractTest` (Android `:core:data`), `CareLinkContractTests` (Mac CoreTests) |
+| `contracts/settings/settings.json` | `source.kind` += `miniMed`. `source.careLinkCountry` (string, both), `source.careLinkPatient` (string, both; a care partner's pick), `source.careLinkSecret` (secret: Android `secure/careLinkSource`, Mac `keychain/careLinkSourceSecret`; never exported), `source.miniMedWear` (number `wear`, both), `source.miniMedTrust` (only android, internal: the MiniMed version that passed the self-check; or keep it in the typed state file instead). Then `python3 tools/settings/gen.py` | `SettingsSchemaTest(s)` |
+
+### Android
+
+#### Files
+
+| Module | File | What |
+|---|---|---|
+| `:core:model` | `Source.kt` | `SourceKind.MiniMed` + `channels` (D1); `SourceId.MiniMed` ("minimed"), `SourceId.CareLink` ("carelink") into `Online` / `FirstHand`; `SourceLife.MaybeEnd` |
+| | `ReadingRank.kt` | the two ranks |
+| | `SourceHealth.kt`, `WearerSource.kt` | `SourceProblem` += NotificationAccess, PumpOutOfRange, PumpAppQuiet, PumpAppChanged; `SHARED` += MiniMed; the new `st` values |
+| | `storage/Storage.kt` | `TreatmentRecord.FROM_CARELINK` / `fromPump`: read-only, never sent back, outputs row |
+| | **`minimed/MiniMedRead.kt`** | the pure decision: `decide(snapshot, vocabulary) → MiniMedPost`. The spike's `MiniMedParser` logic minus Android views |
+| | **`minimed/MiniMedSlots.kt`** | grid phase, settle, slot window → `Reading`s with `sensorRate` from the arrows (D3); LO / HI via `Reading.lo/hi` ("Below 40/50" → LO, "Above 400" → HI) |
+| | **`minimed/MiniMedHealth.kt`** | the channels combined (`MiniMedPath`) |
+| `:core:data` | **`carelink/CareLink.kt`** | OkHttp client: discovery, token, refresh, `users/me`, `links/patients`, `display/message`, revoke. https only, hosts from discovery checked against the allow-list, redirects never followed; loopback only from tests or the debug `CARELINK` command |
+| | **`carelink/CareLinkParse.kt`**, **`CareLinkAuth.kt`** | pure parsing and time anchoring; PKCE, authorize URL, redirect parse |
+| | `secure/KeystoreSecureStore.kt` | `SecretName.CARELINK_SOURCE` (atomic writes already) |
+| `:integrations` | **`minimed/MiniMedListener.kt`** | the `NotificationListenerService` (below) |
+| | **`minimed/MiniMedExtractor.kt`** | `RemoteViews.apply` (off the main thread, on one `HandlerThread` looper) → snapshot: views by id, visibility up the parent chain, `ImageView` → arrow name by alpha mask against the 12 `sg_rate_*` masks only (the spike's whole-table scan is dropped) |
+| | **`minimed/MiniMedVocabularyLoader.kt`** | `createPackageContext` → ids, unit words and phrases in every locale MiniMed carries, arrow masks; cached per `longVersionCode` in `cacheDir` |
+| | **`minimed/MiniMedSelfCheck.kt`** | port of `SelfTestActivity`: MiniMed's real layout filled with its own strings × locales × units × arrows × states + refusals. Runs **before trusting** a new `longVersionCode` (checked on every post; `PACKAGE_REPLACED` / `ADDED` are not delivered to manifest receivers since API 26, so a context-registered receiver lives in the listener). Fail → `notRecognised`; no resource names (layers 1–2 gone) → text-only, "reduced" |
+| | **`minimed/MiniMedFeed.kt`** | the process-wide hand-off from listener to source (a `StateFlow` of posts plus the connected flag); last post kept in the typed state `minimed-source` |
+| | **`minimed/ListenerAccess.kt`** | granted? (`NotificationManager.isNotificationListenerAccessGranted`); `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`; restricted-settings hint when not installed by a store (`getInstallSourceInfo`; Android 13+ blocks notification access for sideloaded APKs until *Allow restricted settings*); rebind watchdog |
+| | **`minimed/DevOptionsWatch.kt`** | `Settings.Global.DEVELOPMENT_SETTINGS_ENABLED` / `ADB_ENABLED` + `ContentObserver`, read-only (MiniMed's blocker, docs/49) |
+| | **`minimed/CareLinkChannel.kt`** | poll loop (timed like `LluPoll`, `slow_s` while the notification is live), single-flight refresh `Mutex`, write-before-use |
+| | **`minimed/CareLinkAccount.kt`**, **`CareLinkTreatments.kt`** | secure store; markers → `TreatmentRecord` via `carelink` (upsert by id, a moving 24 h window, never deleted when the window leaves) |
+| | **`minimed/MiniMedSource.kt`** | **one `ReadingSource`**: merges both channels' batches (the hub ranks them), `status`, `sensor`, `view` for the pages, `personName` (a care partner's patient), `sensorLife` |
+| | **`minimed/CareLinkSignInActivity.kt`** | Auth Tab launcher + WebView fallback (exported=false, JS on, `shouldOverrideUrlLoading` catches `com.medtronic.carepartner:`; cookies and storage cleared after; https only) |
+| | `minimed/MiniMedSourceRows.kt` | Settings › Source rows (as `LibreLinkUpSourceRows`) |
+| | `AndroidManifest.xml` | the listener + the activity; `<queries>` += `intent:android.support.customtabs.action.CustomTabsService` (the MiniMed eu / us packages are already there) |
+| `:app` | `AppGraph.kt` | `readingSource` / `sourceReadiness` (`AfterUnlock`; Ready when access is granted **or** CareLink is signed in), `sensorLife`, `setName`, the rebind check at start |
+| | `AppMiniMedSource.kt`, `SourceRecord.kt`, `SourceScreen.kt`, `SetupPorts.kt`, `HomeModule.kt` | setup port (as `AppLluSource`), record fields, screens |
+| `:app` `src/debug` | `DebugReceiver.kt`, `BuildVariant.kt` | `MINIMED --es package <pkg>\|off` (the listener also accepts the fake app's package) and `CARELINK --es server http://127.0.0.1:8767\|off` |
+| `:core:graph` | `CardModel.kt` | `SensorRenew.PUMP` |
+| features | `:feature:sharing` setup steps (`SourceSteps`, `SetupMachine`, a MiniMed step), `:feature:settings` (`SourcePage`, `SensorSettings`, `SettingsIndex`), `:feature:home` (`HomeBanners`, `NoDataReason`, `HomeViewModel`), `:core:designsystem` (`SourceTexts`, `OnlineHealthText`, `WearerSourceText`, `AppIcons`: MiniMed's own icon), `:monitor` (`AlertCopy`, `GlucoseHubImpl`), `:share` (`WearerStatus`) | The compiler finds every exhaustive `when` (11 files). UI follows the product agent's design |
+
+#### Notification listener, in detail
+
+- **Where**: `:integrations` `app.mauri.sukrara.integrations.minimed.MiniMedListener`. `exported=true`, `permission=BIND_NOTIFICATION_LISTENER_SERVICE`. Meta-data `default_filter_types="ongoing"` (Android 13+: it only receives ongoing notifications; pump alerts, a later round, add `alerting`). `directBootAware=false`: MiniMed isn't direct-boot aware and the cache is credential-encrypted.
+- **Filter**: package ∈ {`com.medtronic.diabetes.minimedmobile.eu`, `.us`} (both signed by one Medtronic key) and `isOngoing` and (the layout has `sg_value` or the channel starts with `STATUS_CHANNEL_ID`). Everything else returns on the first line and is never logged. And Medtronic's signing certificate pinned (`hasSigningCertificate`, the SHA-256 from E6); a mismatch → `notRecognised`: no other app can post a glucose Sukrara would read.
+- **Callbacks** run on the main thread and only hand off: the work goes to one background looper.
+- **Lifecycle**:
+  - `onListenerConnected`: reads `activeNotifications` (the current value).
+  - `onNotificationRemoved` for the status notification → `notPosting`.
+  - While MiniMed isn't the source: `requestUnbind()`. When it becomes the source: `requestRebind(component)`.
+- **Rebind after process death or an update**:
+  - `onListenerDisconnected` isn't called when the process dies, and `requestRebind` only undoes `requestUnbind`.
+  - So at app start and on `MY_PACKAGE_REPLACED`: if access is granted but the listener is not connected after 3 s, call `requestRebind`. If it is still not connected, toggle the component's enabled state (disabled → default), at most once per process.
+  - MIUI / MagicOS may need auto-start; that is a QA note.
+- **Access revoked**: disconnected and not granted → `accessNeeded`.
+  - With CareLink signed in: readings continue through CareLink, with a problem line.
+  - Without CareLink: `Interrupted(NotificationAccess)`; followers get `st` `notificationAccess`. The no-data alert counts as usual.
+- **Developer Options**: `DevOptionsWatch` state is shown (UX decides where). Sukrara never changes them.
+
+#### CareLink on Android
+
+- **Sign-in** (D5): discovery → SSO config → authorize URL (PKCE S256, state, `response_mode=query`) → Auth Tab / WebView → code → token.
+  - The country defaults from the phone's region; MiniMed's `.us` package means US.
+  - Each sign-in needs the password (no Auth0 session reuse, docs/49).
+- **Tokens**: one JSON secret holding `{refresh, access, expiresAt, country, region config, username, role, patient}`.
+  - The rotated refresh token is written atomically **before** the new access token is used, and every refresh goes through one `Mutex`.
+  - If the response is lost: retry once at once (inside Auth0's reuse interval, if Medtronic set one: E2). Otherwise `signedOut`.
+  - The secret is never exported, never backed up, and never copied to another device: a copy would reuse a token and revoke the session.
+- **Scheduler**: the existing online-source pattern (`LibreLinkUpSource`: a loop inside the monitoring service while the hub collects). No WorkManager: it is the same foreground service, and the alerts need it anyway.
+- **Sensor life**: `maybeEnd`.
+- **Pump snapshot**: IOB + time, SmartGuard state, reservoir, batteries, `lastAlarm`. Kept in the typed state only, shown nowhere this round (§7).
+
+#### Debug-only fakes (emulator, no pump)
+
+- **`tools/minimed-fake/`** (new). A standalone Gradle app: Kotlin, GPL headers, package `app.mauri.sukrara.fake.minimed`. It has a **synthetic** `system_status_notification` layout with the same view ids, `BC_*`-named strings in en / es / de with our own wording, and its own `sg_rate_*` vector arrows. `adb` broadcasts make it post the ongoing status notification: `--ei mgdl --es unit --ei arrows --es state value|high|low|novalue|updating|reconnecting|message --ez double true`.
+  - This exercises the real path end to end: listener → `createPackageContext` → vocabulary → `RemoteViews.apply` → parser → self-check (each with the fake's resources).
+  - Sukrara's debug build accepts it through `MINIMED --es package app.mauri.sukrara.fake.minimed`, with `<queries>` in `src/debug/AndroidManifest.xml` only.
+- **`tools/carelink-probe/fake.py`** (new, like `librelinkup-probe/fake.py`). Loopback only. It serves discovery, an Auth0-like login page that redirects to `com.medtronic.carepartner:/sso?code=…`, token / refresh (rotation and reuse revocation simulated), `users/me`, `links/patients` and `display/message` with the `SYNTHETIC` curve. Its knobs: `/_fake?offline=1` (the blank payload, then backfill), `rotate=reuse`, `signedout`, `upgrade`, `down`, `role=carepartner`, `sensor=warmup`.
+
+### Mac (CareLink only)
+
+| Target | File | What |
+|---|---|---|
+| SukraraCore | `Model/Source.swift` | `SourceKind.miniMed` (`readings` [carelink] on the Mac), `ReadingRank` += 2, `life` / `wear`; the compiler-driven switches in 14 files (`ServiceIcon`, `SourcePane`, `SensorLifeRows`, `AlsoSaved`, `LeaveLink`, `SetupWindow`, `KeptHistory` id = `careLink:<username>/<patient>`, `NoDataReason`, `WearerStatus`, `NoDataText`, `WidgetWords`, `AlertText`, `Notifier`, `A11y`) |
+| | **`CareLink/CareLink.swift`**, **`CareLinkPoll.swift`**, **`CareLinkState.swift`** | pure: the parse, anchoring and markers of `display.json` / `calls.json` / `auth.json` / `discovery.json`; timing |
+| | `SensorLives.swift` | `maybeEnd` |
+| SukraraShare | **`CareLink/CareLinkApi.swift`** (`CareLinkHTTP` protocol + URLSession), **`CareLink/CareLinkSource.swift`** | actor, generation loop as `LibreLinkUpSource`, single-flight refresh, Keychain write-before-use |
+| SukraraApp | **`Windows/Settings/CareLinkSignIn.swift`** | `ASWebAuthenticationSession(url:, callback: .customScheme("com.medtronic.carepartner"))`, `prefersEphemeralWebBrowserSession = true`, anchored to the Settings / setup window. Fallback: a `WKWebView` sheet (`WKWebsiteDataStore.nonPersistent()`, `decidePolicyFor` catches the scheme) |
+| | `Windows/Settings/CareLinkRows.swift`, `Setup/SetupFlow.swift` | as `LibreLinkUpRows` / `LibreLinkUpConnect` |
+| | `AppModel.swift`, `AppDelegate.swift`, `Launch/LaunchMode.swift` (`Service.careLink`), `Launch/AppServices.swift`, `Launch/DevOnline.swift` (`SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` → `fake.py`, accounts in memory) | start / stop as `syncLibreLinkUp`; only an installed `.normal` build starts it (`LaunchPlan`) |
+| Keychain | `MacSettings.careLinkSecretAccount = "careLinkSourceSecret"` via `SecretStoring` | one item, the same JSON as Android |
+| Bundle | none | no URL type for Medtronic's scheme. The App Store build already has `network.client`. Verify E4 before building UI |
+| Tests | `CoreTests/CareLinkContractTests.swift`, `ShareTests/CareLinkSourceTests.swift`, `AppTests/AppModelCareLinkTests.swift`, `SukraraTesting/FakeCareLinkHTTP.swift`; `SourcesTests` picks up sources.json | |
+
+The states are health.json's online states plus `warmingUp`. The phone's notification states never appear on the Mac's own source; they reach the Mac only as a followed wearer's `st`.
+
+### Tests, checks, docs
+
+| Piece | Automated | Manual (`docs/QA.md`) |
+|---|---|---|
+| Reader (pure) | `MiniMedReadTest` over `notification.json`; `MiniMedSlotsTest`; `MiniMedHealthTest` | — |
+| Extractor + vocabulary + self-check | Robolectric `MiniMedExtractorTest` with a synthetic layout in `:integrations/src/debug/res` (no strings: the text is set at runtime); `MiniMedSelfCheckTest` against the same | **New Q33 MiniMed source**: emulator + `tools/minimed-fake` (every language / unit / arrow / state, double post, access revoked → granted, Sukrara update → rebind, the fake "updated" with a renamed id → `notRecognised`); then her phone (below) |
+| Listener lifecycle | Robolectric `ShadowNotificationListenerService` for connect, post, remove and unbind / rebind; `ListenerAccessTest` | Q33: process kill (`am kill`), reboot, revoke in Settings, restricted settings on a sideloaded GitHub APK |
+| CareLink client | `CareLinkContractTest` (MockWebServer) over `carelink/*.json`; refresh race (two callers, one refresh); lost-response retry | Q33 against `fake.py`: sign-in via Auth Tab **and** WebView (an emulator with Chrome < 137 or no Chrome), offline blank → backfill, signed out, upgrade |
+| Source + hub | `MiniMedSourceTest` (both channels, D2 snapping, no duplicate after backfill), `NonLinkSourceTest` / `AppSourcesTest` / `SourceRecordLifeTest` rows, `GlucoseHubTest` | Q30 (source picker walk) and Q19 (states and exits) with MiniMed |
+| Mac | contract + source + AppModel tests; `SourcesTests` | Q6 panel states; E4 on the App Store build |
+| Repo checks | `tools/check/run.sh`: `allow.json` `network_ok` (`core/data/carelink/CareLink.kt`, `integrations/minimed/CareLinkSignInActivity.kt`), `cleartext_ok` (debug `CARELINK` loopback), `queries` (+ CustomTabsService; `ManifestTest`, `verify-apk.sh`); `header`; `strings` (en + es per module); `settings` (gen.py); `debug` + `debug-docs` (`MINIMED`, `CARELINK` in DEVELOPMENT.md "Debug and test code" and the QA.md emulator list); `states` (FEATURES section with *States and exits*); `qa.json` map → Q33 | |
+| Parity groups | **fail**: `sources`, `settings`, `protocol-v2`, `alert-spec`, `graph` + `graph-fixtures` (`renew` pump), `strings`. **Not touched**: `trend` (D3), `alerts` / `alert-scenarios` (D4), `formats` (no version change) | |
+| Docs | `docs/FEATURES.md`: new "MiniMed 780G as a source (Android: notification + CareLink; Mac: CareLink)" with *States and exits*; edits to Source, Trend arrow (pump arrow as the sensor rate), Treatments (read-only from CareLink), Sensor life (`maybeEnd`), Before the first unlock, Their phone and its source. `README.md`; website `features.mdx` + `es/features.mdx` (one tile each), `privacy.md` + `es/privacy.md` (the notification is read on the phone only; CareLink sign-in with Medtronic, tokens on the device), `android.mdx` / `mac.mdx` (+ es) if they list sources; `docs/49` "In Sukrara" (added; discarded with reasons: the spike's JSON / PNG logging, the whole-resource mask scan, the title characters as the main path, `when` as the reading time); `docs/ARCHITECTURE.md`; DEVELOPMENT.md (fakes); `changes/minimed-source.md` (android + mac, `feature`); Play Data safety (notification content processed on the device, not collected) | |
+
+## Milestones
+
+Each milestone carries its own UI (the design above), strings (en + es), FEATURES.md with *States and exits*, tests
+and checks, so each lands complete. Agents in worktrees from `next`, two at a time.
+
+| # | Milestone | Size | After | Device |
+|---|---|---|---|---|
+| M1 | Contracts + generators (§ Contracts), settings gen, both apps' contract tests (red where code is missing) | M | — | none |
+| M2 | **Android notification channel**: reader, extractor, vocabulary, self-check, listener, access / rebind, Developer Options watch, `MiniMedSource` (notification only), setup step *Read MiniMed Mobile*, Settings › Source rows, home / notification / widget reasons, sensor page and the *Is this sensor on your pump?* gate, followers' `st`, `tools/minimed-fake`, debug `MINIMED`. Shippable alone | L | M1 | emulator + fake; then the friend's phone |
+| M3 | **Android CareLink channel**: client, sign-in (Auth Tab + WebView), account, poll, treatments (D4), sensor life, combined health, *Add CareLink* and the CareLink page, `tools/carelink-probe/fake.py`, debug `CARELINK` | L | M1 (M2 for the combined health) | emulator + fake; one real sign-in |
+| M4 | **Mac CareLink source**: client, sign-in sheet, rows, setup, panel reasons, sensor section | L | M1, M3's fake | Mac against the fake; one real sign-in |
+| M5 | README, website Features (en + es), privacy page, docs/49 *In Sukrara*, ARCHITECTURE, change file, QA Q33 walks on both apps | M | M2–M4 | emulator, Mac, the friend's phone |
+
+### Experiments first
+
+| # | Question | How (small) | Changes |
+|---|---|---|---|
+| E1 | Does MiniMed re-post when nothing changes? How often is there a double post, in what order? Is the grid phase stable across a sensor change and the pump clock? Are the channel and id (7777) stable? Warm-up / no-signal / suspend texts live | 24–48 h on her phone with the spike's listener, logging **times, states and view ids only** (no values) off-repo. **Install without adb** (APK file + *Allow restricted settings*, log shared through the share sheet), so Developer Options stay off and MiniMed's blocker can't fire | `slots.json`: re-post rule, settle, window; `notification.json` messages |
+| E2 | Does a second CareLink sign-in (same account + client) end the first session? Auth0 reuse interval (refresh the same token twice within 5 s)? Absolute refresh lifetime (Auth0 default with rotation: 30 days, not extended)? | `cl216.py` with two `CL216_STATE` dirs, on a **care partner account the owner creates and she accepts** (never her own login for tests); a long run for the lifetime | `auth.json`, the "sign in again by date X" state, phone + Mac with one account (the UX must say so) |
+| E3 | Auth Tab with a custom scheme against `carelink-login.minimed.eu` (reCAPTCHA, the redirect returned); the WebView fallback (captcha difficulty with and without a Chrome UA; `X-Requested-With`) | emulator, Chrome ≥ 137 vs a non-Auth-Tab browser, the E2 account | D5; whether the UA is overridden (xDrip+ sets a Chrome UA) |
+| E4 | `ASWebAuthenticationSession` with `.customScheme` and **no `CFBundleURLTypes`**, in the **sandboxed App Store build** (a reported sandbox failure: Apple forum 808304) and the direct build | a throwaway target in the scratchpad, against `fake.py` and then the real page | the Mac sign-in path (WKWebView fallback if it fails) |
+| E5 | CareLink `sg` in mmol/L accounts (mg/dL always?), LO / HI representation, US region discovery / Auth0 config, discovery path 3.6 vs xDrip+'s 3.8 | desk: xDrip+ `CareLinkClient` / `CareLinkDataProcessor`, carelink-python-client, NovaLux notes | `display.json`, `discovery.json` |
+| E6 | Medtronic's signing cert SHA-256 | **done 2026-12-12**: MiniMed Mobile 3.4.0 EU, v3 signer *CN=IT Connected Care, O=Medtronic* `e85752c7cc1ef31fa21fd689556b2e589d98b776921ec7c49b70a60139c0c82c` (the `.us` package: check when someone has it) | the pinned certificate |
+| E7 | Does the status notification survive Android 15+'s sensitive-notification redaction and user filter changes (Android 13+ filter types)? | emulator with the fake | listener filter docs |
+
+### Room for the pump round (docs/50), without building it
+
+- **Active insulin, SmartGuard, reservoir, batteries, alarms**: parsed now and held in the typed state as a `PumpSnapshot` (value + time + channel), with no UI. The pump round moves them into `:core:model` `PumpState` and a `pump` hub flow, adds a slot on the card (`graph` group), and puts them on the wire for followers (**sharing v4**, `formats.json`).
+- **Automatic doses**: not stored this round (D4). The pump round adds a treatment kind or a `pump_events` table, so one DB bump (a history wipe). Import history can't restore MiniMed history (CareLink holds 24 h), so the pump round should land early, or add a CareLink CSV export reader to *Import history › File* first.
+- **Pump alerts** (the `alarm_alert_notification_big` layout, the alert's own time): later, the same listener with `default_filter_types="ongoing|alerting"`; the snapshot format already has room (`views` by id).
+- **Trend "pump arrow first"** (decision 7): a `contracts/trend` change, both apps.
+
+### Risks
+
+| Risk | Mitigation |
+|---|---|
+| A MiniMed update renames ids, strings or drawables | The on-phone self-check before trusting a version; `notRecognised` / reduced states; CareLink keeps working |
+| Refresh-token reuse revokes the session (a crash between the token answer and the write; two devices; a restored backup) | write-before-use, a single-flight `Mutex`, the secret never exported; E2 measures the reuse interval |
+| The same CareLink login on the phone and the Mac signs each other out; the CareLink Connect app on the same account too | E2 confirms it. The UX says so: the Mac follows the phone through Sukrara, or uses a care partner account |
+| Medtronic refuses an `appVersion` / discovery version, or maintenance (2026-12-18 17:00–17:45) / outages | `retired` → `stopped` ("an update of Sukrara may fix it"), constants in `poll.json`, 5xx → `unreachable`. The notification channel is unaffected |
+| GitHub builds: restricted settings block notification access; OEMs that don't rebind | the restricted-settings hint from the install source, the rebind watchdog, Q33 on a sideloaded build |
+| A testing session with adb triggers MiniMed's Developer Options blocker on her phone | E1 / M6 without adb; `DevOptionsWatch` warns her |
+| A wrong value from a misread notification | refuse, never guess (range, unit, title cross-check); the self-check; the pinned certificate |
+| Times on the phone's clock vs CareLink's server-anchored grid | snapping uses CareLink's offset mapped to the phone clock; the existing `clockBehind` state covers a wrong clock |
+| Regulatory / terms | read-only viewer, no dose advice (docs/50 §9); the public client and the person's own password (docs/49 "Identity", the owner's call) |
+
+## QA walks
+
+Access off → on → revoked from system settings mid-use; GitHub vs Play build (restricted); Sukrara updated while
+MiniMed runs (rebind); MiniMed updated (check passes / fails on a doctored layout); phone language es / de, MiniMed in
+mmol/L with Sukrara in mg/dL; *Above 400* / *Below 40* → HI / LO; double post = one reading; a steady value for 15 min
+= three readings; pump out of range 10 min (no-data alert counts from the last reading's time); flight mode 15 min
+(notification keeps coming, CareLink blank, backfilled on reconnect, no duplicate on the chart); CareLink signed out
+by a second sign-in; care partner with two patients; region US; switching to Nightscout and back (access and token
+kept, *Also saved* rows); *Pair new sensor* gate; follower over relay and Bluetooth seeing each reason; Mac sign-in
+with Reduce Motion and VoiceOver; TalkBack through the checklist.
+
+## Later
+
+One issue each (opened with this plan): active insulin on every surface; the insulin lane and automatic doses (never
+quieting alerts); pump status (reservoir, battery, SmartGuard, suspends); MiniMed's pump alerts as a timestamped
+source; the pump's arrow first; which app rings for pump users; sensor start from MiniMed's warm-up message; other
+apps on the same reader (Omnipod 5, CamAPS FX, Guardian Connect); the pump-care round of [50](50-pump-users.md)
+§5–6. The EU Data Act request joins #230's item.
+
+## Sources
+
+Product design:
+
+1. CareLink Connect reviews: [App Store US](https://apps.apple.com/us/app/carelink-connect-us/id1535972481?see-all=reviews&platform=iphone), [App Store AU](https://apps.apple.com/au/app/carelink-connect/id1467892577), [Google Play](https://play.google.com/store/apps/details?id=com.medtronic.diabetes.carepartner&hl=en_US)
+2. Medtronic: [Setting up CareLink Connect](https://www.medtronicdiabetes.com/customer-support/minimed-780g-system-support/setting-up-carelink-connect-app), [How care partners follow](https://www.medtronicdiabetes.com/res/docs/How-to-set-up-care-partners.pdf)
+3. [AuthTabIntent](https://developer.android.com/reference/androidx/browser/auth/AuthTabIntent), [passkeys architecture (Auth Tab, Chrome 137)](https://developer.android.com/identity/passkeys/architecture)
+4. [ASWebAuthenticationSession.Callback.customScheme](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession/callback/customscheme(_:))
+5. [RFC 8252 §8.12](https://www.rfc-editor.org/rfc/rfc8252.txt)
+6. [xDrip4iOS CareLink follower](https://xdrip4ios.readthedocs.io/en/latest/connect/careLink/) (dedicated care partner account; Medtronic's page); xDrip+ [#3105 browser login](https://github.com/NightscoutFoundation/xDrip/discussions/3105), [#4318](https://github.com/NightscoutFoundation/xDrip/discussions/4318), [#4281 Instinct → Companion App](https://github.com/NightscoutFoundation/xDrip/discussions/4281); [nightscout-connect #83 login broke](https://github.com/nightscout/nightscout-connect/issues/83); [carelink-bridge #12 MFA](https://github.com/NovaLux12/carelink-bridge/issues/12)
+7. xDrip+ companion with MiniMed: [#2609 language](https://github.com/NightscoutFoundation/xDrip/discussions/2609), [#3365 5-min delay on IOB change](https://github.com/NightscoutFoundation/xDrip/discussions/3365), [#4316 German IOB](https://github.com/NightscoutFoundation/xDrip/discussions/4316); [InsulinPumpLife: restricted setting, arrows don't match](https://insulinpumplife.com/diabetes-tips/how-i-got-my-blood-glucose-on-my-oneplus-watch-face-using-xdrip-app/); [Strimma companion (post time as reading time, own trend)](https://strimma.org/data-sources/companion/)
+8. [ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS (API 30)](https://learn.microsoft.com/en-us/dotnet/api/android.provider.settings.actionnotificationlistenerdetailsettings?view=net-android-34.0); [fallback note](https://github.com/eric11yothelast-Hwanshen/PhantomCheck/issues/288)
+9. [Google: Allow restricted settings](https://support.google.com/android/answer/12623953)
+10. Listener rebind after updates: [listenbrainz #772](https://github.com/metabrainz/listenbrainz-android/issues/772) / [PR #773](https://github.com/metabrainz/listenbrainz-android/pull/773), [kRon PR #21](https://github.com/arontz/kRon/pull/21), [NotificationListenerService](https://developer.android.com/reference/kotlin/android/service/notification/NotificationListenerService)
+11. [M3 motion physics](https://m3.material.io/styles/motion/overview/how-it-works)
+12. [Android haptics principles](https://developer.android.com/develop/ui/views/haptics/haptics-principles), [HapticFeedbackConstants](https://developer.android.com/reference/android/view/HapticFeedbackConstants)
+13. [Apple HIG Motion](https://developer.apple.com/design/human-interface-guidelines/motion) (summarised via [reduced-motion notes](https://gist.github.com/robertpenner/19812c7c6e51cdefee8e55c231090ed6))
+14. Measured facts: /Users/blue/Projects/sukrara/docs/49-minimed.md (notification, CareLink, offline test, self-test, Developer Options), docs/50, docs/44, FEATURES.md
+
+Engineering:
+
+- Auth Tab: [AuthTabIntent API](https://developer.android.com/reference/androidx/browser/auth/AuthTabIntent), [passkey / Auth Tab architecture](https://developer.android.com/identity/passkeys/architecture) (androidx.browser 1.9+, Chrome 137+, falls back to a Custom Tab, which needs the intent filter)
+- xDrip+ CareLink WebView login: [CareLinkAuthenticator.java](https://github.com/NightscoutFoundation/xDrip/blob/master/app/src/main/java/com/eveningoutpost/dexdrip/cgm/carelinkfollow/auth/CareLinkAuthenticator.java) (WebView, Chrome UA, discovery `…/v13/discover/android/3.8`), [CareLinkDataProcessor.java](https://github.com/NightscoutFoundation/xDrip/blob/master/app/src/main/java/com/eveningoutpost/dexdrip/cgm/carelinkfollow/CareLinkDataProcessor.java) (imports every INSULIN marker), [#3105 captcha](https://github.com/NightscoutFoundation/xDrip/discussions/3105), [#4318 Auth0](https://github.com/NightscoutFoundation/xDrip/discussions/4318)
+- RFC 8252 §8.12 (embedded user agents): [rfc-editor.org/rfc/rfc8252](https://www.rfc-editor.org/rfc/rfc8252#section-8.12)
+- ASWebAuthenticationSession on macOS: [AppAuth-iOS #715](https://github.com/openid/AppAuth-iOS/issues/715) (headerdoc: register the scheme **or** pass it as `callbackURLScheme`), [Apple forum 808304](https://developer.apple.com/forums/thread/808304) (fails silently in a sandboxed app), [Apple forum 679251](https://forums.developer.apple.com/forums/thread/679251)
+- Auth0 rotation: [Configure Refresh Token Rotation](https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-rotation) (leeway off by default), [reuse within the interval](https://support.auth0.com/center/s/article/Failed-token-exchange-when-reusing-an-older-refresh-token-within-leeway-period)
+- Restricted settings: [Android Authority, Android 15](https://www.androidauthority.com/android-15-restricted-settings-sideloading-3481098/), [9to5Google](https://9to5google.com/2024/09/12/android-15-sideloaded-apps-restrictions/)
+- Listener rebind: [listenbrainz-android #772](https://github.com/metabrainz/listenbrainz-android/issues/772) / [#773](https://github.com/metabrainz/listenbrainz-android/pull/773), [kRon PR #21](https://github.com/arontz/kRon/pull/21) (component toggle)
+- Android 17 Advanced Protection only blocks AccessibilityService, not listeners: [Android Authority](https://www.androidauthority.com/android-17-beta-2-advanced-protection-mode-accessibility-apps-3648860/)
+- MiniMed packages `.eu` / `.us`, one signing key: [APKPure eu](https://apkpure.com/minimed%E2%84%A2-mobile/com.medtronic.diabetes.minimedmobile.eu/download), [APKPure us](https://apkpure.com/minimed%E2%84%A2-mobile-us/com.medtronic.diabetes.minimedmobile.us/download/2.9.0) (mirrors; E6 confirms on her phone)
