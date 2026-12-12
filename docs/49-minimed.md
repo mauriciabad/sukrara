@@ -104,6 +104,24 @@ the app's language following the country chosen at setup ([#4760](https://github
 IOB read as glucose ([GDH #277](https://github.com/pachi81/GlucoDataHandler/issues/277)). Reading by view id avoids
 all four; it breaks instead if MiniMed renames a view, which the spike's log would show at once.
 
+### Its other notifications
+
+MiniMed Mobile has seven channels. Only the status one posted during the tests; the rest come from the app's channel
+list (`dumpsys notification`) and its layouts and strings (APK resources), not seen live:
+
+| Channel | Importance | What posts there |
+|---|---|---|
+| MiniMed™ Mobile Status | default | the status notification above |
+| **MiniMed™ Pump Notifications** | high, own melody | the pump's alerts and alarms on the phone (which ones: the app's *Pump notification options*). Layout `alarm_alert_notification_big`: `notification_header` (the alert: "Low SG %s", "Alert on high %s", "Insulin flow blocked"…, 212 `BC_SID_*` texts), `notification_detail`, `notification_sg_value` + `notification_sg_units` (glucose at the alert), `notification_time` (**the alert's own time**), `notification_icon`, "Check your pump." |
+| CareLink notifications (two: high, low) | | CareLink messages |
+| Pump Software Update, Action Needed | low, high | pump firmware updates; "detected a security violation" |
+| Diagnostic Logs | default | log export and upload progress |
+
+For a reader: the alert notifications are not ongoing and carry glucose in their title ("Low SG 65"-style), so a
+glucose source must take only the status notification (as GlucoDataHandler does by requiring "ongoing"). They are
+also a second, timestamped source: an alert's glucose and time, and its kind (low, high, suspend, sensor, reservoir,
+battery), which Sukrara could show beside its own alerts. Not tested: no alert fired during the session.
+
 ### Offline test
 
 Wi-Fi and mobile data off over adb (`svc wifi disable`, `svc data disable`; no network, ping unreachable), Bluetooth
@@ -225,8 +243,9 @@ text parsing of the notification (the view ids and drawables are language-indepe
 
 - Two and three arrows, and the down arrows: same slot and drawables as the one seen, not seen live; nor the
   title's characters for them.
-- Status texts besides *Updating…* and *Reconnecting to pump…* (warm-up, no signal, suspend): their strings and view
-  slots are known from the app.
+- Status texts besides *Updating…* and *Reconnecting to pump…* (warm-up, no signal, suspend), the `message`,
+  `message_icon` and `plgm_state` slots, and every notification outside the status channel (pump alerts, CareLink,
+  updates): their layouts and strings are known from the app, their content live is not.
 - How long a refresh token lives; the care partner account.
 - The Developer Options blocker at launch (testing it would stop her app); the timeline above makes it likely.
 
