@@ -1,0 +1,430 @@
+{
+ "_about": [
+  "MiniMed's health (docs/51 D1, 'States and exits'): one source, two channels. 'notification' = the notification",
+  "channel's state from what the phone knows (Android MiniMedHealth), first match: no notification access ->",
+  "accessNeeded; MiniMed Mobile not installed -> appMissing; its self-check failed after an update -> appChanged",
+  "('reduced', the text path only, still reads); the status notification removed, never seen or older than",
+  "'notPosting_s' -> notPosting; the last post RECONNECTING -> pumpOutOfRange; 'refusedInARow' >= 2 ->",
+  "notRecognised; a sensor message of kind warmUp -> warmingUp; UPDATING / NO_VALUE / another MESSAGE / one refusal",
+  "-> noReading; else live. 'combine' = both channels -> the source ('path' = which channel speaks, like LinkPath):",
+  "the notification live -> it speaks, CareLink's problem (not connecting) as a quiet line; else CareLink flowing",
+  "(live / late / warmingUp, contracts/sources/health.json) -> CareLink speaks, the notification's problem as the",
+  "line; else nobody: the notification's state when it is in use (this phone, your glucose), else CareLink's",
+  "(connecting when signed out of nothing), the other's problem as the line. 'notification' null = the channel isn't",
+  "in use (the Mac, someone else's glucose); 'careLink' null = not signed in. 'st' = what followers get",
+  "(contracts/sources/status.json). The Mac runs the CareLink-only cases."
+ ],
+ "notPosting_s": 360,
+ "channelStates": [
+  "accessNeeded",
+  "appMissing",
+  "appChanged",
+  "notPosting",
+  "pumpOutOfRange",
+  "notRecognised",
+  "warmingUp",
+  "noReading",
+  "live"
+ ],
+ "st": {
+  "accessNeeded": "notificationAccess",
+  "appMissing": "pumpAppQuiet",
+  "appChanged": "pumpAppChanged",
+  "notPosting": "pumpAppQuiet",
+  "pumpOutOfRange": "pumpOutOfRange",
+  "notRecognised": "pumpAppChanged",
+  "warmingUp": "warmingUp",
+  "noReading": "late",
+  "live": "live",
+  "connecting": "connecting",
+  "late": "late",
+  "noNewReadings": "noNewReadings",
+  "offline": "offline",
+  "unreachable": "unreachable",
+  "signedOut": "signedOut",
+  "rateLimited": "rateLimited",
+  "notShared": "notShared",
+  "stopped": "stopped"
+ },
+ "notification": [
+  {
+   "name": "posting a value",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "VALUE",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "live"
+  },
+  {
+   "name": "access never given (or revoked)",
+   "facts": {
+    "access": false,
+    "installed": false,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "VALUE",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "accessNeeded"
+  },
+  {
+   "name": "MiniMed Mobile isn't on this phone",
+   "facts": {
+    "access": true,
+    "installed": false,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": null,
+    "lastPost": null,
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "appMissing"
+  },
+  {
+   "name": "MiniMed Mobile updated, the check failed",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "failed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "VALUE",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "appChanged"
+  },
+  {
+   "name": "the check found no resource names: the text path (reduced), still live",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "reduced",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "VALUE",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "live"
+  },
+  {
+   "name": "no post for 7 min",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 420,
+    "lastPost": "VALUE",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "notPosting"
+  },
+  {
+   "name": "the status notification removed",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": true,
+    "lastPostAge_s": 60,
+    "lastPost": "VALUE",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "notPosting"
+  },
+  {
+   "name": "never posted since the listener connected",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": null,
+    "lastPost": null,
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "notPosting"
+  },
+  {
+   "name": "reconnecting to the pump",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "RECONNECTING",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "pumpOutOfRange"
+  },
+  {
+   "name": "two posts in a row refused",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "NOT_RECOGNISED",
+    "refusedInARow": 2,
+    "messageKind": null
+   },
+   "state": "notRecognised"
+  },
+  {
+   "name": "one post refused: no reading yet",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "NOT_RECOGNISED",
+    "refusedInARow": 1,
+    "messageKind": null
+   },
+   "state": "noReading"
+  },
+  {
+   "name": "updating",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "UPDATING",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "noReading"
+  },
+  {
+   "name": "--- (no value)",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "NO_VALUE",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "noReading"
+  },
+  {
+   "name": "the sensor warming up (MiniMed's message)",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "MESSAGE",
+    "refusedInARow": 0,
+    "messageKind": "warmUp"
+   },
+   "state": "warmingUp"
+  },
+  {
+   "name": "another sensor message",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "MESSAGE",
+    "refusedInARow": 0,
+    "messageKind": "noSignal"
+   },
+   "state": "noReading"
+  },
+  {
+   "name": "HIGH / LOW are glucose",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 60,
+    "lastPost": "HIGH",
+    "refusedInARow": 0,
+    "messageKind": null
+   },
+   "state": "live"
+  }
+ ],
+ "combine": [
+  {
+   "name": "the notification alone, live",
+   "notification": "live",
+   "careLink": null,
+   "path": "notification",
+   "state": "live",
+   "quiet": null,
+   "st": "live"
+  },
+  {
+   "name": "both live: the notification speaks",
+   "notification": "live",
+   "careLink": "live",
+   "path": "notification",
+   "state": "live",
+   "quiet": null,
+   "st": "live"
+  },
+  {
+   "name": "notification live, CareLink signed out: live, plus a quiet line",
+   "notification": "live",
+   "careLink": "signedOut",
+   "path": "notification",
+   "state": "live",
+   "quiet": "signedOut",
+   "st": "live"
+  },
+  {
+   "name": "notification live, CareLink with no internet: live, plus a quiet line",
+   "notification": "live",
+   "careLink": "offline",
+   "path": "notification",
+   "state": "live",
+   "quiet": "offline",
+   "st": "live"
+  },
+  {
+   "name": "notification live, CareLink connecting: nothing to say yet",
+   "notification": "live",
+   "careLink": "connecting",
+   "path": "notification",
+   "state": "live",
+   "quiet": null,
+   "st": "live"
+  },
+  {
+   "name": "access revoked, CareLink live: live through CareLink, plus a problem line",
+   "notification": "accessNeeded",
+   "careLink": "live",
+   "path": "careLink",
+   "state": "live",
+   "quiet": "accessNeeded",
+   "st": "live"
+  },
+  {
+   "name": "the pump out of range of the phone, CareLink late",
+   "notification": "pumpOutOfRange",
+   "careLink": "late",
+   "path": "careLink",
+   "state": "late",
+   "quiet": "pumpOutOfRange",
+   "st": "late"
+  },
+  {
+   "name": "MiniMed updated and unreadable, CareLink live",
+   "notification": "appChanged",
+   "careLink": "live",
+   "path": "careLink",
+   "state": "live",
+   "quiet": "appChanged",
+   "st": "live"
+  },
+  {
+   "name": "the pump out of range, CareLink blank (nothing new)",
+   "notification": "pumpOutOfRange",
+   "careLink": "noNewReadings",
+   "path": "none",
+   "state": "pumpOutOfRange",
+   "quiet": "noNewReadings",
+   "st": "pumpOutOfRange"
+  },
+  {
+   "name": "access revoked, no CareLink",
+   "notification": "accessNeeded",
+   "careLink": null,
+   "path": "none",
+   "state": "accessNeeded",
+   "quiet": null,
+   "st": "notificationAccess"
+  },
+  {
+   "name": "MiniMed not posting, CareLink signed out",
+   "notification": "notPosting",
+   "careLink": "signedOut",
+   "path": "none",
+   "state": "notPosting",
+   "quiet": "signedOut",
+   "st": "pumpAppQuiet"
+  },
+  {
+   "name": "a new sensor warming up on both",
+   "notification": "warmingUp",
+   "careLink": "warmingUp",
+   "path": "careLink",
+   "state": "warmingUp",
+   "quiet": "warmingUp",
+   "st": "warmingUp"
+  },
+  {
+   "name": "CareLink only (the Mac, someone else's glucose): live",
+   "notification": null,
+   "careLink": "live",
+   "path": "careLink",
+   "state": "live",
+   "quiet": null,
+   "st": "live"
+  },
+  {
+   "name": "CareLink only: signed out",
+   "notification": null,
+   "careLink": "signedOut",
+   "path": "none",
+   "state": "signedOut",
+   "quiet": null,
+   "st": "signedOut"
+  },
+  {
+   "name": "CareLink only: stopped (Medtronic changed it)",
+   "notification": null,
+   "careLink": "stopped",
+   "path": "none",
+   "state": "stopped",
+   "quiet": null,
+   "st": "stopped"
+  },
+  {
+   "name": "CareLink only: the first call on its way",
+   "notification": null,
+   "careLink": "connecting",
+   "path": "none",
+   "state": "connecting",
+   "quiet": null,
+   "st": "connecting"
+  },
+  {
+   "name": "nothing yet on either",
+   "notification": null,
+   "careLink": null,
+   "path": "none",
+   "state": "connecting",
+   "quiet": null,
+   "st": "connecting"
+  }
+ ]
+}

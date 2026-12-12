@@ -24,7 +24,13 @@
     "it owns nobody's glucose (it never uploads, shares or reminds), a stream runs Settings from, and every other source",
     "runs this Mac's own settings (Settings from exists only while linked, contracts/sources/link.json). Its readings and",
     "treatment logs stay apart per person by the source's identity (the wearer's key, LibreLinkUp's patient, the",
-    "Nightscout site, Juggluco on the network), and a manual start is taken whoever wears the sensor."
+    "Nightscout site, Juggluco on the network), and a manual start is taken whoever wears the sensor.",
+    "'channels' (MiniMed, docs/51 D1): one source, one person, one link, read through several ways at once. Each channel",
+    "declares {id, platforms, persons, offline, delay_s, backfill, readings}; a source with channels has no top-level",
+    "'offline' / 'group' / 'delay_s' / 'backfill': per (platform, person) they come from the channels that platform offers",
+    "that person: offline = any channel offline; group = offline when offline, else online; delay_s = the smallest;",
+    "backfill = any; the readings = the union (its top-level 'readings' = every channel's). 'maybeEnd' = the source may say",
+    "the sensor's end (its time left), never its start; start = end - the wear setting; nothing said = a manual start."
   ],
   "persons": ["yours", "theirs"],
   "sources": [
@@ -33,6 +39,11 @@
     {"id": "lanJuggluco", "persons": ["yours", "theirs"], "platforms": ["mac"], "firstHand": true, "offline": true, "group": "network", "delay_s": 60, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.jugglucoWear", "readings": ["juggluco-lan"]},
     {"id": "nightscout", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "offline": false, "group": "online", "delay_s": 120, "backfill": true, "brings": ["treatments"], "life": "maybeStart", "wear": "source.nightscoutWear", "readings": ["nightscout"]},
     {"id": "libreLinkUp", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "offline": false, "group": "online", "delay_s": 90, "backfill": true, "brings": ["sensorLife"], "life": "start", "wear": "source.libreLinkUpWear", "readings": ["librelinkup", "librelinkup-graph"]},
+    {"id": "miniMed", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": true, "brings": ["sensorLife", "treatments"], "life": "maybeEnd", "wear": "source.miniMedWear", "readings": ["minimed", "carelink"],
+     "channels": [
+      {"id": "notification", "platforms": ["android"], "persons": ["yours"], "offline": true, "delay_s": 65, "backfill": false, "readings": ["minimed"]},
+      {"id": "careLink", "platforms": ["android", "mac"], "persons": ["yours", "theirs"], "offline": false, "delay_s": 90, "backfill": true, "readings": ["carelink"]}
+     ]},
     {"id": "sukrara", "persons": ["yours", "theirs"], "platforms": ["android", "mac"], "firstHand": false, "offline": false, "group": "sukrara", "delay_s": 60, "backfill": true, "brings": ["sensorLife", "treatments", "alerts", "settings"], "life": "full", "wear": null, "readings": ["relay", "nearby"]}
   ],
   "keying": [
@@ -43,6 +54,8 @@
     {"person": "theirs", "source": "nightscout", "settingsFrom": "custom", "owner": false, "stream": false, "alertRole": "FOLLOWER_OWN"},
     {"person": "yours", "source": "libreLinkUp", "settingsFrom": "wearer", "owner": true, "stream": false, "alertRole": "WEARER"},
     {"person": "theirs", "source": "libreLinkUp", "settingsFrom": "custom", "owner": false, "stream": false, "alertRole": "FOLLOWER_OWN"},
+    {"person": "yours", "source": "miniMed", "settingsFrom": "wearer", "owner": true, "stream": false, "alertRole": "WEARER"},
+    {"person": "theirs", "source": "miniMed", "settingsFrom": "custom", "owner": false, "stream": false, "alertRole": "FOLLOWER_OWN"},
     {"person": "theirs", "source": "sukrara", "settingsFrom": "wearer", "owner": false, "stream": true, "alertRole": "FOLLOWER_MIRROR"},
     {"person": "theirs", "source": "sukrara", "settingsFrom": "custom", "owner": false, "stream": true, "alertRole": "FOLLOWER_OWN"},
     {"person": "yours", "source": "sukrara", "settingsFrom": "wearer", "owner": false, "stream": true, "alertRole": "FOLLOWER_MIRROR"},
@@ -52,6 +65,7 @@
     {"source": "lanJuggluco", "settingsFrom": "custom", "owner": false, "stream": false, "alertRole": "FOLLOWER_OWN"},
     {"source": "nightscout", "settingsFrom": "custom", "owner": false, "stream": false, "alertRole": "FOLLOWER_OWN"},
     {"source": "libreLinkUp", "settingsFrom": "custom", "owner": false, "stream": false, "alertRole": "FOLLOWER_OWN"},
+    {"source": "miniMed", "settingsFrom": "custom", "owner": false, "stream": false, "alertRole": "FOLLOWER_OWN"},
     {"source": "sukrara", "settingsFrom": "wearer", "owner": false, "stream": true, "alertRole": "FOLLOWER_MIRROR"},
     {"source": "sukrara", "settingsFrom": "custom", "owner": false, "stream": true, "alertRole": "FOLLOWER_OWN"}
   ],

@@ -265,6 +265,48 @@
    }
   },
   {
+   "name": "MiniMed's sensor ended, readings keep arriving: replaced on the pump",
+   "start": -1296600,
+   "end": -600,
+   "countdownHours": 8,
+   "latest": -60,
+   "renew": "pump",
+   "expect": {
+    "label": "0m",
+    "ended": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Ended · Replace on your pump",
+     "short": "Ended",
+     "tonal": false
+    }
+   }
+  },
+  {
+   "name": "MiniMed's sensor ended, readings stopped: replaced on the pump",
+   "start": -1296600,
+   "end": -600,
+   "countdownHours": 8,
+   "latest": -360,
+   "renew": "pump",
+   "expect": {
+    "label": "0m",
+    "ended": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace on your pump",
+     "short": "Sensor",
+     "tonal": false
+    }
+   }
+  },
+  {
    "name": "24 h window, 20 h left: ring",
    "start": -1224000,
    "end": 72000,

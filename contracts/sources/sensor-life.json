@@ -355,6 +355,186 @@
     "from": "source",
     "state": "active"
    }
+  },
+  {
+   "name": "MiniMed: CareLink's time left with the Instinct's 15 days: start = end - wear",
+   "source": "miniMed",
+   "person": "yours",
+   "said": {
+    "id": "carelink-1792864000",
+    "end": 864000
+   },
+   "wearMin": 21600,
+   "manualStart": null,
+   "latest": -60,
+   "expect": {
+    "id": "carelink-1792864000",
+    "start": -432000,
+    "warmupEnd": -428400,
+    "end": 864000,
+    "from": "source",
+    "state": "active"
+   }
+  },
+  {
+   "name": "MiniMed: a Guardian 4 / Simplera (7 days chosen)",
+   "source": "miniMed",
+   "person": "yours",
+   "said": {
+    "id": "carelink-1792172800",
+    "end": 172800
+   },
+   "wearMin": 10080,
+   "manualStart": null,
+   "latest": -60,
+   "expect": {
+    "id": "carelink-1792172800",
+    "start": -432000,
+    "warmupEnd": -428400,
+    "end": 172800,
+    "from": "source",
+    "state": "active"
+   }
+  },
+  {
+   "name": "MiniMed: the notification alone says nothing, no manual start: life unknown",
+   "source": "miniMed",
+   "person": "yours",
+   "said": null,
+   "wearMin": 21600,
+   "manualStart": null,
+   "latest": -60,
+   "expect": null
+  },
+  {
+   "name": "MiniMed: the notification alone, a manual start 3 days ago",
+   "source": "miniMed",
+   "person": "yours",
+   "said": null,
+   "wearMin": 21600,
+   "manualStart": -259200,
+   "latest": -60,
+   "expect": {
+    "id": "manual-1791740800",
+    "start": -259200,
+    "warmupEnd": -255600,
+    "end": 1036800,
+    "from": "manual",
+    "state": "active"
+   }
+  },
+  {
+   "name": "MiniMed: a new Instinct warming up (CareLink's sensorState WARM_UP): a full wear ahead, no reading since",
+   "source": "miniMed",
+   "person": "yours",
+   "said": {
+    "id": "carelink-1793294800",
+    "end": 1294800
+   },
+   "wearMin": 21600,
+   "manualStart": null,
+   "latest": -1500,
+   "expect": {
+    "id": "carelink-1793294800",
+    "start": -1200,
+    "warmupEnd": 2400,
+    "end": 1294800,
+    "from": "source",
+    "state": "warming"
+   }
+  },
+  {
+   "name": "MiniMed: CareLink's end passed: ended (no data stays quiet)",
+   "source": "miniMed",
+   "person": "yours",
+   "said": {
+    "id": "carelink-1791999400",
+    "end": -600
+   },
+   "wearMin": 21600,
+   "manualStart": null,
+   "latest": -60,
+   "expect": {
+    "id": "carelink-1791999400",
+    "start": -1296600,
+    "warmupEnd": -1293000,
+    "end": -600,
+    "from": "source",
+    "state": "ended"
+   }
+  },
+  {
+   "name": "MiniMed: CareLink's sensor newer than the manual start: CareLink's",
+   "source": "miniMed",
+   "person": "yours",
+   "said": {
+    "id": "carelink-1793209600",
+    "end": 1209600
+   },
+   "wearMin": 21600,
+   "manualStart": -172800,
+   "latest": -60,
+   "expect": {
+    "id": "carelink-1793209600",
+    "start": -86400,
+    "warmupEnd": -82800,
+    "end": 1209600,
+    "from": "source",
+    "state": "active"
+   }
+  },
+  {
+   "name": "MiniMed: a manual start newer than CareLink's (a new sensor CareLink doesn't know yet): the manual one",
+   "source": "miniMed",
+   "person": "yours",
+   "said": {
+    "id": "carelink-1792864000",
+    "end": 864000
+   },
+   "wearMin": 21600,
+   "manualStart": -3600,
+   "latest": -60,
+   "expect": {
+    "id": "manual-1791996400",
+    "start": -3600,
+    "warmupEnd": 0,
+    "end": 1292400,
+    "from": "manual",
+    "state": "active"
+   }
+  },
+  {
+   "name": "MiniMed: someone else's CareLink: its end counts, a manual start never does",
+   "source": "miniMed",
+   "person": "theirs",
+   "said": {
+    "id": "carelink-1792864000",
+    "end": 864000
+   },
+   "wearMin": 21600,
+   "manualStart": -3600,
+   "latest": -60,
+   "expect": {
+    "id": "carelink-1792864000",
+    "start": -432000,
+    "warmupEnd": -428400,
+    "end": 864000,
+    "from": "source",
+    "state": "active"
+   }
+  },
+  {
+   "name": "MiniMed: 7 days chosen for an Instinct with 10 days left: the start would be ahead of now, not used (life unknown until the wear is right)",
+   "source": "miniMed",
+   "person": "yours",
+   "said": {
+    "id": "carelink-1792864000",
+    "end": 864000
+   },
+   "wearMin": 10080,
+   "manualStart": null,
+   "latest": -60,
+   "expect": null
   }
  ]
 }

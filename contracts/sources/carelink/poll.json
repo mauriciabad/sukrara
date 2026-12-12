@@ -1,0 +1,267 @@
+{
+ "_about": [
+  "When the CareLink channel asks (docs/51 'CareLink on Android', Mac CareLinkPoll). MiniMed Mobile uploads each",
+  "reading about 80 s after the sensor's (docs/49), every 'cadence_s'. After an answer ('ok'): with the",
+  "notification live, CareLink only fills gaps: next = now + slow_s. Else a timed poll: when the answer brought",
+  "nothing newer ('fresh' false) the margin grows by margin_up_s up to margin_max_s (it starts at margin_s at",
+  "sign-in and app start); next = max(now + min_s, newest + cadence_s + margin) while that is ahead, else now +",
+  "cadence_s ('newest' = the newest reading's anchored time). Failures: network / server -> backoff_s by the",
+  "failures in a row (the last step repeats); rateLimited -> max(rateLimited_min_s, Retry-After); retired ->",
+  "retired_s; signedOut -> null (nothing until the person signs in again). 'renew' = the access token is refreshed",
+  "before a call when it expires within renewBefore_s. 'headers' = what Sukrara says it is: display/message's",
+  "'appVersion' (the server refuses < 3.7: 'Upgrade application') and 'os', and the discovery path's version",
+  "(discovery.json 'discover')."
+ ],
+ "cadence_s": 300,
+ "margin_s": 90,
+ "margin_up_s": 10,
+ "margin_max_s": 150,
+ "min_s": 120,
+ "slow_s": 900,
+ "renewBefore_s": 300,
+ "backoff_s": [
+  60,
+  120,
+  300,
+  600
+ ],
+ "rateLimited_min_s": 600,
+ "retired_s": 3600,
+ "headers": {
+  "appVersion": "3.8.0",
+  "os": "android",
+  "discoverVersion": "3.6"
+ },
+ "cases": [
+  {
+   "name": "a new reading 84 s old: the next one is due 5 min after it, plus the margin",
+   "outcome": "ok",
+   "now": 1797106800,
+   "newest": 1797106716,
+   "fresh": true,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797107106,
+    "margin": 90
+   }
+  },
+  {
+   "name": "an answer right after the last one's upload: at least min_s from now",
+   "outcome": "ok",
+   "now": 1797106800,
+   "newest": 1797106520,
+   "fresh": true,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797106920,
+    "margin": 90
+   }
+  },
+  {
+   "name": "nothing new this time: the margin grows by 10 s",
+   "outcome": "ok",
+   "now": 1797106800,
+   "newest": 1797106600,
+   "fresh": false,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797107000,
+    "margin": 100
+   }
+  },
+  {
+   "name": "the margin stops at its maximum",
+   "outcome": "ok",
+   "now": 1797106800,
+   "newest": 1797106600,
+   "fresh": false,
+   "margin": 150,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797107050,
+    "margin": 150
+   }
+  },
+  {
+   "name": "the newest 20 min old (MiniMed Mobile offline): every cadence",
+   "outcome": "ok",
+   "now": 1797106800,
+   "newest": 1797105600,
+   "fresh": false,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797107100,
+    "margin": 100
+   }
+  },
+  {
+   "name": "no glucose at all yet: every cadence",
+   "outcome": "ok",
+   "now": 1797106800,
+   "newest": null,
+   "fresh": false,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797107100,
+    "margin": 100
+   }
+  },
+  {
+   "name": "the notification is live: CareLink slows to slow_s (it only fills gaps)",
+   "outcome": "ok",
+   "now": 1797106800,
+   "newest": 1797106716,
+   "fresh": true,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": true,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797107700,
+    "margin": 90
+   }
+  },
+  {
+   "name": "no network, the first failure",
+   "outcome": "network",
+   "now": 1797106800,
+   "newest": null,
+   "fresh": true,
+   "margin": 90,
+   "failures": 1,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797106860,
+    "margin": 90
+   }
+  },
+  {
+   "name": "CareLink down, the third failure",
+   "outcome": "server",
+   "now": 1797106800,
+   "newest": null,
+   "fresh": true,
+   "margin": 90,
+   "failures": 3,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797107100,
+    "margin": 90
+   }
+  },
+  {
+   "name": "down for long: backoff stops at its last step",
+   "outcome": "server",
+   "now": 1797106800,
+   "newest": null,
+   "fresh": true,
+   "margin": 90,
+   "failures": 9,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797107400,
+    "margin": 90
+   }
+  },
+  {
+   "name": "asked to wait, Retry-After shorter than the minimum",
+   "outcome": "rateLimited",
+   "now": 1797106800,
+   "newest": null,
+   "fresh": true,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": 60,
+   "expect": {
+    "next": 1797107400,
+    "margin": 90
+   }
+  },
+  {
+   "name": "asked to wait, Retry-After longer",
+   "outcome": "rateLimited",
+   "now": 1797106800,
+   "newest": null,
+   "fresh": true,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": 1800,
+   "expect": {
+    "next": 1797108600,
+    "margin": 90
+   }
+  },
+  {
+   "name": "Medtronic refuses this app version: try again in an hour",
+   "outcome": "retired",
+   "now": 1797106800,
+   "newest": null,
+   "fresh": true,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": 1797110400,
+    "margin": 90
+   }
+  },
+  {
+   "name": "signed out: nothing until the person signs in again",
+   "outcome": "signedOut",
+   "now": 1797106800,
+   "newest": null,
+   "fresh": true,
+   "margin": 90,
+   "failures": 0,
+   "notificationLive": false,
+   "retryAfter": null,
+   "expect": {
+    "next": null,
+    "margin": 90
+   }
+  }
+ ],
+ "renew": [
+  {
+   "name": "the access token valid for 10 min: keep it",
+   "expiresAt": 1797107400,
+   "now": 1797106800,
+   "renew": false
+  },
+  {
+   "name": "5 min left: refresh first",
+   "expiresAt": 1797107100,
+   "now": 1797106800,
+   "renew": true
+  },
+  {
+   "name": "expired: refresh first",
+   "expiresAt": 1797106790,
+   "now": 1797106800,
+   "renew": true
+  }
+ ]
+}

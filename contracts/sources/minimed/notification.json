@@ -1,0 +1,9874 @@
+{
+ "_about": [
+  "THE MiniMed Mobile notification reader (docs/51 'Contracts', docs/49 'The notification'): one post of MiniMed",
+  "Mobile's ongoing status notification -> what it says. Run by Android MiniMedReadTest (:core:model, pure JVM);",
+  "every future reader takes the same snapshot. Synthetic: the words are Sukrara's own, in three languages (one with",
+  "a comma decimal); the view ids, drawable names and the status channel's prefix are MiniMed's resource names, which",
+  "the reader looks up by name in the installed app. 'words' = what the loader reads per language (unit words; the",
+  "high / low phrases with a line break, without the unit, on one line with the unit as %s; the status texts; the",
+  "sensor messages and their kind); 'vocabulary' = what the reader gets: every language's words through 'norm' and",
+  "merged ('high' / 'low': phrase -> the limit in mg/dL; 'arrows': drawable name -> arrows, + up, - down;",
+  "'messages': message -> its kind). 'norm' = … and ... as one '.', each run of whitespace (space, tab, line break)",
+  "as one space, trimmed, lower case (locale-independent).",
+  "'snapshot' = {ongoing, channel, postTime (epoch s), title, text, views}: 'views' by MiniMed's view id, each",
+  "{shown, text} / {shown, drawable} / {shown}, null = the layout has no such view; 'views' null = no custom layout.",
+  "'shown' = visible up to the layout's root (the extractor's job); 'drawable' = the arrow picture's name as the",
+  "extractor matched it against MiniMed's arrows (null = no match).",
+  "The rule (generate.py 'decide'), first match: not ongoing -> IGNORED. With 'sg_value' in the layout, by view:",
+  "reconnecting_to_pump shown -> RECONNECTING; updating shown -> UPDATING; sg hidden -> MESSAGE when message is shown",
+  "and not blank (its text as it is, its kind from 'messages' or null), else NOT_RECOGNISED; the value's text",
+  "normalised is a high / low phrase -> HIGH / LOW with its limit; '<number> <unit word>' (number = 1-3 digits, '.'",
+  "or ',' and 1-2 decimals) else '---' without digits -> NO_VALUE; the unit from the unit words (none: a decimal or",
+  "a number under 35 is mmol/L); in range (40-400 whole mg/dL, 2.2-22.2 mmol/L -> mg/dL = round half up of x",
+  "18.0182); sg_trend shown -> its drawable must be a known arrow; the title's first number, if any, must equal the",
+  "value's -> VALUE. Anything else NOT_RECOGNISED, never a guess. Without 'sg_value': the status channel (its id",
+  "starts with 'statusChannel') -> the title and text ('via' text): a high / low phrase, else '<arrows> <number>",
+  "<unit>' with ↑ ↓ (1) ⇈ ⇊ (2) as arrows; the active insulin = the text's last number. Else IGNORED.",
+  "'expect': state VALUE / HIGH / LOW / NO_VALUE / UPDATING / RECONNECTING / MESSAGE / NOT_RECOGNISED / IGNORED,",
+  "mgdl (VALUE; the limit for HIGH / LOW), unit, arrows, iob (the first number of message_active_insulin_value,",
+  "null when it has none: '--- U'), smartGuard (auto_mode_shield shown; null on the text path), message,",
+  "messageKind, via (layout / text). Every key is always there."
+ ],
+ "statusChannel": "STATUS_CHANNEL_ID",
+ "views": [
+  "sg",
+  "sg_value",
+  "sg_trend",
+  "updating",
+  "reconnecting_to_pump",
+  "message",
+  "message_icon",
+  "message_active_insulin_value",
+  "auto_mode_shield",
+  "plgm_state"
+ ],
+ "words": {
+  "en": {
+   "sep": ".",
+   "mgdl": "mg/dL",
+   "mmol": "mmol/L",
+   "empty": "--- {unit}",
+   "updating": "Refreshing…",
+   "reconnecting": "Looking for the pump…",
+   "iobLabel": "Insulin on board",
+   "iob": "{v} U",
+   "high": {
+    "mgdl": [
+     "Over 400\nmg/dL",
+     "Over 400",
+     "Over 400 %s"
+    ],
+    "mmol": [
+     "Over 22.2\nmmol/L",
+     "Over 22.2",
+     "Over 22.2 %s"
+    ]
+   },
+   "low40": {
+    "mgdl": [
+     "Under 40\nmg/dL",
+     "Under 40",
+     "Under 40 %s"
+    ],
+    "mmol": [
+     "Under 2.2\nmmol/L",
+     "Under 2.2",
+     "Under 2.2 %s"
+    ]
+   },
+   "low50": {
+    "mgdl": [
+     "Under 50\nmg/dL",
+     "Under 50",
+     "Under 50 %s"
+    ],
+    "mmol": [
+     "Under 2.8\nmmol/L",
+     "Under 2.8",
+     "Under 2.8 %s"
+    ]
+   },
+   "messages": {
+    "warmUp": "Sensor getting ready",
+    "noSignal": "Sensor not heard",
+    "calibration": "Fingerstick needed",
+    "suspended": "Insulin paused"
+   }
+  },
+  "es": {
+   "sep": ",",
+   "mgdl": "mg/dL",
+   "mmol": "mmol/L",
+   "empty": "--- {unit}",
+   "updating": "Refrescando…",
+   "reconnecting": "Buscando la bomba…",
+   "iobLabel": "Insulina a bordo",
+   "iob": "{v} U",
+   "high": {
+    "mgdl": [
+     "Más de 400\nmg/dL",
+     "Más de 400",
+     "Más de 400 %s"
+    ],
+    "mmol": [
+     "Más de 22,2\nmmol/L",
+     "Más de 22,2",
+     "Más de 22,2 %s"
+    ]
+   },
+   "low40": {
+    "mgdl": [
+     "Menos de 40\nmg/dL",
+     "Menos de 40",
+     "Menos de 40 %s"
+    ],
+    "mmol": [
+     "Menos de 2,2\nmmol/L",
+     "Menos de 2,2",
+     "Menos de 2,2 %s"
+    ]
+   },
+   "low50": {
+    "mgdl": [
+     "Menos de 50\nmg/dL",
+     "Menos de 50",
+     "Menos de 50 %s"
+    ],
+    "mmol": [
+     "Menos de 2,8\nmmol/L",
+     "Menos de 2,8",
+     "Menos de 2,8 %s"
+    ]
+   },
+   "messages": {
+    "warmUp": "Sensor preparándose",
+    "noSignal": "Sin noticias del sensor",
+    "calibration": "Hace falta un pinchazo",
+    "suspended": "Insulina en pausa"
+   }
+  },
+  "de": {
+   "sep": ",",
+   "mgdl": "mg/dl",
+   "mmol": "mmol/l",
+   "empty": "--- {unit}",
+   "updating": "Wird erneuert …",
+   "reconnecting": "Pumpe wird gesucht …",
+   "iobLabel": "Insulin im Körper",
+   "iob": "{v} E",
+   "high": {
+    "mgdl": [
+     "Mehr als 400\nmg/dl",
+     "Mehr als 400",
+     "Mehr als 400 %s"
+    ],
+    "mmol": [
+     "Mehr als 22,2\nmmol/l",
+     "Mehr als 22,2",
+     "Mehr als 22,2 %s"
+    ]
+   },
+   "low40": {
+    "mgdl": [
+     "Weniger als 40\nmg/dl",
+     "Weniger als 40",
+     "Weniger als 40 %s"
+    ],
+    "mmol": [
+     "Weniger als 2,2\nmmol/l",
+     "Weniger als 2,2",
+     "Weniger als 2,2 %s"
+    ]
+   },
+   "low50": {
+    "mgdl": [
+     "Weniger als 50\nmg/dl",
+     "Weniger als 50",
+     "Weniger als 50 %s"
+    ],
+    "mmol": [
+     "Weniger als 2,8\nmmol/l",
+     "Weniger als 2,8",
+     "Weniger als 2,8 %s"
+    ]
+   },
+   "messages": {
+    "warmUp": "Sensor macht sich bereit",
+    "noSignal": "Sensor nicht gehört",
+    "calibration": "Blutzucker messen",
+    "suspended": "Insulin pausiert"
+   }
+  }
+ },
+ "vocabulary": {
+  "mgdl": [
+   "mg/dl"
+  ],
+  "mmol": [
+   "mmol/l"
+  ],
+  "high": {
+   "mehr als 22,2": 400,
+   "mehr als 22,2 mmol/l": 400,
+   "mehr als 400": 400,
+   "mehr als 400 mg/dl": 400,
+   "más de 22,2": 400,
+   "más de 22,2 mmol/l": 400,
+   "más de 400": 400,
+   "más de 400 mg/dl": 400,
+   "over 22.2": 400,
+   "over 22.2 mmol/l": 400,
+   "over 400": 400,
+   "over 400 mg/dl": 400
+  },
+  "low": {
+   "menos de 2,2": 40,
+   "menos de 2,2 mmol/l": 40,
+   "menos de 2,8": 50,
+   "menos de 2,8 mmol/l": 50,
+   "menos de 40": 40,
+   "menos de 40 mg/dl": 40,
+   "menos de 50": 50,
+   "menos de 50 mg/dl": 50,
+   "under 2.2": 40,
+   "under 2.2 mmol/l": 40,
+   "under 2.8": 50,
+   "under 2.8 mmol/l": 50,
+   "under 40": 40,
+   "under 40 mg/dl": 40,
+   "under 50": 50,
+   "under 50 mg/dl": 50,
+   "weniger als 2,2": 40,
+   "weniger als 2,2 mmol/l": 40,
+   "weniger als 2,8": 50,
+   "weniger als 2,8 mmol/l": 50,
+   "weniger als 40": 40,
+   "weniger als 40 mg/dl": 40,
+   "weniger als 50": 50,
+   "weniger als 50 mg/dl": 50
+  },
+  "arrows": {
+   "sg_rate_1_arrow_up_black": 1,
+   "sg_rate_1_arrow_up_white": 1,
+   "sg_rate_1_arrow_down_black": -1,
+   "sg_rate_1_arrow_down_white": -1,
+   "sg_rate_2_arrows_up_black": 2,
+   "sg_rate_2_arrows_up_white": 2,
+   "sg_rate_2_arrows_down_black": -2,
+   "sg_rate_2_arrows_down_white": -2,
+   "sg_rate_3_arrows_up_black": 3,
+   "sg_rate_3_arrows_up_white": 3,
+   "sg_rate_3_arrows_down_black": -3,
+   "sg_rate_3_arrows_down_white": -3
+  },
+  "messages": {
+   "blutzucker messen": "calibration",
+   "fingerstick needed": "calibration",
+   "hace falta un pinchazo": "calibration",
+   "insulin paused": "suspended",
+   "insulin pausiert": "suspended",
+   "insulina en pausa": "suspended",
+   "sensor getting ready": "warmUp",
+   "sensor macht sich bereit": "warmUp",
+   "sensor nicht gehört": "noSignal",
+   "sensor not heard": "noSignal",
+   "sensor preparándose": "warmUp",
+   "sin noticias del sensor": "noSignal"
+  }
+ },
+ "cases": [
+  {
+   "name": "en: 137 mg/dL, 0 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 7.6 mmol/L, 0 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 7.6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7.6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 137 mg/dL, 1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 7.6 mmol/L, 1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑ 7.6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7.6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 137 mg/dL, -1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": -1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 7.6 mmol/L, -1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓ 7.6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7.6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": -1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 137 mg/dL, 2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 7.6 mmol/L, 2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑ 7.6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7.6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 137 mg/dL, -2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": -2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 7.6 mmol/L, -2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓ 7.6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7.6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": -2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 137 mg/dL, 3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑↑ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 7.6 mmol/L, 3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑↑ 7.6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7.6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 137 mg/dL, -3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓↓ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": -3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 7.6 mmol/L, -3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓↓ 7.6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7.6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": -3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: high mgdl, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Over 400\nmg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Over 400\nmg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: high mgdl, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Over 400"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: high mgdl, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Over 400 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: high mmol, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Over 22.2\nmmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Over 22.2\nmmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: high mmol, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Over 22.2"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: high mmol, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Over 22.2 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low40 mgdl, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Under 40\nmg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 40\nmg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low40 mgdl, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 40"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low40 mgdl, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 40 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low40 mmol, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Under 2.2\nmmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 2.2\nmmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low40 mmol, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 2.2"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low40 mmol, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 2.2 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low50 mgdl, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Under 50\nmg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 50\nmg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low50 mgdl, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 50"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low50 mgdl, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 50 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low50 mmol, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Under 2.8\nmmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 2.8\nmmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low50 mmol, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 2.8"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: low50 mmol, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Under 2.8 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: no value yet",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "--- mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "--- mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: updating",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Refreshing…",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": true,
+      "text": "Refreshing…"
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "UPDATING",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: reconnecting to the pump, no active insulin",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Looking for the pump…",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": true,
+      "text": "Looking for the pump…"
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "--- U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "RECONNECTING",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: a sensor message (warmUp)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Sensor getting ready",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Sensor getting ready"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Sensor getting ready",
+    "messageKind": "warmUp",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: a sensor message (noSignal)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Sensor not heard",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Sensor not heard"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Sensor not heard",
+    "messageKind": "noSignal",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: a sensor message (calibration)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Fingerstick needed",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Fingerstick needed"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Fingerstick needed",
+    "messageKind": "calibration",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: a sensor message (suspended)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Insulin paused",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Insulin paused"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Insulin paused",
+    "messageKind": "suspended",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: a message Sukrara doesn't know: said as it is",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Lorem ipsum",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Lorem ipsum"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Lorem ipsum",
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 999 mg/dL is out of range",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "999 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: 30 mmol/L is out of range",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "30 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: an unknown unit word",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 xyz"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: words in the value's place",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Lorem ipsum"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: the title disagrees with the layout",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 150 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: a fractional mg/dL",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137.5 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: an arrow picture Sukrara doesn't know",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_4_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: neither a value nor a message",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "en: text, rising",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑ 168 mg/dL",
+    "text": "Insulin on board 1.250 U",
+    "views": null
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 168,
+    "unit": "mg/dL",
+    "arrows": 1,
+    "iob": 1.25,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "en: text, steady",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 137 mg/dL",
+    "text": "Insulin on board 1.250 U",
+    "views": null
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "en: text, mmol/L",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 7.6 mmol/L",
+    "text": "Insulin on board 1.250 U",
+    "views": null
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "en: text, high",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Over 400\nmg/dL",
+    "text": null,
+    "views": null
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "en: text, words only",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "MiniMed Mobile",
+    "text": null,
+    "views": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "es: 137 mg/dL, 0 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 7,6 mmol/L, 0 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 7,6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 137 mg/dL, 1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 7,6 mmol/L, 1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑ 7,6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 137 mg/dL, -1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": -1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 7,6 mmol/L, -1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓ 7,6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": -1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 137 mg/dL, 2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 7,6 mmol/L, 2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑ 7,6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 137 mg/dL, -2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": -2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 7,6 mmol/L, -2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓ 7,6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": -2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 137 mg/dL, 3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑↑ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 7,6 mmol/L, 3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑↑ 7,6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 137 mg/dL, -3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓↓ 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": -3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 7,6 mmol/L, -3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓↓ 7,6 mmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/L"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": -3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: high mgdl, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Más de 400\nmg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Más de 400\nmg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: high mgdl, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Más de 400"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: high mgdl, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Más de 400 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: high mmol, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Más de 22,2\nmmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Más de 22,2\nmmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: high mmol, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Más de 22,2"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: high mmol, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Más de 22,2 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low40 mgdl, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Menos de 40\nmg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 40\nmg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low40 mgdl, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 40"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low40 mgdl, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 40 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low40 mmol, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Menos de 2,2\nmmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 2,2\nmmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low40 mmol, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 2,2"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low40 mmol, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 2,2 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low50 mgdl, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Menos de 50\nmg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 50\nmg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low50 mgdl, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 50"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low50 mgdl, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 50 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low50 mmol, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Menos de 2,8\nmmol/L",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 2,8\nmmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low50 mmol, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 2,8"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: low50 mmol, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Menos de 2,8 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: no value yet",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "--- mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "--- mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: updating",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Refrescando…",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": true,
+      "text": "Refrescando…"
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "UPDATING",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: reconnecting to the pump, no active insulin",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Buscando la bomba…",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": true,
+      "text": "Buscando la bomba…"
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "--- U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "RECONNECTING",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: a sensor message (warmUp)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Sensor preparándose",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Sensor preparándose"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Sensor preparándose",
+    "messageKind": "warmUp",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: a sensor message (noSignal)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Sin noticias del sensor",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Sin noticias del sensor"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Sin noticias del sensor",
+    "messageKind": "noSignal",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: a sensor message (calibration)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Hace falta un pinchazo",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Hace falta un pinchazo"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Hace falta un pinchazo",
+    "messageKind": "calibration",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: a sensor message (suspended)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Insulina en pausa",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Insulina en pausa"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Insulina en pausa",
+    "messageKind": "suspended",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: a message Sukrara doesn't know: said as it is",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Lorem ipsum",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Lorem ipsum"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Lorem ipsum",
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 999 mg/dL is out of range",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "999 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: 30 mmol/L is out of range",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "30 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: an unknown unit word",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 xyz"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: words in the value's place",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Lorem ipsum"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: the title disagrees with the layout",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 150 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: a fractional mg/dL",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137,5 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: an arrow picture Sukrara doesn't know",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_4_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: neither a value nor a message",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "es: text, rising",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑ 168 mg/dL",
+    "text": "Insulina a bordo 1,250 U",
+    "views": null
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 168,
+    "unit": "mg/dL",
+    "arrows": 1,
+    "iob": 1.25,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "es: text, steady",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 137 mg/dL",
+    "text": "Insulina a bordo 1,250 U",
+    "views": null
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "es: text, mmol/L",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 7,6 mmol/L",
+    "text": "Insulina a bordo 1,250 U",
+    "views": null
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "es: text, high",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Más de 400\nmg/dL",
+    "text": null,
+    "views": null
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "es: text, words only",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "MiniMed Mobile",
+    "text": null,
+    "views": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "de: 137 mg/dL, 0 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 137 mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 7,6 mmol/L, 0 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 7,6 mmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/l"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 137 mg/dL, 1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑ 137 mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dl"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 7,6 mmol/L, 1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑ 7,6 mmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/l"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 137 mg/dL, -1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓ 137 mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dl"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": -1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 7,6 mmol/L, -1 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓ 7,6 mmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/l"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_1_arrow_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": -1,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 137 mg/dL, 2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑ 137 mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dl"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 7,6 mmol/L, 2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑ 7,6 mmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/l"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 137 mg/dL, -2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓ 137 mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dl"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": -2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 7,6 mmol/L, -2 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓ 7,6 mmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/l"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_2_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": -2,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 137 mg/dL, 3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑↑ 137 mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dl"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 7,6 mmol/L, 3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑↑↑ 7,6 mmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/l"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 137 mg/dL, -3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓↓ 137 mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dl"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": -3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 7,6 mmol/L, -3 arrows",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↓↓↓ 7,6 mmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "7,6 mmol/l"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_3_arrows_down_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": -3,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: high mgdl, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Mehr als 400\nmg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Mehr als 400\nmg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: high mgdl, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Mehr als 400"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: high mgdl, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Mehr als 400 mg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: high mmol, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Mehr als 22,2\nmmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Mehr als 22,2\nmmol/l"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: high mmol, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Mehr als 22,2"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: high mmol, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Mehr als 22,2 mmol/l"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low40 mgdl, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Weniger als 40\nmg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 40\nmg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low40 mgdl, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 40"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low40 mgdl, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 40 mg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low40 mmol, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Weniger als 2,2\nmmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 2,2\nmmol/l"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low40 mmol, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 2,2"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low40 mmol, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 2,2 mmol/l"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 40,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low50 mgdl, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Weniger als 50\nmg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 50\nmg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low50 mgdl, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 50"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low50 mgdl, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 50 mg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low50 mmol, with a line break",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Weniger als 2,8\nmmol/l",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 2,8\nmmol/l"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low50 mmol, without the unit",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 2,8"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: low50 mmol, on one line",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Weniger als 2,8 mmol/l"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 50,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: no value yet",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "--- mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "--- mg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: updating",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Wird erneuert …",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": true,
+      "text": "Wird erneuert …"
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "UPDATING",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: reconnecting to the pump, no active insulin",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Pumpe wird gesucht …",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": true,
+      "text": "Pumpe wird gesucht …"
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "--- E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "RECONNECTING",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: a sensor message (warmUp)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Sensor macht sich bereit",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Sensor macht sich bereit"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Sensor macht sich bereit",
+    "messageKind": "warmUp",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: a sensor message (noSignal)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Sensor nicht gehört",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Sensor nicht gehört"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Sensor nicht gehört",
+    "messageKind": "noSignal",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: a sensor message (calibration)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Blutzucker messen",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Blutzucker messen"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Blutzucker messen",
+    "messageKind": "calibration",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: a sensor message (suspended)",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Insulin pausiert",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Insulin pausiert"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Insulin pausiert",
+    "messageKind": "suspended",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: a message Sukrara doesn't know: said as it is",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Lorem ipsum",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Lorem ipsum"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Lorem ipsum",
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 999 mg/dL is out of range",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "999 mg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: 30 mmol/L is out of range",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "30 mmol/l"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: an unknown unit word",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 xyz"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: words in the value's place",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "Lorem ipsum"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: the title disagrees with the layout",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 150 mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: a fractional mg/dL",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137,5 mg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: an arrow picture Sukrara doesn't know",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "137 mg/dl"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": "sg_rate_4_arrows_up_white"
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: neither a value nor a message",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1,250 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "de: text, rising",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "↑ 168 mg/dl",
+    "text": "Insulin im Körper 1,250 E",
+    "views": null
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 168,
+    "unit": "mg/dL",
+    "arrows": 1,
+    "iob": 1.25,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "de: text, steady",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 137 mg/dl",
+    "text": "Insulin im Körper 1,250 E",
+    "views": null
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "de: text, mmol/L",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 7,6 mmol/l",
+    "text": "Insulin im Körper 1,250 E",
+    "views": null
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "de: text, high",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "Mehr als 400\nmg/dl",
+    "text": null,
+    "views": null
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 400,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "de: text, words only",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": "MiniMed Mobile",
+    "text": null,
+    "views": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "another of MiniMed's layouts on the status channel: its ids are missing, the title decides",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 137 mg/dL",
+    "text": null,
+    "views": {
+     "sg": null,
+     "sg_value": null,
+     "sg_trend": null,
+     "updating": null,
+     "reconnecting_to_pump": null,
+     "message": null,
+     "message_icon": null,
+     "message_active_insulin_value": null,
+     "auto_mode_shield": null,
+     "plgm_state": null,
+     "notification_header": {
+      "shown": true,
+      "text": "Low glucose"
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": null,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": "text"
+   }
+  },
+  {
+   "name": "an alert (not ongoing) is ignored, whatever it says",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "ALERT_CHANNEL_ID_2",
+    "postTime": 1797120000,
+    "title": " 55 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "55 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "IGNORED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": null
+   }
+  },
+  {
+   "name": "another ongoing notification of MiniMed's (not the status one) is ignored",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "LOGS_CHANNEL_ID",
+    "postTime": 1797120000,
+    "title": "Sending logs",
+    "text": null,
+    "views": null
+   },
+   "expect": {
+    "state": "IGNORED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": null,
+    "smartGuard": null,
+    "message": null,
+    "messageKind": null,
+    "via": null
+   }
+  },
+  {
+   "name": "SmartGuard off: the shield hidden",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 120 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "120 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": false
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 120,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": false,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "an arrow shown without a picture",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 120 mg/dL",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "120 mg/dL"
+     },
+     "sg_trend": {
+      "shown": true,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "the value's view hidden by its parent: a message instead",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": false
+     },
+     "sg_value": {
+      "shown": false,
+      "text": null
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": true,
+      "text": "Sensor not heard"
+     },
+     "message_icon": {
+      "shown": true
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "MESSAGE",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": "Sensor not heard",
+    "messageKind": "noSignal",
+    "via": "layout"
+   }
+  },
+  {
+   "name": "German active insulin with a comma",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": " 120 mg/dl",
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "120 mg/dl"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "0,500 E"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 120,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 0.5,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "a value without a unit word: a whole number is mg/dL",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "120"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 120,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "a value without a unit word: a decimal is mmol/L",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "6.7"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 121,
+    "unit": "mmol/L",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "the edges: 40 mg/dL",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "40 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 40,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "the edges: 400 mg/dL",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "400 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 400,
+    "unit": "mg/dL",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "the edges: 2.2 mmol/L",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "2.2 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 40,
+    "unit": "mmol/L",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "the edges: 22.2 mmol/L",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "22.2 mmol/L"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 400,
+    "unit": "mmol/L",
+    "arrows": 0,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  },
+  {
+   "name": "39 mg/dL is below what MiniMed shows: refused",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "STATUS_CHANNEL_ID_1",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "sg": {
+      "shown": true
+     },
+     "sg_value": {
+      "shown": true,
+      "text": "39 mg/dL"
+     },
+     "sg_trend": {
+      "shown": false,
+      "drawable": null
+     },
+     "updating": {
+      "shown": false,
+      "text": null
+     },
+     "reconnecting_to_pump": {
+      "shown": false,
+      "text": null
+     },
+     "message": {
+      "shown": false,
+      "text": null
+     },
+     "message_icon": {
+      "shown": false
+     },
+     "message_active_insulin_value": {
+      "shown": true,
+      "text": "1.250 U"
+     },
+     "auto_mode_shield": {
+      "shown": true
+     },
+     "plgm_state": {
+      "shown": false
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "arrows": null,
+    "iob": 1.25,
+    "smartGuard": true,
+    "message": null,
+    "messageKind": null,
+    "via": "layout"
+   }
+  }
+ ]
+}

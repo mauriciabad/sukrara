@@ -5,7 +5,10 @@
     "a lower-ranked stored reading is removed when the higher one arrives, a lower-ranked incoming reading is dropped.",
     "Equal ranks: what is stored first stays (relay and nearby carry the same reading). The same source at the same",
     "time replaces its own reading (a re-send). 'readingRank' maps every reading source id to its rank; imported history",
-    "(Import history) is the lowest, as its own rule already says (the sensor wins). 'onlineHistory' = an online source's",
+    "(Import history) is the lowest, as its own rule already says (the sensor wins). MiniMed (docs/51 D2): its",
+    "notification ('minimed', phoneApp) ranks above CareLink ('carelink', online); the notification's times are snapped",
+    "to the pump's 5-min grid (contracts/sources/minimed/slots.json), so CareLink's copy of a reading has the same time",
+    "and only fills gaps; it never replaces a stored notification reading. 'onlineHistory' = an online source's",
     "graph points (LibreLinkUp's 5-minute history): they only fill gaps between its live readings (docs/44 Appendix D 4).",
     "'cases': 'stored' then 'incoming'",
     "(each [seconds, source, mg/dL]; one batch) -> 'kept', sorted by time then source."
@@ -14,9 +17,9 @@
   "rank": ["sensor", "phoneApp", "network", "online", "onlineHistory", "sukrara", "imported"],
   "readingRank": {
     "libre3": "sensor", "dexcom-g7": "sensor", "dexcom-g6": "sensor", "accu-chek-smartguide": "sensor", "aidex-x": "sensor",
-    "juggluco": "phoneApp",
+    "juggluco": "phoneApp", "minimed": "phoneApp",
     "juggluco-lan": "network",
-    "nightscout": "online", "librelinkup": "online",
+    "nightscout": "online", "librelinkup": "online", "carelink": "online",
     "librelinkup-graph": "onlineHistory",
     "relay": "sukrara", "nearby": "sukrara",
     "import-libreview": "imported", "import-tidepool": "imported", "import-file": "imported"
@@ -47,6 +50,14 @@
     {"name": "the sensor taken over replaces LibreLinkUp's copy (the move)", "stored": [[0, "librelinkup", 100]], "incoming": [[30, "libre3", 101]], "kept": [[30, "libre3", 101]]},
     {"name": "the sensor's backfill replaces LibreLinkUp's graph point", "stored": [[0, "librelinkup-graph", 100]], "incoming": [[-60, "libre3", 99]], "kept": [[-60, "libre3", 99]]},
     {"name": "a LibreLinkUp graph point over imported history", "stored": [[0, "import-libreview", 100]], "incoming": [[90, "librelinkup-graph", 101]], "kept": [[90, "librelinkup-graph", 101]]},
-    {"name": "a relayed copy is dropped beside LibreLinkUp's live reading", "stored": [[0, "librelinkup", 100]], "incoming": [[20, "relay", 100]], "kept": [[0, "librelinkup", 100]]}
+    {"name": "a relayed copy is dropped beside LibreLinkUp's live reading", "stored": [[0, "librelinkup", 100]], "incoming": [[20, "relay", 100]], "kept": [[0, "librelinkup", 100]]},
+    {"name": "MiniMed: the notification first, CareLink's copy of the same slot is dropped", "stored": [[0, "minimed", 120]], "incoming": [[0, "carelink", 120]], "kept": [[0, "minimed", 120]]},
+    {"name": "MiniMed: CareLink's backfill first, the notification at the same slot replaces it (idempotent downstream)", "stored": [[0, "carelink", 120]], "incoming": [[0, "minimed", 120]], "kept": [[0, "minimed", 120]]},
+    {"name": "MiniMed: CareLink fills a gap between notification readings", "stored": [[0, "minimed", 120], [900, "minimed", 135]], "incoming": [[300, "carelink", 125], [600, "carelink", 130]], "kept": [[0, "minimed", 120], [300, "carelink", 125], [600, "carelink", 130], [900, "minimed", 135]]},
+    {"name": "MiniMed: two notification slots 300 s apart stay two readings", "stored": [[0, "minimed", 120]], "incoming": [[300, "minimed", 120]], "kept": [[0, "minimed", 120], [300, "minimed", 120]]},
+    {"name": "MiniMed: an unsnapped first reading (15 s off the grid) and CareLink's are the same measurement", "stored": [[15, "minimed", 120]], "incoming": [[0, "carelink", 121]], "kept": [[15, "minimed", 120]]},
+    {"name": "MiniMed: one batch of CareLink's 24 h around a notification reading keeps the notification's", "stored": [], "incoming": [[-300, "carelink", 118], [0, "carelink", 120], [0, "minimed", 120], [300, "carelink", 123]], "kept": [[-300, "carelink", 118], [0, "minimed", 120], [300, "carelink", 123]]},
+    {"name": "MiniMed: the sensor's reading over the notification's (Libre read by Sukrara, not on a pump)", "stored": [[0, "minimed", 120]], "incoming": [[40, "libre3", 121]], "kept": [[40, "libre3", 121]]},
+    {"name": "MiniMed: CareLink over a relayed copy", "stored": [[0, "relay", 120]], "incoming": [[30, "carelink", 120]], "kept": [[30, "carelink", 120]]}
   ]
 }

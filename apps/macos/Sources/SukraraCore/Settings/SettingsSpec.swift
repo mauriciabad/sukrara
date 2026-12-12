@@ -217,6 +217,10 @@ public enum SettingsSpec {
         SettingInfo(id: "source.nightscoutSecret", type: "secret", number: nil, mirror: false, wire: nil, android: "secure:nightscoutSource", mac: "keychain:nightscoutSourceSecret", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "source.libreLinkUpPatient", type: "string", number: nil, mirror: false, wire: nil, android: "state:libreLinkUpPatient", mac: "defaults:libreLinkUpPatient", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "source.libreLinkUpSecret", type: "secret", number: nil, mirror: false, wire: nil, android: "secure:libreLinkUpSource", mac: "keychain:libreLinkUpSourceSecret", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "source.careLinkCountry", type: "string", number: nil, mirror: false, wire: nil, android: "state:careLinkCountry", mac: "defaults:careLinkCountry", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "source.careLinkPatient", type: "string", number: nil, mirror: false, wire: nil, android: "state:careLinkPatient", mac: "defaults:careLinkPatient", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "source.careLinkSecret", type: "secret", number: nil, mirror: false, wire: nil, android: "secure:careLinkSource", mac: "keychain:careLinkSourceSecret", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "source.miniMedWear", type: "number", number: "wear", mirror: false, wire: nil, android: "state:miniMedWear", mac: "defaults:miniMedWear", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "source.libreLinkUpWear", type: "number", number: "wearLibre", mirror: false, wire: nil, android: "state:libreLinkUpWear", mac: "defaults:libreLinkUpWear", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "source.nightscoutWear", type: "number", number: "wear", mirror: false, wire: nil, android: "state:nightscoutWear", mac: "defaults:nightscoutWear", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "source.jugglucoWear", type: "number", number: "wear", mirror: false, wire: nil, android: "state:jugglucoWear", mac: "defaults:jugglucoWear", path: nil, only: nil, reason: nil, mirrorExcept: []),
@@ -310,6 +314,9 @@ public enum SettingsSpec {
         public static let nightscoutURL = "nightscoutURL"
         public static let nightscoutTreatments = "nightscoutTreatments"
         public static let libreLinkUpPatient = "libreLinkUpPatient"
+        public static let careLinkCountry = "careLinkCountry"
+        public static let careLinkPatient = "careLinkPatient"
+        public static let miniMedWear = "miniMedWear"
         public static let libreLinkUpWear = "libreLinkUpWear"
         public static let nightscoutWear = "nightscoutWear"
         public static let jugglucoWear = "jugglucoWear"

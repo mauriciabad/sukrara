@@ -18,12 +18,20 @@
   "LibreView upload sends nothing at all, treatments neither ('libreView' 'no'; it resumes when Sukrara reads the sensor,",
   "with Take over). 'on' = on unless the person turns it off, a switch that says why: Tidepool can link LibreView itself",
   "(US only), so the switch says it would count twice there. LibreLinkUp brings no treatments: the ones logged in Sukrara",
-  "keep today's rules (Tidepool, Nightscout, followers). 'nightscoutSame' doesn't apply (no site is the source): 'yes'."
+  "keep today's rules (Tidepool, Nightscout, followers). 'nightscoutSame' doesn't apply (no site is the source): 'yes'.",
+  "MiniMed (docs/51 D10): 'minimed' = glucose read from MiniMed Mobile's notification, 'carelink' = glucose read from",
+  "CareLink, 'carelink-treatments' = the manual boluses and meals CareLink brings (read-only here, D4). LibreView 'no'",
+  "(the pump's sensor: the clinic reads CareLink); CareLink is no target at all (MiniMed Mobile uploads there, Sukrara",
+  "never sends anything back); Tidepool 'off' (CareLink may already reach Tidepool: twice would count double);",
+  "broadcasts 'no' this round (a loop must not dose from a notification read); every other target 'yes'."
  ],
  "targets": ["libreView", "tidepool", "nightscoutSame", "nightscoutOther", "healthConnect", "followers", "garmin", "broadcasts"],
  "rows": {
   "nightscout": {"libreView": "no", "tidepool": "off", "nightscoutSame": "no", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
   "nightscout-treatments": {"libreView": "no", "tidepool": "off", "nightscoutSame": "no", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
-  "librelinkup": {"libreView": "no", "tidepool": "on", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"}
+  "librelinkup": {"libreView": "no", "tidepool": "on", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
+  "minimed": {"libreView": "no", "tidepool": "off", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
+  "carelink": {"libreView": "no", "tidepool": "off", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"},
+  "carelink-treatments": {"libreView": "no", "tidepool": "off", "nightscoutSame": "yes", "nightscoutOther": "yes", "healthConnect": "yes", "followers": "yes", "garmin": "yes", "broadcasts": "no"}
  }
 }

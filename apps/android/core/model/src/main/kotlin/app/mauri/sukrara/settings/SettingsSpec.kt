@@ -215,6 +215,10 @@ object SettingsSpec {
         SettingInfo("source.nightscoutSecret", "secret", null, false, null, "secure:nightscoutSource", "keychain:nightscoutSourceSecret", null, null, null, listOf()),
         SettingInfo("source.libreLinkUpPatient", "string", null, false, null, "state:libreLinkUpPatient", "defaults:libreLinkUpPatient", null, null, null, listOf()),
         SettingInfo("source.libreLinkUpSecret", "secret", null, false, null, "secure:libreLinkUpSource", "keychain:libreLinkUpSourceSecret", null, null, null, listOf()),
+        SettingInfo("source.careLinkCountry", "string", null, false, null, "state:careLinkCountry", "defaults:careLinkCountry", null, null, null, listOf()),
+        SettingInfo("source.careLinkPatient", "string", null, false, null, "state:careLinkPatient", "defaults:careLinkPatient", null, null, null, listOf()),
+        SettingInfo("source.careLinkSecret", "secret", null, false, null, "secure:careLinkSource", "keychain:careLinkSourceSecret", null, null, null, listOf()),
+        SettingInfo("source.miniMedWear", "number", "wear", false, null, "state:miniMedWear", "defaults:miniMedWear", null, null, null, listOf()),
         SettingInfo("source.libreLinkUpWear", "number", "wearLibre", false, null, "state:libreLinkUpWear", "defaults:libreLinkUpWear", null, null, null, listOf()),
         SettingInfo("source.nightscoutWear", "number", "wear", false, null, "state:nightscoutWear", "defaults:nightscoutWear", null, null, null, listOf()),
         SettingInfo("source.jugglucoWear", "number", "wear", false, null, "state:jugglucoWear", "defaults:jugglucoWear", null, null, null, listOf()),
@@ -329,6 +333,10 @@ object SettingsSpec {
         const val NIGHTSCOUT_SOURCE = "nightscoutSource"
         const val LIBRE_LINK_UP_PATIENT = "libreLinkUpPatient"
         const val LIBRE_LINK_UP_SOURCE = "libreLinkUpSource"
+        const val CARE_LINK_COUNTRY = "careLinkCountry"
+        const val CARE_LINK_PATIENT = "careLinkPatient"
+        const val CARE_LINK_SOURCE = "careLinkSource"
+        const val MINI_MED_WEAR = "miniMedWear"
         const val LIBRE_LINK_UP_WEAR = "libreLinkUpWear"
         const val NIGHTSCOUT_WEAR = "nightscoutWear"
         const val JUGGLUCO_WEAR = "jugglucoWear"

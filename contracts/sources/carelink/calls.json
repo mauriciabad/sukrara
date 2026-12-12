@@ -1,0 +1,329 @@
+{
+ "_about": [
+  "CareLink's calls after the sign-in (docs/49 'CareLink' 4-5), each with 'Authorization: Bearer <access>'. 'me' =",
+  "GET {careLink}/users/me -> the role (one containing PARTNER = carepartner, else one containing PATIENT =",
+  "patient, else changed), the username and country. 'patients' = a care partner's GET {careLink}/links/patients",
+  "-> whose glucose: the saved one (schema source.careLinkPatient) while still linked and ACTIVE (else gone: pick",
+  "again), the only one, several = choose (Whose glucose?), none = notShared (the wearer accepts the care partner in",
+  "MiniMed Mobile, docs/51 J5). 'body' = POST {cumulus}/display/message's JSON body ('appVersion' and 'os' from",
+  "poll.json 'headers'; a care partner adds 'patientId'). 'display' = any call's answer -> its outcome: ok; 401 ->",
+  "refresh (once, then ask again; 401 after it -> signedOut); 403 with 'Upgrade application' -> retired (health",
+  "'stopped'); another 403 -> signedOut; 429 -> rateLimited; 404 -> retired; 5xx -> server (health",
+  "'unreachable'); anything else -> changed. Redirects are never followed."
+ ],
+ "me": [
+  {
+   "name": "the wearer's own login (outside the US)",
+   "code": 200,
+   "body": {
+    "role": "PATIENT_OUS",
+    "username": "wearer_a",
+    "country": "ES",
+    "firstName": "Alex",
+    "lastName": "Example"
+   },
+   "expect": {
+    "outcome": "ok",
+    "role": "patient",
+    "username": "wearer_a",
+    "country": "ES"
+   }
+  },
+  {
+   "name": "the wearer's own login (US)",
+   "code": 200,
+   "body": {
+    "role": "PATIENT",
+    "username": "wearer_b",
+    "country": "US"
+   },
+   "expect": {
+    "outcome": "ok",
+    "role": "patient",
+    "username": "wearer_b",
+    "country": "US"
+   }
+  },
+  {
+   "name": "a care partner account (outside the US)",
+   "code": 200,
+   "body": {
+    "role": "CARE_PARTNER_OUS",
+    "username": "partner_c",
+    "country": "ES"
+   },
+   "expect": {
+    "outcome": "ok",
+    "role": "carepartner",
+    "username": "partner_c",
+    "country": "ES"
+   }
+  },
+  {
+   "name": "a care partner account (US)",
+   "code": 200,
+   "body": {
+    "role": "CARE_PARTNER",
+    "username": "partner_d",
+    "country": "US"
+   },
+   "expect": {
+    "outcome": "ok",
+    "role": "carepartner",
+    "username": "partner_d",
+    "country": "US"
+   }
+  },
+  {
+   "name": "a role Sukrara doesn't know",
+   "code": 200,
+   "body": {
+    "role": "CLINICIAN",
+    "username": "x"
+   },
+   "expect": {
+    "outcome": "changed"
+   }
+  },
+  {
+   "name": "the token no longer valid",
+   "code": 401,
+   "body": null,
+   "expect": {
+    "outcome": "refresh"
+   }
+  }
+ ],
+ "patients": [
+  {
+   "name": "one patient: it",
+   "answer": [
+    {
+     "username": "wearer_a",
+     "firstName": "Alex",
+     "lastName": "Example",
+     "status": "ACTIVE"
+    }
+   ],
+   "saved": null,
+   "expect": {
+    "pick": "wearer_a"
+   }
+  },
+  {
+   "name": "two patients: choose",
+   "answer": [
+    {
+     "username": "wearer_a",
+     "firstName": "Alex",
+     "lastName": "Example",
+     "status": "ACTIVE"
+    },
+    {
+     "username": "wearer_e",
+     "firstName": "Leo",
+     "lastName": "Example",
+     "status": "ACTIVE"
+    }
+   ],
+   "saved": null,
+   "expect": {
+    "pick": null,
+    "why": "choose",
+    "choices": [
+     "wearer_a",
+     "wearer_e"
+    ]
+   }
+  },
+  {
+   "name": "the saved one still linked",
+   "answer": [
+    {
+     "username": "wearer_a",
+     "firstName": "Alex",
+     "lastName": "Example",
+     "status": "ACTIVE"
+    },
+    {
+     "username": "wearer_e",
+     "firstName": "Leo",
+     "lastName": "Example",
+     "status": "ACTIVE"
+    }
+   ],
+   "saved": "wearer_e",
+   "expect": {
+    "pick": "wearer_e"
+   }
+  },
+  {
+   "name": "the saved one removed this care partner: gone (pick again)",
+   "answer": [
+    {
+     "username": "wearer_a",
+     "firstName": "Alex",
+     "lastName": "Example",
+     "status": "ACTIVE"
+    }
+   ],
+   "saved": "wearer_e",
+   "expect": {
+    "pick": null,
+    "why": "gone"
+   }
+  },
+  {
+   "name": "no patient (the wearer hasn't accepted yet, or removed it): none",
+   "answer": [],
+   "saved": null,
+   "expect": {
+    "pick": null,
+    "why": "none"
+   }
+  },
+  {
+   "name": "a pending link doesn't count",
+   "answer": [
+    {
+     "username": "wearer_e",
+     "firstName": "Leo",
+     "lastName": "Example",
+     "status": "PENDING"
+    }
+   ],
+   "saved": null,
+   "expect": {
+    "pick": null,
+    "why": "none"
+   }
+  }
+ ],
+ "body": [
+  {
+   "name": "the wearer's own",
+   "role": "patient",
+   "username": "wearer_a",
+   "patient": null,
+   "expect": {
+    "username": "wearer_a",
+    "role": "patient",
+    "appVersion": "3.8.0",
+    "os": "android"
+   }
+  },
+  {
+   "name": "a care partner: the patient picked",
+   "role": "carepartner",
+   "username": "partner_c",
+   "patient": "wearer_e",
+   "expect": {
+    "username": "partner_c",
+    "role": "carepartner",
+    "appVersion": "3.8.0",
+    "os": "android",
+    "patientId": "wearer_e"
+   }
+  }
+ ],
+ "display": [
+  {
+   "name": "the data",
+   "code": 200,
+   "body": {
+    "metadata": {},
+    "patientData": {}
+   },
+   "refreshed": false,
+   "retryAfter": null,
+   "expect": {
+    "outcome": "ok"
+   }
+  },
+  {
+   "name": "the access token expired: refresh once and ask again",
+   "code": 401,
+   "body": null,
+   "refreshed": false,
+   "retryAfter": null,
+   "expect": {
+    "outcome": "refresh"
+   }
+  },
+  {
+   "name": "401 again after the refresh: signed out",
+   "code": 401,
+   "body": null,
+   "refreshed": true,
+   "retryAfter": null,
+   "expect": {
+    "outcome": "signedOut"
+   }
+  },
+  {
+   "name": "Medtronic refuses this app version",
+   "code": 403,
+   "body": {
+    "message": "Upgrade application"
+   },
+   "refreshed": false,
+   "retryAfter": null,
+   "expect": {
+    "outcome": "retired"
+   }
+  },
+  {
+   "name": "forbidden otherwise (the care partner link removed): signed out",
+   "code": 403,
+   "body": {
+    "message": "Forbidden"
+   },
+   "refreshed": false,
+   "retryAfter": null,
+   "expect": {
+    "outcome": "signedOut"
+   }
+  },
+  {
+   "name": "asked to wait",
+   "code": 429,
+   "body": null,
+   "refreshed": false,
+   "retryAfter": 600,
+   "expect": {
+    "outcome": "rateLimited",
+    "retryAfter": 600
+   }
+  },
+  {
+   "name": "the endpoint gone",
+   "code": 404,
+   "body": null,
+   "refreshed": false,
+   "retryAfter": null,
+   "expect": {
+    "outcome": "retired"
+   }
+  },
+  {
+   "name": "CareLink down (a release, an outage)",
+   "code": 503,
+   "body": null,
+   "refreshed": false,
+   "retryAfter": null,
+   "expect": {
+    "outcome": "server"
+   }
+  },
+  {
+   "name": "an answer that isn't CareLink's",
+   "code": 302,
+   "body": null,
+   "refreshed": false,
+   "retryAfter": null,
+   "expect": {
+    "outcome": "changed"
+   }
+  }
+ ]
+}

@@ -1,0 +1,651 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Writes the MiniMed notification fixtures (python3 -I generate.py): notification.json, slots.json, health.json.
+# docs/51 "Contracts", docs/49 "The notification". The rules below are THE reference both readers implement (Android
+# :core:model minimed/MiniMedRead, MiniMedSlots, MiniMedHealth; the Mac only the CareLink half of health.json); change
+# a rule or a case here, run it, review the diff.
+# Synthetic only: the words are our own (never MiniMed's strings), the readings are made up. The view ids, the
+# drawable names and the status channel's prefix are MiniMed's resource names (identifiers the reader looks up by name
+# in the installed app, docs/49): the reader needs them, nothing a person reads.
+import json
+import math
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def dump(name, obj):
+    with open(os.path.join(HERE, name), "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
+# ================================================================== notification.json: one post -> what it says
+
+STATUS_CHANNEL = "STATUS_CHANNEL_ID"  # the status notification's channel id starts with it
+VIEWS = ["sg", "sg_value", "sg_trend", "updating", "reconnecting_to_pump", "message", "message_icon",
+         "message_active_insulin_value", "auto_mode_shield", "plgm_state"]
+ARROWS = {}
+for n in (1, 2, 3):
+    for d, sign in (("up", 1), ("down", -1)):
+        for tone in ("black", "white"):
+            ARROWS[f"sg_rate_{n}_{'arrow' if n == 1 else 'arrows'}_{d}_{tone}"] = sign * n
+MGDL_RANGE = (40, 400)  # what MiniMed shows; outside it: its high / low phrases
+MMOL_RANGE = (2.2, 22.2)
+MMOL = 18.0182
+
+# The words a reader loads from the installed app, per language, in the shapes the app has them: the unit words, the
+# high / low phrases in three forms (with a line break; without the unit, 'nu'; one line with the unit as %s, 'line'),
+# the status texts, the active-insulin label and value format, and the sensor messages with their kind. Our own words.
+WORDS = {
+    "en": {
+        "sep": ".", "mgdl": "mg/dL", "mmol": "mmol/L", "empty": "--- {unit}", "updating": "Refreshing…",
+        "reconnecting": "Looking for the pump…", "iobLabel": "Insulin on board", "iob": "{v} U",
+        "high": {"mgdl": ["Over 400\nmg/dL", "Over 400", "Over 400 %s"], "mmol": ["Over 22.2\nmmol/L", "Over 22.2", "Over 22.2 %s"]},
+        "low40": {"mgdl": ["Under 40\nmg/dL", "Under 40", "Under 40 %s"], "mmol": ["Under 2.2\nmmol/L", "Under 2.2", "Under 2.2 %s"]},
+        "low50": {"mgdl": ["Under 50\nmg/dL", "Under 50", "Under 50 %s"], "mmol": ["Under 2.8\nmmol/L", "Under 2.8", "Under 2.8 %s"]},
+        "messages": {"warmUp": "Sensor getting ready", "noSignal": "Sensor not heard", "calibration": "Fingerstick needed",
+                     "suspended": "Insulin paused"},
+    },
+    "es": {
+        "sep": ",", "mgdl": "mg/dL", "mmol": "mmol/L", "empty": "--- {unit}", "updating": "Refrescando…",
+        "reconnecting": "Buscando la bomba…", "iobLabel": "Insulina a bordo", "iob": "{v} U",
+        "high": {"mgdl": ["Más de 400\nmg/dL", "Más de 400", "Más de 400 %s"], "mmol": ["Más de 22,2\nmmol/L", "Más de 22,2", "Más de 22,2 %s"]},
+        "low40": {"mgdl": ["Menos de 40\nmg/dL", "Menos de 40", "Menos de 40 %s"], "mmol": ["Menos de 2,2\nmmol/L", "Menos de 2,2", "Menos de 2,2 %s"]},
+        "low50": {"mgdl": ["Menos de 50\nmg/dL", "Menos de 50", "Menos de 50 %s"], "mmol": ["Menos de 2,8\nmmol/L", "Menos de 2,8", "Menos de 2,8 %s"]},
+        "messages": {"warmUp": "Sensor preparándose", "noSignal": "Sin noticias del sensor", "calibration": "Hace falta un pinchazo",
+                     "suspended": "Insulina en pausa"},
+    },
+    "de": {
+        "sep": ",", "mgdl": "mg/dl", "mmol": "mmol/l", "empty": "--- {unit}", "updating": "Wird erneuert …",
+        "reconnecting": "Pumpe wird gesucht …", "iobLabel": "Insulin im Körper", "iob": "{v} E",
+        "high": {"mgdl": ["Mehr als 400\nmg/dl", "Mehr als 400", "Mehr als 400 %s"], "mmol": ["Mehr als 22,2\nmmol/l", "Mehr als 22,2", "Mehr als 22,2 %s"]},
+        "low40": {"mgdl": ["Weniger als 40\nmg/dl", "Weniger als 40", "Weniger als 40 %s"], "mmol": ["Weniger als 2,2\nmmol/l", "Weniger als 2,2", "Weniger als 2,2 %s"]},
+        "low50": {"mgdl": ["Weniger als 50\nmg/dl", "Weniger als 50", "Weniger als 50 %s"], "mmol": ["Weniger als 2,8\nmmol/l", "Weniger als 2,8", "Weniger als 2,8 %s"]},
+        "messages": {"warmUp": "Sensor macht sich bereit", "noSignal": "Sensor nicht gehört", "calibration": "Blutzucker messen",
+                     "suspended": "Insulin pausiert"},
+    },
+}
+LIMITS = {"high": 400, "low40": 40, "low50": 50}
+
+
+def norm(s):
+    """THE text normalisation: … and ... as one '.', any run of whitespace (space, tab, line break) as one space,
+    trimmed, lower case (locale-independent). Applied to the loaded words and to every text compared with them."""
+    s = s.replace("…", ".").replace("...", ".")
+    s = re.sub(r"[ \t\n\r\f\v]+", " ", s).strip()
+    return s.lower()
+
+
+def vocabulary():
+    """What the loader gives the reader: every language's words, normalised and merged."""
+    mg, mmol, high, low, msgs = set(), set(), {}, {}, {}
+    for w in WORDS.values():
+        mg.add(norm(w["mgdl"]))
+        mmol.add(norm(w["mmol"]))
+        for key, limit in LIMITS.items():
+            into = high if key == "high" else low
+            for unit in ("mgdl", "mmol"):
+                plain, nu, line = w[key][unit]
+                into[norm(plain)] = limit
+                into[norm(nu)] = limit
+                into[norm(line.replace("%s", w[unit]))] = limit
+        for kind, text in w["messages"].items():
+            msgs[norm(text)] = kind
+    return {
+        "mgdl": sorted(mg), "mmol": sorted(mmol),
+        "high": dict(sorted(high.items())), "low": dict(sorted(low.items())),
+        "arrows": ARROWS, "messages": dict(sorted(msgs.items())),
+    }
+
+
+VOCAB = vocabulary()
+NUMBER = re.compile(r"([0-9]{1,3}(?:[.,][0-9]{1,3})?)")
+VALUE = re.compile(r"^([0-9]{1,3}(?:[.,][0-9]{1,2})?) ?(.*)$")
+TITLE = re.compile(r"^[ \t]*([↑↓⇈⇊]*)[ \t]*([0-9]{1,3}(?:[.,][0-9]{1,2})?)[ \t]*(.*?)[ \t]*$")
+TITLE_ARROWS = {"↑": 1, "↓": -1, "⇈": 2, "⇊": -2}
+
+
+def number(s):
+    m = NUMBER.search(s or "")
+    return float(m.group(1).replace(",", ".")) if m else None
+
+
+def round_half_up(x):
+    return int(math.floor(x + 0.5))
+
+
+def unit_of(word, shown, v):
+    w = norm(word)
+    if w in v["mgdl"]:
+        return "mg/dL"
+    if w in v["mmol"]:
+        return "mmol/L"
+    if w == "":
+        return "mmol/L" if ("." in shown or "," in shown or float(shown.replace(",", ".")) < 35) else "mg/dL"
+    return None
+
+
+def to_mgdl(value, unit):
+    if unit == "mg/dL":
+        return int(value) if MGDL_RANGE[0] <= value <= MGDL_RANGE[1] and value == math.floor(value) else None
+    return round_half_up(value * MMOL) if MMOL_RANGE[0] <= value <= MMOL_RANGE[1] else None
+
+
+def result(state, **kw):
+    r = {"state": state, "mgdl": None, "unit": None, "arrows": None, "iob": None, "smartGuard": None,
+         "message": None, "messageKind": None, "via": None}
+    r.update(kw)
+    return r
+
+
+def decide(snap, v=VOCAB):
+    """One post -> what it says. IGNORED: not MiniMed's status notification (not ongoing; neither the status layout nor
+    the status channel). Then the layout by view id when it has `sg_value`, else the title and text."""
+    if not snap["ongoing"]:
+        return result("IGNORED")
+    views = snap["views"]
+    if views is not None and views.get("sg_value") is not None:
+        return layout(snap, views, v)
+    if (snap["channel"] or "").startswith(STATUS_CHANNEL):
+        return text(snap, v)
+    return result("IGNORED")
+
+
+def layout(snap, views, v):
+    def shown(name):
+        x = views.get(name)
+        return x is not None and x["shown"]
+
+    iobv = views.get("message_active_insulin_value")
+    iob = number(iobv["text"]) if iobv is not None else None
+    base = {"iob": iob, "smartGuard": shown("auto_mode_shield"), "via": "layout"}
+    if shown("reconnecting_to_pump"):
+        return result("RECONNECTING", **base)
+    if shown("updating"):
+        return result("UPDATING", **base)
+    if not shown("sg"):
+        msg = (views.get("message") or {}).get("text")
+        if shown("message") and msg and msg.strip():
+            return result("MESSAGE", message=msg, messageKind=v["messages"].get(norm(msg)), **base)
+        return result("NOT_RECOGNISED", **base)
+    raw = norm(views["sg_value"]["text"] or "")
+    if raw in v["high"]:
+        return result("HIGH", mgdl=v["high"][raw], **base)
+    if raw in v["low"]:
+        return result("LOW", mgdl=v["low"][raw], **base)
+    m = VALUE.match(raw)
+    if not m:
+        if not re.search(r"[0-9]", raw) and "--" in raw:
+            return result("NO_VALUE", **base)
+        return result("NOT_RECOGNISED", **base)
+    shown_n = m.group(1)
+    unit = unit_of(m.group(2), shown_n, v)
+    if unit is None:
+        return result("NOT_RECOGNISED", **base)
+    mgdl = to_mgdl(float(shown_n.replace(",", ".")), unit)
+    if mgdl is None:
+        return result("NOT_RECOGNISED", **base)
+    arrows = 0
+    if shown("sg_trend"):
+        d = views["sg_trend"].get("drawable")
+        if d not in v["arrows"]:
+            return result("NOT_RECOGNISED", **base)
+        arrows = v["arrows"][d]
+    t = NUMBER.search(snap["title"] or "")
+    if t and t.group(1).replace(",", ".") != shown_n.replace(",", "."):
+        return result("NOT_RECOGNISED", **base)
+    return result("VALUE", mgdl=mgdl, unit=unit, arrows=arrows, **base)
+
+
+def text(snap, v):
+    found = NUMBER.findall(snap["text"] or "")
+    iob = float(found[-1].replace(",", ".")) if found else None
+    base = {"iob": iob, "via": "text"}
+    title = snap["title"]
+    if title is None:
+        return result("NOT_RECOGNISED", **base)
+    nt = norm(title)
+    if nt in v["high"]:
+        return result("HIGH", mgdl=v["high"][nt], **base)
+    if nt in v["low"]:
+        return result("LOW", mgdl=v["low"][nt], **base)
+    m = TITLE.match(title)
+    if not m:
+        return result("NOT_RECOGNISED", **base)
+    unit = unit_of(m.group(3), m.group(2), v)
+    if unit is None:
+        return result("NOT_RECOGNISED", **base)
+    mgdl = to_mgdl(float(m.group(2).replace(",", ".")), unit)
+    if mgdl is None:
+        return result("NOT_RECOGNISED", **base)
+    return result("VALUE", mgdl=mgdl, unit=unit, arrows=sum(TITLE_ARROWS[c] for c in m.group(1)), **base)
+
+
+# ------------------------------------------------------------------ the cases
+
+T = 1797120000  # a post time (2026-12-12 21:20 UTC); only slots.json uses times
+
+
+def view(shown=True, text=None, drawable=None, kind="text"):
+    if kind == "image":
+        return {"shown": shown, "drawable": drawable}
+    if kind == "flag":
+        return {"shown": shown}
+    return {"shown": shown, "text": text}
+
+
+def status(w, value=None, drawable=None, updating=False, reconnecting=False, message=None, iob="1{sep}250",
+           shield=True):
+    """MiniMed's status layout filled the way the app fills it (docs/49 SelfTest): every view present."""
+    return {
+        "sg": view(value is not None, kind="flag"),
+        "sg_value": view(value is not None, value),
+        "sg_trend": view(drawable is not None, drawable=drawable, kind="image"),
+        "updating": view(updating, w["updating"] if updating else None),
+        "reconnecting_to_pump": view(reconnecting, w["reconnecting"] if reconnecting else None),
+        "message": view(message is not None, message),
+        "message_icon": view(message is not None, kind="flag"),
+        "message_active_insulin_value": view(True, w["iob"].format(v=iob.format(sep=w["sep"]))),
+        "auto_mode_shield": view(shield, kind="flag"),
+        "plgm_state": view(False, kind="flag"),
+    }
+
+
+def snap(views, title=None, text_=None, ongoing=True, channel=STATUS_CHANNEL + "_1"):
+    return {"ongoing": ongoing, "channel": channel, "postTime": T, "title": title, "text": text_, "views": views}
+
+
+def arrow_title(arrows, n, unit):
+    return ("↑" * arrows if arrows > 0 else "↓" * -arrows) + f" {n} {unit}"
+
+
+cases = []
+
+
+def C(name, s, expect=None):
+    got = decide(s)
+    if expect is not None:
+        for k, want in expect.items():
+            assert got[k] == want, (name, k, got[k], want)
+    cases.append({"name": name, "snapshot": s, "expect": got})
+
+
+trend_list = [(0, None)] + [(sign * n, f"sg_rate_{n}_{'arrow' if n == 1 else 'arrows'}_{d}_white")
+                            for n in (1, 2, 3) for d, sign in (("up", 1), ("down", -1))]
+for lang, w in WORDS.items():
+    sep = w["sep"]
+    mmol_n = f"7{sep}6"
+    for arrows, drawable in trend_list:
+        C(f"{lang}: 137 mg/dL, {arrows} arrows", snap(status(w, f"137 {w['mgdl']}", drawable), arrow_title(arrows, 137, w["mgdl"])),
+          {"state": "VALUE", "mgdl": 137, "unit": "mg/dL", "arrows": arrows, "iob": 1.25, "smartGuard": True})
+        C(f"{lang}: {mmol_n} mmol/L, {arrows} arrows", snap(status(w, f"{mmol_n} {w['mmol']}", drawable), arrow_title(arrows, mmol_n, w["mmol"])),
+          {"state": "VALUE", "mgdl": 137, "unit": "mmol/L", "arrows": arrows})
+    for key, limit in LIMITS.items():
+        state = "HIGH" if key == "high" else "LOW"
+        for unit in ("mgdl", "mmol"):
+            plain, nu, line = w[key][unit]
+            C(f"{lang}: {key} {unit}, with a line break", snap(status(w, plain), plain), {"state": state, "mgdl": limit})
+            C(f"{lang}: {key} {unit}, without the unit", snap(status(w, nu)), {"state": state, "mgdl": limit})
+            C(f"{lang}: {key} {unit}, on one line", snap(status(w, line.replace("%s", w[unit]))), {"state": state, "mgdl": limit})
+    empty = w["empty"].format(unit=w["mgdl"])
+    C(f"{lang}: no value yet", snap(status(w, empty), empty), {"state": "NO_VALUE"})
+    C(f"{lang}: updating", snap(status(w, updating=True), w["updating"]), {"state": "UPDATING"})
+    C(f"{lang}: reconnecting to the pump, no active insulin", snap(status(w, reconnecting=True, iob="---"), w["reconnecting"]),
+      {"state": "RECONNECTING", "iob": None})
+    for kind, msg in w["messages"].items():
+        C(f"{lang}: a sensor message ({kind})", snap(status(w, message=msg), msg), {"state": "MESSAGE", "message": msg, "messageKind": kind})
+    C(f"{lang}: a message Sukrara doesn't know: said as it is", snap(status(w, message="Lorem ipsum"), "Lorem ipsum"),
+      {"state": "MESSAGE", "messageKind": None})
+    # refused, never guessed
+    C(f"{lang}: 999 mg/dL is out of range", snap(status(w, f"999 {w['mgdl']}")), {"state": "NOT_RECOGNISED"})
+    C(f"{lang}: 30 mmol/L is out of range", snap(status(w, f"30 {w['mmol']}")), {"state": "NOT_RECOGNISED"})
+    C(f"{lang}: an unknown unit word", snap(status(w, "137 xyz")), {"state": "NOT_RECOGNISED"})
+    C(f"{lang}: words in the value's place", snap(status(w, "Lorem ipsum")), {"state": "NOT_RECOGNISED"})
+    C(f"{lang}: the title disagrees with the layout", snap(status(w, f"137 {w['mgdl']}"), f" 150 {w['mgdl']}"), {"state": "NOT_RECOGNISED"})
+    C(f"{lang}: a fractional mg/dL", snap(status(w, f"137{sep}5 {w['mgdl']}")), {"state": "NOT_RECOGNISED"})
+    C(f"{lang}: an arrow picture Sukrara doesn't know", snap(status(w, f"137 {w['mgdl']}", "sg_rate_4_arrows_up_white")), {"state": "NOT_RECOGNISED"})
+    C(f"{lang}: neither a value nor a message", snap(status(w)), {"state": "NOT_RECOGNISED"})
+    # the text path: the layout gone (MiniMed changed it), the status channel still
+    iob_text = f"{w['iobLabel']} " + w["iob"].format(v=f"1{sep}250")
+    C(f"{lang}: text, rising", snap(None, f"↑ 168 {w['mgdl']}", iob_text), {"state": "VALUE", "mgdl": 168, "arrows": 1, "iob": 1.25, "via": "text", "smartGuard": None})
+    C(f"{lang}: text, steady", snap(None, f" 137 {w['mgdl']}", iob_text), {"state": "VALUE", "mgdl": 137, "arrows": 0, "via": "text"})
+    C(f"{lang}: text, mmol/L", snap(None, f" {mmol_n} {w['mmol']}", iob_text), {"state": "VALUE", "mgdl": 137, "unit": "mmol/L", "via": "text"})
+    C(f"{lang}: text, high", snap(None, w["high"]["mgdl"][0]), {"state": "HIGH", "mgdl": 400, "via": "text"})
+    C(f"{lang}: text, words only", snap(None, "MiniMed Mobile"), {"state": "NOT_RECOGNISED", "via": "text"})
+
+en = WORDS["en"]
+other = {k: None for k in VIEWS}
+other["notification_header"] = view(True, "Low glucose")
+C("another of MiniMed's layouts on the status channel: its ids are missing, the title decides",
+  snap(other, " 137 mg/dL"), {"state": "VALUE", "mgdl": 137, "via": "text", "iob": None})
+C("an alert (not ongoing) is ignored, whatever it says",
+  snap(status(en, "55 mg/dL"), " 55 mg/dL", ongoing=False, channel="ALERT_CHANNEL_ID_2"), {"state": "IGNORED"})
+C("another ongoing notification of MiniMed's (not the status one) is ignored",
+  snap(None, "Sending logs", ongoing=True, channel="LOGS_CHANNEL_ID"), {"state": "IGNORED"})
+C("SmartGuard off: the shield hidden", snap(status(en, "120 mg/dL", shield=False), " 120 mg/dL"),
+  {"state": "VALUE", "smartGuard": False})
+C("an arrow shown without a picture", snap(dict(status(en, "120 mg/dL"), sg_trend=view(True, drawable=None, kind="image")), " 120 mg/dL"),
+  {"state": "NOT_RECOGNISED"})
+C("the value's view hidden by its parent: a message instead", snap(dict(status(en, message=en["messages"]["noSignal"]))),
+  {"state": "MESSAGE", "messageKind": "noSignal"})
+C("German active insulin with a comma", snap(status(WORDS["de"], "120 mg/dl", iob="0{sep}500"), " 120 mg/dl"),
+  {"state": "VALUE", "iob": 0.5})
+C("a value without a unit word: a whole number is mg/dL", snap(status(en, "120")), {"state": "VALUE", "unit": "mg/dL", "mgdl": 120})
+C("a value without a unit word: a decimal is mmol/L", snap(status(en, "6.7")), {"state": "VALUE", "unit": "mmol/L", "mgdl": 121})
+C("the edges: 40 mg/dL", snap(status(en, "40 mg/dL")), {"state": "VALUE", "mgdl": 40})
+C("the edges: 400 mg/dL", snap(status(en, "400 mg/dL")), {"state": "VALUE", "mgdl": 400})
+C("the edges: 2.2 mmol/L", snap(status(en, "2.2 mmol/L")), {"state": "VALUE", "mgdl": 40})
+C("the edges: 22.2 mmol/L", snap(status(en, "22.2 mmol/L")), {"state": "VALUE", "mgdl": 400})
+C("39 mg/dL is below what MiniMed shows: refused", snap(status(en, "39 mg/dL")), {"state": "NOT_RECOGNISED"})
+
+dump("notification.json", {
+    "_about": [
+        "THE MiniMed Mobile notification reader (docs/51 'Contracts', docs/49 'The notification'): one post of MiniMed",
+        "Mobile's ongoing status notification -> what it says. Run by Android MiniMedReadTest (:core:model, pure JVM);",
+        "every future reader takes the same snapshot. Synthetic: the words are Sukrara's own, in three languages (one with",
+        "a comma decimal); the view ids, drawable names and the status channel's prefix are MiniMed's resource names, which",
+        "the reader looks up by name in the installed app. 'words' = what the loader reads per language (unit words; the",
+        "high / low phrases with a line break, without the unit, on one line with the unit as %s; the status texts; the",
+        "sensor messages and their kind); 'vocabulary' = what the reader gets: every language's words through 'norm' and",
+        "merged ('high' / 'low': phrase -> the limit in mg/dL; 'arrows': drawable name -> arrows, + up, - down;",
+        "'messages': message -> its kind). 'norm' = … and ... as one '.', each run of whitespace (space, tab, line break)",
+        "as one space, trimmed, lower case (locale-independent).",
+        "'snapshot' = {ongoing, channel, postTime (epoch s), title, text, views}: 'views' by MiniMed's view id, each",
+        "{shown, text} / {shown, drawable} / {shown}, null = the layout has no such view; 'views' null = no custom layout.",
+        "'shown' = visible up to the layout's root (the extractor's job); 'drawable' = the arrow picture's name as the",
+        "extractor matched it against MiniMed's arrows (null = no match).",
+        "The rule (generate.py 'decide'), first match: not ongoing -> IGNORED. With 'sg_value' in the layout, by view:",
+        "reconnecting_to_pump shown -> RECONNECTING; updating shown -> UPDATING; sg hidden -> MESSAGE when message is shown",
+        "and not blank (its text as it is, its kind from 'messages' or null), else NOT_RECOGNISED; the value's text",
+        "normalised is a high / low phrase -> HIGH / LOW with its limit; '<number> <unit word>' (number = 1-3 digits, '.'",
+        "or ',' and 1-2 decimals) else '---' without digits -> NO_VALUE; the unit from the unit words (none: a decimal or",
+        "a number under 35 is mmol/L); in range (40-400 whole mg/dL, 2.2-22.2 mmol/L -> mg/dL = round half up of x",
+        "18.0182); sg_trend shown -> its drawable must be a known arrow; the title's first number, if any, must equal the",
+        "value's -> VALUE. Anything else NOT_RECOGNISED, never a guess. Without 'sg_value': the status channel (its id",
+        "starts with 'statusChannel') -> the title and text ('via' text): a high / low phrase, else '<arrows> <number>",
+        "<unit>' with ↑ ↓ (1) ⇈ ⇊ (2) as arrows; the active insulin = the text's last number. Else IGNORED.",
+        "'expect': state VALUE / HIGH / LOW / NO_VALUE / UPDATING / RECONNECTING / MESSAGE / NOT_RECOGNISED / IGNORED,",
+        "mgdl (VALUE; the limit for HIGH / LOW), unit, arrows, iob (the first number of message_active_insulin_value,",
+        "null when it has none: '--- U'), smartGuard (auto_mode_shield shown; null on the text path), message,",
+        "messageKind, via (layout / text). Every key is always there."
+    ],
+    "statusChannel": STATUS_CHANNEL,
+    "views": VIEWS,
+    "words": WORDS,
+    "vocabulary": VOCAB,
+    "cases": cases,
+})
+
+
+# ================================================================== slots.json: posts -> readings
+
+SLOTS = {"delay_s": 65, "settle_s": 5, "slot_s": 300, "window_s": [40, 150], "learn": 6, "learnMin": 3,
+         "resetOff_s": 30}
+RATE = {0: 0.0, 1: 1.5, -1: -1.5, 2: 2.5, -2: -2.5, 3: 3.5, -3: -3.5}
+LO, HI = 39, 401
+GLUCOSE = ("VALUE", "HIGH", "LOW")
+
+
+def circ(d, slot=SLOTS["slot_s"]):
+    """d folded into (-slot/2, slot/2]."""
+    d %= slot
+    return d - slot if d > slot // 2 else d
+
+
+def phase_of(offsets):
+    ref = offsets[0]
+    ds = sorted(circ(o - ref) for o in offsets)
+    return (ref + ds[(len(ds) - 1) // 2]) % SLOTS["slot_s"]
+
+
+def slots(posts, care_link_phase=None):
+    """posts: [post time, state, mgdl, arrows] (decided). Returns (readings [t, mgdl, rate], final phase)."""
+    s = SLOTS
+    settled = []
+    for p in posts:
+        if settled and p[0] - settled[-1][0] <= s["settle_s"]:
+            settled[-1] = p  # a burst settles to its last post
+        else:
+            settled.append(p)
+    offsets, last, out = [], None, []
+    phase = care_link_phase
+    for post, state, mgdl, arrows in settled:
+        if state not in GLUCOSE:
+            continue
+        value = mgdl if state == "VALUE" else (HI if state == "HIGH" else LO)
+        rate = RATE[arrows] if state == "VALUE" else None
+        changed = last is None or value != last[1]
+        if changed and last is not None:
+            off = (post - s["delay_s"]) % s["slot_s"]
+            if care_link_phase is None:
+                if phase is not None and abs(circ(off - phase)) > s["resetOff_s"]:
+                    offsets = []
+                    phase = None
+                offsets = (offsets + [off])[-s["learn"]:]
+                phase = phase_of(offsets) if len(offsets) >= s["learnMin"] else None
+        g = None
+        if phase is not None:
+            k = math.ceil((post - s["window_s"][1] - phase) / s["slot_s"])
+            cand = phase + k * s["slot_s"]
+            if s["window_s"][0] <= post - cand <= s["window_s"][1]:
+                g = cand
+        if g is not None:
+            if changed or last is None or g != last[0]:
+                last = (g, value)
+                out.append([g, value, rate])
+        elif changed:
+            last = (post - s["delay_s"], value)
+            out.append([post - s["delay_s"], value, rate])
+    # a re-send of a slot replaces it: the last one per time stays
+    seen = {}
+    for r in out:
+        seen[r[0]] = r
+    return [seen[t] for t in sorted(seen)], phase
+
+
+seqs = []
+
+
+def S(name, posts, care_link_phase=None, expect=None, about=None):
+    readings, phase = slots(posts, care_link_phase)
+    if expect is not None:
+        assert readings == expect, (name, readings)
+    c = {"name": name}
+    if about:
+        c["about"] = about
+    c.update({"careLinkPhase": care_link_phase, "posts": posts, "readings": readings, "phase": phase})
+    seqs.append(c)
+
+
+def V(t, mgdl, arrows=0):
+    return [t, "VALUE", mgdl, arrows]
+
+
+# the pump's grid at 0, 300, 600 … (seconds); MiniMed posts 55-76 s after each reading (docs/49)
+S("a changing value: unsnapped until the phase is learnt (3 changes), then on the grid",
+  [V(55, 120), V(367, 124, 1), V(676, 129, 1), V(960, 135, 2), V(1270, 138, 1), V(1565, 140)],
+  about="the first reading at its post - 65; the phase is the median of (post - 65) mod 300 over the changes")
+S("the 20:19 double post: the old glucose with the new active insulin, then the new one 1 s later: one reading",
+  [V(60, 120), V(365, 124), V(665, 128), V(975, 128), V(976, 133, 1)])
+S("a steady value with the phase known: one reading per slot",
+  [V(65, 118)] + [V(65 + 300 * i, 118) for i in range(1, 4)], care_link_phase=0)
+S("a steady value before the phase is known: only the first (a re-post can't be told from a new slot)",
+  [V(60, 118), V(362, 118), V(661, 118)])
+S("active insulin changes mid-cycle re-post the same glucose: ignored",
+  [V(65, 120), V(200, 120), V(250, 120), V(366, 123)], care_link_phase=0)
+S("reconnect, updating, no value, then the value",
+  [V(65, 120), [330, "RECONNECTING", None, None], [600, "RECONNECTING", None, None], [905, "UPDATING", None, None],
+   [930, "NO_VALUE", None, None], V(966, 131, 1)], care_link_phase=0)
+S("the phase from CareLink: snapped from the first post (an active notification found at connect)",
+  [V(-170, 120), V(131, 122)], care_link_phase=10, about="CareLink's grid mapped to the phone clock: 10")
+S("high and low phrases: HI and LO, no rate",
+  [V(65, 380, 2), [366, "HIGH", 400, None], [665, "HIGH", 400, None], [966, "LOW", 50, None]], care_link_phase=0)
+S("a jump off the grid (the pump's clock changed): the phase starts over",
+  [V(60, 120), V(365, 124), V(665, 128), V(966, 131), V(1150, 135), V(1450, 139), V(1752, 142), V(2050, 145)])
+S("a post outside every window with the same value (late re-post): ignored",
+  [V(65, 120), V(220, 120)], care_link_phase=0)
+S("not recognised or a message: no reading, the next value still counts",
+  [V(65, 120), [366, "NOT_RECOGNISED", None, None], [665, "MESSAGE", None, None], V(966, 120)], care_link_phase=0)
+
+dump("slots.json", {
+    "_about": [
+        "MiniMed Mobile's posts -> readings (docs/51 D2, docs/49 'Timing'): the notification has no reading time, its post",
+        "comes 55-76 s after the sensor's reading, and a post can repeat the previous value. Run by Android",
+        "MiniMedSlotsTest. 'posts' = [post time s, state, mg/dL (the limit for HIGH / LOW), arrows] as notification.json",
+        "decides them; 'readings' = [t, mg/dL, rate] (rate mg/dL/min from the pump's arrows, D3: 0, ±1.5, ±2.5, ±3.5 for",
+        "0-3; HIGH = 401 (HI) and LOW = 39 (LO), no rate). The rule (generate.py 'slots'): posts within 'settle_s' of the",
+        "previous one settle to the last; only glucose posts (VALUE / HIGH / LOW) count. A value change (not the first",
+        "post) adds (post - delay_s) mod slot_s to the last 'learn' offsets; one more than 'resetOff_s' (circular) from",
+        "the phase starts them over; the phase = their circular median (the lower middle) once there are 'learnMin',",
+        "unless CareLink's phase is known ('careLinkPhase': its grid on the phone's clock, which then never moves here).",
+        "With a phase, the grid time g with post - g in 'window_s' is the reading's time: a new reading when the value",
+        "changed or g is a new slot (a steady value is still a reading); else nothing. Without a phase or outside every",
+        "window: a reading at post - delay_s only when the value changed. One reading per time: a re-send replaces it",
+        "(the same source at the same time, dedup.json). 'phase' = the phase at the end (null = not known)."
+    ],
+    **SLOTS,
+    "rates": {str(k): v for k, v in RATE.items()},
+    "cases": seqs,
+})
+
+
+# ================================================================== health.json: the channels -> the source
+
+NOTIFY = {"notPosting_s": 360}
+CHANNEL_STATES = ["accessNeeded", "appMissing", "appChanged", "notPosting", "pumpOutOfRange", "notRecognised",
+                  "warmingUp", "noReading", "live"]
+# CareLink: contracts/sources/health.json's states
+FLOWING = {"live", "late", "warmingUp"}
+ST = {
+    "accessNeeded": "notificationAccess", "appMissing": "pumpAppQuiet", "appChanged": "pumpAppChanged",
+    "notPosting": "pumpAppQuiet", "pumpOutOfRange": "pumpOutOfRange", "notRecognised": "pumpAppChanged",
+    "warmingUp": "warmingUp", "noReading": "late", "live": "live",
+    # CareLink's (health.json) as status.json says them
+    "connecting": "connecting", "late": "late", "noNewReadings": "noNewReadings", "offline": "offline",
+    "unreachable": "unreachable", "signedOut": "signedOut", "rateLimited": "rateLimited", "notShared": "notShared",
+    "stopped": "stopped",
+}
+
+
+def channel(f):
+    """The notification channel's state from what the phone knows, first match."""
+    if not f["access"]:
+        return "accessNeeded"
+    if not f["installed"]:
+        return "appMissing"
+    if f["check"] == "failed":
+        return "appChanged"
+    if f["removed"] or f["lastPostAge_s"] is None or f["lastPostAge_s"] > NOTIFY["notPosting_s"]:
+        return "notPosting"
+    last = f["lastPost"]
+    if last == "RECONNECTING":
+        return "pumpOutOfRange"
+    if f["refusedInARow"] >= 2:
+        return "notRecognised"
+    if last == "MESSAGE" and f.get("messageKind") == "warmUp":
+        return "warmingUp"
+    if last in ("UPDATING", "NO_VALUE", "MESSAGE", "NOT_RECOGNISED"):
+        return "noReading"
+    return "live"
+
+
+def combine(n, c):
+    """n = the notification channel's state (null: not in use: someone else's glucose, the Mac); c = CareLink's
+    (health.json; null: not signed in). Returns the path that speaks, the source's state, the other channel's problem
+    shown as a line, and the 'st' followers get."""
+    if n == "live":
+        path, state = "notification", "live"
+        quiet = c if c is not None and c not in FLOWING and c != "connecting" else None
+    elif c in FLOWING:
+        path, state = "careLink", c
+        quiet = n if n is not None else None
+    else:
+        path = "none"
+        state = n if n is not None else (c if c is not None else "connecting")
+        quiet = c if n is not None and c is not None and c != "connecting" else None
+    return {"path": path, "state": state, "quiet": quiet, "st": ST[state]}
+
+
+def F(access=True, installed=True, check="passed", removed=False, age=60, last="VALUE", refused=0, kind=None):
+    return {"access": access, "installed": installed, "check": check, "removed": removed, "lastPostAge_s": age,
+            "lastPost": last, "refusedInARow": refused, "messageKind": kind}
+
+
+chan = []
+
+
+def N(name, f, want):
+    got = channel(f)
+    assert got == want, (name, got)
+    chan.append({"name": name, "facts": f, "state": got})
+
+
+N("posting a value", F(), "live")
+N("access never given (or revoked)", F(access=False, installed=False), "accessNeeded")
+N("MiniMed Mobile isn't on this phone", F(installed=False, age=None, last=None), "appMissing")
+N("MiniMed Mobile updated, the check failed", F(check="failed"), "appChanged")
+N("the check found no resource names: the text path (reduced), still live", F(check="reduced", last="VALUE"), "live")
+N("no post for 7 min", F(age=420), "notPosting")
+N("the status notification removed", F(removed=True), "notPosting")
+N("never posted since the listener connected", F(age=None, last=None), "notPosting")
+N("reconnecting to the pump", F(last="RECONNECTING"), "pumpOutOfRange")
+N("two posts in a row refused", F(last="NOT_RECOGNISED", refused=2), "notRecognised")
+N("one post refused: no reading yet", F(last="NOT_RECOGNISED", refused=1), "noReading")
+N("updating", F(last="UPDATING"), "noReading")
+N("--- (no value)", F(last="NO_VALUE"), "noReading")
+N("the sensor warming up (MiniMed's message)", F(last="MESSAGE", kind="warmUp"), "warmingUp")
+N("another sensor message", F(last="MESSAGE", kind="noSignal"), "noReading")
+N("HIGH / LOW are glucose", F(last="HIGH"), "live")
+
+comb = []
+
+
+def B(name, n, c, path, state, quiet):
+    got = combine(n, c)
+    assert (got["path"], got["state"], got["quiet"]) == (path, state, quiet), (name, got)
+    comb.append({"name": name, "notification": n, "careLink": c, **got})
+
+
+B("the notification alone, live", "live", None, "notification", "live", None)
+B("both live: the notification speaks", "live", "live", "notification", "live", None)
+B("notification live, CareLink signed out: live, plus a quiet line", "live", "signedOut", "notification", "live", "signedOut")
+B("notification live, CareLink with no internet: live, plus a quiet line", "live", "offline", "notification", "live", "offline")
+B("notification live, CareLink connecting: nothing to say yet", "live", "connecting", "notification", "live", None)
+B("access revoked, CareLink live: live through CareLink, plus a problem line", "accessNeeded", "live", "careLink", "live", "accessNeeded")
+B("the pump out of range of the phone, CareLink late", "pumpOutOfRange", "late", "careLink", "late", "pumpOutOfRange")
+B("MiniMed updated and unreadable, CareLink live", "appChanged", "live", "careLink", "live", "appChanged")
+B("the pump out of range, CareLink blank (nothing new)", "pumpOutOfRange", "noNewReadings", "none", "pumpOutOfRange", "noNewReadings")
+B("access revoked, no CareLink", "accessNeeded", None, "none", "accessNeeded", None)
+B("MiniMed not posting, CareLink signed out", "notPosting", "signedOut", "none", "notPosting", "signedOut")
+B("a new sensor warming up on both", "warmingUp", "warmingUp", "careLink", "warmingUp", "warmingUp")
+B("CareLink only (the Mac, someone else's glucose): live", None, "live", "careLink", "live", None)
+B("CareLink only: signed out", None, "signedOut", "none", "signedOut", None)
+B("CareLink only: stopped (Medtronic changed it)", None, "stopped", "none", "stopped", None)
+B("CareLink only: the first call on its way", None, "connecting", "none", "connecting", None)
+B("nothing yet on either", None, None, "none", "connecting", None)
+
+dump("health.json", {
+    "_about": [
+        "MiniMed's health (docs/51 D1, 'States and exits'): one source, two channels. 'notification' = the notification",
+        "channel's state from what the phone knows (Android MiniMedHealth), first match: no notification access ->",
+        "accessNeeded; MiniMed Mobile not installed -> appMissing; its self-check failed after an update -> appChanged",
+        "('reduced', the text path only, still reads); the status notification removed, never seen or older than",
+        "'notPosting_s' -> notPosting; the last post RECONNECTING -> pumpOutOfRange; 'refusedInARow' >= 2 ->",
+        "notRecognised; a sensor message of kind warmUp -> warmingUp; UPDATING / NO_VALUE / another MESSAGE / one refusal",
+        "-> noReading; else live. 'combine' = both channels -> the source ('path' = which channel speaks, like LinkPath):",
+        "the notification live -> it speaks, CareLink's problem (not connecting) as a quiet line; else CareLink flowing",
+        "(live / late / warmingUp, contracts/sources/health.json) -> CareLink speaks, the notification's problem as the",
+        "line; else nobody: the notification's state when it is in use (this phone, your glucose), else CareLink's",
+        "(connecting when signed out of nothing), the other's problem as the line. 'notification' null = the channel isn't",
+        "in use (the Mac, someone else's glucose); 'careLink' null = not signed in. 'st' = what followers get",
+        "(contracts/sources/status.json). The Mac runs the CareLink-only cases."
+    ],
+    **NOTIFY,
+    "channelStates": CHANNEL_STATES,
+    "st": ST,
+    "notification": chan,
+    "combine": comb,
+})

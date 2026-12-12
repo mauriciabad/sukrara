@@ -1,0 +1,638 @@
+{
+ "_about": [
+  "CareLink's discovery (docs/49 'CareLink' 1): GET 'discover' (public, no sign-in; the region by the person's",
+  "country, schema source.careLinkCountry) -> the country's region in 'supportedCountries' (a list of one-key",
+  "objects, the key an upper-case ISO code), that region's entry in 'CP' (region compared ignoring case): its",
+  "'baseUrlCareLink' (users/me, links/patients), 'baseUrlCumulus' (display/message) and the SSO config named by its",
+  "'UseSSOConfiguration' (default 'Auth0SSOConfiguration'). Every URL must be https on 'hosts' (the host itself or",
+  "a subdomain; a look-alike is not); else 'badHost', never followed. Outcomes: ok, unsupportedCountry (not in the",
+  "list: the person picks another country), changed (a field gone: Medtronic changed it, said like 'retired'),",
+  "badHost. 'sso' = the SSO config (GET, public) -> the sign-in endpoints: https://<hostname><prefix><path>, the",
+  "public client (no secret), scope, audience and redirect. The client id here is synthetic; the apps take the one",
+  "the config gives. Paths and field names as measured on 2026-12-12 (EU); the US entry is shaped the same (E5)."
+ ],
+ "discover": {
+  "eu": "https://clcloud.minimed.eu/connect/carepartner/v13/discover/android/3.6",
+  "us": "https://clcloud.minimed.com/connect/carepartner/v13/discover/android/3.6"
+ },
+ "hosts": [
+  "minimed.eu",
+  "minimed.com"
+ ],
+ "cases": [
+  {
+   "name": "Spain: the EU region",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "EU",
+      "baseUrlCareLink": "https://carelink.minimed.eu/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     },
+     {
+      "region": "US",
+      "baseUrlCareLink": "https://carelink.minimed.com/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.com/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.com/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     }
+    ]
+   },
+   "country": "ES",
+   "expect": {
+    "outcome": "ok",
+    "region": "EU",
+    "careLink": "https://carelink.minimed.eu/api/carepartner/v2",
+    "cumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+    "sso": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json"
+   }
+  },
+  {
+   "name": "a lower-case country",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "EU",
+      "baseUrlCareLink": "https://carelink.minimed.eu/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     },
+     {
+      "region": "US",
+      "baseUrlCareLink": "https://carelink.minimed.com/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.com/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.com/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     }
+    ]
+   },
+   "country": "de",
+   "expect": {
+    "outcome": "ok",
+    "region": "EU",
+    "careLink": "https://carelink.minimed.eu/api/carepartner/v2",
+    "cumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+    "sso": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json"
+   }
+  },
+  {
+   "name": "the US",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "EU",
+      "baseUrlCareLink": "https://carelink.minimed.eu/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     },
+     {
+      "region": "US",
+      "baseUrlCareLink": "https://carelink.minimed.com/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.com/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.com/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     }
+    ]
+   },
+   "country": "US",
+   "expect": {
+    "outcome": "ok",
+    "region": "US",
+    "careLink": "https://carelink.minimed.com/api/carepartner/v2",
+    "cumulus": "https://clcloud.minimed.com/connect/carepartner/v13",
+    "sso": "https://clcloud.minimed.com/connect/carepartner/v13/sso/auth0_sso_config_v1.json"
+   }
+  },
+  {
+   "name": "a country CareLink doesn't serve",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "EU",
+      "baseUrlCareLink": "https://carelink.minimed.eu/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     },
+     {
+      "region": "US",
+      "baseUrlCareLink": "https://carelink.minimed.com/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.com/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.com/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     }
+    ]
+   },
+   "country": "AR",
+   "expect": {
+    "outcome": "unsupportedCountry"
+   }
+  },
+  {
+   "name": "no country (nothing picked yet)",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "EU",
+      "baseUrlCareLink": "https://carelink.minimed.eu/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     },
+     {
+      "region": "US",
+      "baseUrlCareLink": "https://carelink.minimed.com/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.com/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.com/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     }
+    ]
+   },
+   "country": "",
+   "expect": {
+    "outcome": "unsupportedCountry"
+   }
+  },
+  {
+   "name": "the region has no endpoints any more",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "US",
+      "baseUrlCareLink": "https://carelink.minimed.com/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.com/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.com/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     }
+    ]
+   },
+   "country": "ES",
+   "expect": {
+    "outcome": "changed"
+   }
+  },
+  {
+   "name": "an endpoint on another host is refused",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "EU",
+      "baseUrlCareLink": "https://carelink.minimed.eu/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.eu.example.net/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     }
+    ]
+   },
+   "country": "ES",
+   "expect": {
+    "outcome": "badHost"
+   }
+  },
+  {
+   "name": "plain http is refused",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "EU",
+      "baseUrlCareLink": "http://carelink.minimed.eu/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     }
+    ]
+   },
+   "country": "ES",
+   "expect": {
+    "outcome": "badHost"
+   }
+  },
+  {
+   "name": "a look-alike host is refused",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "EU",
+      "baseUrlCareLink": "https://evilminimed.eu/api",
+      "baseUrlCumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "Auth0SSOConfiguration"
+     }
+    ]
+   },
+   "country": "ES",
+   "expect": {
+    "outcome": "badHost"
+   }
+  },
+  {
+   "name": "the SSO config named by UseSSOConfiguration",
+   "answer": {
+    "supportedCountries": [
+     {
+      "ES": {
+       "region": "EU"
+      }
+     },
+     {
+      "DE": {
+       "region": "EU"
+      }
+     },
+     {
+      "GB": {
+       "region": "EU"
+      }
+     },
+     {
+      "US": {
+       "region": "US"
+      }
+     },
+     {
+      "PR": {
+       "region": "US"
+      }
+     }
+    ],
+    "CP": [
+     {
+      "region": "EU",
+      "baseUrlCareLink": "https://carelink.minimed.eu/api/carepartner/v2",
+      "baseUrlCumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+      "Auth0SSOConfiguration": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+      "UseSSOConfiguration": "OtherSSO",
+      "OtherSSO": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/other_v2.json"
+     }
+    ]
+   },
+   "country": "ES",
+   "expect": {
+    "outcome": "ok",
+    "region": "EU",
+    "careLink": "https://carelink.minimed.eu/api/carepartner/v2",
+    "cumulus": "https://clcloud.minimed.eu/connect/carepartner/v13",
+    "sso": "https://clcloud.minimed.eu/connect/carepartner/v13/sso/other_v2.json"
+   }
+  }
+ ],
+ "sso": [
+  {
+   "name": "the EU sign-in",
+   "config": {
+    "server": {
+     "hostname": "carelink-login.minimed.eu",
+     "port": 443,
+     "prefix": ""
+    },
+    "client": {
+     "client_id": "SYNTHETIC-public-client-0001",
+     "scope": "profile openid offline_access",
+     "audience": "carepartner.patient.ous",
+     "redirect_uri": "com.medtronic.carepartner:/sso"
+    },
+    "system_endpoints": {
+     "authorization_endpoint_path": "/authorize",
+     "token_endpoint_path": "/oauth/token",
+     "token_revocation_endpoint_path": "/oauth/revoke"
+    }
+   },
+   "expect": {
+    "outcome": "ok",
+    "authorize": "https://carelink-login.minimed.eu/authorize",
+    "token": "https://carelink-login.minimed.eu/oauth/token",
+    "revoke": "https://carelink-login.minimed.eu/oauth/revoke",
+    "clientId": "SYNTHETIC-public-client-0001",
+    "scope": "profile openid offline_access",
+    "audience": "carepartner.patient.ous",
+    "redirect": "com.medtronic.carepartner:/sso"
+   }
+  },
+  {
+   "name": "the US sign-in",
+   "config": {
+    "server": {
+     "hostname": "carelink-login.minimed.com",
+     "port": 443,
+     "prefix": ""
+    },
+    "client": {
+     "client_id": "SYNTHETIC-public-client-0001",
+     "scope": "profile openid offline_access",
+     "audience": "carepartner.patient.us",
+     "redirect_uri": "com.medtronic.carepartner:/sso"
+    },
+    "system_endpoints": {
+     "authorization_endpoint_path": "/authorize",
+     "token_endpoint_path": "/oauth/token",
+     "token_revocation_endpoint_path": "/oauth/revoke"
+    }
+   },
+   "expect": {
+    "outcome": "ok",
+    "authorize": "https://carelink-login.minimed.com/authorize",
+    "token": "https://carelink-login.minimed.com/oauth/token",
+    "revoke": "https://carelink-login.minimed.com/oauth/revoke",
+    "clientId": "SYNTHETIC-public-client-0001",
+    "scope": "profile openid offline_access",
+    "audience": "carepartner.patient.us",
+    "redirect": "com.medtronic.carepartner:/sso"
+   }
+  },
+  {
+   "name": "a sign-in host outside Medtronic's",
+   "config": {
+    "server": {
+     "hostname": "login.example.org",
+     "port": 443,
+     "prefix": ""
+    },
+    "client": {
+     "client_id": "SYNTHETIC-public-client-0001",
+     "scope": "profile openid offline_access",
+     "audience": "carepartner.patient.ous",
+     "redirect_uri": "com.medtronic.carepartner:/sso"
+    },
+    "system_endpoints": {
+     "authorization_endpoint_path": "/authorize",
+     "token_endpoint_path": "/oauth/token",
+     "token_revocation_endpoint_path": "/oauth/revoke"
+    }
+   },
+   "expect": {
+    "outcome": "badHost"
+   }
+  },
+  {
+   "name": "no client id: changed",
+   "config": {
+    "server": {
+     "hostname": "carelink-login.minimed.eu",
+     "port": 443,
+     "prefix": ""
+    },
+    "client": {
+     "client_id": "",
+     "scope": "profile openid offline_access",
+     "audience": "carepartner.patient.ous",
+     "redirect_uri": "com.medtronic.carepartner:/sso"
+    },
+    "system_endpoints": {
+     "authorization_endpoint_path": "/authorize",
+     "token_endpoint_path": "/oauth/token",
+     "token_revocation_endpoint_path": "/oauth/revoke"
+    }
+   },
+   "expect": {
+    "outcome": "changed"
+   }
+  }
+ ]
+}

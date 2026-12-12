@@ -32,6 +32,7 @@
     {"name": "linked, Nightscout picked", "linked": "active", "picked": "nightscout", "asks": "keepFollowing"},
     {"name": "linked, the sensor picked (Android)", "linked": "active", "picked": "sensor", "asks": "keepFollowing"},
     {"name": "linked, Juggluco picked", "linked": "active", "picked": "lanJuggluco", "asks": "keepFollowing"},
+    {"name": "linked, MiniMed picked", "linked": "active", "picked": "miniMed", "asks": "keepFollowing"},
     {"name": "linked, the link picked again", "linked": "active", "picked": "sukrara", "asks": null},
     {"name": "the follow ended: nothing to keep following", "linked": "ended", "picked": "nightscout", "asks": "leave"},
     {"name": "the follow ended, the link picked again (a new invite)", "linked": "ended", "picked": "sukrara", "asks": null},

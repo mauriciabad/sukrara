@@ -9,7 +9,10 @@
   "then says they aren't arriving), the others say why nothing comes; 'why' = the sentence in the reason and the row.",
   "'wearer' = which 'st' the wearer's phone sends for its own state (Android WearerStatus, WearerStatusTest): the first",
   "rule that matches, in this order: service stopped, clock behind, sensor ended, LibreView maintenance (an online source),",
-  "warming up, then by source.",
+  "warming up, then by source. MiniMed (docs/51) adds four 'st': 'notificationAccess' (Sukrara can't read",
+  "notifications), 'pumpOutOfRange' (MiniMed Mobile says it is reconnecting to the pump), 'pumpAppQuiet' (no status",
+  "notification from MiniMed Mobile), 'pumpAppChanged' (MiniMed Mobile updated and Sukrara's check of it failed); its",
+  "CareLink problems are the online sources' states. The wearer's 'problem' input is the hub's SourceProblem.",
   "'connected' = the follower's decision: heard (the newest reading's t or status created_at, never later than now)",
   "within 2 x every + 120 s, every clamped to 60..3600 (missing = 300). 'reasons' = the follower's no-data reason for",
   "each case (Android NoDataReason, Mac NoDataReason): 'silent' (not connected), 'source' (connected, a problem 'st'),",
@@ -23,7 +26,8 @@
   "sensor": {"en": {"name": "Sensor, read by Sukrara", "from": "their sensor"}, "es": {"name": "Sensor, leído por Sukrara", "from": "su sensor"}},
   "phoneApp": {"en": {"name": "Juggluco", "from": "Juggluco"}, "es": {"name": "Juggluco", "from": "Juggluco"}},
   "nightscout": {"en": {"name": "Nightscout", "from": "their Nightscout site"}, "es": {"name": "Nightscout", "from": "su sitio de Nightscout"}},
-  "libreLinkUp": {"en": {"name": "LibreLinkUp", "from": "LibreLinkUp"}, "es": {"name": "LibreLinkUp", "from": "LibreLinkUp"}}
+  "libreLinkUp": {"en": {"name": "LibreLinkUp", "from": "LibreLinkUp"}, "es": {"name": "LibreLinkUp", "from": "LibreLinkUp"}},
+  "miniMed": {"en": {"name": "MiniMed", "from": "MiniMed"}, "es": {"name": "MiniMed", "from": "MiniMed"}}
  },
  "phone": {"en": {"from": "their phone"}, "es": {"from": "su móvil"}},
  "sensors": {
@@ -59,7 +63,11 @@
   "actionNeeded": {"en": "It asks them to accept new terms in its app.", "es": "Les pide aceptar condiciones nuevas en su app."},
   "notShared": {"en": "No one shares with their account any more.", "es": "Ya nadie comparte con su cuenta."},
   "stopped": {"en": "It stopped answering Sukrara; an update of Sukrara may fix it.", "es": "Dejó de responder a Sukrara; una actualización de Sukrara puede arreglarlo."},
-  "maintenance": {"en": "LibreView is down for maintenance; it comes back by itself.", "es": "LibreView está en mantenimiento; vuelve solo."}
+  "maintenance": {"en": "LibreView is down for maintenance; it comes back by itself.", "es": "LibreView está en mantenimiento; vuelve solo."},
+  "notificationAccess": {"en": "Sukrara on their phone can't read MiniMed Mobile's notification.", "es": "Sukrara en su móvil no puede leer la notificación de MiniMed Mobile."},
+  "pumpOutOfRange": {"en": "Their pump is out of range of their phone.", "es": "Su bomba está fuera del alcance de su móvil."},
+  "pumpAppQuiet": {"en": "MiniMed Mobile on their phone isn't posting.", "es": "MiniMed Mobile no publica nada en su móvil."},
+  "pumpAppChanged": {"en": "Sukrara can't read MiniMed Mobile since its update.", "es": "Sukrara no puede leer MiniMed Mobile desde su actualización."}
  },
  "words": {
   "en": {
@@ -118,7 +126,14 @@
   {"name": "Nightscout unreachable", "src": "nightscout", "service": "running", "sensor": "active", "source": "interrupted", "problem": "unreachable", "readings": "nightscout", "st": "unreachable", "sensor_family": null},
   {"name": "Nightscout: no network on the phone", "src": "nightscout", "service": "running", "sensor": "active", "source": "interrupted", "problem": "offline", "readings": "nightscout", "st": "offline", "sensor_family": null},
   {"name": "Nightscout connecting", "src": "nightscout", "service": "running", "sensor": "none", "source": "connecting", "readings": null, "st": "connecting", "sensor_family": null},
-  {"name": "LibreLinkUp's sensor warming up", "src": "libreLinkUp", "service": "running", "sensor": "warmingUp", "source": "interrupted", "problem": "noNewReadings", "readings": "librelinkup", "st": "warmingUp", "sensor_family": null}
+  {"name": "LibreLinkUp's sensor warming up", "src": "libreLinkUp", "service": "running", "sensor": "warmingUp", "source": "interrupted", "problem": "noNewReadings", "readings": "librelinkup", "st": "warmingUp", "sensor_family": null},
+  {"name": "MiniMed live from the notification", "src": "miniMed", "service": "running", "sensor": "active", "source": "live", "readings": "minimed", "st": "live", "sensor_family": null},
+  {"name": "MiniMed: notification access off, no CareLink", "src": "miniMed", "service": "running", "sensor": "active", "source": "interrupted", "problem": "notificationAccess", "readings": "minimed", "st": "notificationAccess", "sensor_family": null},
+  {"name": "MiniMed: the pump out of range of the phone (Reconnecting to pump)", "src": "miniMed", "service": "running", "sensor": "active", "source": "interrupted", "problem": "pumpOutOfRange", "readings": "minimed", "st": "pumpOutOfRange", "sensor_family": null},
+  {"name": "MiniMed Mobile not posting", "src": "miniMed", "service": "running", "sensor": "active", "source": "interrupted", "problem": "pumpAppQuiet", "readings": "minimed", "st": "pumpAppQuiet", "sensor_family": null},
+  {"name": "MiniMed Mobile updated, the self-check failed", "src": "miniMed", "service": "running", "sensor": "active", "source": "interrupted", "problem": "pumpAppChanged", "readings": "minimed", "st": "pumpAppChanged", "sensor_family": null},
+  {"name": "MiniMed through CareLink only, signed out", "src": "miniMed", "service": "running", "sensor": "active", "source": "interrupted", "problem": "signedOut", "readings": "carelink", "st": "signedOut", "sensor_family": null},
+  {"name": "MiniMed's sensor warming up", "src": "miniMed", "service": "running", "sensor": "warmingUp", "source": "interrupted", "problem": "pumpAppQuiet", "readings": "minimed", "st": "warmingUp", "sensor_family": null}
  ],
  "connected": [
   {"name": "a heartbeat 4 min ago", "heardAge_s": 240, "every": 300, "connected": true},
@@ -146,6 +161,12 @@
   {"name": "Nightscout signed out", "connected": true, "src": "nightscout", "st": "signedOut", "reason": "source", "alert": "nightscout",
    "en": {"title": "No readings from their Nightscout site", "body": "It signed their phone out: they sign in again in Sukrara. Their phone is connected: last heard {time}."},
    "es": {"title": "Sin lecturas de su sitio de Nightscout", "body": "Cerró la sesión de su móvil: tienen que volver a iniciarla en Sukrara. Su móvil está conectado: última señal {time}."}},
+  {"name": "MiniMed: the pump out of range of their phone", "connected": true, "src": "miniMed", "st": "pumpOutOfRange", "reason": "source", "alert": "miniMed",
+   "en": {"title": "No readings from MiniMed", "body": "Their pump is out of range of their phone. Their phone is connected: last heard {time}."},
+   "es": {"title": "Sin lecturas de MiniMed", "body": "Su bomba está fuera del alcance de su móvil. Su móvil está conectado: última señal {time}."}},
+  {"name": "MiniMed Mobile updated and unreadable", "connected": true, "src": "miniMed", "st": "pumpAppChanged", "reason": "source", "alert": "miniMed",
+   "en": {"title": "No readings from MiniMed", "body": "Sukrara can't read MiniMed Mobile since its update. Their phone is connected: last heard {time}."},
+   "es": {"title": "Sin lecturas de MiniMed", "body": "Sukrara no puede leer MiniMed Mobile desde su actualización. Su móvil está conectado: última señal {time}."}},
   {"name": "the source fine but nothing here", "connected": true, "src": "libreLinkUp", "st": "live", "reason": "notArriving", "alert": null,
    "en": {"title": "Readings aren't arriving", "body": "Their phone gets readings from LibreLinkUp, but they haven't arrived here. Their phone is connected: last heard {time}."},
    "es": {"title": "Las lecturas no llegan", "body": "Su móvil recibe lecturas de LibreLinkUp, pero no han llegado aquí. Su móvil está conectado: última señal {time}."}},
