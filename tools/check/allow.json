@@ -243,6 +243,7 @@
     "apps/macos/Sources/SukraraShare/Lan/JugglucoApi.swift": "an input: Juggluco's rate is the sensor's own",
     "apps/macos/Sources/SukraraCore/Nightscout/NightscoutEntries.swift": "an input: a Nightscout entry's 5-minute delta / 5 is its uploader's rate (contracts/sources/nightscout/entries.json)",
     "apps/macos/Sources/SukraraCore/LibreLinkUp/LibreLinkUp.swift": "an input: LibreLinkUp's TrendArrow as the live reading's rate (contracts/sources/librelinkup/graph.json)",
+    "apps/macos/Sources/SukraraCore/CareLink/CareLink.swift": "an input: the pump's arrow (lastSGTrend) as the newest reading's rate (D3, contracts/sources/carelink/display.json)",
     "apps/macos/Sources/SukraraShare/Follower/FollowerRuntime.swift": "the wire: a follower decodes the wearer's r / rate100 as the sensor's own rate",
     "apps/macos/Sources/SukraraApp/Launch/FixtureFollower.swift": "synthetic fixture readings for snapshots and tests, built with a sensor rate",
     "apps/macos/Sources/SukraraApp/Panel/ShellSnapshots.swift": "synthetic snapshot readings, built with a sensor rate",

@@ -1,0 +1,58 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+# CareLink fake
+
+A fake of Medtronic's CareLink (the CareLink Connect / care partner cloud) for dev runs of Sukrara's MiniMed source
+([docs/51](../../docs/51-minimed-source.md) "Debug-only fakes", [docs/49](../../docs/49-minimed.md) "CareLink").
+Synthetic data only, never a real account. Python 3.9+ standard library, loopback only, every request logged.
+
+```sh
+python3 tools/carelink-probe/fake.py [--port 8767]
+```
+
+- **Mac**: run Sukrara for Mac with `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767`.
+- **Android** (debug build, emulator): `adb -s emulator-5554 reverse tcp:8767 tcp:8767`, then
+  `adb -s emulator-5554 shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.CARELINK --es server http://127.0.0.1:8767`.
+
+## URLs
+
+The paths are Medtronic's own. A client uses the fake by replacing **only the scheme, host and port** of every
+`https://*.minimed.eu` / `*.minimed.com` URL with the fake's base; the discovery and SSO answers name the real-looking
+Medtronic URLs (shapes: [`contracts/sources/carelink`](../../contracts/sources/carelink/generate.py)), so host checks
+pass unchanged.
+
+| Path | What |
+|---|---|
+| `GET /connect/carepartner/v13/discover/android/3.6` | discovery: EU and US regions |
+| `GET /connect/carepartner/v13/sso/auth0_sso_config_v1.json` | the SSO config (knob `region`) |
+| `GET /authorize?…` | an Auth0-like sign-in page; checks client id, S256 challenge, redirect, audience (else a 400 page) |
+| `POST /u/login`, `GET /u/cancel` | 302 to `com.medtronic.carepartner:/sso?code=…&state=…` (any username; password `wrong` fails) or `?error=access_denied` |
+| `POST /oauth/token` | code + PKCE (single-use codes, 60 s), refresh with rotation; a reused refresh token revokes the sign-in's family (403 `invalid_grant`) |
+| `POST /oauth/revoke` | revokes the family |
+| `GET /api/carepartner/v2/users/me` | the role (`PATIENT_OUS` / `CARE_PARTNER_OUS`, US ones for a US sign-in), the typed username |
+| `GET /api/carepartner/v2/links/patients` | a care partner's patients (`wearer_a`, `wearer_e`) |
+| `POST /connect/carepartner/v13/display/message` | 24 h of readings every 5 min (pump-local times, UTC + `tz`), markers, pump; `appVersion` < 3.7 → 403 "Upgrade application" |
+
+The glucose is a smooth curve (130 ± 70 mg/dL over 3 h); each reading is online ~85 s after its time, so a polling
+client sees a new one every 5 min.
+
+## Knobs
+
+`curl 'http://127.0.0.1:8767/_fake?key=value&…'`; `/_fake` alone shows the state and every token family.
+
+| Knob | Values |
+|---|---|
+| `offline` | `1` MiniMed Mobile can't upload: the blank payload (newer slots `sg: 0`, conduit frozen, `UNKNOWN`); `0` back, the gap backfilled |
+| `rotate` | `on` (default), `off` (no new refresh token), `reuse` (the next refresh is refused as reused: family revoked) |
+| `signedout` | `1` every token so far revoked (another device signed in) |
+| `upgrade` | `1` display/message always 403 "Upgrade application" |
+| `down` | `1` every CareLink path 503 |
+| `ratelimit` | `1` data and token calls 429, `Retry-After: 600` |
+| `role` | `patient` (default), `carepartner`: for sign-ins from now on |
+| `region` | `eu` (default), `us`: the SSO config served |
+| `patients` | `two` (default), `one`, `none`, `pending` |
+| `sensor` | `ok`, `warmup` (an hour without readings, ~15 d left), `ended`, `<days left>` |
+| `ttl` | access token lifetime in s (default 10800) |
+| `tz` | the pump clock's offset in hours (default 1) |
+| `lo` | `1` one reading below 40 and one above 400 in the last hour |
