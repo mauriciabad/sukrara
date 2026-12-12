@@ -98,6 +98,9 @@ import app.mauri.sukrara.integrations.libreview.LvState
 import app.mauri.sukrara.integrations.libreview.LvUnsent
 import app.mauri.sukrara.integrations.localserver.LanPin
 import app.mauri.sukrara.integrations.localserver.LanState
+import app.mauri.sukrara.integrations.minimed.CareLinkConfig
+import app.mauri.sukrara.integrations.minimed.CareLinkSettings
+import app.mauri.sukrara.integrations.minimed.CareLinkState
 import app.mauri.sukrara.integrations.minimed.MiniMedApp
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
 import app.mauri.sukrara.integrations.nightscout.NsState
@@ -406,6 +409,17 @@ class AppGraph(
             override val person: Flow<Person?> = source.data.map { it.spec?.person }.distinctUntilChanged()
 
             override suspend fun set(settings: LluSourceSettings) = source.update { it.copy(libreLinkUpPatient = settings.patient) }
+        }
+
+    /** The MiniMed source's CareLink channel reads while MiniMed is the source; its country and whose glucose. */
+    val careLinkConfig: CareLinkConfig =
+        object : CareLinkConfig {
+            override val data: Flow<CareLinkSettings?> =
+                source.data
+                    .map { r -> CareLinkSettings(r.careLinkCountry, r.careLinkPatient).takeIf { r.spec?.kind == SourceKind.MiniMed } }
+                    .distinctUntilChanged()
+
+            override suspend fun setPatient(patient: String) = source.update { it.copy(careLinkPatient = patient) }
         }
 
     private fun jugglucoInstalled(): Boolean = app.packageManager.getLaunchIntentForPackage(JUGGLUCO_PACKAGE) != null
@@ -759,6 +773,14 @@ class AppGraph(
                 data.treatments.deleteAll()
                 resetMonitoring()
             },
+            // a lost state only reads CareLink's 24 hours again
+            careLinkState = data.typedStore("carelink-source", CareLinkState.serializer(), CareLinkState(), whenCorrupt = CareLinkState()),
+            careLinkConfig = careLinkConfig,
+            anotherCareLinkPerson = {
+                hubReadings.deleteAll()
+                data.treatments.deleteAll()
+                resetMonitoring()
+            },
             sensorLife = ::lifeSettings,
             appVersion = appVersion,
             readings = readings,
@@ -816,6 +838,8 @@ class AppGraph(
                     ?: ConnectIq(app) { data.diagLog.log("integrations", it) },
             libreLinkUpServer = BuildVariant.libreLinkUpServer(app),
             miniMedPackage = BuildVariant.miniMedPackage(app),
+            careLinkServer = BuildVariant.careLinkServer(app),
+            careLinkWebView = BuildVariant.careLinkWebView(app),
             // a lost one only makes each watch follow the app's settings again
             garminWatches = data.typedStore("watches", GarminWatches.serializer(), GarminWatches(), whenCorrupt = GarminWatches()),
             // the one heads-up an hour before LibreView's maintenance stops LibreLinkUp (docs/45)

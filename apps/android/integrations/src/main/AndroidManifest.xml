@@ -44,6 +44,10 @@
         <package android:name="com.tandemdiabetes.mobi" />
         <package android:name="com.medtronic.diabetes.minimedmobile.eu" />
         <package android:name="com.medtronic.diabetes.minimedmobile.us" />
+        <!-- CareLink's sign-in (minimed/CareLinkSignInActivity, docs/51 D5): the browser that opens an Auth Tab -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
     </queries>
 
     <application>
@@ -65,6 +69,13 @@
                 android:name="android.service.notification.default_filter_types"
                 android:value="ongoing|alerting|silent" />
         </service>
+        <!-- CareLink's sign-in page (docs/51 D5): an Auth Tab, else a WebView; Medtronic's redirect scheme is caught there,
+             never declared in an intent filter (no clash with the CareLink Connect app) -->
+        <activity
+            android:name=".minimed.CareLinkSignInActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.Sukrara.Window.Overlay" />
         <!-- Export data: the CSV handed to the share sheet, from cache/export/ only -->
         <provider
             android:name="androidx.core.content.FileProvider"

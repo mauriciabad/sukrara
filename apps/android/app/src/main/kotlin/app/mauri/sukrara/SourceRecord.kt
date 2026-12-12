@@ -19,7 +19,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * The typed state file `source.json` (schema `source.person`, `source.kind`, `source.nightscoutUrl`,
- * `source.nightscoutTreatments`, `source.libreLinkUpPatient`): whose glucose this phone shows, where it comes from (by
+ * `source.nightscoutTreatments`, `source.libreLinkUpPatient`, `source.careLinkCountry`, `source.careLinkPatient`): whose glucose this phone shows, where it comes from (by
  * their contract ids), the Nightscout source's site and treatments switch, and whom LibreLinkUp reads. Empty person / kind = setup has no answer yet; an id this version
  * doesn't know, or a pair no source offers, reads as no answer ([spec]). The site stays when the source changes, so
  * going back to Nightscout needs no new address (its token stays in the secure store); a change of whose glucose clears
@@ -33,6 +33,12 @@ data class SourceRecord(
     val nightscoutTreatments: Boolean = true,
     /** Whom the LibreLinkUp source reads (schema `source.libreLinkUpPatient`): kept when the source changes (the way back). */
     val libreLinkUpPatient: String = "",
+    /**
+     * The MiniMed source's CareLink country (schema `source.careLinkCountry`, an ISO code; "" = the phone's region) and
+     * whose glucose a care partner account reads (`source.careLinkPatient`, "" = the account's own or not picked).
+     */
+    val careLinkCountry: String = "",
+    val careLinkPatient: String = "",
     /**
      * Each source's wear length in minutes (schema `source.libreLinkUpWear`, `source.nightscoutWear`,
      * `source.jugglucoWear`; 0 = the format's default), for sources that don't say it: remembered across sensors and
@@ -72,7 +78,7 @@ data class SourceRecord(
      * so neither is read for the new one until the person confirms the site or LibreLinkUp picks again (docs/44
      * Appendix G finding 4).
      */
-    fun forAnotherPerson(): SourceRecord = copy(nightscoutUrl = "", libreLinkUpPatient = "")
+    fun forAnotherPerson(): SourceRecord = copy(nightscoutUrl = "", libreLinkUpPatient = "", careLinkPatient = "")
 
     /** This record with [kind]'s wear length set to [minutes]. */
     fun withWear(

@@ -23,6 +23,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    // CareLink's sign-in in the browser's Auth Tab (minimed/CareLinkSignInActivity, docs/51 D5)
+    implementation(libs.androidx.browser)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     testImplementation(project(":core:testing"))

@@ -10,6 +10,7 @@ import android.os.BatteryManager
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.mauri.sukrara.core.data.carelink.CareLink
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.data.libreview.LibreViewStatus
@@ -72,6 +73,10 @@ import app.mauri.sukrara.integrations.localserver.NsApiState
 import app.mauri.sukrara.integrations.localserver.XdripServer
 import app.mauri.sukrara.integrations.localserver.XdripViewModel
 import app.mauri.sukrara.integrations.minimed.AndroidMiniMedPhone
+import app.mauri.sukrara.integrations.minimed.CareLinkAccount
+import app.mauri.sukrara.integrations.minimed.CareLinkChannel
+import app.mauri.sukrara.integrations.minimed.CareLinkConfig
+import app.mauri.sukrara.integrations.minimed.CareLinkState
 import app.mauri.sukrara.integrations.minimed.MiniMedApp
 import app.mauri.sukrara.integrations.minimed.MiniMedSource
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
@@ -137,6 +142,15 @@ class IntegrationsModule(
     libreLinkUpConfig: LluSourceConfig,
     /** The MiniMed source's checks of MiniMed's versions, its newest post and the pump's grid. */
     miniMedState: StateStore<MiniMedSourceState>,
+    /** What the MiniMed source's CareLink channel keeps: whose glucose, the sensor, the pump's entries. */
+    careLinkState: StateStore<CareLinkState>,
+    /** Whether the CareLink channel reads (MiniMed the source), its country and whose glucose (the app's source file). */
+    careLinkConfig: CareLinkConfig,
+    /**
+     * CareLink is about to read another person than the one whose readings this phone holds: their readings and the
+     * treatments logged here go, monitoring starts over (two people's glucose never mix).
+     */
+    anotherCareLinkPerson: suspend () -> Unit = {},
     /**
      * LibreLinkUp is about to read another person than the one whose readings this phone holds: their readings and
      * the treatments logged here go, monitoring starts over (two people's glucose never mix).
@@ -172,6 +186,10 @@ class IntegrationsModule(
     libreLinkUpServer: Pair<String, String>? = null,
     /** A debug build's MiniMed Mobile stand-in (tools/minimed-fake), read without Medtronic's pin; null = MiniMed's only. */
     miniMedPackage: String? = null,
+    /** A debug build's fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), null = Medtronic's hosts (release: always). */
+    careLinkServer: Pair<String, String>? = null,
+    /** A debug build's choice: CareLink's sign-in in the WebView even where an Auth Tab could open (release: never). */
+    val careLinkWebView: Boolean = false,
     /** A LibreView maintenance window of the LibreLinkUp account's region begins in an hour: the app's heads-up. */
     maintenanceAhead: (MaintenanceWindow) -> Unit = {},
     /** The phone's own treatment entry, for entries from Sukrara on the watch (the treatments module's). */
@@ -270,6 +288,22 @@ class IntegrationsModule(
         MiniMedSource(miniMedPhone, miniMedState, clock, sensorLife(SourceKind.MiniMed), log = log).also {
             MiniMedApp.extra = miniMedPackage
         }
+
+    /** The MiniMed source's CareLink sign-in (the secure store only) and Medtronic's client (https, its hosts only). */
+    val careLinkAccount = CareLinkAccount(secure, CareLink(http, careLinkServer), clock)
+
+    /** The MiniMed source's CareLink channel (docs/51 "CareLink on Android"): reads while MiniMed is the source and signed in. */
+    val careLinkChannel =
+        CareLinkChannel(
+            careLinkAccount,
+            careLinkConfig,
+            careLinkState,
+            network,
+            clock,
+            dispatchers.io,
+            anotherPerson = anotherCareLinkPerson,
+            log = log,
+        )
 
     val libreView =
         LibreViewUploader(
@@ -396,6 +430,7 @@ class IntegrationsModule(
         nightscout.load()
         nightscoutAccount.load()
         libreLinkUpAccount.load()
+        careLinkAccount.load()
         libreView.load()
         tidepool.load()
         // a shared export never lingers in the cache
@@ -404,6 +439,7 @@ class IntegrationsModule(
 
     fun start(scope: CoroutineScope) {
         miniMedSource.start(scope)
+        careLinkChannel.start(scope)
         nightscout.start(scope)
         libreView.start(scope)
         tidepool.start(scope)

@@ -63,6 +63,7 @@ object DebugFakes {
             PREFIX + "GARMIN_FAKE" to ::garminFake,
             PREFIX + "LIBRELINKUP" to ::libreLinkUp,
             PREFIX + "MINIMED" to ::miniMed,
+            PREFIX + "CARELINK" to ::careLink,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */
@@ -237,6 +238,55 @@ object DebugFakes {
     }
 
     private const val MINIMED_PREFS = "debug_minimed"
+
+    /**
+     * `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]`: the MiniMed source's CareLink channel (discovery,
+     * the sign-in page, the tokens, users/me, links/patients, display/message) goes to a local fake
+     * (`tools/carelink-probe/fake.py`, synthetic data; `adb reverse tcp:8767 tcp:8767` and 127.0.0.1: 10.0.2.2 is a local
+     * network address, which Android 17 lets an app reach only with local network access): only
+     * the scheme, host and port of Medtronic's URLs are swapped, so the host checks run as in a release build. `webview`
+     * opens the sign-in in the WebView even where the browser has an Auth Tab (the fallback's walk). Saved, then the app
+     * process ends: open the app. `off` = Medtronic's hosts and the Auth Tab again. Release builds have no such choice.
+     * `adb shell am start -n app.mauri.sukrara/.debug.DebugCareLinkActivity --es country ES` then signs in from no page.
+     */
+    private fun careLink(
+        context: Context,
+        intent: Intent,
+    ) {
+        val server = intent.getStringExtra("server")?.trim().orEmpty()
+        val prefs = context.getSharedPreferences(CARELINK_PREFS, Context.MODE_PRIVATE)
+        if (server == "off") {
+            prefs.edit(commit = true) { clear() }
+        } else {
+            // cleartext reaches 10.0.2.2 / loopback only (the debug network security config)
+            val url = server.toHttpUrlOrNull()
+            if (url == null || url.encodedPath != "/" || url.query != null) {
+                Log.w("SukraraDebug", "CARELINK: '$server' isn't off or a server URL such as http://127.0.0.1:8767; nothing changed")
+                return
+            }
+            prefs.edit(commit = true) {
+                putString("server", server)
+                putBoolean("webview", intent.getBooleanExtra("webview", false))
+            }
+        }
+        Log.i("SukraraDebug", "CARELINK: $server from the next start; ending the app process now")
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    /** The `CARELINK` command's fake (scheme to host:port, BuildVariant), or null: Medtronic's hosts. */
+    fun careLinkServer(context: Context): Pair<String, String>? {
+        // its preferences are credential-encrypted: none before the first unlock
+        if (!context.userUnlocked) return null
+        val server = context.getSharedPreferences(CARELINK_PREFS, Context.MODE_PRIVATE).getString("server", null)
+        val url = server?.toHttpUrlOrNull() ?: return null
+        return url.scheme to "${url.host}:${url.port}"
+    }
+
+    /** The `CARELINK` command's `webview` choice. */
+    fun careLinkWebView(context: Context): Boolean =
+        context.userUnlocked && context.getSharedPreferences(CARELINK_PREFS, Context.MODE_PRIVATE).getBoolean("webview", false)
+
+    private const val CARELINK_PREFS = "debug_carelink"
 
     /** The `LIBRELINKUP` command's fake (scheme to host:port, BuildVariant), or null: Abbott's hosts. */
     fun libreLinkUpServer(context: Context): Pair<String, String>? {

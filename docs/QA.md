@@ -25,7 +25,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   Connect IQ simulator instead of Garmin Connect: Q27), `GARMIN_FAKE --es apps aura,app,field|none|off` (a
   made-up Garmin Connect with one connected watch that has those Sukrara apps: home's Garmin tip, setup's Garmin step,
   the store links, #199), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp,
-  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
+  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
   stage, sensor family or pen model is reached through the app's own flows.
   **These fake commands exist only in the emulator's debug build**: the release app never shows a glucose value, an
   alert, a treatment or a sensor state that isn't real (a release build has no DebugReceiver).

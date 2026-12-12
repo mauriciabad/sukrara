@@ -34,6 +34,12 @@ internal object BuildVariant {
      */
     fun libreLinkUpServer(context: Context): Pair<String, String>? = DebugFakes.libreLinkUpServer(context)
 
+    /** The `CARELINK` command's local fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), or null: Medtronic's. */
+    fun careLinkServer(context: Context): Pair<String, String>? = DebugFakes.careLinkServer(context)
+
+    /** The `CARELINK` command's `webview` choice: the sign-in's WebView even where an Auth Tab could open. */
+    fun careLinkWebView(context: Context): Boolean = DebugFakes.careLinkWebView(context)
+
     /** The `MINIMED` command's stand-in for MiniMed Mobile (tools/minimed-fake), or null: MiniMed's packages only. */
     fun miniMedPackage(context: Context): String? = DebugFakes.miniMedPackage(context)
 

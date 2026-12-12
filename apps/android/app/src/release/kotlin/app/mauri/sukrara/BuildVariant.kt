@@ -31,6 +31,14 @@ internal object BuildVariant {
     @Suppress("UNUSED_PARAMETER")
     fun libreLinkUpServer(context: Context): Pair<String, String>? = null
 
+    /** CareLink is always Medtronic's (https, `*.minimed.eu` / `*.minimed.com` from discovery). */
+    @Suppress("UNUSED_PARAMETER")
+    fun careLinkServer(context: Context): Pair<String, String>? = null
+
+    /** CareLink's sign-in opens in the browser's Auth Tab wherever it can (the WebView only where it can't). */
+    @Suppress("UNUSED_PARAMETER")
+    fun careLinkWebView(context: Context): Boolean = false
+
     /** The MiniMed source reads MiniMed Mobile's packages only, signed by Medtronic. */
     @Suppress("UNUSED_PARAMETER")
     fun miniMedPackage(context: Context): String? = null

@@ -484,4 +484,6 @@
     <string name="in_minimed_sensor_summary">Tu bomba lo lee: inícialo en tu bomba</string>
     <string name="in_minimed_live">En directo · leyendo su notificación</string>
     <string name="in_minimed_report_summary">Las versiones de MiniMed Mobile y de Sukrara y las comprobaciones que fallaron. Nunca una lectura.</string>
+    <string name="in_carelink_signin_title">Entrar en CareLink</string>
+    <string name="in_carelink_signin_close">Cerrar</string>
 </resources>

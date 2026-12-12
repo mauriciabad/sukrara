@@ -26,6 +26,7 @@ room = "2.8.5"
 coroutines = "1.10.2"
 serializationJson = "1.11.0"
 okhttp = "4.12.0"
+androidxBrowser = "1.10.0"
 # rust-nostr UniFFI bindings (Kotlin package org.nostrdevkit.sdk); used by :share only
 nostrSdk = "0.45.1"
 jna = "5.17.0"
@@ -54,6 +55,7 @@ googleMaterial = "1.13.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+androidx-browser = { module = "androidx.browser:browser", version.ref = "androidxBrowser" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }

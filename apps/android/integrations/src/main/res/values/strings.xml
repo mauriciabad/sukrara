@@ -490,4 +490,6 @@
     <string name="in_minimed_sensor_summary">Your pump reads it: start it on your pump</string>
     <string name="in_minimed_live">Live · reading its notification</string>
     <string name="in_minimed_report_summary">MiniMed Mobile\'s and Sukrara\'s versions and the checks that failed. Never a reading.</string>
+    <string name="in_carelink_signin_title">Sign in to CareLink</string>
+    <string name="in_carelink_signin_close">Close</string>
 </resources>
