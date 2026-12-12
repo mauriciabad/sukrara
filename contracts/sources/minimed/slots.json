@@ -10,8 +10,11 @@
   "the phase starts them over; the phase = their circular median (the lower middle) once there are 'learnMin',",
   "unless CareLink's phase is known ('careLinkPhase': its grid on the phone's clock, which then never moves here).",
   "With a phase, the grid time g with post - g in 'window_s' is the reading's time: a new reading when the value",
-  "changed or g is a new slot (a steady value is still a reading); else nothing. Without a phase or outside every",
-  "window: a reading at post - delay_s only when the value changed. One reading per time: a re-send replaces it",
+  "changed or g is a new slot (a steady value is still a reading); else nothing. Without a phase, the grid is the",
+  "last reading's time (mod slot_s): from the first reading on, the first post in the next slot's window is its",
+  "reading even with the value unchanged, and later posts in that window (active insulin re-posts) are ignored.",
+  "Without any grid (the first post) or outside every window: a reading at post - delay_s only when the value",
+  "changed. One reading per time: a re-send replaces it",
   "(the same source at the same time, dedup.json). 'phase' = the phase at the end (null = not known)."
  ],
  "delay_s": 65,
@@ -83,12 +86,12 @@
      0.0
     ],
     [
-     302,
+     290,
      124,
      1.5
     ],
     [
-     611,
+     590,
      129,
      1.5
     ],
@@ -152,12 +155,12 @@
      0.0
     ],
     [
-     300,
+     295,
      124,
      0.0
     ],
     [
-     600,
+     595,
      128,
      0.0
     ],
@@ -223,7 +226,8 @@
    "phase": 0
   },
   {
-   "name": "a steady value before the phase is known: only the first (a re-post can't be told from a new slot)",
+   "name": "a steady value before the phase is known: one reading a slot, on the grid the first reading gives",
+   "about": "the first at 60 - 65 = -5: the next slots are 295, 595, each taken by the first post in its window",
    "careLinkPhase": null,
    "posts": [
     [
@@ -250,6 +254,166 @@
      -5,
      118,
      0.0
+    ],
+    [
+     295,
+     118,
+     0.0
+    ],
+    [
+     595,
+     118,
+     0.0
+    ]
+   ],
+   "phase": null
+  },
+  {
+   "name": "a steady value from the first reading: the field trace (re-posts of active insulin 10 s and 68 s after)",
+   "about": "readings at -10, 290, 590, 890: the re-posts in a slot's window after its reading are ignored",
+   "careLinkPhase": null,
+   "posts": [
+    [
+     55,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     65,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     353,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     363,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     421,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     655,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     665,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     723,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     955,
+     "VALUE",
+     121,
+     -1
+    ]
+   ],
+   "readings": [
+    [
+     -10,
+     120,
+     -1.5
+    ],
+    [
+     290,
+     120,
+     -1.5
+    ],
+    [
+     590,
+     120,
+     -1.5
+    ],
+    [
+     890,
+     121,
+     -1.5
+    ]
+   ],
+   "phase": null
+  },
+  {
+   "name": "connected on an active-insulin-only re-post: its post - 65 is the grid until the phase is learnt",
+   "about": "the first post is the re-post 10 s after the real one (the 23:20:05 kind): readings at 0, 300, 600, 900",
+   "careLinkPhase": null,
+   "posts": [
+    [
+     65,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     353,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     421,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     655,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     723,
+     "VALUE",
+     120,
+     -1
+    ],
+    [
+     955,
+     "VALUE",
+     124,
+     -1
+    ]
+   ],
+   "readings": [
+    [
+     0,
+     120,
+     -1.5
+    ],
+    [
+     300,
+     120,
+     -1.5
+    ],
+    [
+     600,
+     120,
+     -1.5
+    ],
+    [
+     900,
+     124,
+     -1.5
     ]
    ],
    "phase": null
@@ -497,12 +661,12 @@
      0.0
     ],
     [
-     300,
+     295,
      124,
      0.0
     ],
     [
-     600,
+     595,
      128,
      0.0
     ],

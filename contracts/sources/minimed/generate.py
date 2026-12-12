@@ -426,10 +426,13 @@ def slots(posts, care_link_phase=None):
                     phase = None
                 offsets = (offsets + [off])[-s["learn"]:]
                 phase = phase_of(offsets) if len(offsets) >= s["learnMin"] else None
+        # the grid: the learnt (or CareLink's) phase, else the one the last reading gives (its post - delay_s): a
+        # steady value is a reading from the first one on
+        grid = phase if phase is not None else (last[0] % s["slot_s"] if last is not None else None)
         g = None
-        if phase is not None:
-            k = math.ceil((post - s["window_s"][1] - phase) / s["slot_s"])
-            cand = phase + k * s["slot_s"]
+        if grid is not None:
+            k = math.ceil((post - s["window_s"][1] - grid) / s["slot_s"])
+            cand = grid + k * s["slot_s"]
             if s["window_s"][0] <= post - cand <= s["window_s"][1]:
                 g = cand
         if g is not None:
@@ -472,8 +475,18 @@ S("the 20:19 double post: the old glucose with the new active insulin, then the 
   [V(60, 120), V(365, 124), V(665, 128), V(975, 128), V(976, 133, 1)])
 S("a steady value with the phase known: one reading per slot",
   [V(65, 118)] + [V(65 + 300 * i, 118) for i in range(1, 4)], care_link_phase=0)
-S("a steady value before the phase is known: only the first (a re-post can't be told from a new slot)",
-  [V(60, 118), V(362, 118), V(661, 118)])
+S("a steady value before the phase is known: one reading a slot, on the grid the first reading gives",
+  [V(60, 118), V(362, 118), V(661, 118)],
+  about="the first at 60 - 65 = -5: the next slots are 295, 595, each taken by the first post in its window")
+# the field trace of 2026-12-12 (a 780G at a flat 53 ↓, here 120): the real posts 300 s apart, active-insulin-only
+# re-posts 10 s and 68 s after them; Sukrara connected after the first real post
+S("a steady value from the first reading: the field trace (re-posts of active insulin 10 s and 68 s after)",
+  [V(55, 120, -1), V(65, 120, -1), V(353, 120, -1), V(363, 120, -1), V(421, 120, -1), V(655, 120, -1),
+   V(665, 120, -1), V(723, 120, -1), V(955, 121, -1)],
+  about="readings at -10, 290, 590, 890: the re-posts in a slot's window after its reading are ignored")
+S("connected on an active-insulin-only re-post: its post - 65 is the grid until the phase is learnt",
+  [V(65, 120, -1), V(353, 120, -1), V(421, 120, -1), V(655, 120, -1), V(723, 120, -1), V(955, 124, -1)],
+  about="the first post is the re-post 10 s after the real one (the 23:20:05 kind): readings at 0, 300, 600, 900")
 S("active insulin changes mid-cycle re-post the same glucose: ignored",
   [V(65, 120), V(200, 120), V(250, 120), V(366, 123)], care_link_phase=0)
 S("reconnect, updating, no value, then the value",
@@ -502,8 +515,11 @@ dump("slots.json", {
         "the phase starts them over; the phase = their circular median (the lower middle) once there are 'learnMin',",
         "unless CareLink's phase is known ('careLinkPhase': its grid on the phone's clock, which then never moves here).",
         "With a phase, the grid time g with post - g in 'window_s' is the reading's time: a new reading when the value",
-        "changed or g is a new slot (a steady value is still a reading); else nothing. Without a phase or outside every",
-        "window: a reading at post - delay_s only when the value changed. One reading per time: a re-send replaces it",
+        "changed or g is a new slot (a steady value is still a reading); else nothing. Without a phase, the grid is the",
+        "last reading's time (mod slot_s): from the first reading on, the first post in the next slot's window is its",
+        "reading even with the value unchanged, and later posts in that window (active insulin re-posts) are ignored.",
+        "Without any grid (the first post) or outside every window: a reading at post - delay_s only when the value",
+        "changed. One reading per time: a re-send replaces it",
         "(the same source at the same time, dedup.json). 'phase' = the phase at the end (null = not known)."
     ],
     **SLOTS,

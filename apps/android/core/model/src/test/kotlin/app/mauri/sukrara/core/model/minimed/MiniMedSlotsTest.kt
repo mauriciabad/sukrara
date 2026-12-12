@@ -89,9 +89,10 @@ class MiniMedSlotsTest {
         assertEquals(emptyList<MiniMedSlots.Slot>(), slots.offer(MiniMedSlots.Post(100, MiniMedState.Value, 120, 0)))
         assertEquals(emptyList<MiniMedSlots.Slot>(), slots.flush(now = 105))
         assertEquals(listOf(MiniMedSlots.Slot(35, 120, 0.0)), slots.flush(now = 106))
-        // a restart carries the state over
+        // a restart carries the state over: the same value in the next slot's window is its reading, a re-post after it isn't
         val again = MiniMedSlots(slots.state)
         assertEquals(emptyList<MiniMedSlots.Slot>(), again.offer(MiniMedSlots.Post(400, MiniMedState.Value, 120, 0)))
+        assertEquals(listOf(MiniMedSlots.Slot(335, 120, 0.0)), again.offer(MiniMedSlots.Post(468, MiniMedState.Value, 120, 0)))
         assertEquals(emptyList<MiniMedSlots.Slot>(), again.flush())
     }
 }

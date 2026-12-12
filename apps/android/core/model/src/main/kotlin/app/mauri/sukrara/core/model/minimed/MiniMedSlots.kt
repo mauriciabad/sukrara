@@ -9,9 +9,10 @@ import app.mauri.sukrara.core.model.GlucoseRange
  * MiniMed Mobile's posts → readings (contracts/sources/minimed/slots.json, docs/51 D2 / D3). The notification has no
  * reading time: a post comes 55–76 s after the sensor's reading and may repeat the previous value. So a burst of posts
  * settles to its last ([SETTLE_S]); a value change teaches the pump's 5-min grid ([phase], a circular median of the last
- * [LEARN] offsets, known after [LEARN_MIN]; CareLink's phase, when known, wins); with a phase each reading sits on the
- * grid slot whose window holds the post (a steady value is still a reading, one per slot); without one a reading is
- * the post − [DELAY_S] and only when the value changed. HIGH / LOW are HI / LO without a rate; the pump's arrows are the
+ * [LEARN] offsets, known after [LEARN_MIN]; CareLink's phase, when known, wins); until then the last reading's time is
+ * the grid. Each reading sits on the grid slot whose window holds the post: a steady value is still a reading, one per
+ * slot (the first post in the window; active-insulin re-posts after it are ignored). The first post, or one outside
+ * every window, is a reading at the post − [DELAY_S] only when the value changed. HIGH / LOW are HI / LO without a rate; the pump's arrows are the
  * reading's sensor rate ([RATES], D3).
  *
  * Fed in post order ([offer]); a post is decided once the next one is more than [SETTLE_S] later, or by [flush] after
@@ -100,9 +101,10 @@ class MiniMedSlots(
             offsets = (offsets + off).takeLast(LEARN)
             s = s.copy(offsets = offsets, phase = if (offsets.size >= LEARN_MIN) phaseOf(offsets) else null)
         }
-        val ph = phase
+        // the learnt (or CareLink's) grid, else the one the last reading gives: a steady value is a reading from the first
+        val grid = phase ?: s.lastT?.let { Math.floorMod(it, SLOT_S.toLong()).toInt() }
         val g =
-            ph?.let {
+            grid?.let {
                 val k = -Math.floorDiv(-(p.t - WINDOW_HI - it), SLOT_S.toLong())
                 val cand = it + k * SLOT_S
                 cand.takeIf { c -> p.t - c in WINDOW_LO..WINDOW_HI }
