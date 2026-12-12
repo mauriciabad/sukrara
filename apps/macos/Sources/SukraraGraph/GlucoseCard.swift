@@ -37,7 +37,7 @@ public enum GlucoseCard {
         let latest = readings.max { $0.t < $1.t }
         let status = alerts.status
         let last = st.last != .off ? alerts.last : nil
-        let fr = Freshness.of(age: latest.map { now - $0.t })
+        let fr = Freshness.of(latest, now: now)
         let words = st.words
         let sl = SensorBadge.look(st.sensor, now: now, latest: latest?.t, words: words)
         // a zoomed chart: the same style with the window's length the surface zoomed to
@@ -138,7 +138,7 @@ public enum GlucoseCard {
         var look = Freshness.look(
             sgv: latest?.sgv, t: latest?.t, rate: latest?.rate, band: latest?.trendBand, now: now,
             ended: sensor?.ended == true,
-            warmup: sensor?.warmup, format: format)
+            warmup: sensor?.warmup, stale: latest?.staleAge ?? Freshness.staleS, format: format)
         look.renew = sensor?.renew ?? .here
         return look
     }

@@ -45,9 +45,11 @@ data class HookState(
     val lockWidget: Boolean = false,
     /** How it looks: what is behind it and its light or dark palette. */
     val lockLook: LockLook = LockLook(),
+    /** The age (s) the newest reading turns old at ([GlucosePoint.staleS]: its source's cadence and delay). */
+    val staleS: Long? = null,
 ) {
     /** The newest reading for the card's decision, or null. */
-    fun latest(): GlucosePoint? = if (mgdl > 0) GlucosePoint(atS, mgdl, rate, band ?: rate?.let(TrendAngle::step)) else null
+    fun latest(): GlucosePoint? = if (mgdl > 0) GlucosePoint(atS, mgdl, rate, band ?: rate?.let(TrendAngle::step), staleS) else null
 
     /** Shown as system icons (the slot daemon's), which the module orders and colours. */
     val systemIcons: Boolean get() = enabled && HookPosition.isSystemIcons(position)
@@ -69,6 +71,7 @@ data class HookState(
             putLong(AT, atS)
             rate?.let { putDouble(RATE, it) }
             band?.let { putInt(BAND, it) }
+            staleS?.let { putLong(STALE, it) }
             putBoolean(ENDED, sensorEnded)
             putLong(READY_AT, readyAtS)
             putBoolean(ICONS_SHOWN, iconsShown)
@@ -90,6 +93,7 @@ data class HookState(
         private const val AT = "at"
         private const val RATE = "rate"
         private const val BAND = "band"
+        private const val STALE = "staleS"
         private const val ENDED = "sensorEnded"
         private const val READY_AT = "readyAt"
         private const val ICONS_SHOWN = "iconsShown"
@@ -106,9 +110,9 @@ data class HookState(
 
         /**
          * Reads a state the module received. Every value is untrusted and clamped: an unknown placement is the
-         * default, a value outside 20–600 mg/dL, a rate outside ±20 or a band outside ±3 is dropped, the ranges are made sane, the
-         * sentences are at most [MAX_SPOKEN] of [MAX_SPOKEN_CHARS] characters on one line, an unknown lock-screen look
-         * is the default one.
+         * default, a value outside 20–600 mg/dL, a rate outside ±20 or a band outside ±3 is dropped, the old age is kept
+         * within 5–20 min (by the renderer), the ranges are made sane, the sentences are at most [MAX_SPOKEN] of [MAX_SPOKEN_CHARS]
+         * characters on one line, an unknown lock-screen look is the default one.
          */
         fun from(i: Intent): HookState {
             val b = i.extras ?: return HookState()
@@ -126,6 +130,7 @@ data class HookState(
                 atS = if (mgdl > 0) b.getLong(AT, 0).coerceAtLeast(0) else 0,
                 rate = if (b.containsKey(RATE)) b.getDouble(RATE).takeIf { it.isFinite() && it in -20.0..20.0 } else null,
                 band = if (b.containsKey(BAND)) b.getInt(BAND).takeIf { it in -3..3 } else null,
+                staleS = if (b.containsKey(STALE)) b.getLong(STALE) else null,
                 sensorEnded = b.getBoolean(ENDED, false),
                 readyAtS = b.getLong(READY_AT, 0).coerceAtLeast(0),
                 iconsShown = b.getBoolean(ICONS_SHOWN, false),

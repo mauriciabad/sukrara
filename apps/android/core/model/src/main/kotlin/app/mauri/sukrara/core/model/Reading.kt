@@ -9,8 +9,9 @@ import java.time.Instant
  * One glucose value. [mgdl] is always mg/dL (the unit setting only changes how it is shown). [sensorRate] is the
  * sensor's own rate (mg/dL/min) when it sends one: stored, sent on the wire and written to LibreView / Tidepool / the
  * CSV, and nothing else reads it but [TrendRate] (tools/check `trend`). [trend] is THE trend at this reading, written
- * only by [TrendRate.annotate] at the one place readings are read; never stored or sent. A value outside
- * [GlucoseRange] is a flagged LO / HI reading, not a number.
+ * only by [TrendRate.annotate] at the one place readings are read; never stored or sent. [every] is how often its
+ * source's readings came up to it ([ReadingCadence], s; null = not worked out), written there too, never stored or
+ * sent. A value outside [GlucoseRange] is a flagged LO / HI reading, not a number.
  */
 data class Reading(
     val t: Instant,
@@ -18,6 +19,7 @@ data class Reading(
     val sensorRate: Double?,
     val source: SourceId,
     val trend: ReadingTrend? = null,
+    val every: Long? = null,
 ) {
     /** THE trend's rate (mg/dL/min), null without a trend: what every arrow, word and output reads. */
     val rate: Double? get() = trend?.rate

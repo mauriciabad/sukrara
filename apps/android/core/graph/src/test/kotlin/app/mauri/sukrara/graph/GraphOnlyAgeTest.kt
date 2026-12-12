@@ -73,7 +73,7 @@ class GraphOnlyAgeTest {
                         emptyList()
                     } else {
                         (60 downTo 1).map { GlucosePoint(now - age - it * 60L, 120, 0.0) } +
-                            GlucosePoint(now - age, sgv, c["rate"].double())
+                            GlucosePoint(now - age, sgv, c["rate"].double(), staleS = c["stale_s"].long() ?: Freshness.STALE_S)
                     }
                 val model = CardModel(readings, emptyList(), now, words)
                 val lay =

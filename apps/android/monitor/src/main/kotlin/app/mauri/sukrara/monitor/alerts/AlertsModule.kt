@@ -28,6 +28,7 @@ import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
 import app.mauri.sukrara.monitor.readiness.AndroidAlertReadiness
 import app.mauri.sukrara.monitor.readiness.NotificationCooldown
@@ -147,6 +148,12 @@ class AlertsModule(
             twoApps = { hub.state.value.sensor == SensorState.ActionNeeded(SensorAction.TakeOver) },
             // a follower: their phone or its source is the quiet side (#265)
             followLink = { hub.state.value.link },
+            // a value's look is the card's: old once the source's next reading is overdue (#216)
+            staleS = {
+                hub.state.value.latest
+                    ?.toPoint()
+                    ?.staleS
+            },
         )
 
     /** Settings' sound preview and *Send a test alert*. */

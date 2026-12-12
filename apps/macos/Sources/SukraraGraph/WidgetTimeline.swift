@@ -35,7 +35,7 @@ public enum WidgetTimeline {
         // the freshness steps of the latest reading
         let latest = data.latest?.t
         var at = t0
-        while let next = Freshness.nextChangeAt(latest, now: at), next <= t0 + horizon {
+        while let next = Freshness.nextChangeAt(data.latest, now: at), next <= t0 + horizon {
             changes.append(next)
             at = next
         }

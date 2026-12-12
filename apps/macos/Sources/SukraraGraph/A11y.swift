@@ -391,7 +391,7 @@ enum A11y {
         let slots = style.value ? GlucoseCard.slotItems(data, style, max: Slots.maxCount) : []
         let spoken = slots.compactMap { slot($0, now: data.now, unit: unit, words: w) }
         let now = data.now
-        let fr = Freshness.of(age: data.latest.map { now - $0.t })
+        let fr = Freshness.of(data.latest, now: now)
         let life = SensorBadge.look(style.sensor, now: now, latest: data.latest?.t, words: w).flatMap { s in
             GlucoseCard.sensorSpot(style, s, fr) == .graph
                 || (s.warmup == nil && !s.ended && !slots.isEmpty
@@ -413,7 +413,7 @@ enum A11y {
         }
         guard let t = data.latest?.t else { return w.noReadings }
         let time = Freshness.timeText(t, now: data.now)
-        switch Freshness.of(age: data.now - t).ageMark {
+        switch Freshness.of(data.latest, now: data.now).ageMark {
         case .none: return nil
         case .time: return w.lastReading(time)
         case .dimmed: return "\(w.lastReading(time)), \(w.old)"

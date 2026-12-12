@@ -203,6 +203,19 @@ import Testing
         #expect(AppModel.nextWake(latest: nil, sensor: nil, muteAllUntil: now + 1200, now: now) == now + 60.5)
         let forever = muteAllForever.timeIntervalSince1970
         #expect(AppModel.nextWake(latest: nil, sensor: nil, muteAllUntil: forever, now: now) == nil)
+        // a 5-minute source (#216): struck only once its next reading is overdue
+        #expect(AppModel.nextWake(latest: now - 200, sensor: nil, now: now) == now + 101)
+        #expect(AppModel.nextWake(latest: now - 200, stale: 450, sensor: nil, now: now) == now + 251)
+    }
+
+    /// The card's readings carry when they turn old (#216): a minute source at 5 min, a 5-minute one after its delay.
+    @Test func readingsTurnOldAfterTheirSourcesCadenceAndDelay() {
+        let now = clock.now
+        let minute = (0..<10).map { Reading(t: now.addingTimeInterval(Double(-60 * $0)), mgdl: 120) }
+        #expect(AppModel.graph(minute.reversed(), delay: 90).last?.stale == 300)
+        let fiveMin = (0..<10).map { Reading(t: now.addingTimeInterval(Double(-300 * $0)), mgdl: 120) }
+        #expect(AppModel.graph(fiveMin.reversed(), delay: 90).last?.stale == 450)
+        #expect(SourceKind.miniMed.delaySeconds == 90)
     }
 
     @Test func warmingUpSaysSo() {

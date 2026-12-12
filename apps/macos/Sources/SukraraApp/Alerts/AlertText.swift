@@ -15,6 +15,8 @@ struct AlertText: Equatable {
     let language: Language
     /// The unit every number is written in (`general.unit`; contracts/settings/units.json).
     var unit: GlucoseUnit = .mgdl
+    /// The age the newest reading turns old at (`GraphReading.stale`, nil = 5 min): the value's look is the card's.
+    var stale: TimeInterval?
 
     /// The first preferred language Sukrara speaks, else English.
     static func preferred(_ languages: [String] = Locale.preferredLanguages) -> AlertText {
@@ -76,7 +78,7 @@ struct AlertText: Equatable {
     /// The body (registered glyph surface `alert-notification`, contracts/graph/surfaces): the value and arrow
     /// (`69 mg/dL ↘`), with the rate for falling / rising fast (`· falling 2.4 mg/dL/min`, `· falling 0.13
     /// mmol/L/min`), and for no data when the last reading came and its value. The reading's look at `now` is the card's
-    /// (`GlucoseCard.face`): once late its time follows (`69 mg/dL ↘ · 14:05`); from 5 min the ring replaces the arrow
+    /// (`GlucoseCard.face`): once late its time follows (`69 mg/dL ↘ · 14:05`); once old the ring replaces the arrow
     /// and the rate goes (a notification can't strike text through; Android does). Never the threshold, never a made-up
     /// number: the sensor's LO / HI as such (not its stored 39 / 401), and without a reading it says so.
     func body(_ f: AlertFiring, now: Date) -> String {
@@ -89,7 +91,7 @@ struct AlertText: Equatable {
             return en ? "Last reading \(at) · \(value(r))" : "Última lectura \(at) · \(value(r))"
         }
         guard let r = f.reading else { return en ? "No recent reading" : "Sin lectura reciente" }
-        let look = Self.look(r, now: now)
+        let look = Self.look(r, now: now, stale: stale)
         let shown = "\(value(r)) \(look.arrowText ?? "")"
         var text = shown
         if !look.strike, let rate = r.rate, f.kind == .fallingFast || f.kind == .risingFast {
@@ -105,10 +107,13 @@ struct AlertText: Equatable {
         return text + " · " + Freshness.timeText(r.at.timeIntervalSince1970, now: now.timeIntervalSince1970)
     }
 
-    /// `r`'s look at `now`, the card's: the alert notification's surface asks `GlucoseCard.face` as itself.
-    static func look(_ r: GlucoseSample, now: Date) -> GlucoseLook {
+    /// `r`'s look at `now`, old from `stale` (the newest reading's, nil = 5 min), the card's: the alert notification's
+    /// surface asks `GlucoseCard.face` as itself.
+    static func look(_ r: GlucoseSample, now: Date, stale: TimeInterval? = nil) -> GlucoseLook {
         let data = CardData(
-            readings: [GraphReading(t: r.at.timeIntervalSince1970, v: r.mgdl, rate: r.rate, band: r.band)],
+            readings: [
+                GraphReading(t: r.at.timeIntervalSince1970, v: r.mgdl, rate: r.rate, band: r.band, stale: stale)
+            ],
             now: now.timeIntervalSince1970)
         return GlucoseCard.face(data, unit: .mgdl, surface: .alertNotification)
     }

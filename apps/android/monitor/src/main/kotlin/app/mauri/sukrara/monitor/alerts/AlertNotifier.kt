@@ -31,6 +31,7 @@ import app.mauri.sukrara.designsystem.alerts.MuteText
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.TrendAngle
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.monitor.AlertActionReceiver
 import app.mauri.sukrara.monitor.R
 import app.mauri.sukrara.monitor.notify.AlertButton
@@ -81,6 +82,8 @@ class AlertNotifier(
      * (copy.json `why: wearer_phone` / `wearer_<src>`, LibreView's maintenance with its end); its timing is unchanged.
      */
     private val followLink: () -> LinkState? = { null },
+    /** The age (s) the newest reading turns old at ([GlucosePoint.staleS]): the value's look is the card's. */
+    private val staleS: () -> Long? = { null },
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
 
@@ -102,7 +105,7 @@ class AlertNotifier(
         val kind = firing.kind
         val words = words()
         val part = glucoseAlert(firing, settings, who, relaxedMin, now, words)
-        val body = AlertCopy.bodyOf(firing, words, unit(), now = now, maintenanceEnds = maintenanceEnds(now))
+        val body = AlertCopy.bodyOf(firing, words, unit(), now = now, maintenanceEnds = maintenanceEnds(now), staleS = staleS())
         val text = if (body.strikeTo > 0) struck(body) else body.text
         // the header's age ("now", "3m", kept current by the system) is the reading's: the value's age, not the ring's
         val reading = firing.reading?.takeIf { kind != AlertKind.NO_DATA }
@@ -158,7 +161,7 @@ class AlertNotifier(
             kind = kind,
             firingId = firing.id,
             title = AlertCopy.headline(kind, firing.treated, words, firing.escalated, why),
-            body = AlertCopy.bodyOf(firing, words, unit(), now = now, maintenanceEnds = maintenanceEnds(now)).text,
+            body = AlertCopy.bodyOf(firing, words, unit(), now = now, maintenanceEnds = maintenanceEnds(now), staleS = staleS()).text,
             channel = AlertChannels.id(ctx, kind, alarm),
             alarm = alarm,
             category = AlertCategory.of(alarm, AlertCategory.Dnd.of(nm)),

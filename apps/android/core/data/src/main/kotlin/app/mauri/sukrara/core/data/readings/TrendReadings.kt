@@ -6,6 +6,7 @@ package app.mauri.sukrara.core.data.readings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.ReadingCadence
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendRate
 import app.mauri.sukrara.core.model.TrendSetting
@@ -27,8 +28,8 @@ import java.time.Instant
 /**
  * THE one place readings get their trend on Android (contracts/trend, #204): every read of [base] comes back with each
  * reading's [Reading.trend] at its own time ([TrendRate.annotate] under the *Trend arrow* [setting], the follower's
- * mirrored one when it mirrors the wearer). The hub (card, every surface, the glucose notification, the alerts), the
- * history, the uploads, the local endpoints and the export all read through it, so a late or backfilled reading
+ * mirrored one when it mirrors the wearer), and its [Reading.every] ([ReadingCadence]: when the card turns it old).
+ * The hub (card, every surface, the glucose notification, the alerts), the history, the uploads, the local endpoints and the export all read through it, so a late or backfilled reading
  * corrects itself and the ones after it, and a setting change applies at once. Each read reaches [LOOKBACK] further
  * back than asked, so the first readings asked for have the readings their trend needs. Writes pass through.
  */
@@ -67,7 +68,7 @@ class TrendReadings(
         readings: List<Reading>,
         s: TrendSetting,
         from: Instant,
-    ): List<Reading> = TrendRate.annotate(readings, s).filter { !it.t.isBefore(from) }
+    ): List<Reading> = ReadingCadence.annotate(TrendRate.annotate(readings, s)).filter { !it.t.isBefore(from) }
 
     companion object {
         /** The *Trend arrow* setting (`glucose.trend`, mirrored from the wearer). */

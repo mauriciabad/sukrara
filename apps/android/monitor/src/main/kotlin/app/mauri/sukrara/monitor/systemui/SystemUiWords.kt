@@ -18,6 +18,7 @@ import app.mauri.sukrara.graph.SensorInfo
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.cardModelOf
 import app.mauri.sukrara.graph.stats.Bands
+import app.mauri.sukrara.graph.stats.toPoint
 import java.time.Instant
 import app.mauri.sukrara.core.graph.R as GraphR
 
@@ -50,7 +51,7 @@ object SystemUiWords {
     /**
      * The module text's sentences by [HookText.spokenKey], each after its mark ([HookText.mark]): for the face of
      * [hook] now, in the next two minutes (a warm-up's time left), when the warm-up ends and at every step the reading
-     * reaches without a new one (struck at 5 min, no reading since at 20 min, the day from 12 h), so the module never
+     * reaches without a new one (struck at its stale age, no reading since at 20 min, the day from 12 h), so the module never
      * says an earlier face's words while the app is silent. A face the sentence wouldn't describe gets none (the module
      * then says its short English line).
      */
@@ -62,7 +63,7 @@ object SystemUiWords {
         res: Resources,
     ): Map<String, String> {
         val model = model(state, nowS, CardWords.of(res))
-        val at = state.latest?.t?.epochSecond
+        val at = state.latest?.toPoint()
         val steps = generateSequence(Freshness.nextChangeAt(at, nowS)) { Freshness.nextChangeAt(at, it) }.take(STEPS)
         val instants =
             (listOf(nowS, nowS + 60, nowS + 120) + listOfNotNull(hook.readyAtS.takeIf { it > nowS }) + steps).distinct()

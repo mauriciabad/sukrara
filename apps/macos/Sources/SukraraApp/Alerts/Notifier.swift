@@ -64,6 +64,9 @@ final class Notifier: AlertNotifying {
     /// Why no data comes now, when the source knows and it isn't an error (LibreView's maintenance): the no-data
     /// alert's words say it (contracts/alerts/copy.json `why`); its timing never changes. Set by the app model.
     var why: () -> AlertText.Why? = { nil }
+    /// The age the newest reading turns old at (`GraphReading.stale`, nil = 5 min): the body's value ages as the card's.
+    /// Set by the alert controller with each reading.
+    var stale: TimeInterval?
     private var lastVariant: [AlertKind: Int] = [:]
     /// The bug-report log: which alert was posted or cleared, never a value.
     var eventLog: RotatingFileLog?
@@ -96,6 +99,7 @@ final class Notifier: AlertNotifying {
         content.title = text.title(f, escalated: escalated, why: why)
         var words = text
         words.unit = unit()
+        words.stale = stale
         content.body = words.body(f, now: clock.now, why: why)
         // this Mac is the one to update: *Update* comes first (copy.json `why: update`)
         content.categoryIdentifier =
@@ -134,6 +138,7 @@ final class Notifier: AlertNotifying {
         content.title = text.title(f, escalated: escalated, why: why)
         var words = text
         words.unit = unit()
+        words.stale = stale
         content.body = words.body(f, now: clock.now, why: why)
         content.interruptionLevel = interruption
         content.sound = sound ? .default : nil

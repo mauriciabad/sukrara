@@ -129,13 +129,19 @@ public struct GraphReading: Equatable, Sendable, Codable {
     /// The trend's band (-3 … 3); nil = the plain band of `rate` (a reading with nothing before it).
     public var band: Int? = nil
     public var sgv: Int { Int(v.rounded()) }
+    /// The age (s) from which it is old, struck through (`Freshness.withStale`: its source's cadence and delay); nil =
+    /// 5 min.
+    public var stale: TimeInterval? = nil
     /// The band every arrow and word shows (nil = no trend).
     public var trendBand: Int? { rate == nil ? nil : band ?? rate.map(TrendRate.plainBand) }
-    public init(t: TimeInterval, v: Double, rate: Double? = nil, band: Int? = nil) {
+    /// `stale`, or 5 min.
+    var staleAge: TimeInterval { stale ?? Freshness.staleS }
+    public init(t: TimeInterval, v: Double, rate: Double? = nil, band: Int? = nil, stale: TimeInterval? = nil) {
         self.t = t
         self.v = v
         self.rate = rate
         self.band = band
+        self.stale = stale
     }
 
     /// A stored reading with its trend (`TrendRate.annotate` already ran: `AppModel`).

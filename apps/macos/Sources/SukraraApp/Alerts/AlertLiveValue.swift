@@ -29,9 +29,9 @@ enum AlertLiveValue {
         var bound = 0
     }
 
-    /// `r`'s look at `now`, the card's.
-    static func look(_ r: GlucoseSample, now: Date) -> Look {
-        let face = AlertText.look(r, now: now)
+    /// `r`'s look at `now`, old from `stale` (the newest reading's, nil = 5 min), the card's.
+    static func look(_ r: GlucoseSample, now: Date, stale: TimeInterval? = nil) -> Look {
+        let face = AlertText.look(r, now: now, stale: stale)
         return Look(
             mgdl: Int(r.mgdl.rounded()), arrow: face.arrowText, late: face.fresh != .fresh, stale: face.strike,
             bound: r.isLo ? -1 : r.isHi ? 1 : 0)
@@ -49,9 +49,9 @@ enum AlertLiveValue {
         (rangAt.map { !(0..<afterRing).contains(now.timeIntervalSince($0)) } ?? true) && changed(shown, next)
     }
 
-    /// When `r`'s look changes by itself next (the card's next freshness step after `now`), or nil.
-    static func nextStep(_ r: GlucoseSample, now: Date) -> Date? {
-        Freshness.nextChangeAt(r.at.timeIntervalSince1970, now: now.timeIntervalSince1970)
+    /// When `r`'s look (old from `stale`) changes by itself next (the card's next freshness step after `now`), or nil.
+    static func nextStep(_ r: GlucoseSample, now: Date, stale: TimeInterval? = nil) -> Date? {
+        Freshness.nextChangeAt(r.at.timeIntervalSince1970, now: now.timeIntervalSince1970, stale: stale)
             .map { Date(timeIntervalSince1970: $0) }
     }
 }

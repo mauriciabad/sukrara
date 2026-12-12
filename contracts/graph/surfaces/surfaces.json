@@ -427,7 +427,8 @@
         "timeText",
         "nextChange",
         "nextChangeAt",
-        "valueText"
+        "valueText",
+        "withStale"
       ]
     },
     "value_text_ok": [

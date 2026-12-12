@@ -52,14 +52,15 @@ class FreshnessTicker(
 ) {
     private var planned: Instant? = null
 
-    /** Arms the alarm for the latest reading at [latest] and the [sensor], seen at [now]. */
+    /** Arms the alarm for the latest reading at [latest] (old from [staleS]) and the [sensor], seen at [now]. */
     @Synchronized
     fun plan(
         latest: Instant?,
         now: Instant,
         sensor: SensorState = SensorState.None,
+        staleS: Long? = null,
     ) {
-        val at = nextStep(latest, now, sensor)
+        val at = nextStep(latest, now, sensor, staleS)
         if (at == planned) return
         planned = at
         alarms.scheduleFreshnessStep(at)
@@ -72,15 +73,16 @@ class FreshnessTicker(
     }
 
     companion object {
-        /** The renderer's next step after [now] for a reading at [latest] and the [sensor]; null = none. */
+        /** The renderer's next step after [now] for a reading at [latest] (old from [staleS]) and the [sensor]; null = none. */
         fun nextStep(
             latest: Instant?,
             now: Instant,
             sensor: SensorState = SensorState.None,
+            staleS: Long? = null,
         ): Instant? {
             val l = latest?.epochSecond
             val n = now.epochSecond
-            return listOfNotNull(Freshness.nextChangeAt(l, n), sensorNextChangeAt(sensor.cardInfo(), l, n))
+            return listOfNotNull(Freshness.nextChangeAt(l, n, staleS), sensorNextChangeAt(sensor.cardInfo(), l, n))
                 .minOrNull()
                 ?.let(Instant::ofEpochSecond)
         }

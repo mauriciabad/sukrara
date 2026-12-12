@@ -4,24 +4,32 @@
 package app.mauri.sukrara.graph.stats
 
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.TrendRate
+import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.settings.SettingsSpec
 
 /**
  * One reading as the renderer and the statistics use it: epoch seconds, mg/dL, THE trend's rate (mg/dL/min, the drawn
  * arrow's angle) and its text band (-3 … 3: the text arrow, the words, doubled at ±3), or null without a trend
  * (contracts/trend). A flat primitive record so a chart scrolled over weeks of readings doesn't allocate `Instant`s
- * every frame. A point made from a bare rate (tests, fixtures) gets the rate's plain band.
+ * every frame. A point made from a bare rate (tests, fixtures) gets the rate's plain band. [staleS] = the age (s) from
+ * which it is old, struck through (`Freshness.staleAfterS`: its source's cadence and delay; null = 5 min).
  */
 data class GlucosePoint(
     val t: Long,
     val sgv: Int,
     val rate: Double?,
     val band: Int? = rate?.let(TrendRate::plainBand),
+    val staleS: Long? = null,
 )
 
-/** The reading with its trend ([Reading.trend], from `TrendRate.annotate`). */
-fun Reading.toPoint(): GlucosePoint = GlucosePoint(t.epochSecond, mgdl, trend?.rate, trend?.band)
+/**
+ * The reading with its trend ([Reading.trend], from `TrendRate.annotate`) and the age it turns old at, from its
+ * cadence ([Reading.every]) and its source's delay.
+ */
+fun Reading.toPoint(): GlucosePoint =
+    GlucosePoint(t.epochSecond, mgdl, trend?.rate, trend?.band, Freshness.staleAfterS(every, SourceKind.delayOf(source)))
 
 /**
  * The person's ranges, mg/dL (the owner, 2026-11-12: "the 70 is the threshold, but 70 itself is excluded from the

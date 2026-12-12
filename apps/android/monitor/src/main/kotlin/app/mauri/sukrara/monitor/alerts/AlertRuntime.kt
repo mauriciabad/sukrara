@@ -36,6 +36,9 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.graph.Freshness
+import app.mauri.sukrara.graph.stats.GlucosePoint
+import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -140,6 +143,9 @@ class AlertRuntime(
      * swiped or tapped away: those stay hidden until the next ring (an update or a silent show never brings them back).
      */
     private var latest: AlertReading? = null
+
+    /** The age the newest reading turns old at (its [GlucosePoint.staleS]): an alert's value ages as the card's. */
+    private var staleS: Long? = null
     private val shownLook = HashMap<AlertGroup, AlertLiveValue.Look>()
     private val rangAt = HashMap<AlertGroup, Long>()
     private val dismissed = HashSet<AlertGroup>()
@@ -305,6 +311,7 @@ class AlertRuntime(
             sensorId = id
             // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
             state.latest?.let(::readingOf)?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
+            state.latest?.let { staleS = it.toPoint().staleS }
             // before no data turns on: it counts from the source's start, never from an older source's last reading
             val started = state.monitoringStartedAt?.epochSecond
             if (started != sourceStart) {
@@ -561,7 +568,7 @@ class AlertRuntime(
         val shown = withLatest(f)
         if (attempt(Step.Show, group) { presenter.show(shown, settings, silent, who, relax, now) }) {
             postedAt[group] = now
-            shown.reading?.let { shownLook[group] = AlertLiveValue.look(it, now) } ?: shownLook.remove(group)
+            shown.reading?.let { shownLook[group] = AlertLiveValue.look(it, now, staleS) } ?: shownLook.remove(group)
             unposted.remove(group)
             forget(Step.Plain, group)
             forget(Step.Problem, group)
@@ -658,7 +665,7 @@ class AlertRuntime(
                 presenter.show(shown, m.settingsAt(now), silent = true, who = whoFor(m), relaxedMin = relax, now = now)
                 postedAt[group] = now
                 shownRelax[group] = relax
-                shown.reading?.let { shownLook[group] = AlertLiveValue.look(it, now) }
+                shown.reading?.let { shownLook[group] = AlertLiveValue.look(it, now, staleS) }
             }
         }
     }
@@ -676,7 +683,7 @@ class AlertRuntime(
             if (f.kind == AlertKind.NO_DATA || group in dismissed || group in unposted) continue
             val shown = shownLook[group] ?: continue
             if (f.reading.let { it != null && it.t > r.t }) continue
-            val next = AlertLiveValue.look(r, now)
+            val next = AlertLiveValue.look(r, now, staleS)
             if (!AlertLiveValue.changed(shown, next)) continue
             if (!AlertLiveValue.due(shown, next, rangAt[group], now)) {
                 // it just rang: the update waits for the end of the guard (a wake then, not the next step)
@@ -722,7 +729,7 @@ class AlertRuntime(
     private fun valueStepAt(now: Long): Long? {
         val r = latest ?: return null
         val up = firing.any { (g, f) -> f.kind != AlertKind.NO_DATA && g !in dismissed && g in shownLook }
-        return if (up) earliest(AlertLiveValue.nextStepAt(r, now), deferredAt?.takeIf { it > now }) else null
+        return if (up) earliest(AlertLiveValue.nextStepAt(r, now, staleS), deferredAt?.takeIf { it > now }) else null
     }
 
     private fun earliest(

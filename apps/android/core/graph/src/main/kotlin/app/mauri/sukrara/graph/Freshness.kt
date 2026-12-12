@@ -5,6 +5,8 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.ReadingCadence
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -17,13 +19,15 @@ import java.util.Locale
  * | | age | value | time of the reading | graph |
  * |---|---|---|---|---|
  * | [FRESH] | ≤ 90 s | ✓ | – | ✓ |
- * | [LATE] | ≤ 5 min | ✓ | ✓ | ✓ |
+ * | [LATE] | ≤ 5 min (its stale age) | ✓ | ✓ | ✓ |
  * | [STALE] | ≤ 20 min | struck through, grey | ✓ | ✓ |
  * | [OLD] | ≤ 3 h | – ("no readings") | ✓ | ✓ |
  * | [GONE] | older / none | – | ✓ | – |
  *
- * 90 s, not 60: readings come every minute, so one a few seconds over a minute old is still on time. 20 min is when
- * the "no data" alarm fires. Times are epoch seconds (the renderer's unit throughout).
+ * 90 s, not 60: readings come every minute, so one a few seconds over a minute old is still on time. Struck once the
+ * next reading is overdue, never before 5 min ([staleAfterS]: a MiniMed pump's readings come every 5 min and reach the
+ * phone a minute later, #216). 20 min is when the "no data" alarm fires. Times are epoch seconds (the renderer's unit
+ * throughout).
  */
 enum class Freshness(
     val showValue: Boolean,
@@ -82,7 +86,12 @@ enum class Freshness(
 
     companion object {
         const val LATE_S = 90L
+
+        /** The earliest a value turns old (struck through): a 1-minute source's, whatever its delay. */
         const val STALE_S = 5 * 60L
+
+        /** How long past its usual time the next reading may arrive before the value turns old (docs/49 timings). */
+        const val STALE_MARGIN_S = 60L
         const val OLD_S = 20 * 60L
         const val GONE_S = 3 * 3600L
 
@@ -92,30 +101,66 @@ enum class Freshness(
         /** From this age [timeText] says the date instead: a weekday could be this week's or last week's. */
         const val DATE_S = 6 * 86400L
 
-        /** Every age at which a surface's picture changes: the steps, then the time text's day and date. */
-        private val STEPS = listOf(LATE_S, STALE_S, OLD_S, GONE_S, DAY_S, DATE_S)
+        /**
+         * The age (s) from which a reading is old (contracts/graph/freshness `stale`, #216): once the next one is overdue
+         * — its source's cadence [everyS] ([ReadingCadence], null = not known: a minute) plus how late it reaches this
+         * device [delayS] plus [STALE_MARGIN_S] — and never before [STALE_S]. A 1-minute source stays at 5 min.
+         */
+        fun staleAfterS(
+            everyS: Long?,
+            delayS: Long,
+        ): Long = maxOf(STALE_S, (everyS ?: ReadingCadence.MIN_S) + delayS + STALE_MARGIN_S).coerceAtMost(OLD_S)
 
-        fun of(ageS: Long?): Freshness =
+        /** The age a reading turns old at, given [staleS] ([GlucosePoint.staleS], null = 5 min): within 5–20 min. */
+        private fun staleOf(staleS: Long?) = (staleS ?: STALE_S).coerceIn(STALE_S, OLD_S)
+
+        /** Every age at which the picture of a reading old from [staleS] changes: the steps, then the time's day and date. */
+        private fun steps(staleS: Long?) = listOf(LATE_S, staleOf(staleS), OLD_S, GONE_S, DAY_S, DATE_S)
+
+        /** The step of a reading [ageS] old that turns old at [staleS] ([GlucosePoint.staleS], null = 5 min). */
+        fun of(
+            ageS: Long?,
+            staleS: Long? = null,
+        ): Freshness =
             when {
                 ageS == null -> GONE
                 ageS <= LATE_S -> FRESH
-                ageS <= STALE_S -> LATE
+                ageS <= staleOf(staleS) -> LATE
                 ageS <= OLD_S -> STALE
                 ageS <= GONE_S -> OLD
                 else -> GONE
             }
 
+        /** The step of the newest reading [p] at [nowS] (null = none yet). */
+        fun of(
+            p: GlucosePoint?,
+            nowS: Long,
+        ): Freshness = of(p?.let { nowS - it.t }, p?.staleS)
+
         /**
          * The next age (s) at which [of] or [timeText] changes, so a surface knows when to redraw without a new reading
          * (else a widget last drawn at 3 h still says *No reading since 7:14* the next morning).
          */
-        fun nextChangeS(ageS: Long): Long? = STEPS.firstOrNull { it >= ageS }?.plus(1)
+        fun nextChangeS(
+            ageS: Long,
+            staleS: Long? = null,
+        ): Long? = steps(staleS).firstOrNull { it >= ageS }?.plus(1)
 
-        /** When (epoch s) what a reading taken at [t] looks like changes next, seen at [nowS]; null = never again / none. */
+        /**
+         * When (epoch s) what a reading taken at [t], old from [staleS], looks like changes next, seen at [nowS]; null =
+         * never again / none.
+         */
         fun nextChangeAt(
             t: Long?,
             nowS: Long,
-        ): Long? = t?.let { r -> nextChangeS(nowS - r)?.let { r + it } }
+            staleS: Long? = null,
+        ): Long? = t?.let { r -> nextChangeS(nowS - r, staleS)?.let { r + it } }
+
+        /** [nextChangeAt] for the newest reading [p]. */
+        fun nextChangeAt(
+            p: GlucosePoint?,
+            nowS: Long,
+        ): Long? = nextChangeAt(p?.t, nowS, p?.staleS)
 
         /**
          * THE look of the latest reading ([sgv] at [t], its trend's [rate] mg/dL/min and text [band]) at [nowS], behind every card and glyph
@@ -123,7 +168,8 @@ enum class Freshness(
          * sensor's warm-up time left ("42m"): its own state, before any value. [ended] = the sensor is past its end: while
          * its readings keep arriving (the value is neither struck nor gone) the value with the [GlucoseLook.ended] flag,
          * since whether a reading is valid is the sensor's own call and the alerts act on it (#3); once they stop, the
-         * ended state. The value is written in [unit] with [locale]'s decimal separator. Surfaces ask `GlucoseCard.face`.
+         * ended state. The value is written in [unit] with [locale]'s decimal separator; [staleS] = the age it turns old
+         * at ([GlucosePoint.staleS], null = 5 min). Surfaces ask `GlucoseCard.face`.
          */
         fun look(
             sgv: Int?,
@@ -135,8 +181,9 @@ enum class Freshness(
             warmup: String? = null,
             unit: GlucoseUnit = GlucoseUnit.MGDL,
             locale: Locale = Locale.getDefault(),
+            staleS: Long? = null,
         ): GlucoseLook {
-            val fr = of(t?.let { nowS - it })
+            val fr = of(t?.let { nowS - it }, staleS)
             return when {
                 warmup != null -> {
                     GlucoseLook(GlucoseLook.State.WARMING_UP, fr, null, false, null, warmup)

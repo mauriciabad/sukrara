@@ -18,8 +18,8 @@ public final class AppModel {
     /// the Nightscout site's.
     private(set) var readings: [Reading] = [] {
         didSet {
-            cardReadings = Self.graph(readings)
-            panelReadings = Self.graph(allReadings)
+            cardReadings = Self.graph(readings, delay: sourceDelay)
+            panelReadings = Self.graph(allReadings, delay: sourceDelay)
         }
     }
     /// The source's stored history (up to 31 days), loaded when monitoring starts and again when the panel opens: the
@@ -27,7 +27,7 @@ public final class AppModel {
     private(set) var history: [Reading] = [] {
         didSet {
             historyVersion += 1
-            panelReadings = Self.graph(allReadings)
+            panelReadings = Self.graph(allReadings, delay: sourceDelay)
         }
     }
     /// `readings` and `allReadings` as the card draws them, made once per change: the panel's chart redraws on every
@@ -960,7 +960,7 @@ public final class AppModel {
         }
         readings = withTrend(sorted)
         now = clock.now
-        if let latest = readings.last { alerts?.reading(latest) }
+        if let latest = readings.last { alerts?.reading(latest, stale: cardReadings.last?.stale) }
         refreshSlots()
         restartTicker()
     }
@@ -1048,9 +1048,14 @@ public final class AppModel {
         return history.prefix { $0.t < first } + readings
     }
 
-    static func graph(_ readings: [Reading]) -> [GraphReading] {
-        readings.map(GraphReading.init)
+    /// `readings` as the card draws them, each old from its `GraphReading.stale` (its cadence and `delay`, #216).
+    static func graph(_ readings: [Reading], delay: TimeInterval = 60) -> [GraphReading] {
+        Freshness.withStale(readings.map(GraphReading.init), delay: delay)
     }
+
+    /// How late this Mac's source brings a reading (sources.json `delay_s`; following someone: a Sukrara stream's):
+    /// the card turns a value old once the next one is overdue (`Freshness.staleAfter`).
+    var sourceDelay: TimeInterval { TimeInterval((sourceKind ?? .sukrara).delaySeconds) }
 
     /// Counts every slot's numbers over the whole history once (the card surfaces only look them up).
     private func refreshSlots() {
@@ -1359,7 +1364,7 @@ public final class AppModel {
         let nowT = clock.now.timeIntervalSince1970
         guard
             let next = Self.nextWake(
-                latest: readings.last?.t.timeIntervalSince1970, sensor: sensor,
+                latest: readings.last?.t.timeIntervalSince1970, stale: cardReadings.last?.stale, sensor: sensor,
                 muteAllUntil: alerts?.ui.muteAllUntil?.timeIntervalSince1970, now: nowT)
         else { return }
         let wait = max(0.5, next - nowT)
@@ -1376,9 +1381,10 @@ public final class AppModel {
     /// minute (its figure counts down without readings), or the Mute all countdown's next minute (the tooltip's
     /// "Alerts muted for N min"). nil = nothing more will change.
     static func nextWake(
-        latest: TimeInterval?, sensor: SensorInfo?, muteAllUntil: TimeInterval? = nil, now: TimeInterval
+        latest: TimeInterval?, stale: TimeInterval? = nil, sensor: SensorInfo?, muteAllUntil: TimeInterval? = nil,
+        now: TimeInterval
     ) -> TimeInterval? {
-        var times = [Freshness.nextChangeAt(latest, now: now)].compactMap { $0 }
+        var times = [Freshness.nextChangeAt(latest, now: now, stale: stale)].compactMap { $0 }
         if let until = muteAllUntil, until > now, until < muteAllForever.timeIntervalSince1970 {
             // minutes left round up: the figure drops as each whole minute before the end passes
             let left = until - now

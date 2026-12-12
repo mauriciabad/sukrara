@@ -249,6 +249,20 @@ enum class SourceKind(
     companion object {
         fun of(id: String?): SourceKind? = entries.firstOrNull { it.id == id }
 
+        /**
+         * How late readings of [id] usually reach this phone (s, sources.json `delay_s`): its channel's, else its
+         * source's; a reading no source brings (Import history) a minute. The card's old step waits for it.
+         */
+        fun delayOf(id: SourceId): Long =
+            (
+                SourceChannel.entries.firstOrNull { id in it.readings }?.delaySeconds
+                    ?: entries.firstOrNull { id in it.readings }?.delaySeconds
+                    ?: DEFAULT_DELAY_S
+            ).toLong()
+
+        /** [delayOf] a reading no source brings. */
+        private const val DEFAULT_DELAY_S = 60
+
         /** The sources the picker offers for [person], in the picker's order (grouped); never one not [offered] yet. */
         fun forPerson(person: Person): List<SourceKind> = entries.filter { it.offered(person) }
     }

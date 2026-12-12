@@ -55,7 +55,7 @@ object GlucoseCard {
         val nowS = model.nowS
         val latest = model.latest
         val last = if (st.last != LastPlace.OFF) LastTreatment.of(model.treatments, model.muteRule, model.status, nowS) else null
-        val fr = Freshness.of(latest?.let { nowS - it.t })
+        val fr = Freshness.of(latest, nowS)
         val sl = SensorBadge.look(model.sensor, nowS, latest?.t, model.words)
         val graph = st.graph?.takeIf { fr.showGraph }?.let { g -> view?.spanS?.let { g.copy(windowS = it) } ?: g }
         val bands = st.bands.sane()
@@ -259,6 +259,7 @@ object GlucoseCard {
                 warmup = sensor?.warmup,
                 unit = unit,
                 locale = locale,
+                staleS = latest?.staleS,
             ).let { f -> if (sensor == null) f else f.copy(renew = sensor.renew) }
             .also { f -> faceObserver?.invoke(surface, f) }
 

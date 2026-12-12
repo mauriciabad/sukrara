@@ -127,7 +127,7 @@ object A11y {
         val spoken = slots.mapNotNull { slot(it, now, w) }
         val life =
             sensor?.takeIf { s ->
-                val fr = Freshness.of(model.latest?.let { now - it.t })
+                val fr = Freshness.of(model.latest, now)
                 GlucoseCard.sensorSpot(style, s, fr) == SensorSpot.GRAPH ||
                     (
                         s.warmup == null && !s.ended && slots.isNotEmpty() &&
@@ -161,7 +161,7 @@ object A11y {
         }
         r ?: return w.string(R.string.a11y_no_readings)
         val time = Freshness.timeText(r.t, now)
-        return when (Freshness.of(now - r.t).ageMark) {
+        return when (Freshness.of(r, now).ageMark) {
             Freshness.AgeMark.NONE -> null
             Freshness.AgeMark.TIME -> w.string(R.string.a11y_last_reading, time)
             Freshness.AgeMark.DIMMED -> w.string(R.string.a11y_last_reading, time) + ", " + w.string(R.string.a11y_value_old)

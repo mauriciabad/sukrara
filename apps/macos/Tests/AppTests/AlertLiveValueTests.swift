@@ -84,6 +84,10 @@ import UserNotifications
             now: clock.now.timeIntervalSince1970)
         #expect(AlertText.look(r, now: clock.now) == GlucoseCard.face(data, unit: .mgdl, surface: .alertNotification))
         #expect(AlertText.look(r, now: clock.now).strike)
+        // a 5-minute source (MiniMed's CareLink, #216): not struck while its next reading is on its way
+        let late = AlertText.look(r, now: clock.now, stale: 450)
+        #expect(!late.strike && late.fresh == .late)
+        #expect(AlertLiveValue.nextStep(r, now: clock.now, stale: 450) == r.at.addingTimeInterval(451))
     }
 
     // MARK: the controller

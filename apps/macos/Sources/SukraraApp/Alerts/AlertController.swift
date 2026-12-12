@@ -65,6 +65,8 @@ final class AlertController {
     /// about it (its look when last posted), when each group last rang, and the groups the person dismissed or clicked
     /// away: those stay away until the next ring (an update or a silent show never brings them back).
     @ObservationIgnored private var latest: GlucoseSample?
+    /// The age `latest` turns old at (`GraphReading.stale`, nil = 5 min): the shown value ages as the card's (#216).
+    @ObservationIgnored private var stale: TimeInterval?
     @ObservationIgnored private var shownLook: [AlertGroup: AlertLiveValue.Look] = [:]
     @ObservationIgnored private var rangAt: [AlertGroup: Date] = [:]
     @ObservationIgnored private(set) var dismissed: Set<AlertGroup> = []
@@ -100,13 +102,18 @@ final class AlertController {
 
     // MARK: inputs
 
-    /// The newest reading the Mac has (also an old one at launch: "no data" is measured from it).
-    func reading(_ r: Reading) {
+    /// The newest reading the Mac has (also an old one at launch: "no data" is measured from it), old from `stale` (its
+    /// `GraphReading.stale`: the source's cadence and delay; nil = 5 min), which only the shown value's look reads.
+    func reading(_ r: Reading, stale: TimeInterval? = nil) {
         // still on its way from a follow or source that ended: it can't arm no data again (#128)
         if let fence, r.t <= fence { return }
         let sample = GlucoseSample(r)
         noteClock()
-        if latest.map({ sample.at >= $0.at }) ?? true { latest = sample }
+        if latest.map({ sample.at >= $0.at }) ?? true {
+            latest = sample
+            self.stale = stale
+            (notifier as? Notifier)?.stale = stale
+        }
         if mirroring {
             for side in mirror.reading(sample, settings, at: clock.now) { notifier.removeMuted(side) }
         }
@@ -369,7 +376,7 @@ final class AlertController {
     private func scheduleWake() {
         let step = latest.flatMap { r in
             [AlertGroup.level, .rate].contains { g in shownLook[g] != nil && !dismissed.contains(g) }
-                ? AlertLiveValue.nextStep(r, now: clock.now) : nil
+                ? AlertLiveValue.nextStep(r, now: clock.now, stale: stale) : nil
         }
         let held = deferredAt.flatMap { $0 > clock.now ? $0 : nil }
         let at = [engineWake, step, held].compactMap { $0 }.min()
@@ -389,7 +396,7 @@ final class AlertController {
         var shown = f
         if g != .noData, let r = latest, f.reading.map({ $0.at < r.at }) ?? true { shown.reading = r }
         notifier.post(shown, sound: sound, category: category, escalated: escalated)
-        shownLook[g] = shown.reading.map { AlertLiveValue.look($0, now: clock.now) }
+        shownLook[g] = shown.reading.map { AlertLiveValue.look($0, now: clock.now, stale: stale) }
     }
 
     /// `g`'s alert goes (the rules ended it, a Mute, a reset).
@@ -415,7 +422,7 @@ final class AlertController {
         for g in [AlertGroup.level, .rate] where !dismissed.contains(g) {
             guard let f = onScreen(g), let shown = shownLook[g] else { continue }
             if let fr = f.reading, fr.at > r.at { continue }
-            let next = AlertLiveValue.look(r, now: now)
+            let next = AlertLiveValue.look(r, now: now, stale: stale)
             guard AlertLiveValue.changed(shown, next) else { continue }
             guard AlertLiveValue.due(shown, next, rangAt: rangAt[g], now: now) else {
                 // it just rang: the update waits for the end of the guard (a wake then, not the next step)

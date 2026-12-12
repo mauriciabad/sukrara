@@ -143,9 +143,10 @@ object AlertCopy {
      * An alert notification's body (registered glyph surface `alert-notification`, contracts/graph/surfaces): the value
      * and arrow (`69 mg/dL ↘`), with the rate for falling / rising fast, or for no data when the last reading came and
      * its value. The value's look is the card's ([GlucoseCard.face]) for the reading at [now]: once it is late the
-     * reading's time follows (`69 mg/dL ↘ · 14:05`), from 5 min it is struck through ([AlertBody.strikeTo]) with the
-     * ring for its trend. Never a made-up number: without a reading it says so (no "0 mg/dL"), and without a rate the
-     * fast alerts show only the value. Numbers in the person's [unit] (`3,8 mmol/L`, `0,13 mmol/L/min`) with
+     * reading's time follows (`69 mg/dL ↘ · 14:05`), once old ([staleS], the newest reading's [GlucosePoint.staleS]:
+     * 5 min for a 1-minute source) it is struck through ([AlertBody.strikeTo]) with the ring for its trend. Never a
+     * made-up number: without a reading it says so (no "0 mg/dL"), and without a rate the fast alerts show only the
+     * value. Numbers in the person's [unit] (`3,8 mmol/L`, `0,13 mmol/L/min`) with
      * [locale]'s decimal separator.
      */
     fun body(
@@ -155,7 +156,8 @@ object AlertCopy {
         locale: Locale = Locale.getDefault(),
         now: Long = f.reading?.t ?: f.at,
         maintenanceEnds: String? = null,
-    ): String = bodyOf(f, w, unit, locale, now, maintenanceEnds).text
+        staleS: Long? = null,
+    ): String = bodyOf(f, w, unit, locale, now, maintenanceEnds, staleS).text
 
     /** [body], with where its strike-through ends. */
     fun bodyOf(
@@ -166,6 +168,8 @@ object AlertCopy {
         now: Long = f.reading?.t ?: f.at,
         /** LibreView's maintenance end as the card writes a time (copy.json `why: maintenance`), null = none known. */
         maintenanceEnds: String? = null,
+        /** The age the value turns old at (the newest reading's [GlucosePoint.staleS], null = 5 min). */
+        staleS: Long? = null,
     ): AlertBody {
         val r = f.reading
         if (f.kind == AlertKind.NO_DATA) {
@@ -178,7 +182,8 @@ object AlertCopy {
             return AlertBody(w.get("alert_text_no_data_last").format(at, last))
         }
         if (r == null) return AlertBody(w.get("alert_text_no_reading"))
-        val look = GlucoseCard.face(GlucosePoint(r.t, r.mgdl, r.rate, r.arrowBand), now, null, CardSurface.ALERT_NOTIFICATION, unit, locale)
+        val point = GlucosePoint(r.t, r.mgdl, r.rate, r.arrowBand, staleS)
+        val look = GlucoseCard.face(point, now, null, CardSurface.ALERT_NOTIFICATION, unit, locale)
         val shown = value(r, look.text, w, unit, locale)
         val value = w.get("alert_text_value").format(shown, look.arrowText ?: TrendMark.RING)
         // a struck value's rate is as old as it is: the ring says so, no "falling 2.4" beside it

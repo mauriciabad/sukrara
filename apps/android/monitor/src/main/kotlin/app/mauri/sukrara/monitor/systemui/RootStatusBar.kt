@@ -26,6 +26,7 @@ import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.Bands
+import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -405,6 +406,7 @@ class RootStatusBar(
                 atS = latest?.t?.epochSecond ?: 0,
                 rate = latest?.rate,
                 band = latest?.trend?.band,
+                staleS = latest?.toPoint()?.staleS,
                 sensorEnded = sensor == SensorState.Ended,
                 readyAtS = (sensor as? SensorState.WarmingUp)?.readyAt?.epochSecond ?: 0,
                 unit = unit,

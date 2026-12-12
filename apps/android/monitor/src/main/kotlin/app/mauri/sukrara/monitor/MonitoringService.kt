@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
@@ -175,7 +176,7 @@ class MonitoringService : Service() {
         force: Boolean,
     ) {
         val now = m.clock.now()
-        m.freshnessTicker.plan(state.latest?.t, now, state.sensor)
+        m.freshnessTicker.plan(state.latest?.t, now, state.sensor, state.latest?.toPoint()?.staleS)
         val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val frame = CardFrame(state, inputs.treatments, inputs.config, dark, inputs.stored)
         val prefs =

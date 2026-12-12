@@ -83,8 +83,8 @@ fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
  * nothing will change.
  */
 fun GlucoseState.nextCardChangeAt(nowS: Long): Long? {
-    val latestT = latest?.t?.epochSecond
-    return listOfNotNull(Freshness.nextChangeAt(latestT, nowS), sensorNextChangeAt(sensor.cardInfo(), latestT, nowS)).minOrNull()
+    val l = latest?.toPoint()
+    return listOfNotNull(Freshness.nextChangeAt(l, nowS), sensorNextChangeAt(sensor.cardInfo(), l?.t, nowS)).minOrNull()
 }
 
 /**

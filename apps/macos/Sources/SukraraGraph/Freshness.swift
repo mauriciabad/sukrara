@@ -13,14 +13,61 @@ public enum Freshness: Sendable {
         goneS: TimeInterval = 3 * 3600
     /// From 12 h `timeText` names the day too (a bare clock time could be today's or yesterday's); after 6 days the date.
     static let dayS: TimeInterval = 12 * 3600, dateS: TimeInterval = 6 * 86400
+    /// How long past its usual time the next reading may arrive before the value turns old (docs/49 timings).
+    static let staleMarginS: TimeInterval = 60
+    /// The cadences counted (`every`): from a minute (also a reading with none before it) to 5 min, over the newest
+    /// `everyN` reading times (Android `ReadingCadence`).
+    static let everyMinS: TimeInterval = 60, everyMaxS: TimeInterval = 5 * 60, everyN = 6
 
-    static func of(age: TimeInterval?) -> Freshness {
+    /// The age from which a reading is old (contracts/graph/freshness `stale`, #216): once the next one is overdue — its
+    /// source's cadence `every` (nil = not known: a minute) plus how late it reaches this Mac `delay` plus
+    /// `staleMarginS` — and never before 5 min. A 1-minute source stays at 5 min (Freshness.kt `staleAfterS`).
+    public static func staleAfter(every: TimeInterval?, delay: TimeInterval) -> TimeInterval {
+        min(oldS, max(staleS, (every ?? everyMinS) + delay + staleMarginS))
+    }
+
+    /// How often a source's readings come at the newest of `times` (s, any order), seen in the readings themselves: the
+    /// lower middle of the gaps between the newest `everyN` distinct times, within a minute and 5 min.
+    static func every(_ times: [TimeInterval]) -> TimeInterval {
+        everyOfSorted(Array(Set(times).sorted().suffix(everyN)))
+    }
+
+    private static func everyOfSorted(_ ts: [TimeInterval]) -> TimeInterval {
+        guard ts.count > 1 else { return everyMinS }
+        let gaps = zip(ts.dropFirst(), ts).map { $0 - $1 }.sorted()
+        return min(everyMaxS, max(everyMinS, gaps[(gaps.count - 1) / 2]))
+    }
+
+    /// `readings` sorted by time, each with the age it turns old at (`GraphReading.stale`): its cadence from the
+    /// reading times at or before it, and `delay`, how late this Mac's source brings them (sources.json `delay_s`).
+    public static func withStale(_ readings: [GraphReading], delay: TimeInterval) -> [GraphReading] {
+        // one pass in time order (a month of history on every new reading): the newest distinct times so far
+        var out = readings.sorted { $0.t < $1.t }
+        var recent: [TimeInterval] = []
+        recent.reserveCapacity(everyN + 1)
+        for i in out.indices {
+            if recent.last != out[i].t {
+                recent.append(out[i].t)
+                if recent.count > everyN { recent.removeFirst() }
+            }
+            out[i].stale = staleAfter(every: everyOfSorted(recent), delay: delay)
+        }
+        return out
+    }
+
+    /// The step of a reading `age` old that turns old at `stale` (`GraphReading.stale`).
+    static func of(age: TimeInterval?, stale: TimeInterval = staleS) -> Freshness {
         guard let a = age else { return .gone }
         if a <= lateS { return .fresh }
-        if a <= staleS { return .late }
+        if a <= stale { return .late }
         if a <= oldS { return .stale }
         if a <= goneS { return .old }
         return .gone
+    }
+
+    /// The step of the newest reading `latest` at `now` (nil = none yet).
+    static func of(_ latest: GraphReading?, now: TimeInterval) -> Freshness {
+        of(age: latest.map { now - $0.t }, stale: latest?.staleAge ?? staleS)
     }
     var showValue: Bool { self == .fresh || self == .late || self == .stale }
     var showTime: Bool { self != .fresh }
@@ -49,14 +96,22 @@ public enum Freshness: Sendable {
 
     /// The next age at which `of` or `timeText` changes (for a one-shot timer / timeline entry): else a widget last
     /// drawn at 3 h still says "No reading since 7:14" the next morning.
-    static func nextChange(age: TimeInterval) -> TimeInterval? {
-        [lateS, staleS, oldS, goneS, dayS, dateS].first { $0 >= age }.map { $0 + 1 }
+    static func nextChange(age: TimeInterval, stale: TimeInterval = staleS) -> TimeInterval? {
+        [lateS, stale, oldS, goneS, dayS, dateS].first { $0 >= age }.map { $0 + 1 }
     }
 
-    /// When what a reading taken at `t` looks like changes next, seen at `now`; nil = never again / no reading.
-    public static func nextChangeAt(_ t: TimeInterval?, now: TimeInterval) -> TimeInterval? {
+    /// When what a reading taken at `t`, old from `stale`, looks like changes next, seen at `now`; nil = never again /
+    /// no reading.
+    public static func nextChangeAt(_ t: TimeInterval?, now: TimeInterval, stale: TimeInterval? = nil)
+        -> TimeInterval?
+    {
         guard let t else { return nil }
-        return nextChange(age: now - t).map { t + $0 }
+        return nextChange(age: now - t, stale: stale ?? staleS).map { t + $0 }
+    }
+
+    /// `nextChangeAt` for the newest reading `latest`.
+    public static func nextChangeAt(_ latest: GraphReading?, now: TimeInterval) -> TimeInterval? {
+        nextChangeAt(latest?.t, now: now, stale: latest?.staleAge ?? staleS)
     }
 
     /// What every glucose surface shows for the latest reading (`sgv` at `t`, its trend's `rate` mg/dL/min and `band`)
@@ -67,13 +122,14 @@ public enum Freshness: Sendable {
     /// value is neither struck nor gone) the value with the `GlucoseLook.ended` flag, since whether a reading is valid is
     /// the sensor's own call and the alerts act on it (#3); once they stop, the ended state. Surfaces ask
     /// `GlucoseCard.face`.
-    /// `format` writes a value in the user's unit (mg/dL by default); LO / HI outside 40–400 mg/dL.
+    /// `format` writes a value in the user's unit (mg/dL by default); LO / HI outside 40–400 mg/dL. `stale` = the age it
+    /// turns old at (`GraphReading.stale`).
     static func look(
         sgv: Int?, t: TimeInterval?, rate: Double?, band: Int? = nil, now: TimeInterval, ended: Bool = false,
-        warmup: String? = nil,
+        warmup: String? = nil, stale: TimeInterval = staleS,
         format: (Int) -> String = { "\($0)" }
     ) -> GlucoseLook {
-        let fr = of(age: t.map { now - $0 })
+        let fr = of(age: t.map { now - $0 }, stale: stale)
         if let warmup {
             return GlucoseLook(state: .warmingUp, fresh: fr, text: nil, strike: false, trend: nil, warmup: warmup)
         }

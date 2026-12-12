@@ -110,6 +110,36 @@ func fixtureSetHasCases(_ set: String) {
         }
     }
 
+    /// When a reading turns old (#216): its source's cadence, seen in the readings, and its delay; never before 5 min.
+    @Test func stale() throws {
+        let stale = Self.root.child("stale")
+        #expect(stale.number("floor_s") == Freshness.staleS)
+        #expect(stale.number("margin_s") == Freshness.staleMarginS)
+        #expect(stale.number("every_min_s") == Freshness.everyMinS)
+        #expect(stale.number("every_max_s") == Freshness.everyMaxS)
+        #expect(stale.number("every_n") == Double(Freshness.everyN))
+        for c in try #require(stale["every"] as? [[String: Any]]).map(JSON.init) {
+            let times = try #require(c["times"] as? [NSNumber]).map(\.doubleValue)
+            let want = c.number("expect")
+            #expect(Freshness.every(times) == want, "\(c.string("name") ?? "?")")
+            // annotated readings, shuffled, give their newest the stale age of that cadence
+            let readings = Freshness.withStale(times.shuffled().map { GraphReading(t: $0, v: 120) }, delay: 65)
+            #expect(
+                readings.last?.stale == Freshness.staleAfter(every: want, delay: 65), "\(c.string("name") ?? "?")")
+        }
+        for c in try #require(stale["after"] as? [[String: Any]]).map(JSON.init) {
+            let got = Freshness.staleAfter(every: c.number("every"), delay: try #require(c.number("delay")))
+            #expect(got == c.number("expect"), "\(c.string("name") ?? "?")")
+        }
+        let steps = stale.child("steps")
+        let staleS = try #require(steps.number("stale_s"))
+        let from = try #require(steps["from"] as? [NSNumber]), next = try #require(steps["next"] as? [Any])
+        for (f, x) in zip(from, next) {
+            let latest = GraphReading(t: 0, v: 120, stale: staleS)
+            #expect(Freshness.nextChangeAt(latest, now: f.doubleValue) == (x as? NSNumber)?.doubleValue, "step \(f)")
+        }
+    }
+
     /// The reading's time: the clock time, the day with it from 12 h (or another day), the date after 6 days.
     @Test func timeKinds() throws {
         let times = Self.root.child("times")
@@ -131,7 +161,7 @@ func fixtureSetHasCases(_ set: String) {
         let e = c.expect
         let l = Freshness.look(
             sgv: c.number("sgv").map { Int($0) }, t: c.number("age").map { now - $0 }, rate: c.number("rate"), now: now,
-            ended: c.bool("ended") ?? false)
+            ended: c.bool("ended") ?? false, stale: c.number("stale_s") ?? Freshness.staleS)
         #expect(l.state.rawValue == e.string("state"))
         #expect(l.text == e.string("text"))
         #expect(l.strike == (e.bool("strike") ?? false))
@@ -150,7 +180,7 @@ func fixtureSetHasCases(_ set: String) {
         if let age = c.number("age"), let sgv = c.number("sgv") {
             let t = now - age
             readings = (1...60).reversed().map { GraphReading(t: t - Double($0) * 60, v: 120, rate: 0) }
-            readings.append(GraphReading(t: t, v: sgv, rate: c.number("rate")))
+            readings.append(GraphReading(t: t, v: sgv, rate: c.number("rate"), stale: c.number("stale_s")))
         }
         var st = CardStyle(graph: GraphStyle(), rings: [], sensorTime: false, bands: Bands())
         if c.bool("ended") == true {
@@ -180,12 +210,12 @@ func fixtureSetHasCases(_ set: String) {
     @Test(arguments: GraphFixtures.cases("freshness/freshness.json"))
     func graphOnly(_ c: JSON) {
         let want = c.expect.string("graph_only")
-        let fr = Freshness.of(age: c.number("age"))
+        let fr = Freshness.of(age: c.number("age"), stale: c.number("stale_s") ?? Freshness.staleS)
         #expect(fr.ageMark.rawValue == want)
         var readings: [GraphReading] = []
         if let age = c.number("age"), let sgv = c.number("sgv") {
             readings = (1...60).reversed().map { GraphReading(t: now - age - Double($0) * 60, v: 120, rate: 0) }
-            readings.append(GraphReading(t: now - age, v: sgv, rate: c.number("rate")))
+            readings.append(GraphReading(t: now - age, v: sgv, rate: c.number("rate"), stale: c.number("stale_s")))
         }
         let st = CardStyle(graph: GraphStyle(), rings: [], value: false, sensorTime: false, bands: Bands())
         let size = CGSize(width: 332, height: 138)

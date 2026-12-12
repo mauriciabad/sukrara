@@ -16,7 +16,7 @@ import kotlin.math.abs
  * value left up for minutes is wrong (glucose always moves), and one that differs from the glucose notification beside
  * it reads as wrong (the owner's choice: it always matches). So it is updated whenever what it says changes: the value
  * moved [MIN_MOVE_MGDL] (any change), the arrow changed, it became or left LO / HI, or the card's freshness step changed
- * (the reading's time shown once late, struck through from 5 min: [GlucoseCard.face], surface `alert-notification`).
+ * (the reading's time shown once late, struck through once old: [GlucoseCard.face], surface `alert-notification`).
  * Never in the [AFTER_RING_S] after the alert rang: Android stops a sound or vibration still playing when its
  * notification is updated without alerting. The Mac has the same rule (`AlertLiveValue.swift`).
  */
@@ -39,14 +39,15 @@ object AlertLiveValue {
         val bound: Int = 0,
     )
 
-    /** [r]'s look at [now], the card's ([GlucoseCard.face]). */
+    /** [r]'s look at [now], the card's ([GlucoseCard.face]), old from [staleS] (the newest reading's). */
     fun look(
         r: AlertReading,
         now: Long,
+        staleS: Long? = null,
     ): Look {
         val face =
             GlucoseCard.face(
-                GlucosePoint(r.t, r.mgdl, r.rate, r.arrowBand),
+                GlucosePoint(r.t, r.mgdl, r.rate, r.arrowBand, staleS),
                 now,
                 null,
                 CardSurface.ALERT_NOTIFICATION,
@@ -89,9 +90,10 @@ object AlertLiveValue {
         now: Long,
     ): Boolean = (rangAt == null || now - rangAt !in 0 until AFTER_RING_S) && changed(shown, next)
 
-    /** When [r]'s look changes by itself next (the card's next freshness step after [now]), or null. */
+    /** When [r]'s look (old from [staleS]) changes by itself next (the card's next freshness step after [now]), or null. */
     fun nextStepAt(
         r: AlertReading,
         now: Long,
-    ): Long? = Freshness.nextChangeAt(r.t, now)
+        staleS: Long? = null,
+    ): Long? = Freshness.nextChangeAt(r.t, now, staleS)
 }

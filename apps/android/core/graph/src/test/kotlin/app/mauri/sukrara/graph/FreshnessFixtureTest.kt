@@ -3,10 +3,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.ReadingCadence
+import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.graph.Fixtures.bool
 import app.mauri.sukrara.graph.Fixtures.double
 import app.mauri.sukrara.graph.Fixtures.long
 import app.mauri.sukrara.graph.Fixtures.str
+import app.mauri.sukrara.graph.stats.GlucosePoint
+import app.mauri.sukrara.graph.stats.toPoint
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -14,6 +21,7 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /**
  * contracts/graph/freshness: the one look every surface takes (Mac: GraphTests). The per-surface pass (every glyph
@@ -64,6 +72,7 @@ class FreshnessFixtureTest {
             cases.mapNotNull { e ->
                 val c = e.jsonObject
                 val age = c["age"].long()
+                val staleS = c["stale_s"].long() ?: Freshness.STALE_S
                 val look =
                     Freshness.look(
                         sgv = c["sgv"].long()?.toInt(),
@@ -71,6 +80,7 @@ class FreshnessFixtureTest {
                         rate = c["rate"].double(),
                         nowS = now,
                         ended = c["ended"].bool() ?: false,
+                        staleS = staleS,
                     )
                 val x = c["expect"] as JsonObject
                 val got =
@@ -81,7 +91,7 @@ class FreshnessFixtureTest {
                         "trend" to look.trend?.let { if (it == TrendMark.ARROW) "arrow" else "none" },
                         "time" to look.fresh.showTime.toString(),
                         "graph" to look.fresh.showGraph.toString(),
-                        "graph_only" to Freshness.of(age).ageMark.key,
+                        "graph_only" to Freshness.of(age, staleS).ageMark.key,
                         "ended" to look.ended.toString(),
                     )
                 val want =
@@ -98,6 +108,59 @@ class FreshnessFixtureTest {
                 if (got == want) null else "${c["name"].str()}: got $got, want $want"
             }
         assertTrue(fails.joinToString("\n"), fails.isEmpty())
+    }
+
+    /** When a reading turns old (#216): its source's cadence, seen in the readings, and its delay; never before 5 min. */
+    @Test fun stale() {
+        val stale = file["stale"]!!.jsonObject
+        assertEquals(stale["floor_s"].long(), Freshness.STALE_S)
+        assertEquals(stale["margin_s"].long(), Freshness.STALE_MARGIN_S)
+        assertEquals(stale["every_min_s"].long(), ReadingCadence.MIN_S)
+        assertEquals(stale["every_max_s"].long(), ReadingCadence.MAX_S)
+        assertEquals(stale["every_n"].long()?.toInt(), ReadingCadence.N)
+        val fails = mutableListOf<String>()
+        for (e in stale["every"]!!.jsonArray) {
+            val c = e.jsonObject
+            val times = c["times"]!!.jsonArray.map { it.long()!! }
+            val got = ReadingCadence.every(times)
+            if (got != c["expect"].long()) fails += "every ${c["name"].str()}: got $got"
+            // annotated readings, shuffled, give their newest the same
+            val readings = times.shuffled(java.util.Random(7)).map { Reading(Instant.ofEpochSecond(it), 120, null, SourceId.MiniMed) }
+            val newest = ReadingCadence.annotate(readings).last().every
+            if (newest != got) fails += "annotate ${c["name"].str()}: got $newest"
+        }
+        for (e in stale["after"]!!.jsonArray) {
+            val c = e.jsonObject
+            val got = Freshness.staleAfterS(c["every"].long(), c["delay"].long()!!)
+            if (got != c["expect"].long()) fails += "after ${c["name"].str()}: got $got"
+        }
+        val steps = stale["steps"]!!.jsonObject
+        val staleS = steps["stale_s"].long()!!
+        steps["from"]!!.jsonArray.map { it.long()!! }.zip(steps["next"]!!.jsonArray.map { it.long() }).forEach { (age, want) ->
+            val got = Freshness.nextChangeAt(GlucosePoint(0, 120, null, staleS = staleS), age)
+            if (got != want) fails += "step after $age s (old from $staleS): got $got"
+        }
+        assertTrue(fails.joinToString("\n"), fails.isEmpty())
+    }
+
+    /** Every reading id's delay is its channel's, else its source's (contracts/sources/sources.json `delay_s`). */
+    @Test fun delays() {
+        val dir = System.getProperty("sukrara.contracts") ?: error("sukrara.contracts not set: run through Gradle")
+        val sources = Json.parseToJsonElement(java.io.File(dir, "sources/sources.json").readText()).jsonObject
+        val want = HashMap<String, Long>()
+        for (src in sources["sources"]!!.jsonArray.map { it.jsonObject }) {
+            if ("android" !in src["platforms"]!!.jsonArray.map { it.str() }) continue
+            src["readings"]!!.jsonArray.forEach { r -> src["delay_s"].long()?.let { want[r.str()!!] = it } }
+            src["channels"]?.jsonArray?.forEach { ch ->
+                ch.jsonObject["readings"]!!.jsonArray.forEach { r -> want[r.str()!!] = ch.jsonObject["delay_s"].long()!! }
+            }
+        }
+        assertTrue(want.isNotEmpty())
+        want.forEach { (id, d) -> assertEquals(id, d, SourceKind.delayOf(SourceId(id))) }
+        // a reading with its cadence and source: a MiniMed notification's is old after 425 s, a Libre 3's after 5 min
+        val minimed = Reading(Instant.ofEpochSecond(0), 120, null, SourceId.MiniMed, every = 300).toPoint()
+        assertEquals(425L, minimed.staleS)
+        assertEquals(300L, Reading(Instant.ofEpochSecond(0), 120, null, SourceId.Libre3, every = 60).toPoint().staleS)
     }
 
     /** A new sensor's warm-up comes before any value, even with a reading (not in the shared fixture yet). */

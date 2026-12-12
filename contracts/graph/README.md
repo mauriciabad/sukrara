@@ -201,8 +201,13 @@ the glucose notification's title in `LiveNotificationContentTest`) and `TrendEve
 
 ## Freshness steps (`freshness/freshness.json`)
 
-What every glucose surface shows as the latest reading ages (90 s time, 5 min struck + grey + "no trend" ring, 20 min
-"no readings" icon, 3 h no chart), through the one shared `Freshness.look` per platform; a sensor past its end keeps
+What every glucose surface shows as the latest reading ages (90 s time, struck + grey + "no trend" ring once old, 20
+min "no readings" icon, 3 h no chart), through the one shared `Freshness.look` per platform. **Old** (`stale`, #216)
+comes once the source's next reading is overdue, never before 5 min: `max(300, every + delay + 60)` s, `every` the
+source's cadence seen in the readings (`ReadingCadence` on Android, `Freshness.every` on the Mac: the lower middle of the
+newest 6 readings' gaps, within 1–5 min) and `delay` its `delay_s` in [sources.json](../sources/sources.json) (Android
+per reading id, the Mac by its one source). Each point carries it (`GlucosePoint.staleS`, `GraphReading.stale`); a case
+with `stale_s` pins a 5-minute source's steps; a sensor past its end keeps
 its value with the `ended` flag while its readings keep arriving, and is "Sensor ended" once they stop (#3). The file also holds the
 **surface registry** (`surfaces.android` / `surfaces.mac`: id → files): `FreshnessFixtureTest` (Android, Robolectric on
 JDK 21) and `-graphselftest` (Mac) render every case through one adapter per surface id and fail when a listed surface
