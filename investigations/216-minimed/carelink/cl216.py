@@ -13,6 +13,7 @@ redirect to `com.medtronic.carepartner:/sso?code=…` can't open, so its URL is 
   cl216.py me                    who the token belongs to
   cl216.py data                  one fetch: summary + raw JSON (state/data-*.json)
   cl216.py watch [minutes]       fetch every minute; one line per new reading, with its delay
+  cl216.py refresh               refreshes now (E2)
   cl216.py revoke                revokes the refresh token (ends this session) and deletes it
 
 State (tokens, raw data: the person's health data) lives in $CL216_STATE, never in the repo. Refresh tokens rotate:
@@ -238,6 +239,20 @@ def cmd_watch(args):
         time.sleep(60)
 
 
+def cmd_refresh(_):
+    """Refresh now, whatever the access token's age (E2: does an older session survive a newer sign-in?)."""
+    t = load("login.json")
+    cfg = t["cfg"]
+    c = cfg["sso"]["client"]
+    status, new = http("POST", cfg["auth"] + cfg["sso"]["system_endpoints"]["token_endpoint_path"], {
+        "grant_type": "refresh_token", "client_id": c["client_id"], "refresh_token": t["refresh_token"],
+    }, form=True)
+    print("refresh:", status, (new.get("error"), new.get("error_description")) if isinstance(new, dict) and status != 200 else "ok")
+    if status == 200:
+        new.setdefault("refresh_token", t["refresh_token"])
+        store_tokens(new, cfg)
+
+
 def cmd_revoke(_):
     t = load("login.json")
     cfg = t["cfg"]
@@ -251,7 +266,7 @@ def cmd_revoke(_):
 
 if __name__ == "__main__":
     cmds = {"start": cmd_start, "finish": cmd_finish, "me": cmd_me, "data": cmd_data, "watch": cmd_watch,
-            "revoke": cmd_revoke}
+            "revoke": cmd_revoke, "refresh": cmd_refresh}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         sys.exit(__doc__)
     cmds[sys.argv[1]](sys.argv[2:])
