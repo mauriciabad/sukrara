@@ -74,7 +74,7 @@ Full catalogue with every link: Appendix A.
 |---|---|---|---|---|---|---|
 | **Dexcom G7 family observer** | ✓ built | — | 5 min + backfill | yes | sensor state | untested |
 | Libre 3 / 3 Plus / 2 US alongside | ✗ | ✗ | | | | one Bluetooth link ([Juggluco](https://github.com/j-kaltes/Juggluco/)) |
-| **Official app's notification** (Dexcom, Medtronic, Eversense, Aidex, Sibionics, Medtrum, CamAPS FX, Omnipod 5…) | ✓ | — | 5 min | yes | arrow; IOB from loop apps | no time, no backfill, breaks on wording changes |
+| **Official app's notification** (Dexcom, Medtronic, Eversense, Aidex, Sibionics, Medtrum, CamAPS FX, Omnipod 5…) | ✓ | — | 5 min | yes | arrow; IOB from loop apps; MiniMed Mobile: arrow (title character and picture), active insulin, SmartGuard state ([49](49-minimed.md)) | no time, no backfill, breaks on wording changes |
 | Libre app's notification | ? | — | | | | in no reader's list (owner test); a 2022 hook added the value to it (Appendix F) |
 | Official app's stored readings, **root** | later | — | as the app writes (Eversense 5 min) | yes | exact times, backfill | only apps that run on root with an unencrypted store (the Libre, Medtronic and Roche apps refuse root); app updates, root lost at an OTA |
 | **DIY broadcasts** (xDrip+, Juggluco, AAPS) | ✓ | — | live | yes | rate, sensor start | none |

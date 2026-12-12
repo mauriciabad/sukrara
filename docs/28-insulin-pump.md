@@ -32,7 +32,9 @@ an update could silently undo the change.
   and no reverse engineering can add it without changing the firmware.
 - **MiniMed 780G: closed.** Its Bluetooth protocol has never been documented in public. Data reaches a phone only
   through MiniMed Mobile → CareLink cloud → a reverse-engineered bridge, read-only, about 5 minutes late. **MiniMed
-  Mobile refuses rooted phones and phones with Developer Options on.**
+  Mobile refuses rooted phones and phones with Developer Options on.** *Corrected by [49](49-minimed.md): the
+  protocol is documented now but keyed by Medtronic's static keys; MiniMed Mobile's notification gives glucose, arrow
+  and active insulin offline on the same phone; the Developer Options check runs at launch at most.*
 - **Best fit: Tandem Mobi**, with two conditions to accept:
   - **an iPhone for the official app until Android arrives in 2027.** Outside the US the Mobi app is iPhone-only;
   - **a switch to the Dexcom G7.**
@@ -64,12 +66,12 @@ an update could silently undo the change.
 
 | | Mobi | t:slim X2 | 780G |
 |---|---|---|---|
-| Glucose, locally | yes: from the pump over pumpX2 (`CurrentEGVGuiDataResponse`), or from the G7 in Sukrara's observer mode ([23](23-sensors.md#what-makes-the-g7-readable-anyway)) | same | **no**: cloud only |
-| IOB, boluses, basal, battery, reservoir, alarms, history | yes, locally (pumpX2) | yes, locally (pumpX2) | via CareLink: glucose, IOB, reservoir, battery, sensor state, last alarm ([carelink-bridge](https://github.com/NovaLux12/carelink-bridge)); boluses/carbs not yet wired |
+| Glucose, locally | yes: from the pump over pumpX2 (`CurrentEGVGuiDataResponse`), or from the G7 in Sukrara's observer mode ([23](23-sensors.md#what-makes-the-g7-readable-anyway)) | same | **no**: cloud only (*[49](49-minimed.md): yes, offline, from MiniMed Mobile's notification*) |
+| IOB, boluses, basal, battery, reservoir, alarms, history | yes, locally (pumpX2) | yes, locally (pumpX2) | via CareLink: glucose, IOB, reservoir, battery, sensor state, last alarm ([carelink-bridge](https://github.com/NovaLux12/carelink-bridge)); boluses/carbs not yet wired (*[49](49-minimed.md): CareLink's `markers` carry them*) |
 | Bolus from Sukrara / watch | yes (API ≥ 2.5); the pump beeps on each one | yes (firmware ≥ 7.6) | **no**, not even officially |
 | Temp basal, suspend, profiles | **yes** (`MOBI_ONLY`, API ≥ 3.5) | no: not in the firmware | no |
 | DIY loop | AndroidAPS: experimental driver in [Andy Rozman's fork](https://andyrozman.github.io/AAPS_Tandem_Testing/), not released; Trio: [TandemKit closed beta](https://github.com/munchyk-loop/Trio/pull/3) (fork) | none, and none possible ([AAPS](https://androidaps.readthedocs.io/en/dev/CompatiblePumps/Future-possible-Pump-Drivers.html)) | none |
-| Cloud → Nightscout | tconnectsync (Tandem Source, undocumented API) | same | carelink-bridge; the Instinct needs the newer "Cumulus" CareLink API (`third_party/carelink-cumulus-bridge` README); xDrip+'s CareLink Follower is unreliable with it |
+| Cloud → Nightscout | tconnectsync (Tandem Source, undocumented API) | same | carelink-bridge; the Instinct needs the newer "Cumulus" CareLink API (`third_party/carelink-cumulus-bridge` README); xDrip+'s CareLink Follower is unreliable with it (*[49](49-minimed.md): "Cumulus" is the v13 route every 780G account uses; read live with an Instinct*) |
 | Rule 2 (vendor identity) | **passes**: the HMAC key is HKDF(J-PAKE secret from the pump's 6-digit code), `PumpStateSupplier.java:32-50`; no Tandem certificate or key in the code | passes, same | the cloud bridges log in as the user, which is fine; a local link would almost certainly mean impersonating MiniMed Mobile |
 
 ### The two constraints that shape the Tandem design

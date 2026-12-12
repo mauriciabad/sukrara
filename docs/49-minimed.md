@@ -1,0 +1,238 @@
+# 49 — MiniMed 780G: glucose from the notification, from CareLink, and nothing else
+
+*2026-12-12 · investigation report for [#216](https://github.com/mauriciabad/sukrara/issues/216) (and #213) · live
+tests on a friend's phone: MiniMed 780G + MiniMed Mobile 3.4.0 EU + Instinct sensor, Pixel 7a, Android 17, not rooted,
+Developer Options on for adb · spikes in [`investigations/216-minimed`](../investigations/216-minimed/README.md) ·
+desk research with cited sources · her readings, names and serials are not recorded here*
+
+## Goal
+
+The owner's friend wears a MiniMed 780G with the Instinct sensor (Abbott's Libre 3 Plus sold for MiniMed) and uses
+MiniMed Mobile and CareLink. Can she use Sukrara?
+
+1. A proof of concept that reads **CareLink**.
+2. The "trick" of reading **MiniMed Mobile's notification**, for glucose **without internet**.
+3. Any other way to read MiniMed Mobile, the pump or the sensor without internet. The phone was on adb to find out
+   what is reachable. Earlier claims ([28](28-insulin-pump.md), [44](44-external-sources.md)) were to be tested, not
+   trusted.
+
+## Short answer
+
+- **Offline: the notification works, and it gives more than other readers take from it.** MiniMed Mobile's ongoing
+  notification carries the glucose, its unit, active insulin, the SmartGuard shield and the status lines ("Updating…",
+  "Reconnecting to pump…"). The spike reads each one **by view id** from the notification's own layout, so no
+  language-specific text parsing is needed. Updates come every 5 min, **55–76 s after the sensor reading**, and they
+  **kept coming with the phone's internet off** ([Offline test](#offline-test)).
+- **The trend arrow is in the notification twice.** The title starts with it as a character (`↑ NNN mg/dL`, U+2191;
+  a space when steady), and the custom layout shows it as a picture: the `sg_trend` slot, hidden when steady,
+  otherwise one of MiniMed's 12 arrow drawables (1, 2 or 3 arrows, up or down). The spike named the picture live,
+  offline, with an exact match (`sg_rate_1_arrow_up_white`). The picture is the safer source: the title's characters
+  for 2 and 3 arrows are not in the app's strings and were not seen.
+- **No reading time in the notification.** `when` = post time. A reading is 55–76 s older than its post.
+- **CareLink works with her own login**, after one browser sign-in: 24 h of readings (288), the exact reading times,
+  trend, active insulin, boluses, meals, auto-basal microboluses, reservoir, pump and phone battery, sensor life,
+  SmartGuard state and alarms. Upload measured **78–84 s after the sensor reading**, about 10 s behind the
+  notification. Offline it goes blank (`sg: 0`), then MiniMed backfills it on reconnect. The sign-in needs a browser
+  once.
+- **Nothing else is reachable offline within Sukrara's rules.** MiniMed Mobile exposes no widget, watch app, Health
+  Connect data, exported provider or receiver, or backup, and logs nothing useful. The pump's Bluetooth link is now
+  publicly documented (OpenMinimed), but it needs Medtronic's static keys lifted from the app, and it takes the pump's
+  only phone slot. The Instinct belongs to the pump, and its NFC gives no glucose.
+- **Developer Options:** MiniMed Mobile 3.4.0 contains the blocker ("we do not allow the app to run on a device with
+  Developer options enabled"), and it kept working with them on, its screen included. The phone's settings say why:
+  it booted at 17:50, MiniMed started at 17:51, and Developer Options and USB debugging were switched on **after**
+  that (their settings rows were written after `boot_count`'s). So the check hasn't run since they went on; most
+  likely it runs when the app starts (not tested: that would stop her app). The next start is a phone restart, a Play
+  update (one installed itself at 03:50 that day) or Android killing the app. **Turn them off when adb is no longer
+  needed.**
+- **Recommendation:** two sources for MiniMed users, used together. The **notification** (Android, offline, every
+  5 min, glucose + arrow + active insulin + shield). **CareLink** (both apps, online), which fills gaps, corrects
+  the times and brings treatments.
+
+## Tested on the phone
+
+| What | How | Result |
+|---|---|---|
+| Apps | `pm list packages`, APKs pulled | MiniMed Mobile 3.4.0 (`com.medtronic.diabetes.minimedmobile.eu`, minSdk 33, target 36); WeCare 1.28 (`com.medtronic.diabetes.wecare.eu`): a coaching app (Cordova, camera/audio), no pump or sensor link |
+| Notification | `dumpsys notification`, then the spike's listener | id 7777, channel `STATUS_CHANNEL_ID_…`, ongoing foreground-service, custom `bigContentView` (`layout/system_status_notification`), `android.title` " NNN mg/dL" (steady) or "↑ NNN mg/dL" (rising), `android.text` "Active Insulin X U", largeIcon = the SmartGuard shield (117×126) |
+| Layout ids | the spike inflates the RemoteViews with MiniMed's resources | see [The notification](#the-notification) |
+| Exposed to other apps | manifest | no `appwidget-provider`, no Wear `WearableListenerService`, no health permissions, no exported provider or receiver with data; developer test screens (firmware-update simulation, sensor config) are disabled in release; `allowBackup=false` |
+| Logs | `logcat --pid` | 10 lines, none with data |
+| Bluetooth | `dumpsys bluetooth_manager` | MiniMed runs a **GATT server** and advertises (connectable, 16-bit service UUID `0xFE8x`); the pump connects **to the phone** (`is_locally_initiated:false`). Three link drops with `CONNECTION_TIMEOUT` in 40 min while the pump was out of range |
+| Root / Developer Options checks | app strings | "Developer Options Enabled", "App Cannot Be Used" (root), "secure screen lock needed", "incompatible OS". With Developer Options on, the app kept running and its home screen was in use (19:53); they were switched on after its 17:51 start (`dumpsys settings` row ids) |
+| CareLink | [`cl216.py`](../investigations/216-minimed/carelink/cl216.py) with her login | 200, role `PATIENT_OUS`, data as in [CareLink](#carelink) |
+| Offline | Wi-Fi and mobile data off over adb, Bluetooth on | [Offline test](#offline-test) |
+
+## The notification
+
+`system_status_notification`, read by view id (`createPackageContext` resources, so the names are MiniMed's own):
+
+| View id | Holds | Reader use |
+|---|---|---|
+| `sg_value` | "NNN mg/dL", "--- mg/dL" (no reading yet), "Above 400 mg/dL", "Below 40 mg/dL", or the mmol/L forms | glucose + unit; `---` = no reading |
+| `sg_trend` | arrow drawable `sg_rate_{1_arrow,2_arrows,3_arrows}_{up,down}_{black,white}`; `GONE` when steady | trend (Medtronic: 1 arrow 1–2, 2 arrows 2–3, 3 arrows > 3 mg/dL/min, [780G guide p. 181](https://www.medtronicdiabetes.com/sites/default/files/library/download-library/user-guides/MiniMed-780G-system-user-guide.pdf)) |
+| `message_active_insulin_value` | "X.XXX U" ("--- U" while reconnecting) | active insulin |
+| `auto_mode_shield` | SmartGuard shield bitmap (also the largeIcon) | SmartGuard on/off; colour = suspended / temp target / on ([a fork reads the colours](https://github.com/mortenfyhn/xDrip/commit/accea6045ee026417a07b28eff9539bb6ab1eff9)) |
+| `plgm_state` | low-glucose suspend icon (640G/670G/770G/780G variants) | suspend state |
+| `message`, `message_icon` | status text replacing the value (warm-up, no signal, calibration, "Delivery Suspended"…, all in the app's strings) | sensor/pump state |
+| `updating`, `reconnecting_to_pump` | "Updating…", "Reconnecting to pump…" | link state: no glucose |
+
+Seen live: *Reconnecting to pump…* (pump out of range, 6 min) → *Updating…* → `--- mg/dL` with active insulin → the
+value. **A post can repeat the previous value**: the 20:19 reading came as two posts a second apart, the first with the
+new active insulin and the old glucose. A reader keys on the value's change, not on each post.
+
+Timing (sensor time from CareLink's `sgs`, which has the exact time):
+
+| Sensor reading | Notification shows it | CareLink server has it |
+|---|---|---|
+| 20:04:00 | 20:04:55 (after a reconnect: the previous value at 20:04:31) | — |
+| 20:09:00 | 20:09:55 | — |
+| 20:14:00 | 20:15:09 | 20:15:18 |
+| 20:19:00 | 20:20:15 | 20:20:24 |
+| 20:24:00 | 20:25:16, phone offline | 20:37:43 (backfill on reconnect) |
+| 20:29:00 | 20:30:08, phone offline | 20:37:43 |
+| 20:34:00 | 20:34:57, phone offline | 20:37:43 |
+
+What other readers do ([xDrip+ UiBasedCollector](https://github.com/NightscoutFoundation/xDrip/blob/98f0631bea5e869832d3a4c84634e626bce257e1/app/src/main/java/com/eveningoutpost/dexdrip/services/UiBasedCollector.java#L274-L296),
+[GlucoDataHandler](https://github.com/pachi81/GlucoDataHandler/blob/215b2f071f86942a5b9714cbf88808a71708a33f/common/src/main/java/de/michelinside/glucodatahandler/common/receiver/NotificationReceiver.kt#L701-L729)):
+they parse numbers out of the title or `contentView` text and time the reading on arrival. xDrip+ strips arrow
+characters and computes its own slope; GlucoDataHandler looks for `↑` and similar characters in the title, so it
+likely gets MiniMed's single arrows.
+Their breakages are all text: German "0,500 IE" ([xDrip #4316](https://github.com/NightscoutFoundation/xDrip/discussions/4316)),
+the app's language following the country chosen at setup ([#4760](https://github.com/NightscoutFoundation/xDrip/discussions/4760)),
+"Unter 50 mg/dl" read as 50 ([GDH 163efa9](https://github.com/pachi81/GlucoDataHandler/commit/163efa997092dfe0584f1de4c9dca7adbbda60af)),
+IOB read as glucose ([GDH #277](https://github.com/pachi81/GlucoDataHandler/issues/277)). Reading by view id avoids
+all four; it breaks instead if MiniMed renames a view, which the spike's log would show at once.
+
+### Offline test
+
+Wi-Fi and mobile data off over adb (`svc wifi disable`, `svc data disable`; no network, ping unreachable), Bluetooth
+on, 20:22:30 → 20:37:55:
+
+- **The notification kept coming**: the three readings in that window (rows above), each with its arrow
+  (`sg_rate_1_arrow_up_white`, exact match), and every active-insulin change. Same 57–76 s after the sensor as online.
+- **CareLink went blank, not stale**: at 20:35 `display/message` still answered 200 but with `lastSG {sg: 0}` (no
+  time), `activeInsulin -1`, `sensorState UNKNOWN`, `conduitInRange` / `pumpCommunicationState` false,
+  reservoir and battery 0, and three empty `sgs` slots. A CareLink reader must treat these as "no data", never as
+  0 mg/dL.
+- **On reconnect** MiniMed Mobile uploaded at 20:37:43, seconds after the network came back. CareLink then had all
+  three readings with their real times (`isBackfill: false`) and trend `UP`, the notification's one arrow.
+
+## CareLink
+
+Flow (the one every bridge uses since Medtronic moved to Auth0 on 2026-01-02, [xDrip #4318](https://github.com/NightscoutFoundation/xDrip/discussions/4318)):
+
+1. `GET https://clcloud.minimed.eu/connect/carepartner/v13/discover/android/3.6` (public): region `EU` →
+   `baseUrlCareLink` `https://carelink.minimed.eu/api/carepartner/v2`, `baseUrlCumulus`
+   `https://clcloud.minimed.eu/connect/carepartner/v13`, and the Auth0 config
+   `carepartner_auth0_ous_sso_config_v1.json` (public): host `carelink-login.minimed.eu`, the CareLink Connect app's
+   **public** client (no secret), scope `profile openid offline_access`, audience `carepartner.patient.ous`, redirect
+   `com.medtronic.carepartner:/sso`.
+2. **Browser sign-in once**, authorization code + PKCE. The page has a reCAPTCHA. On a desktop the redirect to
+   `com.medtronic.carepartner:` goes nowhere: Chrome drops it silently, and with `response_mode=form_post` it stops on
+   "Form is not secure". The spike caught it with a throwaway macOS URL-scheme handler. On a phone, an in-app WebView
+   catches it, as xDrip+ and xDrip4iOS do. Each sign-in needed the password again (no Auth0 session reuse).
+3. `POST /oauth/token` → access token **10 800 s**, rotating refresh token (reuse of an old one revokes the family,
+   [cumulus-bridge](https://github.com/doctor-schmidt/carelink-cumulus-bridge/blob/4d3d7918678c4ea3bc527fd26f41e8f63d9f5953/README.md)).
+   ≥ 14 days headless reported ([carelink-bridge #12](https://github.com/NovaLux12/carelink-bridge/issues/12)); the
+   absolute lifetime is unknown.
+4. `GET {baseUrlCareLink}/users/me` → role `PATIENT_OUS`, username, country `ES`.
+5. `POST {baseUrlCumulus}/display/message` `{username, role:"patient", appVersion:"3.8.0", os:"android"}` → 200 in
+   0.6 s, `{metadata, patientData}` (metadata `kind` `BLENGP`).
+
+What `patientData` held:
+
+| Field | Content |
+|---|---|
+| `sgs` | 287 readings, 24 h, every 5 min on the pump's grid, each `{sg, timestamp, sensorState, isBackfill}` |
+| `lastSG`, `lastSGTrend` | value + time; trend `NONE` / `UP` / `UP_DOUBLE` / … |
+| `activeInsulin` | amount + time |
+| `markers` (204) | `AUTO_BASAL_DELIVERY` (150, the 5-min microboluses), `INSULIN` (40: programmed/delivered, `activationType` e.g. `AUTOCORRECTION`), `MEAL` (12, grams), `AUTO_MODE_STATUS`, `LOW_GLUCOSE_SUSPENDED` |
+| pump | `reservoirRemainingUnits`, `pumpBatteryLevelPercent`, `pumpSuspended`, `therapyAlgorithmState` (`autoModeShieldState` `AUTO_BASAL`, `plgmLgsState`), `maxAutoBasalRate`, `lastAlarm`, `notificationHistory` |
+| sensor | `cgmInfo` (`sensorType` `OEM`, firmware 1.4.x: the Instinct), `sensorDurationHours`/`Minutes` (time left), `calFreeSensor`, `sensorState` |
+| phone | `conduitBatteryLevel`, `conduitInRange`, `conduitMedicalDeviceInRange`, `conduitSensorInRange`, `lastConduitDateTime`, `lastConduitUpdateServerDateTime` (epoch ms) |
+| summary | `averageSG`, `timeInRange`, limits |
+
+**Times are pump-local with no zone** (`2026-12-12T20:14:00`), while `metadata.clientDateTime` said `+02:00` and
+`clientTimeZoneName` "Eastern European Standard Time" on a phone in Spain (UTC+1). Anchor them with
+`lastConduitUpdateServerDateTime` − `lastConduitDateTime`, as xDrip+ does
+([CareLinkClient#L850](https://github.com/NightscoutFoundation/xDrip/blob/8532095b9333ae9939a95e0d116a198f20392617/app/src/main/java/com/eveningoutpost/dexdrip/cgm/carelinkfollow/client/CareLinkClient.java#L850)),
+never with the zone name.
+
+Risks: a planned EU CareLink release on **2026-12-18 17:00–17:45** may need a new sign-in
+([NovaLux notes](https://github.com/NovaLux12/carelink-api-research/blob/b7fecc9548f62532857a32ec446ebee0d7762446/findings-log/2026-12-04-carelink-maintenance-window-2026-12-18/FINDINGS.md));
+outages in 2026-03 and on 2026-12-02; the server refuses `appVersion` < 3.7 ("Upgrade application",
+[xDrip #4711](https://github.com/NightscoutFoundation/xDrip/pull/4711)); one login per account and client ends the
+older session, so Sukrara and the CareLink Connect app must not share an account. The EU terms of use don't forbid
+automated access but reserve ending "abusive" or "disruptive" use
+([ToU 2024-04-24](https://carelink.minimed.eu/media/en/gb/terms_of_use.pdf)). No action against clients found.
+
+**Identity.** Sukrara would sign in through the CareLink Connect app's published public client, with the person's own
+password typed into Medtronic's page. No secret, certificate or key is lifted. That fits the letter of rule 2
+([23](23-sensors.md)); it is the owner's call.
+
+**Which account.** For the wearer, **her own login**: it worked, and MiniMed Mobile kept uploading after it (it signs in
+as another client). The one limit is per account and client: a new sign-in ends the older session, so two Sukrara
+devices reading CareLink with the same login sign each other out. A **care partner account** is for someone else who
+follows her (created by the follower, accepted by her in MiniMed Mobile › Sync to CareLink › Manage Care Partners
+within 24 h, same country): their own password, and she can remove them without changing hers.
+
+## Other routes
+
+| Route | Gives | Verdict |
+|---|---|---|
+| MiniMed Mobile's screen (AccessibilityService) | what the UI shows | fallback at best: only while the app is on screen; Play declaration; Android 17 Advanced Protection revokes it ([THN](https://thehackernews.com/2026/10/android-17-advanced-protection-locks.html)) |
+| Widget, Wear OS, Health Connect, exported components, backup, logcat | — | **none** (manifest and logs, above) |
+| Pump Bluetooth | everything incl. history | **excluded**: [OpenMinimed](https://github.com/OpenMinimed/Documentation/blob/37ac341f900a0f2afa8e331fefc32ec7741fcf95/README.md) documents it (pump = central, phone advertises `0xFE82`/`0xFE81`; SIG CGM + Insulin Delivery services inside Medtronic's SAKE encryption), but SAKE starts from **static key databases taken from Medtronic's native library** ([key_databases.md](https://github.com/OpenMinimed/Documentation/blob/37ac341f900a0f2afa8e331fefc32ec7741fcf95/key_databases.md)): rule 2. A read-only Pebble link exists ([PebbleOS](https://github.com/OpenMinimed/PebbleOS/blob/45decb931cbd964fce068b2fdaf93965d6b85ccb/README.md)) and uses the pump's one phone slot, which MiniMed Mobile needs to start every Instinct (guide p. 46) |
+| Instinct over Bluetooth | 1-min glucose | **excluded and unsafe**: one receiver, held by the pump; a takeover cuts SmartGuard's CGM. Nobody reports reading one |
+| Instinct over NFC | sensor type, state, serial, wear time; **no glucose** ([Juggluco #507](https://github.com/j-kaltes/Juggluco/issues/507), [DiaBLE](https://github.com/gui-dos/DiaBLE/blob/e6a909c88faeada49f461d30834174cd95db4042/DiaBLE/Libre3.swift#L77)) | possible for sensor info only, read-only `patchInfo`, never an activation command. Not tested |
+| Bluetooth HCI snoop, network interception | the encrypted link | **excluded** (rule 2, [44](44-external-sources.md)) |
+| Tidepool, Glooko, Blue Adapter, meters, USB | — | no local feed ([Tidepool #1427](https://github.com/tidepool-org/uploader/issues/1427)) |
+| EU Data Act request to MiniMed | official access | legitimate and cheap; MiniMed will likely answer with CareLink and cite art. 4(2) against local real-time access ([art. 4](https://www.eu-data-act.com/Data_Act_Article_4.html)) |
+
+## Corrections
+
+| Where | Was | Now |
+|---|---|---|
+| [28](28-insulin-pump.md) Short answer | "Its Bluetooth protocol has never been documented in public. Data reaches a phone only through MiniMed Mobile → CareLink cloud" | OpenMinimed documents it (still keyed by Medtronic's static keys). Data also reaches the phone **offline** through the notification |
+| 28 §2 table | "Glucose, locally: **no**: cloud only"; "boluses/carbs not yet wired" | locally from the notification; CareLink's `markers` carry boluses and meals |
+| 28 §2 table | "the Instinct needs the newer 'Cumulus' CareLink API … xDrip+'s CareLink Follower is unreliable with it" | "Cumulus" is the v13 `display/message` route every 780G account uses; xDrip+ has read Instinct through it since 2026-01-30 ([#4330](https://github.com/NightscoutFoundation/xDrip/pull/4330)). Read live here |
+| 28, 44 | MiniMed Mobile refuses phones with Developer Options on | the blocker exists, but the running app kept running with them on: checked at launch at most |
+| [44](44-external-sources.md) sources table | official app's notification: "value + often arrow" | holds for MiniMed too (title character + picture); MiniMed Mobile (780G, Instinct included) is an offline notification source with glucose, arrow, active insulin and pump state |
+
+## For Sukrara
+
+Fits #213's *Person × Source* ([44](44-external-sources.md)): both are *yours* sources for the wearer, and CareLink
+can be *someone else's* for a follower.
+
+| Source | Where | Capabilities (`contracts/sources`) | States the person sees |
+|---|---|---|---|
+| **MiniMed Mobile's notification** | Android | offline, 5 min, ~1 min delay, glucose + trend + active insulin + SmartGuard state, no backfill, no exact time | needs notification access; MiniMed not posting (app stopped, pump out of range = "Reconnecting to pump…"); no reading ("---", warm-up and other messages, shown as MiniMed's own words); layout not recognised (MiniMed updated) |
+| **CareLink** | Android + Mac | online, 5 min, ~1.5 min delay, 24 h backfill, exact times, trend, active insulin, boluses, meals, reservoir, batteries, sensor life | sign in (WebView); signed out by CareLink (a new sign-in elsewhere, the 2026-12-18 release); no data from the pump phone (`lastConduitUpdateServerDateTime` old); service down |
+
+Together: the notification's value is live and offline, CareLink replaces its estimated time with the real one and
+fills gaps, as *Import history* already does (±2 min = same reading, [FEATURES](FEATURES.md#import-history)). The
+trend comes from MiniMed's own arrow picture; Sukrara's trend is the fallback when the slot is empty for a reason
+other than steady glucose (no reading).
+Treatments from CareLink are read-only, and microboluses (auto-basal) are a kind Sukrara doesn't model yet (#216: a
+later issue). Uploads: MiniMed already uploads to CareLink, so Sukrara never sends glucose back there.
+
+Discarded, with the reason: pump Bluetooth (Medtronic's static keys, and the phone slot MiniMed Mobile needs);
+Instinct Bluetooth (owned by the pump, unsafe); accessibility reading (works only on screen, Advanced Protection);
+text parsing of the notification (the view ids and drawables are language-independent); `when` as reading time (it's the post time).
+
+## Not tested
+
+- Two and three arrows, and the down arrows: same slot and drawables as the one seen, not seen live; nor the
+  title's characters for them.
+- Status texts besides *Updating…* and *Reconnecting to pump…* (warm-up, no signal, suspend): their strings and view
+  slots are known from the app.
+- How long a refresh token lives; the care partner account.
+- The Developer Options blocker at launch (testing it would stop her app); the timeline above makes it likely.
+
+## Left on the phone and the Mac
+
+Removed: the spike app and its notification access (phone), the CareLink session (`cl216.py revoke`: 200), the
+URL-scheme applet (Mac), and every log, render, token and data file with her readings. Her phone is back online.
+MiniMed Mobile was never started, stopped or opened. **Left for her:** Developer Options and USB debugging are still
+on; turn them off when adb isn't needed, before the next phone restart or app update.

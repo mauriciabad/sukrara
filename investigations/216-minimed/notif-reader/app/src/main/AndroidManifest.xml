@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- RemoteViews.apply and the drawable lookup load MiniMed Mobile's resources. -->
+    <queries>
+        <package android:name="com.medtronic.diabetes.minimedmobile.eu" />
+        <package android:name="com.medtronic.diabetes.minimedmobile.us" />
+        <package android:name="com.medtronic.diabetes.simplera.eu" />
+        <package android:name="com.medtronic.diabetes.guardian" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="MiniMed spike">
+
+        <!-- adb shell cmd notification allow_listener dev.spike.minimed/dev.spike.minimed.MiniMedListener -->
+        <service
+            android:name=".MiniMedListener"
+            android:exported="true"
+            android:label="MiniMed spike"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
