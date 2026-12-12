@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -80,6 +81,24 @@ class GlucoseHistoryTest {
             assertEquals(2, seen.size)
             assertTrue(seen.last().last().t < clock.now() - GlucoseHistory.SPLIT)
             assertTrue(seen.last().last().t > seen.first().last().t)
+            job.cancel()
+        }
+
+    /** Import history added older readings: the stored part is read again at once, not at the next hourly reload. */
+    @Test fun reloadsAtOnceWhenAnImportAddedReadings() =
+        runTest {
+            val store = InMemoryReadingsRepository()
+            val changes = MutableSharedFlow<Unit>()
+            val history = GlucoseHistory(clock, store, MutableStateFlow(emptyList()), changes)
+            val seen = mutableListOf<List<Reading>>()
+            val job = backgroundScope.launch { history.stored.collect { seen += it } }
+            testScheduler.runCurrent()
+            assertEquals(listOf(emptyList<Reading>()), seen)
+            store.upsert(month(10).filter { it.t < clock.now() - Duration.ofDays(2) })
+            changes.emit(Unit)
+            testScheduler.runCurrent()
+            assertEquals(2, seen.size)
+            assertTrue(seen.last().isNotEmpty())
             job.cancel()
         }
 }

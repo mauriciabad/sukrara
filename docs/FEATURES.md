@@ -2527,7 +2527,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   reading ranks lowest (`import-carelink`, contracts/sources/dedup.json): CareLink's and the notification's copies win.
 - **Marked and kept local**: imported readings have their own sources (`import-libreview`, `import-tidepool`,
   `import-file`, `import-carelink`), imported treatments their origin (`importedFrom`, kept through an edit). They show on the graph, in
-  reports and the export, and reach followers like the rest (treatments of the last 30 days). They are never uploaded to
+  reports and the export (home's older days are read again as soon as an import that added something ends, not at
+  their next hourly reload), and reach followers like the rest (treatments of the last 30 days). They are never uploaded to
   LibreView, Tidepool, Nightscout or Health Connect: those have them already or got them from the same place, and a
   second copy (new ids, new record numbers) would count twice.
 - **Progress**: the page shows the running import in a card above the sources: *Importing from Tidepool…* (or

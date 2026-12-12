@@ -520,6 +520,7 @@ class AppGraph(
                         .distinctUntilChanged()
                 },
             sourceChanges = sourceChanges,
+            historyChanges = onceUnlocked { flow { emitAll(integrations.historyAdded) } },
         )
     }
 

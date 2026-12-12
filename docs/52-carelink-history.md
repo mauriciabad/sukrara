@@ -231,6 +231,39 @@ The steps use the site's own labels (Spanish measured; English *Reports* / *Data
 3. Decide D2-B (the website's client) if X1 refuses.
 4. H3: she imports on her phone (or the owner, with her phone, as allowed).
 
+## As built (H1 and the X1 probe, 2026-12-13)
+
+**In Sukrara (Android, `next`)**: `CareLinkCsv` (`:integrations` `history/`) over `contracts/history/carelink-csv.json`
+(10 synthetic cases, the scenario as the oracle); `ImportSource.CareLink` / `import-carelink` ranked *imported* on both
+apps (`dedup.json` + 3 cases); several files at once (`OpenMultipleDocuments`, `HistoryImporter.importTexts`); the
+*CareLink* row as the file row with the steps dialog (*Open CareLink* = `carelink.minimed.eu`, `.com` on a US / PR
+phone); the tally's *automatic doses and pump events* and *pump switch off* lines; D8 / D9 in `CareLinkTreatments`;
+setup's MiniMed history step; home's stored days re-read when an import adds something (it waited up to an hour: every
+import source had that gap). The debug probe `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12`
+(`app/src/debug` `CareLinkReportProbe`): `CareLinkAccount.session()` (never a sign-in; no refresh of its own, never
+`CareLinkAccount.call`, whose second 401 would mark the phone's account signed out), then `users/me`,
+`snapshotTimelinesRange`, `generateReport` (the body above, `patientId` = `users/me`'s `id`), `reportStatus` every 2 s
+up to 90 s, `reportCsv`; logs statuses, content types, sizes and section kinds only (`adb logcat -s
+Sukrara.CareLinkProbe`). The seam for H2: `CareLink.postJson` + `Answer.contentType`, and `importTexts` takes the CSV
+text whatever brought it.
+
+**Changed from the plan, and why**:
+
+| Plan | As built | Why |
+|---|---|---|
+| D8: the import gives the live id when the stamps match | pump entries are one bolus / meal within 5 min (`HistoryImport.SAME_PUMP_ENTRY_S`), either order | the marker's stamp text vs the CSV's isn't known until X3; her file has the delivered row up to 4 min after the programmed one, so ±2 min could double |
+| D7 (2): the live channel's current offset | not used | the channel doesn't keep its offset; (1) with CareLink's own readings lines up exactly whenever they overlap, else (3) |
+| Event markers per X3 | counted, not kept | X3 hasn't said which kinds are her own entries; her file has only *Start / End of the day* |
+| The preamble's period | not read | each row has its time; nothing of the header block is read |
+| Sensor exceptions in *what Sukrara doesn't keep* | one line with the pump events | one line, not two, for rows nobody acts on |
+| Setup / CareLink page open Import history *on the CareLink row* | the page opens at its top; *Bring back 90 days* on the CareLink page waits for H2 | without the online path it would only open the same dialog |
+
+**Her real export, once, locally** (counts only): 4985 lines; one pump; 4189 sensor readings, 97 manual boluses, 96
+wizard carbs (one wizard row had 0 g), 391 pump rows and 101 sensor rows left out (44 sensor exceptions, 57 markers),
+one `New Device Time` (+1 h). Anchored by the phone's zone (UTC+1, nothing stored overlapped). On the emulator: 3905
+readings added, 284 "already here" (the file's own readings under 2 min apart: 140 under a minute), 193 entries as
+*From your pump · read-only* at the pump's local times; the report showed the 14 days at once (after the reload fix).
+
 ## Sources
 
 1. lumose, CareLink CSV parser tests (780G header v15, `Bolus Source`, `;` + decimal comma, mmol/L): [test_carelink_csv.py](https://github.com/lumose-health/lumose/blob/HEAD/apps/api/tests/test_carelink_csv.py)

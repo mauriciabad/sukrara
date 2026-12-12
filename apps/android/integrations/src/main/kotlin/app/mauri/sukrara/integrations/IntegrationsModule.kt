@@ -55,6 +55,7 @@ import app.mauri.sukrara.integrations.healthconnect.HealthConnectSync
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectViewModel
 import app.mauri.sukrara.integrations.healthconnect.PlatformHealth
 import app.mauri.sukrara.integrations.history.HistoryImporter
+import app.mauri.sukrara.integrations.history.ImportState
 import app.mauri.sukrara.integrations.history.ImportViewModel
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
@@ -102,6 +103,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -438,6 +440,20 @@ class IntegrationsModule(
             log,
             pumpEntries = { careLinkConfig.data.first()?.treatments ?: true },
         )
+
+    /** An import ended (done, stopped or failed) having added something: home's stored days are read again. */
+    val historyAdded: Flow<Unit> =
+        history.state
+            .map { s ->
+                when (s) {
+                    is ImportState.Done -> s.tally.added
+                    is ImportState.Stopped -> s.tally.added
+                    is ImportState.Failed -> s.tally.added
+                    else -> 0
+                }
+            }.distinctUntilChanged()
+            .filter { it > 0 }
+            .map { }
 
     val summary: Flow<AppsSummary> =
         combine(

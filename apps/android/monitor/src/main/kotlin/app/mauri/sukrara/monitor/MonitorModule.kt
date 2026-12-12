@@ -70,13 +70,15 @@ class MonitorModule(
     sharing: Flow<SharingLine?> = flowOf(null),
     /** The reading source may have changed (Settings › Source, the sensor forgotten): the service picks it again. */
     val sourceChanges: Flow<Unit> = emptyFlow(),
+    /** Import history added readings: the stored days are read again at once (not at the next hourly reload). */
+    historyChanges: Flow<Unit> = emptyFlow(),
 ) {
     val hubImpl = GlucoseHubImpl(scope, dispatchers, clock, readings, record, spec)
 
     /** What every other module reads. */
     val hub: GlucoseHub get() = hubImpl
 
-    private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent })
+    private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges)
 
     /**
      * The last 31 days before the live window (home's scroll and zoom, the multi-day slots), re-read hourly: a surface

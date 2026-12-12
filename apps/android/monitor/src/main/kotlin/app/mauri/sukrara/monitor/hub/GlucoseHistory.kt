@@ -12,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -30,6 +31,8 @@ class GlucoseHistory(
     private val clock: Clock,
     private val readings: ReadingsRepository,
     private val recent: Flow<List<Reading>>,
+    /** Stored history changed under it (Import history added readings): re-read at once. */
+    private val changes: Flow<Unit> = emptyFlow(),
 ) {
     /**
      * The stored readings of the last [DAYS] before the live window. Checked on every live update and every [RELOAD] of
@@ -39,10 +42,10 @@ class GlucoseHistory(
     val stored: Flow<List<Reading>> =
         flow {
             var readAt: Instant? = null
-            merge(recent.map { }, ticks()).collect {
+            merge(recent.map { false }, ticks().map { false }, changes.map { true }).collect { changed ->
                 val now = clock.now()
                 val last = readAt
-                if (last == null || Duration.between(last, now) >= RELOAD || now.isBefore(last)) {
+                if (changed || last == null || Duration.between(last, now) >= RELOAD || now.isBefore(last)) {
                     readAt = now
                     emit(read(now))
                 }
