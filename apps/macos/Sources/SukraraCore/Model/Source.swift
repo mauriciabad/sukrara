@@ -167,6 +167,7 @@ public enum ReadingRank {
         "nightscout": .online, "librelinkup": .online, "carelink": .online, "librelinkup-graph": .onlineHistory,
         "relay": .sukrara, "nearby": .sukrara,
         "import-libreview": .imported, "import-tidepool": .imported, "import-file": .imported,
+        "import-carelink": .imported,
     ]
 
     /// `source`'s rank; an id no source declares ranks as a sensor.

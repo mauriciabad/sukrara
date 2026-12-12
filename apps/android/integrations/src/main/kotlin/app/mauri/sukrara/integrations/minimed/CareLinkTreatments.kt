@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 
 /**
@@ -23,7 +25,12 @@ import java.time.Instant
  * `carelink-treatments`): each one as a read-only entry ([TreatmentRecord.fromPump]: *From your pump*, never edited,
  * swiped or sent back), by CareLink's id, so a re-read never doubles it. Automatic doses never come (the channel drops
  * them: a logged rapid dose mutes highs for an hour). *Boluses and meals from the pump* off ([on]) hides them (deleted
- * versions, as any delete, so followers drop them too); on again brings back what CareLink still has.
+ * versions, as any delete, so followers drop them too); on again brings back what CareLink still has and every imported
+ * pump entry the switch hid (docs/52 D9).
+ *
+ * Imported first, live later (docs/52 D8): a live entry that is the same as an imported pump entry
+ * ([HistoryImport.samePumpEntry]) replaces it: the imported copy is deleted (and is no pump entry any more, so the switch
+ * never brings it back), the live one stored. Live first, imported later: the import path drops the copy.
  */
 class CareLinkTreatments(
     /** What each CareLink answer brought new or changed. */
@@ -40,9 +47,19 @@ class CareLinkTreatments(
         scope.launch {
             on.distinctUntilChanged().collectLatest { o ->
                 when (o) {
-                    true -> store(kept.first().values.toList())
-                    false -> hide()
-                    null -> Unit
+                    true -> {
+                        // the imported ones first, so a live entry that has an imported twin replaces it
+                        unhideImported()
+                        store(kept.first().values.toList())
+                    }
+
+                    false -> {
+                        hide()
+                    }
+
+                    null -> {
+                        Unit
+                    }
                 }
             }
         }
@@ -56,6 +73,7 @@ class CareLinkTreatments(
         for (c in list) {
             val stored = treatments.get(c.id)
             if (stored != null && !stored.fromPump) continue
+            if (stored == null) replaceImported(c)
             val t = stored?.treatment
             if (t != null && !t.deleted && t.amount == c.amount && t.at.epochSecond == c.t) continue
             // the first version carries the pump's own time (a re-read is the same version everywhere); a change is newer
@@ -63,6 +81,31 @@ class CareLinkTreatments(
             treatments.upsertIfNewer(record(c, modifiedAt))
         }
         if (list.isNotEmpty()) log("carelink: ${list.size} pump entries")
+    }
+
+    /** D8: deletes the imported pump entries [c] is the same as (no longer a pump entry: the switch leaves it deleted). */
+    private suspend fun replaceImported(c: CareLinkTreatment) {
+        val live = record(c, Instant.ofEpochSecond(c.t))
+        val at = live.treatment.at
+        val reach = Duration.ofSeconds(HistoryImport.SAME_PUMP_ENTRY_S)
+        for (t in treatments.between(at - reach, at + reach + Duration.ofSeconds(1)).first()) {
+            val r = treatments.get(t.id) ?: continue
+            if (!r.imported || !HistoryImport.samePumpEntry(r, live)) continue
+            val gone = r.treatment.copy(deleted = true, modifiedAt = maxOf(clock.now(), r.treatment.modifiedAt.plusMillis(1)))
+            treatments.upsertIfNewer(r.copy(treatment = gone, via = null))
+            log("carelink: an imported pump entry replaced by CareLink's")
+        }
+    }
+
+    /** D9: *Boluses and meals from the pump* on again brings back the imported pump entries the switch hid. */
+    private suspend fun unhideImported() {
+        val now = clock.now()
+        for (r in treatments.changedSince(Instant.EPOCH)) {
+            if (!r.fromPump || !r.imported || !r.treatment.deleted) continue
+            treatments.upsertIfNewer(
+                r.copy(treatment = r.treatment.copy(deleted = false, modifiedAt = maxOf(now, r.treatment.modifiedAt.plusMillis(1)))),
+            )
+        }
     }
 
     /** *Boluses and meals from the pump* off: every entry from the pump hidden (a delete, as followers get it). */

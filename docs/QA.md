@@ -1076,6 +1076,15 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       second run completes it with no duplicates; the Tidepool upload (if on) never sends the imported data back.
 - [ ] The sensor's own backfill after an import (emulator `SYNTHETIC` over imported readings): no two points within 2
       minutes on the graph.
+- [ ] CareLink (docs/52 H1): the *CareLink* row opens the steps dialog with the date 90 days ago; *Open CareLink*
+      opens carelink.minimed.eu (Back returns), *Cancel* closes. *Choose the file* with the synthetic exports of
+      `contracts/history/carelink-csv.json` (written to the emulator's Downloads with `python3 -I`, one `csv` each): the
+      readings show on the graph, the boluses and wizard carbs in the treatment list as *From your pump* (read-only, no
+      swipe), the card says how many automatic doses and pump events Sukrara doesn't keep; the same file again adds 0;
+      two files at once are one import. With MiniMed as the source and *Boluses and meals from the pump* off: "Boluses
+      and meals from the pump are off: N left out", on again brings nothing twice. Setup with MiniMed: *Bring back 90
+      days from CareLink* (24 hours came with CareLink / the notification only). The owner-allowed real export is
+      checked once, locally (never committed, the emulator copy deleted after).
 - [ ] TalkBack: the progress card reads the added counts as they change; *Stop* and *OK* are buttons. Largest font,
       dark theme, Spanish.
 

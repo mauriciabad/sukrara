@@ -38,13 +38,17 @@ data class ImportTally(
     val outsidePeriod: Int = 0,
     /** Rows that are nothing Sukrara keeps (finger-sticks, ketones, food in servings). */
     val skipped: Int = 0,
+    /** CareLink's: automatic doses and pump events (basal, suspends, alerts, sensor errors…), which Sukrara doesn't keep. */
+    val pumpEvents: Int = 0,
+    /** CareLink's boluses and meals left out because *Boluses and meals from the pump* is off (docs/52 D9). */
+    val pumpOff: Int = 0,
 ) {
     val added: Int get() = readings + entries
 }
 
 /** Why an import ended without finishing. */
 sealed interface ImportFailure {
-    /** The chosen file isn't a glucose file (LibreView's "Glucose Data" layout). */
+    /** The chosen file isn't a glucose file (LibreView's "Glucose Data" layout, a Sukrara export or CareLink's export). */
     data object NotGlucoseData : ImportFailure
 
     /** Its times are in a layout Sukrara doesn't know: [example] is the first one it couldn't read, as written. */
@@ -70,7 +74,7 @@ sealed interface ImportState {
 
     data class Running(
         val source: ImportSource,
-        /** Weeks of history done of [steps] (a file: chunks of it). */
+        /** Weeks of history done of [steps] (a file: weeks of it). */
         val step: Int,
         val steps: Int,
         val tally: ImportTally,
@@ -97,8 +101,10 @@ sealed interface ImportState {
 
 /**
  * Import history (Settings › Share with apps › Import history, and setup's *Bring your history back*): the last
- * [HistoryImport.PERIOD] from Tidepool's data API, a LibreView file or a Sukrara export, through THE import path
- * ([HistoryImportStore]), one week at a time. One import at a time; it runs in the app's scope, so leaving the page
+ * [HistoryImport.PERIOD] from Tidepool's data API, LibreView's file, CareLink's export ([CareLinkCsv]: several files at
+ * once, each pump placed on its own clock) or a Sukrara export, through THE import path ([HistoryImportStore]), one week
+ * at a time. CareLink's boluses and meals are left out (counted) while *Boluses and meals from the pump* is off
+ * ([pumpEntries]); online, CareLink's report API will hand its CSV to the same path ([importTexts], docs/52 H2). One import at a time; it runs in the app's scope, so leaving the page
  * doesn't stop it, *Stop* does. Readings newer than [HistoryImport.NEWEST_AGE] are left to the sensor.
  *
  * Tidepool: one request per week of data and one for the notes, a pause of [pauseMs] between requests; a 429 / 503
@@ -112,6 +118,8 @@ class HistoryImporter(
     private val clock: Clock,
     private val io: CoroutineDispatcher,
     private val log: (String) -> Unit = {},
+    /** *Boluses and meals from the pump* (schema `source.careLinkTreatments`): false leaves CareLink's out. */
+    private val pumpEntries: suspend () -> Boolean = { true },
     private val pauseMs: Long = 1000,
     private val busyWaitS: Long = 30,
     private val pause: suspend (Long) -> Unit = { delay(it) },
@@ -128,6 +136,9 @@ class HistoryImporter(
 
     /** Starts importing the file [read] returns (null: it couldn't be read); ignored while an import runs. */
     fun launchFile(read: suspend () -> String?) = launch { importFile(read()) }
+
+    /** Starts importing the files [reads] return (several at once: one import, one tally); ignored while one runs. */
+    fun launchFiles(reads: List<suspend () -> String?>) = launch { importTexts(reads.map { it() }) }
 
     /** Starts the Tidepool download; ignored while an import runs. */
     fun launchTidepool() = launch { importTidepool() }
@@ -161,46 +172,106 @@ class HistoryImporter(
     }
 
     /** Imports a file's text (null: unreadable). */
-    suspend fun importFile(text: String?) {
-        var source = ImportSource.File
-        mutableState.value = ImportState.Running(source, 0, 1, ImportTally())
-        if (text == null) return fail(source, ImportFailure.Unreadable, ImportTally())
-        val parsed = withContext(io) { HistoryCsv.parse(text, clock.zone, clock.now()) }
-        val history =
-            when (parsed) {
-                is HistoryCsv.Result.Refused -> {
-                    val why =
-                        when (val problem = parsed.why) {
-                            // the layout only (digits as 0): never a reading's time in the log
-                            is FileProblem.UnknownDates -> {
-                                log("import file: dates not read, like \"${FileDates.shape(problem.example)}\"")
-                                ImportFailure.UnknownDates(problem.example)
-                            }
+    suspend fun importFile(text: String?) = importTexts(listOf(text))
 
-                            FileProblem.NotGlucoseData -> {
-                                log("import file: not a glucose file")
-                                ImportFailure.NotGlucoseData
-                            }
-                        }
-                    return fail(source, why, ImportTally())
+    /**
+     * Imports files' texts as one import (null: one couldn't be read): each one LibreView's, a Sukrara export or CareLink's.
+     * One that can't be read refuses them all, before anything is added.
+     */
+    suspend fun importTexts(texts: List<String?>) {
+        var source =
+            if (texts.isNotEmpty() &&
+                texts.all { it != null && CareLinkCsv.isCareLink(it) }
+            ) {
+                ImportSource.CareLink
+            } else {
+                ImportSource.File
+            }
+        mutableState.value = ImportState.Running(source, 0, 1, ImportTally())
+        if (texts.isEmpty() || texts.any { it == null }) return fail(source, ImportFailure.Unreadable, ImportTally())
+        val histories = ArrayList<FileHistory>()
+        for (text in texts) {
+            when (val read = read(text!!)) {
+                is Read.Refused -> {
+                    // the layout only (digits as 0): never a reading's time in the log
+                    when (val why = read.why) {
+                        is ImportFailure.UnknownDates -> log("import file: dates not read, like \"${FileDates.shape(why.example)}\"")
+                        else -> log("import file: not a glucose file")
+                    }
+                    return fail(read.source, read.why, ImportTally())
                 }
 
-                is HistoryCsv.Result.Ok -> {
-                    parsed.history
+                is Read.Ok -> {
+                    histories += read.history
                 }
             }
-        source = history.source
-        var tally = ImportTally(skipped = history.skipped)
+        }
+        source = histories.map { it.source }.distinct().singleOrNull() ?: ImportSource.File
+        var readings = histories.flatMap { it.readings }
+        var treatments = histories.flatMap { it.treatments }
+        var pumpOff = 0
+        if (treatments.any { it.fromPump } && !pumpEntries()) {
+            pumpOff = treatments.count { it.fromPump }
+            treatments = treatments.filterNot { it.fromPump }
+        }
+        var tally =
+            ImportTally(
+                skipped = histories.filter { it.source != ImportSource.CareLink }.sumOf { it.skipped },
+                pumpEvents = histories.filter { it.source == ImportSource.CareLink }.sumOf { it.skipped + it.pumpEvents },
+                pumpOff = pumpOff,
+            )
         val weeks = weeks()
         runSteps(source, { tally }) {
             for ((i, week) in weeks.withIndex()) {
-                tally = store(tally, week, history.readings, history.treatments)
+                tally = store(tally, week, readings, treatments)
                 mutableState.value = ImportState.Running(source, i + 1, weeks.size, tally)
             }
-            tally = tally.copy(outsidePeriod = tally.outsidePeriod + outside(history.readings, history.treatments))
+            tally = tally.copy(outsidePeriod = tally.outsidePeriod + outside(readings, treatments))
         }
-        log("import file (${source.id}): ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here")
+        log(
+            "import file (${source.id}, ${texts.size}): ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here" +
+                if (source == ImportSource.CareLink) ", ${tally.pumpEvents} pump events, ${tally.pumpOff} off" else "",
+        )
     }
+
+    private sealed interface Read {
+        data class Ok(
+            val history: FileHistory,
+        ) : Read
+
+        data class Refused(
+            val source: ImportSource,
+            val why: ImportFailure,
+        ) : Read
+    }
+
+    /** One file: CareLink's export (each pump anchored: [CareLinkCsv.anchor]), else LibreView's layout. */
+    private suspend fun read(text: String): Read {
+        if (CareLinkCsv.isCareLink(text)) {
+            return when (val parsed = withContext(io) { CareLinkCsv.parse(text) }) {
+                is CareLinkCsv.Result.Refused -> Read.Refused(ImportSource.CareLink, failure(parsed.why))
+                is CareLinkCsv.Result.Ok -> Read.Ok(CareLinkCsv.place(parsed.parsed, anchors(parsed.parsed)))
+            }
+        }
+        return when (val parsed = withContext(io) { HistoryCsv.parse(text, clock.zone, clock.now()) }) {
+            is HistoryCsv.Result.Refused -> Read.Refused(ImportSource.File, failure(parsed.why))
+            is HistoryCsv.Result.Ok -> Read.Ok(parsed.history)
+        }
+    }
+
+    private fun failure(problem: FileProblem): ImportFailure =
+        when (problem) {
+            is FileProblem.UnknownDates -> ImportFailure.UnknownDates(problem.example)
+            FileProblem.NotGlucoseData -> ImportFailure.NotGlucoseData
+        }
+
+    /** Each pump's clock offset (docs/52 D7): by the readings stored around its last day, else the phone's zone. */
+    private suspend fun anchors(parsed: CareLinkCsv.Parsed): Map<String, Long> =
+        parsed.devices.associate { d ->
+            val newest = Instant.ofEpochSecond(d.newest)
+            val stored = store.storedReadings(newest - ANCHOR_REACH - Duration.ofDays(1), newest + ANCHOR_REACH)
+            d.serial to CareLinkCsv.anchor(d, stored, clock.zone)
+        }
 
     /** Downloads the last [HistoryImport.PERIOD] from the signed-in Tidepool account. */
     suspend fun importTidepool() {
@@ -319,6 +390,9 @@ class HistoryImporter(
 
     companion object {
         val WEEK: Duration = Duration.ofDays(7)
+
+        /** How far a pump's clock may be from UTC: the stored readings an anchor looks at, either side. */
+        val ANCHOR_REACH: Duration = Duration.ofHours(15)
         const val RETRIES = 3
         const val MAX_WAIT_S = 120L
     }

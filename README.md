@@ -165,6 +165,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 - Glucose report: time in ranges, average glucose, GMI (estimated HbA1c) and glucose variability (CV).
 - Your doctor or clinic still gets your data through LibreView or Tidepool.
+- Bring your last 90 days back from Tidepool, LibreView, CareLink (a MiniMed pump's export: glucose, manual boluses and
+  meals, never automatic doses) or a file (Settings › Share with apps › Import history).
 - Import/export your history and settings (Settings › Import and export).
 - Gamification: cool visual effects from 90% time in range. (More TBD)
 - The home screen widget shows a lot of useful data, cleanly:

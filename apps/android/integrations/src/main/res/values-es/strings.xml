@@ -359,8 +359,8 @@
     <string name="in_lv_interval">Subir cada</string>
     <!-- Import history (Ajustes › Compartir con apps › Importar historial, y el paso de la configuración) -->
     <string name="in_import_title">Importar historial</string>
-    <string name="in_import_row_summary">Los últimos 90 días desde Tidepool, LibreView o un archivo</string>
-    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupera los últimos 90 días de donde ya están. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
+    <string name="in_import_row_summary">Los últimos 90 días desde Tidepool, LibreView, CareLink o un archivo</string>
+    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupera los últimos 90 días de donde ya están: Tidepool, LibreView, CareLink o un archivo. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
     <string name="in_import_follower">Tu historial es el de la persona a la que sigues: llega desde su móvil, así que aquí no hay nada que importar.</string>
     <string name="in_import_accounts_group">Desde tus cuentas</string>
     <string name="in_import_tidepool_summary">Descargar los últimos 90 días de %1$s</string>
@@ -373,9 +373,23 @@
     <string name="in_import_libreview_steps_as">1. Abre LibreView e inicia sesión como %1$s.\n2. Historial de glucosa › Descargar datos de glucosa.\n3. Elige ese archivo aquí.\n\nLibreView no deja que las apps descarguen tu historial, así que este paso es tuyo.</string>
     <string name="in_import_libreview_open">Abrir LibreView</string>
     <string name="in_import_libreview_choose">Elegir el archivo</string>
+    <string name="in_import_carelink_summary">CareLink da tu historial como archivo: descárgalo allí y elígelo aquí</string>
+    <string name="in_import_carelink_steps_title">Historial de CareLink</string>
+    <string name="in_import_carelink_steps">1. Abre CareLink e inicia sesión.\n2. Informes › Personalizado: del %1$s a hoy.\n3. Exportación de datos (CSV), abajo.\n4. Elige ese archivo aquí (varios a la vez si CareLink reparte los días).</string>
+    <string name="in_import_carelink_open">Abrir CareLink</string>
+    <string name="in_import_running_carelink">Importando de CareLink…</string>
+    <string name="in_import_done_carelink">Importado de CareLink</string>
+    <plurals name="in_import_pump_events">
+        <item quantity="one">%d dosis automática o evento de la bomba: Sukrara no los guarda</item>
+        <item quantity="other">%d dosis automáticas y eventos de la bomba: Sukrara no los guarda</item>
+    </plurals>
+    <plurals name="in_import_pump_off">
+        <item quantity="one">Los bolos y comidas de la bomba están desactivados: %d sin añadir</item>
+        <item quantity="other">Los bolos y comidas de la bomba están desactivados: %d sin añadir</item>
+    </plurals>
     <string name="in_import_cancel">Cancelar</string>
     <string name="in_import_file">Elegir un archivo</string>
-    <string name="in_import_file_summary">Una exportación de Sukrara (Exportar datos con Todo el historial en la app anterior, o Todo lo que hay en este móvil) o el archivo de LibreView</string>
+    <string name="in_import_file_summary">Una exportación de Sukrara (Exportar datos con Todo el historial en la app anterior, o Todo lo que hay en este móvil), el archivo de LibreView o el de CareLink. Varios a la vez</string>
     <!-- TalkBack: what a tap on an import row does ("double tap to import") -->
     <string name="in_import_action">importar</string>
     <string name="in_import_footer">El historial importado se ve en la gráfica y en los informes, se guarda 90 días y llega a quienes te siguen como el resto. Nunca va a LibreView, Tidepool, Nightscout ni Health Connect: ya lo tienen o les llegó del mismo sitio, y una segunda copia contaría doble. Las lecturas de los últimos 15 minutos son cosa de tu sensor.</string>
@@ -411,7 +425,7 @@
         <item quantity="one">%d fila que Sukrara no guarda se queda fuera (glucemias capilares, cetonas)</item>
         <item quantity="other">%d filas que Sukrara no guarda se quedan fuera (glucemias capilares, cetonas)</item>
     </plurals>
-    <string name="in_import_err_not_glucose">Esto no es un archivo de glucosa. Elige una exportación de Sukrara o el archivo de Descargar datos de glucosa de LibreView.</string>
+    <string name="in_import_err_not_glucose">Esto no es un archivo de glucosa. Elige una exportación de Sukrara, el archivo de Descargar datos de glucosa de LibreView o la Exportación de datos (CSV) de CareLink.</string>
     <string name="in_import_err_dates">Sukrara no puede leer las fechas de este archivo (la primera que no pudo leer: «%1$s»), así que no se ha añadido nada. Descarga el archivo otra vez de LibreView y elígelo aquí tal cual: abrirlo y guardarlo en una hoja de cálculo puede cambiar sus fechas. O elige una exportación de Sukrara de la app anterior. Si sigue fallando, toca Informar del problema para que Sukrara aprenda este formato de fecha.</string>
     <string name="in_import_file_again">Elegir otro archivo</string>
     <string name="in_import_report">Informar del problema</string>

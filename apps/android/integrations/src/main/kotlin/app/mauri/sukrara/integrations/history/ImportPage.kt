@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.core.data.carelink.CareLinkParse
+import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
@@ -64,6 +67,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** What Import history shows. */
 data class ImportUi(
@@ -74,6 +80,8 @@ data class ImportUi(
     val tidepoolEmail: String = "",
     /** The app's LibreView account (the one to download the file with); "" when signed out. */
     val libreViewEmail: String = "",
+    /** The first day of the history the phone keeps (now − 90 days): the steps' *from* date. */
+    val periodStart: LocalDate = LocalDate.now().minusDays(HistoryImport.PERIOD.toDays()),
 ) {
     val running: Boolean get() = state is ImportState.Running
 }
@@ -82,6 +90,9 @@ class ImportActions(
     val importTidepool: () -> Unit = {},
     val openTidepool: () -> Unit = {},
     val openLibreView: () -> Unit = {},
+    /** CareLink's site (the region's), where *Reports › Data export (CSV)* is. */
+    val openCareLink: () -> Unit = {},
+    /** The system picker, several files at once. */
     val chooseFile: () -> Unit = {},
     val stop: () -> Unit = {},
     val dismiss: () -> Unit = {},
@@ -100,25 +111,30 @@ class ImportViewModel(
 ) : ViewModel() {
     val ui: StateFlow<ImportUi?> =
         combine(wearer, importer.state, tidepool, libreView) { w, s, (signed, email), lv ->
-            ImportUi(w, s, signed, email, lv.orEmpty())
+            ImportUi(w, s, signed, email, lv.orEmpty(), LocalDate.now().minusDays(HistoryImport.PERIOD.toDays()))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Reads the chosen file (the system picker's grant) off the main thread and imports it. */
-    fun importFile(
+    /** Reads the chosen files (the system picker's grant) off the main thread and imports them as one import. */
+    fun importFiles(
         context: Context,
-        uri: Uri,
+        uris: List<Uri>,
     ) {
+        if (uris.isEmpty()) return
         val app = context.applicationContext
-        importer.launchFile {
-            withContext(io) {
-                runCatching {
-                    app.contentResolver.openInputStream(uri)?.use { input ->
-                        val bytes = input.readNBytes(MAX_FILE_BYTES + 1)
-                        if (bytes.size > MAX_FILE_BYTES) null else HistoryCsv.decode(bytes)
+        importer.launchFiles(
+            uris.map { uri ->
+                suspend {
+                    withContext(io) {
+                        runCatching {
+                            app.contentResolver.openInputStream(uri)?.use { input ->
+                                val bytes = input.readNBytes(MAX_FILE_BYTES + 1)
+                                if (bytes.size > MAX_FILE_BYTES) null else HistoryCsv.decode(bytes)
+                            }
+                        }.getOrNull()
                     }
-                }.getOrNull()
-            }
-        }
+                }
+            },
+        )
     }
 
     fun importTidepool() = importer.launchTidepool()
@@ -143,8 +159,8 @@ fun ImportPage(
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) viewModel.importFile(context, uri)
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            viewModel.importFiles(context, uris)
         }
     ui?.let {
         ImportContent(
@@ -153,6 +169,7 @@ fun ImportPage(
                 importTidepool = viewModel::importTidepool,
                 openTidepool = openTidepool,
                 openLibreView = { open(context, LIBREVIEW) },
+                openCareLink = { open(context, careLinkSite(Locale.getDefault().country)) },
                 chooseFile = { picker.launch(FILE_TYPES) },
                 stop = viewModel::stop,
                 dismiss = viewModel::dismiss,
@@ -167,6 +184,13 @@ fun ImportPage(
 
 /** LibreView's site: *Glucose History › Download glucose data* is there (behind its own sign-in and captcha). */
 const val LIBREVIEW = "https://www.libreview.com"
+
+/** CareLink's sites: *Reports › Data export (CSV)* is there (behind Medtronic's sign-in). */
+const val CARELINK_EU = "https://carelink.minimed.eu"
+const val CARELINK_US = "https://carelink.minimed.com"
+
+/** The CareLink site of the phone's [country] (the US cloud serves the US and Puerto Rico, docs/49). */
+fun careLinkSite(country: String): String = if (CareLinkParse.isUS(country)) CARELINK_US else CARELINK_EU
 
 private fun open(
     context: Context,
@@ -216,9 +240,9 @@ private val FILE_TYPES =
     )
 
 /**
- * Settings › Share with apps › Import history (wearer): the last 90 days from Tidepool, LibreView's file or a Sukrara
- * export, the import's progress with *Stop*, and what it added. A follower's page says their history comes from the
- * wearer.
+ * Settings › Share with apps › Import history (wearer): the last 90 days from Tidepool, LibreView's file, CareLink's
+ * export or a Sukrara export (several files at once), the import's progress with *Stop*, and what it added. A follower's
+ * page says their history comes from the wearer.
  */
 @Composable
 fun ImportContent(
@@ -231,6 +255,7 @@ fun ImportContent(
         return@Column
     }
     var libreView by rememberSaveable { mutableStateOf(false) }
+    var careLink by rememberSaveable { mutableStateOf(false) }
     SettingsIntro(stringResource(R.string.in_import_intro))
     Reveal(ui.state !is ImportState.Idle) {
         SettingsGroup { CardRow { ImportStatus(ui, actions) } }
@@ -266,6 +291,14 @@ fun ImportContent(
             enabled = !ui.running,
             leading = { ServiceIcon(Service.LibreView) },
         )
+        // the file path (docs/52 H1); the online download (H2) turns this row into Tidepool's kind when it lands
+        ActionRow(
+            stringResource(R.string.in_carelink_row),
+            { careLink = true },
+            summary = stringResource(R.string.in_import_carelink_summary),
+            enabled = !ui.running,
+            leading = { ServiceIcon(Service.MiniMed) },
+        )
     }
     SettingsGroup(title = stringResource(R.string.in_apps_files_group)) {
         ActionRow(
@@ -300,6 +333,27 @@ fun ImportContent(
                 }
             },
             dismissButton = { TextButton(onClick = { libreView = false }) { Text(stringResource(R.string.in_import_cancel)) } },
+        )
+    }
+    if (careLink) {
+        val from =
+            remember(ui.periodStart) {
+                DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).format(ui.periodStart)
+            }
+        AlertDialog(
+            onDismissRequest = { careLink = false },
+            title = { Text(stringResource(R.string.in_import_carelink_steps_title)) },
+            text = { Text(stringResource(R.string.in_import_carelink_steps, from)) },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = actions.openCareLink) { Text(stringResource(R.string.in_import_carelink_open)) }
+                    TextButton(onClick = {
+                        careLink = false
+                        actions.chooseFile()
+                    }) { Text(stringResource(R.string.in_import_libreview_choose)) }
+                }
+            },
+            dismissButton = { TextButton(onClick = { careLink = false }) { Text(stringResource(R.string.in_import_cancel)) } },
         )
     }
 }
@@ -393,6 +447,8 @@ private fun TallyLines(t: ImportTally) {
             if (t.alreadyHere > 0) pluralStringResource(R.plurals.in_import_already, t.alreadyHere, t.alreadyHere) else null,
             if (t.outsidePeriod > 0) pluralStringResource(R.plurals.in_import_outside, t.outsidePeriod, t.outsidePeriod) else null,
             if (t.skipped > 0) pluralStringResource(R.plurals.in_import_skipped, t.skipped, t.skipped) else null,
+            if (t.pumpOff > 0) pluralStringResource(R.plurals.in_import_pump_off, t.pumpOff, t.pumpOff) else null,
+            if (t.pumpEvents > 0) pluralStringResource(R.plurals.in_import_pump_events, t.pumpEvents, t.pumpEvents) else null,
         )
     Text(lines.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
 }
@@ -419,6 +475,7 @@ private fun runningTitle(s: ImportSource): Int =
     when (s) {
         ImportSource.Tidepool -> R.string.in_import_running_tidepool
         ImportSource.LibreView -> R.string.in_import_running_libreview
+        ImportSource.CareLink -> R.string.in_import_running_carelink
         ImportSource.File -> R.string.in_import_running_file
     }
 
@@ -426,6 +483,7 @@ private fun doneTitle(s: ImportSource): Int =
     when (s) {
         ImportSource.Tidepool -> R.string.in_import_done_tidepool
         ImportSource.LibreView -> R.string.in_import_done_libreview
+        ImportSource.CareLink -> R.string.in_import_done_carelink
         ImportSource.File -> R.string.in_import_done_file
     }
 

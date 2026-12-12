@@ -2441,7 +2441,7 @@ The new apps are a fresh start (the owner, 2026-11-10: "a new app and a fresh st
 features"): no database, file or setting of an earlier version is read (a database of another version is replaced by
 an empty one, docs/ARCHITECTURE.md). The history comes back from where it already is, never twice.
 
-- Android, wearer only (`:integrations` `history/`: `HistoryImporter`, `HistoryCsv`, `TidepoolHistory`, `ImportPage`;
+- Android, wearer only (`:integrations` `history/`: `HistoryImporter`, `HistoryCsv`, `CareLinkCsv`, `TidepoolHistory`, `ImportPage`;
   the shared rules `HistoryImport` in `:core:model`, stored by `RoomHistoryImport` in one transaction per week).
   Settings → Share with apps → *Files* → *Import history* (its summary says what is running or how the last import
   ended), and setup's last step *Bring your history back* (below). A follower has nothing to import: their history is
@@ -2466,6 +2466,32 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   glucose data* file is behind a captcha. The LibreView row explains the three steps (open LibreView and sign in, as
   the app's LibreView account's email when there is one: "sign in as ana@example.com"; Glucose History › Download
   glucose data, choose the file here) with *Open LibreView* (the browser) and *Choose the file*.
+- **From CareLink** (docs/52 H1, the file; the online download waits for the X1 probe): the *CareLink* row explains
+  the four steps of Medtronic's own export ("1. Open CareLink and sign in. 2. Reports › Custom: from 14 Sep to today.
+  3. Data export (CSV), at the bottom. 4. Choose that file here", the date = 90 days ago) with *Open CareLink* (the
+  browser at `carelink.minimed.eu`, `.com` for a US / Puerto Rico phone), *Choose the file* and *Cancel*. The file
+  (`CareLinkCsv`, contracts/history/carelink-csv.json): UTF-8 with or without a BOM, `;` or `,` cells, `.` or `,`
+  decimals, CRLF or LF; the header block (name, birth date, serials) is never read; each `-------;<device>;Pump|Sensor;
+  <serial>` section with its column names (by name, else by place: a translated export). **Kept**: the Sensor section's
+  glucose (mg/dL, or mmol/L × 18.0182; LO / HI as the flags), each manual bolus (rows of one `Bolus Number`: the
+  programmed row's time, the delivered dose, a dual wave's parts summed, a stopped bolus what was delivered) whose
+  `Bolus Source` is on the allow-list (`BOLUS_WIZARD`, `MANUAL`, `CLOSED_LOOP_FOOD_BOLUS`, `CLOSED_LOOP_BG_CORRECTION`,
+  `CLOSED_LOOP_BG_CORRECTION_AND_FOOD_BOLUS`), and the bolus wizard's carbs in grams (`BWZ Status` Delivered).
+  **Never**: an automatic dose (the Aggregated Auto Insulin Data section, `CLOSED_LOOP_AUTO_*`, any unknown source:
+  docs/51 D4, a logged rapid dose mutes highs), basal, suspends, rewinds, primes, meter BGs, alerts, clock changes,
+  sensor errors and event markers: counted as "N automatic doses and pump events: Sukrara doesn't keep them". The
+  boluses and meals are **pump entries** (*From your pump*, read-only, as the live CareLink channel's) that are also
+  imported (never uploaded); with *Boluses and meals from the pump* off they are left out ("Boluses and meals from the
+  pump are off: N left out"). **Times** are the pump's own clock (set by hand): each pump (by serial) is placed on its
+  own; its `New Device Time` rows move every row before them onto its newest clock (in the hour a change back writes
+  twice, the row's place in its newest-first section says which pass), then that clock's offset is the whole minutes
+  most of its last day's readings agree on with the same value stored within a minute (CareLink's or the notification's
+  readings: the same measurement lines up exactly), else the phone's zone at its newest row. Several files at once
+  (the picker's multiple choice) are one import and one tally; one file that isn't a glucose file refuses them all,
+  before anything is added. The file is read in memory; the log says counts only. Setup's *Bring your history back*
+  for MiniMed says where the rest is ("Your last 24 hours came with CareLink. For more, bring back 90 days from
+  CareLink…", or with the notification only "MiniMed Mobile's notification brings what comes from now on…") with
+  *Bring back 90 days from CareLink* (Import history).
 - **From a file** (*Choose a file*, the system picker): a file in LibreView's "Glucose Data" layout (contracts/export):
   Sukrara's own export, the earlier app's *Export data* (All time) or LibreView's file, read by column position (so its
   translated headers work), the unit from the glucose column's header (mmol/L with `.` or `,`), the time from Sukrara's
@@ -2493,14 +2519,19 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   sensor always wins (a sensor reading, a backfill included, removes the imported copies within 2 minutes when it
   arrives later). A treatment with a stored id is that treatment; otherwise the same kind within 2 minutes with the same amount
   (insulin ±0.05 U, carbs ±0.5 g: a file's rounding) or note text is the same treatment (the Nightscout linking rule), a
-  deleted one included (it stays deleted). Running an import again changes nothing.
+  deleted one included (it stays deleted). Running an import again changes nothing. Two pump entries (the live
+  CareLink channel's and an imported CareLink one) are the same bolus or meal within 5 minutes (one is stamped when it
+  was programmed, the other maybe when it ended): imported after the live one, the copy stays out; the live one after
+  the import replaces the imported copy (deleted, and no pump entry any more, so *Boluses and meals from the pump* on
+  again never brings it back; the switch does bring back the imported pump entries it hid). An imported CareLink
+  reading ranks lowest (`import-carelink`, contracts/sources/dedup.json): CareLink's and the notification's copies win.
 - **Marked and kept local**: imported readings have their own sources (`import-libreview`, `import-tidepool`,
-  `import-file`), imported treatments their origin (`importedFrom`, kept through an edit). They show on the graph, in
+  `import-file`, `import-carelink`), imported treatments their origin (`importedFrom`, kept through an edit). They show on the graph, in
   reports and the export, and reach followers like the rest (treatments of the last 30 days). They are never uploaded to
   LibreView, Tidepool, Nightscout or Health Connect: those have them already or got them from the same place, and a
   second copy (new ids, new record numbers) would count twice.
 - **Progress**: the page shows the running import in a card above the sources: *Importing from Tidepool…* (or
-  *…LibreView's file…*, *…the file…*), a progress bar by week (it slides; snaps with reduced motion), "Added N readings
+  *…LibreView's file…*, *…from CareLink…*, *…the file…*), a progress bar by week (it slides; snaps with reduced motion), "Added N readings
   and M treatments" counting up, read by TalkBack as it changes, and *Stop*. It runs in the app's scope: leaving the page
   or locking the phone doesn't stop it. At the end: *Imported from …* with what was added, what was already here, what
   was older than 90 days or from the last 15 minutes, what Sukrara doesn't keep (a confirm haptic), and *OK*.
@@ -2511,14 +2542,15 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   *Start empty*).
 
 **States and exits**: *no import yet* → a source row (Tidepool when signed in, *Choose a file*, the LibreView steps
-dialog: *Open LibreView* / *Choose the file* / *Cancel*); Tidepool signed out → *Sign in to Tidepool first* (the
-Tidepool page, Back returns). *Picking a file* → the system picker (its Back imports nothing). *Importing* → the
+dialog: *Open LibreView* / *Choose the file* / *Cancel*, the CareLink steps dialog: *Open CareLink* (the browser, Back
+returns) / *Choose the file* / *Cancel*); Tidepool signed out → *Sign in to Tidepool first* (the Tidepool page, Back
+returns). *Picking files* → the system picker, one file or several (its Back imports nothing). *Importing* → the
 progress card with *Stop* (sources disabled meanwhile); leaving the page keeps it running and the Share with apps row
 says *Importing…*. *Stopped* → "What was added stays. Importing again adds only what is missing." + *OK*. *Imported*
 → the counts + *OK* (back to the sources; importing again adds only what is missing). *Couldn't import* → the reason
 (not a glucose file, couldn't open it, not signed in to Tidepool: *Sign in to Tidepool*, network: the plain-words
 reason) + *OK*; dates it can't read → the first such date and what to do, *Choose another file* (the picker),
-*Report the problem* (the browser; Back returns) or *OK*. Setup's step → *Bring it back* / *Start empty* / Back (= *Start empty*). A follower → the
+*Report the problem* (the browser; Back returns) or *OK*. Setup's step → *Bring it back* (MiniMed: *Bring back 90 days from CareLink*) / *Start empty* / Back (= *Start empty*). A follower → the
 note only. Every state shows on the page and in the Share with apps row, reachable with TalkBack and without a
 notification. Back leaves the page.
 

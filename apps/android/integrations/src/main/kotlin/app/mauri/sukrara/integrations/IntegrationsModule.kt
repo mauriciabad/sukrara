@@ -102,6 +102,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -423,8 +424,20 @@ class IntegrationsModule(
 
     val healthConnect = HealthConnectSync(settings, healthState, readings, role, health, clock, dispatchers.io, log)
 
-    /** Import history: the last 90 days from Tidepool (its signed-in account), LibreView's file or a Sukrara export. */
-    val history = HistoryImporter(historyImport, { block -> tidepool.withAccount(block) }, clock, dispatchers.io, log)
+    /**
+     * Import history: the last 90 days from Tidepool (its signed-in account), LibreView's file, CareLink's export or a
+     * Sukrara export. CareLink's boluses and meals follow *Boluses and meals from the pump* (on while MiniMed isn't the
+     * source: nothing else says otherwise).
+     */
+    val history =
+        HistoryImporter(
+            historyImport,
+            { block -> tidepool.withAccount(block) },
+            clock,
+            dispatchers.io,
+            log,
+            pumpEntries = { careLinkConfig.data.first()?.treatments ?: true },
+        )
 
     val summary: Flow<AppsSummary> =
         combine(

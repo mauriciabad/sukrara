@@ -219,4 +219,9 @@ class InMemoryHistoryImport(
 
     override suspend fun importTreatments(batch: List<TreatmentRecord>): Int =
         HistoryImport.treatments(treatments.all, batch).also(treatments::addImported).size
+
+    override suspend fun storedReadings(
+        from: Instant,
+        to: Instant,
+    ): List<Reading> = readings.all.filter { it.t >= from && it.t < to }
 }

@@ -223,6 +223,27 @@ class HistoryImportTest {
         assertTrue(!HistoryImport.same(note.treatment, entry("m", TreatmentKind.Note, 0.0, 30, "run").treatment))
     }
 
+    @Test fun `entries - two pump entries are one bolus up to five minutes apart, either order (docs 52 D8)`() {
+        fun pump(
+            id: String,
+            amount: Double,
+            sec: Long,
+            from: ImportSource? = null,
+        ) = entry(id, TreatmentKind.RapidInsulin, amount, sec, from = from).copy(via = TreatmentRecord.FROM_CARELINK)
+        val live = pump("live", 2.1, 0)
+        val copy = pump("imp", 2.1, -240, ImportSource.CareLink)
+        assertTrue(HistoryImport.samePumpEntry(live, copy))
+        assertTrue(HistoryImport.treatments(listOf(live), listOf(copy)).isEmpty())
+        // not a pump entry, another dose or further apart: the ordinary rule
+        assertTrue(!HistoryImport.samePumpEntry(entry("mine", TreatmentKind.RapidInsulin, 2.1, 0), copy))
+        assertTrue(!HistoryImport.samePumpEntry(live, pump("imp", 2.5, -240, ImportSource.CareLink)))
+        assertTrue(!HistoryImport.samePumpEntry(live, pump("imp", 2.1, -301, ImportSource.CareLink)))
+        assertEquals(1, HistoryImport.treatments(listOf(entry("mine", TreatmentKind.RapidInsulin, 2.1, 0)), listOf(copy)).size)
+        // the import path looks that far around a batch of pump entries
+        assertEquals(HistoryImport.SAME_PUMP_ENTRY_S, HistoryImport.reach(listOf(copy)))
+        assertEquals(HistoryImport.SAME_TREATMENT_S, HistoryImport.reach(listOf(entry("x", TreatmentKind.Carbs, 5.0, 0))))
+    }
+
     @Test fun `an imported entry's id is stable, a lowercase UUID, and differs per origin`() {
         val a = HistoryImport.treatmentId(ImportSource.File, "rapid|1792067696|2.5|")
         assertEquals(a, HistoryImport.treatmentId(ImportSource.File, "rapid|1792067696|2.5|"))

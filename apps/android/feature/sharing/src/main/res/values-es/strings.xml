@@ -525,7 +525,7 @@
     <string name="sh_setup_updates_keep">Mantener activado</string>
     <string name="sh_setup_updates_turn_off">Desactivar</string>
     <string name="sh_setup_history_title">Recupera tu historial</string>
-    <string name="sh_setup_history_body">Sukrara empieza con el historial vacío. Recupera los últimos 90 días desde Tidepool, LibreView o un archivo exportado de la app anterior, para volver a tener tu gráfica, tus informes y tus últimas dosis.</string>
+    <string name="sh_setup_history_body">Sukrara empieza con el historial vacío. Recupera los últimos 90 días desde Tidepool, LibreView, CareLink o un archivo exportado de la app anterior, para volver a tener tu gráfica, tus informes y tus últimas dosis.</string>
     <string name="sh_setup_history_note">Nada cuenta doble: las lecturas de tu sensor mandan, e importar otra vez solo añade lo que falta. También puedes hacerlo más tarde en Ajustes › Compartir con apps › Importar historial.</string>
     <string name="sh_setup_history_open">Recuperarlo</string>
     <string name="sh_setup_history_skip">Empezar vacío</string>
@@ -594,6 +594,9 @@
     <string name="sh_setup_llu_try_again">Reintentar</string>
     <string name="sh_setup_history_llu_body">Tus últimas 12 horas llegaron con LibreLinkUp. Para más, recupera 90 días de LibreView, donde sube la app Libre.</string>
     <string name="sh_setup_history_llu_open">Recuperar 90 días de LibreView</string>
+    <string name="sh_setup_history_minimed_carelink_body">Tus últimas 24 horas llegaron con CareLink. Para más, recupera 90 días de CareLink, donde sube MiniMed Mobile.</string>
+    <string name="sh_setup_history_minimed_body">La notificación de MiniMed Mobile trae lo que llegue a partir de ahora. Recupera los últimos 90 días de CareLink, donde sube MiniMed Mobile.</string>
+    <string name="sh_setup_history_minimed_open">Recuperar 90 días de CareLink</string>
     <string name="sh_setup_site_title">Conecta Nightscout</string>
     <string name="sh_setup_site_body">Sukrara lee tu sitio en cuanto le llega cada lectura, y los tratamientos van en ambos sentidos.</string>
     <string name="sh_setup_site_body_theirs">Sukrara lee su sitio en cuanto le llega cada lectura, y los tratamientos van en ambos sentidos.</string>

@@ -106,13 +106,18 @@ class RoomHistoryImport(
 
     override suspend fun importTreatments(batch: List<TreatmentRecord>): Int {
         if (batch.isEmpty()) return 0
-        val tolerance = HistoryImport.SAME_TREATMENT_S * 1000
+        val tolerance = HistoryImport.reach(batch) * 1000
         val from = batch.minOf { it.treatment.at.toEpochMilli() } - tolerance
         val to = batch.maxOf { it.treatment.at.toEpochMilli() } + tolerance
         return treatments.importAround(from, to, batch.map { it.treatment.id }) { stored ->
             HistoryImport.treatments(stored.map { it.toRecord() }, batch).map { it.toEntity() }
         }
     }
+
+    override suspend fun storedReadings(
+        from: Instant,
+        to: Instant,
+    ): List<Reading> = readings.range(from.toEpochMilli(), to.toEpochMilli()).map { it.toReading() }
 }
 
 internal fun SpanRow.toSpan() = StoredSpan(count, oldest?.let(Instant::ofEpochMilli), newest?.let(Instant::ofEpochMilli))

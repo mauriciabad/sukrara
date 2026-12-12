@@ -855,6 +855,19 @@ private fun ColumnScope.HistoryStep(
         )
         return
     }
+    // MiniMed: CareLink (where MiniMed Mobile uploads) has the last 90 days, as its Data export (docs/52)
+    if ((u.facts.spec ?: u.facts.running)?.kind == SourceKind.MiniMed) {
+        val body =
+            if (u.miniMed.careLinkConnected) R.string.sh_setup_history_minimed_carelink_body else R.string.sh_setup_history_minimed_body
+        StepHeader(stringResource(R.string.sh_setup_history_title), stringResource(body))
+        NoticeCard(stringResource(R.string.sh_setup_history_note))
+        StepButtons(
+            stringResource(R.string.sh_setup_history_minimed_open),
+            actions.openHistoryImport,
+            secondary = listOf(stringResource(R.string.sh_setup_history_skip) to { actions.skip(SetupStep.History) }),
+        )
+        return
+    }
     // a site that keeps the history brings it back in one tap, the other ways stay
     if ((u.facts.spec ?: u.facts.running)?.online == true) {
         StepHeader(stringResource(R.string.sh_setup_history_title), stringResource(R.string.sh_setup_history_site_body))

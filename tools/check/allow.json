@@ -158,7 +158,7 @@
   "network_ok": [
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/carelink/CareLink.kt",
-      "reason": "THE CareLink client (the MiniMed source's CareLink channel, docs/51): https only to Medtronic's hosts (*.minimed.eu / *.minimed.com, the URLs discovery names, checked by CareLinkParse.hostOk before every call; a look-alike or http is never asked), redirects never followed, no cookies; another scheme or host only from tests (MockWebServer, loopback) or a debug build's CARELINK command (src/debug, loopback / 10.0.2.2)"
+      "reason": "THE CareLink client (the MiniMed source's CareLink channel, docs/51; the report API of docs/52, now only the debug CARELINK_REPORT probe): https only to Medtronic's hosts (*.minimed.eu / *.minimed.com, the URLs discovery names, checked by CareLinkParse.hostOk before every call; a look-alike or http is never asked), redirects never followed, no cookies; another scheme or host only from tests (MockWebServer, loopback) or a debug build's CARELINK command (src/debug, loopback / 10.0.2.2)"
     },
     {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/minimed/CareLinkSignInActivity.kt",

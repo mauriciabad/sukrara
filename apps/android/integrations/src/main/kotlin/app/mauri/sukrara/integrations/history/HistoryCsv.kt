@@ -19,17 +19,22 @@ import kotlin.math.roundToInt
 
 /** What a glucose file holds, ready for the import path. */
 data class FileHistory(
-    /** [ImportSource.File] for a Sukrara export (this app's or the earlier app's), [ImportSource.LibreView] for LibreView's. */
+    /**
+     * [ImportSource.File] for a Sukrara export (this app's or the earlier app's), [ImportSource.LibreView] for LibreView's,
+     * [ImportSource.CareLink] for CareLink's ([CareLinkCsv]).
+     */
     val source: ImportSource,
     val readings: List<Reading>,
     val treatments: List<TreatmentRecord>,
     /** Rows that are nothing Sukrara keeps (finger-stick and ketone checks, food in servings, non-numeric amounts). */
     val skipped: Int,
+    /** CareLink's: automatic insulin and pump events (basal, suspends, alerts…), which Sukrara doesn't keep. */
+    val pumpEvents: Int = 0,
 )
 
 /** Why a file can't be imported. */
 sealed interface FileProblem {
-    /** Not LibreView's "Glucose Data" layout (any other CSV, a spreadsheet, a picture…). */
+    /** Not LibreView's "Glucose Data" layout nor CareLink's export (any other CSV, a spreadsheet, a picture…). */
     data object NotGlucoseData : FileProblem
 
     /** The layout is right but its times can't be read: [example] is the first time that couldn't (as the file has it). */

@@ -4,7 +4,11 @@
 package app.mauri.sukrara.integrations.minimed
 
 import app.mauri.sukrara.core.data.carelink.CareLinkTreatment
+import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.storage.ImportSource
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +16,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -51,5 +56,60 @@ class CareLinkTreatmentsTest {
             on.value = true
             runCurrent()
             assertEquals(false, repo.get("m1")!!.treatment.deleted)
+        }
+
+    private fun imported(
+        id: String,
+        kind: TreatmentKind,
+        amount: Double,
+        at: Instant,
+    ) = TreatmentRecord(
+        Treatment(id, kind, amount, at, "", at, false, TreatmentOrigin.Phone),
+        via = TreatmentRecord.FROM_CARELINK,
+        importedFrom = ImportSource.CareLink,
+    )
+
+    @Test
+    fun `a live entry replaces its imported copy, and the switch never brings that copy back (docs 52 D8, D9)`() =
+        runTest {
+            val repo = InMemoryTreatmentsRepository()
+            val clock = FakeClock(Instant.parse("2026-01-15T12:00:00Z"))
+            // imported from CareLink's export at the programmed time; the live channel stamps the same bolus 3 min later
+            repo.upsertIfNewer(imported("imp-bolus", TreatmentKind.RapidInsulin, 2.1, Instant.ofEpochSecond(t0 - 180)))
+            // an imported meal the live channel never brings (older than its days)
+            repo.upsertIfNewer(imported("imp-old-meal", TreatmentKind.Carbs, 30.0, Instant.ofEpochSecond(t0 - 86_400 * 20)))
+            val on = MutableStateFlow<Boolean?>(true)
+            val kept = MutableStateFlow(mapOf(bolus.id to bolus))
+            val t = CareLinkTreatments(emptyFlow(), kept, on, repo, clock)
+            t.start(backgroundScope)
+            runCurrent()
+            val replaced = repo.get("imp-bolus")!!
+            assertTrue(replaced.treatment.deleted)
+            assertFalse(replaced.fromPump)
+            assertEquals(false, repo.get("b1")!!.treatment.deleted)
+            // off hides every pump entry, imported ones too
+            on.value = false
+            runCurrent()
+            assertTrue(repo.get("imp-old-meal")!!.treatment.deleted)
+            assertTrue(repo.get("b1")!!.treatment.deleted)
+            // on again: the imported meal comes back, the replaced copy doesn't
+            clock.instant = clock.instant.plusSeconds(60)
+            on.value = true
+            runCurrent()
+            assertEquals(false, repo.get("imp-old-meal")!!.treatment.deleted)
+            assertTrue(repo.get("imp-bolus")!!.treatment.deleted)
+            assertEquals(false, repo.get("b1")!!.treatment.deleted)
+        }
+
+    @Test
+    fun `an imported entry of another amount or far away stays`() =
+        runTest {
+            val repo = InMemoryTreatmentsRepository()
+            repo.upsertIfNewer(imported("other-dose", TreatmentKind.RapidInsulin, 3.0, Instant.ofEpochSecond(t0)))
+            repo.upsertIfNewer(imported("far", TreatmentKind.RapidInsulin, 2.1, Instant.ofEpochSecond(t0 + 600)))
+            val t = CareLinkTreatments(emptyFlow(), MutableStateFlow(emptyMap()), MutableStateFlow(true), repo, FakeClock())
+            t.store(listOf(bolus))
+            assertEquals(false, repo.get("other-dose")!!.treatment.deleted)
+            assertEquals(false, repo.get("far")!!.treatment.deleted)
         }
 }

@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import java.time.Duration
+import java.time.Instant
 import java.util.TreeSet
 import java.util.UUID
 import kotlin.math.abs
@@ -30,6 +31,12 @@ enum class ImportSource(
 
     /** A Sukrara export (this app's, or the earlier app's *Export data*), contracts/export. */
     File("file"),
+
+    /**
+     * CareLink's *Data export (CSV)* (docs/52, contracts/history): the MiniMed pump's sensor glucose, manual boluses and
+     * the wizard's carbs. Its entries are also pump entries ([TreatmentRecord.fromPump]: read-only, *From your pump*).
+     */
+    CareLink("carelink"),
     ;
 
     val readings: SourceId get() = SourceId("import-$id")
@@ -52,7 +59,9 @@ enum class ImportSource(
  *   back, keeps its id). Otherwise it is the same as a stored (tombstones included: a deleted entry stays deleted) or
  *   already imported entry of the same kind within [SAME_TREATMENT_S] with the same amount (insulin within
  *   [INSULIN_UNITS], carbs within [CARB_GRAMS]: a file rounds them) or the same note text: the Nightscout linking rule
- *   (`NsDocs.sameTreatment`) with the file's rounding.
+ *   (`NsDocs.sameTreatment`) with the file's rounding. Two pump entries ([TreatmentRecord.fromPump]: CareLink's live
+ *   channel and its imported export) are the same within [SAME_PUMP_ENTRY_S] ([samePumpEntry]): one says when the bolus
+ *   was programmed, the other may say when it ended.
  */
 object HistoryImport {
     /** Two readings this close (either way) are the same measurement. */
@@ -60,6 +69,15 @@ object HistoryImport {
 
     /** How far apart (s) two entries may be and still be the same one (as Nightscout linking). */
     const val SAME_TREATMENT_S = 120L
+
+    /**
+     * How far apart (s) two pump entries may be and still be the same bolus or meal: a bolus takes up to a few minutes
+     * from programmed to delivered (docs/52 D8).
+     */
+    const val SAME_PUMP_ENTRY_S = 300L
+
+    /** How far around a batch's entries the stored ones are compared (s). */
+    fun reach(batch: List<TreatmentRecord>): Long = if (batch.any { it.fromPump }) SAME_PUMP_ENTRY_S else SAME_TREATMENT_S
 
     /** Insulin amounts this close are the same (a file writes tenths of a unit). */
     const val INSULIN_UNITS = 0.05
@@ -109,16 +127,28 @@ object HistoryImport {
         incoming: List<TreatmentRecord>,
     ): List<TreatmentRecord> {
         val ids = stored.mapTo(HashSet()) { it.treatment.id }
-        val pool = stored.mapTo(ArrayList()) { it.treatment }
+        val pool = ArrayList(stored)
         val out = ArrayList<TreatmentRecord>()
         for (r in incoming.sortedWith(compareBy({ it.treatment.at }, { it.treatment.id }))) {
             val t = r.treatment
-            if (t.id in ids || pool.any { same(it, t) }) continue
+            if (t.id in ids || pool.any { same(it.treatment, t) || samePumpEntry(it, r) }) continue
             ids += t.id
-            pool += t
+            pool += r
             out += r
         }
         return out
+    }
+
+    /** [a] and [b] are one pump entry: both from the pump, the same kind and amount within [SAME_PUMP_ENTRY_S]. */
+    fun samePumpEntry(
+        a: TreatmentRecord,
+        b: TreatmentRecord,
+    ): Boolean {
+        if (!a.fromPump || !b.fromPump) return false
+        val x = a.treatment
+        val y = b.treatment
+        if (abs(x.at.epochSecond - y.at.epochSecond) > SAME_PUMP_ENTRY_S) return false
+        return same(x.copy(at = y.at), y)
     }
 
     /** [a] and [b] are one entry: the same kind within [SAME_TREATMENT_S], the same amount or note. */
@@ -155,4 +185,10 @@ interface HistoryImportStore {
 
     /** Stores [HistoryImport.treatments] of [batch] against everything stored around it; returns how many were added. */
     suspend fun importTreatments(batch: List<TreatmentRecord>): Int
+
+    /** The readings stored in [from, to), any source (what a CareLink export's clock is lined up with: docs/52 D7). */
+    suspend fun storedReadings(
+        from: Instant,
+        to: Instant,
+    ): List<Reading>
 }
