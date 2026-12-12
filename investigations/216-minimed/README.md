@@ -6,7 +6,7 @@ stays out of the repo.
 
 | Spike | What it does |
 |---|---|
-| [`notif-reader/`](notif-reader) | `dev.spike.minimed`: a notification listener that logs every Medtronic notification as JSON: fields, extras, each view of its custom layout by id name (text, visibility, the app drawable an image shows, matched by alpha mask), a parsed summary, the large icon and a render of the layout as PNGs. Read-only |
+| [`notif-reader/`](notif-reader) | `dev.spike.minimed`: a notification listener that logs every Medtronic notification as JSON: fields, extras, each view of its custom layout by id name (text, visibility, the app drawable an image shows, matched by alpha mask), the large icon and a render of the layout as PNGs, and the reading `MiniMedParser` makes of it. `SelfTestActivity` runs the parser over MiniMed's real layout and strings in every installed language, unit and state. Read-only |
 | [`carelink/cl216.py`](carelink/cl216.py) | CareLink EU: discovery, browser sign-in (Auth0 + PKCE), token refresh, `users/me`, `display/message`; `watch` logs each new reading with its upload delay. Python stdlib |
 
 ## notif-reader
@@ -18,6 +18,7 @@ adb install -r investigations/216-minimed/notif-reader/app/build/outputs/apk/deb
 adb shell cmd notification allow_listener dev.spike.minimed/dev.spike.minimed.MiniMedListener
 adb logcat -s MMSPIKE:I                                                 # one JSON line per post
 adb exec-out run-as dev.spike.minimed tar c files | tar x               # files/log.jsonl, files/img/*.png
+adb shell am start -n dev.spike.minimed/.SelfTestActivity && adb logcat -s MMTEST:I    # the parser's self-test
 adb shell cmd notification disallow_listener dev.spike.minimed/dev.spike.minimed.MiniMedListener
 adb uninstall dev.spike.minimed
 ```

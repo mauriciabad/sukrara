@@ -33,7 +33,15 @@ import java.security.MessageDigest
  * `files/img/<hash>.png`. Read-only: it never acts on a notification.
  */
 class MiniMedListener : NotificationListenerService() {
-    private val masks = HashMap<String, Map<String, Long>>() // package → drawable name → mask hash
+    private var vocabulary: MiniMedVocabulary? = null
+
+    /** MiniMed's words, reloaded when the app updates (its version changes). */
+    private fun vocab(pkg: String): MiniMedVocabulary {
+        @Suppress("DEPRECATION")
+        val version = packageManager.getPackageInfo(pkg, 0).longVersionCode
+        vocabulary?.takeIf { it.pkg == pkg && it.versionCode == version }?.let { return it }
+        return MiniMedVocabulary.load(this, pkg).also { vocabulary = it }
+    }
     private val maskBits = HashMap<String, Map<String, BooleanArray>>()
 
     override fun onListenerConnected() {
@@ -77,6 +85,14 @@ class MiniMedListener : NotificationListenerService() {
             IOB.find(text)?.let { summary.put("textIob", it.groupValues[1]) }
         }
         rec.put("summary", summary)
+        try {
+            val v = vocab(sbn.packageName)
+            val root = n.bigContentView?.apply(this, FrameLayout(this))
+            rec.put("parsed", MiniMedParser.parse(root, n.extras.getCharSequence("android.title")?.toString(),
+                n.extras.getCharSequence("android.text")?.toString(), v).toString())
+        } catch (e: Exception) {
+            rec.put("parsed", "error $e")
+        }
         log(rec)
     }
 

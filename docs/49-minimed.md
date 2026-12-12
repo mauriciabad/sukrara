@@ -136,6 +136,44 @@ on, 20:22:30 → 20:37:55:
 - **On reconnect** MiniMed Mobile uploaded at 20:37:43, seconds after the network came back. CareLink then had all
   three readings with their real times (`isBackfill: false`) and trend `UP`, the notification's one arrow.
 
+## A reader for every language, unit and update
+
+What varies, as measured on the phone and in the app:
+
+| | Evidence |
+|---|---|
+| Language | MiniMed follows the phone's (no per-app locale set; en-GB first here → English). The installed Spanish strings: "Insulina activa", "Actualizando...", "Sup. a 400 mg/dL", "Por debajo de 2,2 mmol/L"; Catalan has none and falls back to English. Play installs only the phone's languages |
+| Numbers | mmol/L with the language's decimal separator (2,2); mg/dL whole numbers |
+| Units | mg/dL or mmol/L (a pump setting); insulin `%s U` here, IE / E / J… elsewhere ([xDrip #4767](https://github.com/NightscoutFoundation/xDrip/pull/4767)) |
+| Updates | wording and layout can change with any MiniMed update (one installed itself the day of the test) |
+
+The spike's reader ([`MiniMedParser.kt`](../investigations/216-minimed/notif-reader/app/src/main/kotlin/dev/spike/minimed/MiniMedParser.kt))
+takes every word from MiniMed itself, so it carries no table of MiniMed's texts:
+
+1. **Layout by view id**, resolved by name in MiniMed's resources: `sg_value`, `sg_trend`, `updating`,
+   `reconnecting_to_pump`, `message`, `message_active_insulin_value`, `auto_mode_shield`. No language involved.
+2. **MiniMed's own words** loaded from the installed app in every language it carries: the unit words and the
+   "Above 400" / "Below 40 / 50" phrases in their three forms each (plain, with a line break, with the unit apart).
+3. **Numbers** with either decimal separator; the unit from MiniMed's unit word, else from the number's form.
+4. **The arrow by shape** against MiniMed's 12 arrow drawables; the title's arrow characters only on the fallback.
+5. **Fallback** to the title and text when the layout isn't there.
+6. **Refuse, never guess**: outside MiniMed's display range (40–400 mg/dL, 2.2–22.2 mmol/L), a fractional mg/dL,
+   an unknown unit word or arrow, or a title whose number disagrees with the layout's → *not recognised*, no value.
+7. **Reload on every MiniMed update** (its version code).
+
+Tested by [`SelfTestActivity`](../investigations/216-minimed/notif-reader/app/src/main/kotlin/dev/spike/minimed/SelfTestActivity.kt):
+it fills MiniMed's real status layout with MiniMed's real strings the way the app does, for every translated language
+installed (default, es, es-419, es-ES, es-US) × both units × every arrow, plus high, low, no value, updating,
+reconnecting, a status message, six inputs it must refuse, the text-only path and a foreign layout. **236 / 236
+pass** on MiniMed 3.4.0, and the live notification parses through the layout path. It needs only MiniMed's
+installed resources (MiniMed itself never runs), so Sukrara can run the same check **on the person's phone whenever
+MiniMed updates**: it knows the new version still reads correctly before showing a value from it, and says so when
+it doesn't. Sukrara's own CI can't ship MiniMed's resources; it tests the parser on synthetic layouts.
+
+Limits: only the languages installed on this phone ran; another language's phone carries its own strings and the
+reader loads them the same way (not run). If MiniMed ever strips its resource names, layers 1–2 go and only the
+text fallback is left: Sukrara should show that as reduced (no arrow picture, no states).
+
 ## CareLink
 
 Flow (the one every bridge uses since Medtronic moved to Auth0 on 2026-01-02, [xDrip #4318](https://github.com/NightscoutFoundation/xDrip/discussions/4318)):
@@ -237,7 +275,7 @@ later issue). Uploads: MiniMed already uploads to CareLink, so Sukrara never sen
 
 Discarded, with the reason: pump Bluetooth (Medtronic's static keys, and the phone slot MiniMed Mobile needs);
 Instinct Bluetooth (owned by the pump, unsafe); accessibility reading (works only on screen, Advanced Protection);
-text parsing of the notification (the view ids and drawables are language-independent); `when` as reading time (it's the post time).
+text parsing of the notification as the main path (the view ids, drawables and MiniMed's own strings work in any language; text stays as the fallback); `when` as reading time (it's the post time).
 
 ## Not tested
 

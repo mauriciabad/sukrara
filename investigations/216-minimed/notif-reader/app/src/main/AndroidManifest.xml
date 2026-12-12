@@ -26,5 +26,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- adb shell am start -n dev.spike.minimed/.SelfTestActivity (logcat MMTEST) -->
+        <activity
+            android:name=".SelfTestActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>
