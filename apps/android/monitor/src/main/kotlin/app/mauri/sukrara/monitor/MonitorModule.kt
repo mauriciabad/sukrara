@@ -4,13 +4,9 @@
 package app.mauri.sukrara.monitor
 
 import android.content.Context
-import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
-import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.GlucoseHub
-import app.mauri.sukrara.core.model.NotificationIcon
-import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SourceSpec
@@ -39,14 +35,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 
 /**
@@ -127,32 +119,9 @@ class MonitorModule(
      * as one value that changes when any of them does. The stored days start empty so a slow read never holds the post.
      */
     val notificationInputs: Flow<NotificationInputs> =
-        combine(
-            NotificationStyleSettings.flow(settings),
-            NotificationStyleSettings.iconFlow(settings),
-            treatments,
-            graphConfig,
-            sharing.catch { emit(null) },
-        ) { style, icon, list, config, line ->
-            NotificationInputs(
-                chip = style == NotificationStyle.Chip,
-                icon = icon,
-                treatments = list,
-                config = config,
-                sharing = line,
-                rootValue = style == NotificationStyle.Text,
-                off = style == NotificationStyle.Off,
-            )
-        }.combine(settings.flow(SurfaceSettings.LockScreen)) { inputs, lock -> inputs.copy(lockScreen = lock) }
-            .combine(settings.flow(SurfaceSettings.Colorize)) { inputs, on -> inputs.copy(colorize = on) }
-            .combine(SurfaceSettings.lockHide(settings)) { inputs, hide -> inputs.copy(lockHide = hide) }
-            .combine(storedHistory.onStart { emit(emptyList()) }) { inputs, stored -> inputs.copy(stored = stored) }
-            .distinctUntilChanged()
-            // a failing store must never stop the foreground notification: it goes on with the defaults
-            .catch {
-                android.util.Log.w("Sukrara.monitor", "notification inputs failed: ${it.javaClass.simpleName}")
-                emit(NotificationInputs(chip = true, icon = NotificationIcon.DEFAULT, treatments = emptyList(), config = GraphConfig()))
-            }
+        notificationInputsOf(settings, treatments, graphConfig, sharing, storedHistory) {
+            android.util.Log.w("Sukrara.monitor", "notification inputs failed: ${it.javaClass.simpleName}")
+        }
 
     /**
      * Post the glucose notification again even if unchanged: the screen came on (its card isn't drawn while it's off),
@@ -235,28 +204,6 @@ class MonitorModule(
         ticks.tryEmit(Unit)
     }
 }
-
-/** The glucose notification's inputs besides the hub state. */
-data class NotificationInputs(
-    val chip: Boolean,
-    /** The notification's icon in the status bar ([SurfaceSettings.NotifIcon], for the choice in use). */
-    val icon: NotificationIcon,
-    val treatments: List<Treatment>,
-    val config: GraphConfig,
-    val sharing: SharingLine? = null,
-    /** The stored days before the live window (the multi-day slots count them). */
-    val stored: List<Reading> = emptyList(),
-    /** The value shows on the lock screen ([SurfaceSettings.LockScreen]). */
-    val lockScreen: Boolean = true,
-    /** The card in the range colour ([SurfaceSettings.Colorize]). */
-    val colorize: Boolean = false,
-    /** The root text is the status bar's choice: the card, never the chip. */
-    val rootValue: Boolean = false,
-    /** *Nothing* is the choice: while Android still shows the notification, it shows no glucose in the bar. */
-    val off: Boolean = false,
-    /** The lock-screen widget may take the notification's place on the lock screen ([SurfaceSettings.lockHide]). */
-    val lockHide: Boolean = false,
-)
 
 /** The `Application` gives the monitor's Android components (service, receivers) their module. */
 interface MonitorHost {

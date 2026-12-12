@@ -2726,6 +2726,12 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   reading's time instead of a number (the chip can't strike text through, and a bare old number reads as current);
   from 20 min the chip is the icon only. **Fallback** when Live Updates are off for Sukrara (system setting) or the
   person demoted it: the same notification unpromoted (title, text, arrow icon in the shade; no chip).
+  **Beside other Live Updates** (#281): Sukrara never takes its chip away for another app's. Android shows at most
+  two chips, a screen recording, share or cast, then a call ahead of notifications (System UI
+  `OngoingActivityChipsViewModel`: a primary and a secondary chip), and hides an app's own chip while that app is on
+  screen (Google Maps' while it navigates in front: Sukrara's chip shows whole then). With two chips both show only
+  their icon, so Sukrara's shows the arrow without the number (checked on the Android 17 emulator with a call, 2026-12-13);
+  a third pushes the lowest out. Only Android decides this; *Status bar text* (root) is never pushed out or shortened.
 - States: *Waiting for glucose…*; *Not monitoring: no sensor yet* with *Set up sensor* (followers: the tap opens the app) before
   the first reading or while setup isn't done; *Sensor ended* (wearer: tap / *Replace sensor* → sensor setup); *Sensor
   warming up · ready at 14:05*; *Bluetooth is off: turn it on to get readings* under the value on a wearer.
@@ -2738,6 +2744,13 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
 - **Tap → quick Add treatment** (`NavTargets.ACTION_QUICK_TREATMENT`, THE kinds' order focuses its field: Carbs while
   low or a low-side alert rings; an answer to the alert it carries, #39). No *Open Sukrara* button (the owner, 2026-11-14: the tap already opens; only
   *Replace sensor* / *Set up sensor* stay). Until the quick-treatment dialog is in the build the tap opens the app.
+- **Never a look the person didn't choose** (#280): what the notification shows comes from the settings
+  (`notificationInputsOf`, `NotificationInputsTest`). Before the first unlock after a restart the lock-screen settings
+  can't be read (credential-encrypted): they count as off until they can, read again every 15 s, and the choice in
+  Settings › Status bar & notification (device-protected) applies from the first post. Any other setting that can't be
+  read posts the card (never the chip) and is read again every 15 s. Until 0.20.0 such a failure turned the
+  notification into the chip for the rest of the process: with *Status bar text* chosen the chip came after every
+  restart until Sukrara was force-stopped.
 - Swiped away (Android 14+ lets the person dismiss a foreground notification): it is posted again (delete intent); with
   an alert up the swipe is the alert's answer and seen (below).
 - **Under the lock-screen widget** (root + the module; Settings › Lock screen › *Hide the glucose notification*, on by
