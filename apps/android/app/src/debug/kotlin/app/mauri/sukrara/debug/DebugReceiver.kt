@@ -64,6 +64,7 @@ object DebugFakes {
             PREFIX + "LIBRELINKUP" to ::libreLinkUp,
             PREFIX + "MINIMED" to ::miniMed,
             PREFIX + "CARELINK" to ::careLink,
+            PREFIX + "CARELINK_REPORT" to ::careLinkReport,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */
@@ -272,6 +273,42 @@ object DebugFakes {
         Log.i("SukraraDebug", "CARELINK: $server from the next start; ending the app process now")
         android.os.Process.killProcess(android.os.Process.myPid())
     }
+
+    /**
+     * `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12`: docs/52 X1, whether CareLink's report API takes the
+     * MiniMed source's CareLink Connect session ([CareLinkReportProbe]: its existing session, never a sign-in; logs only
+     * statuses, content types, sizes and section kinds under `Sukrara.CareLinkProbe`). Dates `YYYY-MM-DD`, the pump's
+     * days; without them the last 3 days. Changes nothing stored.
+     */
+    private fun careLinkReport(
+        context: Context,
+        intent: Intent,
+    ) {
+        val graph = context.graph
+        val today = java.time.LocalDate.now(graph.clock.zone)
+        val (from, to) =
+            try {
+                val to = intent.getStringExtra("to")?.trim()?.let(java.time.LocalDate::parse) ?: today
+                (intent.getStringExtra("from")?.trim()?.let(java.time.LocalDate::parse) ?: to.minusDays(2)) to to
+            } catch (e: java.time.DateTimeException) {
+                Log.w(PROBE_TAG, "CARELINK_REPORT: from / to aren't YYYY-MM-DD; nothing asked")
+                return
+            }
+        if (from > to) {
+            Log.w(PROBE_TAG, "CARELINK_REPORT: from is after to; nothing asked")
+            return
+        }
+        graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            graph.ready.await()
+            try {
+                CareLinkReportProbe(graph.integrations.careLinkAccount, { Log.i(PROBE_TAG, it) }).run(from, to)
+            } catch (e: Exception) {
+                Log.w(PROBE_TAG, "CARELINK_REPORT: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private const val PROBE_TAG = "Sukrara.CareLinkProbe"
 
     /** The `CARELINK` command's fake (scheme to host:port, BuildVariant), or null: Medtronic's hosts. */
     fun careLinkServer(context: Context): Pair<String, String>? {

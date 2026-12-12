@@ -47,11 +47,12 @@ class CareLink(
                 )
             }.build()
 
-    /** An answer: its status, body and Retry-After (s). */
+    /** An answer: its status, body, Retry-After (s) and content type (the media type, no parameters). */
     data class Answer(
         val code: Int,
         val body: String,
         val retryAfterS: Long? = null,
+        val contentType: String? = null,
     ) {
         override fun toString() = "Answer($code)"
     }
@@ -99,6 +100,16 @@ class CareLink(
             it.post(JsonObject(json.toSortedMap().mapValues { (_, v) -> JsonPrimitive(v) }).toString().toRequestBody(JSON))
         }
 
+    /**
+     * A JSON POST with a body of any shape ([json] = its text): the report API's `generateReport` (docs/52; the debug
+     * `CARELINK_REPORT` probe now, the online import later).
+     */
+    fun postJson(
+        url: String,
+        json: String,
+        access: String,
+    ): Answer? = send(url, access) { it.post(json.toRequestBody(JSON)) }
+
     private fun send(
         url: String,
         access: String? = null,
@@ -115,7 +126,12 @@ class CareLink(
         if (access != null) b.header("Authorization", "Bearer $access")
         return try {
             client.newCall(method(b).build()).execute().use { r ->
-                Answer(r.code, r.body?.string().orEmpty(), r.header("Retry-After")?.trim()?.toLongOrNull())
+                Answer(
+                    r.code,
+                    r.body?.string().orEmpty(),
+                    r.header("Retry-After")?.trim()?.toLongOrNull(),
+                    r.body?.contentType()?.let { "${it.type}/${it.subtype}" },
+                )
             }
         } catch (e: IOException) {
             null
