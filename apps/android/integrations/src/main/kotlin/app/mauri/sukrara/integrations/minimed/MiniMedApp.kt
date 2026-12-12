@@ -66,5 +66,5 @@ object MiniMedApp {
     fun notifications(pkg: String): Intent =
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(OWN_TASK)
 }

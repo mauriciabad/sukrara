@@ -1451,7 +1451,8 @@ channel (someone else's glucose, 24 h back, boluses), comes in M3: until then Mi
   (*On* / *Off*), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
   MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off developer options* while they are on, *Sensor*. Another
   source in use: *Also saved on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
-  isn't the source, and is rebound after a restart or an update (`requestRebind`, then the component toggle).
+  isn't the source, and is rebound after a restart or an update (`requestRebind`, then the component toggle). Its system pages (notification access, App info, Developer options, MiniMed's notifications) open in a task of their
+  own: Back returns to Sukrara.
 - **Sensor**: the pump reads it: Settings › Sensor says *Your pump reads this sensor. Start a new one with your pump and
   MiniMed Mobile.*, no *Pair new sensor*, no LibreView account; *Started* is yours to set (with *Lasts*), MiniMed's
   warm-up message is *Warming up*. *Pair new sensor* reached anyway while MiniMed is the source or installed asks **Is

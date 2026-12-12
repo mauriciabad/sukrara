@@ -50,7 +50,7 @@ class DevOptionsWatch(
         }.distinctUntilChanged()
 
     /** Developer options, where the person turns them off. */
-    fun page(): Intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun page(): Intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(OWN_TASK)
 
     private companion object {
         const val TAG = "Sukrara.MiniMed"

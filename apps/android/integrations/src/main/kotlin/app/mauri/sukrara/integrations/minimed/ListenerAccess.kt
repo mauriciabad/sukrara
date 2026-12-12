@@ -29,15 +29,15 @@ class ListenerAccess(
     fun page(): Intent =
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
             .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(OWN_TASK)
 
     /** Every app's notification access: when the detail page isn't there. */
-    fun list(): Intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun list(): Intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(OWN_TASK)
 
     /** Sukrara's App info: *⋮ › Allow restricted settings*. */
     fun appInfo(): Intent =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(OWN_TASK)
 
     /**
      * Android blocks notification access for an app installed from a file until *Allow restricted settings* (Android
@@ -76,3 +76,9 @@ class ListenerAccess(
         @Volatile var toggled = false
     }
 }
+
+/**
+ * A system page in a task of its own: Back returns to Sukrara, never to a Settings page another app left open in
+ * Settings' task (the field test, 2026-12-12); it leaves Recents when it closes.
+ */
+internal const val OWN_TASK = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
