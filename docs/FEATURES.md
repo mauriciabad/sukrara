@@ -1416,10 +1416,12 @@ the app (Settings › Source shows the same state). Invite link on another sourc
 
 ## MiniMed as a source (Android)
 
-docs/51 M2 (#216): a MiniMed 780G's glucose read on this phone from **MiniMed Mobile's notification**, offline, about a
-minute after the sensor; the pump keeps the sensor and its alarms. `source.kind` `miniMed` (your glucose; *On this phone
-· works offline*, *Every 5 min from its notification*), readings `minimed` (ranked *phoneApp*). CareLink, its second
-channel (someone else's glucose, 24 h back, boluses), comes in M3: until then MiniMed is offered for your glucose only.
+docs/51 M2, M3 (#216): a MiniMed 780G's glucose read on this phone from **MiniMed Mobile's notification**, offline,
+about a minute after the sensor, and from **CareLink**, Medtronic's cloud (its second channel: the last 24 hours, exact
+times, the pump's boluses and meals, the sensor's end; needs internet); the pump keeps the sensor and its alarms.
+`source.kind` `miniMed`: your glucose (*On this phone · works offline*, *Every 5 min from its notification*), or someone
+else's through CareLink alone (*Online · needs internet*: *MiniMed CareLink*). Readings `minimed` (ranked *phoneApp*)
+and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored reading, D2).
 
 - **Reading the notification** (`:integrations` `minimed/`, `:core:model` `minimed/`, contracts/sources/minimed):
   `MiniMedListener` (notification access) takes only MiniMed Mobile's packages, signed by Medtronic (pinned SHA-256,
@@ -1463,18 +1465,57 @@ channel (someone else's glucose, 24 h back, boluses), comes in M3: until then Mi
   open the app, where the reason and its way out are, as for every source. MiniMed's own words are quoted in its
   language: TalkBack reads them in it (a locale span; the language whose MiniMed words they are, else the phone's).
 - **Followers** get its state as `st` (`notificationAccess`, `pumpOutOfRange`, `pumpAppQuiet`, `pumpAppChanged`).
+- **CareLink** (`minimed/CareLinkChannel`, `CareLinkUi`; contracts/sources/carelink; the Mac's words): the sign-in is
+  Medtronic's page in Chrome's Auth Tab (a WebView where the browser has none; cookies and storage cleared after):
+  *Region* (*Outside the US* / *United States*: MiniMed Mobile's US package, else the phone's region), *Use a login no
+  other device or app uses: a new sign-in ends the older one.* (someone else's adds the care partner account), *Sign in
+  to CareLink* → *Signing in…* → *Signed in as …* (a care partner following several people: *Whose glucose?*, a tap
+  reads one) → *Waiting for the first reading from CareLink* → *Reading received · 288 readings from the last 24
+  hours* (the check pops in with a confirm haptic). Tokens only in the Keystore (refreshed one at a time, the rotated
+  one written before use). It polls on MiniMed Mobile's upload timing, slowly while the notification is live; its
+  grid places the notification's slots, its sensor's end is the sensor's life (`maybeEnd`: start = end − *Lasts*).
+  Outputs (`outputs.json` `carelink`, `carelink-treatments`): as the notification's; never back to CareLink.
+- **Your glucose with CareLink**: *Read MiniMed Mobile* ends with *Add CareLink* (*The last 24 hours, exact times,
+  boluses, meals and sensor life. Needs internet.*): it opens the two channels as lanes (*From MiniMed Mobile's
+  notification* · *About 1 min late* · *No internet needed*; *From CareLink*, the internet hops dashed · *About 1.5 min
+  late* · *The last 24 h, boluses, meals*; a drop runs each lane on one clock, the notification's lands first) and the
+  sign-in. *Continue* also once CareLink reads (MiniMed Mobile on an iPhone: the sign-in in the step). The notification
+  speaks for the source while it's live; CareLink carries it otherwise (home's notification reason then stays away).
+- **Someone else's MiniMed** (*Someone else's* → *MiniMed CareLink*): the step *MiniMed CareLink* is the sign-in alone
+  (a care partner account just for Sukrara); *Continue* once it reads someone. Monitoring starts once the sign-in is
+  saved.
+- **Settings › Source › MiniMed › CareLink** (your glucose: the *CareLink* row, *Signed in as …* or *Add CareLink*; the
+  state in words when it needs you) and, for someone else's, Settings › Source itself: the status with its one exit
+  (*Sign in again*, *Try again*, *Pick again*; live / late say nothing: *Last reading* does), *Account* (*Change
+  account*: the sign-in, *Keep this account*), *Region*, *Person* (a care partner's pick), *Boluses and meals from the
+  pump* (`source.careLinkTreatments`, on), *Sign out of CareLink* (confirmed: the session revoked, the readings stay).
+  Another source in use: *Also saved on this phone › Sign out of CareLink*.
+- **The pump's boluses and meals** (D4): manual boluses and meals as read-only entries (`via` `carelink`), never the
+  automatic doses: the pump mark and *from your pump · read-only* in the row, no edit, no swipe; a bolus stopped short
+  says *2.1 of 4u rapid insulin*; a meal entered with its bolus shares its row (*6.5u · 55g*). The switch off hides them
+  (deleted versions: followers drop them too); on again brings back what CareLink still has. Never to LibreView;
+  Tidepool only with *Glucose from MiniMed* on.
 
 **States and exits**: Source → *MiniMed Mobile* → *Read MiniMed Mobile*: *Allow* → Sukrara's access page → back (the
 line ticks) / greyed out → *Open App info* → *Allow restricted settings* → back; the check runs → passed (*Check
 again*) / failed (*Send report*, *Check for updates*, *Check again*; an update of Sukrara); MiniMed Mobile missing →
 *Later* or Back to another source; *Waiting for MiniMed's next reading* → *Reading received* → *Continue*; *Later* →
 home's *Finish setup*; Back → the picker (the source stays as picked, *Where it comes from* changes it). Live: nothing
-to do. Not posting (no status notification for 6 min, or never) → *Open MiniMed Mobile* / *Its notifications* (home's
+to do. *Add CareLink* → the lanes and *Sign in to CareLink* → Medtronic's page → back: signed in (several people:
+*Whose glucose?* → a tap) → *Reading received* / closed or Back (nothing saved) / refused, no internet, no answer, a
+region CareLink doesn't serve, asked to wait, stopped → the line says so, *Sign in to CareLink* again; *Region* →
+*Outside the US* / *United States*. A sign-in that reads another person than the one this phone holds → *Read …'s
+glucose?* → *Read* (that person's readings and logs replace these) / *Cancel* (that sign-in ends; the readings stay).
+CareLink signed Sukrara out → *CareLink signed Sukrara out…* and the sign-in (*Sign in again*); no one shares with the
+care partner account → *Try again* / *Change account*; the person picked stopped sharing → *Pick again*; no internet,
+no answer, stopped → *Try again*; blank (MiniMed Mobile hasn't uploaded), asked to wait, warm-up → clear by
+themselves. *Sign out of CareLink* (confirmed) → the notification alone (someone else's: the sign-in). Not posting (no status notification for 6 min, or never) → *Open MiniMed Mobile* / *Its notifications* (home's
 reason and Settings), clears with a post. Pump out of range (*Pump out of range of the phone · since 02:10*), updating
 / `---`, MiniMed's own message (quoted), warm-up → clear by themselves. Access off or revoked → *Allow* (home, Settings,
 the checklist). Not recognised (two posts refused) / check failed → *Send report*, *Check again*. Developer options on
 → *Turn off* (the system's page); leaves when off. Before the first unlock: the existing notice. Leaving MiniMed:
-*Where it comes from* → another source; *Also saved on this phone › Notification access* → its page (*Turn off*).
+*Where it comes from* → another source; *Also saved on this phone › Notification access* → its page (*Turn off*),
+*Sign out of CareLink* (confirmed).
 Coming back: access still on → reading at the next post. *Pair new sensor* → *Is this sensor on your pump?* → *Yes ·
 read it from MiniMed Mobile* (MiniMed: nothing to do, or its setup) / *No, pair it here* (MiniMed the source: the
 source picker first; else the pairing) / Back (nothing). Everything is reachable from Settings › Source without a

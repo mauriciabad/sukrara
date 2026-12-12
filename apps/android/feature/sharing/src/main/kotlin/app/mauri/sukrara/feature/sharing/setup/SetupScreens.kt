@@ -124,6 +124,8 @@ fun SetupScreen(
     onUpdateGarmin: (app: String, newer: Boolean) -> Unit = { _, _ -> },
     /** *Update Sukrara* (an invite of a newer version): the GitHub version's About, or the Play listing. */
     onUpdateSukrara: () -> Unit = {},
+    /** CareLink's sign-in for MiniMed (`:integrations`' rows, joined by the app). */
+    careLink: @Composable (CareLinkPlace) -> Unit = {},
 ) {
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
@@ -170,7 +172,7 @@ fun SetupScreen(
     PageBackHandler { viewModel.back(onDone) }
     val actions =
         viewModel.actions(onOpenSensorSetup, thresholdRows, onExportHistory, onDone, onOpenHistoryImport, onUpdateGarmin, onUpdateSukrara)
-    SetupContent(u, actions.copy(sendTestAlert = sendTestAlert), modifier)
+    SetupContent(u, actions.copy(sendTestAlert = sendTestAlert, careLink = careLink), modifier)
 }
 
 /**
@@ -253,6 +255,8 @@ data class SetupActions(
     val miniMedCheckAgain: () -> Unit = {},
     val miniMedOpen: (MiniMedScreen) -> Unit = {},
     val miniMedAnswerUnit: (Boolean) -> Unit = {},
+    /** CareLink's sign-in in [CareLinkPlace] (the app's `:integrations` rows; none in tests). */
+    val careLink: @Composable (CareLinkPlace) -> Unit = {},
     val thresholdRows: ThresholdRows = { _, _ -> },
     val editThreshold: (AlertKind, Double) -> Unit = { _, _ -> },
     val confirmAlerts: () -> Unit = {},

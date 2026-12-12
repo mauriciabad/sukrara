@@ -28,8 +28,12 @@ fun onlineHealthText(
     kind: SourceKind = SourceKind.Nightscout,
     readyAt: String? = null,
     until: String? = null,
+    /** CareLink's: since when nothing new came (the blank answer's last upload, as a clock time). */
+    since: String? = null,
 ): String {
     val llu = kind == SourceKind.LibreLinkUp
+    // the MiniMed source's CareLink channel: Medtronic's words (the Mac's CareLinkStatus)
+    if (kind == SourceKind.MiniMed) careLinkText(health, since)?.let { return it }
     val ago =
         newest?.let {
             // under a minute old: *just now*, never "0 minutes ago" (Android's minute resolution says that)
@@ -100,6 +104,46 @@ fun onlineHealthText(
         }
     }
 }
+
+/** CareLink's own words for [health] (null = the shared words). */
+@Composable
+private fun careLinkText(
+    health: OnlineHealth,
+    since: String?,
+): String? =
+    when (health) {
+        OnlineHealth.NoNewReadings -> {
+            since?.let { stringResource(R.string.ds_online_carelink_no_new, it) } ?: stringResource(R.string.ds_online_carelink_no_glucose)
+        }
+
+        OnlineHealth.SignedOut -> {
+            stringResource(R.string.ds_online_carelink_signed_out)
+        }
+
+        OnlineHealth.Unreachable -> {
+            stringResource(R.string.ds_online_carelink_unreachable)
+        }
+
+        OnlineHealth.RateLimited -> {
+            stringResource(R.string.ds_online_carelink_rate_limited)
+        }
+
+        OnlineHealth.NotShared -> {
+            stringResource(R.string.ds_online_carelink_not_shared)
+        }
+
+        OnlineHealth.Stopped, OnlineHealth.ActionNeeded, OnlineHealth.Maintenance -> {
+            stringResource(R.string.ds_online_carelink_stopped)
+        }
+
+        OnlineHealth.WarmingUp -> {
+            stringResource(R.string.ds_online_carelink_warming_up)
+        }
+
+        else -> {
+            null
+        }
+    }
 
 /** The health's mark: a link while readings come, an hourglass in a warm-up, a broken link or a key when they don't. */
 @DrawableRes

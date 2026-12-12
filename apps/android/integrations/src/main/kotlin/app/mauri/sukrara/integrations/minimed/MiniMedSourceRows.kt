@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
@@ -45,13 +46,16 @@ class MiniMedSourceActions(
     val openDevOptions: () -> Unit = {},
     /** Settings › Sensor: the sensor's start (MiniMed doesn't say it), how long it lasts, its end. */
     val openSensor: () -> Unit = {},
+    /** The CareLink page: its sign-in, or how it's going, the account, the switch and *Sign out of CareLink*. */
+    val openCareLink: () -> Unit = {},
 )
 
 /**
  * Settings › Source for MiniMed (docs/51 "Android, Settings › Source › MiniMed"): *MiniMed Mobile* with the channel's
  * state in words (the checklist on its own), *Notification access* (*On* / *Off*, its page), *Checked with* (*Check
  * again*, or what failed with *Send report* and *Check for updates*), the way out of each state (*Open MiniMed Mobile*,
- * *Its notifications*, *Turn off* Developer options) and the sensor. CareLink's row joins here with its channel (M3).
+ * *Its notifications*, *Turn off* Developer options), *CareLink* (the second channel: *Signed in as …* with its state, or
+ * *Add CareLink*; its page) and the sensor.
  */
 @Composable
 fun MiniMedSourceRows(
@@ -59,6 +63,7 @@ fun MiniMedSourceRows(
     now: Instant,
     actions: MiniMedSourceActions,
     modifier: Modifier = Modifier,
+    careLink: CareLinkView? = null,
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
     val version = page.versionName.orEmpty()
@@ -181,6 +186,34 @@ fun MiniMedSourceRows(
                 summary = stringResource(R.string.in_minimed_dev_summary),
                 icon = DsR.drawable.ds_ic_warning,
                 warning = true,
+            )
+        }
+        careLink?.let { c ->
+            val health = c.health
+            val problem = c.username.isNotEmpty() && (c.signInAgain || (health != null && !health.fine))
+            NavigationRow(
+                stringResource(R.string.in_carelink_row),
+                actions.openCareLink,
+                summary =
+                    when {
+                        c.username.isEmpty() -> {
+                            stringResource(R.string.in_carelink_add_text)
+                        }
+
+                        problem -> {
+                            careLinkHealthText(
+                                c,
+                                if (c.signInAgain) OnlineHealth.SignedOut else health ?: OnlineHealth.Connecting,
+                                now,
+                            )
+                        }
+
+                        else -> {
+                            stringResource(R.string.in_carelink_row_signed_in, c.username)
+                        }
+                    },
+                icon = if (c.username.isEmpty()) DsR.drawable.ds_ic_add else DsR.drawable.ds_ic_cloud,
+                warning = problem,
             )
         }
         NavigationRow(

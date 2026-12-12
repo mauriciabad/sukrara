@@ -280,6 +280,14 @@
     <string name="ds_online_llu_terms">LibreLinkUp te necesita: abre la app LibreLinkUp, inicia sesión y acepta las nuevas condiciones.</string>
     <string name="ds_online_llu_not_shared">Ahora nadie comparte glucosa con esta cuenta. En la app Libre: Menú › Aplicaciones conectadas › LibreLinkUp, invita a este correo.</string>
     <string name="ds_online_llu_stopped">LibreLinkUp dejó de responder a Sukrara: Abbott lo cambió. Una actualización de Sukrara puede devolverlo.</string>
+    <string name="ds_online_carelink_no_new">Nada nuevo de CareLink desde las %1$s: MiniMed Mobile no ha subido datos. Se pone al día cuando tenga conexión.</string>
+    <string name="ds_online_carelink_no_glucose">CareLink aún no tiene glucosa. MiniMed Mobile la envía cuando el sensor de la bomba funciona.</string>
+    <string name="ds_online_carelink_signed_out">CareLink cerró la sesión de Sukrara. Puede que otro dispositivo haya entrado con este usuario.</string>
+    <string name="ds_online_carelink_unreachable">CareLink no responde. Sukrara lo vuelve a intentar sola.</string>
+    <string name="ds_online_carelink_rate_limited">CareLink pidió a Sukrara que espere. Lo vuelve a intentar sola.</string>
+    <string name="ds_online_carelink_not_shared">Nadie comparte su glucosa con esta cuenta de cuidador todavía. En MiniMed Mobile: Sincronizar con CareLink › Gestionar cuidadores, acéptala (antes de 24 horas) y vuelve a intentarlo.</string>
+    <string name="ds_online_carelink_stopped">CareLink dejó de responder a Sukrara: Medtronic lo cambió. Una actualización de Sukrara puede devolverlo.</string>
+    <string name="ds_online_carelink_warming_up">Sensor calentando. Las lecturas empiezan cuando termine el calentamiento de la bomba.</string>
     <string name="ds_online_llu_maintenance_until">Mantenimiento de LibreView hasta las %1$s. LibreLinkUp no envía glucosa hasta entonces; las lecturas vuelven solas.</string>
     <string name="ds_online_llu_maintenance">Mantenimiento de LibreView. LibreLinkUp no envía glucosa hasta que acabe; las lecturas vuelven solas.</string>
     <string name="ds_maintenance_until">Mantenimiento de LibreView hasta las %1$s</string>
@@ -392,6 +400,9 @@
     <string name="ds_path_pump">Bomba</string>
     <string name="ds_minimed_late">Como 1 min tarde</string>
     <string name="ds_minimed_offline">Sin internet</string>
+    <string name="ds_carelink_lane">Desde CareLink</string>
+    <string name="ds_carelink_late">Unos 1,5 min tarde</string>
+    <string name="ds_carelink_more">Las últimas 24 h, bolos y comidas</string>
     <string name="ds_minimed_access">Sukrara no puede leer las notificaciones.</string>
     <string name="ds_minimed_missing">MiniMed Mobile no está en este teléfono.</string>
     <string name="ds_minimed_quiet">Sin notificación de MiniMed Mobile desde las %1$s. Puede estar cerrada o con su notificación de estado desactivada.</string>

@@ -14,12 +14,15 @@ import app.mauri.sukrara.feature.sharing.setup.MiniMedSetup
 import app.mauri.sukrara.feature.sharing.setup.MiniMedSetupPort
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.integrations.minimed.AndroidMiniMedPhone
+import app.mauri.sukrara.integrations.minimed.CareLinkChannel
 import app.mauri.sukrara.integrations.minimed.MiniMedApp
 import app.mauri.sukrara.integrations.minimed.MiniMedReport
 import app.mauri.sukrara.integrations.minimed.MiniMedSource
+import app.mauri.sukrara.integrations.minimed.connected
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Setup's *Read MiniMed Mobile* on the MiniMed source (`:integrations`): its page as the step shows it, the screens it
@@ -29,12 +32,18 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 class AppMiniMedSetup(
     private val context: Context,
     private val source: MiniMedSource,
+    private val careLink: CareLinkChannel,
     private val phone: AndroidMiniMedPhone,
     private val settings: SettingsRepository,
     private val appVersion: String,
 ) : MiniMedSetupPort {
     override val state: Flow<MiniMedSetup> =
-        combine(source.page, settings.flow(GraphSettings.GlucoseUnitSetting), source.unitAsked) { p, unit, asked ->
+        combine(
+            source.page,
+            settings.flow(GraphSettings.GlucoseUnitSetting),
+            source.unitAsked,
+            careLink.view.map { it.connected }.distinctUntilChanged(),
+        ) { p, unit, asked, careLinkConnected ->
             MiniMedSetup(
                 access = p.access,
                 restricted = p.restricted,
@@ -55,6 +64,7 @@ class AppMiniMedSetup(
                 unit = p.unit,
                 sukraraUnit = GlucoseUnit.of(unit),
                 unitAsked = asked,
+                careLinkConnected = careLinkConnected,
             )
         }.distinctUntilChanged()
 

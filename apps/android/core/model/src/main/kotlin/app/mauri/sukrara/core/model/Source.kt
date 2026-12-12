@@ -59,10 +59,7 @@ enum class SourceChannel(
     val delaySeconds: Int,
     val backfill: Boolean,
     val readings: Set<SourceId>,
-    /**
-     * This app reads it already. A source is offered to a person only through a channel that is ([SourceKind.offered]):
-     * MiniMed's CareLink lands in docs/51 M3, so until then someone else's MiniMed is in no picker.
-     */
+    /** This app reads it already. A source is offered to a person only through a channel that is ([SourceKind.offered]). */
     val built: Boolean,
 ) {
     /** MiniMed Mobile's ongoing status notification, read on this phone (docs/49): your glucose only. */
@@ -84,7 +81,7 @@ enum class SourceChannel(
         delaySeconds = 90,
         backfill = true,
         readings = setOf(SourceId.CareLink),
-        built = false,
+        built = true,
     ),
 }
 

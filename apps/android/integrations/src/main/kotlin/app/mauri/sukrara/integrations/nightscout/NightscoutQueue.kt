@@ -83,11 +83,19 @@ object NightscoutQueue {
 
     /**
      * Only readings this phone got first-hand go up (never a followed person's, never test data): its sensor, Juggluco,
-     * another Nightscout site read as the source (never the same site: the upload pauses then), LibreLinkUp, or MiniMed
-     * Mobile's notification (contracts/sources/outputs.json `minimed`).
+     * another Nightscout site read as the source (never the same site: the upload pauses then), LibreLinkUp, or a MiniMed
+     * pump through MiniMed Mobile's notification or CareLink (contracts/sources/outputs.json `minimed`, `carelink`).
      */
     val UPLOADED_SOURCES =
-        setOf(SourceId.Libre3, SourceId.Juggluco, SourceId.Nightscout, SourceId.LibreLinkUp, SourceId.LibreLinkUpGraph, SourceId.MiniMed)
+        setOf(
+            SourceId.Libre3,
+            SourceId.Juggluco,
+            SourceId.Nightscout,
+            SourceId.LibreLinkUp,
+            SourceId.LibreLinkUpGraph,
+            SourceId.MiniMed,
+            SourceId.CareLink,
+        )
 
     data class Plan(
         /** Oldest first. */

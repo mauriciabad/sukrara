@@ -443,6 +443,10 @@ data object KeepHereKey : NavKey
 @Serializable
 data object SourceKey : NavKey
 
+/** Settings › Source › MiniMed › CareLink: the MiniMed source's second channel (docs/51). */
+@Serializable
+data object CareLinkKey : NavKey
+
 /** Invite links (`sukrara:` / `https://sukrara.mauri.app/join…`) open setup's join step (or say where they work). */
 fun isInviteLink(uri: Uri?): Boolean =
     uri != null &&
@@ -725,6 +729,7 @@ fun SukraraNavigation(
                             onUpdateSukrara = {
                                 AppUpdate.open(context, context.graph.updates != null) { backStack.push(SettingsKey("about")) }
                             },
+                            careLink = { place -> CareLinkSetup(graph, place, null) },
                         )
                     }
                     entry<SetupStepRoute> { key ->
@@ -752,6 +757,7 @@ fun SukraraNavigation(
                             onUpdateSukrara = {
                                 AppUpdate.open(context, context.graph.updates != null) { backStack.push(SettingsKey("about")) }
                             },
+                            careLink = { place -> CareLinkSetup(graph, place, null) },
                         )
                     }
                     entry<NewSensorKey> {
@@ -1022,12 +1028,20 @@ fun SukraraNavigation(
                             openNewSensor = { backStack.add(NewSensorKey) },
                             openImport = { backStack.push(ImportRoute) },
                             openSettingsFrom = { backStack.push(SettingsKey.of(SettingsRoute.SettingsFrom)) },
+                            openCareLink = { backStack.push(CareLinkKey) },
                             // the source is cleared: setup again, on top of home
                             onLeftStream = {
                                 backStack.retainAll { it == HomeRoute }
                                 backStack.add(SetupRoute)
                             },
                             onBack = { backStack.remove(SourceKey) },
+                        )
+                    }
+                    entry<CareLinkKey> {
+                        CareLinkScreen(
+                            graph,
+                            openSensor = { backStack.push(SensorSettingsKey) },
+                            onBack = { backStack.remove(CareLinkKey) },
                         )
                     }
                     entry<DataProblemsRoute> {

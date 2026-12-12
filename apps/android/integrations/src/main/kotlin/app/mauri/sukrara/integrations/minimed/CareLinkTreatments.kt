@@ -1,0 +1,95 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.integrations.minimed
+
+import app.mauri.sukrara.core.data.carelink.CareLinkTreatment
+import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.time.Instant
+
+/**
+ * The pump's manual boluses and meals from CareLink in THE treatments log (docs/51 D4, contracts/sources/outputs.json
+ * `carelink-treatments`): each one as a read-only entry ([TreatmentRecord.fromPump]: *From your pump*, never edited,
+ * swiped or sent back), by CareLink's id, so a re-read never doubles it. Automatic doses never come (the channel drops
+ * them: a logged rapid dose mutes highs for an hour). *Boluses and meals from the pump* off ([on]) hides them (deleted
+ * versions, as any delete, so followers drop them too); on again brings back what CareLink still has.
+ */
+class CareLinkTreatments(
+    /** What each CareLink answer brought new or changed. */
+    private val fresh: Flow<List<CareLinkTreatment>>,
+    /** Everything CareLink brought in the last days. */
+    private val kept: Flow<Map<String, CareLinkTreatment>>,
+    /** *Boluses and meals from the pump* (null = MiniMed isn't the source: nothing changes). */
+    private val on: Flow<Boolean?>,
+    private val treatments: TreatmentsRepository,
+    private val clock: Clock,
+    private val log: (String) -> Unit = {},
+) {
+    fun start(scope: CoroutineScope) {
+        scope.launch {
+            on.distinctUntilChanged().collectLatest { o ->
+                when (o) {
+                    true -> store(kept.first().values.toList())
+                    false -> hide()
+                    null -> Unit
+                }
+            }
+        }
+        scope.launch {
+            fresh.collect { list -> if (on.first() == true) store(list) }
+        }
+    }
+
+    /** Stores [list]: a new entry, or one whose dose changed (a bolus still running, then stopped), or one hidden. */
+    suspend fun store(list: List<CareLinkTreatment>) {
+        for (c in list) {
+            val stored = treatments.get(c.id)
+            if (stored != null && !stored.fromPump) continue
+            val t = stored?.treatment
+            if (t != null && !t.deleted && t.amount == c.amount && t.at.epochSecond == c.t) continue
+            // the first version carries the pump's own time (a re-read is the same version everywhere); a change is newer
+            val modifiedAt = t?.let { maxOf(clock.now(), it.modifiedAt.plusMillis(1)) } ?: Instant.ofEpochSecond(c.t)
+            treatments.upsertIfNewer(record(c, modifiedAt))
+        }
+        if (list.isNotEmpty()) log("carelink: ${list.size} pump entries")
+    }
+
+    /** *Boluses and meals from the pump* off: every entry from the pump hidden (a delete, as followers get it). */
+    private suspend fun hide() {
+        val now = clock.now()
+        for (r in treatments.changedSince(Instant.EPOCH)) {
+            if (!r.fromPump || r.treatment.deleted) continue
+            treatments.upsertIfNewer(
+                r.copy(treatment = r.treatment.copy(deleted = true, modifiedAt = maxOf(now, r.treatment.modifiedAt.plusMillis(1)))),
+            )
+        }
+    }
+
+    companion object {
+        fun record(
+            c: CareLinkTreatment,
+            modifiedAt: Instant,
+        ) = TreatmentRecord(
+            Treatment(
+                id = c.id,
+                kind = if (c.kind == CareLinkTreatment.Kind.Rapid) TreatmentKind.RapidInsulin else TreatmentKind.Carbs,
+                amount = c.amount,
+                at = Instant.ofEpochSecond(c.t),
+                modifiedAt = modifiedAt,
+                origin = TreatmentOrigin.Phone,
+            ),
+            via = TreatmentRecord.FROM_CARELINK,
+        )
+    }
+}

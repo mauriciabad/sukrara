@@ -286,6 +286,14 @@
     <string name="ds_online_llu_terms">LibreLinkUp needs you: open the LibreLinkUp app, sign in and accept the new terms.</string>
     <string name="ds_online_llu_not_shared">No one shares glucose with this account now. In the Libre app: Menu › Connected apps › LibreLinkUp, invite this email.</string>
     <string name="ds_online_llu_stopped">LibreLinkUp stopped answering Sukrara: Abbott changed it. An update of Sukrara may bring it back.</string>
+    <string name="ds_online_carelink_no_new">Nothing new from CareLink since %1$s: MiniMed Mobile hasn’t uploaded. It catches up when it’s online.</string>
+    <string name="ds_online_carelink_no_glucose">CareLink has no glucose yet. MiniMed Mobile sends it once the pump’s sensor runs.</string>
+    <string name="ds_online_carelink_signed_out">CareLink signed Sukrara out. Another device may have signed in with this login.</string>
+    <string name="ds_online_carelink_unreachable">No answer from CareLink. Sukrara tries again by itself.</string>
+    <string name="ds_online_carelink_rate_limited">CareLink asked Sukrara to wait. It tries again by itself.</string>
+    <string name="ds_online_carelink_not_shared">No one shares glucose with this care partner account yet. In MiniMed Mobile: Sync to CareLink › Manage Care Partners, accept it (within 24 hours), then try again.</string>
+    <string name="ds_online_carelink_stopped">CareLink stopped answering Sukrara: Medtronic changed it. An update of Sukrara may bring it back.</string>
+    <string name="ds_online_carelink_warming_up">Sensor warming up. Readings start when the pump’s warm-up ends.</string>
     <!-- LibreView's maintenance (docs/45): an expected wait, never an error. %1$s = its end as a clock time (23:00) -->
     <string name="ds_online_llu_maintenance_until">LibreView maintenance until %1$s. LibreLinkUp sends no glucose until then; readings come back by themselves.</string>
     <string name="ds_online_llu_maintenance">LibreView maintenance. LibreLinkUp sends no glucose until it ends; readings come back by themselves.</string>
@@ -406,6 +414,9 @@
     <string name="ds_path_pump">Pump</string>
     <string name="ds_minimed_late">About 1 min late</string>
     <string name="ds_minimed_offline">No internet needed</string>
+    <string name="ds_carelink_lane">From CareLink</string>
+    <string name="ds_carelink_late">About 1.5 min late</string>
+    <string name="ds_carelink_more">The last 24 h, boluses, meals</string>
     <string name="ds_minimed_access">Sukrara can\'t read notifications.</string>
     <string name="ds_minimed_missing">MiniMed Mobile isn\'t on this phone.</string>
     <string name="ds_minimed_quiet">No notification from MiniMed Mobile since %1$s. It may be closed, or its status notification off.</string>

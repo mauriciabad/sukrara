@@ -37,6 +37,7 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
@@ -98,6 +99,7 @@ import app.mauri.sukrara.integrations.libreview.LvState
 import app.mauri.sukrara.integrations.libreview.LvUnsent
 import app.mauri.sukrara.integrations.localserver.LanPin
 import app.mauri.sukrara.integrations.localserver.LanState
+import app.mauri.sukrara.integrations.minimed.CareLinkAccount
 import app.mauri.sukrara.integrations.minimed.CareLinkConfig
 import app.mauri.sukrara.integrations.minimed.CareLinkSettings
 import app.mauri.sukrara.integrations.minimed.CareLinkState
@@ -416,10 +418,18 @@ class AppGraph(
         object : CareLinkConfig {
             override val data: Flow<CareLinkSettings?> =
                 source.data
-                    .map { r -> CareLinkSettings(r.careLinkCountry, r.careLinkPatient).takeIf { r.spec?.kind == SourceKind.MiniMed } }
-                    .distinctUntilChanged()
+                    .map { r ->
+                        CareLinkSettings(r.careLinkCountry, r.careLinkPatient, r.careLinkTreatments).takeIf {
+                            r.spec?.kind ==
+                                SourceKind.MiniMed
+                        }
+                    }.distinctUntilChanged()
 
             override suspend fun setPatient(patient: String) = source.update { it.copy(careLinkPatient = patient) }
+
+            override suspend fun setCountry(country: String) = source.update { it.copy(careLinkCountry = country) }
+
+            override suspend fun setTreatments(on: Boolean) = source.update { it.copy(careLinkTreatments = on) }
         }
 
     private fun jugglucoInstalled(): Boolean = app.packageManager.getLaunchIntentForPackage(JUGGLUCO_PACKAGE) != null
@@ -976,7 +986,15 @@ class AppGraph(
             site = siteSource,
             // LibreLinkUp's Connect step (its own account; *Sign in as …* with THE LibreView account)
             llu = AppLluSource(integrations.libreLinkUpSource, data.libreViewLogin),
-            miniMed = AppMiniMedSetup(app, integrations.miniMedSource, integrations.miniMedPhone, data.settings, appVersion),
+            miniMed =
+                AppMiniMedSetup(
+                    app,
+                    integrations.miniMedSource,
+                    integrations.careLinkChannel,
+                    integrations.miniMedPhone,
+                    data.settings,
+                    appVersion,
+                ),
             // what a source change says stays: a sensor's pairing only when one is paired
             sensorPaired = { sensor.pairings.exists() },
             libre3Read = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile == SensorProfile.Libre3 },
@@ -1389,10 +1407,16 @@ class AppGraph(
             phoneAppInstalled = ::jugglucoInstalled,
             miniMed = {
                 combine(spec, integrations.miniMedSource.page) { s, p ->
-                    p.takeIf { s?.kind == SourceKind.MiniMed }?.let {
+                    // the notification's reason while it speaks for the source (your glucose, CareLink not carrying it)
+                    p.takeIf { s?.kind == SourceKind.MiniMed && s.person == Person.Yours && it.health.path != MiniMedPath.CareLink }?.let {
                         MiniMedHome(it.channel, it.since, it.lastPost, it.message, it.messageKind, it.versionName, it.messageLang)
                     }
                 }.distinctUntilChanged()
+            },
+            pumpProgrammed = {
+                integrations.careLinkChannel.pumpEntries
+                    .first()
+                    .mapValues { it.value.programmed }
             },
             miniMedIntent = { action ->
                 val pkg = integrations.miniMedPhone.installed()
@@ -1773,13 +1797,28 @@ class AppGraph(
                         }
                 }
             }
-            // the listener stays bound while MiniMed is the source (your glucose), and unbinds itself otherwise
+            // the listener stays bound while MiniMed is the source (your glucose), and unbinds itself otherwise; someone
+            // else's MiniMed is CareLink alone
             step("minimed") {
                 scope.launch {
                     spec
-                        .map { it?.kind == SourceKind.MiniMed && it.person == Person.Yours }
+                        .map { it?.takeIf { s -> s.kind == SourceKind.MiniMed }?.person }
                         .distinctUntilChanged()
-                        .collect { integrations.miniMedSource.setSource(it) }
+                        .collect { p ->
+                            integrations.miniMedSource.setTheirs(p == Person.Theirs)
+                            integrations.miniMedSource.setSource(p == Person.Yours)
+                        }
+                }
+                // someone else's MiniMed has something to read once a CareLink sign-in is saved (and nothing once it's gone)
+                scope.launch {
+                    integrations.careLinkAccount.saved
+                        .map { it != CareLinkAccount.Saved.None }
+                        .distinctUntilChanged()
+                        .drop(1)
+                        .collect {
+                            val s = spec.first()
+                            if (s?.kind == SourceKind.MiniMed && s.person == Person.Theirs) startMonitoring(StartReason.App)
+                        }
                 }
             }
             // the name LibreLinkUp gives the person it reads: the hub shows it only while LibreLinkUp is the source
@@ -1838,9 +1877,9 @@ class AppGraph(
             // the follower engine's identity and state are credential-encrypted: nothing to follow before the unlock
             SourceKind.Sukrara -> if (unlocked.value) follower.engine.takeIf { it.isFollowing() } else null
 
-            // MiniMed Mobile's notification (your glucose; someone else's comes with CareLink, docs/51 M3): its state is
-            // credential-encrypted, and MiniMed doesn't run before the unlock either
-            SourceKind.MiniMed -> if (unlocked.value && spec.person == Person.Yours) integrations.miniMedSource else null
+            // MiniMed Mobile's notification and CareLink (your glucose), CareLink alone (someone else's): their state and
+            // the sign-in are credential-encrypted, and MiniMed doesn't run before the unlock either
+            SourceKind.MiniMed -> if (unlocked.value) integrations.miniMedSource else null
         }
 
     /**
@@ -1896,11 +1935,13 @@ class AppGraph(
 
             // the notification channel runs from the first unlock whether or not access is on yet: its state (Sukrara
             // can't read notifications) shows, and no data counts as for any source (docs/51 "Access revoked")
+            // someone else's: once a CareLink sign-in is saved (signed out later is the source's own state)
             SourceKind.MiniMed -> {
                 when {
-                    spec.person != Person.Yours -> Readiness.Nothing
                     !unlocked.value -> Readiness.AfterUnlock
-                    else -> Readiness.Ready
+                    spec.person == Person.Yours -> Readiness.Ready
+                    integrations.careLinkAccount.saved.value != CareLinkAccount.Saved.None -> Readiness.Ready
+                    else -> Readiness.Nothing
                 }
             }
         }

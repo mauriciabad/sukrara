@@ -120,10 +120,10 @@ value class SourceId(val id: String) {
 
         /**
          * What this phone gets first-hand: its own sensor, an app on it that reads one, or an online source (never
-         * relayed by another Sukrara). CareLink joins when its channel lands (docs/51 M3).
+         * relayed by another Sukrara).
          */
         val FirstHand: Set<SourceId> =
-            setOf(Libre3, Juggluco, DexcomG7, DexcomG6, SmartGuide, AidexX, Nightscout, LibreLinkUp, LibreLinkUpGraph, MiniMed)
+            setOf(Libre3, Juggluco, DexcomG7, DexcomG6, SmartGuide, AidexX, Nightscout, LibreLinkUp, LibreLinkUpGraph, MiniMed, CareLink)
 
         /**
          * A MiniMed pump's sensor (docs/51 D10, contracts/sources/outputs.json `minimed` / `carelink`): never to LibreView

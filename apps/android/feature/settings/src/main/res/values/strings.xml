@@ -1028,6 +1028,11 @@
     <string name="st_source_llu">LibreLinkUp</string>
     <string name="st_source_llu_account">LibreLinkUp account</string>
     <string name="st_source_llu_whose">LibreLinkUp person</string>
+    <string name="st_source_carelink">MiniMed CareLink</string>
+    <string name="st_source_carelink_account">CareLink account</string>
+    <string name="st_source_carelink_region">CareLink region</string>
+    <string name="st_source_carelink_whose">CareLink person</string>
+    <string name="st_source_carelink_treatments">Boluses and meals from the pump</string>
     <string name="st_sensor_status_running">Running</string>
     <string name="st_sensor_status_unknown">Start not known</string>
     <string name="st_sensor_start_set">Set start</string>
@@ -1068,6 +1073,10 @@
     <string name="st_source_saved_llu_title">Sign out of LibreLinkUp?</string>
     <string name="st_source_saved_llu_text">Sukrara forgets this account’s sign-in on this phone. The account and whom it follows stay as they are in LibreLinkUp.</string>
     <string name="st_source_saved_llu_action">Sign out</string>
+    <string name="st_source_saved_carelink">Sign out of CareLink</string>
+    <string name="st_source_saved_carelink_title">Sign out of CareLink?</string>
+    <string name="st_source_saved_carelink_text">Sukrara ends its CareLink session and forgets the sign-in on this phone. The readings already here stay.</string>
+    <string name="st_source_saved_carelink_action">Sign out</string>
     <string name="st_source_saved_ns">Forget Nightscout site</string>
     <string name="st_source_saved_ns_title">Forget this Nightscout site?</string>
     <string name="st_source_saved_ns_text">Sukrara forgets the site’s address and token on this phone. The site itself stays as it is.</string>

@@ -1506,6 +1506,37 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       language and state extras) is read in German inside the English sentence.
 - [ ] Spanish, dark theme, the largest font: no text cut on the checklist and the rows.
 
+### Android (CareLink)
+
+On an emulator with `tools/carelink-probe/fake.py` (`adb reverse tcp:8767 tcp:8767`, then `CARELINK --es server
+http://127.0.0.1:8767`; `--ez webview true` walks the WebView fallback, an API 37 emulator with Chrome 137+ the Auth
+Tab), together with `tools/minimed-fake` for your glucose; a poll comes every 5 min (Airplane mode off and on asks at
+once).
+
+- [ ] Your glucose: *Read MiniMed Mobile* ends with *Add CareLink*; it opens the two lanes (the drops on one clock,
+      still with Remove animations) and the sign-in: *Region*, the one-login note, *Sign in to CareLink* →
+      *Signing in…* → the fake's page (any username; `wrong` refused on the page; the page's *Cancel* or ✕: nothing
+      saved, no message) → *Signed in as …* → *Reading received · 288 readings from the last 24 hours* (confirm haptic,
+      TalkBack hears it); *Continue* works with access off once CareLink reads. With the fake's notification live the
+      chart has no doubled points; Settings › Source › *CareLink* says *Signed in as …*.
+- [ ] Someone else's: *Someone else's* → *MiniMed CareLink* (under *Online · needs internet*) → the sign-in alone;
+      `/_fake?role=carepartner` → *Whose glucose?* (two people) → a tap → *Reading Leo Example's glucose*; *Continue*;
+      home shows the value and the pump's entries. Settings › Source is the CareLink page itself.
+- [ ] The pump's entries: *6.5u · 55g* (the meal in its bolus's row), *2.1 of 4u rapid insulin*, the pump mark and
+      *from your pump · read-only*, no edit, no swipe, no auto corrections; *Boluses and meals from the pump* off hides
+      them, on brings them back.
+- [ ] *Person* → another → *Read …'s glucose?* → *Read* (the readings are that person's now) / *Cancel*; a new sign-in
+      of another person (*Account* → *Sign in to CareLink*, `role=patient`, another username) → the same question,
+      *Cancel* ends that sign-in and keeps the readings.
+- [ ] `/_fake?signedout=1` (or `rotate=reuse`) → *CareLink signed Sukrara out…* with the sign-in in place;
+      `offline=1` → after a few minutes *Nothing new from CareLink since HH:MM…* (never 0 mg/dL), `offline=0` → the gap
+      backfills; `upgrade=1` → *CareLink stopped answering Sukrara…* with *Try again*; `down=1` → *No answer from
+      CareLink…*; `sensor=warmup` → the sensor warming up; `patients=none` → *No one shares glucose…* with *Try again*.
+- [ ] *Sign out of CareLink* (confirmed) → the fake's family revoked, the readings stay; another source picked while
+      signed in → *Also saved on this phone › Sign out of CareLink*.
+- [ ] Spanish, dark theme, TalkBack: the sign-in, *Whose glucose?*, the status line (a polite live region) and the
+      treatment rows.
+
 ## Q29 Website
 
 sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Automated already: `npm run check`

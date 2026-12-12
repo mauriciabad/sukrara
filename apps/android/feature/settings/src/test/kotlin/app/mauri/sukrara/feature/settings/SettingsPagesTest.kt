@@ -121,6 +121,11 @@ class SettingsPagesTest {
             // Settings › Source › LibreLinkUp (`:integrations`' rows; the account through setup's Connect)
             "source.libreLinkUpPatient",
             "source.libreLinkUpSecret",
+            // Settings › Source › MiniMed › CareLink (`:integrations`' CareLinkPage; the tokens through its sign-in)
+            "source.careLinkCountry",
+            "source.careLinkPatient",
+            "source.careLinkSecret",
+            "source.careLinkTreatments",
             // Settings › Status bar & notification and Settings › Sensor end
             "statusbar.show",
             "statusbar.colorize",
@@ -167,10 +172,7 @@ class SettingsPagesTest {
             // derived from follower.settingsFrom (no row of its own)
             "alerts.source",
             "alerts.v",
-            // the MiniMed source's (docs/51): its rows come with its channels (M2 the notification, M3 CareLink)
-            "source.careLinkCountry",
-            "source.careLinkPatient",
-            "source.careLinkSecret",
+            // the MiniMed source's sensor length: Settings › Sensor's row for MiniMed isn't built yet
             "source.miniMedWear",
             // the LSPosed lock-screen widget, not ported from the PoC yet (#66)
             "lock.widget",

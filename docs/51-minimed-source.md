@@ -346,6 +346,27 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
   CareLink's `said` end to `NsSensorLife.effective`; `MiniMedSourceRows` gets the CareLink row; `SourceId.CareLink` joins
   `FirstHand` and `NightscoutQueue.UPLOADED_SOURCES`.
 
+**M3, as built** (Android CareLink; where it differs from the plan):
+
+- **Discovery path** `3.6` (measured, as M1 found), not the plan's 3.8; the client sends a Chrome user agent like the
+  Mac's; the WebView fallback keeps the system WebView's own.
+- **Another person after a sign-in** waits in the channel (`waiting`, nothing read) until *Read …'s glucose?* →
+  `confirm` (*Cancel* ends that sign-in; the readings held stay): the plan had the page decide. The channel pauses
+  before the new tokens are saved, so its loop never reads the new person first.
+- **Android 17** blocks `10.0.2.2` for apps without local network access: the fake is reached through `adb reverse` and
+  `127.0.0.1`.
+- `CareLinkFeed` carries the channel into `MiniMedSource` (health, readings, grid, sensor); someone else's MiniMed is
+  the same source with the notification channel out (`setTheirs`). Readiness for someone else's: a saved sign-in;
+  monitoring starts when one is saved.
+- The pump's entries: `CareLinkTreatments` writes them by CareLink's id (`via` `carelink`, first version stamped with the
+  pump's time so a re-read is the same version); the stopped bolus's programmed dose stays in the channel's state (D7: no
+  database change), so *2.1 of 4u* shows for the last 7 days. *Boluses and meals from the pump* is
+  `source.careLinkTreatments` (Android only). The meal joins its bolus's row when both carry the same pump time.
+- `SourceKind.group(person)` now groups the picker (someone else's MiniMed sits under *Online*); `miniMedWear` joined
+  the source file (*Lasts* for CareLink's end).
+- Not in M3: the chart's ▼ / ● marks carry no pump mark (the card is the renderer's: a change for every app), README and
+  website tiles (the round's end).
+
 ### Android
 
 #### Files

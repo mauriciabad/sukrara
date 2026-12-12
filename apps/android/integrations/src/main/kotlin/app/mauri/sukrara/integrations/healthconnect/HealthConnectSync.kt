@@ -330,6 +330,7 @@ class HealthConnectSync(
                 SourceId.DexcomG6 -> "Dexcom" to "G6 (untested)"
                 SourceId.SmartGuide -> "Roche" to "Accu-Chek SmartGuide (untested)"
                 SourceId.AidexX -> "LinX" to "AiDEX X (untested)"
+                SourceId.MiniMed, SourceId.CareLink -> "Medtronic" to "MiniMed"
                 else -> null to null
             }
     }

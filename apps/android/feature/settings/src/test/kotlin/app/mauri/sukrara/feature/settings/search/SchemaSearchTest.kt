@@ -75,6 +75,10 @@ class SchemaSearchTest {
             put("source.nightscoutTreatments", R.string.st_source_ns_treatments to source)
             put("source.libreLinkUpPatient", R.string.st_source_llu_whose to source)
             put("source.libreLinkUpSecret", R.string.st_source_llu_account to source)
+            put("source.careLinkSecret", R.string.st_source_carelink_account to source)
+            put("source.careLinkCountry", R.string.st_source_carelink_region to source)
+            put("source.careLinkPatient", R.string.st_source_carelink_whose to source)
+            put("source.careLinkTreatments", R.string.st_source_carelink_treatments to source)
             put("source.libreLinkUpWear", R.string.st_sensor_lasts to sensor)
             put("source.nightscoutWear", R.string.st_sensor_lasts to sensor)
             put("source.jugglucoWear", R.string.st_sensor_lasts to sensor)
@@ -164,11 +168,7 @@ class SchemaSearchTest {
             "sharing.nostr" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
-            // the MiniMed source (docs/51): no rows until its channels land (M2 the notification, M3 CareLink)
-            "source.careLinkCountry" to "MiniMed's CareLink rows come with docs/51 M3",
-            "source.careLinkPatient" to "MiniMed's CareLink rows come with docs/51 M3",
-            "source.careLinkSecret" to "MiniMed's CareLink rows come with docs/51 M3",
-            "source.miniMedWear" to "Settings › Sensor's row for MiniMed comes with docs/51 M2",
+            "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
         )
 
     /** The pages a schema `section` may be on (the section of the overview row the page is under). */

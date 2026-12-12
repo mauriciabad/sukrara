@@ -167,6 +167,9 @@
     <!-- TalkBack: un tratamiento que registró una pluma (el icono de pluma de su fila) -->
     <string name="home_treatment_pen_source">de la pluma</string>
     <string name="home_treatment_from_site">de Nightscout, cámbialo allí</string>
+    <string name="home_treatment_from_pump">de tu bomba · solo lectura</string>
+    <string name="home_treatment_pump_source">de tu bomba</string>
+    <string name="home_treatment_of">%1$s de %2$s</string>
     <!-- TalkBack: what tapping a pen treatment's row does -->
     <string name="home_pen_open">ver sus dosis</string>
     <string name="home_pen_changed">Tratamiento cambiado</string>

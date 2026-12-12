@@ -193,6 +193,9 @@
     <!-- TalkBack: a treatment an insulin pen logged (its row's pen icon) -->
     <string name="home_treatment_pen_source">from the pen</string>
     <string name="home_treatment_from_site">from Nightscout, change it there</string>
+    <string name="home_treatment_from_pump">from your pump · read-only</string>
+    <string name="home_treatment_pump_source">from your pump</string>
+    <string name="home_treatment_of">%1$s of %2$s</string>
     <!-- TalkBack: what tapping a pen treatment's row does -->
     <string name="home_pen_open">show its doses</string>
     <string name="home_pen_changed">Treatment changed</string>

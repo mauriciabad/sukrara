@@ -57,15 +57,23 @@ interface CareLinkConfig {
     val data: Flow<CareLinkSettings?>
 
     suspend fun setPatient(patient: String)
+
+    /** The *Region* row: the country discovery is asked with. */
+    suspend fun setCountry(country: String) = Unit
+
+    /** *Boluses and meals from the pump*. */
+    suspend fun setTreatments(on: Boolean) = Unit
 }
 
 /**
- * The CareLink channel's settings: the [country] discovery is asked with ("" = the phone's region) and whose glucose a
- * care partner account reads ([patient], "" = the account's own, or not picked yet).
+ * The CareLink channel's settings: the [country] discovery is asked with ("" = the phone's region), whose glucose a
+ * care partner account reads ([patient], "" = the account's own, or not picked yet) and whether the pump's boluses and
+ * meals go in the log ([treatments], schema `source.careLinkTreatments`).
  */
 data class CareLinkSettings(
     val country: String = "",
     val patient: String = "",
+    val treatments: Boolean = true,
 )
 
 /**
@@ -89,6 +97,8 @@ data class CareLinkState(
     val lastUploadS: Long = 0,
     /** The last answer was the blank one: MiniMed Mobile hasn't uploaded since [lastUploadS]. */
     val blank: Boolean = false,
+    /** How many readings the run's first answer brought (the last 24 hours: setup's *Reading received*). */
+    val received: Int = 0,
 ) {
     /** The pump's entries, oldest first. */
     val pumpEntries: List<CareLinkTreatment> get() = fromPump.values.sortedWith(compareBy({ it.t }, { it.kind.name }, { it.id }))
@@ -181,7 +191,15 @@ data class CareLinkView(
     val sensor: CareLinkSensor? = null,
     /** A sign-in found another person than the one this phone holds: not read until [CareLinkChannel.confirm]. */
     val waiting: Boolean = false,
+    /** Whose readings this phone holds (`<account>/<patient or account>`, "" = none). */
+    val held: String = "",
+    /** How many readings the run's first answer brought (the last 24 hours). */
+    val received: Int = 0,
 ) {
+    /** Reading [patient] (a care partner's pick) would read another person than the one this phone holds: asked first. */
+    fun another(patient: String): Boolean =
+        held.isNotEmpty() && held != CareLinkState.whose(username, patient.takeIf { role == CareLinkRole.CarePartner })
+
     val signedIn: Boolean get() = username.isNotEmpty() && !signInAgain
 
     /** A care partner account following several people and none picked yet. */
@@ -274,8 +292,13 @@ class CareLinkChannel(
                 lastUpload = st.lastUploadS.takeIf { it > 0 }?.let(Instant::ofEpochSecond),
                 sensor = st.sensor,
                 waiting = w,
+                held = st.held,
+                received = st.received,
             )
         }.distinctUntilChanged()
+
+    /** The pump's entries CareLink brought in the last days (read-only, D4), by id: a stopped bolus's programmed dose. */
+    val pumpEntries: Flow<Map<String, CareLinkTreatment>> = store.data.map { it.fromPump }.distinctUntilChanged()
 
     /** The channel's state for the source's health ([app.mauri.sukrara.core.model.minimed.MiniMedHealth.combine]): null = not signed in. */
     val health: Flow<OnlineHealth?> = view.map { it.health }.distinctUntilChanged()
@@ -473,6 +496,7 @@ class CareLinkChannel(
                 newestS = maxOf(x.newestS, newest ?: 0L),
                 lastUploadS = d.lastUploadS,
                 blank = d.blank,
+                received = if (from == Long.MIN_VALUE) batch.size else x.received,
             )
         }
         return Cycle(CareLinkPoll.Outcome.Ok)
@@ -537,7 +561,13 @@ class CareLinkChannel(
                 when (val r = CareLinkAuth.redirect(callback, p.signIn.redirect, p.state)) {
                     is CareLinkRedirect.Ok -> {
                         pending = null
-                        swap(r.code, p)
+                        try {
+                            swap(r.code, p)
+                        } catch (e: Exception) {
+                            // a sign-in that broke off never leaves the channel paused
+                            waiting.value = false
+                            throw e
+                        }
                     }
 
                     is CareLinkRedirect.Refused -> {
@@ -574,6 +604,8 @@ class CareLinkChannel(
         val who = CareLinkParse.me(me.code, me.body)
         val role = who.role
         if (who.call != CareLinkCall.Ok || role == null) return resultOf(who.call)
+        // nothing is read until it's clear whose glucose this sign-in brings ([held]: another person waits for the OK)
+        waiting.value = true
         withContext(NonCancellable) {
             // the session it replaces ends at CareLink too
             account.current()?.takeIf { !it.signedOut }?.let(account::revoke)
@@ -605,6 +637,7 @@ class CareLinkChannel(
     /** A sign-in that reads another person than the one this phone holds waits for the person's OK ([confirm]). */
     private suspend fun held(r: CareLinkConnectResult): CareLinkConnectResult {
         if (r !is CareLinkConnectResult.Connected || r.picked == null) {
+            waiting.value = false
             retry()
             return r
         }
@@ -613,6 +646,7 @@ class CareLinkChannel(
         val another = held.isNotEmpty() && held != whose
         if (!another) {
             config.setPatient(if (r.role == CareLinkRole.CarePartner) r.picked else "")
+            waiting.value = false
             retry()
             return r
         }

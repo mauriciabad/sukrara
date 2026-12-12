@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
@@ -88,6 +89,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.Instant
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.graph.R as GraphR
 
@@ -100,6 +102,12 @@ data class TreatmentRowModel(
     val readOnly: Boolean,
     /** Taken from the Nightscout source's site: read-only here, changed there (*From Nightscout*). */
     val fromSite: Boolean = false,
+    /** Given on the MiniMed pump (read from CareLink): read-only, *From your pump* with the pump's mark (docs/51 D4). */
+    val fromPump: Boolean = false,
+    /** A pump bolus that stopped short: what was programmed (*2.1 of 4u*); null = delivered as programmed. */
+    val programmed: Double? = null,
+    /** The meal entered with this pump bolus (grams), shown in its row (*6.5u · 55g*); null = none. */
+    val meal: Double? = null,
     /** The clinic upload's mark (null = none: the upload is off, or it never takes this entry). */
     val mark: UploadMark?,
     /** A writer's entry on its way ([TreatmentDelivery]); null once taken. */
@@ -109,18 +117,25 @@ data class TreatmentRowModel(
 )
 
 /** The rows of [treatments] from home's state (marks, pens, deliveries, the glucose then). */
-fun HomeUiState.rows(treatments: List<Treatment> = this.treatments): List<TreatmentRowModel> =
-    treatments.map { t ->
+fun HomeUiState.rows(treatments: List<Treatment> = this.treatments): List<TreatmentRowModel> {
+    // a meal entered with a pump bolus (the same pump time) shows in the bolus's row, not as a row of its own
+    val boluses = treatments.filter { it.id in fromPump && it.kind == TreatmentKind.RapidInsulin }.associateBy { it.at }
+    val meals = treatments.filter { it.id in fromPump && it.kind == TreatmentKind.Carbs && it.at in boluses }.associateBy { it.at }
+    return treatments.filterNot { it.kind == TreatmentKind.Carbs && meals[it.at]?.id == it.id }.map { t ->
         TreatmentRowModel(
             treatment = t,
             fromPen = t.id in fromPen,
             readOnly = t.id in readOnly,
             fromSite = t.id in fromSite,
+            fromPump = t.id in fromPump,
+            programmed = fromPump[t.id],
+            meal = if (t.kind == TreatmentKind.RapidInsulin && t.id in fromPump) meals[t.at]?.amount else null,
             mark = marks[t.id],
             delivery = delivery[t.id],
             glucose = GlucoseAt.of(t.at, history),
         )
     }
+}
 
 /**
  * One entry (#207, docs/37): the kind's badge (the chart's marker in its colour), the amount and kind with a pen icon
@@ -146,7 +161,7 @@ internal fun TreatmentRow(
 ) {
     val t = row.treatment
     val changeable = !row.readOnly
-    val label = treatmentLabel(t)
+    val label = treatmentLabel(t, row.programmed, row.meal)
     val openLabel = stringResource(if (row.fromPen) R.string.home_pen_open else R.string.home_treatment_edit)
     val open =
         if (row.fromPen || changeable) {
@@ -194,10 +209,13 @@ private fun RowContent(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (row.fromPen) {
+                if (row.fromPen || row.fromPump) {
                     Icon(
-                        painterResource(DsR.drawable.ds_ic_dia_pen),
-                        contentDescription = stringResource(R.string.home_treatment_pen_source),
+                        painterResource(if (row.fromPump) DsR.drawable.ds_ic_dia_pump else DsR.drawable.ds_ic_dia_pen),
+                        contentDescription =
+                            stringResource(
+                                if (row.fromPump) R.string.home_treatment_pump_source else R.string.home_treatment_pen_source,
+                            ),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 6.dp).size(16.dp),
                     )
@@ -208,8 +226,9 @@ private fun RowContent(
             val ago = TreatmentMarks.duration(now.epochSecond - t.at.epochSecond, words).takeIf { showAgo }
             val note = t.note.trim().takeIf { it.isNotEmpty() && t.kind != TreatmentKind.Note }
             val site = stringResource(R.string.home_treatment_from_site).takeIf { row.fromSite }
+            val pump = stringResource(R.string.home_treatment_from_pump).takeIf { row.fromPump }
             Text(
-                listOfNotNull(time, ago, note, site).joinToString(" · "),
+                listOfNotNull(time, ago, note, site, pump).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -358,13 +377,39 @@ private fun DeliveryLine(
  * its text ("Note" when it has none).
  */
 @Composable
-internal fun treatmentLabel(t: Treatment): String {
-    val amount = TreatmentMarks.amount(t, LocalConfiguration.current.locales[0]).orEmpty()
+internal fun treatmentLabel(
+    t: Treatment,
+    programmed: Double? = null,
+    meal: Double? = null,
+): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val amount = TreatmentMarks.amount(t, locale).orEmpty()
     return when (t.kind) {
-        TreatmentKind.RapidInsulin -> stringResource(R.string.home_treatment_rapid, amount)
-        TreatmentKind.LongInsulin -> stringResource(R.string.home_treatment_long, amount)
-        TreatmentKind.Carbs -> stringResource(R.string.home_treatment_carbs, amount)
-        TreatmentKind.Note -> t.note.trim().ifEmpty { stringResource(R.string.home_treatment_note) }
+        TreatmentKind.RapidInsulin -> {
+            // a pump bolus that stopped short: *2.1 of 4u*; with its meal: *6.5u · 55g* (the badge says the kind)
+            val dose =
+                programmed?.let {
+                    stringResource(
+                        R.string.home_treatment_of,
+                        AmountText.of(t.amount, locale),
+                        AmountText.units(it, locale),
+                    )
+                }
+                    ?: amount
+            meal?.let { "$dose · ${it.roundToInt()}g" } ?: stringResource(R.string.home_treatment_rapid, dose)
+        }
+
+        TreatmentKind.LongInsulin -> {
+            stringResource(R.string.home_treatment_long, amount)
+        }
+
+        TreatmentKind.Carbs -> {
+            stringResource(R.string.home_treatment_carbs, amount)
+        }
+
+        TreatmentKind.Note -> {
+            t.note.trim().ifEmpty { stringResource(R.string.home_treatment_note) }
+        }
     }
 }
 

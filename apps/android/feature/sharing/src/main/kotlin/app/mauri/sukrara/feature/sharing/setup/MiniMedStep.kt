@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.designsystem.banner.NoticeAction
@@ -50,6 +51,11 @@ internal fun ColumnScope.MiniMedStep(
     actions: SetupActions,
 ) {
     val m = u.miniMed
+    // someone else's MiniMed: CareLink alone (their MiniMed Mobile is on their phone)
+    if ((u.connecting ?: u.facts.spec ?: u.facts.running)?.person == Person.Theirs) {
+        MiniMedCareLinkStep(m, actions)
+        return
+    }
     // the listener stays bound while the step shows (MiniMed may not be the source yet); access may change outside
     DisposableEffect(Unit) {
         val hold = actions.miniMedHold()
@@ -63,8 +69,14 @@ internal fun ColumnScope.MiniMedStep(
     StepHeader(stringResource(R.string.sh_setup_minimed_title), stringResource(R.string.sh_setup_minimed_body), Service.MiniMed)
     MiniMedPath()
     if (!m.installed) {
+        // MiniMed Mobile on another phone (an iPhone): CareLink is the way
         NoticeCard(stringResource(R.string.sh_setup_minimed_missing), tone = NoticeTone.Warning)
-        StepButtons(null, {}, secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) }))
+        actions.careLink(CareLinkPlace.Only)
+        StepButtons(
+            stringResource(R.string.sh_setup_continue).takeIf { m.careLinkConnected },
+            actions.completeConnect,
+            secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) }),
+        )
         return
     }
     StepRow(
@@ -129,10 +141,12 @@ internal fun ColumnScope.MiniMedStep(
                 ),
         )
     }
+    // the second channel: the last 24 hours, exact times, boluses, meals and the sensor's end (needs internet)
+    actions.careLink(CareLinkPlace.Add)
     StepButtons(
         stringResource(R.string.sh_setup_continue),
         actions.completeConnect,
-        enabled = m.access && m.trusted,
+        enabled = (m.access && m.trusted) || m.careLinkConnected,
         secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) }),
     )
 }
@@ -185,4 +199,27 @@ private fun CheckRow(
             TextButton(actions.miniMedCheckAgain) { Text(stringResource(DsR.string.ds_minimed_check_again)) }
         }
     }
+}
+
+/**
+ * Someone else's MiniMed (docs/51 J5): CareLink alone, with a care partner account just for Sukrara (they accept it in
+ * MiniMed Mobile). *Continue* once it reads someone; *Later* keeps it on home's *Finish setup*.
+ */
+@Composable
+private fun ColumnScope.MiniMedCareLinkStep(
+    m: MiniMedSetup,
+    actions: SetupActions,
+) {
+    StepHeader(stringResource(R.string.sh_setup_carelink_title), stringResource(R.string.sh_setup_carelink_body), Service.MiniMed)
+    actions.careLink(CareLinkPlace.Only)
+    StepButtons(
+        stringResource(R.string.sh_setup_continue).takeIf { m.careLinkConnected },
+        actions.completeConnect,
+        secondary =
+            if (m.careLinkConnected) {
+                emptyList()
+            } else {
+                listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) })
+            },
+    )
 }

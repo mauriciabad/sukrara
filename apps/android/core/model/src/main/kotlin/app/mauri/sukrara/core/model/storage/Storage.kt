@@ -190,6 +190,13 @@ data class TreatmentRecord(
      */
     val fromWatch: Boolean get() = via == FROM_WATCH
 
+    /**
+     * A manual bolus or meal the MiniMed pump gave, read from CareLink (docs/51 D4): read-only here (*From your pump*),
+     * never sent back, not to LibreView, Tidepool only when the source's data goes there (contracts/sources/outputs.json
+     * `carelink-treatments`).
+     */
+    val fromPump: Boolean get() = via == FROM_CARELINK
+
     companion object {
         /** [via] of an entry the Nightscout source took from its site. */
         const val FROM_NIGHTSCOUT = "nightscout"
@@ -199,6 +206,9 @@ data class TreatmentRecord(
 
         /** [via] of an entry this phone stored from Sukrara on the watch ([fromWatch]). */
         const val FROM_WATCH = "watch"
+
+        /** [via] of a bolus or meal the MiniMed pump gave, read from CareLink ([fromPump]). */
+        const val FROM_CARELINK = "carelink"
     }
 }
 

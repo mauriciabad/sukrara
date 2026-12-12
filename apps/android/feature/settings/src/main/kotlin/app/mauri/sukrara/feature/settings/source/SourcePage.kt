@@ -67,8 +67,10 @@ data class AlsoSaved(
     val nightscout: String? = null,
     /** Sukrara's notification access, still on while MiniMed isn't the source (it reads nothing then: docs/51). */
     val notificationAccess: Boolean = false,
+    /** The MiniMed source's CareLink sign-in (its username), kept while MiniMed isn't the source. */
+    val careLink: String? = null,
 ) {
-    val empty: Boolean get() = libreLinkUp == null && nightscout == null && !notificationAccess
+    val empty: Boolean get() = libreLinkUp == null && nightscout == null && !notificationAccess && careLink == null
 }
 
 /** Where Settings › Source leads: setup's two questions in place, and the pages beside it. */
@@ -85,6 +87,8 @@ class SourceActions(
     val forgetNightscout: () -> Unit = {},
     /** Sukrara's notification access page, where the person turns it off (MiniMed's channel, not in use). */
     val openNotificationAccess: () -> Unit = {},
+    /** *Sign out of CareLink* (another source in use): the session ends at CareLink and the sign-in is forgotten. */
+    val signOutCareLink: () -> Unit = {},
 )
 
 /**
@@ -276,6 +280,17 @@ private fun AlsoSavedGroup(
                 stringResource(R.string.st_source_saved_llu_action),
                 actions.signOutLibreLinkUp,
                 summary = email,
+                icon = DsR.drawable.ds_ic_logout,
+            )
+        }
+        saved.careLink?.let { username ->
+            DangerRow(
+                stringResource(R.string.st_source_saved_carelink),
+                stringResource(R.string.st_source_saved_carelink_title),
+                stringResource(R.string.st_source_saved_carelink_text),
+                stringResource(R.string.st_source_saved_carelink_action),
+                actions.signOutCareLink,
+                summary = username,
                 icon = DsR.drawable.ds_ic_logout,
             )
         }

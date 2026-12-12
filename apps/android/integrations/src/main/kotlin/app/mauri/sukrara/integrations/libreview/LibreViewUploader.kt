@@ -857,7 +857,7 @@ class LibreViewUploader(
         val records =
             treatments
                 .changedSince(clock.now() - Duration.ofDays(31))
-                .filterNot { it.imported || it.fromSite || it.fromLink }
+                .filterNot { it.imported || it.fromSite || it.fromLink || it.fromPump }
                 .filter { LibreViewQueue.home(state.ledger, it.treatment.id, send) == id }
         return LibreViewQueue.entries(records, state.ledger, if (s.treatments) state.entriesFrom else Long.MAX_VALUE, nowS, hold)
     }

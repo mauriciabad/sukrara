@@ -163,6 +163,12 @@ interface HomeDeps {
     /** Which of [ids] were taken from the Nightscout source's site (read-only here: *From Nightscout*). */
     suspend fun siteEntries(ids: Collection<String>): Set<String> = emptySet()
 
+    /**
+     * Which of [ids] the MiniMed pump gave (read from CareLink: read-only, *From your pump*), each with what was programmed
+     * when the bolus stopped short (null = delivered as programmed, or a meal).
+     */
+    suspend fun pumpEntries(ids: Collection<String>): Map<String, Double?> = emptyMap()
+
     /** Pen entry [id] with its doses (any role: it is read from the synced log), or null when it isn't one. */
     suspend fun penEntry(id: String): PenEntryInfo? = null
 
@@ -255,6 +261,8 @@ data class HomeUiState(
     val fromPen: Set<String> = emptySet(),
     /** Ids of [treatments] taken from the Nightscout source's site: read-only, *From Nightscout* (docs/44). */
     val fromSite: Set<String> = emptySet(),
+    /** Ids of [treatments] the MiniMed pump gave, with a stopped bolus's programmed dose: read-only, *From your pump*. */
+    val fromPump: Map<String, Double?> = emptyMap(),
     /** This phone's entries on their way to the wearer: *Sending…*, or *Not sent* with *Retry* ([TreatmentDelivery.Failed]). */
     val delivery: Map<String, TreatmentDelivery> = emptyMap(),
     /** The wearer's profile while sharing (the top bar shows it, with Share). */
@@ -330,6 +338,9 @@ class HomeViewModel(
                     deps.penEntries(listed.filter { it.isInsulin }.map { it.id }),
                     deps.deliveries(listed.map { it.id }),
                     deps.siteEntries(listed.map { it.id }),
+                    deps.pumpEntries(
+                        listed.filter { it.kind == TreatmentKind.RapidInsulin || it.kind == TreatmentKind.Carbs }.map { it.id },
+                    ),
                 )
             }
 
@@ -396,6 +407,7 @@ class HomeViewModel(
                 readOnly = recent.readOnly,
                 fromPen = recent.fromPen,
                 fromSite = recent.fromSite,
+                fromPump = recent.fromPump,
                 delivery = recent.delivery,
                 profile = profile?.takeIf { glucose.spec?.owner != false },
                 marks = marks?.let { m -> listed.mapNotNull { t -> m.mark(t, now)?.let { t.id to it } }.toMap() }.orEmpty(),
@@ -609,6 +621,7 @@ class HomeViewModel(
         val fromPen: Set<String>,
         val delivery: Map<String, TreatmentDelivery>,
         val fromSite: Set<String>,
+        val fromPump: Map<String, Double?>,
     )
 
     private data class Extras(

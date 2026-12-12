@@ -19,7 +19,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * The typed state file `source.json` (schema `source.person`, `source.kind`, `source.nightscoutUrl`,
- * `source.nightscoutTreatments`, `source.libreLinkUpPatient`, `source.careLinkCountry`, `source.careLinkPatient`): whose glucose this phone shows, where it comes from (by
+ * `source.nightscoutTreatments`, `source.libreLinkUpPatient`, `source.careLinkCountry`, `source.careLinkPatient`, `source.careLinkTreatments`): whose glucose this phone shows, where it comes from (by
  * their contract ids), the Nightscout source's site and treatments switch, and whom LibreLinkUp reads. Empty person / kind = setup has no answer yet; an id this version
  * doesn't know, or a pair no source offers, reads as no answer ([spec]). The site stays when the source changes, so
  * going back to Nightscout needs no new address (its token stays in the secure store); a change of whose glucose clears
@@ -39,6 +39,8 @@ data class SourceRecord(
      */
     val careLinkCountry: String = "",
     val careLinkPatient: String = "",
+    /** The pump's manual boluses and meals from CareLink in the log (schema `source.careLinkTreatments`). */
+    val careLinkTreatments: Boolean = true,
     /**
      * Each source's wear length in minutes (schema `source.libreLinkUpWear`, `source.nightscoutWear`,
      * `source.jugglucoWear`; 0 = the format's default), for sources that don't say it: remembered across sensors and
@@ -47,6 +49,7 @@ data class SourceRecord(
     val libreLinkUpWear: Int = 0,
     val nightscoutWear: Int = 0,
     val jugglucoWear: Int = 0,
+    val miniMedWear: Int = 0,
     /**
      * When your sensor started, set on the Sensor page (schema `sensor.manualStart`, epoch s; 0 = none): only for the
      * source and person it was set for, so a source or person change clears it ([with]).
@@ -70,6 +73,7 @@ data class SourceRecord(
             SettingsSpec.Keys.LIBRE_LINK_UP_WEAR -> libreLinkUpWear
             SettingsSpec.Keys.NIGHTSCOUT_WEAR -> nightscoutWear
             SettingsSpec.Keys.JUGGLUCO_WEAR -> jugglucoWear
+            SettingsSpec.Keys.MINI_MED_WEAR -> miniMedWear
             else -> 0
         }
 
@@ -89,6 +93,7 @@ data class SourceRecord(
             SettingsSpec.Keys.LIBRE_LINK_UP_WEAR -> copy(libreLinkUpWear = minutes)
             SettingsSpec.Keys.NIGHTSCOUT_WEAR -> copy(nightscoutWear = minutes)
             SettingsSpec.Keys.JUGGLUCO_WEAR -> copy(jugglucoWear = minutes)
+            SettingsSpec.Keys.MINI_MED_WEAR -> copy(miniMedWear = minutes)
             else -> this
         }
 

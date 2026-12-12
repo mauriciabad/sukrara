@@ -193,6 +193,7 @@ class SettingsTransfer(
                 "source.libreLinkUpPatient" to "whose glucose the LibreLinkUp account brings: picked in setup's Connect step",
                 "source.careLinkCountry" to "the MiniMed source's CareLink region: set with its sign-in",
                 "source.careLinkPatient" to "whose glucose the CareLink account brings: picked after its sign-in",
+                "source.careLinkTreatments" to "goes with the MiniMed source's CareLink sign-in: set on Settings › Source",
                 "source.libreLinkUpWear" to "kept with the source in its own file: its sensors' length, set on Settings › Sensor",
                 "source.miniMedWear" to "kept with the source in its own file: its sensors' length, set on Settings › Sensor",
                 "source.nightscoutWear" to "kept with the source in its own file: its sensors' length, set on Settings › Sensor",

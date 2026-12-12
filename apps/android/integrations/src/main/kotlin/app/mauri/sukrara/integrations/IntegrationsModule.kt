@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.model.LifeSettings
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecureStore
@@ -76,7 +77,9 @@ import app.mauri.sukrara.integrations.minimed.AndroidMiniMedPhone
 import app.mauri.sukrara.integrations.minimed.CareLinkAccount
 import app.mauri.sukrara.integrations.minimed.CareLinkChannel
 import app.mauri.sukrara.integrations.minimed.CareLinkConfig
+import app.mauri.sukrara.integrations.minimed.CareLinkFeed
 import app.mauri.sukrara.integrations.minimed.CareLinkState
+import app.mauri.sukrara.integrations.minimed.CareLinkTreatments
 import app.mauri.sukrara.integrations.minimed.MiniMedApp
 import app.mauri.sukrara.integrations.minimed.MiniMedSource
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
@@ -97,7 +100,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
@@ -283,17 +288,11 @@ class IntegrationsModule(
     /** MiniMed Mobile on this phone and Sukrara's notification access (the MiniMed source's channel, docs/51). */
     val miniMedPhone = AndroidMiniMedPhone(context)
 
-    /** Glucose from a MiniMed pump, when it is the source (docs/51): MiniMed Mobile's notification (CareLink: M3). */
-    val miniMedSource =
-        MiniMedSource(miniMedPhone, miniMedState, clock, sensorLife(SourceKind.MiniMed), log = log).also {
-            MiniMedApp.extra = miniMedPackage
-        }
-
     /** The MiniMed source's CareLink sign-in (the secure store only) and Medtronic's client (https, its hosts only). */
     val careLinkAccount = CareLinkAccount(secure, CareLink(http, careLinkServer), clock)
 
     /** The MiniMed source's CareLink channel (docs/51 "CareLink on Android"): reads while MiniMed is the source and signed in. */
-    val careLinkChannel =
+    val careLinkChannel: CareLinkChannel =
         CareLinkChannel(
             careLinkAccount,
             careLinkConfig,
@@ -301,8 +300,39 @@ class IntegrationsModule(
             network,
             clock,
             dispatchers.io,
+            // MiniMed Mobile's notification brings glucose: CareLink only fills gaps, slowly (poll.json `slow_s`)
+            notificationLive =
+                flow {
+                    emitAll(
+                        miniMedSource.page.map { it.health.path == MiniMedPath.Notification },
+                    )
+                }.distinctUntilChanged(),
             anotherPerson = anotherCareLinkPerson,
             log = log,
+        )
+
+    /** Glucose from a MiniMed pump, when it is the source (docs/51): MiniMed Mobile's notification and CareLink. */
+    val miniMedSource: MiniMedSource =
+        MiniMedSource(
+            miniMedPhone,
+            miniMedState,
+            clock,
+            sensorLife(SourceKind.MiniMed),
+            careLink = CareLinkFeed.of(careLinkChannel),
+            log = log,
+        ).also {
+            MiniMedApp.extra = miniMedPackage
+        }
+
+    /** The pump's manual boluses and meals from CareLink, read-only in the log (D4; *Boluses and meals from the pump*). */
+    private val careLinkTreatments =
+        CareLinkTreatments(
+            careLinkChannel.treatments,
+            careLinkChannel.pumpEntries,
+            careLinkConfig.data.map { it?.treatments },
+            treatments,
+            clock,
+            log,
         )
 
     val libreView =
@@ -440,6 +470,7 @@ class IntegrationsModule(
     fun start(scope: CoroutineScope) {
         miniMedSource.start(scope)
         careLinkChannel.start(scope)
+        careLinkTreatments.start(scope)
         nightscout.start(scope)
         libreView.start(scope)
         tidepool.start(scope)

@@ -196,6 +196,91 @@ fun MiniMedPath(
     }
 }
 
+/**
+ * MiniMed's two channels as lanes (docs/51 *Add CareLink*, the [DirectReadExplainer] pattern): *From the notification*
+ * (the pump → MiniMed Mobile → Sukrara, on the phone: about 1 min late, no internet needed) and *From CareLink* (the
+ * pump → MiniMed Mobile → CareLink → Sukrara, the internet hops dashed: about 1.5 min late, 24 h back, boluses and
+ * meals). One drop runs each lane on one clock: the notification's lands first, CareLink's waits in the cloud. Reduced
+ * motion: the paths still. TalkBack reads each lane (title, path, facts) as one item.
+ */
+@Composable
+fun MiniMedLanes(
+    modifier: Modifier = Modifier,
+    /** Screenshots only: the drops held at this point of their cycle (0–1). */
+    dropAt: Float? = null,
+) {
+    val reduced = LocalReducedMotion.current
+    val phase: State<Float>? =
+        if (dropAt != null) {
+            remember(dropAt) { mutableFloatStateOf(dropAt) }
+        } else if (reduced) {
+            null
+        } else {
+            rememberInfiniteTransition(label = "minimed-lanes").animateFloat(
+                0f,
+                1f,
+                infiniteRepeatable(tween(LANES_CYCLE_MS, easing = LinearEasing)),
+                label = "drop",
+            )
+        }
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Lane(
+            title = stringResource(R.string.ds_minimed_lane),
+            tag = null,
+            container = scheme.groupCard,
+            content = scheme.onSurface,
+            line = scheme.primary,
+            nodes =
+                listOf(
+                    Node(stringResource(R.string.ds_path_pump)) { GlyphNode(R.drawable.ds_ic_dia_pump) },
+                    Node("MiniMed Mobile") { ServiceIcon(Service.MiniMed) },
+                    sukraraNode(),
+                ),
+            internet = listOf(false, false),
+            pops = 2,
+            drop = phase?.let { p -> { miniMedDrop(p.value) } },
+            landed = phase?.let { p -> { landing(p.value, MINIMED_LANDS) } },
+            facts =
+                listOf(
+                    R.drawable.ds_ic_timer to R.string.ds_minimed_late,
+                    R.drawable.ds_ic_public_off to R.string.ds_minimed_offline,
+                ),
+        )
+        Lane(
+            title = stringResource(R.string.ds_carelink_lane),
+            tag = null,
+            container = scheme.groupCard,
+            content = scheme.onSurface,
+            line = scheme.outline,
+            nodes =
+                listOf(
+                    Node(stringResource(R.string.ds_path_pump)) { GlyphNode(R.drawable.ds_ic_dia_pump) },
+                    Node("MiniMed Mobile") { ServiceIcon(Service.MiniMed) },
+                    Node("CareLink") { GlyphNode(R.drawable.ds_ic_cloud) },
+                    sukraraNode(),
+                ),
+            internet = listOf(false, true, true),
+            pops = 3,
+            drop = phase?.let { p -> { careLinkDrop(p.value) } },
+            landed = phase?.let { p -> { landing(p.value, CARELINK_LANDS) } },
+            facts =
+                listOf(
+                    R.drawable.ds_ic_hourglass_top to R.string.ds_carelink_late,
+                    R.drawable.ds_ic_history to R.string.ds_carelink_more,
+                ),
+        )
+    }
+}
+
+/** CareLink's drop: the pump to MiniMed Mobile, up to CareLink, a wait there, then to Sukrara. */
+internal fun careLinkDrop(phase: Float): Float? {
+    CARELINK_HOPS.forEachIndexed { i, start ->
+        if (phase >= start && phase < start + HOP) return i + (phase - start) / HOP
+    }
+    return null
+}
+
 /** MiniMed's drop: the pump to MiniMed Mobile, a wait there, then to Sukrara (lands at [MINIMED_LANDS]). */
 internal fun miniMedDrop(phase: Float): Float? =
     when {
@@ -435,6 +520,11 @@ private val LLU_LANDS = LLU_HOPS.last() + HOP
 private const val MINIMED_CYCLE_MS = 5_000
 private const val MINIMED_SECOND = 0.3f
 private const val MINIMED_LANDS = MINIMED_SECOND + HOP
+
+/** The two MiniMed lanes' cycle: CareLink's drop waits in the cloud, so it lands well after the notification's. */
+private const val LANES_CYCLE_MS = 6_000
+private val CARELINK_HOPS = floatArrayOf(0f, 0.2f, 0.6f)
+private val CARELINK_LANDS = CARELINK_HOPS.last() + HOP
 
 internal fun directDrop(phase: Float): Float? =
     when {

@@ -135,7 +135,7 @@ internal fun ColumnScope.SourceStep(
             else -> SourceKind.Sensor
         }
     for (group in SourceGroup.entries) {
-        val inGroup = kinds.filter { it.group == group }
+        val inGroup = kinds.filter { it.group(person) == group }
         if (inGroup.isEmpty()) continue
         SettingsGroup(
             title =

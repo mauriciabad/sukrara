@@ -44,6 +44,7 @@
     {"paths": ["apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/minimed/*",
                "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/minimed/*",
                "apps/android/feature/sharing/src/main/kotlin/app/mauri/sukrara/feature/sharing/setup/MiniMed*",
+               "apps/android/app/src/main/kotlin/app/mauri/sukrara/AppCareLink.kt",
                "contracts/sources/minimed/*", "tools/minimed-fake/*"],
      "qa": ["Q33 MiniMed source"]}
   ]

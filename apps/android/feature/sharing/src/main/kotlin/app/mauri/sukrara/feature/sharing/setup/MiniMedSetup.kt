@@ -38,10 +38,19 @@ data class MiniMedSetup(
     val unit: GlucoseUnit? = null,
     val sukraraUnit: GlucoseUnit = GlucoseUnit.MGDL,
     val unitAsked: Boolean = false,
+    /** CareLink is signed in and reads someone (a care partner's pick made): the source can read through it. */
+    val careLinkConnected: Boolean = false,
 ) {
     /** The version can be read: its check passed (or passed reduced, the text only). */
     val trusted: Boolean get() = check == MiniMedCheck.Passed || check == MiniMedCheck.Reduced
 }
+
+/**
+ * Where setup shows CareLink's sign-in (`:integrations`' rows, joined by the app): [Add] = *Add CareLink* under *Read
+ * MiniMed Mobile* (your glucose: the notification's second channel, folded until asked); [Only] = CareLink is the way
+ * (someone else's glucose, or MiniMed Mobile isn't on this phone).
+ */
+enum class CareLinkPlace { Add, Only }
 
 /** A screen *Read MiniMed Mobile* opens. */
 enum class MiniMedScreen {

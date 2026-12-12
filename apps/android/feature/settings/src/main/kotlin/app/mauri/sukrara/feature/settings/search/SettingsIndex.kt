@@ -475,7 +475,49 @@ object SettingsIndex {
             // LibreLinkUp's rows (`:integrations`' LibreLinkUpSourceRows): the account (its password with it), whose glucose
             add(SearchEntry(R.string.st_source_llu_account, source, listOf(R.string.st_source_title), group = R.string.st_source_llu))
             add(SearchEntry(R.string.st_source_llu_whose, source, listOf(R.string.st_source_title), group = R.string.st_source_llu))
+            // MiniMed's CareLink (`:integrations`' CareLinkPage): the account (its tokens with it), the region, whose glucose,
+            // the pump's boluses and meals
+            add(
+                SearchEntry(
+                    R.string.st_source_carelink_account,
+                    source,
+                    listOf(R.string.st_source_title),
+                    group = R.string.st_source_carelink,
+                ),
+            )
+            add(
+                SearchEntry(
+                    R.string.st_source_carelink_region,
+                    source,
+                    listOf(R.string.st_source_title),
+                    group = R.string.st_source_carelink,
+                ),
+            )
+            add(
+                SearchEntry(
+                    R.string.st_source_carelink_whose,
+                    source,
+                    listOf(R.string.st_source_title),
+                    group = R.string.st_source_carelink,
+                ),
+            )
+            add(
+                SearchEntry(
+                    R.string.st_source_carelink_treatments,
+                    source,
+                    listOf(R.string.st_source_title),
+                    group = R.string.st_source_carelink,
+                ),
+            )
             // what this phone keeps for a source not in use (Appendix G finding 12)
+            add(
+                SearchEntry(
+                    R.string.st_source_saved_carelink,
+                    source,
+                    listOf(R.string.st_source_title),
+                    group = R.string.st_source_saved_title,
+                ),
+            )
             add(SearchEntry(R.string.st_source_saved_llu, source, listOf(R.string.st_source_title), group = R.string.st_source_saved_title))
             add(SearchEntry(R.string.st_source_saved_ns, source, listOf(R.string.st_source_title), group = R.string.st_source_saved_title))
             // Sensor → Source: where the glucose comes from is chosen there

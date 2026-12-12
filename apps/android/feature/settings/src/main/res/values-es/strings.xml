@@ -1023,6 +1023,11 @@
     <string name="st_source_llu">LibreLinkUp</string>
     <string name="st_source_llu_account">Cuenta de LibreLinkUp</string>
     <string name="st_source_llu_whose">Persona de LibreLinkUp</string>
+    <string name="st_source_carelink">MiniMed CareLink</string>
+    <string name="st_source_carelink_account">Cuenta de CareLink</string>
+    <string name="st_source_carelink_region">Región de CareLink</string>
+    <string name="st_source_carelink_whose">Persona de CareLink</string>
+    <string name="st_source_carelink_treatments">Bolos y comidas de la bomba</string>
     <string name="st_sensor_status_running">En marcha</string>
     <string name="st_sensor_status_unknown">Inicio desconocido</string>
     <string name="st_sensor_start_set">Indicar inicio</string>
@@ -1063,6 +1068,10 @@
     <string name="st_source_saved_llu_title">¿Cerrar sesión en LibreLinkUp?</string>
     <string name="st_source_saved_llu_text">Sukrara olvida el inicio de sesión de esta cuenta en este móvil. La cuenta y a quién sigue se quedan como están en LibreLinkUp.</string>
     <string name="st_source_saved_llu_action">Cerrar sesión</string>
+    <string name="st_source_saved_carelink">Cerrar sesión en CareLink</string>
+    <string name="st_source_saved_carelink_title">¿Cerrar sesión en CareLink?</string>
+    <string name="st_source_saved_carelink_text">Sukrara cierra su sesión de CareLink y olvida el inicio de sesión en este móvil. Las lecturas que ya hay se quedan.</string>
+    <string name="st_source_saved_carelink_action">Cerrar sesión</string>
     <string name="st_source_saved_ns">Olvidar el sitio de Nightscout</string>
     <string name="st_source_saved_ns_title">¿Olvidar este sitio de Nightscout?</string>
     <string name="st_source_saved_ns_text">Sukrara olvida la dirección del sitio y su token en este móvil. El sitio en sí se queda como está.</string>

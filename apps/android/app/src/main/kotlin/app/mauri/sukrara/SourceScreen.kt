@@ -35,6 +35,7 @@ import app.mauri.sukrara.feature.sharing.follower.FollowingViewModel
 import app.mauri.sukrara.feature.sharing.setup.MiniMedScreen
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceActions
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceRows
+import app.mauri.sukrara.integrations.minimed.CareLinkView
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceActions
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceRows
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSourceActions
@@ -61,6 +62,8 @@ internal fun SourceScreen(
     openNewSensor: () -> Unit,
     openImport: () -> Unit,
     openSettingsFrom: () -> Unit,
+    /** Settings › Source › MiniMed › CareLink. */
+    openCareLink: () -> Unit,
     onLeftStream: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -90,6 +93,9 @@ internal fun SourceScreen(
             .map { v -> v.host.takeIf { v.configured || v.host.isNotEmpty() } }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(null)
+    // CareLink's sign-in, kept while another source is in use (Also saved: *Sign out of CareLink*)
+    val careLink by graph.integrations.careLinkChannel.view
+        .collectAsStateWithLifecycle(null)
     // MiniMed's notification access, on while another source is in use (Also saved: *Turn off*)
     val miniMedPage by graph.integrations.miniMedSource.page
         .collectAsStateWithLifecycle()
@@ -122,6 +128,7 @@ internal fun SourceScreen(
                         ?.takeIf { spec?.kind != SourceKind.Nightscout }
                         ?.ifEmpty { stringResource(SettingsR.string.st_source_saved_ns) },
                 notificationAccess = miniMedPage.access && spec?.kind != SourceKind.MiniMed,
+                careLink = careLink?.username?.takeIf { it.isNotEmpty() && spec?.kind != SourceKind.MiniMed },
             )
         SourcePageContent(
             SourcePageState(
@@ -140,6 +147,7 @@ internal fun SourceScreen(
                 openSensor = openSensor,
                 openImport = openImport,
                 signOutLibreLinkUp = { pageScope.launch { graph.integrations.libreLinkUpSource.signOut() } },
+                signOutCareLink = { pageScope.launch { graph.integrations.careLinkChannel.signOut() } },
                 openNotificationAccess = {
                     MiniMedScreens.open(
                         context,
@@ -161,6 +169,11 @@ internal fun SourceScreen(
             SensorSettingsActions(setJugglucoSecret = sensorVm::setJugglucoSecret),
             siteRows = {
                 val scope = rememberCoroutineScope()
+                // someone else's MiniMed: CareLink is the source's only channel, its rows here
+                if (spec?.kind == SourceKind.MiniMed && spec.person == Person.Theirs) {
+                    CareLinkRows(graph, openSensor)
+                    return@SourcePageContent
+                }
                 if (spec?.kind == SourceKind.MiniMed) {
                     // the page reads the channel while it's open (the listener stays bound, access re-read on resume)
                     DisposableEffect(Unit) {
@@ -178,17 +191,20 @@ internal fun SourceScreen(
                     MiniMedSourceRows(
                         miniMedPage,
                         now,
-                        MiniMedSourceActions(
-                            openChecklist = { openStep(app.mauri.sukrara.feature.sharing.setup.SetupStep.Sensor) },
-                            openAccess = { open(MiniMedScreen.Access) },
-                            checkAgain = graph.integrations.miniMedSource::checkAgain,
-                            sendReport = { open(MiniMedScreen.Report) },
-                            checkUpdates = { open(MiniMedScreen.Update) },
-                            openMiniMed = { open(MiniMedScreen.MiniMed) },
-                            openNotifications = { open(MiniMedScreen.Notifications) },
-                            openDevOptions = { MiniMedScreens.open(context, phone.devWatch.page()) },
-                            openSensor = openSensor,
-                        ),
+                        actions =
+                            MiniMedSourceActions(
+                                openChecklist = { openStep(app.mauri.sukrara.feature.sharing.setup.SetupStep.Sensor) },
+                                openAccess = { open(MiniMedScreen.Access) },
+                                checkAgain = graph.integrations.miniMedSource::checkAgain,
+                                sendReport = { open(MiniMedScreen.Report) },
+                                checkUpdates = { open(MiniMedScreen.Update) },
+                                openMiniMed = { open(MiniMedScreen.MiniMed) },
+                                openNotifications = { open(MiniMedScreen.Notifications) },
+                                openDevOptions = { MiniMedScreens.open(context, phone.devWatch.page()) },
+                                openSensor = openSensor,
+                                openCareLink = openCareLink,
+                            ),
+                        careLink = careLink ?: CareLinkView(),
                     )
                     return@SourcePageContent
                 }

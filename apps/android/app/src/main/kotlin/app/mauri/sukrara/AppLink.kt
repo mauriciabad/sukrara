@@ -172,7 +172,7 @@ class AppLink(
                             r.copy(creator = null, author = null, via = null, delivery = TreatmentDelivery.Local)
                         }
 
-                        r.imported || r.fromSite || r.fromLink -> {
+                        r.imported || r.fromSite || r.fromLink || r.fromPump -> {
                             null
                         }
 

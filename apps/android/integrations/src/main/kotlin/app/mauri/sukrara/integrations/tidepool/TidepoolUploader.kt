@@ -338,7 +338,7 @@ class TidepoolUploader(
             if (s.treatments) {
                 treatments.changedSince(windowStart - Duration.ofDays(1)).filterNot {
                     it.imported || it.fromLink ||
-                        (it.fromSite && !s.fromSource)
+                        ((it.fromSite || it.fromPump) && !s.fromSource)
                 }
             } else {
                 emptyList()

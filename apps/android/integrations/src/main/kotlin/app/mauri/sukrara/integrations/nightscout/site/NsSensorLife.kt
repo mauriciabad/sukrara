@@ -69,8 +69,16 @@ object NsSensorLife {
         said: NsSensor?,
         life: LifeSettings,
         now: Instant,
+    ): NsSensor? = effective(kind, said?.let { SaidSensor(it.id, it.start.epochSecond) }, life, now)
+
+    /** The same for a source that says the sensor as [SaidSensor] (MiniMed's CareLink: its end, `maybeEnd`). */
+    fun effective(
+        kind: SourceKind,
+        said: SaidSensor?,
+        life: LifeSettings,
+        now: Instant,
     ): NsSensor? =
-        SensorLives.of(kind, life, said?.let { SaidSensor(it.id, it.start.epochSecond) }, now.epochSecond)?.let {
+        SensorLives.of(kind, life, said, now.epochSecond)?.let {
             NsSensor(it.id, it.start, it.wearMin, manual = it.from == LifeFrom.Manual)
         }
 

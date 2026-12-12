@@ -3,12 +3,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.minimed
 
+import app.mauri.sukrara.core.data.carelink.CareLinkSensor
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LifeSettings
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.core.model.SaidSensor
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
@@ -18,6 +20,7 @@ import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedFacts
 import app.mauri.sukrara.core.model.minimed.MiniMedHealth
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
+import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.minimed.MiniMedRead
 import app.mauri.sukrara.core.model.minimed.MiniMedSlots
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -184,14 +188,31 @@ data class MiniMedPage(
 )
 
 /**
+ * The CareLink channel as the MiniMed source reads it (docs/51 D1, [CareLinkChannel]): its [health] (null = not signed
+ * in), the readings each answer brings, CareLink's 5-min grid ([phase], seconds into a slot) and the sensor it says.
+ */
+class CareLinkFeed(
+    val health: Flow<OnlineHealth?> = flowOf(null),
+    val readings: Flow<List<Reading>> = emptyFlow(),
+    val phase: Flow<Int?> = flowOf(null),
+    val sensor: Flow<CareLinkSensor?> = flowOf(null),
+) {
+    companion object {
+        fun of(c: CareLinkChannel) = CareLinkFeed(c.health, c.readings, c.phase, c.view.map { it.sensor }.distinctUntilChanged())
+    }
+}
+
+/**
  * Glucose from a MiniMed 780G (docs/51): MiniMed Mobile's notification on this phone, read by [MiniMedListener] and
  * decided here: a new MiniMed version is checked on the phone before anything it posts is trusted ([MiniMedSelfCheck]);
  * each post through THE reader ([MiniMedRead]) and the slots ([MiniMedSlots]: the pump's grid, its arrow as the sensor
  * rate); the channel's state from what the phone knows ([MiniMedHealth]). Readings wait in a buffer until the hub
  * collects them (a post at the listener's connect, before the hub runs, isn't lost).
  *
- * CareLink (docs/51 M3) joins as the second channel: its health goes into [careLink] (combined by [MiniMedHealth.combine]),
- * its grid into the slots ([MiniMedSlots.careLinkPhase]), its readings into the same [readings] (the hub ranks them).
+ * CareLink is the second channel ([careLink]): its health is combined with the notification's ([MiniMedHealth.combine]:
+ * the notification speaks while it's live), its grid places the notification's slots ([MiniMedSlots.careLinkPhase]), its
+ * readings join the same [readings] (the hub ranks them under the notification's: CareLink fills gaps, D2) and the
+ * sensor's end it says is the sensor's life (`maybeEnd`). Someone else's MiniMed ([setTheirs]) is CareLink alone.
  */
 class MiniMedSource(
     private val phone: MiniMedPhone,
@@ -199,8 +220,8 @@ class MiniMedSource(
     private val clock: Clock,
     /** The person's side of the sensor's life: the wear length and a manual start (the notification says neither). */
     private val life: Flow<LifeSettings> = flowOf(LifeSettings()),
-    /** CareLink's health (docs/51 M3), null = not signed in. */
-    private val careLink: Flow<OnlineHealth?> = flowOf(null),
+    /** The CareLink channel (docs/51 M3): its health (null = not signed in), readings, grid and sensor. */
+    private val careLink: CareLinkFeed = CareLinkFeed(),
     private val log: (String) -> Unit = {},
 ) : ReadingSource,
     MiniMedFeed.Receiver {
@@ -226,6 +247,15 @@ class MiniMedSource(
         ) : Event
 
         data object Refresh : Event
+
+        class Phase(
+            val phase: Int?,
+        ) : Event
+
+        /** CareLink brought readings up to [newestS]. */
+        class CareLinkRead(
+            val newestS: Long,
+        ) : Event
     }
 
     private val events = Channel<Event>(Channel.UNLIMITED)
@@ -245,13 +275,23 @@ class MiniMedSource(
 
     private val checking = MutableStateFlow<MiniMedChecking?>(null)
 
-    /** The sensor's life: a manual start with the wear length (CareLink's end, M3). */
+    /**
+     * The sensor's life (sources.json `maybeEnd`): CareLink's end less the wear length, or a manual start with it (the
+     * notification says neither).
+     */
     val sensorLife: Flow<NsSensor?> =
-        life.map { lf -> NsSensorLife.effective(SourceKind.MiniMed, null, lf, clock.now()) }.distinctUntilChanged()
+        combine(life, careLink.sensor) { lf, s -> lifeOf(lf, s, clock.now()) }.distinctUntilChanged()
+
+    private fun lifeOf(
+        lf: LifeSettings,
+        s: CareLinkSensor?,
+        now: Instant,
+    ): NsSensor? = NsSensorLife.effective(SourceKind.MiniMed, s?.let { SaidSensor.ending(it.id, it.end) }, lf, now)
 
     private var slots = MiniMedSlots()
 
     private val source = MutableStateFlow(false)
+    private val theirs = MutableStateFlow(false)
     private val holds = MutableStateFlow(0)
     private var wantedSince: Instant? = null
     private var rebound = false
@@ -265,6 +305,11 @@ class MiniMedSource(
     /** MiniMed is the source (the app's): the listener stays bound while it is, or while a page [hold]s it. */
     fun setSource(on: Boolean) {
         source.value = on
+    }
+
+    /** Someone else's MiniMed is the source: CareLink alone (the notification is the wearer's phone's). */
+    fun setTheirs(on: Boolean) {
+        theirs.value = on
     }
 
     /** A page that reads the channel is open (setup's step, Settings › Source › MiniMed): keeps the listener bound. */
@@ -334,7 +379,20 @@ class MiniMedSource(
         }
         scope.launch { phone.connected.collect { events.trySend(Event.Refresh) } }
         scope.launch { phone.devOptions.collect { events.trySend(Event.Refresh) } }
-        scope.launch { careLink.collect { events.trySend(Event.Refresh) } }
+        scope.launch { careLink.health.collect { events.trySend(Event.Refresh) } }
+        scope.launch { careLink.sensor.collect { events.trySend(Event.Refresh) } }
+        scope.launch { theirs.collect { events.trySend(Event.Refresh) } }
+        // CareLink's grid places the notification's slots (its time is exact)
+        scope.launch { careLink.phase.collect { events.trySend(Event.Phase(it)) } }
+        // CareLink's readings join the notification's: the hub ranks them (D2: CareLink only fills gaps)
+        scope.launch {
+            careLink.readings.collect { batch ->
+                if (batch.isNotEmpty()) {
+                    out.trySend(batch)
+                    events.trySend(Event.CareLinkRead(batch.maxOf { it.t.epochSecond }))
+                }
+            }
+        }
         scope.launch { life.collect { events.trySend(Event.Refresh) } }
         scope.launch { checking.collect { events.trySend(Event.Refresh) } }
         scope.launch {
@@ -385,10 +443,20 @@ class MiniMedSource(
             Event.Refresh -> {
                 Unit
             }
+
+            is Event.Phase -> {
+                slots.careLinkPhase(e.phase)
+            }
+
+            is Event.CareLinkRead -> {
+                store.update { it.copy(lastReadingS = maxOf(it.lastReadingS, e.newestS)) }
+            }
         }
     }
 
     private suspend fun posted(e: Event.Posted) {
+        // someone else's MiniMed: this phone's MiniMed Mobile is another person's pump
+        if (theirs.value) return
         var st = store.data.first()
         val t = e.snapshot.postTime.epochSecond
         // the listener's connect hands the current post again: one already read is skipped
@@ -532,16 +600,21 @@ class MiniMedSource(
                 messageKind = kind,
             )
         val channel = MiniMedHealth.channel(facts)
-        val health = MiniMedHealth.combine(channel, careLink.first())
+        val online = theirs.value
+        // someone else's: CareLink alone (the notification channel isn't in use)
+        val health = MiniMedHealth.combine(channel.takeIf { !online }, careLink.health.first())
         val lastReading = st.lastReadingS.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
-        val waitingForListener = access && !connected && st.lastPostS == 0L
+        val waitingForListener = !online && access && !connected && st.lastPostS == 0L
+        val said = careLink.sensor.first()
         statusFlow.value =
             when {
-                health.notification == MiniMedChannelState.Live || health.careLink?.fine == true -> {
+                health.path != MiniMedPath.None -> {
                     lastReading?.let { SourceStatus.Live(it) } ?: SourceStatus.Connecting
                 }
 
-                waitingForListener || health.notification == MiniMedChannelState.WarmingUp -> {
+                waitingForListener ||
+                    health.notification == MiniMedChannelState.WarmingUp ||
+                    (health.notification == null && health.careLink == OnlineHealth.Connecting) -> {
                     SourceStatus.Connecting
                 }
 
@@ -553,11 +626,17 @@ class MiniMedSource(
                 }
             }
         sensorFlow.value =
-            if (last == MiniMedState.Message && kind == MiniMedMessageKind.WarmUp && channel == MiniMedChannelState.WarmingUp) {
-                SensorState.WarmingUp(Instant.ofEpochSecond(st.sinceS))
-            } else {
-                NsSensorLife.effective(SourceKind.MiniMed, null, life.first(), now)?.state(lastReading, now)
-                    ?: SensorState.Active(endsAt = null)
+            when {
+                !online &&
+                    last == MiniMedState.Message &&
+                    kind == MiniMedMessageKind.WarmUp &&
+                    channel == MiniMedChannelState.WarmingUp -> {
+                    SensorState.WarmingUp(Instant.ofEpochSecond(st.sinceS))
+                }
+
+                else -> {
+                    lifeOf(life.first(), said, now)?.state(lastReading, now) ?: SensorState.Active(endsAt = null)
+                }
             }
         pageFlow.value =
             MiniMedPage(
@@ -580,7 +659,7 @@ class MiniMedSource(
                 messageLang = st.messageLang,
                 unit = GlucoseUnit.entries.firstOrNull { it.key == st.unit },
             )
-        watchdog(access, connected, now)
+        if (!online) watchdog(access, connected, now)
     }
 
     /**
