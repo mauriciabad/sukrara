@@ -261,7 +261,8 @@
   },
   "trend_names_ok": {
     "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/broadcasts/BroadcastPayloads.kt": "the xDrip+ broadcast keeps xDrip+'s own names and thresholds (doubled from 3.5) for the apps that read it, on THE trend's rate",
-    "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/minimed/MiniMedRead.kt": "reads MiniMed Mobile's own title arrows (its text fallback, docs/49): input, never drawn"
+    "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/minimed/MiniMedRead.kt": "reads MiniMed Mobile's own title arrows (its text fallback, docs/49): input, never drawn",
+    "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/minimed/MiniMedSelfCheck.kt": "writes MiniMed Mobile's own title arrows into the self-check's made-up posts (docs/49 SelfTest): input to the reader, never shown"
   },
   "states_pending": [
     {

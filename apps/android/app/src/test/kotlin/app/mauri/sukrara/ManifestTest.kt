@@ -249,7 +249,18 @@ class ManifestTest {
                     }
                 }
             }
-        assertEquals(allowed("queries"), queries.toSortedSet())
+        // the debug source set's own queries (the MINIMED command's stand-in, tools/minimed-fake) never reach a release
+        val debugOnly =
+            DocumentBuilderFactory
+                .newInstance()
+                .apply { isNamespaceAware = true }
+                .newDocumentBuilder()
+                .parse(File("src/debug/AndroidManifest.xml"))
+                .getElementsByTagName("package")
+                .let { l -> (0 until l.length).map { "package:" + (l.item(it) as Element).attr("name") } }
+                .toSet()
+        assertTrue(debugOnly.none { it in allowed("queries") })
+        assertEquals(allowed("queries"), (queries - debugOnly).toSortedSet())
     }
 
     // The release merged manifest isn't built in `check` (it needs the release key); no main-source manifest naming the

@@ -47,6 +47,21 @@
     </queries>
 
     <application>
+        <!-- MiniMed Mobile's ongoing status notification, read on this phone (minimed/MiniMedListener, docs/51): only its
+             packages, signed by Medtronic; Android 13+ hands it ongoing posts only. Not direct-boot aware: MiniMed isn't,
+             and the cache is credential-encrypted -->
+        <service
+            android:name=".minimed.MiniMedListener"
+            android:exported="true"
+            android:label="@string/in_minimed_listener"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="ongoing" />
+        </service>
         <!-- Export data: the CSV handed to the share sheet, from cache/export/ only -->
         <provider
             android:name="androidx.core.content.FileProvider"

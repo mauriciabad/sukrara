@@ -62,6 +62,7 @@ object DebugFakes {
             PREFIX + "GARMIN_SIM" to ::garminSim,
             PREFIX + "GARMIN_FAKE" to ::garminFake,
             PREFIX + "LIBRELINKUP" to ::libreLinkUp,
+            PREFIX + "MINIMED" to ::miniMed,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */
@@ -202,6 +203,40 @@ object DebugFakes {
         Log.i("SukraraDebug", "LIBRELINKUP: $server from the next start; ending the app process now")
         android.os.Process.killProcess(android.os.Process.myPid())
     }
+
+    /**
+     * `MINIMED --es package <pkg>|off`: the MiniMed source also reads the notification of [pkg] (tools/minimed-fake:
+     * `app.mauri.sukrara.fake.minimed`, its `<queries>` in this build's manifest only), without Medtronic's pinned
+     * certificate. Saved, then the app process ends: open the app. `off` = MiniMed Mobile's packages only, as in a release
+     * build, which has no such choice.
+     */
+    private fun miniMed(
+        context: Context,
+        intent: Intent,
+    ) {
+        val pkg = intent.getStringExtra("package")?.trim().orEmpty()
+        val prefs = context.getSharedPreferences(MINIMED_PREFS, Context.MODE_PRIVATE)
+        if (pkg == "off") {
+            prefs.edit(commit = true) { clear() }
+        } else {
+            if (!Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+").matches(pkg)) {
+                Log.w("SukraraDebug", "MINIMED: '$pkg' isn't off or a package name; nothing changed")
+                return
+            }
+            prefs.edit(commit = true) { putString("package", pkg) }
+        }
+        Log.i("SukraraDebug", "MINIMED: $pkg from the next start; ending the app process now")
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    /** The `MINIMED` command's package (the fake), or null: MiniMed Mobile's packages only. */
+    fun miniMedPackage(context: Context): String? {
+        // its preferences are credential-encrypted: none before the first unlock
+        if (!context.userUnlocked) return null
+        return context.getSharedPreferences(MINIMED_PREFS, Context.MODE_PRIVATE).getString("package", null)
+    }
+
+    private const val MINIMED_PREFS = "debug_minimed"
 
     /** The `LIBRELINKUP` command's fake (scheme to host:port, BuildVariant), or null: Abbott's hosts. */
     fun libreLinkUpServer(context: Context): Pair<String, String>? {

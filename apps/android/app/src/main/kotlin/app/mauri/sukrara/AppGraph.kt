@@ -96,6 +96,7 @@ import app.mauri.sukrara.integrations.libreview.LvState
 import app.mauri.sukrara.integrations.libreview.LvUnsent
 import app.mauri.sukrara.integrations.localserver.LanPin
 import app.mauri.sukrara.integrations.localserver.LanState
+import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
 import app.mauri.sukrara.integrations.nightscout.NsState
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
@@ -742,6 +743,14 @@ class AppGraph(
             libreLinkUpState =
                 data.typedStore("librelinkup-source", LluSourceState.serializer(), LluSourceState(), whenCorrupt = LluSourceState()),
             libreLinkUpConfig = libreLinkUpConfig,
+            // a lost state checks MiniMed Mobile again and learns the pump's grid again: nothing is read wrong meanwhile
+            miniMedState =
+                data.typedStore(
+                    "minimed-source",
+                    MiniMedSourceState.serializer(),
+                    MiniMedSourceState(),
+                    whenCorrupt = MiniMedSourceState(),
+                ),
             anotherLluPerson = {
                 hubReadings.deleteAll()
                 data.treatments.deleteAll()
@@ -803,6 +812,7 @@ class AppGraph(
                 BuildVariant.connectIq(app) { data.diagLog.log("integrations", it) }
                     ?: ConnectIq(app) { data.diagLog.log("integrations", it) },
             libreLinkUpServer = BuildVariant.libreLinkUpServer(app),
+            miniMedPackage = BuildVariant.miniMedPackage(app),
             // a lost one only makes each watch follow the app's settings again
             garminWatches = data.typedStore("watches", GarminWatches.serializer(), GarminWatches(), whenCorrupt = GarminWatches()),
             // the one heads-up an hour before LibreView's maintenance stops LibreLinkUp (docs/45)
@@ -1170,6 +1180,7 @@ class AppGraph(
                     when (kind) {
                         SourceKind.Nightscout -> integrations.nightscoutSource.sensorLife
                         SourceKind.LibreLinkUp -> integrations.libreLinkUpSource.sensorLife
+                        SourceKind.MiniMed -> integrations.miniMedSource.sensorLife
                         else -> null
                     }
                 online?.map { life ->
@@ -1245,6 +1256,7 @@ class AppGraph(
                 when (kind) {
                     SourceKind.Nightscout -> integrations.nightscoutSource.sensorLife
                     SourceKind.LibreLinkUp -> integrations.libreLinkUpSource.sensorLife
+                    SourceKind.MiniMed -> integrations.miniMedSource.sensorLife
                     else -> null
                 }?.map { Triple(it?.start, it?.end, it?.manual == true) }
                     ?: sensor.source.sensorInfo.map { i ->
@@ -1717,6 +1729,15 @@ class AppGraph(
                         }
                 }
             }
+            // the listener stays bound while MiniMed is the source (your glucose), and unbinds itself otherwise
+            step("minimed") {
+                scope.launch {
+                    spec
+                        .map { it?.kind == SourceKind.MiniMed && it.person == Person.Yours }
+                        .distinctUntilChanged()
+                        .collect { integrations.miniMedSource.setSource(it) }
+                }
+            }
             // the name LibreLinkUp gives the person it reads: the hub shows it only while LibreLinkUp is the source
             step("source name") {
                 scope.launch {
@@ -1773,8 +1794,9 @@ class AppGraph(
             // the follower engine's identity and state are credential-encrypted: nothing to follow before the unlock
             SourceKind.Sukrara -> if (unlocked.value) follower.engine.takeIf { it.isFollowing() } else null
 
-            // no channel yet (docs/51: the notification M2, CareLink M3); not offered, so nothing picks it
-            SourceKind.MiniMed -> null
+            // MiniMed Mobile's notification (your glucose; someone else's comes with CareLink, docs/51 M3): its state is
+            // credential-encrypted, and MiniMed doesn't run before the unlock either
+            SourceKind.MiniMed -> if (unlocked.value && spec.person == Person.Yours) integrations.miniMedSource else null
         }
 
     /**
@@ -1828,9 +1850,14 @@ class AppGraph(
                 }
             }
 
-            // no channel yet (docs/51 M2, M3)
+            // the notification channel runs from the first unlock whether or not access is on yet: its state (Sukrara
+            // can't read notifications) shows, and no data counts as for any source (docs/51 "Access revoked")
             SourceKind.MiniMed -> {
-                Readiness.Nothing
+                when {
+                    spec.person != Person.Yours -> Readiness.Nothing
+                    !unlocked.value -> Readiness.AfterUnlock
+                    else -> Readiness.Ready
+                }
             }
         }
 

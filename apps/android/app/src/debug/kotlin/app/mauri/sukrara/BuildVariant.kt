@@ -34,6 +34,9 @@ internal object BuildVariant {
      */
     fun libreLinkUpServer(context: Context): Pair<String, String>? = DebugFakes.libreLinkUpServer(context)
 
+    /** The `MINIMED` command's stand-in for MiniMed Mobile (tools/minimed-fake), or null: MiniMed's packages only. */
+    fun miniMedPackage(context: Context): String? = DebugFakes.miniMedPackage(context)
+
     /** The `GARMIN_SIM` command's Connect IQ simulator instead of Garmin Connect, or null (release: always null). */
     fun connectIq(
         context: Context,

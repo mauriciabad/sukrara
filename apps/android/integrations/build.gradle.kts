@@ -19,6 +19,8 @@ dependencies {
     implementation(project(":core:graph"))
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
+    // MiniMed's looper (minimed/MiniMedFeed)
+    implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

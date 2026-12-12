@@ -31,6 +31,10 @@ internal object BuildVariant {
     @Suppress("UNUSED_PARAMETER")
     fun libreLinkUpServer(context: Context): Pair<String, String>? = null
 
+    /** The MiniMed source reads MiniMed Mobile's packages only, signed by Medtronic. */
+    @Suppress("UNUSED_PARAMETER")
+    fun miniMedPackage(context: Context): String? = null
+
     @Suppress("UNUSED_PARAMETER", "RedundantSuspendModifier")
     suspend fun hasWearerSource(graph: AppGraph): Boolean = false
 

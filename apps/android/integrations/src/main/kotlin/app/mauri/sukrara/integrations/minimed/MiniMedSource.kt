@@ -1,0 +1,600 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.integrations.minimed
+
+import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.LifeSettings
+import app.mauri.sukrara.core.model.OnlineHealth
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
+import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.core.model.minimed.MiniMedFacts
+import app.mauri.sukrara.core.model.minimed.MiniMedHealth
+import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
+import app.mauri.sukrara.core.model.minimed.MiniMedRead
+import app.mauri.sukrara.core.model.minimed.MiniMedSlots
+import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
+import app.mauri.sukrara.core.model.minimed.MiniMedState
+import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.integrations.nightscout.site.NsSensor
+import app.mauri.sukrara.integrations.nightscout.site.NsSensorLife
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import java.time.Duration
+import java.time.Instant
+
+/** What the phone tells the source of MiniMed Mobile and Sukrara's notification access (Android's; a fake in tests). */
+interface MiniMedPhone {
+    /** The MiniMed Mobile installed, null = none. */
+    fun installed(): String?
+
+    fun versionCode(pkg: String): Long?
+
+    fun versionName(pkg: String): String?
+
+    /** Sukrara's notification access. */
+    fun accessGranted(): Boolean
+
+    /** Android may block the access as a restricted setting (no store installed Sukrara): the help shows. */
+    fun mayBeRestricted(): Boolean
+
+    /** MiniMed's words at [versionCode] (on [worker]), null when they can't be loaded. */
+    fun vocabulary(
+        pkg: String,
+        versionCode: Long,
+    ): LoadedVocabulary?
+
+    /** The self-check of [v] (on [worker]). */
+    fun check(
+        v: LoadedVocabulary,
+        progress: (Int, Int) -> Unit,
+    ): MiniMedCheckResult
+
+    /** Developer options are on (MiniMed's blocker). */
+    fun devOptionsOn(): Boolean
+
+    /** Developer options turned on or off. */
+    val devOptions: Flow<Boolean>
+
+    /** The listener is bound. */
+    val connected: StateFlow<Boolean>
+
+    /** Where MiniMed's work runs: its looper. */
+    val worker: CoroutineDispatcher
+
+    fun rebind()
+
+    fun toggle()
+}
+
+/** The check of one MiniMed version as stored. */
+@Serializable
+data class MiniMedCheckRecord(
+    val pkg: String,
+    val versionCode: Long,
+    val versionName: String = "",
+    val check: String,
+    val passed: Int = 0,
+    val total: Int = 0,
+    val failed: List<String> = emptyList(),
+    val atS: Long = 0,
+)
+
+/** A post waiting to settle (MiniMedSlots), as stored. */
+@Serializable
+data class MiniMedPendingPost(
+    val t: Long,
+    val state: String,
+    val mgdl: Int? = null,
+    val arrows: Int? = null,
+)
+
+/**
+ * What the source remembers (typed state file `minimed-source`): the checks of MiniMed's versions (the one it trusts),
+ * the newest post (its time, state, MiniMed's message and unit), when that state began, the newest reading's time and
+ * the slots' grid. A lost file checks MiniMed again and learns the grid again: nothing is read wrong meanwhile.
+ */
+@Serializable
+data class MiniMedSourceState(
+    val checks: List<MiniMedCheckRecord> = emptyList(),
+    val lastPostS: Long = 0,
+    val lastState: String? = null,
+    val message: String? = null,
+    val messageKind: String? = null,
+    val refusedInARow: Int = 0,
+    val removed: Boolean = false,
+    /** When the newest post's state began (the pump out of range since, warming up since). */
+    val sinceS: Long = 0,
+    /** The unit MiniMed Mobile shows (`mgdl` / `mmol`), null = not seen. */
+    val unit: String? = null,
+    val lastReadingS: Long = 0,
+    val offsets: List<Int> = emptyList(),
+    val phase: Int? = null,
+    val lastSlotS: Long? = null,
+    val lastSlotMgdl: Int? = null,
+    val pending: MiniMedPendingPost? = null,
+)
+
+/** A self-check running now: of [versionName], [done] of [total] cases. */
+data class MiniMedChecking(
+    val pkg: String,
+    val versionCode: Long,
+    val versionName: String,
+    val done: Int,
+    val total: Int,
+)
+
+/**
+ * What the pages show of the notification channel (setup's *Read MiniMed Mobile*, Settings › Source, home's reason):
+ * notification [access] and whether the listener is bound; MiniMed installed ([pkg], [versionName]); its version's check
+ * ([check] null = not run yet, [checking] while it runs, [result]); Developer options; the channel's state and the
+ * source's health; the newest post and reading; MiniMed's own words when it shows a message; the unit it shows.
+ */
+data class MiniMedPage(
+    val access: Boolean = false,
+    val connected: Boolean = false,
+    val restricted: Boolean = false,
+    val pkg: String? = null,
+    val versionName: String? = null,
+    val check: MiniMedCheck? = null,
+    val checking: MiniMedChecking? = null,
+    val result: MiniMedCheckRecord? = null,
+    val devOptions: Boolean = false,
+    val channel: MiniMedChannelState = MiniMedChannelState.NotPosting,
+    val health: MiniMedHealth = MiniMedHealth.combine(MiniMedChannelState.NotPosting, null),
+    val lastPost: Instant? = null,
+    val lastReading: Instant? = null,
+    val since: Instant? = null,
+    val message: String? = null,
+    val messageKind: MiniMedMessageKind? = null,
+    val unit: GlucoseUnit? = null,
+)
+
+/**
+ * Glucose from a MiniMed 780G (docs/51): MiniMed Mobile's notification on this phone, read by [MiniMedListener] and
+ * decided here: a new MiniMed version is checked on the phone before anything it posts is trusted ([MiniMedSelfCheck]);
+ * each post through THE reader ([MiniMedRead]) and the slots ([MiniMedSlots]: the pump's grid, its arrow as the sensor
+ * rate); the channel's state from what the phone knows ([MiniMedHealth]). Readings wait in a buffer until the hub
+ * collects them (a post at the listener's connect, before the hub runs, isn't lost).
+ *
+ * CareLink (docs/51 M3) joins as the second channel: its health goes into [careLink] (combined by [MiniMedHealth.combine]),
+ * its grid into the slots ([MiniMedSlots.careLinkPhase]), its readings into the same [readings] (the hub ranks them).
+ */
+class MiniMedSource(
+    private val phone: MiniMedPhone,
+    private val store: StateStore<MiniMedSourceState>,
+    private val clock: Clock,
+    /** The person's side of the sensor's life: the wear length and a manual start (the notification says neither). */
+    private val life: Flow<LifeSettings> = flowOf(LifeSettings()),
+    /** CareLink's health (docs/51 M3), null = not signed in. */
+    private val careLink: Flow<OnlineHealth?> = flowOf(null),
+    private val log: (String) -> Unit = {},
+) : ReadingSource,
+    MiniMedFeed.Receiver {
+    private sealed interface Event {
+        class Posted(
+            val pkg: String,
+            val versionCode: Long,
+            val snapshot: MiniMedSnapshot,
+            val vocabulary: LoadedVocabulary,
+        ) : Event
+
+        class Refused(
+            val pkg: String,
+        ) : Event
+
+        class Removed(
+            val pkg: String,
+        ) : Event
+
+        /** Check the installed version (again with [force]: *Check again*, MiniMed updated). */
+        class Check(
+            val force: Boolean,
+        ) : Event
+
+        data object Refresh : Event
+    }
+
+    private val events = Channel<Event>(Channel.UNLIMITED)
+
+    private val out = Channel<List<Reading>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
+
+    private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.Connecting)
+    override val status: StateFlow<SourceStatus> = statusFlow.asStateFlow()
+
+    private val sensorFlow = MutableStateFlow<SensorState>(SensorState.Active(endsAt = null))
+    override val sensor: StateFlow<SensorState> = sensorFlow.asStateFlow()
+
+    private val pageFlow = MutableStateFlow(MiniMedPage())
+
+    /** What the pages show. */
+    val page: StateFlow<MiniMedPage> = pageFlow.asStateFlow()
+
+    private val checking = MutableStateFlow<MiniMedChecking?>(null)
+
+    /** The sensor's life: a manual start with the wear length (CareLink's end, M3). */
+    val sensorLife: Flow<NsSensor?> =
+        life.map { lf -> NsSensorLife.effective(SourceKind.MiniMed, null, lf, clock.now()) }.distinctUntilChanged()
+
+    private var slots = MiniMedSlots()
+
+    private val source = MutableStateFlow(false)
+    private val holds = MutableStateFlow(0)
+    private var wantedSince: Instant? = null
+    private var rebound = false
+
+    override val readings: Flow<List<Reading>> = out.receiveAsFlow()
+
+    override fun onBluetoothOn() = Unit
+
+    override fun onBluetoothOff() = Unit
+
+    /** MiniMed is the source (the app's): the listener stays bound while it is, or while a page [hold]s it. */
+    fun setSource(on: Boolean) {
+        source.value = on
+    }
+
+    /** A page that reads the channel is open (setup's step, Settings › Source › MiniMed): keeps the listener bound. */
+    fun hold(): AutoCloseable {
+        holds.value += 1
+        return AutoCloseable { holds.value -= 1 }
+    }
+
+    /** Look again now (a page resumed: access may have changed). */
+    fun refresh() {
+        events.trySend(Event.Refresh)
+    }
+
+    /** Check the installed MiniMed version now, even if it was checked (*Check again*). */
+    fun checkAgain() {
+        events.trySend(Event.Check(force = true))
+    }
+
+    /** Check the installed version when it hasn't been (setup, as soon as access is on). */
+    fun ensureChecked() {
+        events.trySend(Event.Check(force = false))
+    }
+
+    // MARK: MiniMedFeed.Receiver (MiniMed's looper: hand off only)
+
+    override fun posted(
+        pkg: String,
+        versionCode: Long,
+        snapshot: MiniMedSnapshot,
+        vocabulary: LoadedVocabulary,
+    ) {
+        events.trySend(Event.Posted(pkg, versionCode, snapshot, vocabulary))
+    }
+
+    override fun refused(pkg: String) {
+        events.trySend(Event.Refused(pkg))
+    }
+
+    override fun removed(pkg: String) {
+        events.trySend(Event.Removed(pkg))
+    }
+
+    override fun updated(pkg: String) {
+        events.trySend(Event.Check(force = false))
+    }
+
+    /** Runs for the app's life: posts are decided whether or not the hub collects (it gets them when it does). */
+    fun start(scope: CoroutineScope) {
+        MiniMedFeed.receiver = this
+        MiniMedFeed.reread?.invoke()
+        scope.launch {
+            combine(source, holds) { s, h -> s || h > 0 }.distinctUntilChanged().collect { w ->
+                MiniMedFeed.wanted.value = w
+                wantedSince = if (w) clock.now() else null
+                rebound = false
+                if (w && phone.accessGranted() && !phone.connected.value) phone.rebind()
+                events.trySend(Event.Refresh)
+            }
+        }
+        scope.launch { phone.connected.collect { events.trySend(Event.Refresh) } }
+        scope.launch { phone.devOptions.collect { events.trySend(Event.Refresh) } }
+        scope.launch { careLink.collect { events.trySend(Event.Refresh) } }
+        scope.launch { life.collect { events.trySend(Event.Refresh) } }
+        scope.launch { checking.collect { events.trySend(Event.Refresh) } }
+        scope.launch {
+            slots = slotsOf(store.data.first())
+            while (true) {
+                val wait = if (slots.state.pending != null) SETTLE_TICK_MS else TICK_MS
+                val e = withTimeoutOrNull(wait) { events.receive() }
+                try {
+                    e?.let { handle(it) }
+                    flush()
+                    publish()
+                } catch (x: CancellationException) {
+                    throw x
+                } catch (x: Exception) {
+                    log("minimed source: ${x.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    private suspend fun handle(e: Event) {
+        when (e) {
+            is Event.Posted -> {
+                posted(e)
+            }
+
+            is Event.Refused -> {
+                val now = clock.now().epochSecond
+                store.update { it.copy(lastPostS = now, lastState = MiniMedState.NotRecognised.name, refusedInARow = it.refusedInARow + 1) }
+            }
+
+            is Event.Removed -> {
+                store.update { it.copy(removed = true) }
+            }
+
+            is Event.Check -> {
+                val pkg = phone.installed() ?: return
+                val code = phone.versionCode(pkg) ?: return
+                if (!e.force && record(store.data.first(), pkg, code) != null) return
+                val v = withContext(phone.worker) { phone.vocabulary(pkg, code) }
+                if (v == null) {
+                    save(MiniMedCheckRecord(pkg, code, phone.versionName(pkg).orEmpty(), MiniMedCheck.Failed.id, 0, 1, listOf("words")))
+                } else {
+                    check(v)
+                }
+            }
+
+            Event.Refresh -> {
+                Unit
+            }
+        }
+    }
+
+    private suspend fun posted(e: Event.Posted) {
+        var st = store.data.first()
+        val t = e.snapshot.postTime.epochSecond
+        // the listener's connect hands the current post again: one already read is skipped
+        if (t <= st.lastPostS && st.lastState != null) return
+        val rec = record(st, e.pkg, e.versionCode) ?: check(e.vocabulary)
+        st = store.data.first()
+        if (rec.check == MiniMedCheck.Failed.id) {
+            // nothing it posts is read: the check failed (AppChanged), MiniMed is still posting
+            store.update { it.copy(lastPostS = t, removed = false) }
+            return
+        }
+        val post = MiniMedRead.decide(e.snapshot, e.vocabulary.words)
+        if (post.state == MiniMedState.Ignored) return
+        val changed = st.lastState != post.state.name || st.message != post.message
+        store.update {
+            it.copy(
+                lastPostS = t,
+                lastState = post.state.name,
+                message = post.message,
+                messageKind = post.messageKind?.id,
+                refusedInARow = if (post.state == MiniMedState.NotRecognised) it.refusedInARow + 1 else 0,
+                removed = false,
+                sinceS = if (changed || it.sinceS == 0L) t else it.sinceS,
+                unit = post.unit?.key ?: it.unit,
+            )
+        }
+        emit(slots.offer(MiniMedSlots.Post(t, post.state, post.mgdl, post.arrows)))
+    }
+
+    /** Runs the self-check of [v], stores and returns its record. */
+    private suspend fun check(v: LoadedVocabulary): MiniMedCheckRecord {
+        val name = phone.versionName(v.pkg).orEmpty()
+        checking.value = MiniMedChecking(v.pkg, v.versionCode, name, 0, 0)
+        val r =
+            try {
+                withContext(phone.worker) {
+                    phone.check(v) { done, total -> checking.value = MiniMedChecking(v.pkg, v.versionCode, name, done, total) }
+                }
+            } finally {
+                checking.value = null
+            }
+        log("minimed check ${v.pkg} ${v.versionCode}: ${r.check.id} ${r.passed}/${r.total}")
+        val rec =
+            MiniMedCheckRecord(
+                v.pkg,
+                v.versionCode,
+                name,
+                r.check.id,
+                r.passed,
+                r.total,
+                r.failed.take(MAX_FAILED),
+                clock.now().epochSecond,
+            )
+        save(rec)
+        return rec
+    }
+
+    private suspend fun save(rec: MiniMedCheckRecord) {
+        store.update { st ->
+            st.copy(checks = (st.checks.filterNot { it.pkg == rec.pkg && it.versionCode == rec.versionCode } + rec).takeLast(KEEP_CHECKS))
+        }
+    }
+
+    private fun record(
+        st: MiniMedSourceState,
+        pkg: String?,
+        code: Long?,
+    ): MiniMedCheckRecord? = st.checks.lastOrNull { it.pkg == pkg && it.versionCode == code }
+
+    private suspend fun flush() {
+        if (slots.state.pending == null) return
+        emit(slots.flush(clock.now().epochSecond))
+    }
+
+    private suspend fun emit(found: List<MiniMedSlots.Slot>) {
+        val s = slots.state
+        store.update {
+            it.copy(
+                offsets = s.offsets,
+                phase = s.phase,
+                lastSlotS = s.lastT,
+                lastSlotMgdl = s.lastMgdl,
+                pending = s.pending?.let { p -> MiniMedPendingPost(p.t, p.state.name, p.mgdl, p.arrows) },
+                lastReadingS = maxOf(it.lastReadingS, found.maxOfOrNull { r -> r.t } ?: 0L),
+            )
+        }
+        if (found.isEmpty()) return
+        out.trySend(found.map { Reading(Instant.ofEpochSecond(it.t), it.mgdl, it.rate, SourceId.MiniMed) })
+    }
+
+    private fun slotsOf(st: MiniMedSourceState): MiniMedSlots =
+        MiniMedSlots(
+            MiniMedSlots.State(
+                offsets = st.offsets,
+                phase = st.phase,
+                lastT = st.lastSlotS,
+                lastMgdl = st.lastSlotMgdl,
+                pending =
+                    st.pending?.let { p ->
+                        MiniMedState.entries.firstOrNull { it.name == p.state }?.let { MiniMedSlots.Post(p.t, it, p.mgdl, p.arrows) }
+                    },
+            ),
+        )
+
+    private suspend fun publish() {
+        val now = clock.now()
+        val st = store.data.first()
+        val access = phone.accessGranted()
+        val connected = phone.connected.value
+        val pkg = phone.installed()
+        val code = pkg?.let(phone::versionCode)
+        val rec = record(st, pkg, code)
+        val running = checking.value?.takeIf { it.pkg == pkg && it.versionCode == code }
+        val check =
+            if (running !=
+                null
+            ) {
+                MiniMedCheck.Checking
+            } else {
+                rec?.check?.let { id -> MiniMedCheck.entries.firstOrNull { it.id == id } }
+            }
+        val last = st.lastState?.let { s -> MiniMedState.entries.firstOrNull { it.name == s } }
+        val kind = MiniMedMessageKind.of(st.messageKind)
+        val facts =
+            MiniMedFacts(
+                access = access,
+                installed = pkg != null,
+                check = check ?: MiniMedCheck.Checking,
+                removed = st.removed,
+                lastPostAge =
+                    st.lastPostS.takeIf { it > 0 }?.let {
+                        Duration
+                            .between(
+                                Instant.ofEpochSecond(it),
+                                now,
+                            ).coerceAtLeast(Duration.ZERO)
+                    },
+                lastPost = last,
+                refusedInARow = st.refusedInARow,
+                messageKind = kind,
+            )
+        val channel = MiniMedHealth.channel(facts)
+        val health = MiniMedHealth.combine(channel, careLink.first())
+        val lastReading = st.lastReadingS.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
+        val waitingForListener = access && !connected && st.lastPostS == 0L
+        statusFlow.value =
+            when {
+                health.notification == MiniMedChannelState.Live || health.careLink?.fine == true -> {
+                    lastReading?.let { SourceStatus.Live(it) } ?: SourceStatus.Connecting
+                }
+
+                waitingForListener || health.notification == MiniMedChannelState.WarmingUp -> {
+                    SourceStatus.Connecting
+                }
+
+                else -> {
+                    SourceStatus.Interrupted(
+                        lastReading ?: st.lastPostS.takeIf { it > 0 }?.let(Instant::ofEpochSecond) ?: now,
+                        health.notification?.problem ?: health.careLink?.problem,
+                    )
+                }
+            }
+        sensorFlow.value =
+            if (last == MiniMedState.Message && kind == MiniMedMessageKind.WarmUp && channel == MiniMedChannelState.WarmingUp) {
+                SensorState.WarmingUp(Instant.ofEpochSecond(st.sinceS))
+            } else {
+                NsSensorLife.effective(SourceKind.MiniMed, null, life.first(), now)?.state(lastReading, now)
+                    ?: SensorState.Active(endsAt = null)
+            }
+        pageFlow.value =
+            MiniMedPage(
+                access = access,
+                connected = connected,
+                restricted = phone.mayBeRestricted(),
+                pkg = pkg,
+                versionName = pkg?.let(phone::versionName),
+                check = check,
+                checking = running,
+                result = rec,
+                devOptions = phone.devOptionsOn(),
+                channel = channel,
+                health = health,
+                lastPost = st.lastPostS.takeIf { it > 0 }?.let(Instant::ofEpochSecond),
+                lastReading = lastReading,
+                since = st.sinceS.takeIf { it > 0 }?.let(Instant::ofEpochSecond),
+                message = st.message,
+                messageKind = kind,
+                unit = GlucoseUnit.entries.firstOrNull { it.key == st.unit },
+            )
+        watchdog(access, connected, now)
+    }
+
+    /**
+     * The rebind the system doesn't do by itself (docs/51 "Rebind after process death or an update"): wanted, access
+     * granted, the listener not bound after [REBIND_AFTER] → ask for a rebind; still not after [TOGGLE_AFTER] → the
+     * component toggle, once per process.
+     */
+    private fun watchdog(
+        access: Boolean,
+        connected: Boolean,
+        now: Instant,
+    ) {
+        val since = wantedSince ?: return
+        if (!access || connected) {
+            wantedSince = now
+            return
+        }
+        val waited = Duration.between(since, now)
+        if (waited >= TOGGLE_AFTER) {
+            phone.toggle()
+        } else if (waited >= REBIND_AFTER && !rebound) {
+            rebound = true
+            phone.rebind()
+        }
+    }
+
+    companion object {
+        private const val TICK_MS = 30_000L
+        private const val SETTLE_TICK_MS = 1_000L
+        private const val BUFFERED_BATCHES = 64
+        private const val KEEP_CHECKS = 3
+        private const val MAX_FAILED = 20
+        val REBIND_AFTER: Duration = Duration.ofSeconds(3)
+        val TOGGLE_AFTER: Duration = Duration.ofSeconds(15)
+    }
+}

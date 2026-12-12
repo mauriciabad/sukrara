@@ -71,6 +71,10 @@ import app.mauri.sukrara.integrations.localserver.NightscoutApiViewModel
 import app.mauri.sukrara.integrations.localserver.NsApiState
 import app.mauri.sukrara.integrations.localserver.XdripServer
 import app.mauri.sukrara.integrations.localserver.XdripViewModel
+import app.mauri.sukrara.integrations.minimed.AndroidMiniMedPhone
+import app.mauri.sukrara.integrations.minimed.MiniMedApp
+import app.mauri.sukrara.integrations.minimed.MiniMedSource
+import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
 import app.mauri.sukrara.integrations.nightscout.NightscoutUploader
 import app.mauri.sukrara.integrations.nightscout.NightscoutViewModel
 import app.mauri.sukrara.integrations.nightscout.NsState
@@ -131,6 +135,8 @@ class IntegrationsModule(
     libreLinkUpState: StateStore<LluSourceState>,
     /** Whom the LibreLinkUp source reads (kept with whose glucose and where from). */
     libreLinkUpConfig: LluSourceConfig,
+    /** The MiniMed source's checks of MiniMed's versions, its newest post and the pump's grid. */
+    miniMedState: StateStore<MiniMedSourceState>,
     /**
      * LibreLinkUp is about to read another person than the one whose readings this phone holds: their readings and
      * the treatments logged here go, monitoring starts over (two people's glucose never mix).
@@ -164,6 +170,8 @@ class IntegrationsModule(
     connectIq: ConnectIqPort = ConnectIq(context, log),
     /** A debug build's fake LibreLinkUp (scheme to host:port, every region), null = Abbott's hosts (release: always). */
     libreLinkUpServer: Pair<String, String>? = null,
+    /** A debug build's MiniMed Mobile stand-in (tools/minimed-fake), read without Medtronic's pin; null = MiniMed's only. */
+    miniMedPackage: String? = null,
     /** A LibreView maintenance window of the LibreLinkUp account's region begins in an hour: the app's heads-up. */
     maintenanceAhead: (MaintenanceWindow) -> Unit = {},
     /** The phone's own treatment entry, for entries from Sukrara on the watch (the treatments module's). */
@@ -253,6 +261,15 @@ class IntegrationsModule(
             ),
             maintenanceAhead,
         )
+
+    /** MiniMed Mobile on this phone and Sukrara's notification access (the MiniMed source's channel, docs/51). */
+    val miniMedPhone = AndroidMiniMedPhone(context)
+
+    /** Glucose from a MiniMed pump, when it is the source (docs/51): MiniMed Mobile's notification (CareLink: M3). */
+    val miniMedSource =
+        MiniMedSource(miniMedPhone, miniMedState, clock, sensorLife(SourceKind.MiniMed), log = log).also {
+            MiniMedApp.extra = miniMedPackage
+        }
 
     val libreView =
         LibreViewUploader(
@@ -386,6 +403,7 @@ class IntegrationsModule(
     }
 
     fun start(scope: CoroutineScope) {
+        miniMedSource.start(scope)
         nightscout.start(scope)
         libreView.start(scope)
         tidepool.start(scope)

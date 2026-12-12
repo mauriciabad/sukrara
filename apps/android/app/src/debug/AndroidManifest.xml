@@ -5,6 +5,11 @@
 <!-- Debug builds only: adb tools. DUMP is held by the shell, never by other apps. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- the MINIMED command's stand-in for MiniMed Mobile (tools/minimed-fake): debug builds only -->
+    <queries>
+        <package android:name="app.mauri.sukrara.fake.minimed" />
+    </queries>
+
     <application>
         <receiver
             android:name=".debug.DebugReceiver"

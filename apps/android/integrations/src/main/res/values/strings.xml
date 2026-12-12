@@ -477,4 +477,5 @@
     <string name="in_lv_send_again_title">Send to LibreView again?</string>
     <string name="in_lv_send_again_text">First, in the Libre app, sign out and sign in again with the same account. Once LibreLinkUp gets your glucose again, Sukrara sends your treatments again, and stops again if the Libre app does.</string>
     <string name="in_lv_send_again">Send again</string>
+    <string name="in_minimed_listener">MiniMed Mobile\'s glucose</string>
 </resources>
