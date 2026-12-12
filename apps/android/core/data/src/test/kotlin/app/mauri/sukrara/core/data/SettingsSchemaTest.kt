@@ -76,6 +76,7 @@ class SettingsSchemaTest {
                 app.mauri.sukrara.core.data.secure.SecretName.JUGGLUCO,
                 app.mauri.sukrara.core.data.secure.SecretName.NIGHTSCOUT_SOURCE,
                 app.mauri.sukrara.core.data.secure.SecretName.LIBRE_LINK_UP_SOURCE,
+                app.mauri.sukrara.core.data.secure.SecretName.CARELINK_SOURCE,
             ).map { "secure:$it" }
                 .toSet(),
             secrets.map { it.android }.toSet(),

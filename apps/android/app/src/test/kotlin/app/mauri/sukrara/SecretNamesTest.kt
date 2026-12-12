@@ -39,6 +39,7 @@ class SecretNamesTest {
                 LibreViewLogin.NAME,
                 PairingStore.NAME,
                 SecretName.JUGGLUCO, // JugglucoSecret writes it by this name
+                SecretName.CARELINK_SOURCE, // the MiniMed source's CareLink account (docs/51 M3 writes it)
             )
         assertEquals(SecretName.ALL, used)
     }

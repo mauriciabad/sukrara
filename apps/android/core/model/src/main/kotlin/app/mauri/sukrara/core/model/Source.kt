@@ -26,24 +26,60 @@ enum class Person(
 /**
  * What a source says of the sensor's life (contracts/sources/sources.json `life`, docs/44 decision 10): [Full] = its
  * start and length; [Start] = the start, not the length (the source's wear setting gives it); [MaybeStart] = a start
- * only when one is logged (a Nightscout site's *Sensor Start*); [None] = nothing. A manual start (your glucose) is
- * offered where the start may be missing ([manualStart]).
+ * only when one is logged (a Nightscout site's *Sensor Start*); [MaybeEnd] = the end when it says one (MiniMed's
+ * CareLink: the time left; the start is the end less the wear setting), never the start; [None] = nothing. A manual
+ * start (your glucose) is offered where the start may be missing ([manualStart]).
  */
 enum class SourceLife {
     Full,
     Start,
     MaybeStart,
+    MaybeEnd,
     None,
     ;
 
     val id: String get() = name.replaceFirstChar(Char::lowercase)
 
     /** The person may set when the sensor started (the Sensor page): the source may not say it. */
-    val manualStart: Boolean get() = this == MaybeStart || this == None
+    val manualStart: Boolean get() = this == MaybeStart || this == MaybeEnd || this == None
 }
 
 /** How the source picker groups a source: by what the person feels (contracts/sources/sources.json `group`). */
 enum class SourceGroup { Offline, Network, Online, Sukrara }
+
+/**
+ * One way a source with several reads its data (contracts/sources/sources.json `channels`, docs/51 D1): MiniMed's
+ * notification on this phone (offline, about a minute late, no backfill) and CareLink (online, 24 h back). The Android
+ * side of each: whose glucose it can bring ([persons]), offline, the usual delay, backfill and the reading ids it stores.
+ */
+enum class SourceChannel(
+    val id: String,
+    val persons: Set<Person>,
+    val offline: Boolean,
+    val delaySeconds: Int,
+    val backfill: Boolean,
+    val readings: Set<SourceId>,
+) {
+    /** MiniMed Mobile's ongoing status notification, read on this phone (docs/49): your glucose only. */
+    Notification(
+        "notification",
+        setOf(Person.Yours),
+        offline = true,
+        delaySeconds = 65,
+        backfill = false,
+        readings = setOf(SourceId.MiniMed),
+    ),
+
+    /** Medtronic's CareLink: the wearer's own login, or a care partner's account for someone else's glucose. */
+    CareLink(
+        "careLink",
+        setOf(Person.Yours, Person.Theirs),
+        offline = false,
+        delaySeconds = 90,
+        backfill = true,
+        readings = setOf(SourceId.CareLink),
+    ),
+}
 
 /**
  * Where the glucose comes from (schema `source.kind`), with what it declares in contracts/sources/sources.json: the
@@ -69,6 +105,17 @@ enum class SourceKind(
      * say it (sources.json `wear`); null = the source says it.
      */
     val wear: String?,
+    /**
+     * The ways it reads (sources.json `channels`); empty = one way, its own fields. With channels, [offline], [group],
+     * [delaySeconds], [backfill] and [readings] are your glucose's (every channel); someone else's come from the
+     * channels that bring it ([offline] etc. with a person).
+     */
+    val channels: List<SourceChannel> = emptyList(),
+    /**
+     * The picker and setup offer it. False while the source has no working channel yet: MiniMed until its notification
+     * channel (docs/51 M2) or CareLink (M3) lands; a stored MiniMed answer still reads (nothing stores one yet).
+     */
+    val offered: Boolean = true,
 ) {
     /** Sukrara reads the sensor itself (a Libre 3 by NFC + Bluetooth, the other families by Bluetooth). */
     Sensor(
@@ -134,6 +181,26 @@ enum class SourceKind(
         wear = SettingsSpec.Keys.LIBRE_LINK_UP_WEAR,
     ),
 
+    /**
+     * A MiniMed 780G (docs/51): MiniMed Mobile's notification on this phone (offline) and Medtronic's CareLink (online,
+     * 24 h back, boluses and meals, the sensor's time left), one source with two channels. Someone else's glucose comes
+     * through CareLink only (a care partner account). Not offered yet ([offered]).
+     */
+    MiniMed(
+        "miniMed",
+        setOf(Person.Yours, Person.Theirs),
+        firstHand = true,
+        offline = true,
+        group = SourceGroup.Offline,
+        delaySeconds = 65,
+        backfill = true,
+        readings = setOf(SourceId.MiniMed, SourceId.CareLink),
+        life = SourceLife.MaybeEnd,
+        wear = SettingsSpec.Keys.MINI_MED_WEAR,
+        channels = listOf(SourceChannel.Notification, SourceChannel.CareLink),
+        offered = false,
+    ),
+
     /** Sukrara on another phone or Mac shares it (over the internet, or Bluetooth nearby): a Sukrara stream. */
     Sukrara(
         "sukrara",
@@ -149,11 +216,37 @@ enum class SourceKind(
     ),
     ;
 
+    /** The channels that bring [person]'s glucose (all of them for a source of one way: none listed). */
+    fun channelsFor(person: Person): List<SourceChannel> = channels.filter { person in it.persons }
+
+    /** Works offline for [person]: a channel that brings it does (sources.json `channels`). */
+    fun offline(person: Person): Boolean = channelsFor(person).takeIf { it.isNotEmpty() }?.any { it.offline } ?: offline
+
+    /** The picker's group for [person]: offline when a channel that brings it works offline, else online. */
+    fun group(person: Person): SourceGroup =
+        if (channels.isEmpty()) {
+            group
+        } else if (offline(person)) {
+            SourceGroup.Offline
+        } else {
+            SourceGroup.Online
+        }
+
+    /** The usual delay for [person]: the quickest channel that brings it. */
+    fun delaySeconds(person: Person): Int = channelsFor(person).minOfOrNull { it.delaySeconds } ?: delaySeconds
+
+    /** Fills gaps for [person]: a channel that brings it does. */
+    fun backfill(person: Person): Boolean = channelsFor(person).takeIf { it.isNotEmpty() }?.any { it.backfill } ?: backfill
+
+    /** The reading ids stored for [person]: every channel's that brings it. */
+    fun readings(person: Person): Set<SourceId> =
+        channelsFor(person).takeIf { it.isNotEmpty() }?.flatMapTo(LinkedHashSet()) { it.readings } ?: readings
+
     companion object {
         fun of(id: String?): SourceKind? = entries.firstOrNull { it.id == id }
 
-        /** The sources the picker offers for [person], in the picker's order (grouped). */
-        fun forPerson(person: Person): List<SourceKind> = entries.filter { person in it.persons }
+        /** The sources the picker offers for [person], in the picker's order (grouped); never one not [offered] yet. */
+        fun forPerson(person: Person): List<SourceKind> = entries.filter { it.offered && person in it.persons }
     }
 }
 
@@ -192,8 +285,11 @@ data class SourceSpec(
      */
     val officialAppUploads: Boolean get() = person == Person.Yours && kind == SourceKind.LibreLinkUp
 
-    /** An online source (a Nightscout site, LibreLinkUp): needs internet, readings a few minutes late, no Bluetooth of its own. */
-    val online: Boolean get() = kind.group == SourceGroup.Online
+    /**
+     * An online source (a Nightscout site, LibreLinkUp, someone else's MiniMed through CareLink): needs internet,
+     * readings a few minutes late, no Bluetooth of its own.
+     */
+    val online: Boolean get() = kind.group(person) == SourceGroup.Online
 
     /** This phone talks to the sensor itself (Bluetooth, NFC). */
     val readsSensor: Boolean get() = kind == SourceKind.Sensor

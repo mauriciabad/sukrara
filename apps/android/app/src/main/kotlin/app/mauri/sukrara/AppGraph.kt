@@ -1772,6 +1772,9 @@ class AppGraph(
 
             // the follower engine's identity and state are credential-encrypted: nothing to follow before the unlock
             SourceKind.Sukrara -> if (unlocked.value) follower.engine.takeIf { it.isFollowing() } else null
+
+            // no channel yet (docs/51: the notification M2, CareLink M3); not offered, so nothing picks it
+            SourceKind.MiniMed -> null
         }
 
     /**
@@ -1823,6 +1826,11 @@ class AppGraph(
                     follower.engine.isFollowing() -> Readiness.Ready
                     else -> Readiness.Nothing
                 }
+            }
+
+            // no channel yet (docs/51 M2, M3)
+            SourceKind.MiniMed -> {
+                Readiness.Nothing
             }
         }
 

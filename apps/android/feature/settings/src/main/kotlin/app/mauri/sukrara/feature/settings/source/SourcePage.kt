@@ -220,7 +220,8 @@ fun SourcePageContent(
             }
         }
 
-        SourceKind.Nightscout, SourceKind.LibreLinkUp -> {
+        // MiniMed's rows (MiniMedSourceRows) come through the same slot with its channels (docs/51 M2, M3)
+        SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.MiniMed -> {
             siteRows()
         }
 

@@ -20,6 +20,8 @@
     <string name="badge_sensor_ended_short">Terminado</string>
     <string name="badge_replace_in">Cambiar en %1$s</string>
     <string name="badge_sensor_ended_in">Terminado · Cambiar en %1$s</string>
+    <string name="badge_replace_on_pump">Cambiar en tu bomba</string>
+    <string name="badge_sensor_ended_on_pump">Terminado · Cambiar en tu bomba</string>
     <string name="card_app_libre">la app Libre</string>
     <string name="card_app_juggluco">Juggluco</string>
     <string name="card_app_its">su app</string>
@@ -92,6 +94,7 @@
     <string name="a11y_almost_ready">Sensor casi listo, esperando la primera lectura</string>
     <string name="a11y_sensor_ended">Sensor terminado. Cambiar sensor</string>
     <string name="a11y_sensor_ended_in">Sensor terminado. Cámbialo en %1$s</string>
+    <string name="a11y_sensor_ended_on_pump">Sensor terminado. Cámbialo en tu bomba</string>
     <string name="a11y_sensor_ends">El sensor termina en %1$s</string>
     <plurals name="a11y_muted_left">
         <item quantity="one">Alertas silenciadas, queda %1$s</item>

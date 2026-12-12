@@ -5,11 +5,24 @@ package app.mauri.sukrara.core.model
 
 import java.time.Instant
 
-/** A sensor a source said started: its [id] (a new id = a new sensor) and its start ([startS], epoch s). */
+/**
+ * A sensor a source said: its [id] (a new id = a new sensor) and its start ([startS], epoch s), or, for a source that
+ * says the end instead (life `maybeEnd`: MiniMed's CareLink, the time left), its end ([endS]): the start is then the
+ * end less the wear length ([startS] unused).
+ */
 data class SaidSensor(
     val id: String,
     val startS: Long,
-)
+    val endS: Long? = null,
+) {
+    companion object {
+        /** A sensor known by its end (life `maybeEnd`). */
+        fun ending(
+            id: String,
+            endS: Long,
+        ) = SaidSensor(id, 0, endS)
+    }
+}
 
 /** Where a sensor's start came from: the source, or the person on the Sensor page. */
 enum class LifeFrom { Source, Manual }
@@ -59,7 +72,8 @@ data class LifeSettings(
  * THE sensor life of a source that doesn't say all of it (contracts/sources/sensor-life.json, docs/44 decision 10):
  * the source's start unless it's ahead of now; a manual start only where the source may not say one
  * ([SourceLife.manualStart]), for your glucose, never ahead of now; the newer wins, the source's on a tie. The length is
- * the source's wear setting (or the default). The Mac's `SensorLives` is the same rule.
+ * the source's wear setting (or the default). A source that says the end ([SaidSensor.endS]) keeps it: its start is
+ * the end less that length. The Mac's `SensorLives` is the same rule.
  */
 object SensorLives {
     /** The id of a sensor the person started by hand: a new start is a new sensor (its reminders start again). */
@@ -76,22 +90,25 @@ object SensorLives {
         manualStartS: Long?,
         nowS: Long,
     ): SensorSpan? {
-        val source = said?.takeIf { it.startS <= nowS }
+        val wearS = wearMin(wearMin) * 60L
+        // the source's sensor and its start (a said end less the wear length), unless ahead of now
+        val source = said?.let { s -> (s.endS?.minus(wearS) ?: s.startS).takeIf { it <= nowS }?.let { s to it } }
         val manual =
             manualStartS?.takeIf { life.manualStart && person == Person.Yours && it > 0 && it <= nowS }
-        val (id, start, from) =
-            when {
-                source != null && (manual == null || source.startS >= manual) -> Triple(source.id, source.startS, LifeFrom.Source)
-                manual != null -> Triple(manualId(manual), manual, LifeFrom.Manual)
-                else -> return null
+        return when {
+            source != null && (manual == null || source.second >= manual) -> {
+                val (s, start) = source
+                SensorSpan(s.id, start, start + SensorTiming.DEFAULT_WARMUP_MIN * 60L, s.endS ?: (start + wearS), LifeFrom.Source)
             }
-        return SensorSpan(
-            id,
-            start,
-            start + SensorTiming.DEFAULT_WARMUP_MIN * 60L,
-            start + wearMin(wearMin) * 60L,
-            from,
-        )
+
+            manual != null -> {
+                SensorSpan(manualId(manual), manual, manual + SensorTiming.DEFAULT_WARMUP_MIN * 60L, manual + wearS, LifeFrom.Manual)
+            }
+
+            else -> {
+                null
+            }
+        }
     }
 
     /** [of] for [kind] with the person's [settings]. */

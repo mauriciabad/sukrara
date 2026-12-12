@@ -29,6 +29,8 @@ object ReadingRank {
         buildMap {
             for (s in SourceKind.Sensor.readings) put(s.id, Rank.Sensor)
             put(SourceId.Juggluco.id, Rank.PhoneApp)
+            // MiniMed Mobile's notification ranks above CareLink, which only fills its gaps (docs/51 D2)
+            put(SourceId.MiniMed.id, Rank.PhoneApp)
             // the Mac's Juggluco on the network: never stored here, ranked as the contract says
             put("juggluco-lan", Rank.Network)
             for (s in SourceId.Online) put(s.id, Rank.Online)

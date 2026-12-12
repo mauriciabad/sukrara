@@ -58,6 +58,7 @@
     <string name="banner_move_action">Pasar a Sukrara</string>
     <string name="reason_ended_body_juggluco">Este sensor ha llegado a su fin. Ponte uno nuevo e inícialo en Juggluco.</string>
     <string name="reason_ended_body_uploader">Este sensor ha llegado a su fin. Ponte uno nuevo e inícialo en la app que sube a Nightscout. Si Nightscout no dice cuándo, indica el inicio en Sensor.</string>
+    <string name="reason_ended_body_pump">Este sensor ha llegado a su fin. Inicia uno nuevo con tu bomba y MiniMed Mobile.</string>
     <string name="reason_sensor_action">Sensor</string>
     <string name="reason_ended_action">Emparejar sensor nuevo</string>
     <string name="reason_clock_title">El reloj del móvil va atrasado</string>

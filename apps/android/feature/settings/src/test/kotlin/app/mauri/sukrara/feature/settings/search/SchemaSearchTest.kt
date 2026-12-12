@@ -164,6 +164,11 @@ class SchemaSearchTest {
             "sharing.nostr" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
+            // the MiniMed source (docs/51): no rows until its channels land (M2 the notification, M3 CareLink)
+            "source.careLinkCountry" to "MiniMed's CareLink rows come with docs/51 M3",
+            "source.careLinkPatient" to "MiniMed's CareLink rows come with docs/51 M3",
+            "source.careLinkSecret" to "MiniMed's CareLink rows come with docs/51 M3",
+            "source.miniMedWear" to "Settings › Sensor's row for MiniMed comes with docs/51 M2",
         )
 
     /** The pages a schema `section` may be on (the section of the overview row the page is under). */

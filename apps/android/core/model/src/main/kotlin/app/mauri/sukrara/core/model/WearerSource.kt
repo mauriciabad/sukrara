@@ -34,7 +34,7 @@ data class WearerSource(
 
     companion object {
         /** The sources a wearer shares from (status.json `sources`). */
-        val SHARED = setOf(SourceKind.Sensor, SourceKind.PhoneApp, SourceKind.Nightscout, SourceKind.LibreLinkUp)
+        val SHARED = setOf(SourceKind.Sensor, SourceKind.PhoneApp, SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.MiniMed)
 
         val FINE = setOf("live", "late", "connecting", "warmingUp")
 
@@ -64,6 +64,10 @@ data class WearerSource(
                     "notShared",
                     "stopped",
                     "maintenance",
+                    "notificationAccess",
+                    "pumpOutOfRange",
+                    "pumpAppQuiet",
+                    "pumpAppChanged",
                 )
 
         /** The sensor families a follower names (status.json `sensors`: brand names, the same in every language). */

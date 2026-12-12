@@ -47,6 +47,7 @@
     <string name="alert_context_wearer_phone_app">nada de Juggluco</string>
     <string name="alert_context_wearer_nightscout">nada de su sitio de Nightscout</string>
     <string name="alert_context_wearer_libre_link_up">nada de LibreLinkUp</string>
+    <string name="alert_context_wearer_mini_med">nada de MiniMed</string>
     <string name="alert_text_no_data_last">Última lectura %1$s · %2$s</string>
     <string name="alert_relaxed_subtext">Avisos cada %1$s</string>
 

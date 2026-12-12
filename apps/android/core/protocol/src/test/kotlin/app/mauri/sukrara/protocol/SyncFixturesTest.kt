@@ -297,7 +297,8 @@ class SyncFixturesTest {
      * The wearer's source status (#265, PROTOCOL-v2 "Source status"): LibreLinkUp working, then quiet (the issue's case)
      * with the heartbeat repeating it, an older copy from a backlog ignored, one from a roster stranger rejected, one from
      * a clock more than 5 min ahead rejected (it would keep a dead phone "connected"), LibreView's maintenance with its
-     * end, and the phone reading the sensor itself (its family). The newest `created_at` wins.
+     * end, MiniMed's pump out of range of the phone (#216: a value added without a version change), and the phone
+     * reading the sensor itself (its family). The newest `created_at` wins.
      */
     private fun sourceStatus(): List<Step> {
         fun status(dev: KeyPair, p: StatusPayload, at: Long) = f.status(dev, g1.public, v.sid, p, at)
@@ -317,6 +318,7 @@ class SyncFixturesTest {
                 status(d, StatusPayload("libreLinkUp", "maintenance", until = now + 3600, every = 900), now - 900),
                 "accepted:status",
             ),
+            step("status-minimed", status(d, StatusPayload("miniMed", "pumpOutOfRange"), now - 600), "accepted:status"),
             step("status-sensor", status(d, StatusPayload("sensor", "noReadings", sensor = "libre3"), now - 240), "accepted:status"),
         )
     }

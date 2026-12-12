@@ -273,6 +273,11 @@
     <string name="ds_source_librelinkup">LibreLinkUp</string>
     <string name="ds_source_librelinkup_means">The Libre app shares your glucose here · about 1 min late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
     <string name="ds_source_librelinkup_means_theirs">Their Libre app shares with your LibreLinkUp account · about 1 min late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
+    <string name="ds_source_minimed">MiniMed Mobile</string>
+    <string name="ds_source_minimed_theirs">MiniMed CareLink</string>
+    <string name="ds_source_minimed_means">Every 5 min from its notification</string>
+    <string name="ds_source_minimed_means_theirs">Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down</string>
+    <string name="ds_source_short_minimed">MiniMed</string>
     <string name="ds_online_llu_no_new">Nothing new from LibreLinkUp: its last reading was %1$s. Open the Libre app: it may have stopped uploading.</string>
     <string name="ds_online_llu_no_glucose">LibreLinkUp has no glucose yet. The Libre app sends it once its sensor runs.</string>
     <string name="ds_online_llu_signed_out">LibreLinkUp refused the password. Sign in again.</string>
@@ -365,6 +370,8 @@
     <string name="ds_wearer_from_nightscout">their Nightscout site</string>
     <string name="ds_wearer_name_libre_link_up">LibreLinkUp</string>
     <string name="ds_wearer_from_libre_link_up">LibreLinkUp</string>
+    <string name="ds_wearer_name_mini_med">MiniMed</string>
+    <string name="ds_wearer_from_mini_med">MiniMed</string>
     <string name="ds_wearer_from_phone">their phone</string>
     <string name="ds_wearer_st_no_readings">The sensor may be out of range of their phone.</string>
     <string name="ds_wearer_st_bluetooth_off">Bluetooth is off on their phone.</string>
@@ -388,4 +395,13 @@
     <string name="ds_wearer_st_not_shared">No one shares with their account any more.</string>
     <string name="ds_wearer_st_stopped">It stopped answering Sukrara; an update of Sukrara may fix it.</string>
     <string name="ds_wearer_st_maintenance">LibreView is down for maintenance; it comes back by itself.</string>
+    <string name="ds_wearer_st_notification_access">Sukrara on their phone can\'t read MiniMed Mobile\'s notification.</string>
+    <string name="ds_wearer_st_pump_out_of_range">Their pump is out of range of their phone.</string>
+    <string name="ds_wearer_st_pump_app_quiet">MiniMed Mobile on their phone isn\'t posting.</string>
+    <string name="ds_wearer_st_pump_app_changed">Sukrara can\'t read MiniMed Mobile since its update.</string>
+    <!-- MiniMed's notification channel, the wearer's own source (docs/51 "States and exits"); the words of M2's screens may refine them -->
+    <string name="ds_minimed_access">Sukrara can\'t read notifications.</string>
+    <string name="ds_minimed_out_of_range">Pump out of range of the phone.</string>
+    <string name="ds_minimed_quiet">No notification from MiniMed Mobile. It may be closed, or its status notification off.</string>
+    <string name="ds_minimed_changed">MiniMed Mobile changed its notification. Sukrara shows no glucose from it until an update of Sukrara reads it.</string>
 </resources>

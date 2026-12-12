@@ -75,6 +75,7 @@
     <string name="reason_ended_body_juggluco">This sensor has reached its end. Apply a new one and start it in Juggluco.</string>
     <!-- The sensor ended, with a Nightscout site as the source: the new one starts in the app that uploads to it -->
     <string name="reason_ended_body_uploader">This sensor has reached its end. Apply a new one and start it in the app that uploads to Nightscout. If Nightscout doesn\'t say when, set the start in Sensor.</string>
+    <string name="reason_ended_body_pump">This sensor has reached its end. Start a new one with your pump and MiniMed Mobile.</string>
     <string name="reason_sensor_action">Sensor</string>
     <string name="reason_ended_action">Pair new sensor</string>
     <string name="reason_clock_title">Phone clock is behind</string>

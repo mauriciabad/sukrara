@@ -61,6 +61,7 @@ object WearerSourceText {
             SourceKind.PhoneApp -> R.string.ds_wearer_name_phone_app
             SourceKind.Nightscout -> R.string.ds_wearer_name_nightscout
             SourceKind.LibreLinkUp -> R.string.ds_wearer_name_libre_link_up
+            SourceKind.MiniMed -> R.string.ds_wearer_name_mini_med
             else -> null
         }
 
@@ -75,6 +76,7 @@ object WearerSourceText {
             SourceKind.PhoneApp -> R.string.ds_wearer_from_phone_app
             SourceKind.Nightscout -> R.string.ds_wearer_from_nightscout
             SourceKind.LibreLinkUp -> R.string.ds_wearer_from_libre_link_up
+            SourceKind.MiniMed -> R.string.ds_wearer_from_mini_med
             else -> R.string.ds_wearer_from_phone
         }
 
@@ -112,6 +114,10 @@ object WearerSourceText {
             "notShared" to R.string.ds_wearer_st_not_shared,
             "stopped" to R.string.ds_wearer_st_stopped,
             "maintenance" to R.string.ds_wearer_st_maintenance,
+            "notificationAccess" to R.string.ds_wearer_st_notification_access,
+            "pumpOutOfRange" to R.string.ds_wearer_st_pump_out_of_range,
+            "pumpAppQuiet" to R.string.ds_wearer_st_pump_app_quiet,
+            "pumpAppChanged" to R.string.ds_wearer_st_pump_app_changed,
         )
 }
 

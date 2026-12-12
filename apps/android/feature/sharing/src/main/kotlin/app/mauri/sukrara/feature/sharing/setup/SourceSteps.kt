@@ -273,6 +273,10 @@ internal fun sourceChangeText(
             }
         }
 
+        SourceKind.MiniMed -> {
+            if (theirs) R.string.sh_setup_source_change_minimed_theirs else R.string.sh_setup_source_change_minimed
+        }
+
         SourceKind.Sukrara -> {
             if (following) R.string.sh_setup_source_change_sukrara_again else R.string.sh_setup_source_change_sukrara
         }

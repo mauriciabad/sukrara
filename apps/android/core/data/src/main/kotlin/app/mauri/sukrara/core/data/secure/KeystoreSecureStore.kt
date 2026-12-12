@@ -51,6 +51,12 @@ object SecretName {
     /** The LibreLinkUp source's email, password and token (schema `source.libreLinkUpSecret`), apart from LibreView's. */
     const val LIBRE_LINK_UP_SOURCE = "libreLinkUpSource"
 
+    /**
+     * The MiniMed source's CareLink sign-in (schema `source.careLinkSecret`): one JSON of the tokens, the region's config,
+     * the username, role and patient (docs/51 "Tokens"). Never backed up or copied: a copy reuses a refresh token.
+     */
+    const val CARELINK_SOURCE = "careLinkSource"
+
     val ALL =
         setOf(
             IDENTITY_OWNER,
@@ -60,6 +66,7 @@ object SecretName {
             NIGHTSCOUT_API_LAN,
             NIGHTSCOUT_SOURCE,
             LIBRE_LINK_UP_SOURCE,
+            CARELINK_SOURCE,
             TIDEPOOL,
             TIDEPOOL_EMAIL,
             LIBREVIEW,

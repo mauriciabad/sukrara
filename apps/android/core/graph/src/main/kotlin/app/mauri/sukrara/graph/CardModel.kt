@@ -144,6 +144,9 @@ enum class SensorRenew(
     LIBRE_APP("libreApp"),
     JUGGLUCO("juggluco"),
     ITS_APP("itsApp"),
+
+    /** MiniMed: the pump reads the sensor, a new one is started on the pump (docs/51). */
+    PUMP("pump"),
     ;
 
     companion object {
@@ -155,6 +158,7 @@ enum class SensorRenew(
                 SourceKind.PhoneApp -> JUGGLUCO
                 SourceKind.LibreLinkUp -> LIBRE_APP
                 SourceKind.Nightscout -> ITS_APP
+                SourceKind.MiniMed -> PUMP
                 SourceKind.Sensor, SourceKind.Sukrara, null -> HERE
             }
     }

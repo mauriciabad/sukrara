@@ -41,11 +41,21 @@ class SourcesContractTest {
             val kind = SourceKind.of(s.str("id"))!!
             assertEquals(kind.id, s.strings("persons").toSet(), kind.persons.map { it.id }.toSet())
             assertEquals(kind.id, s.getValue("firstHand").jsonPrimitive.boolean, kind.firstHand)
-            assertEquals(kind.id, s.getValue("offline").jsonPrimitive.boolean, kind.offline)
-            assertEquals(kind.id, s.str("group"), kind.group.name.lowercase())
-            assertEquals(kind.id, s.getValue("delay_s").jsonPrimitive.int, kind.delaySeconds)
-            assertEquals(kind.id, s.getValue("backfill").jsonPrimitive.boolean, kind.backfill)
+            for (person in kind.persons) {
+                val name = "${kind.id} (${person.id})"
+                val d = declared(s, person)
+                assertEquals(name, d.offline, kind.offline(person))
+                assertEquals(name, d.group, kind.group(person).name.lowercase())
+                assertEquals(name, d.delay, kind.delaySeconds(person))
+                assertEquals(name, d.backfill, kind.backfill(person))
+                assertEquals(name, d.readings, kind.readings(person).map { it.id }.toSet())
+            }
             assertEquals(kind.id, s.strings("readings").toSet(), kind.readings.map { it.id }.toSet())
+            assertEquals(
+                kind.id,
+                (s["channels"] as? JsonArray)?.map { it.jsonObject.str("id") }.orEmpty(),
+                kind.channels.map { it.id },
+            )
             assertEquals(kind.id, s.str("life"), kind.life.id)
             // the wear setting: its schema id, stored in the source file under the key the source names
             val wear = (s.getValue("wear") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
@@ -53,6 +63,48 @@ class SourcesContractTest {
             assertEquals(kind.id, stored, kind.wear?.let { "state:$it" })
         }
         assertEquals(sources.strings("persons"), Person.entries.map { it.id })
+    }
+
+    /** What sources.json declares for [person] on Android: the source's own fields, or (with `channels`) theirs. */
+    private data class Declared(
+        val offline: Boolean,
+        val group: String,
+        val delay: Int,
+        val backfill: Boolean,
+        val readings: Set<String>,
+    )
+
+    private fun declared(
+        s: JsonObject,
+        person: Person,
+    ): Declared {
+        val channels =
+            (s["channels"] as? JsonArray)?.map { it.jsonObject }?.filter {
+                "android" in it.strings("platforms") && person.id in it.strings("persons")
+            } ?: return Declared(
+                s.getValue("offline").jsonPrimitive.boolean,
+                s.str("group"),
+                s.getValue("delay_s").jsonPrimitive.int,
+                s.getValue("backfill").jsonPrimitive.boolean,
+                s.strings("readings").toSet(),
+            )
+        val offline = channels.any { it.getValue("offline").jsonPrimitive.boolean }
+        return Declared(
+            offline,
+            if (offline) "offline" else "online",
+            channels.minOf { it.getValue("delay_s").jsonPrimitive.int },
+            channels.any { it.getValue("backfill").jsonPrimitive.boolean },
+            channels.flatMap { it.strings("readings") }.toSet(),
+        )
+    }
+
+    @Test
+    fun `a source not offered yet is in no picker`() {
+        for (person in Person.entries) {
+            assertEquals(SourceKind.entries.filter { it.offered && person in it.persons }, SourceKind.forPerson(person))
+        }
+        // MiniMed waits for its notification channel (docs/51 M2) or CareLink (M3)
+        assertEquals(false, SourceKind.MiniMed.offered)
     }
 
     @Test
@@ -68,7 +120,7 @@ class SourcesContractTest {
             assertEquals(name, c.str("alertRole"), ROLES.getValue(role))
             checked++
         }
-        assertEquals("every Android pair is keyed", 11, checked)
+        assertEquals("every Android pair is keyed", 13, checked)
         for (c in sources.getValue("invalid").jsonArray.map { it.jsonObject }) {
             assertNull(SourceSpec.of(Person.of(c.str("person")), SourceKind.of(c.str("source"))))
         }

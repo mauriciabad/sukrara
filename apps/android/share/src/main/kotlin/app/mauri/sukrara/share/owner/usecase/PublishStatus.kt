@@ -118,6 +118,10 @@ object WearerStatus {
             SourceProblem.NotShared -> "notShared"
             SourceProblem.Stopped -> "stopped"
             SourceProblem.Maintenance -> "maintenance"
+            SourceProblem.NotificationAccess -> "notificationAccess"
+            SourceProblem.PumpOutOfRange -> "pumpOutOfRange"
+            SourceProblem.PumpAppQuiet -> "pumpAppQuiet"
+            SourceProblem.PumpAppChanged -> "pumpAppChanged"
         }
 }
 

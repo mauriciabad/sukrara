@@ -1092,6 +1092,10 @@ private fun reasonText(
                         SensorRenew.ITS_APP -> {
                             R.string.reason_ended_body_uploader
                         }
+
+                        SensorRenew.PUMP -> {
+                            R.string.reason_ended_body_pump
+                        }
                     },
                 )
         }
@@ -1198,6 +1202,23 @@ private fun reasonText(
 
                     SourceProblem.Maintenance -> {
                         stringResource(R.string.reason_maintenance_body)
+                    }
+
+                    // MiniMed's notification channel (not offered yet: docs/51 M2 words its reasons in full)
+                    SourceProblem.NotificationAccess -> {
+                        stringResource(DsR.string.ds_minimed_access)
+                    }
+
+                    SourceProblem.PumpOutOfRange -> {
+                        stringResource(DsR.string.ds_minimed_out_of_range)
+                    }
+
+                    SourceProblem.PumpAppQuiet -> {
+                        stringResource(DsR.string.ds_minimed_quiet)
+                    }
+
+                    SourceProblem.PumpAppChanged -> {
+                        stringResource(DsR.string.ds_minimed_changed)
                     }
                 }
         }

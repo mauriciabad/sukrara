@@ -167,6 +167,11 @@ class SettingsPagesTest {
             // derived from follower.settingsFrom (no row of its own)
             "alerts.source",
             "alerts.v",
+            // the MiniMed source's (docs/51): its rows come with its channels (M2 the notification, M3 CareLink)
+            "source.careLinkCountry",
+            "source.careLinkPatient",
+            "source.careLinkSecret",
+            "source.miniMedWear",
             // the LSPosed lock-screen widget, not ported from the PoC yet (#66)
             "lock.widget",
             "lock.hideNotification",

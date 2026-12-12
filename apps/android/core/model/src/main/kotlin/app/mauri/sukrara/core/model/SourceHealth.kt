@@ -172,8 +172,25 @@ enum class OnlineHealth {
 }
 
 /**
- * Why an online source brings nothing now ([SourceStatus.Interrupted.problem]): home and Settings › Source say it.
+ * Why a source brings nothing now ([SourceStatus.Interrupted.problem]): home and Settings › Source say it.
  * [Maintenance] is an expected wait, nothing to fix: every surface says what is happening and until when
- * ([SourceStatus.Interrupted.until]), never in an error's colour.
+ * ([SourceStatus.Interrupted.until]), never in an error's colour. The last four are MiniMed's notification channel
+ * (docs/51 "States and exits", contracts/sources/minimed/health.json): Sukrara can't read notifications
+ * ([NotificationAccess]); MiniMed Mobile reconnects to the pump ([PumpOutOfRange]); no status notification from it
+ * ([PumpAppQuiet]); it updated and Sukrara's check of it failed ([PumpAppChanged]).
  */
-enum class SourceProblem { NoNewReadings, Offline, Unreachable, SignedOut, RateLimited, ActionNeeded, NotShared, Stopped, Maintenance }
+enum class SourceProblem {
+    NoNewReadings,
+    Offline,
+    Unreachable,
+    SignedOut,
+    RateLimited,
+    ActionNeeded,
+    NotShared,
+    Stopped,
+    Maintenance,
+    NotificationAccess,
+    PumpOutOfRange,
+    PumpAppQuiet,
+    PumpAppChanged,
+}

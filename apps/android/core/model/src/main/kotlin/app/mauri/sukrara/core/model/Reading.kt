@@ -106,12 +106,22 @@ value class SourceId(val id: String) {
         /** LibreLinkUp's graph points (about every 5 min, 12 h back): ranked below its live readings, they only fill gaps. */
         val LibreLinkUpGraph = SourceId("librelinkup-graph")
 
+        /**
+         * MiniMed Mobile's notification read on this phone (source `miniMed`, docs/51): first-hand, offline, its time
+         * snapped to the pump's 5-min grid; ranked above CareLink's copy (contracts/sources/dedup.json).
+         */
+        val MiniMed = SourceId("minimed")
+
+        /** Medtronic's CareLink (source `miniMed`): first-hand, online, exact times 24 h back; it only fills gaps. */
+        val CareLink = SourceId("carelink")
+
         /** What reaches this phone over the internet from a service (contracts/sources/outputs.json): no sensor label. */
-        val Online: Set<SourceId> = setOf(Nightscout, LibreLinkUp, LibreLinkUpGraph)
+        val Online: Set<SourceId> = setOf(Nightscout, LibreLinkUp, LibreLinkUpGraph, CareLink)
 
         /**
          * What this phone gets first-hand: its own sensor, an app on it that reads one, or an online source (never
-         * relayed by another Sukrara).
+         * relayed by another Sukrara). MiniMed's two ids join when their channels land (docs/51 M2 / M3), with their
+         * outputs (contracts/sources/outputs.json: never LibreView).
          */
         val FirstHand: Set<SourceId> =
             setOf(Libre3, Juggluco, DexcomG7, DexcomG6, SmartGuide, AidexX, Nightscout, LibreLinkUp, LibreLinkUpGraph)

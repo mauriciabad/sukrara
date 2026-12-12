@@ -120,6 +120,7 @@ class AlertCopyTest {
                 "wearer_phoneApp" to NoDataWhy.WearerPhoneApp,
                 "wearer_nightscout" to NoDataWhy.WearerNightscout,
                 "wearer_libreLinkUp" to NoDataWhy.WearerLibreLinkUp,
+                "wearer_miniMed" to NoDataWhy.WearerMiniMed,
             )
     }
 

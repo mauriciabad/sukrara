@@ -226,7 +226,7 @@ class GlucoseHubImpl(
         // a reading still on its way from the source used before a source change is dropped: after a change of whose
         // glucose it would be the previous person's (docs/44 edge case 15)
         val spec = state.value.spec
-        val current = batch.filter { spec == null || it.source !in SOURCE_READINGS || it.source in spec.kind.readings }
+        val current = batch.filter { spec == null || it.source !in SOURCE_READINGS || it.source in spec.kind.readings(spec.person) }
         val (future, valid) = current.mapNotNull(GlucoseRange::normalise).partition { it.t.isAfter(now + FUTURE_TOLERANCE) }
         noteClock(future.maxOfOrNull { it.t }, valid.maxOfOrNull { it.t }, now)
         if (valid.isEmpty()) return

@@ -27,6 +27,7 @@ fun SourceSpec.titleRes(): Int =
         SourceKind.PhoneApp -> R.string.ds_source_phone_app
         SourceKind.Nightscout -> R.string.ds_source_nightscout
         SourceKind.LibreLinkUp -> R.string.ds_source_librelinkup
+        SourceKind.MiniMed -> if (person == Person.Yours) R.string.ds_source_minimed else R.string.ds_source_minimed_theirs
         SourceKind.Sukrara -> if (person == Person.Yours) R.string.ds_source_sukrara_yours else R.string.ds_source_sukrara_theirs
     }
 
@@ -48,6 +49,10 @@ fun SourceSpec.meansRes(): Int =
 
         SourceKind.LibreLinkUp -> {
             if (person == Person.Yours) R.string.ds_source_librelinkup_means else R.string.ds_source_librelinkup_means_theirs
+        }
+
+        SourceKind.MiniMed -> {
+            if (person == Person.Yours) R.string.ds_source_minimed_means else R.string.ds_source_minimed_means_theirs
         }
 
         SourceKind.Sukrara -> {
@@ -74,7 +79,7 @@ fun sourceMeans(
     val means = stringResource(spec.meansRes())
     return when {
         grouped -> means
-        spec.kind.offline -> stringResource(R.string.ds_source_means_offline, means)
+        spec.kind.offline(spec.person) -> stringResource(R.string.ds_source_means_offline, means)
         spec.kind == SourceKind.Sukrara -> stringResource(R.string.ds_source_means_sukrara, means)
         else -> means
     }
@@ -92,6 +97,7 @@ fun SourceKind.shortRes(): Int =
         SourceKind.PhoneApp -> R.string.ds_source_short_phone_app
         SourceKind.Nightscout -> R.string.ds_source_nightscout
         SourceKind.LibreLinkUp -> R.string.ds_source_librelinkup
+        SourceKind.MiniMed -> R.string.ds_source_short_minimed
         SourceKind.Sukrara -> R.string.ds_source_short_sukrara
     }
 
@@ -111,7 +117,7 @@ fun SourceKind.iconRes(): Int =
     when (this) {
         SourceKind.Sensor -> R.drawable.ds_ic_dia_sensor
         SourceKind.PhoneApp -> R.drawable.ds_ic_smartphone
-        SourceKind.Nightscout, SourceKind.LibreLinkUp -> R.drawable.ds_ic_public
+        SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.MiniMed -> R.drawable.ds_ic_public
         SourceKind.Sukrara -> R.drawable.ds_ic_status_sukrara
     }
 
@@ -126,9 +132,14 @@ fun SourceIcon(
 ) {
     when (kind) {
         SourceKind.PhoneApp -> ServiceIcon(Service.Juggluco, modifier)
+
         SourceKind.Nightscout -> ServiceIcon(Service.Nightscout, modifier)
+
         SourceKind.LibreLinkUp -> ServiceIcon(Service.LibreLinkUp, modifier)
+
         SourceKind.Sukrara -> ServiceIcon(Service.Sukrara, modifier)
-        SourceKind.Sensor -> RowIcon(kind.iconRes())
+
+        // MiniMed's own icon comes with its rows (docs/51 M2)
+        SourceKind.Sensor, SourceKind.MiniMed -> RowIcon(kind.iconRes())
     }
 }

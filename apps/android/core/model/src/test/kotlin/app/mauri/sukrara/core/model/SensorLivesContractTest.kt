@@ -36,9 +36,12 @@ class SensorLivesContractTest {
             val kind = SourceKind.of(c.getValue("source").jsonPrimitive.content)
             // the Mac's Juggluco on the network says what Android's Juggluco on the phone says
             val life = kind?.life ?: SourceLife.Start
+            // a source says the start, or (life maybeEnd) the end
             val said =
                 c["said"]?.takeIf { it != JsonNull }?.jsonObject?.let {
-                    SaidSensor(it.getValue("id").jsonPrimitive.content, now + it.getValue("start").jsonPrimitive.long)
+                    val id = it.getValue("id").jsonPrimitive.content
+                    it["end"]?.let { end -> SaidSensor.ending(id, now + end.jsonPrimitive.long) }
+                        ?: SaidSensor(id, now + it.getValue("start").jsonPrimitive.long)
                 }
             val span =
                 SensorLives.of(
@@ -69,7 +72,7 @@ class SensorLivesContractTest {
                 }
             assertEquals(name, expect.getValue("state").jsonPrimitive.content, state)
         }
-        assertEquals("every case ran", 19, cases.size)
+        assertEquals("every case ran", 29, cases.size)
     }
 
     @Test
