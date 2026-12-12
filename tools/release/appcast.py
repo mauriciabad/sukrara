@@ -21,21 +21,101 @@ import sys
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 REPO = "https://github.com/mauriciabad/sukrara"
 TAG = "mac-v"  # the Mac's tag prefix in contracts/apps/apps.json (test_release.py keeps them equal)
+MAC_DIR = "apps/macos"  # where the Mac's CHANGELOG is: its relative links start there
 
 
-def inline(text):
-    """CHANGELOG markdown inline → HTML: escapes, links, **bold**, *italic*, `code`."""
+def inline(text, version=None):
+    """CHANGELOG markdown inline → HTML: escapes, links (a relative one to the file at the release's tag, as on its
+    GitHub release), <https://…>, **bold**, *italic*, `code`, #123 as the issue's link (not inside a link already)."""
     out = html.escape(text, quote=False)
-    out = re.sub(r"\[([^\]]+)\]\((https://[^)\s]+)\)", lambda m: '<a href="%s">%s</a>' % (m.group(2), m.group(1)), out)
+    anchors = []
+
+    def anchor(href, label):
+        anchors.append('<a href="%s">%s</a>' % (href, label))
+        return "\x00%d\x00" % (len(anchors) - 1)
+
+    def link(m):
+        label, href = m.group(1), m.group(2)
+        if not re.match(r"https?://|mailto:", href):
+            base = "%s/blob/%s%s" % (REPO, TAG, version) if version else REPO + "/blob/main"
+            path, frag = (href.split("#", 1) + [""])[:2]
+            href = "%s/%s%s" % (base, os.path.normpath(os.path.join(MAC_DIR, path)), "#" + frag if frag else "")
+        return anchor(href, label)
+    codes = []
+
+    def code(m):
+        codes.append("<code>%s</code>" % m.group(1))
+        return "\x01%d\x01" % (len(codes) - 1)
+    out = re.sub(r"`([^`]+)`", code, out)  # nothing inside code is Markdown
+    out = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, out)
+    out = re.sub(r"&lt;(https://[^\s&]+)&gt;", lambda m: anchor(m.group(1), m.group(1)), out)
     out = re.sub(r"\*\*\*(.+?)\*\*\*", r"<b><i>\1</i></b>", out)
     out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
     out = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<i>\1</i>", out)
-    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
-    return re.sub(r"(?<![\w/])#(\d+)\b", lambda m: '<a href="%s/issues/%s">#%s</a>' % (REPO, m.group(1), m.group(1)), out)
+    out = re.sub(r"(?<![\w/&])#(\d+)\b", lambda m: anchor("%s/issues/%s" % (REPO, m.group(1)), "#" + m.group(1)), out)
+    out = re.sub(r"\x01(\d+)\x01", lambda m: codes[int(m.group(1))], out)
+    # a link's label keeps its own bold / italic / code
+    for _ in range(2):
+        out = re.sub(r"\x00(\d+)\x00", lambda m: anchors[int(m.group(1))], out)
+    return out
+
+
+LIST_ITEM = re.compile(r"^( *)[-*+] (.*)$")
+
+
+def blocks(lines):
+    """The entry's Markdown lines as blocks: ("p", [lines]), ("h", text) and ("ul", [item]); an item is a list of
+    blocks. Lists nest by indentation; a line indented under an item continues it (a new paragraph of it after a blank
+    line), an unindented one ends every list."""
+    root, stack, blank = [], [], False  # stack: (the item's marker indent, its blocks)
+
+    def para(target, text):
+        if not blank and target and target[-1][0] == "p":
+            target[-1][1].append(text)
+        else:
+            target.append(("p", [text]))
+    for line in lines:
+        if not line.strip():
+            blank = True
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        m = LIST_ITEM.match(line)
+        if m:
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            target = stack[-1][1] if stack else root
+            if not (target and target[-1][0] == "ul"):
+                target.append(("ul", []))
+            item = [("p", [m.group(2).strip()])]
+            target[-1][1].append(item)
+            stack.append((indent, item))
+        elif indent == 0 and re.match(r"#{1,6} ", line):
+            del stack[:]
+            root.append(("h", line.lstrip("#").strip()))
+        else:
+            while stack and indent < stack[-1][0] + 2:
+                stack.pop()
+            para(stack[-1][1] if stack else root, line.strip())
+        blank = False
+    return root
+
+
+def render(bs, version, in_item=False):
+    out = []
+    for i, (kind, body) in enumerate(bs):
+        if kind == "h":
+            out.append("<h3>%s</h3>" % inline(body, version))
+        elif kind == "ul":
+            out.append("<ul>%s</ul>" % "".join("<li>%s</li>" % render(it, version, True) for it in body))
+        elif in_item and i == 0:
+            out.append(inline(" ".join(body), version))  # an item's first paragraph is its own text
+        else:
+            out.append("<p>%s</p>" % inline(" ".join(body), version))
+    return ("" if in_item else "\n").join(out)
 
 
 def notes(changelog, version):
-    """The changelog's section `## <version> …` as HTML (paragraphs and bullet lists), or None."""
+    """The changelog's section `## <version> …` as HTML (paragraphs, headings, nested bullet lists), or None."""
     lines, inside = [], False
     for line in changelog.splitlines():
         if line.startswith("## "):
@@ -47,30 +127,7 @@ def notes(changelog, version):
             lines.append(line)
     if not inside and not lines:
         return None
-    blocks, para, items = [], [], []
-
-    def flush():
-        if para:
-            blocks.append("<p>%s</p>" % inline(" ".join(para)))
-            del para[:]
-        if items:
-            blocks.append("<ul>%s</ul>" % "".join("<li>%s</li>" % inline(" ".join(i)) for i in items))
-            del items[:]
-    for line in lines:
-        if not line.strip():
-            flush()
-        elif line.startswith("- "):
-            if para:
-                flush()
-            items.append([line[2:].strip()])
-        elif line.startswith("  ") and items:
-            items[-1].append(line.strip())
-        else:
-            if items:
-                flush()
-            para.append(line.strip())
-    flush()
-    return "\n".join(blocks) or None
+    return render(blocks(lines), version) or None
 
 
 def item(a, notes_html, date):

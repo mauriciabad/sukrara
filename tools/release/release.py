@@ -182,6 +182,15 @@ def unwrap(md):
     return "\n".join(out)
 
 
+def plain_text(md):
+    """Markdown → the plain text a store's form shows as typed (Connect IQ's What's new): a link is its label,
+    emphasis and code marks go, the bullets and their nesting stay."""
+    out = re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", md)
+    out = re.sub(r"\*\*(.+?)\*\*", r"\1", out)
+    out = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"\1", out)
+    return re.sub(r"`([^`]+)`", r"\1", out)
+
+
 def absolute_links(md, tag_name, base=""):
     """Relative links → the files at the tag (GitHub release notes have no base path); base: the folder they are
     relative to (a CHANGELOG's: apps/android for apps/android/CHANGELOG.md)."""
@@ -388,14 +397,14 @@ def garmin_upload_kit(version, garmin, iq, changelog):
     prints. Every Garmin app has its listing (its first upload is by hand), so: Upload a new version with the What's new
     (its CHANGELOG entry)."""
     entry = versions.changelog_entry(changelog, version)
-    notes = unwrap(entry[1]).strip() if entry else "(no CHANGELOG entry for %s: say what changed)" % version
+    notes = plain_text(unwrap(entry[1])).strip() if entry else "(no CHANGELOG entry for %s: say what changed)" % version
     return "\n".join([
         "%s (%s), Connect IQ store, by hand at %s (sign in as the developer account):" % (
             garmin["name"], garmin["kind"], GARMIN_DASHBOARD),
         "  1. %s → Upload a new version" % garmin["name"],
         "  2. File: %s" % iq,
         "  3. App Version: %s" % version,
-        "  4. What's new (its CHANGELOG entry):",
+        "  4. What's new (its CHANGELOG entry, as plain text):",
     ] + ["       " + line for line in notes.splitlines()] + [
         "  5. Submit. Garmin reviews it; the new version stays off the store until it is approved (e-mail).",
     ])

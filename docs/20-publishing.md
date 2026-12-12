@@ -1643,7 +1643,7 @@ name `mauri.app`, 2026-11-16).
 
 **Each release** (`release.py`; the gate built the files, `github` put them on the release): the `garmin` step prints,
 per app, **Upload a new version** at https://apps-developer.garmin.com/developer/dashboard with the file, the version
-and the What's new (the app's CHANGELOG entry). **[owner]** **Submit**: Garmin reviews each version, which
+and the What's new (the app's CHANGELOG entry as plain text: links as their label, no `**` / `*` / backticks, #233). **[owner]** **Submit**: Garmin reviews each version, which
 stays off the store until approved. The form (2026-12-04): step 1 takes the file and the version (**Upload and
 publish** verifies it: app id, signature, version, devices); step 2 is the whole listing, prefilled, with a What's new
 per language tab (English, Español: both hold the previous version's text, so write both; plain text, no Markdown).

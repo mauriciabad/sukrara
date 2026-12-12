@@ -397,7 +397,8 @@ development build back.
   or after the Mac was idle). Otherwise the panel shows a row, *Sukrara 0.14.0 is available* (*… is ready to install*
   once downloaded), with **Later** (hides it until the next check) and **Install…** (Sparkle's window with the
   update). No notification: those are for glucose.
-- **Sparkle's window**: the notes (the Mac's CHANGELOG entry; *Version History* opens its GitHub release),
+- **Sparkle's window**: the notes (the Mac's CHANGELOG entry as HTML, `tools/release/appcast.py`: nested lists stay
+  lists, a paragraph inside an item stays in it, each link once, #233; *Version History* opens its GitHub release),
   *Install Update*, *Remind Me Later*, *Skip This Version*; the download; *Install and Relaunch* (Sukrara quits the
   normal way, closing the relay sockets and saving the alert state, then the new version opens). Standard AppKit
   windows, in English or Spanish with the Mac.

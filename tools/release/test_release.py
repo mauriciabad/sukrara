@@ -299,6 +299,34 @@ class NotesTest(unittest.TestCase):
         self.assertEqual(release.unwrap(md),
                          "Para one continues.\n\n- item wrapped\n- next\n\n```\nkeep\nlines\n```\n## H\nText")
 
+    def test_appcast_notes_nest_lists_and_link_once(self):
+        # #233: Sparkle's window showed a nested list as text run into its item, and #12 links as links in links
+        md = ("# Sukrara for Mac\n\n## 0.20.0 — 2026-12-13\n\n"
+              "- **Sources** ([#213](https://github.com/mauriciabad/sukrara/issues/213), #44): pick one:\n"
+              "  - your sensor;\n  - a *Nightscout*\n    site with `a*b*c`.\n\n"
+              "  Changing it never needs a reinstall.\n"
+              "- Also [docs/51](../../docs/51-minimed.md#mac) and <https://example.org/x>.\n\n"
+              "Closing words.\n\n## 0.19.0 — 2026-12-01\n\n- Older.\n")
+        self.assertEqual(appcast.notes(md, "0.20.0"), "\n".join([
+            '<ul><li><b>Sources</b> (<a href="https://github.com/mauriciabad/sukrara/issues/213">#213</a>, '
+            '<a href="https://github.com/mauriciabad/sukrara/issues/44">#44</a>): pick one:'
+            '<ul><li>your sensor;</li><li>a <i>Nightscout</i> site with <code>a*b*c</code>.</li></ul>'
+            '<p>Changing it never needs a reinstall.</p></li>'
+            '<li>Also <a href="https://github.com/mauriciabad/sukrara/blob/mac-v0.20.0/docs/51-minimed.md#mac">docs/51</a>'
+            ' and <a href="https://example.org/x">https://example.org/x</a>.</li></ul>',
+            "<p>Closing words.</p>"]))
+        self.assertIsNone(appcast.notes(md, "0.18.0"))
+        # every entry of the Mac's CHANGELOG and the shared one comes out with no Markdown left and balanced tags
+        for path in ["apps/macos/CHANGELOG.md", "CHANGELOG.md"]:
+            with open(os.path.join(release.ROOT, path), encoding="utf-8") as f:
+                text = f.read()
+            for v in re.findall(r"^## (\d+\.\d+\.\d+)", text, re.M):
+                out = appcast.notes(text, v) or ""
+                self.assertNotRegex(out, r"\*\*|\]\(|<a [^>]*>[^<]*<a |</li> *- ", "%s %s" % (path, v))
+                for tag in ["ul", "li", "a", "b", "i", "p", "code"]:
+                    self.assertEqual(out.count("<%s>" % tag) + out.count("<%s " % tag), out.count("</%s>" % tag),
+                                     "%s %s <%s>" % (path, v, tag))
+
     def test_play_notes(self):
         tmp = tempfile.mkdtemp()
         try:
@@ -660,10 +688,13 @@ class GarminTest(unittest.TestCase):
         aura = release.garmin_apps(REGISTRY)["aura"]
         changelog = versions.changelog_with_entry(CHANGELOG, "0.18.0", "2026-11-24",
                                                   ["- **Two fields on top** (#240): the face shows\n  two.",
-                                                   "- **Faster**: yes."])
+                                                   "- **Faster**: *Ready* in `1 s` ([docs/51](docs/51.md)).\n"
+                                                   "  - nested"])
         kit = release.garmin_upload_kit("0.18.0", aura, "/r/SukraraAura-0.18.0.iq", changelog)
         self.assertIn("  1. Sukrara Aura → Upload a new version\n  2. File: /r/SukraraAura-0.18.0.iq", kit)
-        self.assertIn("       - **Two fields on top** (#240): the face shows two.\n       - **Faster**: yes.", kit)
+        # Connect IQ's What's new is plain text (#233): no Markdown marks, a link is its label, nesting stays
+        self.assertIn("       - Two fields on top (#240): the face shows two.\n       - Faster: Ready in 1 s (docs/51).\n"
+                      "         - nested", kit)
         self.assertNotIn("Older", kit)
 
     def test_listing_problems(self):
