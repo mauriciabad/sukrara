@@ -254,7 +254,7 @@
     <string name="ds_direct_every_minute">Every minute</string>
     <string name="ds_direct_offline">No internet needed</string>
     <string name="ds_llu_lane">Through LibreLinkUp</string>
-    <string name="ds_llu_late">Up to 1 min late</string>
+    <string name="ds_llu_late">About 30 s late</string>
     <string name="ds_llu_internet">Needs internet</string>
     <string name="ds_path_sensor">Sensor</string>
     <string name="ds_path_libre_app">Libre app</string>
@@ -271,8 +271,8 @@
     <string name="ds_source_nightscout_means">Glucose and treatments from your site · about 2 min late · nothing arrives while your site is down</string>
     <string name="ds_source_nightscout_means_theirs">Glucose and treatments from their site · about 2 min late · nothing arrives while their site is down</string>
     <string name="ds_source_librelinkup">LibreLinkUp</string>
-    <string name="ds_source_librelinkup_means">The Libre app shares your glucose here · about 1 min late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
-    <string name="ds_source_librelinkup_means_theirs">Their Libre app shares with your LibreLinkUp account · about 1 min late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
+    <string name="ds_source_librelinkup_means">The Libre app shares your glucose here · about 30 s late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
+    <string name="ds_source_librelinkup_means_theirs">Their Libre app shares with your LibreLinkUp account · about 30 s late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
     <string name="ds_source_minimed">MiniMed Mobile</string>
     <string name="ds_source_minimed_theirs">MiniMed CareLink</string>
     <string name="ds_source_minimed_means">Every 5 min from its notification</string>

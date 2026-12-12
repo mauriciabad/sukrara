@@ -889,7 +889,7 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   *Whose glucose* step and Settings › Source's cards are gone; the source rows speak of the glucose (*Sukrara on a
   phone*: *The phone that reads the sensor shares it here, with alerts, treatments and settings*; *Nightscout*:
   *Glucose and treatments from a site · about 2 min late · nothing arrives while the site is down*; *LibreLinkUp*: *The
-  Libre app shares with a LibreLinkUp account · about 1 min late · nothing arrives while Abbott's LibreView is down,
+  Libre app shares with a LibreLinkUp account · about 30 s late · nothing arrives while Abbott's LibreView is down,
   maintenance included · may stop working any day*: each says what it depends on).
   LibreLinkUp reads every connection, the account's own included: one → it; several → the person picks
   (`connections.json` `mac`; a sign-in of the same account keeps the person it reads while still shared).
@@ -1039,7 +1039,7 @@ every field, problem and state; the status lines are live regions.
 docs/44 step 2 (#213): LibreLinkUp, Abbott's follower service that the Libre app uploads to each minute, as the
 **Source**, on Android and on a Mac without Sukrara on the phone: your own glucose (a LibreLinkUp account that follows yourself: in the Libre app, *Menu › Connected apps ›
 LibreLinkUp*, invite your own email) while the Libre app keeps the sensor, or someone else's (a parent's own account
-following a child). `source.kind` `libreLinkUp` (group *Online · needs internet*, about 10 s late, backfills about
+following a child). `source.kind` `libreLinkUp` (group *Online · needs internet*, about 30 s late, backfills about
 12 h); its live readings are `librelinkup` (ranked *online*), the graph's 5-minute points `librelinkup-graph` (ranked
 *onlineHistory*: they only fill gaps between live readings, `contracts/sources/dedup.json`). Its description says it
 says *nothing arrives while Abbott's LibreView is down, maintenance included* (LibreView's maintenance stops LibreLinkUp
@@ -1215,8 +1215,8 @@ says the same of its site (*nothing arrives while your site is down*), as on the
   3 app installed on this phone; never for someone else's glucose, never when LibreLinkUp is already the source. The
   sheet draws the comparison instead of a paragraph: two lanes with the path the glucose travels, each stop the real
   app icon (*Sukrara reads your sensor* · *Recommended*: sensor → Sukrara → LibreView, Sukrara's upload dashed, *Every minute*, *No internet needed*;
-  *Through LibreLinkUp*: sensor → the Libre app → LibreView → LibreLinkUp → Sukrara with the internet hops dashed, *Up
-  to 1 min late*, *Needs internet*), a drop running each path on the same clock (the direct one lands at once,
+  *Through LibreLinkUp*: sensor → the Libre app → LibreView → LibreLinkUp → Sukrara with the internet hops dashed, *About
+  30 s late*, *Needs internet*), a drop running each path on the same clock (the direct one lands at once,
   Sukrara's icon pops and it goes on up to LibreView; LibreLinkUp's waits in every app; reduced motion: still, with the arrows), then *Still uploads to
   LibreView*, *Back to the Libre app any time* (the same sensor, without losing it) and *Move in mid-sensor* (one scan,
   with its days left). **Read it directly** (the sensor picked as from the list; confirm haptic) or *Use LibreLinkUp*

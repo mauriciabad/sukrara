@@ -4389,18 +4389,18 @@
         }
       }
     },
-    "The Libre app shares with a LibreLinkUp account · about 1 min late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day" : {
+    "The Libre app shares with a LibreLinkUp account · about 30 s late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Libre app shares with a LibreLinkUp account · about 1 min late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day"
+            "value" : "The Libre app shares with a LibreLinkUp account · about 30 s late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app Libre comparte con una cuenta de LibreLinkUp · aprox. 1 min de retraso · no llega nada mientras LibreView de Abbott no funciona, mantenimiento incluido · puede dejar de funcionar cualquier día"
+            "value" : "La app Libre comparte con una cuenta de LibreLinkUp · unos 30 s tarde · no llega nada mientras LibreView de Abbott no funciona, mantenimiento incluido · puede dejar de funcionar cualquier día"
           }
         }
       }

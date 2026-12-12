@@ -556,11 +556,11 @@
     <string name="sh_setup_ready_pending">Falta: %1$s. El aviso Termina la configuración de la pantalla principal te lleva a ellas.</string>
     <string name="sh_setup_source_group_online">En línea · necesita internet</string>
     <string name="sh_setup_source_change_nightscout">Sukrara lee tu sitio de Nightscout en su lugar: la glucosa con unos minutos de retraso y los tratamientos en ambos sentidos. El historial del móvil se queda.</string>
-    <string name="sh_setup_source_change_llu">Sukrara lee tu glucosa de LibreLinkUp, con unos 10 segundos de retraso: la app Libre se queda el sensor y sus alarmas. El historial de este móvil se queda.</string>
+    <string name="sh_setup_source_change_llu">Sukrara lee tu glucosa de LibreLinkUp, unos 30 s tarde: la app Libre se queda el sensor y sus alarmas. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_minimed">Sukrara lee tu glucosa de la notificación de MiniMed Mobile, con 1 min de retraso aprox.: tu bomba se queda el sensor y sus alarmas. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_minimed_theirs">Sukrara lee su glucosa de CareLink, con unos 2 min de retraso. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_nightscout_theirs">Sukrara lee su sitio de Nightscout en su lugar: la glucosa con unos minutos de retraso y los tratamientos en ambos sentidos. El historial del móvil se queda.</string>
-    <string name="sh_setup_source_change_llu_theirs">Sukrara lee su glucosa de LibreLinkUp, con unos 10 segundos de retraso: su app Libre se queda el sensor y sus alarmas. El historial de este móvil se queda.</string>
+    <string name="sh_setup_source_change_llu_theirs">Sukrara lee su glucosa de LibreLinkUp, unos 30 s tarde: su app Libre se queda el sensor y sus alarmas. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_sensor_from_llu">Sukrara se conecta al sensor por sí mismo y se lo quita a la app Libre: sus alarmas y lo que comparte con LibreLinkUp se paran. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_sukrara_again">Sukrara vuelve a mostrar lo que comparte el otro Sukrara. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_llu_from_sensor">Sukrara deja de leer el sensor y lee LibreLinkUp. Para devolver el sensor a la app Libre, escanéalo con ella: cualquier día de su vida. El emparejamiento y el historial de este móvil se quedan.</string>

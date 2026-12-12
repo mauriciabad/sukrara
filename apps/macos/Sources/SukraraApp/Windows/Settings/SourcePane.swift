@@ -88,7 +88,7 @@ public final class SourceChoiceModel {
             L10n.t("Glucose and treatments from a site · about 2 min late · nothing arrives while the site is down")
         case .libreLinkUp:
             L10n.t(
-                "The Libre app shares with a LibreLinkUp account · about 1 min late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day"
+                "The Libre app shares with a LibreLinkUp account · about 30 s late · nothing arrives while Abbott's LibreView is down, maintenance included · may stop working any day"
             )
         case .miniMed:
             L10n.t("Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down")
