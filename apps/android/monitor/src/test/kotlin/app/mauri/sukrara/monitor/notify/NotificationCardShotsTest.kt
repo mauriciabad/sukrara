@@ -19,6 +19,7 @@ import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.RingSpec
 import app.mauri.sukrara.graph.cardModelOf
 import app.mauri.sukrara.graph.notificationCardStyle
 import app.mauri.sukrara.graph.stats.toPoint
@@ -76,6 +77,7 @@ class NotificationCardShotsTest {
         last: Int? = null,
         status: CardStatus = CardStatus.None,
         storedDays: Long = 0,
+        config: GraphConfig = GraphConfig(),
     ): CardFrame {
         val end = now.minus(age)
 
@@ -93,7 +95,7 @@ class NotificationCardShotsTest {
                 sensor = SensorState.Active(now.plus(Duration.ofDays(6))),
                 alerts = AlertUiState(status = status),
             )
-        return CardFrame(g, emptyList(), GraphConfig(), dark, older)
+        return CardFrame(g, emptyList(), config, dark, older)
     }
 
     private fun shoot(
@@ -157,9 +159,15 @@ class NotificationCardShotsTest {
                 notificationCardStyle(f.config),
                 3,
             )
-        val live = texts(frame(Duration.ofMinutes(1), false))
-        val week = texts(frame(Duration.ofMinutes(1), false, storedDays = 6))
-        // the default two slots: time in range 1 d and 7 d; a 7-day window needs the stored days (≥ 25 % covered)
+        // two slots, time in range 1 d and 7 d: a 7-day window needs the stored days (≥ 25 % covered); no recent
+        // treatment's 30 days never are here
+        val dayAndWeek =
+            GraphConfig(
+                slots = listOf(RingSpec(86_400L), RingSpec(7 * 86_400L), RingSpec(14 * 86_400L, on = false)),
+                lastElse = RingSpec(30 * 86_400L),
+            )
+        val live = texts(frame(Duration.ofMinutes(1), false, config = dayAndWeek))
+        val week = texts(frame(Duration.ofMinutes(1), false, storedDays = 6, config = dayAndWeek))
         assertEquals(1, live.size)
         assertEquals(2, week.size)
         assertEquals(live[0], week[0])

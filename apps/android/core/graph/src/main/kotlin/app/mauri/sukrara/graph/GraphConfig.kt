@@ -135,11 +135,11 @@ data class GraphConfig(
         /** The chart's extra lines: 100 mg/dL unless the user changes them. */
         val DEFAULT_LINES = listOf(SettingsSpec.LINE.default.toInt())
 
-        /** Today and the last week as time in range; the third metric (off by default) the 14-day GMI. */
+        /** The last week and month as time in range (#282); the third metric (off by default) the 14-day GMI. */
         val DEFAULT_SLOTS =
-            listOf(RingSpec(86_400L), RingSpec(7 * 86_400L), RingSpec(14 * 86_400L, kind = SlotKind.GMI, on = false))
+            listOf(RingSpec(7 * 86_400L), RingSpec(30 * 86_400L), RingSpec(14 * 86_400L, kind = SlotKind.GMI, on = false))
 
-        /** The last-treatment slot's fallback: time in range over 30 days, faded like a second slot. */
-        val DEFAULT_LAST_ELSE = RingSpec(30 * 86_400L)
+        /** The last-treatment slot's fallback: today's time in range (#282), faded like a second slot. */
+        val DEFAULT_LAST_ELSE = RingSpec(86_400L)
     }
 }

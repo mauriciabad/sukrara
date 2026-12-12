@@ -378,7 +378,8 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     /// Read by the one place that works the trend out (`AppModel`), not by the renderer.
     public var trend = TrendSetting.balanced
 
-    static let defaultLastElse = RingSpec(window: 30 * 86400)
+    /// Today's time in range: the metrics show the week and the month (#282).
+    static let defaultLastElse = RingSpec(window: 86400)
     /// Where a card puts the last treatment: `lastWhere` while it's on, else `.off`.
     public var lastPlace: LastPlace { lastOn ? lastWhere : .off }
     /// `lastElse` with the ring settings applied; nil while it's off.
@@ -396,9 +397,10 @@ public struct GraphConfig: Codable, Equatable, Sendable {
 
     static let defaultLines = [100]
 
-    /// Today and the last week as time in range; the third metric (off by default) the 14-day GMI, as on the report.
+    /// The last week and month as time in range (#282); the third metric (off by default) the 14-day GMI, as on the
+    /// report.
     static let defaultSlots = [
-        RingSpec(window: 86400), RingSpec(window: 7 * 86400), RingSpec(window: 14 * 86400, kind: .gmi, on: false),
+        RingSpec(window: 7 * 86400), RingSpec(window: 30 * 86400), RingSpec(window: 14 * 86400, kind: .gmi, on: false),
     ]
 
     /// The metrics that are on, main first, with the ring settings applied.

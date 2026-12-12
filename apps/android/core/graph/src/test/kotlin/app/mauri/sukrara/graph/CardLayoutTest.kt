@@ -894,6 +894,9 @@ class CardLayoutTest {
             file["settings"]!!.jsonObject.mapValues { (_, v) ->
                 val o = v.jsonObject
                 var x = GraphConfig()
+                // the PoC's metrics, not today's defaults (#282)
+                o["slots"].str()?.let { t -> x = x.copy(slots = GraphText.parseSlots(t)!!) }
+                o["lastElse"].str()?.let { t -> x = x.copy(lastElse = GraphText.parseSlot(t)!!) }
                 // the PoC's ring count: the first that many metrics on
                 o["ringCount"].long()?.let { n -> x = x.copy(slots = x.slots.mapIndexed { i, s -> s.copy(on = i < n) }) }
                 o["lastPlace"].str()?.let { x = x.copy(lastWhere = LastPlace.valueOf(it)) }

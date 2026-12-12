@@ -55,6 +55,10 @@ for c in dump:
     cases.append({'surface': kind, 'card': c['card'], 'scene': c['scene'], 'settings': c['settings'],
                   'expect': compact(c)})
 
+# the PoC's own metrics (the app's defaults until #282 moved them to the week and the month): every variant draws
+# with them, so the comparison is of the look, not of which periods the app shows by default
+POC_METRICS = {'slots': 'TIR:86400:1:1,TIR:604800:1:1,GMI:1209600:1:0', 'lastElse': 'TIR:2592000:1:1'}
+
 doc = {
     'about': [
         "The PoC's home-screen widgets as the reference look (#181: 'the widget was already looking good in the PoC, ensure",
@@ -74,13 +78,16 @@ doc = {
         "The last-treatment ring's centre is not compared ('slots' says only 'LAST <kind>', 'rings' is the time-in-range rings):",
         "the PoC wrote the amount as its main number and the time under it; Sukrara writes the time since the treatment",
         "as the main number and the amount under it (#206, the owner: 'the time since it was done is more important than",
-        "the amount'), pinned on both platforms by ../layout/rules.json 'last' and 'lastSlot'."
+        "the amount'), pinned on both platforms by ../layout/rules.json 'last' and 'lastSlot'.",
+        "settings: each variant carries the PoC's metrics ('slots', 'lastElse' as contracts/settings/settings.json spells",
+        "them: a day and a week of time in range, a 30-day one while there's no recent treatment), which are no longer",
+        "Sukrara's defaults (#282)."
     ],
     'boxTolerance': 2,
     'settings': {
-        'default': {},
-        'rings-off': {'ringCount': 0},
-        'three-end': {'ringCount': 3, 'lastPlace': 'END'},
+        'default': dict(POC_METRICS),
+        'rings-off': dict(POC_METRICS, ringCount=0),
+        'three-end': dict(POC_METRICS, ringCount=3, lastPlace='END'),
     },
     'differences': [
         {'fields': ['value', 'trend', 'boxes'], 'scenes': ['ended-sending'],

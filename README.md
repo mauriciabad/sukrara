@@ -169,8 +169,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Gamification: cool visual effects from 90% time in range. (More TBD)
 - The home screen widget shows a lot of useful data, cleanly:
   - Glucose value and trend.
-  - Time in range over the last 24 h.
-  - Time since your last insulin or carbs as the big number, its amount under it, or time in range over 7 days.
+  - Time in range over the last 7 days.
+  - Time since your last insulin or carbs as the big number, its amount under it, or today's time in range.
   - 12 h glucose chart with range bands and colors.
   - Glucose distribution.
   - Markers for insulin and carb logs.

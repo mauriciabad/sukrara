@@ -150,6 +150,7 @@ enum DefaultAlertRules {
         if let v = o["sensorTime"] as? Bool { c.sensorTime = v }
         if let v = o["side"] as? Bool { c.side = v }
         if let v = o["slots"] as? String, let s = GraphConfig.parseSlots(v) { c.slots = s }
+        if let v = o["lastElse"] as? String, let s = GraphConfig.parseSlot(v) { c.lastElse = s }
         // the PoC's ring count (widgets/poc.json): the first that many metrics on
         if let v = o["ringCount"] as? NSNumber {
             c.slots = c.slots.enumerated().map { i, s in

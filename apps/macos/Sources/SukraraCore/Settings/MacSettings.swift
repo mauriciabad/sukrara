@@ -26,7 +26,7 @@ public enum MacSettings {
     // The structured graph settings, stored in their wire spellings (PROTOCOL-v2 "Settings"); the defaults are the
     // renderer's (`GraphConfig()`, checked by GraphSettingsTests).
     public static let slots = SettingSpec(
-        key: SettingsSpec.Keys.slots, defaultValue: "TIR:86400:1:1,TIR:604800:1:1,GMI:1209600:1:0")
+        key: SettingsSpec.Keys.slots, defaultValue: "TIR:604800:1:1,TIR:2592000:1:1,GMI:1209600:1:0")
     public static let ringRange = SettingSpec(key: SettingsSpec.Keys.ringRange, defaultValue: "IN_RANGE")
     public static let ringOrder = SettingSpec(
         key: SettingsSpec.Keys.ringOrder, defaultValue: "TIGHT,TARGET,LOW,VERY_LOW,HIGH,VERY_HIGH")
@@ -35,7 +35,7 @@ public enum MacSettings {
     public static let lastTreatment = SettingSpec(key: SettingsSpec.Keys.lastTreatment, defaultValue: true)
     public static let lastPlace = SettingSpec(key: SettingsSpec.Keys.lastPlace, defaultValue: "NEAR_VALUE")
     /// The metric the last treatment's place shows while there's no recent treatment, on or off.
-    public static let lastElse = SettingSpec(key: SettingsSpec.Keys.lastElse, defaultValue: "TIR:2592000:1:1")
+    public static let lastElse = SettingSpec(key: SettingsSpec.Keys.lastElse, defaultValue: "TIR:86400:1:1")
     public static let marks = SettingSpec(
         key: SettingsSpec.Keys.marks,
         defaultValue: "rapid:point+line+amount+time,long:point+amount+time,carbs:point,note:point")
