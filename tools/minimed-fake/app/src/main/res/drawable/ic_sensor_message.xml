@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The fake's own status-message icon: a circle with an exclamation mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFE08A00"
+        android:pathData="M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.8,6 L13.2,6 L12.9,14 L11.1,14 Z M12,15.6 A1.4,1.4 0 1,0 12,18.4 A1.4,1.4 0 1,0 12,15.6 Z" />
+</vector>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="BC_UNITS_MG_PER_DL">mg/dL</string>
+    <string name="BC_UNITS_MMOL_PER_L">mmol/L</string>
+    <string name="BC_LABEL_SG_VALUE_AND_UNITS">%1$s %2$s</string>
+    <string name="BC_LABEL_SG_EMPTY_VALUE_WITH_UNITS">--- %s</string>
+    <string name="BC_VALUE_IN_UNITS">%s IE</string>
+    <string name="BC_LABEL_ACTIVE_INSULIN">Insulin an Bord</string>
+    <string name="BC_STATUS_UPDATING">Daten werden geholt…</string>
+    <string name="BC_STATUS_RECONNECTING_TO_PUMP">Pumpe wird gesucht…</string>
+    <string name="BC_STATUS_NO_SENSOR_SIGNAL">Kein Kontakt zum Sensor</string>
+    <string name="BC_STATUS_WARM_UP">Sensor wird vorbereitet</string>
+
+    <string name="BC_STATUS_ABOVE_400_MG_DL">Mehr als\n400 mg/dL</string>
+    <string name="BC_STATUS_ABOVE_400_MG_DL_NU">Mehr als 400</string>
+    <string name="BC_STATUS_ABOVE_400_MG_DL_NO_LINE_BREAK">Mehr als 400 %s</string>
+    <string name="BC_STATUS_ABOVE_22_2_MMOL_L">Mehr als\n22,2 mmol/L</string>
+    <string name="BC_STATUS_ABOVE_22_2_MMOL_L_NU">Mehr als 22,2</string>
+    <string name="BC_STATUS_ABOVE_22_2_MMOL_L_NO_LINE_BREAK">Mehr als 22,2 %s</string>
+    <string name="BC_STATUS_BELOW_40_MG_DL">Weniger als\n40 mg/dL</string>
+    <string name="BC_STATUS_BELOW_40_MG_DL_NU">Weniger als 40</string>
+    <string name="BC_STATUS_BELOW_40_MG_DL_NO_LINE_BREAK">Weniger als 40 %s</string>
+    <string name="BC_STATUS_BELOW_50_MG_DL">Weniger als\n50 mg/dL</string>
+    <string name="BC_STATUS_BELOW_50_MG_DL_NU">Weniger als 50</string>
+    <string name="BC_STATUS_BELOW_50_MG_DL_NO_LINE_BREAK">Weniger als 50 %s</string>
+    <string name="BC_STATUS_BELOW_2_2_MMOL_L">Weniger als\n2,2 mmol/L</string>
+    <string name="BC_STATUS_BELOW_2_2_MMOL_L_NU">Weniger als 2,2</string>
+    <string name="BC_STATUS_BELOW_2_2_MMOL_L_NO_LINE_BREAK">Weniger als 2,2 %s</string>
+    <string name="BC_STATUS_BELOW_2_8_MMOL_L">Weniger als\n2,8 mmol/L</string>
+    <string name="BC_STATUS_BELOW_2_8_MMOL_L_NU">Weniger als 2,8</string>
+    <string name="BC_STATUS_BELOW_2_8_MMOL_L_NO_LINE_BREAK">Weniger als 2,8 %s</string>
+
+    <string name="fake_channel_status">Pumpenstatus (Fake)</string>
+    <string name="fake_channel_control">Fake-Steuerung</string>
+</resources>

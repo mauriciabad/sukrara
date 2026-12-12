@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The BC_* names are the ones a MiniMed reader looks up (docs/49); the words are ours, not MiniMed's.
+     Plain form = with a line break, _NU = without the unit, _NO_LINE_BREAK = the unit as %s. -->
+<resources>
+    <string name="BC_UNITS_MG_PER_DL">mg/dL</string>
+    <string name="BC_UNITS_MMOL_PER_L">mmol/L</string>
+    <string name="BC_LABEL_SG_VALUE_AND_UNITS">%1$s %2$s</string>
+    <string name="BC_LABEL_SG_EMPTY_VALUE_WITH_UNITS">--- %s</string>
+    <string name="BC_VALUE_IN_UNITS">%s U</string>
+    <string name="BC_LABEL_ACTIVE_INSULIN">Insulin on board</string>
+    <string name="BC_STATUS_UPDATING">Getting data…</string>
+    <string name="BC_STATUS_RECONNECTING_TO_PUMP">Looking for the pump…</string>
+    <string name="BC_STATUS_NO_SENSOR_SIGNAL">Sensor out of touch</string>
+    <string name="BC_STATUS_WARM_UP">Sensor getting ready</string>
+
+    <string name="BC_STATUS_ABOVE_400_MG_DL">Over\n400 mg/dL</string>
+    <string name="BC_STATUS_ABOVE_400_MG_DL_NU">Over 400</string>
+    <string name="BC_STATUS_ABOVE_400_MG_DL_NO_LINE_BREAK">Over 400 %s</string>
+    <string name="BC_STATUS_ABOVE_22_2_MMOL_L">Over\n22.2 mmol/L</string>
+    <string name="BC_STATUS_ABOVE_22_2_MMOL_L_NU">Over 22.2</string>
+    <string name="BC_STATUS_ABOVE_22_2_MMOL_L_NO_LINE_BREAK">Over 22.2 %s</string>
+    <string name="BC_STATUS_BELOW_40_MG_DL">Under\n40 mg/dL</string>
+    <string name="BC_STATUS_BELOW_40_MG_DL_NU">Under 40</string>
+    <string name="BC_STATUS_BELOW_40_MG_DL_NO_LINE_BREAK">Under 40 %s</string>
+    <string name="BC_STATUS_BELOW_50_MG_DL">Under\n50 mg/dL</string>
+    <string name="BC_STATUS_BELOW_50_MG_DL_NU">Under 50</string>
+    <string name="BC_STATUS_BELOW_50_MG_DL_NO_LINE_BREAK">Under 50 %s</string>
+    <string name="BC_STATUS_BELOW_2_2_MMOL_L">Under\n2.2 mmol/L</string>
+    <string name="BC_STATUS_BELOW_2_2_MMOL_L_NU">Under 2.2</string>
+    <string name="BC_STATUS_BELOW_2_2_MMOL_L_NO_LINE_BREAK">Under 2.2 %s</string>
+    <string name="BC_STATUS_BELOW_2_8_MMOL_L">Under\n2.8 mmol/L</string>
+    <string name="BC_STATUS_BELOW_2_8_MMOL_L_NU">Under 2.8</string>
+    <string name="BC_STATUS_BELOW_2_8_MMOL_L_NO_LINE_BREAK">Under 2.8 %s</string>
+
+    <!-- The fake's own -->
+    <string name="fake_channel_status">Pump status (fake)</string>
+    <string name="fake_channel_control">Fake controls</string>
+</resources>

@@ -35,6 +35,7 @@ sensor.json
 /poc/spikes/brand/android/build/
 /poc/spikes/brand/android/app/build/
 /investigations/**/build/
+/tools/minimed-fake/**/build/
 local.properties
 .idea/
 *.iml
