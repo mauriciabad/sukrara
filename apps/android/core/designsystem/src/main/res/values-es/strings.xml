@@ -340,6 +340,8 @@
     <string name="ds_update">Actualizar</string>
     <string name="ds_step_done">Hecho</string>
     <string name="ds_step_todo">Por hacer</string>
+    <string name="ds_step_working">En curso</string>
+    <string name="ds_step_failed">Ha fallado</string>
     <!-- The followed person's source status (#265, contracts/sources/status.json): what their phone says -->
     <string name="ds_wearer_title_source">Sin lecturas de %1$s</string>
     <string name="ds_wearer_title_not_arriving">Las lecturas no llegan</string>
@@ -386,8 +388,29 @@
     <string name="ds_wearer_st_pump_out_of_range">Su bomba está fuera del alcance de su móvil.</string>
     <string name="ds_wearer_st_pump_app_quiet">MiniMed Mobile no publica nada en su móvil.</string>
     <string name="ds_wearer_st_pump_app_changed">Sukrara no puede leer MiniMed Mobile desde su actualización.</string>
-    <string name="ds_minimed_access">Sukrara no puede leer notificaciones.</string>
-    <string name="ds_minimed_out_of_range">Bomba fuera del alcance del teléfono.</string>
-    <string name="ds_minimed_quiet">Sin notificación de MiniMed Mobile. Puede estar cerrada o con su notificación de estado desactivada.</string>
-    <string name="ds_minimed_changed">MiniMed Mobile cambió su notificación. Sukrara no muestra glucosa de ella hasta que una actualización de Sukrara la lea.</string>
+    <string name="ds_minimed_lane">Desde la notificación de MiniMed Mobile</string>
+    <string name="ds_path_pump">Bomba</string>
+    <string name="ds_minimed_late">Como 1 min tarde</string>
+    <string name="ds_minimed_offline">Sin internet</string>
+    <string name="ds_minimed_access">Sukrara no puede leer las notificaciones.</string>
+    <string name="ds_minimed_missing">MiniMed Mobile no está en este teléfono.</string>
+    <string name="ds_minimed_quiet">Sin notificación de MiniMed Mobile desde las %1$s. Puede estar cerrada o con su notificación de estado desactivada.</string>
+    <string name="ds_minimed_quiet_never">Aún sin notificación de MiniMed Mobile. Puede estar cerrada o con su notificación de estado desactivada.</string>
+    <string name="ds_minimed_out_of_range">Bomba fuera del alcance del teléfono</string>
+    <string name="ds_minimed_out_of_range_since">Bomba fuera del alcance del teléfono · desde las %1$s</string>
+    <string name="ds_minimed_changed">MiniMed Mobile %1$s cambió su notificación. Sukrara no muestra glucosa de ella hasta que una actualización de Sukrara la lea.</string>
+    <string name="ds_minimed_not_recognised">Sukrara no pudo leer la notificación de MiniMed Mobile a las %1$s.</string>
+    <string name="ds_minimed_not_recognised_now">Sukrara no pudo leer la notificación de MiniMed Mobile.</string>
+    <string name="ds_minimed_warming">Sensor calentándose</string>
+    <string name="ds_minimed_no_reading">MiniMed Mobile aún no tiene lectura</string>
+    <string name="ds_minimed_says">MiniMed Mobile dice: «%1$s»</string>
+    <string name="ds_minimed_waiting">Esperando la próxima lectura de MiniMed · cada 5 min</string>
+    <string name="ds_minimed_dev_options">Las opciones para desarrolladores están activadas: MiniMed Mobile no se abrirá tras reiniciar o actualizarse.</string>
+    <string name="ds_minimed_turn_off">Desactivar</string>
+    <string name="ds_minimed_send_report">Enviar informe</string>
+    <string name="ds_minimed_check_updates">Buscar actualizaciones</string>
+    <string name="ds_minimed_check_again">Comprobar de nuevo</string>
+    <string name="ds_minimed_reduced">Leída de su texto desde la actualización de MiniMed: mientras, la flecha de Sukrara.</string>
+    <string name="ds_minimed_checking">Comprobando MiniMed Mobile %1$s…</string>
+    <string name="ds_minimed_open">Abrir MiniMed Mobile</string>
 </resources>

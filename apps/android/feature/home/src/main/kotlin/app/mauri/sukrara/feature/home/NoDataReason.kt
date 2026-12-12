@@ -15,6 +15,8 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.WearerSource
+import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
+import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.SensorRenew
@@ -209,6 +211,29 @@ sealed interface NoDataReason {
         override val action = HomeAction.OpenSource
     }
 
+    /**
+     * MiniMed Mobile's notification is the source and it brings nothing (docs/51 "States and exits"): [miniMed] says why
+     * (Sukrara can't read notifications, MiniMed missing, not posting, the pump out of range, MiniMed's own message, its
+     * update Sukrara can't read), each with its way out: *Allow*, *Open MiniMed Mobile* (and *Its notifications*), Settings
+     * › Source (*Send report*, another source); the pump out of range and MiniMed's messages clear by themselves.
+     */
+    data class MiniMedSilent(
+        val miniMed: MiniMedHome,
+    ) : NoDataReason {
+        override val action: HomeAction? =
+            when (miniMed.channel) {
+                MiniMedChannelState.AccessNeeded -> HomeAction.MiniMedAccess
+
+                MiniMedChannelState.NotPosting -> HomeAction.OpenMiniMed
+
+                MiniMedChannelState.AppMissing, MiniMedChannelState.AppChanged, MiniMedChannelState.NotRecognised -> HomeAction.OpenSource
+
+                MiniMedChannelState.PumpOutOfRange, MiniMedChannelState.WarmingUp, MiniMedChannelState.NoReading,
+                MiniMedChannelState.Live,
+                -> null
+            }
+    }
+
     /** Wearer: monitoring runs but the sensor sent nothing for 20 min (the card's "no readings" step). */
     data class NoReadings(val since: Instant?) : NoDataReason {
         override val action = HomeAction.OpenSensor
@@ -236,6 +261,8 @@ sealed interface NoDataReason {
             moveBack: MoveProgress? = null,
             /** Now: whether the followed person's phone is still heard (#265). */
             now: Instant = Instant.now(),
+            /** MiniMed's notification channel, when MiniMed is the source (docs/51). */
+            miniMed: MiniMedHome? = null,
         ): NoDataReason? {
             val follower = state.spec?.stream == true
             val latest = state.latest
@@ -294,6 +321,12 @@ sealed interface NoDataReason {
                 // Juggluco on this phone: its reason and way out, never the sensor's (Sukrara doesn't read one here)
                 state.spec?.kind == SourceKind.PhoneApp && state.service !is ServiceState.Stopped -> {
                     PhoneAppSilent(phoneApp, latest?.t)
+                }
+
+                // MiniMed Mobile on this phone: its notification's reason and way out, never the sensor's (the pump reads it)
+                state.spec?.kind == SourceKind.MiniMed && state.service !is ServiceState.Stopped &&
+                    miniMed != null && miniMed.channel != MiniMedChannelState.Live -> {
+                    MiniMedSilent(miniMed)
                 }
 
                 // the sensor was forgotten: nothing reconnects, so never "it reconnects on its own"
@@ -358,6 +391,19 @@ sealed interface NoDataReason {
     }
 }
 
+/**
+ * MiniMed's notification channel as home words it (`:integrations` MiniMedSource's page): its [channel] state, when it
+ * began ([since]), MiniMed's newest post ([lastPost]), MiniMed's own [message] and MiniMed Mobile's [version].
+ */
+data class MiniMedHome(
+    val channel: MiniMedChannelState,
+    val since: Instant? = null,
+    val lastPost: Instant? = null,
+    val message: String? = null,
+    val messageKind: MiniMedMessageKind? = null,
+    val version: String? = null,
+)
+
 /** Why Juggluco on this phone sends nothing (home's no-data reason). */
 enum class PhoneAppProblem {
     /** Not installed on this phone (any more). */
@@ -411,6 +457,15 @@ sealed interface HomeAction {
 
     /** Android's date and time settings (the phone's clock is behind). */
     data object OpenDateSettings : HomeAction
+
+    /** Sukrara's notification access page (MiniMed's notification can't be read). */
+    data object MiniMedAccess : HomeAction
+
+    /** *Open MiniMed Mobile* (its status notification hasn't come). */
+    data object OpenMiniMed : HomeAction
+
+    /** *Its notifications*: MiniMed Mobile's notification settings (its status notification may be off). */
+    data object MiniMedNotifications : HomeAction
 
     data object ResumeMonitoring : HomeAction
 

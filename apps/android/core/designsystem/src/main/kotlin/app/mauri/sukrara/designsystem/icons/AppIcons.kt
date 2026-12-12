@@ -57,6 +57,9 @@ enum class Service(
     LibreLinkUp(listOf("org.nativescript.LibreLinkUp"), R.drawable.ds_ic_app_librelinkup),
     Tidepool(emptyList(), R.drawable.ds_ic_app_tidepool),
 
+    // MiniMed Mobile (the MiniMed source reads its notification): its own icon when installed, else Sukrara's pump glyph
+    MiniMed(listOf("com.medtronic.diabetes.minimedmobile.eu", "com.medtronic.diabetes.minimedmobile.us"), R.drawable.ds_ic_app_minimed),
+
     // another Sukrara (the wearer's phone a follower reads): this app's own launcher icon
     Sukrara(emptyList(), null),
 }

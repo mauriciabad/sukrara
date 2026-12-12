@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.MoveRules
 import app.mauri.sukrara.core.model.SensorConflict
+import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import kotlinx.serialization.Serializable
 import java.time.Duration
@@ -115,6 +116,8 @@ data class HomeEnvironment(
     val nextSetupStep: String? = null,
     /** Why Juggluco on this phone sends nothing (not installed: re-read on every resume); null = nothing known. */
     val phoneApp: PhoneAppProblem? = null,
+    /** MiniMed's notification channel while MiniMed is the source (home's no-data reason, docs/51), null = not it. */
+    val miniMed: MiniMedHome? = null,
     val backedUp: Boolean? = null,
     val widgetPlaced: Boolean? = null,
     /** The launcher can place the widget from the app; false = the banner says how to add it by hand (no button). */

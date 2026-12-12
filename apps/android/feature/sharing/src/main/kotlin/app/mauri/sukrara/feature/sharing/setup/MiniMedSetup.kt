@@ -1,0 +1,103 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.feature.sharing.setup
+
+import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
+import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import java.time.Instant
+
+/**
+ * MiniMed's notification channel as setup's *Read MiniMed Mobile* sees it (docs/51): Sukrara's notification [access]
+ * (and whether Android may block it as a restricted setting), MiniMed Mobile installed ([version]), its version's
+ * [check] (running: [checking] done of total; [passed] of [total] once done), Developer options, the channel's state,
+ * the newest reading, and the unit MiniMed shows against Sukrara's ([unitAsked]: the question answered).
+ */
+data class MiniMedSetup(
+    val access: Boolean = false,
+    val restricted: Boolean = false,
+    val installed: Boolean = false,
+    val version: String? = null,
+    val check: MiniMedCheck? = null,
+    val checking: Pair<Int, Int>? = null,
+    val passed: Int = 0,
+    val total: Int = 0,
+    val devOptions: Boolean = false,
+    val channel: MiniMedChannelState = MiniMedChannelState.NotPosting,
+    val newest: Instant? = null,
+    val lastPost: Instant? = null,
+    val since: Instant? = null,
+    val message: String? = null,
+    val messageKind: MiniMedMessageKind? = null,
+    val unit: GlucoseUnit? = null,
+    val sukraraUnit: GlucoseUnit = GlucoseUnit.MGDL,
+    val unitAsked: Boolean = false,
+) {
+    /** The version can be read: its check passed (or passed reduced, the text only). */
+    val trusted: Boolean get() = check == MiniMedCheck.Passed || check == MiniMedCheck.Reduced
+}
+
+/** A screen *Read MiniMed Mobile* opens. */
+enum class MiniMedScreen {
+    /** Sukrara's notification access (*Allow*, *Turn off*). */
+    Access,
+
+    /** Sukrara's App info (*⋮ › Allow restricted settings*). */
+    AppInfo,
+
+    /** Developer options (*Turn off*). */
+    DevOptions,
+
+    /** MiniMed Mobile itself. */
+    MiniMed,
+
+    /** MiniMed Mobile's notification settings. */
+    Notifications,
+
+    /** *Send report*: the versions and the failed checks, never a reading. */
+    Report,
+
+    /** *Check for updates*: Sukrara's own (the GitHub version's About, or its store page). */
+    Update,
+}
+
+/** Setup's way to the MiniMed source (`:integrations`' MiniMedSource, joined in `:app`). */
+interface MiniMedSetupPort {
+    val state: Flow<MiniMedSetup>
+
+    /** Keeps the listener bound while the step is shown (MiniMed isn't the source yet). */
+    fun hold(): AutoCloseable
+
+    /** Look again (the step resumed: access may have changed); checks MiniMed's version when it hasn't been. */
+    fun refresh()
+
+    /** *Check again*. */
+    fun checkAgain()
+
+    fun open(screen: MiniMedScreen)
+
+    /** *Switch* (true: Sukrara shows MiniMed's unit) or *Keep*: asked once. */
+    suspend fun answerUnit(switch: Boolean)
+
+    companion object {
+        /** No MiniMed source in this build or test. */
+        val None =
+            object : MiniMedSetupPort {
+                override val state: Flow<MiniMedSetup> = flowOf(MiniMedSetup())
+
+                override fun hold() = AutoCloseable {}
+
+                override fun refresh() = Unit
+
+                override fun checkAgain() = Unit
+
+                override fun open(screen: MiniMedScreen) = Unit
+
+                override suspend fun answerUnit(switch: Boolean) = Unit
+            }
+    }
+}

@@ -137,6 +137,8 @@ data class MiniMedSourceState(
     val lastSlotS: Long? = null,
     val lastSlotMgdl: Int? = null,
     val pending: MiniMedPendingPost? = null,
+    /** *Show mmol/L in Sukrara too?* answered (asked once, when MiniMed's unit differs from Sukrara's). */
+    val unitAsked: Boolean = false,
 )
 
 /** A self-check running now: of [versionName], [done] of [total] cases. */
@@ -278,6 +280,14 @@ class MiniMedSource(
     fun ensureChecked() {
         events.trySend(Event.Check(force = false))
     }
+
+    /** The unit question answered (either way): never asked again. */
+    suspend fun unitAnswered() {
+        store.update { it.copy(unitAsked = true) }
+    }
+
+    /** The question answered, for the pages. */
+    val unitAsked: Flow<Boolean> = store.data.map { it.unitAsked }.distinctUntilChanged()
 
     // MARK: MiniMedFeed.Receiver (MiniMed's looper: hand off only)
 

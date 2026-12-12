@@ -301,4 +301,8 @@
     <string name="home_pen_hint_carbs">¿Te has inyectado? Acerca la pluma al móvil.</string>
     <string name="banner_libre_app_stopped_title">La app Libre dejó de subir</string>
     <string name="banner_libre_app_stopped_text">LibreLinkUp no recibió glucosa después de que Sukrara iniciara sesión en LibreView. En la app Libre, cierra sesión y vuelve a iniciarla.</string>
+    <string name="reason_minimed_title">Sin lecturas de MiniMed Mobile</string>
+    <string name="reason_minimed_allow">Permitir</string>
+    <string name="reason_minimed_open">Abrir MiniMed Mobile</string>
+    <string name="reason_minimed_notifications">Sus notificaciones</string>
 </resources>

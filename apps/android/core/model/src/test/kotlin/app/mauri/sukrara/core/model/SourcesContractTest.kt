@@ -103,8 +103,8 @@ class SourcesContractTest {
         for (person in Person.entries) {
             assertEquals(SourceKind.entries.filter { it.offered(person) }, SourceKind.forPerson(person))
         }
-        // MiniMed: your glucose once its notification channel's UI lands (docs/51 M2); someone else's with CareLink (M3)
-        assertEquals(false, SourceKind.MiniMed.offered(Person.Yours))
+        // MiniMed: your glucose through its notification (docs/51 M2); someone else's with CareLink (M3)
+        assertEquals(true, SourceKind.MiniMed.offered(Person.Yours))
         assertEquals(false, SourceKind.MiniMed.offered(Person.Theirs))
     }
 

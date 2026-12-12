@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Custom icon: an insulin pump (a rounded body with its screen, the tube leaving the top), Sukrara's own glyph, never
+     a maker's mark. On the Material Symbols grid (960 units = 24 dp, 70–80-unit strokes = weight 400, round caps), so
+     it sits with the Material Symbols rows; tinted by Compose Icon. MiniMed's source rows and the path art. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="960" android:viewportHeight="960" android:autoMirrored="false">
+    <path android:pathData="M240,320 h400 a80,80 0 0,1 80,80 v320 a80,80 0 0,1 -80,80 h-400 a80,80 0 0,1 -80,-80 v-320 a80,80 0 0,1 80,-80 Z"
+        android:strokeColor="@android:color/white" android:strokeWidth="80"/>
+    <path android:fillColor="@android:color/white" android:pathData="M280,440 h240 v160 h-240 Z"/>
+    <path android:fillColor="@android:color/white" android:pathData="M580,660 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0 Z"/>
+    <path android:pathData="M600,320 V240 a80,80 0 0,1 80,-80 h120" android:strokeColor="@android:color/white" android:strokeWidth="70"
+        android:strokeLineCap="round"/>
+</vector>

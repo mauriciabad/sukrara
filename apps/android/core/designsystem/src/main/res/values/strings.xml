@@ -353,6 +353,8 @@
     <string name="ds_step_done">Done</string>
     <!-- [CHAR LIMIT=20] -->
     <string name="ds_step_todo">To do</string>
+    <string name="ds_step_working">Working</string>
+    <string name="ds_step_failed">Failed</string>
     <!-- The followed person's source status (#265, contracts/sources/status.json): what their phone says -->
     <string name="ds_wearer_title_source">No readings from %1$s</string>
     <string name="ds_wearer_title_not_arriving">Readings aren\'t arriving</string>
@@ -400,8 +402,29 @@
     <string name="ds_wearer_st_pump_app_quiet">MiniMed Mobile on their phone isn\'t posting.</string>
     <string name="ds_wearer_st_pump_app_changed">Sukrara can\'t read MiniMed Mobile since its update.</string>
     <!-- MiniMed's notification channel, the wearer's own source (docs/51 "States and exits"); the words of M2's screens may refine them -->
+    <string name="ds_minimed_lane">From MiniMed Mobile\'s notification</string>
+    <string name="ds_path_pump">Pump</string>
+    <string name="ds_minimed_late">About 1 min late</string>
+    <string name="ds_minimed_offline">No internet needed</string>
     <string name="ds_minimed_access">Sukrara can\'t read notifications.</string>
-    <string name="ds_minimed_out_of_range">Pump out of range of the phone.</string>
-    <string name="ds_minimed_quiet">No notification from MiniMed Mobile. It may be closed, or its status notification off.</string>
-    <string name="ds_minimed_changed">MiniMed Mobile changed its notification. Sukrara shows no glucose from it until an update of Sukrara reads it.</string>
+    <string name="ds_minimed_missing">MiniMed Mobile isn\'t on this phone.</string>
+    <string name="ds_minimed_quiet">No notification from MiniMed Mobile since %1$s. It may be closed, or its status notification off.</string>
+    <string name="ds_minimed_quiet_never">No notification from MiniMed Mobile yet. It may be closed, or its status notification off.</string>
+    <string name="ds_minimed_out_of_range">Pump out of range of the phone</string>
+    <string name="ds_minimed_out_of_range_since">Pump out of range of the phone · since %1$s</string>
+    <string name="ds_minimed_changed">MiniMed Mobile %1$s changed its notification. Sukrara shows no glucose from it until an update of Sukrara reads it.</string>
+    <string name="ds_minimed_not_recognised">Sukrara couldn\'t read MiniMed Mobile\'s notification at %1$s.</string>
+    <string name="ds_minimed_not_recognised_now">Sukrara couldn\'t read MiniMed Mobile\'s notification.</string>
+    <string name="ds_minimed_warming">Sensor warming up</string>
+    <string name="ds_minimed_no_reading">MiniMed Mobile has no reading yet</string>
+    <string name="ds_minimed_says">MiniMed Mobile says: “%1$s”</string>
+    <string name="ds_minimed_waiting">Waiting for MiniMed\'s next reading · every 5 min</string>
+    <string name="ds_minimed_dev_options">Developer options are on: MiniMed Mobile won\'t open after a restart or an update.</string>
+    <string name="ds_minimed_turn_off">Turn off</string>
+    <string name="ds_minimed_send_report">Send report</string>
+    <string name="ds_minimed_check_updates">Check for updates</string>
+    <string name="ds_minimed_check_again">Check again</string>
+    <string name="ds_minimed_reduced">Read from its text since MiniMed\'s update: Sukrara\'s arrow meanwhile.</string>
+    <string name="ds_minimed_checking">Checking MiniMed Mobile %1$s…</string>
+    <string name="ds_minimed_open">Open MiniMed Mobile</string>
 </resources>

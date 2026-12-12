@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -123,8 +124,14 @@ data class SensorSettingsState(
     /** The way back to the Libre app (*Continue moving* / *Take it back*), null = none. */
     val moveBack: MoveProgress? = null,
 ) {
-    /** The glucose comes from an online source (a Nightscout site, LibreLinkUp): no sensor is read on this phone. */
-    val online: Boolean get() = spec?.online == true
+    /**
+     * The glucose comes from an online source (a Nightscout site, LibreLinkUp) or a MiniMed pump ([pump]): no sensor is
+     * read on this phone.
+     */
+    val online: Boolean get() = spec?.online == true || pump
+
+    /** A MiniMed pump reads the sensor (docs/51): it is started on the pump, never paired here. */
+    val pump: Boolean get() = spec?.kind == SourceKind.MiniMed
 }
 
 /** The tap switch: [on], and [blocked] = Android stops Sukrara's tag intents (Settings › Apps › Sukrara). */

@@ -12,5 +12,7 @@
         <package android:name="com.google.android.healthconnect.controller" />
         <package android:name="com.android.healthconnect.controller" />
         <package android:name="org.nativescript.LibreLinkUp" />
+        <package android:name="com.medtronic.diabetes.minimedmobile.eu" />
+        <package android:name="com.medtronic.diabetes.minimedmobile.us" />
     </queries>
 </manifest>

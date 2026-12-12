@@ -298,6 +298,38 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
   meal joined to its bolus in one row (two rows, same time).
 - `KeptHistory` id `miniMed-<username>/<patient or username>`; the pump's entries are kept with it.
 
+**M2, as built** (Android notification channel; where it differs from the plan):
+
+- **E7 answered**: `default_filter_types="ongoing"` hides MiniMed's status notification: Android files an ongoing
+  notification on a default-importance channel as *Notifications* (alerting), not *Real-time* (seen with
+  `tools/minimed-fake`, whose channel is MiniMed's importance). The listener declares `ongoing|alerting|silent` (not
+  conversations) and takes only ongoing posts of MiniMed's packages itself. The filter is set at the grant: an access
+  granted with another filter keeps it until revoked and granted again.
+- Readiness: MiniMed (your glucose) is `Ready` from the first unlock whether or not access is on, so *Sukrara can't read
+  notifications* shows and no data counts (the plan had Ready only with access or CareLink).
+- `SourceChannel.built` replaces `SourceKind.offered`: a source is offered to a person through a built channel (MiniMed:
+  yours now; someone else's when CareLink is built, M3).
+- Setup keeps the walk's order: *Permissions*, then *Read MiniMed Mobile* in the sensor step's place.
+- MiniMed's message kinds come from MiniMed Mobile 3.4.0's string names (`BC_STATUS_WARM_UP`, `_WAITING_WARM_UP`,
+  `_SENSOR_STARTING`, `_NO_SENSOR_SIGNAL`, `_SEARCHING_FOR_SENSOR_SIGNAL`, `_CALIBRATION_REQIRED`, `_ENTER_BG_NOW`,
+  `_DELIVERY_SUSPEND`, `_SUSPENDED_BEFORE_LOW` / `_ON_LOW`); a message with a number (*warm-up 1 h 20 min*) reads as
+  MiniMed's words without a kind. MiniMed's warm-up is `SensorState.WarmingUp` from the message's first post (no end:
+  the card waits for the first reading).
+- Posts are decided whether or not the hub collects: readings wait in a buffer (a post at the listener's connect, before
+  the hub runs, isn't lost); the slots' grid and the checks live in the typed state `minimed-source`.
+- Tests: `MiniMedReadTest`, `MiniMedSlotsTest`, `MiniMedHealthTest` (contracts), `MiniMedSourceTest` (JVM: trust, the
+  grid, every channel state, the rebind). The extractor and self-check are walked on the emulator with the fake (Q33)
+  instead of Robolectric: a synthetic layout in `src/debug/res` would need MiniMed's string names in Sukrara's own
+  resources.
+- Not in M2: a MiniMed word in the glucose notification's and the widgets' short reason (they say what they say for any
+  source), the alerts step's line (D6), a locale span on MiniMed's quoted words.
+- **Seams for M3 (CareLink)**: `MiniMedSource(careLink = …)` takes CareLink's `OnlineHealth` (combined by
+  `MiniMedHealth.combine`, the page's `health`); `MiniMedSlots.careLinkPhase()` takes CareLink's grid; CareLink's
+  readings join the same `readings` flow (the hub ranks them); `SourceChannel.CareLink.built = true` offers someone
+  else's MiniMed; `AppGraph.readingSource` / `sourceReadiness` for `Person.Theirs`; `MiniMedSource.sensorLife` passes
+  CareLink's `said` end to `NsSensorLife.effective`; `MiniMedSourceRows` gets the CareLink row; `SourceId.CareLink` joins
+  `FirstHand` and `NightscoutQueue.UPLOADED_SOURCES`.
+
 ### Android
 
 #### Files

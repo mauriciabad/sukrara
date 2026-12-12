@@ -4,11 +4,14 @@
 package app.mauri.sukrara
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.mauri.sukrara.core.model.Person
@@ -29,8 +32,11 @@ import app.mauri.sukrara.feature.sharing.FollowBehindDialogs
 import app.mauri.sukrara.feature.sharing.LeaveFacts
 import app.mauri.sukrara.feature.sharing.follower.FollowingPage
 import app.mauri.sukrara.feature.sharing.follower.FollowingViewModel
+import app.mauri.sukrara.feature.sharing.setup.MiniMedScreen
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceActions
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceRows
+import app.mauri.sukrara.integrations.minimed.MiniMedSourceActions
+import app.mauri.sukrara.integrations.minimed.MiniMedSourceRows
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSourceActions
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSourceRows
 import kotlinx.coroutines.delay
@@ -58,6 +64,7 @@ internal fun SourceScreen(
     onLeftStream: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     val loaded by graph.specLoaded.collectAsStateWithLifecycle(null)
     val stored by remember(graph) { graph.source.data.map { it.spec } }.collectAsStateWithLifecycle(null)
     val glucose by graph.monitor.hub.state
@@ -83,6 +90,9 @@ internal fun SourceScreen(
             .map { v -> v.host.takeIf { v.configured || v.host.isNotEmpty() } }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(null)
+    // MiniMed's notification access, on while another source is in use (Also saved: *Turn off*)
+    val miniMedPage by graph.integrations.miniMedSource.page
+        .collectAsStateWithLifecycle()
     val pageScope = rememberCoroutineScope()
     val untold by graph.untoldLeave.collectAsStateWithLifecycle(null)
     // a live follow found behind the source in use at start: asked here, never left unasked (link.json `behind`)
@@ -111,6 +121,7 @@ internal fun SourceScreen(
                     savedSite
                         ?.takeIf { spec?.kind != SourceKind.Nightscout }
                         ?.ifEmpty { stringResource(SettingsR.string.st_source_saved_ns) },
+                notificationAccess = miniMedPage.access && spec?.kind != SourceKind.MiniMed,
             )
         SourcePageContent(
             SourcePageState(
@@ -129,6 +140,13 @@ internal fun SourceScreen(
                 openSensor = openSensor,
                 openImport = openImport,
                 signOutLibreLinkUp = { pageScope.launch { graph.integrations.libreLinkUpSource.signOut() } },
+                openNotificationAccess = {
+                    MiniMedScreens.open(
+                        context,
+                        graph.integrations.miniMedPhone.access
+                            .page(),
+                    )
+                },
                 forgetNightscout = {
                     pageScope.launch {
                         graph.integrations.nightscoutAccount.forget()
@@ -143,6 +161,37 @@ internal fun SourceScreen(
             SensorSettingsActions(setJugglucoSecret = sensorVm::setJugglucoSecret),
             siteRows = {
                 val scope = rememberCoroutineScope()
+                if (spec?.kind == SourceKind.MiniMed) {
+                    // the page reads the channel while it's open (the listener stays bound, access re-read on resume)
+                    DisposableEffect(Unit) {
+                        val hold = graph.integrations.miniMedSource.hold()
+                        onDispose { hold.close() }
+                    }
+                    LifecycleResumeEffect(Unit) {
+                        graph.integrations.miniMedSource.refresh()
+                        onPauseOrDispose { }
+                    }
+                    val phone = graph.integrations.miniMedPhone
+                    val setup = graph.setup.miniMed
+
+                    fun open(screen: MiniMedScreen) = setup.open(screen)
+                    MiniMedSourceRows(
+                        miniMedPage,
+                        now,
+                        MiniMedSourceActions(
+                            openChecklist = { openStep(app.mauri.sukrara.feature.sharing.setup.SetupStep.Sensor) },
+                            openAccess = { open(MiniMedScreen.Access) },
+                            checkAgain = graph.integrations.miniMedSource::checkAgain,
+                            sendReport = { open(MiniMedScreen.Report) },
+                            checkUpdates = { open(MiniMedScreen.Update) },
+                            openMiniMed = { open(MiniMedScreen.MiniMed) },
+                            openNotifications = { open(MiniMedScreen.Notifications) },
+                            openDevOptions = { MiniMedScreens.open(context, phone.devWatch.page()) },
+                            openSensor = openSensor,
+                        ),
+                    )
+                    return@SourcePageContent
+                }
                 if (spec?.kind == SourceKind.LibreLinkUp) {
                     val llu by graph.integrations.libreLinkUpSource.view
                         .collectAsStateWithLifecycle(null)

@@ -100,6 +100,7 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.designsystem.alerts.MuteAllState
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -137,6 +138,7 @@ import app.mauri.sukrara.designsystem.sharing.PathMark
 import app.mauri.sukrara.designsystem.sharing.wearerSourceReason
 import app.mauri.sukrara.designsystem.source.maintenanceAheadText
 import app.mauri.sukrara.designsystem.source.maintenanceTitle
+import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.designsystem.state.StateKind
 import app.mauri.sukrara.designsystem.state.StateScreen
 import app.mauri.sukrara.feature.home.banners.BannerKind
@@ -1204,7 +1206,7 @@ private fun reasonText(
                         stringResource(R.string.reason_maintenance_body)
                     }
 
-                    // MiniMed's notification channel (not offered yet: docs/51 M2 words its reasons in full)
+                    // MiniMed's notification channel: worded by MiniMedSilent with its times; these only before its page
                     SourceProblem.NotificationAccess -> {
                         stringResource(DsR.string.ds_minimed_access)
                     }
@@ -1214,13 +1216,26 @@ private fun reasonText(
                     }
 
                     SourceProblem.PumpAppQuiet -> {
-                        stringResource(DsR.string.ds_minimed_quiet)
+                        stringResource(DsR.string.ds_minimed_quiet_never)
                     }
 
                     SourceProblem.PumpAppChanged -> {
-                        stringResource(DsR.string.ds_minimed_changed)
+                        stringResource(DsR.string.ds_minimed_not_recognised_now)
                     }
                 }
+        }
+
+        is NoDataReason.MiniMedSilent -> {
+            val m = reason.miniMed
+            stringResource(R.string.reason_minimed_title) to
+                miniMedStateText(
+                    m.channel,
+                    since = m.since?.let(::clockTime),
+                    lastPost = m.lastPost?.let(::clockTime),
+                    message = m.message,
+                    messageKind = m.messageKind,
+                    version = m.version,
+                )
         }
 
         is NoDataReason.PhoneAppSilent -> {
@@ -1272,6 +1287,13 @@ internal fun secondAction(reason: NoDataReason): Pair<Int, HomeAction>? =
 
         is NoDataReason.GaveBack -> {
             R.string.reason_take_back to HomeAction.TakeSensorBack
+        }
+
+        // MiniMed isn't posting: its own notification settings (the status notification may be off)
+        is NoDataReason.MiniMedSilent -> {
+            (R.string.reason_minimed_notifications to HomeAction.MiniMedNotifications).takeIf {
+                reason.miniMed.channel == MiniMedChannelState.NotPosting
+            }
         }
 
         else -> {
@@ -1333,6 +1355,14 @@ private fun actionLabel(reason: NoDataReason): String =
 
             NoDataReason.SiteNotConnected, is NoDataReason.PhoneAppSilent -> {
                 R.string.reason_site_action
+            }
+
+            is NoDataReason.MiniMedSilent -> {
+                when (reason.miniMed.channel) {
+                    MiniMedChannelState.AccessNeeded -> R.string.reason_minimed_allow
+                    MiniMedChannelState.NotPosting -> R.string.reason_minimed_open
+                    else -> R.string.reason_site_action
+                }
             }
 
             is NoDataReason.UpdateToFollow -> {

@@ -151,6 +151,8 @@ data class SetupUi(
     val site: SiteUi = SiteUi(),
     /** LibreLinkUp's Connect step (docs/44 step 2). */
     val llu: LluUi = LluUi(),
+    /** MiniMed's *Read MiniMed Mobile* step (docs/51). */
+    val miniMed: MiniMedSetup = MiniMedSetup(),
     /** A follow this phone left whose wearer hasn't been told yet (their name, "" = unknown); null = none. */
     val untold: String? = null,
     /** The Garmin step's apps: what each gives, its store link (once published), whether a watch has it. */
@@ -807,6 +809,22 @@ class SetupViewModel(
 
     /** *Cancel* on another person a sign-in or *Try again* found: the person read stays. */
     fun keepLluPerson() = m.llu.keepPerson()
+
+    /** *Read MiniMed Mobile*: MiniMed's notification channel as the step shows it. */
+    val miniMed: StateFlow<MiniMedSetup> =
+        m.miniMed.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MiniMedSetup())
+
+    fun miniMedHold(): AutoCloseable = m.miniMed.hold()
+
+    fun miniMedRefresh() = m.miniMed.refresh()
+
+    fun miniMedCheckAgain() = m.miniMed.checkAgain()
+
+    fun miniMedOpen(screen: MiniMedScreen) = m.miniMed.open(screen)
+
+    fun miniMedAnswerUnit(switch: Boolean) {
+        viewModelScope.launch { m.miniMed.answerUnit(switch) }
+    }
 
     fun clearLluResult() {
         if (lluAttempt.value.result != null) lluAttempt.value = lluAttempt.value.copy(result = null)

@@ -32,9 +32,11 @@ import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.feature.home.DamagedStore
 import app.mauri.sukrara.feature.home.DataProblem
+import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.HomeAlertAction
 import app.mauri.sukrara.feature.home.HomeDeps
 import app.mauri.sukrara.feature.home.HomeProfile
+import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.UploadMarks
@@ -125,6 +127,10 @@ class HomeModule(
     private val phoneAppLink: () -> Flow<PhoneAppProblem?> = { flowOf(null) },
     /** Whether Juggluco is installed, checked now (re-read on every resume: the person may install it meanwhile). */
     private val phoneAppInstalled: () -> Boolean = { true },
+    /** MiniMed's notification channel while MiniMed is the source (home's reason, docs/51), else null. */
+    private val miniMed: () -> Flow<MiniMedHome?> = { flowOf(null) },
+    /** The screen a MiniMed action opens (its access page, MiniMed Mobile, its notification settings), null = none. */
+    private val miniMedIntent: (HomeAction) -> android.content.Intent? = { null },
     /** The next LibreView maintenance window of the LibreLinkUp source's region (home's quiet line). */
     private val maintenanceAhead: () -> Flow<MaintenanceWindow?> = { flowOf(null) },
     /** Your glucose from the Libre 3 app, its sensor of a family Sukrara has tested directly ([MoveRules]). */
@@ -216,6 +222,7 @@ class HomeModule(
                 if (m) checkMoveEvidence()
             }
         }
+        scope.launch { miniMed().collect { m -> env.update { it.copy(miniMed = m) } } }
         // Juggluco missing says so (not "no readings from the sensor"); else what its web server answers
         scope.launch {
             combine(appInstalled, phoneAppLink()) { installed, link -> if (installed) link else PhoneAppProblem.Missing }
@@ -242,6 +249,9 @@ class HomeModule(
         data.corruption.files
             .map { files -> files.map { it.toProblem() } }
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** The screen [action] opens for MiniMed (access, MiniMed Mobile, its notifications), null = none. */
+    fun miniMedScreen(action: HomeAction): android.content.Intent? = miniMedIntent(action)
 
     /** Re-reads what can change outside the app (the activity calls it on every resume). */
     fun refresh() {

@@ -163,6 +163,11 @@ fun SensorSettingsContent(
         var editingStart by rememberSaveable { mutableStateOf(false) }
         var editingWear by rememberSaveable { mutableStateOf(false) }
         val life = state.life
+        if (state.pump) {
+            // the pump reads the sensor: a new one is started on the pump (an Instinct is a Libre 3 Plus inside: a
+            // takeover would cut SmartGuard's CGM, docs/49)
+            StateStrip(DsR.drawable.ds_ic_dia_pump, stringResource(R.string.st_sensor_pump), emptyList())
+        }
         if (state.online) {
             OnlineNotice(state) { editingStart = true }
         } else {
@@ -175,8 +180,9 @@ fun SensorSettingsContent(
         SensorGroup(state, now, zone, actions, editStart = { editingStart = true }, editWear = { editingWear = true })
         // a Nightscout site: no sensor is paired or started on this phone, no LibreView account is needed
         val nightscout = state.spec?.kind == SourceKind.Nightscout
-        if (state.source == SourceChoice.Libre3Direct && !nightscout) ThisPhoneGroup(state, actions)
-        if (!nightscout) AccountGroup(state.account, actions)
+        if (state.source == SourceChoice.Libre3Direct && !nightscout && !state.pump) ThisPhoneGroup(state, actions)
+        // nor for a pump's sensor (never sent to LibreView, docs/51 D10)
+        if (!nightscout && !state.pump) AccountGroup(state.account, actions)
         if (life != null && editingStart && life.canSetStart) {
             SensorStartDialog(
                 current = life.start.takeIf { life.manual },
@@ -210,7 +216,7 @@ fun SensorSettingsContent(
         }
         // what the source doesn't say, said once
         if (life != null) state.spec?.let { FooterText(stringResource(R.string.st_sensor_life_footer, serviceName(it.kind))) }
-        if (!nightscout) FooterText(stringResource(R.string.st_sensor_footer))
+        if (!nightscout && !state.pump) FooterText(stringResource(R.string.st_sensor_footer))
         SeeAlso(
             listOf(
                 SeeAlsoLink(
@@ -506,6 +512,7 @@ private fun serviceName(kind: SourceKind): String =
         SourceKind.Nightscout -> "Nightscout"
         SourceKind.LibreLinkUp -> "LibreLinkUp"
         SourceKind.PhoneApp -> "Juggluco"
+        SourceKind.MiniMed -> "MiniMed Mobile"
         else -> "Sukrara"
     }
 
@@ -573,8 +580,8 @@ private fun SensorGroup(
                     },
             )
         }
-        // a Nightscout site's sensor is started in its own app (its start: the Started row)
-        if (state.spec?.kind != SourceKind.Nightscout) {
+        // a Nightscout site's sensor is started in its own app (its start: the Started row); a pump's on the pump
+        if (state.spec?.kind != SourceKind.Nightscout && !state.pump) {
             PairRow(state, actions)
         }
         // the way back (#272): any day of the sensor's life
@@ -671,6 +678,11 @@ private fun statusText(
     if (state.online) {
         // the source's sensor (the hub's state): no link of this phone's own to speak of
         return when (val s = state.state) {
+            // MiniMed says the warm-up, not its end
+            is SensorState.WarmingUp if state.pump -> {
+                stringResource(R.string.st_sensor_status_warming_pump)
+            }
+
             is SensorState.WarmingUp -> {
                 stringResource(R.string.st_sensor_status_warming, ClockText.time(s.readyAt.epochSecond, zone = zone))
             }

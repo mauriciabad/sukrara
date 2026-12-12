@@ -194,19 +194,22 @@ class MiniMedVocabularyLoader(
             )
 
         /**
-         * MiniMed's sensor / pump messages by resource name → their kind. Only `BC_STATUS_NO_SENSOR_SIGNAL` was seen in
-         * MiniMed's resources (docs/49); the others are the names to confirm on a real phone (docs/51 E1): a name the
-         * app lacks is skipped, and a message of no known kind still reads as MiniMed's own words.
+         * MiniMed's sensor / pump messages by resource name → their kind (MiniMed Mobile 3.4.0's string names, docs/49;
+         * the fake has `BC_STATUS_WARM_UP` and `BC_STATUS_NO_SENSOR_SIGNAL`). A name the app lacks is skipped; a message
+         * of no known kind (or one with a number in it: *Warm-up 1 h 20 min*) still reads as MiniMed's own words.
          */
         val MESSAGES: Map<String, MiniMedMessageKind> =
             mapOf(
                 "BC_STATUS_WARM_UP" to MiniMedMessageKind.WarmUp,
-                "BC_STATUS_SENSOR_WARM_UP" to MiniMedMessageKind.WarmUp,
+                "BC_STATUS_WAITING_WARM_UP" to MiniMedMessageKind.WarmUp,
+                "BC_STATUS_SENSOR_STARTING" to MiniMedMessageKind.WarmUp,
                 "BC_STATUS_NO_SENSOR_SIGNAL" to MiniMedMessageKind.NoSignal,
-                "BC_STATUS_CALIBRATION_REQUIRED" to MiniMedMessageKind.Calibration,
-                "BC_STATUS_CALIBRATE_NOW" to MiniMedMessageKind.Calibration,
-                "BC_STATUS_DELIVERY_SUSPENDED" to MiniMedMessageKind.Suspended,
-                "BC_STATUS_SUSPENDED" to MiniMedMessageKind.Suspended,
+                "BC_STATUS_SEARCHING_FOR_SENSOR_SIGNAL" to MiniMedMessageKind.NoSignal,
+                "BC_STATUS_CALIBRATION_REQIRED" to MiniMedMessageKind.Calibration,
+                "BC_STATUS_ENTER_BG_NOW" to MiniMedMessageKind.Calibration,
+                "BC_STATUS_DELIVERY_SUSPEND" to MiniMedMessageKind.Suspended,
+                "BC_STATUS_SUSPENDED_BEFORE_LOW" to MiniMedMessageKind.Suspended,
+                "BC_STATUS_SUSPENDED_ON_LOW" to MiniMedMessageKind.Suspended,
             )
 
         private val JSON = Json { ignoreUnknownKeys = true }

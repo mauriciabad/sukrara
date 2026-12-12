@@ -395,8 +395,8 @@
     "package:com.insulet.myblue.pdm": "a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)",
     "package:com.tandemdiabetes.tconnect": "a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)",
     "package:com.tandemdiabetes.mobi": "a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)",
-    "package:com.medtronic.diabetes.minimedmobile.eu": "a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)",
-    "package:com.medtronic.diabetes.minimedmobile.us": "a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)"
+    "package:com.medtronic.diabetes.minimedmobile.eu": "MiniMed Mobile: the MiniMed source reads its notification (createPackageContext, its version and signature; docs/51), its own icon on the source's rows (:core:designsystem AppIcons), and a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)",
+    "package:com.medtronic.diabetes.minimedmobile.us": "MiniMed Mobile: the MiniMed source reads its notification (createPackageContext, its version and signature; docs/51), its own icon on the source's rows (:core:designsystem AppIcons), and a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)"
   },
   "prerelease_ok": {
     "material3": {

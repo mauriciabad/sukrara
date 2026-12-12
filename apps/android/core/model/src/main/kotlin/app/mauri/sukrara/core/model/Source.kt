@@ -73,7 +73,7 @@ enum class SourceChannel(
         delaySeconds = 65,
         backfill = false,
         readings = setOf(SourceId.MiniMed),
-        built = false,
+        built = true,
     ),
 
     /** Medtronic's CareLink: the wearer's own login, or a care partner's account for someone else's glucose. */

@@ -133,11 +133,20 @@ fun SetupScreen(
     val search by viewModel.nearbySearch.collectAsStateWithLifecycle()
     val site by viewModel.site.collectAsStateWithLifecycle()
     val llu by viewModel.llu.collectAsStateWithLifecycle()
+    val miniMed by viewModel.miniMed.collectAsStateWithLifecycle()
     val garminApps by viewModel.garminApps.collectAsStateWithLifecycle()
     val garminUpdate by viewModel.garminUpdate.collectAsStateWithLifecycle()
     val direct by viewModel.direct.collectAsStateWithLifecycle()
     val u =
-        ui?.copy(nearby = search, site = site, llu = llu, garminApps = garminApps, garminUpdate = garminUpdate, direct = direct)
+        ui?.copy(
+            nearby = search,
+            site = site,
+            llu = llu,
+            miniMed = miniMed,
+            garminApps = garminApps,
+            garminUpdate = garminUpdate,
+            direct = direct,
+        )
             ?: return
     val haptics = rememberHaptics()
     // nothing left to show (the view model decides: the walk's end, the last Finish-setup step, the one step answered)
@@ -238,6 +247,12 @@ data class SetupActions(
     /** *Cancel* on another person a sign-in found: the person read stays. */
     val keepLluPerson: () -> Unit = {},
     val clearLluResult: () -> Unit = {},
+    /** *Read MiniMed Mobile*: keep the listener bound while shown, look again, *Check again*, its screens, the unit. */
+    val miniMedHold: () -> AutoCloseable = { AutoCloseable {} },
+    val miniMedRefresh: () -> Unit = {},
+    val miniMedCheckAgain: () -> Unit = {},
+    val miniMedOpen: (MiniMedScreen) -> Unit = {},
+    val miniMedAnswerUnit: (Boolean) -> Unit = {},
     val thresholdRows: ThresholdRows = { _, _ -> },
     val editThreshold: (AlertKind, Double) -> Unit = { _, _ -> },
     val confirmAlerts: () -> Unit = {},
@@ -328,6 +343,11 @@ private fun SetupViewModel.actions(
             chooseLlu = ::chooseLlu,
             keepLluPerson = ::keepLluPerson,
             clearLluResult = ::clearLluResult,
+            miniMedHold = ::miniMedHold,
+            miniMedRefresh = ::miniMedRefresh,
+            miniMedCheckAgain = ::miniMedCheckAgain,
+            miniMedOpen = ::miniMedOpen,
+            miniMedAnswerUnit = ::miniMedAnswerUnit,
             thresholdRows = thresholdRows,
             editThreshold = ::editThreshold,
             confirmAlerts = ::confirmAlerts,
@@ -440,6 +460,7 @@ fun SetupContent(
                                 SourceKind.PhoneApp -> JugglucoStep(u, actions)
                                 SourceKind.Nightscout -> SiteStep(u, actions)
                                 SourceKind.LibreLinkUp -> LluStep(u, actions)
+                                SourceKind.MiniMed -> MiniMedStep(u, actions)
                                 else -> SensorStep(u, actions)
                             }
                         }

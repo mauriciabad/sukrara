@@ -48,7 +48,7 @@
 
     <application>
         <!-- MiniMed Mobile's ongoing status notification, read on this phone (minimed/MiniMedListener, docs/51): only its
-             packages, signed by Medtronic; Android 13+ hands it ongoing posts only. Not direct-boot aware: MiniMed isn't,
+             packages, signed by Medtronic, ongoing posts only. Not direct-boot aware: MiniMed isn't,
              and the cache is credential-encrypted -->
         <service
             android:name=".minimed.MiniMedListener"
@@ -58,9 +58,12 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+            <!-- every type but conversations: MiniMed's ongoing status notification, on a default-importance channel,
+                 is filed as "Notifications" (alerting), not "Real-time" (docs/51 E7, seen with tools/minimed-fake);
+                 the listener itself takes only ongoing posts of MiniMed's packages -->
             <meta-data
                 android:name="android.service.notification.default_filter_types"
-                android:value="ongoing" />
+                android:value="ongoing|alerting|silent" />
         </service>
         <!-- Export data: the CSV handed to the share sheet, from cache/export/ only -->
         <provider

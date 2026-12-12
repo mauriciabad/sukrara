@@ -40,6 +40,11 @@
      "qa": ["Q30 Source: whose glucose and where it comes from"]},
     {"paths": ["apps/macos/Sources/*/CareLink/*", "apps/macos/Sources/SukraraApp/Windows/Settings/CareLinkRows.swift", "contracts/sources/carelink/*", "contracts/sources/minimed/*", "tools/carelink-probe/*"],
      "qa": ["Q33 MiniMed source"]},
-    {"paths": ["website/*"], "qa": ["Q29 Website"]}
+    {"paths": ["website/*"], "qa": ["Q29 Website"]},
+    {"paths": ["apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/minimed/*",
+               "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/minimed/*",
+               "apps/android/feature/sharing/src/main/kotlin/app/mauri/sukrara/feature/sharing/setup/MiniMed*",
+               "contracts/sources/minimed/*", "tools/minimed-fake/*"],
+     "qa": ["Q33 MiniMed source"]}
   ]
 }

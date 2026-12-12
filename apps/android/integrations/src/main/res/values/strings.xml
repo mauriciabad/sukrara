@@ -478,4 +478,16 @@
     <string name="in_lv_send_again_text">First, in the Libre app, sign out and sign in again with the same account. Once LibreLinkUp gets your glucose again, Sukrara sends your treatments again, and stops again if the Libre app does.</string>
     <string name="in_lv_send_again">Send again</string>
     <string name="in_minimed_listener">MiniMed Mobile\'s glucose</string>
+    <string name="in_minimed_report_subject">Sukrara can\'t read MiniMed Mobile %1$s</string>
+    <string name="in_minimed_title">MiniMed</string>
+    <string name="in_minimed_access">Notification access</string>
+    <string name="in_minimed_on">On</string>
+    <string name="in_minimed_off">Off: Sukrara can\'t read MiniMed Mobile</string>
+    <string name="in_minimed_notifications">Its notifications</string>
+    <string name="in_minimed_checked_with">Checked with</string>
+    <string name="in_minimed_checked_summary">MiniMed Mobile %1$s · %2$d checks</string>
+    <string name="in_minimed_sensor">Sensor</string>
+    <string name="in_minimed_sensor_summary">Your pump reads it: start it on your pump</string>
+    <string name="in_minimed_live">Live · reading its notification</string>
+    <string name="in_minimed_report_summary">MiniMed Mobile\'s and Sukrara\'s versions and the checks that failed. Never a reading.</string>
 </resources>

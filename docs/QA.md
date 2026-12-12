@@ -1468,6 +1468,36 @@ in a test run; the owner's one real sign-in is separate).
       CareLink*. Another source picked while signed in → *Also saved on this Mac* lists the login with *Sign Out…*.
 - [ ] Light, dark, Spanish (`-AppleLanguages (es)`), VoiceOver through the sign-in and the status line.
 
+
+### Android (MiniMed Mobile's notification)
+
+On an emulator with [`tools/minimed-fake`](../tools/minimed-fake/README.md) (its debug and `renamed` builds) and the
+debug build after `MINIMED --es package app.mauri.sukrara.fake.minimed`; then on a phone with MiniMed Mobile, without
+adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire).
+
+- [ ] Setup from scratch: Yours → *MiniMed Mobile* → *Read MiniMed Mobile*: the drop runs the path (still with
+      Remove animations); *Allow* opens Sukrara's own access page; back, the line ticks (confirm haptic); the check's
+      ring fills with the count, then *Checked with MiniMed Mobile 1.0 · N checks*; a fake post ticks *Reading
+      received*; *Continue*. TalkBack reads each line with *Done* / *To do* / *Working*.
+- [ ] Every fake state reads right on home (once the value hides), Settings › Source and the checklist: value with each
+      arrow (0, ±1..3), `high` / `low` (HI / LO), `novalue`, `updating`, `reconnecting` (*Pump out of range of the
+      phone · since …*), `message` (MiniMed's words quoted), `warmup` (*Warming up*), the fake's double post (one
+      reading), its mmol/L (the unit question once; *Show mmol/L* switches Sukrara), its Spanish and German.
+- [ ] The fake's notification cancelled, then 6 min: *No notification from MiniMed Mobile since …* with *Open MiniMed Mobile* and
+      *Its notifications*; a post clears it.
+- [ ] Access revoked in Android's settings: *Sukrara can't read notifications* with *Allow* everywhere; granted again:
+      readings at the next post (the listener's filter: *Notifications* and *Real-time* ticked, docs/51 E7).
+- [ ] The `renamed` build installed over the fake (MiniMed "updated"): the check runs again and fails: *MiniMed Mobile
+      1.0-renamed changed its notification…*, *Send report* (the share sheet: versions and failed checks only), *Check
+      for updates*, *Check again*; the debug build back: passed, readings again.
+- [ ] Process death (`run-as app.mauri.sukrara kill -9 <pid>`) and a Sukrara update (`adb install -r`): the listener is
+      bound again by itself and the next post is read; Developer options on → the warning and *Turn off*.
+- [ ] Another source picked: *Also saved on this phone › Notification access · Turn off*; the listener unbinds (no
+      reading from the fake). MiniMed picked again: reading at the next post.
+- [ ] *Pair new sensor* (home's no-sensor reason or a shortcut) while MiniMed is the source → *Is this sensor on your
+      pump?*; *No, pair it here* opens the source picker, never the scan.
+- [ ] Spanish, dark theme, the largest font: no text cut on the checklist and the rows.
+
 ## Q29 Website
 
 sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Automated already: `npm run check`

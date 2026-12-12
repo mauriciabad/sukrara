@@ -187,4 +187,8 @@
     <string name="keep_row_scan_text">Acerca la parte trasera del móvil al sensor hasta que vibre.</string>
     <string name="keep_scan">Escanear</string>
     <string name="keep_row_readings">Las lecturas han vuelto</string>
+    <string name="ns_pump_gate_title">¿Este sensor está en tu bomba?</string>
+    <string name="ns_pump_gate_text">Tu bomba lee su sensor a través de MiniMed Mobile. Emparejarlo aquí se lo quitaría a tu bomba.</string>
+    <string name="ns_pump_gate_yes">Sí · leerlo de MiniMed Mobile</string>
+    <string name="ns_pump_gate_no">No, emparejarlo aquí</string>
 </resources>

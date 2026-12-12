@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- MiniMed's place-holder app icon: Sukrara's own pump glyph (ds_ic_dia_pump), dark on a light neutral, used only when
+     MiniMed Mobile isn't installed (its own icon shows when it is). Never Medtronic's mark. 48 dp glyph centred inside
+     the 66 dp safe zone of the 108 dp adaptive canvas. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/white"/>
+    <foreground>
+        <vector android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <group android:scaleX="0.05" android:scaleY="0.05" android:translateX="30" android:translateY="30">
+                <path android:pathData="M240,320 h400 a80,80 0 0,1 80,80 v320 a80,80 0 0,1 -80,80 h-400 a80,80 0 0,1 -80,-80 v-320 a80,80 0 0,1 80,-80 Z"
+                    android:strokeColor="#37474F" android:strokeWidth="80"/>
+                <path android:fillColor="#37474F" android:pathData="M280,440 h240 v160 h-240 Z"/>
+                <path android:fillColor="#37474F" android:pathData="M580,660 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0 Z"/>
+                <path android:pathData="M600,320 V240 a80,80 0 0,1 80,-80 h120" android:strokeColor="#37474F" android:strokeWidth="70"
+                    android:strokeLineCap="round"/>
+            </group>
+        </vector>
+    </foreground>
+</adaptive-icon>

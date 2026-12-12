@@ -1056,6 +1056,9 @@
         <item quantity="other">%d días</item>
     </plurals>
     <string name="st_source_saved_title">También guardado en este móvil</string>
+    <string name="st_source_saved_access">Acceso a notificaciones</string>
+    <string name="st_source_saved_access_summary">Activado · Sukrara no lee nada mientras use otra fuente. Desactívalo ahí.</string>
+    <string name="st_source_saved_access_action">Desactivar</string>
     <string name="st_source_saved_llu">Cerrar sesión en LibreLinkUp</string>
     <string name="st_source_saved_llu_title">¿Cerrar sesión en LibreLinkUp?</string>
     <string name="st_source_saved_llu_text">Sukrara olvida el inicio de sesión de esta cuenta en este móvil. La cuenta y a quién sigue se quedan como están en LibreLinkUp.</string>
@@ -1067,4 +1070,6 @@
     <string name="st_metric_needs">Faltan lecturas: %1$s de los últimos %2$s, se necesitan %3$s</string>
     <string name="st_source_untold">%1$s aún no sabe que has dejado de seguirle. Sukrara se lo dirá en cuanto este móvil tenga internet.</string>
     <string name="st_source_untold_unnamed">La persona a la que seguías aún no sabe que lo has dejado. Sukrara se lo dirá en cuanto este móvil tenga internet.</string>
+    <string name="st_sensor_pump">Tu bomba lee este sensor. Inicia uno nuevo con tu bomba y MiniMed Mobile.</string>
+    <string name="st_sensor_status_warming_pump">Calentándose · MiniMed Mobile dice cuándo está listo</string>
 </resources>

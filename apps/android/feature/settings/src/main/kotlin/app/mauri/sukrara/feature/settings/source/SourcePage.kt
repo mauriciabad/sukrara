@@ -65,8 +65,10 @@ data class SourcePageState(
 data class AlsoSaved(
     val libreLinkUp: String? = null,
     val nightscout: String? = null,
+    /** Sukrara's notification access, still on while MiniMed isn't the source (it reads nothing then: docs/51). */
+    val notificationAccess: Boolean = false,
 ) {
-    val empty: Boolean get() = libreLinkUp == null && nightscout == null
+    val empty: Boolean get() = libreLinkUp == null && nightscout == null && !notificationAccess
 }
 
 /** Where Settings › Source leads: setup's two questions in place, and the pages beside it. */
@@ -81,6 +83,8 @@ class SourceActions(
     val signOutLibreLinkUp: () -> Unit = {},
     /** *Forget Nightscout site* (another source in use): the address and its token are forgotten. */
     val forgetNightscout: () -> Unit = {},
+    /** Sukrara's notification access page, where the person turns it off (MiniMed's channel, not in use). */
+    val openNotificationAccess: () -> Unit = {},
 )
 
 /**
@@ -273,6 +277,15 @@ private fun AlsoSavedGroup(
                 actions.signOutLibreLinkUp,
                 summary = email,
                 icon = DsR.drawable.ds_ic_logout,
+            )
+        }
+        if (saved.notificationAccess) {
+            NavigationRow(
+                stringResource(R.string.st_source_saved_access),
+                actions.openNotificationAccess,
+                summary = stringResource(R.string.st_source_saved_access_summary),
+                icon = DsR.drawable.ds_ic_notifications,
+                onClickLabel = stringResource(R.string.st_source_saved_access_action),
             )
         }
         saved.nightscout?.let { site ->

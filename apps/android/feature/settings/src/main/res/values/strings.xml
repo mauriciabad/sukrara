@@ -1061,6 +1061,9 @@
     </plurals>
     <!-- Settings › Source: what this phone keeps for sources it doesn't read now (docs/44 Appendix G finding 12) [CHAR LIMIT=40] -->
     <string name="st_source_saved_title">Also saved on this phone</string>
+    <string name="st_source_saved_access">Notification access</string>
+    <string name="st_source_saved_access_summary">On · Sukrara reads nothing while another source is in use. Turn it off there.</string>
+    <string name="st_source_saved_access_action">Turn off</string>
     <string name="st_source_saved_llu">Sign out of LibreLinkUp</string>
     <string name="st_source_saved_llu_title">Sign out of LibreLinkUp?</string>
     <string name="st_source_saved_llu_text">Sukrara forgets this account’s sign-in on this phone. The account and whom it follows stay as they are in LibreLinkUp.</string>
@@ -1074,4 +1077,6 @@
     <!-- Settings › Source: a follow left offline, the wearer isn't told yet (the Mac's words); %1$s = their name -->
     <string name="st_source_untold">%1$s hasn’t been told yet that you stopped following. Sukrara tells them once this phone is online.</string>
     <string name="st_source_untold_unnamed">The person you followed hasn’t been told yet that you stopped. Sukrara tells them once this phone is online.</string>
+    <string name="st_sensor_pump">Your pump reads this sensor. Start a new one with your pump and MiniMed Mobile.</string>
+    <string name="st_sensor_status_warming_pump">Warming up · MiniMed Mobile says when it\'s ready</string>
 </resources>

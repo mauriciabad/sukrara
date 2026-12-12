@@ -41,6 +41,8 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
+import app.mauri.sukrara.feature.home.HomeAction
+import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.banners.BannerKind
@@ -96,6 +98,7 @@ import app.mauri.sukrara.integrations.libreview.LvState
 import app.mauri.sukrara.integrations.libreview.LvUnsent
 import app.mauri.sukrara.integrations.localserver.LanPin
 import app.mauri.sukrara.integrations.localserver.LanState
+import app.mauri.sukrara.integrations.minimed.MiniMedApp
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
 import app.mauri.sukrara.integrations.nightscout.NsState
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
@@ -949,6 +952,7 @@ class AppGraph(
             site = siteSource,
             // LibreLinkUp's Connect step (its own account; *Sign in as …* with THE LibreView account)
             llu = AppLluSource(integrations.libreLinkUpSource, data.libreViewLogin),
+            miniMed = AppMiniMedSetup(app, integrations.miniMedSource, integrations.miniMedPhone, data.settings, appVersion),
             // what a source change says stays: a sensor's pairing only when one is paired
             sensorPaired = { sensor.pairings.exists() },
             libre3Read = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile == SensorProfile.Libre3 },
@@ -1359,6 +1363,22 @@ class AppGraph(
                     }.distinctUntilChanged()
             },
             phoneAppInstalled = ::jugglucoInstalled,
+            miniMed = {
+                combine(spec, integrations.miniMedSource.page) { s, p ->
+                    p.takeIf { s?.kind == SourceKind.MiniMed }?.let {
+                        MiniMedHome(it.channel, it.since, it.lastPost, it.message, it.messageKind, it.versionName)
+                    }
+                }.distinctUntilChanged()
+            },
+            miniMedIntent = { action ->
+                val pkg = integrations.miniMedPhone.installed()
+                when (action) {
+                    HomeAction.MiniMedAccess -> integrations.miniMedPhone.access.page()
+                    HomeAction.OpenMiniMed -> pkg?.let { MiniMedApp.open(app, it) }
+                    HomeAction.MiniMedNotifications -> pkg?.let(MiniMedApp::notifications)
+                    else -> null
+                }
+            },
             maintenanceAhead = { integrations.libreLinkUpSource.maintenanceAhead },
             // MoveRules: your glucose from the Libre 3 app (LibreLinkUp), a family Sukrara has tested directly
             moveFamily = {

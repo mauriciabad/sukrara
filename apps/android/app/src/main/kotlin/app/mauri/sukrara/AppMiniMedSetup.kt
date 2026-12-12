@@ -1,0 +1,103 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara
+
+import android.content.Context
+import android.content.Intent
+import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.core.model.storage.SettingsRepository
+import app.mauri.sukrara.feature.sharing.setup.MiniMedScreen
+import app.mauri.sukrara.feature.sharing.setup.MiniMedSetup
+import app.mauri.sukrara.feature.sharing.setup.MiniMedSetupPort
+import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.integrations.minimed.AndroidMiniMedPhone
+import app.mauri.sukrara.integrations.minimed.MiniMedApp
+import app.mauri.sukrara.integrations.minimed.MiniMedReport
+import app.mauri.sukrara.integrations.minimed.MiniMedSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+/**
+ * Setup's *Read MiniMed Mobile* on the MiniMed source (`:integrations`): its page as the step shows it, the screens it
+ * opens (Sukrara's access page, App info, Developer options, MiniMed Mobile and its notifications, the report, Sukrara's
+ * update) and the unit question (Sukrara's unit setting; asked once).
+ */
+class AppMiniMedSetup(
+    private val context: Context,
+    private val source: MiniMedSource,
+    private val phone: AndroidMiniMedPhone,
+    private val settings: SettingsRepository,
+    private val appVersion: String,
+) : MiniMedSetupPort {
+    override val state: Flow<MiniMedSetup> =
+        combine(source.page, settings.flow(GraphSettings.GlucoseUnitSetting), source.unitAsked) { p, unit, asked ->
+            MiniMedSetup(
+                access = p.access,
+                restricted = p.restricted,
+                installed = p.pkg != null,
+                version = p.versionName,
+                check = p.check?.takeIf { p.checking == null } ?: if (p.checking != null) MiniMedCheck.Checking else null,
+                checking = p.checking?.let { it.done to it.total },
+                passed = p.result?.passed ?: 0,
+                total = p.result?.total ?: 0,
+                devOptions = p.devOptions,
+                channel = p.channel,
+                newest = p.lastReading,
+                lastPost = p.lastPost,
+                since = p.since,
+                message = p.message,
+                messageKind = p.messageKind,
+                unit = p.unit,
+                sukraraUnit = GlucoseUnit.of(unit),
+                unitAsked = asked,
+            )
+        }.distinctUntilChanged()
+
+    override fun hold(): AutoCloseable = source.hold()
+
+    override fun refresh() {
+        source.refresh()
+        if (phone.accessGranted()) source.ensureChecked()
+    }
+
+    override fun checkAgain() = source.checkAgain()
+
+    override fun open(screen: MiniMedScreen) {
+        val pkg = phone.installed()
+        val intent: Intent? =
+            when (screen) {
+                MiniMedScreen.Access -> phone.access.page()
+                MiniMedScreen.AppInfo -> phone.access.appInfo()
+                MiniMedScreen.DevOptions -> phone.devWatch.page()
+                MiniMedScreen.MiniMed -> pkg?.let { MiniMedApp.open(context, it) }
+                MiniMedScreen.Notifications -> pkg?.let(MiniMedApp::notifications)
+                MiniMedScreen.Report -> MiniMedReport.intent(context, source.page.value, appVersion)
+                MiniMedScreen.Update -> Intent(NavTargets.ACTION_UPDATE_SUKRARA).setClass(context, MainActivity::class.java)
+            }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        intent ?: return
+        // the access page may be missing on some phones: every app's list instead
+        if (runCatching { context.startActivity(intent) }.isFailure && screen == MiniMedScreen.Access) {
+            runCatching { context.startActivity(phone.access.list()) }
+        }
+    }
+
+    override suspend fun answerUnit(switch: Boolean) {
+        val unit = source.page.value.unit
+        if (switch && unit != null) settings.set(GraphSettings.GlucoseUnitSetting, unit.key)
+        source.unitAnswered()
+    }
+}
+
+/** Opens a screen of MiniMed's channel from a page (the system's, MiniMed Mobile's): never crashes when it's missing. */
+internal object MiniMedScreens {
+    fun open(
+        context: Context,
+        intent: Intent,
+    ) {
+        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}

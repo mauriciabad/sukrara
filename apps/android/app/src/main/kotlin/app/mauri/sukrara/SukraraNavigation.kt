@@ -43,6 +43,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.core.data.nfc.TagIntents
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.designsystem.findActivity
 import app.mauri.sukrara.designsystem.motion.ScreenHost
@@ -63,6 +64,7 @@ import app.mauri.sukrara.feature.sensor.move.KeepHereViewModel
 import app.mauri.sukrara.feature.sensor.move.MoveBackRoute
 import app.mauri.sukrara.feature.sensor.move.MoveBackViewModel
 import app.mauri.sukrara.feature.sensor.newsensor.NewSensorRoute
+import app.mauri.sukrara.feature.sensor.newsensor.PumpSensorGate
 import app.mauri.sukrara.feature.settings.AlertThresholdRows
 import app.mauri.sukrara.feature.settings.DataLinks
 import app.mauri.sukrara.feature.settings.DataPage
@@ -765,12 +767,41 @@ fun SukraraNavigation(
                             }
 
                             false -> {
-                                BareScreen {
-                                    NewSensorRoute(
-                                        viewModel = viewModel(factory = graph.sensorUi.newSensorViewModels),
-                                        onSignIn = { backStack.add(LibreViewSignInKey) },
-                                        onDone = { backStack.remove(NewSensorKey) },
+                                // a pump's sensor (MiniMed the source, or MiniMed Mobile on this phone) is asked about
+                                // first: pairing or taking it over here would cut SmartGuard's CGM (docs/51 "Sensor")
+                                val pump by produceState<Pair<Boolean, Boolean>?>(null) {
+                                    value =
+                                        (graph.spec.first()?.kind == SourceKind.MiniMed) to
+                                        (graph.integrations.miniMedPhone.installed() != null)
+                                }
+                                var pairHere by rememberSaveable { mutableStateOf(false) }
+                                val (source, installed) = pump ?: return@entry
+                                if ((source || installed) && !pairHere) {
+                                    PumpSensorGate(
+                                        onPump = {
+                                            backStack.remove(NewSensorKey)
+                                            // MiniMed already reads it: nothing to do; else its own step
+                                            if (!source) backStack.push(SetupStepRoute(SetupStep.Source))
+                                        },
+                                        onPairHere = {
+                                            if (source) {
+                                                // never paired while MiniMed is the source: the source changes first
+                                                backStack.remove(NewSensorKey)
+                                                backStack.push(SetupStepRoute(SetupStep.Source, yourSensor = true))
+                                            } else {
+                                                pairHere = true
+                                            }
+                                        },
+                                        onBack = { backStack.remove(NewSensorKey) },
                                     )
+                                } else {
+                                    BareScreen {
+                                        NewSensorRoute(
+                                            viewModel = viewModel(factory = graph.sensorUi.newSensorViewModels),
+                                            onSignIn = { backStack.add(LibreViewSignInKey) },
+                                            onDone = { backStack.remove(NewSensorKey) },
+                                        )
+                                    }
                                 }
                             }
 
@@ -1190,6 +1221,12 @@ private fun route(
 
         HomeAction.EnableBluetooth -> {
             openSystemScreen(context, Settings.ACTION_BLUETOOTH_SETTINGS)
+        }
+
+        // MiniMed's way out: Sukrara's access page, MiniMed Mobile, its notification settings (Settings › Source when
+        // MiniMed isn't there)
+        HomeAction.MiniMedAccess, HomeAction.OpenMiniMed, HomeAction.MiniMedNotifications -> {
+            home.miniMedScreen(action)?.let { open(context, it) } ?: backStack.push(SourceKey)
         }
 
         HomeAction.OpenDateSettings -> {

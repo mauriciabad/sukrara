@@ -117,7 +117,8 @@ fun SourceKind.iconRes(): Int =
     when (this) {
         SourceKind.Sensor -> R.drawable.ds_ic_dia_sensor
         SourceKind.PhoneApp -> R.drawable.ds_ic_smartphone
-        SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.MiniMed -> R.drawable.ds_ic_public
+        SourceKind.Nightscout, SourceKind.LibreLinkUp -> R.drawable.ds_ic_public
+        SourceKind.MiniMed -> R.drawable.ds_ic_dia_pump
         SourceKind.Sukrara -> R.drawable.ds_ic_status_sukrara
     }
 
@@ -132,14 +133,10 @@ fun SourceIcon(
 ) {
     when (kind) {
         SourceKind.PhoneApp -> ServiceIcon(Service.Juggluco, modifier)
-
         SourceKind.Nightscout -> ServiceIcon(Service.Nightscout, modifier)
-
         SourceKind.LibreLinkUp -> ServiceIcon(Service.LibreLinkUp, modifier)
-
         SourceKind.Sukrara -> ServiceIcon(Service.Sukrara, modifier)
-
-        // MiniMed's own icon comes with its rows (docs/51 M2)
-        SourceKind.Sensor, SourceKind.MiniMed -> RowIcon(kind.iconRes())
+        SourceKind.MiniMed -> ServiceIcon(Service.MiniMed, modifier)
+        SourceKind.Sensor -> RowIcon(kind.iconRes())
     }
 }

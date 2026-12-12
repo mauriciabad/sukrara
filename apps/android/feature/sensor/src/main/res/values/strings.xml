@@ -206,4 +206,8 @@
     <!-- [CHAR LIMIT=20] -->
     <string name="keep_scan">Scan</string>
     <string name="keep_row_readings">Readings are back</string>
+    <string name="ns_pump_gate_title">Is this sensor on your pump?</string>
+    <string name="ns_pump_gate_text">Your pump reads its sensor through MiniMed Mobile. Pairing it here would take it from your pump.</string>
+    <string name="ns_pump_gate_yes">Yes · read it from MiniMed Mobile</string>
+    <string name="ns_pump_gate_no">No, pair it here</string>
 </resources>

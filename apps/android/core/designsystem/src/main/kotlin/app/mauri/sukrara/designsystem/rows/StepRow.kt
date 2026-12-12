@@ -5,13 +5,17 @@ package app.mauri.sukrara.designsystem.rows
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,9 +42,11 @@ import app.mauri.sukrara.designsystem.motion.Motion
 
 /**
  * One step of a journey that ticks by itself as the app sees it done (the way back to the Libre app, *Keep it in
- * Sukrara*): a to-do ring, or the check that pops in (fade + scale, a snap with reduced motion) with the confirm haptic
- * when it ticks while shown. TalkBack reads the step with its state (*Done* / *To do*) and announces the tick (a polite
- * live region). [action]: the step's one button (*Open the Libre app*), shown until it is done.
+ * Sukrara*, *Read MiniMed Mobile*): a to-do ring, or the check that pops in (fade + scale, a snap with reduced motion)
+ * with the confirm haptic when it ticks while shown. TalkBack reads the step with its state (*Done* / *To do* /
+ * *Working* / *Failed*) and announces the change (a polite live region). [action]: the step's one button (*Open the
+ * Libre app*), shown until it is done. [progress]: work running (done of total, total 0 = not known yet), drawn as a ring
+ * that fills; [failed]: the step can't be done (the error mark, the reject haptic). [below]: help under the text.
  */
 @Composable
 fun StepRow(
@@ -49,15 +55,38 @@ fun StepRow(
     done: Boolean,
     modifier: Modifier = Modifier,
     action: Pair<String, () -> Unit>? = null,
+    progress: Pair<Int, Int>? = null,
+    failed: Boolean = false,
+    below: @Composable ColumnScope.() -> Unit = {},
 ) {
     val haptics = rememberHaptics()
     val reduced = LocalReducedMotion.current
     var seen by remember { mutableStateOf(done) }
+    var seenFailed by remember { mutableStateOf(failed) }
     LaunchedEffect(done) {
         if (done && !seen) haptics.confirm()
         seen = done
     }
-    val state = stringResource(if (done) R.string.ds_step_done else R.string.ds_step_todo)
+    LaunchedEffect(failed) {
+        if (failed && !seenFailed) haptics.reject()
+        seenFailed = failed
+    }
+    val look =
+        when {
+            done -> StepLook.Done
+            failed -> StepLook.Failed
+            progress != null -> StepLook.Working
+            else -> StepLook.ToDo
+        }
+    val state =
+        stringResource(
+            when (look) {
+                StepLook.Done -> R.string.ds_step_done
+                StepLook.Failed -> R.string.ds_step_failed
+                StepLook.Working -> R.string.ds_step_working
+                StepLook.ToDo -> R.string.ds_step_todo
+            },
+        )
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.groupCard),
         modifier = modifier.fillMaxWidth(),
@@ -71,12 +100,42 @@ fun StepRow(
                 },
             verticalAlignment = Alignment.Top,
         ) {
-            AnimatedContent(done, transitionSpec = { Motion.fadeThrough(reduced) }, label = "step") { d ->
-                Icon(
-                    painterResource(if (d) R.drawable.ds_ic_check_circle else R.drawable.ds_ic_step_todo),
-                    contentDescription = null,
-                    tint = if (d) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            AnimatedContent(look, transitionSpec = { Motion.fadeThrough(reduced) }, label = "step") { l ->
+                when (l) {
+                    StepLook.Working -> {
+                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                            val (d, t) = progress ?: (0 to 0)
+                            if (t > 0) {
+                                CircularProgressIndicator(
+                                    progress = { d.toFloat() / t },
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.5.dp,
+                                )
+                            } else {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Icon(
+                            painterResource(
+                                when (l) {
+                                    StepLook.Done -> R.drawable.ds_ic_check_circle
+                                    StepLook.Failed -> R.drawable.ds_ic_error
+                                    else -> R.drawable.ds_ic_step_todo
+                                },
+                            ),
+                            contentDescription = null,
+                            tint =
+                                when (l) {
+                                    StepLook.Done -> MaterialTheme.colorScheme.primary
+                                    StepLook.Failed -> MaterialTheme.colorScheme.error
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                        )
+                    }
+                }
             }
             Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
@@ -86,7 +145,10 @@ fun StepRow(
                         Text(action.first)
                     }
                 }
+                below()
             }
         }
     }
 }
+
+private enum class StepLook { ToDo, Working, Done, Failed }

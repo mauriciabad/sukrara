@@ -1412,6 +1412,61 @@ app, and the same line on every setup step and Settings › Source; it goes once
 or undo). Notifications → tap opens
 the app (Settings › Source shows the same state). Invite link on another source → *Copy link* or Back.
 
+## MiniMed as a source (Android)
+
+docs/51 M2 (#216): a MiniMed 780G's glucose read on this phone from **MiniMed Mobile's notification**, offline, about a
+minute after the sensor; the pump keeps the sensor and its alarms. `source.kind` `miniMed` (your glucose; *On this phone
+· works offline*, *Every 5 min from its notification*), readings `minimed` (ranked *phoneApp*). CareLink, its second
+channel (someone else's glucose, 24 h back, boluses), comes in M3: until then MiniMed is offered for your glucose only.
+
+- **Reading the notification** (`:integrations` `minimed/`, `:core:model` `minimed/`, contracts/sources/minimed):
+  `MiniMedListener` (notification access) takes only MiniMed Mobile's packages, signed by Medtronic (pinned SHA-256,
+  docs/51 E6), and only ongoing posts; everything else returns on the first line and is never logged. Its layout is
+  read off the main thread by view id with MiniMed's own words in every language it carries (loaded from the installed
+  app, cached per version), the arrow by shape (masked before anything draws it); THE reader (`MiniMedRead`,
+  `notification.json`) refuses what it can't place, never guesses. Before Sukrara trusts a MiniMed version it checks it
+  on the phone (`MiniMedSelfCheck`: MiniMed's real layout filled with its own strings × languages × units × arrows,
+  high / low, the states, the refusals); a failed check reads nothing from that version. Posts become readings on the
+  pump's 5-min grid (`MiniMedSlots`, `slots.json`: a burst settles to its last post, the grid learnt from value changes,
+  a steady value one reading a slot, *Above 400* / *Below 40* as HI / LO); the pump's arrow is the reading's sensor
+  rate (D3; THE trend stays computed). Outputs (`outputs.json` `minimed`): Nightscout, Health Connect, followers,
+  Garmin; never LibreView; Tidepool only with *Glucose from MiniMed* on (off: CareLink may send it already); no app
+  broadcasts.
+- **Setup** (*Read MiniMed Mobile*, in place of the sensor step): the path art (the pump → MiniMed Mobile → Sukrara, a
+  drop running it, *About 1 min late*, *No internet needed*), then a checklist that ticks by itself: *Notification
+  access* (*Allow* opens Sukrara's own access page; the restricted-settings help only for an install no store made,
+  after a return without access), *Checked with MiniMed Mobile 3.4.0* (a ring filling as the checks run, the count
+  beside it; *Check again*), *Waiting for MiniMed's next reading · every 5 min* → *Reading received*. Developer options
+  on: a warning with *Turn off* (MiniMed won't open after a restart). MiniMed showing another unit: *MiniMed shows
+  mmol/L. Show mmol/L in Sukrara too?* once. *Continue* once access is on and the check passed.
+- **Settings › Source › MiniMed**: *MiniMed Mobile* (the state in words; opens the checklist), *Notification access*
+  (*On* / *Off*), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
+  MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off* Developer options, *Sensor*. Another
+  source in use: *Also saved on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
+  isn't the source, and is rebound after a restart or an update (`requestRebind`, then the component toggle).
+- **Sensor**: the pump reads it: Settings › Sensor says *Your pump reads this sensor. Start a new one with your pump and
+  MiniMed Mobile.*, no *Pair new sensor*, no LibreView account; *Started* is yours to set (with *Lasts*), MiniMed's
+  warm-up message is *Warming up*. *Pair new sensor* reached anyway while MiniMed is the source or installed asks **Is
+  this sensor on your pump?** first.
+- **Followers** get its state as `st` (`notificationAccess`, `pumpOutOfRange`, `pumpAppQuiet`, `pumpAppChanged`).
+
+**States and exits**: Source → *MiniMed Mobile* → *Read MiniMed Mobile*: *Allow* → Sukrara's access page → back (the
+line ticks) / greyed out → *Open App info* → *Allow restricted settings* → back; the check runs → passed (*Check
+again*) / failed (*Send report*, *Check for updates*, *Check again*; an update of Sukrara); MiniMed Mobile missing →
+*Later* or Back to another source; *Waiting for MiniMed's next reading* → *Reading received* → *Continue*; *Later* →
+home's *Finish setup*; Back → the picker (the source stays as picked, *Where it comes from* changes it). Live: nothing
+to do. Not posting (no status notification for 6 min, or never) → *Open MiniMed Mobile* / *Its notifications* (home's
+reason and Settings), clears with a post. Pump out of range (*Pump out of range of the phone · since 02:10*), updating
+/ `---`, MiniMed's own message (quoted), warm-up → clear by themselves. Access off or revoked → *Allow* (home, Settings,
+the checklist). Not recognised (two posts refused) / check failed → *Send report*, *Check again*. Developer options on
+→ *Turn off* (the system's page); leaves when off. Before the first unlock: the existing notice. Leaving MiniMed:
+*Where it comes from* → another source; *Also saved on this phone › Notification access* → its page (*Turn off*).
+Coming back: access still on → reading at the next post. *Pair new sensor* → *Is this sensor on your pump?* → *Yes ·
+read it from MiniMed Mobile* (MiniMed: nothing to do, or its setup) / *No, pair it here* (MiniMed the source: the
+source picker first; else the pairing) / Back (nothing). Everything is reachable from Settings › Source without a
+notification; TalkBack reads each checklist line with its state (*Done*, *To do*, *Working*, *Failed*) and the state
+lines as polite live regions.
+
 ## Their phone and its source (following, both apps)
 
 #265 (the owner: *"that message presents it as an issue on the communication with the phone, but it is an issue from

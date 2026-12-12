@@ -20,7 +20,8 @@ import java.time.Instant
 
 /**
  * Reads MiniMed Mobile's ongoing status notification (docs/51 "Notification listener, in detail"): only its packages
- * ([MiniMedApp.packages], Medtronic's pinned certificate), only ongoing posts (`default_filter_types`), everything else
+ * ([MiniMedApp.packages], Medtronic's pinned certificate), only ongoing posts (`default_filter_types` lets every type but conversations through: Android files an ongoing
+ * status notification on a default-importance channel as *Notifications*, not *Real-time*; docs/51 E7), everything else
  * returns on the first line and is never logged. Callbacks run on the main thread and only hand off to MiniMed's looper,
  * where the layout is read ([MiniMedExtractor]) with MiniMed's words ([MiniMedVocabularyLoader]); [MiniMedSource] decides.
  * While MiniMed isn't the source the listener unbinds itself; the app rebinds it ([ListenerAccess]). Read-only: it
@@ -45,6 +46,7 @@ class MiniMedListener : NotificationListenerService() {
         }
 
     override fun onListenerConnected() {
+        android.util.Log.i(TAG, "connected")
         MiniMedFeed.connected.value = true
         registerReceiver(
             updates,
@@ -59,6 +61,7 @@ class MiniMedListener : NotificationListenerService() {
         // not wanted (MiniMed isn't the source): unbind until the app asks again
         s.launch {
             MiniMedFeed.wanted.filter { it == false }.first()
+            android.util.Log.i(TAG, "not wanted: unbinding")
             requestUnbind()
         }
         // the current value: MiniMed posts it again only at its next reading
@@ -67,6 +70,7 @@ class MiniMedListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        android.util.Log.i(TAG, "disconnected")
         MiniMedFeed.connected.value = false
         MiniMedFeed.reread = null
         runCatching { unregisterReceiver(updates) }
@@ -110,3 +114,5 @@ class MiniMedListener : NotificationListenerService() {
         }
     }
 }
+
+private const val TAG = "Sukrara.MiniMed"

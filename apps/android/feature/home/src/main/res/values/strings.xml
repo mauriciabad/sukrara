@@ -332,4 +332,8 @@
     <string name="home_pen_hint_carbs">Injected? Hold your pen to the phone.</string>
     <string name="banner_libre_app_stopped_title">The Libre app stopped uploading</string>
     <string name="banner_libre_app_stopped_text">LibreLinkUp got no glucose after Sukrara signed in to LibreView. In the Libre app, sign out and sign in again.</string>
+    <string name="reason_minimed_title">No readings from MiniMed Mobile</string>
+    <string name="reason_minimed_allow">Allow</string>
+    <string name="reason_minimed_open">Open MiniMed Mobile</string>
+    <string name="reason_minimed_notifications">Its notifications</string>
 </resources>

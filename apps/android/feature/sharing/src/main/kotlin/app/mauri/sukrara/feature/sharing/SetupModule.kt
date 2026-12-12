@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.storage.StoredSpan
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
 import app.mauri.sukrara.feature.sharing.setup.AlertThresholds
 import app.mauri.sukrara.feature.sharing.setup.LluSourcePort
+import app.mauri.sukrara.feature.sharing.setup.MiniMedSetupPort
 import app.mauri.sukrara.feature.sharing.setup.RestoreGate
 import app.mauri.sukrara.feature.sharing.setup.SetupCard
 import app.mauri.sukrara.feature.sharing.setup.SetupFacts
@@ -204,6 +205,8 @@ class SetupModule(
     val site: SiteSourcePort = SiteSourcePort.None,
     /** The LibreLinkUp source (sign in, whose glucose); none in a build or test without one. */
     val llu: LluSourcePort = LluSourcePort.None,
+    /** The MiniMed source's notification channel (*Read MiniMed Mobile*); none in a build or test without one. */
+    val miniMed: MiniMedSetupPort = MiniMedSetupPort.None,
     /** A sensor is paired on this phone (what a source change says stays). */
     val sensorPaired: suspend () -> Boolean = { false },
     /** A Libre 3 is read on this phone: *LibreLinkUp* opens *Move to the Libre app* instead of a switch (#272). */
