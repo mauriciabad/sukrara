@@ -23,6 +23,13 @@ adb shell cmd notification disallow_listener dev.spike.minimed/dev.spike.minimed
 adb uninstall dev.spike.minimed
 ```
 
+On an emulator with [`tools/minimed-fake`](../../tools/minimed-fake) instead of MiniMed (its `check.py` does all of it):
+
+```sh
+adb -s emulator-5554 shell am broadcast -n dev.spike.minimed/.AlsoAccept --es package app.mauri.sukrara.fake.minimed  # "off" undoes
+adb -s emulator-5554 shell am start -n dev.spike.minimed/.SelfTestActivity --es package app.mauri.sukrara.fake.minimed
+```
+
 Never start, stop or open MiniMed Mobile while testing with Developer Options on: it has a Developer Options blocker,
 most likely checked at launch (docs/49).
 

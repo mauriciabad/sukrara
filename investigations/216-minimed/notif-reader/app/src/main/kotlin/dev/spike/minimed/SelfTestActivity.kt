@@ -21,14 +21,16 @@ import java.util.Locale
  * inputs it must refuse (out of range, unknown unit, a title that disagrees, an unknown layout) and the text-only path.
  * Needs only MiniMed's resources: MiniMed itself is never started.
  *   adb shell am start -n dev.spike.minimed/.SelfTestActivity      → logcat MMTEST, files/selftest.txt
+ * `--es package <pkg>` runs it on another app's resources instead (tools/minimed-fake: app.mauri.sukrara.fake.minimed).
  */
 class SelfTestActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val pkg = intent.getStringExtra("package") ?: PKG
         val t = HandlerThread("selftest").apply { start() }
         android.os.Handler(t.looper).post {
             val out = try {
-                run()
+                run(pkg)
             } catch (e: Exception) {
                 "CRASH $e\n" + e.stackTraceToString()
             }
@@ -41,8 +43,7 @@ class SelfTestActivity : Activity() {
 
     private class Case(val name: String, val rv: RemoteViews?, val title: String?, val text: String?, val expect: String)
 
-    private fun run(): String {
-        val pkg = PKG
+    private fun run(pkg: String): String {
         val v = MiniMedVocabulary.load(this, pkg)
         val pctx = createPackageContext(pkg, 0)
         val res = pctx.resources
@@ -50,7 +51,7 @@ class SelfTestActivity : Activity() {
         val layout = rid("system_status_notification", "layout")
         val cases = ArrayList<Case>()
         val log = StringBuilder()
-        log.append("MiniMed ${v.versionCode}; views ${v.ids.filterValues { it == 0 }.keys.ifEmpty { "all found" }}; ")
+        log.append("$pkg ${v.versionCode}; views ${v.ids.filterValues { it == 0 }.keys.ifEmpty { "all found" }}; ")
         log.append("translated: ${v.translated}; units ${v.mgdlUnits} ${v.mmolUnits}; ")
         log.append("high ${v.high.size} low ${v.low.size} phrases; arrows ${v.arrows.size}\n")
 
@@ -134,8 +135,13 @@ class SelfTestActivity : Activity() {
             cases += Case("$L text words", null, "MiniMed™ Mobile", null, "NOT_RECOGNISED")
         }
         // another MiniMed layout in place of the status one: its ids are missing, so the text path decides
-        val other = RemoteViews(pkg, rid("alarm_alert_notification_big", "layout"))
-        cases += Case("other layout + title", other, " 137 mg/dL", null, "VALUE 137 mg/dL t=0 iob=null")
+        // (the fake has no alarm layout: its status layout with sg_value renamed stands in)
+        val otherLayout = rid("alarm_alert_notification_big", "layout").takeIf { it != 0 }
+            ?: rid("system_status_notification_renamed", "layout")
+        if (otherLayout != 0) {
+            cases += Case("other layout + title", RemoteViews(pkg, otherLayout), " 137 mg/dL", null,
+                "VALUE 137 mg/dL t=0 iob=null")
+        }
 
         var pass = 0
         for (c in cases) {

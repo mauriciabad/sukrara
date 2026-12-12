@@ -10,6 +10,8 @@
         <package android:name="com.medtronic.diabetes.minimedmobile.us" />
         <package android:name="com.medtronic.diabetes.simplera.eu" />
         <package android:name="com.medtronic.diabetes.guardian" />
+        <!-- tools/minimed-fake: read only after AlsoAccept names it -->
+        <package android:name="app.mauri.sukrara.fake.minimed" />
     </queries>
 
     <application
@@ -27,7 +29,14 @@
             </intent-filter>
         </service>
 
-        <!-- adb shell am start -n dev.spike.minimed/.SelfTestActivity (logcat MMTEST) -->
+        <!-- Debug option: the listener also reads one more package (tools/minimed-fake); "off" forgets it.
+             The commands are in AlsoAccept.kt and the README. -->
+        <receiver
+            android:name=".AlsoAccept"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
+        <!-- adb shell am start -n dev.spike.minimed/.SelfTestActivity (logcat MMTEST); a package extra picks another app -->
         <activity
             android:name=".SelfTestActivity"
             android:exported="true"

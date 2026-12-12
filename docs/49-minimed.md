@@ -156,6 +156,9 @@ takes every word from MiniMed itself, so it carries no table of MiniMed's texts:
    "Above 400" / "Below 40 / 50" phrases in their three forms each (plain, with a line break, with the unit apart).
 3. **Numbers** with either decimal separator; the unit from MiniMed's unit word, else from the number's form.
 4. **The arrow by shape** against MiniMed's 12 arrow drawables; the title's arrow characters only on the fallback.
+   Masked **before anything draws the view**: drawing a vector arrow at the view's size goes through the drawable's
+   shared render cache and moves a few edge pixels of the 48 px mask, so the exact match refused it (the spike drew
+   its PNG log first; found with [`tools/minimed-fake`](../tools/minimed-fake/README.md)'s vector arrows, the spike parses first now).
 5. **Fallback** to the title and text when the layout isn't there.
 6. **Refuse, never guess**: outside MiniMed's display range (40–400 mg/dL, 2.2–22.2 mmol/L), a fractional mg/dL,
    an unknown unit word or arrow, or a title whose number disagrees with the layout's → *not recognised*, no value.

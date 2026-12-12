@@ -30,7 +30,7 @@ import java.security.MessageDigest
  * the notification's fields and extras, every view of its custom RemoteViews (id name, text, visibility, and for an
  * image the name of the app drawable it shows, found by comparing alpha masks), and a parsed summary (value, unit,
  * trend, active insulin, auto mode, status message). Pictures (large icon, the rendered custom view) go to
- * `files/img/<hash>.png`. Read-only: it never acts on a notification.
+ * `files/img/<hash>.png`. Read-only: it never acts on a notification. [AlsoAccept] adds one more package (the fake).
  */
 class MiniMedListener : NotificationListenerService() {
     private var vocabulary: MiniMedVocabulary? = null
@@ -52,7 +52,7 @@ class MiniMedListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn, "posted")
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (!sbn.packageName.startsWith(PREFIX)) return
+        if (!AlsoAccept.accepts(this, sbn.packageName)) return
         log(
             JSONObject().put("event", "removed").put("t", System.currentTimeMillis())
                 .put("pkg", sbn.packageName).put("id", sbn.id).put("tag", sbn.tag),
@@ -60,7 +60,7 @@ class MiniMedListener : NotificationListenerService() {
     }
 
     private fun handle(sbn: StatusBarNotification, why: String) {
-        if (!sbn.packageName.startsWith(PREFIX)) return
+        if (!AlsoAccept.accepts(this, sbn.packageName)) return
         val n = sbn.notification
         val rec = JSONObject()
             .put("event", why).put("t", System.currentTimeMillis())
@@ -69,6 +69,17 @@ class MiniMedListener : NotificationListenerService() {
             .put("channel", n.channelId).put("category", n.category).put("flags", n.flags)
             .put("ongoing", sbn.isOngoing)
         rec.put("extras", extras(n.extras))
+        // Parse before the logging below draws the layout: drawing a vector arrow at the view's size goes through the
+        // drawable's shared render cache and moves a few edge pixels of the parser's 48 px mask, so the exact match
+        // refused the arrow (found with tools/minimed-fake's vector arrows).
+        try {
+            val v = vocab(sbn.packageName)
+            val root = n.bigContentView?.apply(this, FrameLayout(this))
+            rec.put("parsed", MiniMedParser.parse(root, n.extras.getCharSequence("android.title")?.toString(),
+                n.extras.getCharSequence("android.text")?.toString(), v).toString())
+        } catch (e: Exception) {
+            rec.put("parsed", "error $e")
+        }
         n.getLargeIcon()?.let { rec.put("largeIcon", savedIcon(it)) }
         n.smallIcon?.let { rec.put("smallIconRes", if (it.type == Icon.TYPE_RESOURCE) it.resId else -1) }
         val views = JSONObject()
@@ -85,14 +96,6 @@ class MiniMedListener : NotificationListenerService() {
             IOB.find(text)?.let { summary.put("textIob", it.groupValues[1]) }
         }
         rec.put("summary", summary)
-        try {
-            val v = vocab(sbn.packageName)
-            val root = n.bigContentView?.apply(this, FrameLayout(this))
-            rec.put("parsed", MiniMedParser.parse(root, n.extras.getCharSequence("android.title")?.toString(),
-                n.extras.getCharSequence("android.text")?.toString(), v).toString())
-        } catch (e: Exception) {
-            rec.put("parsed", "error $e")
-        }
         log(rec)
     }
 
@@ -261,7 +264,6 @@ class MiniMedListener : NotificationListenerService() {
 
     private companion object {
         const val TAG = "MMSPIKE"
-        const val PREFIX = "com.medtronic."
         const val M = 48
         val VALUE = Regex("""(\d+(?:[.,]\d+)?)\s*(mg/dL|mmol/L)""")
         val IOB = Regex("""(\d+(?:[.,]\d+)?)\s*U""")
