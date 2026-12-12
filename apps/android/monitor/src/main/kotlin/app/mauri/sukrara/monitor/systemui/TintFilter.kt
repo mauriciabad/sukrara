@@ -38,6 +38,23 @@ class TintFilter private constructor(
     /** The filter takes the platform filter (else Compose builds its own from the colour and the mode). */
     val takesNative: Boolean get() = nativeField != null || constructor?.parameterTypes?.any { it.isAssignableFrom(nativeType) } == true
 
+    /**
+     * The colour System UI tints this icon with (#284: the ink of the bar it is drawn on, light or dark whatever the
+     * theme), or null when it isn't an sRGB colour this can read.
+     */
+    fun colorOf(original: Any): Int? =
+        runCatching {
+            val field = inkField ?: return@runCatching null
+            unpacked(field.getLong(original))
+        }.getOrNull()
+
+    /** The filter's colour: Compose's packed `Color` (a long field named `color`, else the only long field). */
+    private val inkField: Field? =
+        colorField ?: (filterClass ?: constructor?.declaringClass)?.let { type ->
+            val longs = type.declaredFields.filter { !Modifier.isStatic(it.modifiers) && it.type == Long::class.javaPrimitiveType }
+            (longs.firstOrNull { it.name == "color" } ?: longs.singleOrNull())?.apply { isAccessible = true }
+        }
+
     /** A new filter in [argb] with [original]'s blend mode and [native] (the platform filter) where it is taken. */
     fun make(
         original: Any,
@@ -74,6 +91,9 @@ class TintFilter private constructor(
 
         /** Compose's packed sRGB colour of [argb]: ARGB in the high 32 bits. */
         fun packed(argb: Int): Long = (argb.toLong() and 0xFFFFFFFFL) shl 32
+
+        /** [packed]'s inverse: the ARGB of a packed sRGB colour (colour space id 0 in the low 6 bits), else null. */
+        fun unpacked(color: Long): Int? = if (color and 0x3FL == 0L) (color ushr 32).toInt() else null
 
         /**
          * How to build [filterClass] (`androidx.compose.ui.graphics.BlendModeColorFilter`) with [nativeType]

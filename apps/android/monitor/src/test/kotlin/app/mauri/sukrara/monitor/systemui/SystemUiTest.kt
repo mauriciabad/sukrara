@@ -15,7 +15,6 @@ import app.mauri.sukrara.core.testing.trended
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
-import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.stats.Bands
 import org.junit.After
@@ -260,15 +259,15 @@ class SystemUiTest {
         assertTrue(CardSurface.STATUS_ICONS in seen)
     }
 
-    @Test fun `range colour only out of range, from the palette that reads on the bar`() {
+    @Test fun `range colour only out of range, from the tones that read on the bar's ink`() {
         val bands = Bands()
         val white = 0xFFFFFFFF.toInt()
         assertNull(HookText.rangeColor(120, bands, white))
-        assertEquals(GraphPalette.DARK.at(bands, 55), HookText.rangeColor(55, bands, white))
-        assertEquals(GraphPalette.LIGHT.at(bands, 250), HookText.rangeColor(250, bands, 0xFF000000.toInt()))
+        assertEquals(StatusInk.ON_LIGHT_INK.low, HookText.rangeColor(55, bands, white))
+        assertEquals(StatusInk.ON_DARK_INK.veryHigh, HookText.rangeColor(250, bands, 0xFF000000.toInt()))
         // system icons: only fresh values, only with colour on and a slot placement
         val icons = hook(mgdl = 250, position = HookPosition.DEFAULT)
-        assertEquals(GraphPalette.DARK.at(bands, 250), HookText.iconColor(icons, nowS, white))
+        assertEquals(StatusInk.ON_LIGHT_INK.veryHigh, HookText.iconColor(icons, nowS, white))
         assertNull(HookText.iconColor(icons.copy(color = false), nowS, white))
         assertNull(HookText.iconColor(icons.copy(atS = nowS - 6 * 60), nowS, white))
         assertNull(HookText.iconColor(icons.copy(position = HookPosition.AFTER_CLOCK), nowS, white))

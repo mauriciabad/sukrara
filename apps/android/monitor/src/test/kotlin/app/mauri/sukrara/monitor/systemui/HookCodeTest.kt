@@ -27,6 +27,7 @@ class HookCodeTest {
             "$systemUi/IconFit.kt",
             "$systemUi/SlotIcons.kt",
             "$systemUi/TintFilter.kt",
+            "$systemUi/StatusInk.kt",
             "$systemUi/LockWidgetHost.kt",
             "$systemUi/LockHide.kt",
             "$graph/ClockText.kt",

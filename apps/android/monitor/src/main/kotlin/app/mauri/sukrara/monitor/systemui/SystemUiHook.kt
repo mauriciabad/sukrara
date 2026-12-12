@@ -322,7 +322,9 @@ class SystemUiHook : XposedModule() {
             val ours =
                 try {
                     val mine = desc != null && SlotIcons.isTinted(desc) && filter != null && filterClass.isInstance(filter)
-                    val color = if (mine) HookText.iconColor(state, nowS(), baseColor) else null
+                    // the ink System UI tints this icon with (this bar's, light or dark, #284); else the clock's last seen
+                    val ink = if (mine) tint.colorOf(checkNotNull(filter)) ?: baseColor else baseColor
+                    val color = if (mine) HookText.iconColor(state, nowS(), ink) else null
                     color?.let { tint.make(checkNotNull(filter), it, BlendModeColorFilter(it, BlendMode.SRC_IN)) }
                 } catch (t: Throwable) {
                     log("icon tint failed: $t")
@@ -337,7 +339,10 @@ class SystemUiHook : XposedModule() {
         log("icon tint hook: ok (${if (tint.takesNative) "platform filter" else "Compose's own"})")
     }
 
-    /** The clock's colour, last seen (decides which palette reads on this status bar). */
+    /**
+     * The clock's colour, last seen on either bar (the lock screen's or the one over apps): our icons' ink when their
+     * own tint can't be read ([TintFilter.colorOf]).
+     */
     @Volatile private var baseColor = 0xFFFFFFFF.toInt()
 
     /**

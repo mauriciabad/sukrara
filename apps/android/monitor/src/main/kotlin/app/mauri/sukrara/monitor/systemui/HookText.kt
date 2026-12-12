@@ -7,11 +7,9 @@ import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
-import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.RangeState
 import app.mauri.sukrara.graph.SensorBadge
 import app.mauri.sukrara.graph.TrendMark
-import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.Bands
 
 /**
@@ -144,17 +142,14 @@ object HookText {
 
     /**
      * The range colour of [mgdl] on a status bar whose own ink is [base]: null in range (the clock's colour, like the
-     * other icons), else the band's colour from the palette that reads on that bar (light ink = a dark bar).
+     * other icons), else the range's tone that reads where that ink reads ([StatusInk], #284: by the ink System UI
+     * chose for this bar, never by the theme).
      */
     fun rangeColor(
         mgdl: Int,
         bands: Bands,
         base: Int,
-    ): Int? {
-        val band = bands.of(mgdl)
-        if (band == Band.TIGHT || band == Band.TARGET) return null
-        return GraphPalette.of(dark = luminance(base) > 0.5f).at(bands, mgdl)
-    }
+    ): Int? = StatusInk.of(mgdl, bands, base)
 
     /** The colour for our system icons now, or null to keep System UI's tint (off, in range, struck, no value). */
     fun iconColor(
@@ -166,12 +161,5 @@ object HookText {
         val look = face(s, nowS)
         if (look.state != GlucoseLook.State.VALUE || look.strike) return null
         return rangeColor(s.mgdl, s.bands, base)
-    }
-
-    private fun luminance(c: Int): Float {
-        val r = (c shr 16 and 0xFF) / 255f
-        val g = (c shr 8 and 0xFF) / 255f
-        val b = (c and 0xFF) / 255f
-        return 0.2126f * r + 0.7152f * g + 0.0722f * b
     }
 }

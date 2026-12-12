@@ -213,6 +213,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       bar's tint), after a light / dark bar change (an app with a light status bar, the shade) and on the lock screen.
       `logcat -s LSPosedFramework Sukrara`: `icon tint hook: ok (platform filter)` (or `(Compose's own)`), no `icon tint
       failed`.
+- [ ] Range colour by the bar's ink (#284): a low (`SYNTHETIC --ei cycle 135`) on the home screen with a mid-tone
+      coloured wallpaper (white icons; the owner's was green) reads as a light red, at least half as clear as the clock;
+      an app with a light status bar (black icons) turns it deep red in the same theme; the same in the text placements
+      after / before the clock and on the lock screen. Light and dark theme, both inks each.
 - [ ] Placement *After the Bluetooth icon* with Bluetooth off: the value sits where Bluetooth would be (not far left);
       turning Bluetooth on puts it right after the icon.
 - [ ] Restart System UI (home's *Restart System UI* card, or the Settings action): number then arrow from the first

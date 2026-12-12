@@ -180,5 +180,21 @@ class TintFilterTest {
     @Test fun `colours pack as Compose's sRGB`() {
         assertEquals(0xFFE53935L shl 32, TintFilter.packed(red))
         assertEquals(0L, TintFilter.packed(0))
+        assertEquals(red, TintFilter.unpacked(TintFilter.packed(red)))
+        // another colour space (its id in the low bits) isn't read
+        assertNull(TintFilter.unpacked(TintFilter.packed(red) or 7L))
+    }
+
+    @Test fun `System UI's ink is read from its filter in every shape (#284)`() {
+        val black = 0xFF000000.toInt()
+        val full = checkNotNull(TintFilter.of(Full::class.java, Native::class.java))
+        assertEquals(black, full.colorOf(Full(TintFilter.packed(black), 5, Native(), null)))
+        val merged = checkNotNull(TintFilter.of(Merged::class.java, Native::class.java))
+        assertEquals(red, merged.colorOf(Merged(Native()).apply { color = TintFilter.packed(red) }))
+        val inlined = checkNotNull(TintFilter.of(Inlined::class.java, Native::class.java))
+        val system = (Allocate.instance(Inlined::class.java) as Inlined).apply { color = TintFilter.packed(0xFFFFFFFF.toInt()) }
+        assertEquals(0xFFFFFFFF.toInt(), inlined.colorOf(system))
+        // not a filter of its shape: unknown, the clock's colour is used then
+        assertNull(full.colorOf(Any()))
     }
 }
