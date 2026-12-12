@@ -74,18 +74,42 @@ import Testing
     @Test func sensorEndAndWarmupEndAreEntries() {
         let sensor = SensorInfo(start: now - 600, end: now + 7200, warmupEnd: now + 3000)
         let o = offsets(WidgetTimeline.dates(snapshot(readingAge: nil, sensor: sensor), now: nowDate))
-        // #226: no readings in a warm-up, so its figure needs an entry each whole minute; then the give-up 15 min after
-        #expect(o == [0] + stride(from: 60.0, through: 3000, by: 60) + [3900, 7200])
+        // #226: no readings in a warm-up, so its figure counts down: each minute of its last 15, every 5 min before;
+        // then the give-up 15 min after
+        #expect(
+            o == [0] + stride(from: 300.0, through: 1800, by: 300) + stride(from: 2100.0, through: 3000, by: 60) + [
+                3900, 7200,
+            ])
         // a reading since the start ends the warm-up: only the sensor's own ends
         let read = offsets(WidgetTimeline.dates(snapshot(readingAge: 30, sensor: sensor), now: nowDate))
         #expect(!read.contains(2940) && read.contains(3000) && read.contains(7200))
+    }
+
+    /// #277: an entry a minute through a warm-up made a timeline of 99 full pictures, which the Mac's chronod refused
+    /// to archive: the widget stayed blank the whole warm-up, every size. The countdown fits the budget and is never
+    /// low; the rest of the warm-up comes with the next timeline.
+    @Test func aWarmupFitsTheTimelineBudgetAndNeverCountsLow() {
+        let sensor = SensorInfo(start: now - 60, end: now + 14 * 86400, warmupEnd: now + 2 * 3600)
+        let snap = snapshot(readingAge: nil, sensor: sensor)
+        let dates = WidgetTimeline.dates(snap, now: nowDate)
+        #expect(dates.count == 30)
+        // the next timeline comes just after the last entry, which still counts down; until then, at every second
+        // minute the entry on show says no fewer minutes than are left, at most 4 more
+        let last = dates.last!.timeIntervalSince1970
+        #expect(last > now + 3600 && last < sensor.warmupEnd)
+        #expect(WidgetTimeline.reloadAfter(dates) == dates.last!.addingTimeInterval(1))
+        for t in stride(from: now, to: last + 60, by: 120) {
+            let shown = dates.last { $0.timeIntervalSince1970 <= t }!.timeIntervalSince1970
+            let left = { (at: TimeInterval) in Int(((sensor.warmupEnd - at) / 60).rounded(.up)) }
+            #expect(left(shown) >= left(t) && left(shown) - left(t) <= 4)
+        }
     }
 
     @Test func entriesAreBoundedAndAscending() {
         var ends: [String: TimeInterval] = [:]
         for k in 0..<20 { ends["t\(k)"] = now + 600 + TimeInterval(k * 17 * 60) }
         let dates = WidgetTimeline.dates(snapshot(readingAge: 30, alerts: CardAlerts(muteEnds: ends)), now: nowDate)
-        #expect(dates.count == 100)
+        #expect(dates.count == 30)
         #expect(dates == dates.sorted())
         #expect(dates.first == nowDate)
         #expect(dates.last! <= nowDate.addingTimeInterval(24 * 3600))

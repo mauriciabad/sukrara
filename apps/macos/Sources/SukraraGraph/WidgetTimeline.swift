@@ -11,12 +11,18 @@ import SukraraCore
 /// a sensor's warm-up or life ends.
 /// Each entry redraws the same snapshot with `now` = the entry's date (`WidgetSnapshot.data(at:)`).
 public enum WidgetTimeline {
-    /// No timeline reaches further than this or holds more entries (a snapshot with far-off ends stays small).
+    /// No timeline reaches further than this or holds more entries. Every entry is a full picture of the card, and
+    /// the Mac's chronod refuses a timeline whose archive grows past a few MB: the reload fails and the widget stays
+    /// blank (#277: a warm-up's entry a minute, 99 entries, blanked every size). 30 entries of the largest widget
+    /// archive fine; a longer run of changes is cut there and WidgetKit asks for the rest just after (`reloadAfter`).
     static let horizon: TimeInterval = 24 * 3600
-    static let maxEntries = 100
-    /// The card counts a mute down in whole minutes: a tick each minute of its last 15 min, every 5 min in the 45 before
-    /// (each entry is a full picture; between ticks the count is at most 4 min high, never low).
-    static let countdownTicks: [Int] = Array(1...15) + stride(from: 20, through: 60, by: 5)
+    static let maxEntries = 30
+    /// The card counts a mute or a warm-up down in whole minutes: a tick each minute of its last 15 min, every 5 min
+    /// before (each entry is a full picture; between ticks the count is at most 4 min high, never low). A mute's
+    /// countdown shows in its last hour, a warm-up's for all of it (up to 2 h).
+    static func countdownTicks(through minutes: Int) -> [Int] {
+        Array(1...15) + stride(from: 20, through: minutes, by: 5)
+    }
 
     /// The entry dates for `snapshot` seen at `now`: `now` first, then every later moment the card's picture changes,
     /// ascending. Without a snapshot only `now` (the "Open Sukrara" state, which nothing ages).
@@ -36,14 +42,14 @@ public enum WidgetTimeline {
         // mute ends, each with its countdown
         for end in muteEnds(data.alerts) where end > t0 && end <= t0 + horizon {
             changes.append(end)
-            for k in countdownTicks { changes.append(end - TimeInterval(k * 60)) }
+            for k in countdownTicks(through: 60) { changes.append(end - TimeInterval(k * 60)) }
         }
         // the sensor's own states
         if let sensor = data.sensor {
             changes += [sensor.warmupEnd, sensor.end]
-            // a warm-up without readings (#226): its figure counts down each whole minute (rounded up), then the give-up
+            // a warm-up without readings (#226): its figure counts down in whole minutes (rounded up), then the give-up
             if SensorLife.warming(sensor, latest: latest, now: t0) {
-                for k in 0..<120 { changes.append(sensor.warmupEnd - TimeInterval(k * 60)) }
+                for k in countdownTicks(through: 120) { changes.append(sensor.warmupEnd - TimeInterval(k * 60)) }
                 changes.append(sensor.warmupEnd + SensorTiming.warmupGrace)
             }
         }

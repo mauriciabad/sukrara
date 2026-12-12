@@ -3110,9 +3110,11 @@ disable the module in LSPosed (gone after the next System UI restart), or the ki
 - Honest age without the app: the timeline (`WidgetTimeline`) has an entry at each freshness step of the latest
   reading (time shown from 91 s, struck through from 5 min — *Glucose graph* shows the reading's time at every age and dims
   the chart from 5 min —, no value from 20 min, no chart from 3 h), at every mute's
-  end with a tick each minute of its last 15 min and every 5 min of the 45 before (the badge counts down; at most
-  100 entries, 24 h), and at the sensor's warm-up end and end (a warm-up without readings: each whole minute of its figure and the give-up 15 min after its end, #226); WidgetKit
-  asks again only after the last one. The app reloads the widgets only when the shown value or state changes, at most
+  end with a tick each minute of its last 15 min and every 5 min of the 45 before (the badge counts down), and at the
+  sensor's warm-up end and end (a warm-up without readings counts down the same way, each minute of its last 15 min and
+  every 5 min before, never low, then the give-up 15 min after its end, #226). At most 30 entries and 24 h: each entry
+  is a full picture, and the Mac refuses a bigger timeline, which left the widget blank through a warm-up (#277: an
+  entry a minute, 99 of them); WidgetKit asks again just after the last one. The app reloads the widgets only when the shown value or state changes, at most
   once every 5 min for a new value; a state change (no data, alert, mute) reloads at once (`WidgetReloadPolicy`).
 - VoiceOver: the card's sentence and chart summary (`GlucoseCard.accessibilityLabel`; *Glucose graph* starts with
   the data's age: *Glucose: last reading 9:50 AM*, *…, old reading*, *Glucose: no reading since 9:50 AM*), or
