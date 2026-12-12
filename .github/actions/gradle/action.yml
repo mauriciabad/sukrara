@@ -31,12 +31,14 @@ runs:
         key: gradle-build-cache-${{ inputs.cache }}-${{ github.sha }}
         restore-keys: gradle-build-cache-${{ inputs.cache }}-
     # apps/android/gradle.properties keeps a build small for agents building side by side on a 16 GB Mac (3 workers,
-    # 2 GB heap); the runner has its 4 cores and 16 GB to itself. The user home's properties win over the project's.
+    # 2 GB heap, 1 GB Kotlin daemon); the runner has its 4 cores and 16 GB to itself. The user home's properties win
+    # over the project's. The Kotlin daemon compiles every worker's module at once: at 1 GB it ran out of memory
+    # ("GC overhead limit exceeded") once the app grew (2026-12-12), so it gets 3 GB here.
     - name: Gradle sized for the runner, build cache cleanup
       shell: bash
       run: |
         mkdir -p ~/.gradle/init.d
-        printf 'org.gradle.workers.max=%s\norg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n' \
+        printf 'org.gradle.workers.max=%s\norg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\nkotlin.daemon.jvmargs=-Xmx3g\n' \
           "$(nproc)" > ~/.gradle/gradle.properties
         printf '%s\n' 'beforeSettings {' '    caches {' '        cleanup = Cleanup.ALWAYS' \
           '        buildCache.setRemoveUnusedEntriesAfterDays(2)' '    }' '}' > ~/.gradle/init.d/ci-caches.gradle.kts
