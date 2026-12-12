@@ -5,13 +5,13 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
 GitHub), Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
-Connect IQ o de GitHub) y esta web. Última modificación: 2026-11-23; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+Connect IQ o de GitHub) y esta web. Última modificación: 2026-12-13; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
 lo envía, y solo adonde indica esa función: las personas con las que compartes (con cifrado de extremo a extremo, así
-que nadie por el camino puede leerlo) o un servicio en el que inicias sesión tú (LibreView, Tidepool, tu sitio de
-Nightscout). El desarrollador nunca recibe nada de ello.
+que nadie por el camino puede leerlo) o un servicio en el que inicias sesión tú (LibreView, Tidepool, CareLink, tu sitio
+de Nightscout). El desarrollador nunca recibe nada de ello.
 
 Sukrara lo desarrolla Maurici Abad (España) como software libre
 ([código fuente](https://github.com/mauriciabad/sukrara), GPL-3.0-or-later). Preguntas o solicitudes:
@@ -24,11 +24,18 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   de una pluma de insulina (con el número de serie de la pluma): se guardan hasta que los borres o desinstales Sukrara.
 - **Tus ajustes**, tu nombre de perfil y la imagen generada (que solo ven las personas con las que compartes), y el
   emparejamiento del sensor.
-- **Claves e inicios de sesión**: las claves para compartir, los tokens de LibreView, Tidepool y Nightscout cuando los
-  usas, y tu correo y contraseña de LibreView en cuanto inicias sesión en LibreView (así inicias sesión una sola vez
+- **Claves e inicios de sesión**: las claves para compartir, los tokens de LibreView, Tidepool, Nightscout y CareLink
+  cuando los usas, y tu correo y contraseña de LibreView en cuanto inicias sesión en LibreView (así inicias sesión una sola vez
   para iniciar sensores y para la subida a LibreView; *Cerrar sesión* los borra). Se cifran con una clave del Android
   Keystore del móvil. El correo de una cuenta de LibreView o Tidepool se guarda en el almacenamiento propio de Sukrara
   para que los ajustes puedan mostrar qué cuenta tiene la sesión iniciada.
+- **La notificación de MiniMed Mobile**, cuando MiniMed es tu origen: Sukrara lee la notificación de estado de MiniMed
+  Mobile en el móvil (la glucosa, su flecha, la insulina activa y la línea de estado de la bomba) y guarda las lecturas
+  como cualquier otra. Cualquier otra notificación que Android le pase, de MiniMed Mobile o de otra app, se descarta sin
+  leerla ni registrarla. Nada sale del móvil por ello.
+- **El historial que importas** (Compartir con apps › Importar historial): un archivo de LibreView o de CareLink que
+  eliges se lee en el móvil y no se guarda, solo sus lecturas y entradas; la cabecera de un archivo de CareLink (tu
+  nombre, fecha de nacimiento y números de serie) no se lee.
 - **Un registro de diagnóstico** que nunca sale del móvil salvo que lo copies tú (*Copiar informe*).
 
 Solo Sukrara puede leer su almacenamiento. La copia de seguridad de Android y la transferencia entre dispositivos están
@@ -46,6 +53,7 @@ almacenamiento* en los ajustes de Android para Sukrara, lo borra todo.
 | **Subida a LibreView** (Compartir con apps › LibreView) | Tu correo y contraseña de LibreView cuando inicia sesión (con la cuenta anterior); después, lecturas de glucosa con su hora (y, por tanto, tu zona horaria) y tendencia, insulina, hidratos y notas, inicios de sensor, un ID de dispositivo aleatorio para esta instalación, el número del sensor actual (que se marca como sensor activo de la cuenta), y el nombre y la fecha de nacimiento que ya tiene tu cuenta de LibreView. | Abbott (LibreView; sus ajustes, de fsll3.freestyleserver.com) |
 | **Subida a Tidepool** (Compartir con apps › Tidepool) | Tu correo y contraseña de Tidepool al iniciar sesión; después, lecturas de glucosa con su hora y tendencia, insulina, hidratos, notas, tu zona horaria, el modelo del sensor, la versión de Sukrara y un nombre de dispositivo aleatorio. Un seguidor puede activarla para la persona a la que sigue: entonces las lecturas de esa persona van a la cuenta de Tidepool con la que inicia sesión el seguidor. *Importar historial* desde Tidepool inicia sesión del mismo modo y solo descarga. | Tidepool (api.tidepool.org) |
 | **LibreLinkUp como origen** (configuración inicial o Ajustes › Origen, móvil o Mac) | El correo y la contraseña de LibreLinkUp con los que inicias sesión (guardados cifrados en el dispositivo, el llavero del Mac, con el token que da LibreLinkUp, hasta que cierres sesión; nunca en una copia ni una exportación); Sukrara lee la glucosa, su tendencia y el número y el inicio del sensor de la persona a la que sigue la cuenta. No envía nada más: mientras LibreLinkUp es tu origen, la subida a LibreView no envía nada. Para decir cuándo acaba el mantenimiento de LibreView y avisar antes de uno previsto, Sukrara también lee la página de estado pública de Abbott (cada 6 horas, cada 10 minutos durante el mantenimiento, solo mientras LibreLinkUp es tu origen): no se envía nada tuyo; el proveedor de la página de estado de Abbott ve tu dirección IP. | Abbott (api.libreview.io y sus servidores regionales, api-&lt;región&gt;.libreview.io; la página de estado, status.freestyle.abbott) |
+| **MiniMed CareLink** (Ajustes › Origen, en el móvil o el Mac: *Añadir CareLink* junto a la notificación de MiniMed Mobile, o CareLink solo) | Inicias sesión en la propia página de Medtronic (la pestaña de inicio de sesión de Chrome, o una vista web que se borra después donde Chrome no puede; la hoja de inicio de sesión del Mac): Sukrara nunca ve tu contraseña. Solo guarda lo que devuelve CareLink, los tokens con el usuario, el rol y la región de la cuenta (y, con una cuenta de cuidador, la persona elegida), cifrados con el Android Keystore o en el Llavero del Mac, nunca en una copia ni una exportación; *Cerrar sesión en CareLink* revoca la sesión en CareLink y los borra. Cada 5 minutos (cada 15 mientras la notificación de MiniMed Mobile trae la glucosa) pide a CareLink las últimas 24 horas de glucosa y tendencia de esa persona, el tiempo que le queda al sensor, los bolos y comidas puestos a mano en la bomba y el estado de la bomba (insulina activa, reservorio, baterías: se guarda en el dispositivo, aún no se muestra en ningún sitio); una cuenta de cuidador también lista a las personas que sigue. Cada petición lleva el usuario, la persona elegida y la versión de la app; Sukrara no sube nada a CareLink. | Medtronic (CareLink: clcloud.minimed.eu, carelink.minimed.eu y el inicio de sesión en carelink-login.minimed.eu; .com en Estados Unidos) |
 | **Nightscout como origen** (configuración inicial o Ajustes › Origen, en el móvil o el Mac) | Tu token de acceso (que se cambia por un inicio de sesión de corta duración) o tu API secret (enviado solo como su hash SHA-1), guardado cifrado en el dispositivo; Sukrara lee la glucosa y los tratamientos del sitio y, con *Tratamientos en ambos sentidos*, escribe la insulina, los hidratos y las notas que registras aquí con un nombre de dispositivo aleatorio. Solo a una dirección `https://`. Nada de lo que vino del sitio se vuelve a subir a él. | Tu propio sitio de Nightscout (o el de la persona) |
 | **Subida a Nightscout** (Compartir con apps › Nightscout) | Lecturas de glucosa, insulina, hidratos, notas, cambios de sensor (con el número del sensor), el nivel de batería del móvil y si se está cargando, y un nombre de dispositivo aleatorio. Solo a una dirección `https://`. | Tu propio sitio de Nightscout |
 | **Health Connect** (Compartir con apps › Health Connect) | Tus lecturas de glucosa (solo escritura; Sukrara no lee nada de Health Connect). Si lo desactivas, se quedan en Health Connect; bórralas allí. | Health Connect, en tu móvil |
@@ -54,7 +62,7 @@ almacenamiento* en los ajustes de Android para Sukrara, lo borra todo.
 | **Fin del sensor en tu calendario** (Ajustes › Fin del sensor) | Un evento cuando termina el sensor, con su número. Por defecto, en el calendario propio de Sukrara en el móvil; si eliges el calendario de una de tus cuentas, esa cuenta lo sincroniza. | Tu calendario |
 | **Copia de seguridad** (Ajustes › Copia de seguridad) | Tu clave para compartir, guardada como contraseña en el gestor de contraseñas que elijas, o mostrada como un código de recuperación protegido con tu propia contraseña. | Tu gestor de contraseñas |
 | **Exportar datos** (Ajustes › Exportar datos) | Un archivo CSV de lecturas y tratamientos, guardado o compartido donde elijas. | Donde elijas |
-| **Informar de un problema**, *Enviar comentarios* | Abre GitHub en tu navegador; *Enviar comentarios* sobre un sensor no probado rellena el modelo de tu móvil, las versiones de Android y de Sukrara y el tipo de sensor. No se envía nada salvo que lo envíes allí. | GitHub, si lo envías |
+| **Informar de un problema**, *Enviar comentarios* | Abre GitHub en tu navegador; *Enviar comentarios* sobre un sensor no probado rellena el modelo de tu móvil, las versiones de Android y de Sukrara y el tipo de sensor. No se envía nada salvo que lo envíes allí. *Enviar informe*, cuando Sukrara no puede leer una versión de MiniMed Mobile, abre el menú de compartir con las versiones de Sukrara y de MiniMed Mobile y los nombres de las comprobaciones que fallaron, nunca una lectura. | GitHub, si lo envías; donde compartas el informe |
 
 Todo esto está desactivado hasta que lo actives, salvo la propia función de compartir: en cuanto la configuras se usan
 los relays, y también el Bluetooth en cuanto alguien te sigue, porque así es como funciona compartir (Ajustes ›
@@ -62,7 +70,8 @@ Compartir › *Por internet* y *Por Bluetooth cerca* los desactivan). Todas las 
 (`https` o `wss`), salvo las opcionales en tu propio móvil o en tu red de casa mencionadas arriba.
 
 Sukrara nunca pide tu ubicación, tus contactos, el micrófono ni tus archivos. La cámara solo se usa para escanear un
-código QR de invitación, en el móvil. El Bluetooth encuentra el sensor y los móviles cercanos, nunca tu ubicación.
+código QR de invitación, en el móvil. El Bluetooth encuentra el sensor y los móviles cercanos, nunca tu ubicación. El
+acceso a notificaciones solo se pide para MiniMed Mobile como origen, por su notificación de estado (arriba).
 
 **Solo en la versión de GitHub** (no en la de Google Play): Sukrara pide a GitHub la lista de versiones de Sukrara una
 vez al día (Ajustes › Acerca de › Actualizaciones, activado por defecto) y al abrir Acerca de, y descarga una
@@ -136,5 +145,5 @@ botones de descarga obtienen los archivos de GitHub.
 ## No es un producto sanitario
 
 Sukrara no es un producto sanitario y no diagnostica, trata, cura ni previene ninguna enfermedad o afección. FreeStyle
-Libre y LibreView son marcas comerciales de Abbott; Sukrara no tiene ninguna vinculación con Abbott ni cuenta con su
-respaldo.
+Libre y LibreView son marcas comerciales de Abbott, y MiniMed y CareLink, de Medtronic; Sukrara no tiene ninguna
+vinculación con ellas ni cuenta con su respaldo.

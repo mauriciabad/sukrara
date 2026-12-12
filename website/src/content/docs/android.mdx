@@ -29,6 +29,8 @@ Or follow someone else's.
 ### If you wear the sensor
 
 - Reads a FreeStyle Libre 3 directly; other sensors directly or through Juggluco.
+- With a MiniMed 780G, reads MiniMed Mobile's notification, offline; CareLink adds the last 24 hours and the boluses
+  and meals given on the pump.
 - Your glucose in widgets, the notification, the status bar and the lock screen.
 - Alerts with your thresholds and [sounds](/sounds/), quiet once you've acted.
 - Insulin, carbs and notes in seconds. A NovoPen Echo® Plus logs its own doses.
@@ -48,6 +50,7 @@ Or follow someone else's.
 
 - Android 16 or newer, 64-bit.
 - To read a sensor: NFC and Bluetooth. Starting a Libre 3 needs a LibreView account.
+- To read a MiniMed 780G: MiniMed Mobile on the phone and notification access for Sukrara; CareLink needs internet.
 - Lock screen card and status bar text: root with LSPosed.
 
 ## Versions
@@ -113,7 +116,17 @@ came and get a no-data alert.
 
 Directly: FreeStyle Libre 3 and 3 Plus. Directly, not yet tested on a real one: Dexcom G6, G7 / ONE+ and G7 15 Day /
 Stelo, Accu-Chek SmartGuide, Aidex X / LinX. Through Juggluco, whatever it reads: FreeStyle Libre 2 and 2 Plus,
-Sibionics GS1, CareSens Air, and Dexcom G7 / ONE+, Accu-Chek SmartGuide and Aidex X.
+Sibionics GS1, CareSens Air, and Dexcom G7 / ONE+, Accu-Chek SmartGuide and Aidex X. Through a MiniMed 780G pump, the
+sensor it reads (Instinct, Simplera Sync, Guardian 4), from MiniMed Mobile and CareLink.
+
+</details>
+
+<details>
+<summary>What happens when MiniMed Mobile updates?</summary>
+
+Sukrara checks each new MiniMed Mobile version on your phone before it shows a value from it. If it can't read one, it
+says so and shows nothing from it until an update of Sukrara can; with CareLink added, your glucose keeps coming from
+there.
 
 </details>
 

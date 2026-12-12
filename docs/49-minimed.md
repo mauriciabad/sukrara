@@ -280,6 +280,58 @@ Discarded, with the reason: pump Bluetooth (Medtronic's static keys, and the pho
 Instinct Bluetooth (owned by the pump, unsafe); accessibility reading (works only on screen, Advanced Protection);
 text parsing of the notification as the main path (the view ids, drawables and MiniMed's own strings work in any language; text stays as the fallback); `when` as reading time (it's the post time).
 
+## In Sukrara
+
+*2026-12-13 · the plan and its as-built notes: [51](51-minimed-source.md) (the MiniMed source, both apps),
+[52](52-carelink-history.md) (CareLink's CSV in Import history) · what the person sees: FEATURES
+[MiniMed as a source (Android)](FEATURES.md#minimed-as-a-source-android), [(Mac: CareLink)](FEATURES.md#minimed-as-a-source-mac-carelink),
+[Import history](FEATURES.md#import-history)*
+
+**Added**
+
+- **One source, two channels** (51 D1). Android reads MiniMed Mobile's notification offline and, optionally, CareLink;
+  the Mac and someone else's MiniMed read CareLink alone. A wearer's Mac follows her phone (one CareLink login, one
+  device).
+- **The reader, layer by layer from the spike** (`MiniMedRead` over `contracts/sources/minimed/notification.json`): view
+  ids, MiniMed's own words in every language it carries (loaded from the installed app, cached per version), numbers
+  with either separator, the arrow by shape against the 12 `sg_rate_*` masks taken before anything draws the view, the
+  title and text as the fallback (shown as *reduced*), refuse never guess. Only MiniMed's two packages, Medtronic's
+  pinned signing certificate (E6) and ongoing posts; every other notification returns on the first line, unlogged.
+- **The self-check on the person's phone** (`SelfTestActivity` → `MiniMedSelfCheck`): MiniMed's real layout and strings
+  × languages × units × arrows × states before a new MiniMed version is trusted; a failed one reads nothing and says so,
+  with *Send report* (versions and the failed checks' names only).
+- **Readings on the pump's 5-min grid** (`slots.json`): the post time minus ~65 s, snapped; the 20:19 double post is one
+  reading; a steady value is a reading every slot. CareLink fills gaps and never replaces a stored reading (51 D2).
+- **CareLink** as measured here: discovery `3.6`, the public client with PKCE, times anchored with
+  `lastConduitUpdateServerDateTime` − `lastConduitDateTime` (whole minutes), the blank `sg: 0` answer as *nothing new*,
+  never 0 mg/dL; tokens only in the Keystore / Keychain, a rotated refresh token written before use.
+- **Manual boluses and meals** as read-only *From your pump* entries; the sensor's end from CareLink's time left.
+- **The states seen live** (*Reconnecting to pump…* → *Pump out of range of the phone*, *Updating…*, `---`, MiniMed's
+  own messages quoted in its language) on home, the notification and for followers.
+- **Developer options watched, never changed** (51 D9): a warning with *Turn off*, for older Android (on Android 17 apps
+  read them as off).
+- **CareLink's Data export (CSV)** in Import history (52 H1): 90 days back, the same allow-list of manual boluses.
+- Test stand-ins: [`tools/minimed-fake`](../tools/minimed-fake/README.md) (a synthetic MiniMed Mobile for the emulator)
+  and `tools/carelink-probe/fake.py`.
+
+**Left out, and why**
+
+| Left out | Why |
+|---|---|
+| The spike's JSON log of every Medtronic notification (extras, every view, the large icon) and its PNG renders | the person's health data, needed only to explore; Sukrara logs states and check results, never a value from a post |
+| The whole-resource mask scan (every drawable of MiniMed masked to name any picture) | only the 12 arrows matter; scanning every drawable on each version is slow and names pictures the reader never uses |
+| The title's arrow characters as the main path | the 2- and 3-arrow characters aren't in MiniMed's strings; the picture is the source, the title only the fallback and a cross-check of the number |
+| `when` as the reading time | it's the post time, 55–76 s after the sensor; the pump's grid gives the reading's slot |
+| CareLink's time replacing the notification's (the "Together" paragraph above) | a reading whose time changes is a duplicate downstream (followers, Nightscout, Health Connect); snapped times are idempotent (51 D2) |
+| MiniMed's arrow as Sukrara's trend | kept as the reading's sensor rate: *Trend arrow › From the sensor* shows it, the computed trend and the fast alerts stay as they are (51 D3); "the pump's arrow first" is #289 |
+| The WebView as the first sign-in path (xDrip+'s) | the system browser brings the password manager, the captcha and 2FA as Medtronic made them (RFC 8252): Chrome's Auth Tab, a WebView cleared afterwards only where the browser has none; on the Mac `ASWebAuthenticationSession` returned the redirect without a URL type (51 E4), so no `WKWebView` fallback was built |
+| The URL-scheme catcher applet | Medtronic's scheme is declared nowhere: Auth Tab and `ASWebAuthenticationSession` hand the redirect back to the caller, and the CareLink Connect app keeps its own |
+| Automatic doses (`AUTO_BASAL_DELIVERY`, `AUTOCORRECTION`) | a logged rapid dose quiets highs for 60 min; ~176 a day would quiet them all day (51 D4); the insulin lane is #286 |
+| Active insulin, SmartGuard, reservoir, batteries, alarms on screen | parsed and kept, shown nowhere this round: #285, #287 |
+| The pump's alert notifications (`alarm_alert_notification_big`) | their content wasn't seen live; #288 |
+| xDrip+'s discovery path `3.8` | `3.6` is what was measured |
+| The Instinct's NFC (sensor info) | no glucose, and the sensor belongs to the pump; the pairing flow instead asks *Is this sensor on your pump?* |
+
 ## Not tested
 
 - Two and three arrows, and the down arrows: same slot and drawables as the one seen, not seen live; nor the

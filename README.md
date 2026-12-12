@@ -14,8 +14,9 @@
 
 Sukrara shows your continuous glucose monitor (CGM) readings live on your **Android phone**, at a glance: in the status
 bar, home screen widgets, lock screen and notifications, so you rarely need to open the app, and on your **Garmin
-watch**: watch faces (Sukrara Aura so far, and any Connect IQ face can read Sukrara's glucose), a watch app you log from and a data field for workouts. It reads a **FreeStyle Libre 3** straight from the sensor, and [other
-sensors](#compatible-cgm-sensors) directly or through Juggluco. It alerts you when glucose goes low or high or stops
+watch**: watch faces (Sukrara Aura so far, and any Connect IQ face can read Sukrara's glucose), a watch app you log from and a data field for workouts. It reads a **FreeStyle Libre 3** straight from the sensor, [other
+sensors](#compatible-cgm-sensors) directly or through Juggluco, and a **MiniMed 780G** pump's glucose from MiniMed
+Mobile, offline. It alerts you when glucose goes low or high or stops
 arriving, with minimal alarm fatigue thanks to smart features and discreet sound packs, and lets you log insulin and
 carbs in seconds. The people who look after you see your glucose live on their Android phone or in their **Mac menu
 bar** (or your own), shared **end-to-end encrypted** over public Nostr relays or Bluetooth nearby. There's no cloud
@@ -48,10 +49,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - Choose who can add treatments to your log when you invite them; change it any time from their sheet.
   - When someone stops following, your phone is told and lists them as a past follower, even if their phone was
     offline then; following again takes a new invite.
-  - Followers see where your glucose comes from (your sensor, Juggluco, Nightscout or LibreLinkUp) and the sensor when
-    your phone reads it. When readings stop, they see which side went quiet: your phone (off, offline, no battery) or
-    its source (*No readings from LibreLinkUp*, Bluetooth off, the sensor out of range, LibreView maintenance), and the
-    no-data alert says it too.
+  - Followers see where your glucose comes from (your sensor, Juggluco, Nightscout, LibreLinkUp or MiniMed) and the
+    sensor when your phone reads it. When readings stop, they see which side went quiet: your phone (off, offline, no
+    battery) or its source (*No readings from LibreLinkUp*, Bluetooth off, the sensor out of range, the pump out of
+    range of the phone, LibreView maintenance), and the no-data alert says it too.
   - When the phones (or the phone and the watch) run different versions, the one you look at says which app to
     update, with one button to that update; the watch keeps showing your glucose meanwhile. The older phone is told
     too, even when nobody looks at the newer one.
@@ -73,6 +74,14 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   change or end LibreLinkUp any day: Sukrara says so when it stops. LibreLinkUp stops during LibreView's maintenance
   too: Sukrara says so and until when (Abbott's status page), warns before a planned window, and the no-data alert
   says why.
+- Can read a MiniMed 780G pump's glucose while the pump keeps its sensor and its alarms. On the phone, from MiniMed
+  Mobile's notification: offline, every 5 minutes, about a minute after the pump, the pump's arrow kept with each
+  reading (*Trend arrow › From the sensor* shows it); Sukrara checks each MiniMed Mobile version on the phone before it
+  shows a value from it, and says plainly when it can't read one. Add CareLink for the last 24 hours, exact times,
+  the sensor's end and the boluses and meals given on the pump (read-only, never the automatic doses). On a Mac without
+  Sukrara on the phone, or to follow someone's 780G with a care partner account: CareLink alone. If your phone runs
+  Sukrara, your Mac follows the phone instead (a second CareLink sign-in with the same login ends the first). The
+  sign-in is Medtronic's own page: Sukrara never sees the password, and it never uploads anything to CareLink.
 - Everything stays on your phone by default.
 - [Planned]: Define a formal open standard for sharing glucose over Nostr.
 
@@ -100,7 +109,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 ### Ready in a few steps
 
 - Setup asks only what alerts and monitoring need: whose glucose (yours or someone else's, two illustrated choices) and
-  where it comes from (your sensor, Juggluco, a Nightscout site, LibreLinkUp, or another Sukrara), then permissions, the sensor and alert levels;
+  where it comes from (your sensor, Juggluco, a Nightscout site, LibreLinkUp, MiniMed Mobile or CareLink, or another
+  Sukrara), then permissions, the sensor and alert levels;
   followers, insulin pens, updates and your old history come after, right away or later from Settings › Finish setup.
 - Change whose glucose and its source any time in Settings › Source: the same app wears or follows, no reinstall. The
   Mac asks only where the glucose comes from: names come from the source.
@@ -202,6 +212,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   G7 15 Day / Stelo; Accu-Chek SmartGuide; Aidex X / LinX.
 - **Through [Juggluco](https://github.com/j-kaltes/Juggluco)** (Sukrara reads what Juggluco reads): FreeStyle Libre 2,
   2 Plus, 3 and 3 Plus; Sibionics GS1; Dexcom G7 / ONE+; Accu-Chek SmartGuide; CareSens Air; Aidex X.
+- **Through a MiniMed 780G pump** (MiniMed Mobile's notification, CareLink): the sensor the pump reads (Instinct,
+  Simplera Sync, Guardian 4; tested with the Instinct).
 
 ## Install
 
