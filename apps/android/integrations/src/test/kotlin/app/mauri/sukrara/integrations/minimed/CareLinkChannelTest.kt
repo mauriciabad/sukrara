@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.data.carelink.CareLink
 import app.mauri.sukrara.core.data.carelink.CareLinkCall
 import app.mauri.sukrara.core.data.carelink.CareLinkRole
 import app.mauri.sukrara.core.data.carelink.CareLinkSensorState
+import app.mauri.sukrara.core.data.carelink.CareLinkTreatment
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.storage.SecureStore
@@ -14,6 +15,7 @@ import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -407,6 +410,43 @@ class CareLinkChannelTest {
                 assertEquals(Instant.ofEpochSecond(1797105624), blank.lastUpload)
                 assertEquals(blank.lastUpload, blank.quietSince)
                 assertNotNull(blank.sensor)
+            } finally {
+                scope.cancel()
+            }
+        }
+
+    @Test
+    fun `a fresh sign-in's manual boluses and meals reach the log with the switch untouched`() =
+        runBlocking {
+            payload = displayCase("manual boluses and meals").getValue("payload").jsonObject
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            try {
+                val config = Config(CareLinkSettings("ES"))
+                val c = channel(config)
+                val repo = InMemoryTreatmentsRepository()
+                // as IntegrationsModule wires it: *Boluses and meals from the pump* never touched reads on
+                CareLinkTreatments(c.treatments, c.pumpEntries, config.data.map { it?.treatments }, repo, clock).start(scope)
+                signIn(c)
+                c.start(scope)
+                withTimeout(10_000) {
+                    while (repo.changedSince(Instant.EPOCH).count { it.fromPump } < 3) delay(20)
+                }
+                val logged = repo.changedSince(Instant.EPOCH).filter { it.fromPump }.map { it.treatment }
+                assertEquals(listOf(2.1, 6.5, 55.0), logged.map { it.amount }.sorted())
+                assertEquals(
+                    4.0,
+                    c.pumpEntries
+                        .first()
+                        .values
+                        .single { it.amount == 2.1 }
+                        .programmed,
+                )
+                assertTrue(
+                    c.pumpEntries
+                        .first()
+                        .values
+                        .none { it.kind == CareLinkTreatment.Kind.Rapid && it.amount == 0.6 },
+                )
             } finally {
                 scope.cancel()
             }

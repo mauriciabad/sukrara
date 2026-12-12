@@ -63,18 +63,18 @@ import Testing
             if blank { sgs[11]["sg"] = 0 }
             let upload = blank ? newest - 300 + 84 : newest + 84
             let lastSG: [String: Any] = blank ? ["sg": 0] : ["sg": base + 11, "timestamp": Self.stamp(newest + tz)]
-            var bolus: [String: Any] = ["type": "INSULIN", "timestamp": Self.stamp(newest - 3000 + tz)]
-            bolus["activationType"] = "RECOMMENDED"
-            bolus["programmedFastAmount"] = 4.0
-            bolus["deliveredFastAmount"] = 4.0
-            var auto: [String: Any] = ["type": "INSULIN", "timestamp": Self.stamp(newest - 2400 + tz)]
-            auto["activationType"] = "AUTOCORRECTION"
-            auto["programmedFastAmount"] = 0.5
-            auto["deliveredFastAmount"] = 0.5
-            let meal: [String: Any] = ["type": "MEAL", "timestamp": Self.stamp(newest - 3000 + tz), "amount": 40]
-            let basal: [String: Any] = [
-                "type": "AUTO_BASAL_DELIVERY", "timestamp": Self.stamp(newest - 1800 + tz), "bolusAmount": 0.1,
-            ]
+            // display/message v13's markers: values under data.dataValues, most of them numeric strings
+            func marker(_ type: String, _ t: Int, _ values: [String: Any]) -> [String: Any] {
+                ["type": type, "timestamp": Self.stamp(t + tz), "data": ["dataValues": values, "resourceValues": [:]]]
+            }
+            let bolus = marker(
+                "INSULIN", newest - 3000,
+                ["activationType": "RECOMMENDED", "programmedFastAmount": "4.0", "deliveredFastAmount": "4.0"])
+            let auto = marker(
+                "INSULIN", newest - 2400,
+                ["activationType": "AUTOCORRECTION", "programmedFastAmount": "0.5", "deliveredFastAmount": "0.5"])
+            let meal = marker("MEAL", newest - 3000, ["amount": 40.0])
+            let basal = marker("AUTO_BASAL_DELIVERY", newest - 1800, ["bolusAmount": "0.1"])
             var pd: [String: Any] = [:]
             pd["lastConduitDateTime"] = Self.stamp(upload + tz) + ".000"
             pd["lastConduitUpdateServerDateTime"] = upload * 1000 + 412

@@ -140,23 +140,36 @@ def local(t: int) -> str:
     return datetime.fromtimestamp(t + round(STATE["tz"] * 3600), timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
+def marker(kind: str, t: int, values: dict, resources: dict | None = None) -> dict:
+    """A marker as display/message v13 sends it: values under data.dataValues (most of them numeric strings)."""
+    return {"type": kind, "timestamp": local(t), "displayTime": local(t),
+            "data": {"dataValues": values, "resourceValues": resources or {}}, "views": []}
+
+
+def bolus(t: int, how: str, programmed: float, delivered: float) -> dict:
+    return marker("INSULIN", t, {"insulinType": "UNKNOWN", "activationType": how, "programmedFastAmount": str(programmed),
+                                 "deliveredFastAmount": str(delivered), "completed": delivered >= programmed})
+
+
 def markers(slots: list[int]) -> list[dict]:
     out = []
     for i, t in enumerate(slots):
         k = t // 300
         if i == 0:
-            out.append({"type": "AUTO_MODE_STATUS", "timestamp": local(t), "autoModeOn": True})
-        if k % 72 == 30:  # every 6 h: a meal and its recommended bolus
-            out.append({"type": "INSULIN", "timestamp": local(t + 120), "activationType": "RECOMMENDED",
-                        "programmedFastAmount": 6.5, "deliveredFastAmount": 6.5, "completed": True})
-            out.append({"type": "MEAL", "timestamp": local(t + 120), "amount": (40, 55, 70, 25)[k // 72 % 4]})
+            out.append(marker("AUTO_MODE_STATUS", t, {"autoModeOn": True}))
+        if k % 72 == 30:  # every 6 h: a meal and its recommended bolus (grams a number, or a string every other meal)
+            g = (40, 55, 70, 25)[k // 72 % 4]
+            out.append(bolus(t + 120, "RECOMMENDED", 6.5, 6.5))
+            out.append(marker("MEAL", t + 120, {"amount": float(g) if k // 72 % 2 else str(g)},
+                              {"LS_Grams": [str(g)], "LS_CarbsWithValue": [str(g)],
+                               "LS_CarbsEnteredWithValue": [f"{g}.0"], "LS_Meal": []}))
         if k % 288 == 150:  # once a day: a manual bolus stopped part way
-            out.append({"type": "INSULIN", "timestamp": local(t + 150), "activationType": "MANUAL",
-                        "programmedFastAmount": 4.0, "deliveredFastAmount": 2.1, "completed": False})
+            out.append(bolus(t + 150, "MANUAL", 4.0, 2.1))
         if k % 24 == 7:  # every 2 h: an auto correction
-            out.append({"type": "INSULIN", "timestamp": local(t + 30), "activationType": "AUTOCORRECTION",
-                        "programmedFastAmount": 0.6, "deliveredFastAmount": 0.6, "completed": True})
-        out.append({"type": "AUTO_BASAL_DELIVERY", "timestamp": local(t), "bolusAmount": 0.025})
+            out.append(bolus(t + 30, "AUTOCORRECTION", 0.6, 0.6))
+        if k % 96 == 50:  # every 8 h: a suspend that didn't happen
+            out.append(marker("LOW_GLUCOSE_SUSPENDED", t, {"deliverySuspended": False}))
+        out.append(marker("AUTO_BASAL_DELIVERY", t, {"bolusAmount": "0.075", "maxAutoBasalRate": "0.7204"}))
     return out
 
 

@@ -71,10 +71,16 @@ import Testing
             let sgs: [[String: Any]] = (0..<6).map { i in
                 ["sg": 120 + i * 2, "timestamp": Self.stamp(newest - (5 - i) * 300 + 3600)]
             }
-            var bolus: [String: Any] = ["type": "INSULIN", "timestamp": Self.stamp(newest - 1200 + 3600)]
-            bolus["activationType"] = "MANUAL"
-            bolus["programmedFastAmount"] = 4.0
-            bolus["deliveredFastAmount"] = 2.1
+            // display/message v13's markers: values under data.dataValues, most of them numeric strings
+            let values: [String: Any] = [
+                "activationType": "MANUAL", "programmedFastAmount": "4.0", "deliveredFastAmount": "2.1",
+            ]
+            let bolus: [String: Any] = [
+                "type": "INSULIN", "timestamp": Self.stamp(newest - 1200 + 3600), "data": ["dataValues": values],
+            ]
+            let meal: [String: Any] = [
+                "type": "MEAL", "timestamp": Self.stamp(newest - 1200 + 3600), "data": ["dataValues": ["amount": "30"]],
+            ]
             var pd: [String: Any] = [:]
             pd["lastConduitDateTime"] = Self.stamp(newest + 84 + 3600)
             pd["lastConduitUpdateServerDateTime"] = (newest + 84) * 1000
@@ -83,7 +89,7 @@ import Testing
             pd["lastSGTrend"] = "UP"
             pd["sensorState"] = "NO_ERROR_MESSAGE"
             pd["sensorDurationHours"] = 48
-            pd["markers"] = [bolus, ["type": "MEAL", "timestamp": Self.stamp(newest - 1200 + 3600), "amount": 30]]
+            pd["markers"] = [bolus, meal]
             return FakeCareLinkHTTP.json(["patientData": pd])
         }
     }

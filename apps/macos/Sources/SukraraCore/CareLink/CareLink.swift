@@ -507,16 +507,18 @@ public enum CareLink {
             guard let type = text(m["type"]), let stamp = text(m["timestamp"]) ?? text(m["dateTime"]),
                 let t = naive(stamp)
             else { continue }
+            // v13 nests each marker's values, most of them numeric strings
+            let v = (m["data"] as? [String: Any])?["dataValues"] as? [String: Any] ?? [:]
             if type == "INSULIN" {
                 // D4: automatic doses are not imported (they would mute highs all day)
-                if ["AUTOCORRECTION", "AUTO_BASAL"].contains(text(m["activationType"]) ?? "") { continue }
-                guard let units = number(m["deliveredFastAmount"]), units > 0 else { continue }
-                let programmed = number(m["programmedFastAmount"])
+                if ["AUTOCORRECTION", "AUTO_BASAL"].contains(text(v["activationType"]) ?? "") { continue }
+                guard let units = amount(v["deliveredFastAmount"]), units > 0 else { continue }
+                let programmed = amount(v["programmedFastAmount"])
                 treatments.append(
                     CareLinkTreatment(
                         id: treatmentId(type, stamp), t: t + offset, kind: .rapid, amount: units,
                         programmed: programmed == units ? nil : programmed))
-            } else if type == "MEAL", let grams = number(m["amount"]), grams > 0 {
+            } else if type == "MEAL", let grams = amount(v["amount"]), grams > 0 {
                 treatments.append(
                     CareLinkTreatment(id: treatmentId(type, stamp), t: t + offset, kind: .carbs, amount: grams))
             }
@@ -566,6 +568,14 @@ public enum CareLink {
     static func number(_ v: Any?) -> Double? {
         guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
         return n.doubleValue
+    }
+
+    /// A marker's amount: a number or a decimal string ("0.2", "20.0"; never a boolean, an exponent or spaces).
+    static func amount(_ v: Any?) -> Double? {
+        if let s = v as? String {
+            return s.wholeMatch(of: /-?[0-9]+(\.[0-9]+)?/) != nil ? Double(s) : nil
+        }
+        return number(v)
     }
 
     static func int(_ v: Any?) -> Int? {

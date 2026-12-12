@@ -11,13 +11,17 @@
   "the conduit's last upload, s); no sensor and no pump snapshot from it (its zeros mean nothing). 'sensor': the time",
   "left = sensorDurationMinutes, else sensorDurationHours (E5: confirm live), end = lastUpload + it; the id is",
   "'carelink-<end>' unless 'previousSensor''s end is within 'newSensor_s' (then its id: the same sensor);",
-  "'sensorState' = 'sensorStates' (another value = 'message'). 'treatments' (D4) from 'markers': INSULIN with",
-  "deliveredFastAmount > 0 -> rapid ('programmed' when it differs: a stopped bolus), except activationType",
-  "AUTOCORRECTION / AUTO_BASAL; MEAL -> carbs (grams); every other type skipped. id = UUID v5 (namespace bytes",
+  "'sensorState' = 'sensorStates' (another value = 'message'). 'treatments' (D4) from 'markers', each one's values",
+  "under data.dataValues (nowhere else), an amount a JSON number or a decimal string ('0.2'; no exponent, no",
+  "spaces; anything else is no amount): INSULIN with deliveredFastAmount > 0 -> rapid ('programmed' when",
+  "programmedFastAmount differs: a stopped bolus; 'completed' not read: a running bolus updates on the next read),",
+  "except activationType AUTOCORRECTION / AUTO_BASAL; MEAL with amount > 0 -> carbs (grams); every other type",
+  "(AUTO_BASAL_DELIVERY, AUTO_MODE_STATUS, LOW_GLUCOSE_SUSPENDED, ...) skipped. id = UUID v5 (namespace bytes",
   "'SukraraCareLink!') of 'carelink:<type>:<the marker's own timestamp text>', so a re-read never duplicates it.",
   "'pump' = the pump snapshot kept in the source's state, shown nowhere this round (docs/51 'Room for the pump",
   "round'): iob (activeInsulin.amount, -1 = none), SmartGuard's shield state, reservoir, batteries, the last alarm's",
-  "type. 'noAnchor' = no conduit time: nothing is placed. Marker and sensor field names: E5."
+  "type. 'noAnchor' = no conduit time: nothing is placed. Sensor field names: E5; the markers' shape was seen live",
+  "on 2026-12-13 (a 780G, MiniMed Mobile; whether MEAL's amount comes as a number or a string isn't sure: both read)."
  ],
  "trends": {
   "NONE": 0.0,
@@ -1848,7 +1852,7 @@
    }
   },
   {
-   "name": "manual boluses and meals: read-only treatments; automatic doses skipped (D4)",
+   "name": "manual boluses and meals: read-only treatments; automatic doses and other markers skipped (D4)",
    "previousSensor": null,
    "payload": {
     "metadata": {
@@ -1958,41 +1962,122 @@
       {
        "type": "INSULIN",
        "timestamp": "2026-12-12T20:24:00",
-       "activationType": "RECOMMENDED",
-       "programmedFastAmount": 6.5,
-       "deliveredFastAmount": 6.5,
-       "completed": true
+       "displayTime": "2026-12-12T20:24:00",
+       "data": {
+        "dataValues": {
+         "insulinType": "UNKNOWN",
+         "activationType": "RECOMMENDED",
+         "programmedFastAmount": "6.5",
+         "deliveredFastAmount": "6.5",
+         "completed": true
+        },
+        "resourceValues": {}
+       },
+       "views": []
       },
       {
        "type": "MEAL",
        "timestamp": "2026-12-12T20:24:00",
-       "amount": 55
+       "displayTime": "2026-12-12T20:24:00",
+       "data": {
+        "dataValues": {
+         "amount": 55.0
+        },
+        "resourceValues": {
+         "LS_Grams": [
+          "55"
+         ],
+         "LS_CarbsWithValue": [
+          "55"
+         ],
+         "LS_CarbsEnteredWithValue": [
+          "55.0"
+         ],
+         "LS_Meal": []
+        }
+       },
+       "views": []
       },
       {
        "type": "INSULIN",
        "timestamp": "2026-12-12T20:34:00",
-       "activationType": "AUTOCORRECTION",
-       "programmedFastAmount": 0.6,
-       "deliveredFastAmount": 0.6,
-       "completed": true
+       "displayTime": "2026-12-12T20:34:00",
+       "data": {
+        "dataValues": {
+         "insulinType": "UNKNOWN",
+         "activationType": "AUTOCORRECTION",
+         "programmedFastAmount": "0.6",
+         "deliveredFastAmount": "0.6",
+         "completed": true
+        },
+        "resourceValues": {}
+       },
+       "views": []
       },
       {
        "type": "AUTO_BASAL_DELIVERY",
        "timestamp": "2026-12-12T20:39:00",
-       "bolusAmount": 0.025
+       "displayTime": "2026-12-12T20:39:00",
+       "data": {
+        "dataValues": {
+         "bolusAmount": "0.075",
+         "maxAutoBasalRate": "0.7204"
+        },
+        "resourceValues": {}
+       },
+       "views": []
       },
       {
        "type": "INSULIN",
        "timestamp": "2026-12-12T20:54:00",
-       "activationType": "MANUAL",
-       "programmedFastAmount": 4.0,
-       "deliveredFastAmount": 2.1,
-       "completed": false
+       "displayTime": "2026-12-12T20:54:00",
+       "data": {
+        "dataValues": {
+         "insulinType": "UNKNOWN",
+         "activationType": "MANUAL",
+         "programmedFastAmount": "4.0",
+         "deliveredFastAmount": "2.1",
+         "completed": false
+        },
+        "resourceValues": {}
+       },
+       "views": []
       },
       {
        "type": "AUTO_MODE_STATUS",
        "timestamp": "2026-12-12T20:59:00",
-       "autoModeOn": true
+       "displayTime": "2026-12-12T20:59:00",
+       "data": {
+        "dataValues": {
+         "autoModeOn": true
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "LOW_GLUCOSE_SUSPENDED",
+       "timestamp": "2026-12-12T21:04:00",
+       "displayTime": "2026-12-12T21:04:00",
+       "data": {
+        "dataValues": {
+         "deliverySuspended": false
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "A_TYPE_SUKRARA_DOESNT_KNOW",
+       "timestamp": "2026-12-12T21:09:00",
+       "displayTime": "2026-12-12T21:09:00",
+       "data": {
+        "dataValues": {
+         "amount": "12"
+        },
+        "resourceValues": {}
+       },
+       "views": []
       }
      ]
     }
@@ -2069,7 +2154,7 @@
       "id": "b75a4be6-66ed-5a78-adc2-0b139e1f9bec",
       "t": 1797103440,
       "kind": "carbs",
-      "grams": 55
+      "grams": 55.0
      },
      {
       "id": "fe9b0dbd-21f1-5c42-bfea-15f296cca42f",
@@ -2086,6 +2171,542 @@
       "programmed": 4.0
      }
     ],
+    "sensor": {
+     "id": "carelink-1797972324",
+     "end": 1797972324,
+     "state": "active"
+    },
+    "sensorState": "active",
+    "pump": {
+     "iob": 1.25,
+     "smartGuard": "AUTO_BASAL",
+     "reservoir": 142,
+     "pumpBattery": 75,
+     "phoneBattery": 64,
+     "lastAlarm": null
+    }
+   }
+  },
+  {
+   "name": "a meal's grams as a string and a bolus's units as numbers: read the same",
+   "previousSensor": null,
+   "payload": {
+    "metadata": {
+     "kind": "SYNTHETIC"
+    },
+    "patientData": {
+     "lastConduitDateTime": "2026-12-12T21:15:24.000",
+     "lastConduitUpdateServerDateTime": 1797106524412,
+     "sgs": [
+      {
+       "sg": 100,
+       "timestamp": "2026-12-12T20:19:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 103,
+       "timestamp": "2026-12-12T20:24:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 106,
+       "timestamp": "2026-12-12T20:29:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 109,
+       "timestamp": "2026-12-12T20:34:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 112,
+       "timestamp": "2026-12-12T20:39:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 115,
+       "timestamp": "2026-12-12T20:44:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 118,
+       "timestamp": "2026-12-12T20:49:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 121,
+       "timestamp": "2026-12-12T20:54:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 124,
+       "timestamp": "2026-12-12T20:59:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 127,
+       "timestamp": "2026-12-12T21:04:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 130,
+       "timestamp": "2026-12-12T21:09:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 133,
+       "timestamp": "2026-12-12T21:14:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      }
+     ],
+     "lastSG": {
+      "sg": 133,
+      "timestamp": "2026-12-12T21:14:00"
+     },
+     "lastSGTrend": "UP",
+     "activeInsulin": {
+      "amount": 1.25,
+      "datetime": "2026-12-12T21:15:24"
+     },
+     "sensorState": "NO_ERROR_MESSAGE",
+     "sensorDurationHours": 240,
+     "sensorDurationMinutes": 14430,
+     "conduitInRange": true,
+     "conduitMedicalDeviceInRange": true,
+     "conduitSensorInRange": true,
+     "pumpCommunicationState": true,
+     "reservoirRemainingUnits": 142,
+     "pumpBatteryLevelPercent": 75,
+     "conduitBatteryLevel": 64,
+     "therapyAlgorithmState": {
+      "autoModeShieldState": "AUTO_BASAL"
+     },
+     "lastAlarm": null,
+     "markers": [
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T20:44:00",
+       "displayTime": "2026-12-12T20:44:00",
+       "data": {
+        "dataValues": {
+         "insulinType": "UNKNOWN",
+         "activationType": "MANUAL",
+         "programmedFastAmount": 3,
+         "deliveredFastAmount": 3,
+         "completed": true
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "MEAL",
+       "timestamp": "2026-12-12T20:44:00",
+       "displayTime": "2026-12-12T20:44:00",
+       "data": {
+        "dataValues": {
+         "amount": "20"
+        },
+        "resourceValues": {
+         "LS_Grams": [
+          "20"
+         ],
+         "LS_CarbsWithValue": [
+          "20"
+         ],
+         "LS_CarbsEnteredWithValue": [
+          "20.0"
+         ],
+         "LS_Meal": []
+        }
+       },
+       "views": []
+      }
+     ]
+    }
+   },
+   "expect": {
+    "outcome": "ok",
+    "offset_s": -3600,
+    "blank": false,
+    "lastUpload": 1797106524,
+    "readings": [
+     [
+      1797103140,
+      100,
+      null
+     ],
+     [
+      1797103440,
+      103,
+      null
+     ],
+     [
+      1797103740,
+      106,
+      null
+     ],
+     [
+      1797104040,
+      109,
+      null
+     ],
+     [
+      1797104340,
+      112,
+      null
+     ],
+     [
+      1797104640,
+      115,
+      null
+     ],
+     [
+      1797104940,
+      118,
+      null
+     ],
+     [
+      1797105240,
+      121,
+      null
+     ],
+     [
+      1797105540,
+      124,
+      null
+     ],
+     [
+      1797105840,
+      127,
+      null
+     ],
+     [
+      1797106140,
+      130,
+      null
+     ],
+     [
+      1797106440,
+      133,
+      1.5
+     ]
+    ],
+    "treatments": [
+     {
+      "id": "aea727c6-27ba-56e1-ae98-41c737e1d526",
+      "t": 1797104640,
+      "kind": "carbs",
+      "grams": 20.0
+     },
+     {
+      "id": "5597a8c8-ea0e-58a9-aac1-ef72593ea06f",
+      "t": 1797104640,
+      "kind": "rapid",
+      "units": 3.0,
+      "programmed": null
+     }
+    ],
+    "sensor": {
+     "id": "carelink-1797972324",
+     "end": 1797972324,
+     "state": "active"
+    },
+    "sensorState": "active",
+    "pump": {
+     "iob": 1.25,
+     "smartGuard": "AUTO_BASAL",
+     "reservoir": 142,
+     "pumpBattery": 75,
+     "phoneBattery": 64,
+     "lastAlarm": null
+    }
+   }
+  },
+  {
+   "name": "values that aren't amounts: skipped (empty, words, a boolean, zero, an exponent, values outside data.dataValues)",
+   "previousSensor": null,
+   "payload": {
+    "metadata": {
+     "kind": "SYNTHETIC"
+    },
+    "patientData": {
+     "lastConduitDateTime": "2026-12-12T21:15:24.000",
+     "lastConduitUpdateServerDateTime": 1797106524412,
+     "sgs": [
+      {
+       "sg": 100,
+       "timestamp": "2026-12-12T20:19:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 103,
+       "timestamp": "2026-12-12T20:24:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 106,
+       "timestamp": "2026-12-12T20:29:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 109,
+       "timestamp": "2026-12-12T20:34:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 112,
+       "timestamp": "2026-12-12T20:39:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 115,
+       "timestamp": "2026-12-12T20:44:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 118,
+       "timestamp": "2026-12-12T20:49:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 121,
+       "timestamp": "2026-12-12T20:54:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 124,
+       "timestamp": "2026-12-12T20:59:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 127,
+       "timestamp": "2026-12-12T21:04:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 130,
+       "timestamp": "2026-12-12T21:09:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      },
+      {
+       "sg": 133,
+       "timestamp": "2026-12-12T21:14:00",
+       "sensorState": "NO_ERROR_MESSAGE",
+       "isBackfill": false
+      }
+     ],
+     "lastSG": {
+      "sg": 133,
+      "timestamp": "2026-12-12T21:14:00"
+     },
+     "lastSGTrend": "UP",
+     "activeInsulin": {
+      "amount": 1.25,
+      "datetime": "2026-12-12T21:15:24"
+     },
+     "sensorState": "NO_ERROR_MESSAGE",
+     "sensorDurationHours": 240,
+     "sensorDurationMinutes": 14430,
+     "conduitInRange": true,
+     "conduitMedicalDeviceInRange": true,
+     "conduitSensorInRange": true,
+     "pumpCommunicationState": true,
+     "reservoirRemainingUnits": 142,
+     "pumpBatteryLevelPercent": 75,
+     "conduitBatteryLevel": 64,
+     "therapyAlgorithmState": {
+      "autoModeShieldState": "AUTO_BASAL"
+     },
+     "lastAlarm": null,
+     "markers": [
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T20:19:00",
+       "displayTime": "2026-12-12T20:19:00",
+       "data": {
+        "dataValues": {
+         "activationType": "MANUAL",
+         "programmedFastAmount": "1.0",
+         "deliveredFastAmount": ""
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T20:24:00",
+       "displayTime": "2026-12-12T20:24:00",
+       "data": {
+        "dataValues": {
+         "activationType": "MANUAL",
+         "programmedFastAmount": "1.0",
+         "deliveredFastAmount": "one"
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T20:29:00",
+       "displayTime": "2026-12-12T20:29:00",
+       "data": {
+        "dataValues": {
+         "activationType": "MANUAL",
+         "programmedFastAmount": "1.0",
+         "deliveredFastAmount": true
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T20:34:00",
+       "displayTime": "2026-12-12T20:34:00",
+       "data": {
+        "dataValues": {
+         "activationType": "MANUAL",
+         "programmedFastAmount": "1.0",
+         "deliveredFastAmount": "0.0"
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "MEAL",
+       "timestamp": "2026-12-12T20:39:00",
+       "displayTime": "2026-12-12T20:39:00",
+       "data": {
+        "dataValues": {
+         "amount": "1e2"
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "MEAL",
+       "timestamp": "2026-12-12T20:44:00",
+       "displayTime": "2026-12-12T20:44:00",
+       "data": {
+        "dataValues": {
+         "amount": 0
+        },
+        "resourceValues": {}
+       },
+       "views": []
+      },
+      {
+       "type": "INSULIN",
+       "timestamp": "2026-12-12T20:49:00",
+       "activationType": "MANUAL",
+       "programmedFastAmount": 2.0,
+       "deliveredFastAmount": 2.0,
+       "completed": true
+      },
+      {
+       "type": "MEAL",
+       "timestamp": "2026-12-12T20:49:00",
+       "amount": 30
+      }
+     ]
+    }
+   },
+   "expect": {
+    "outcome": "ok",
+    "offset_s": -3600,
+    "blank": false,
+    "lastUpload": 1797106524,
+    "readings": [
+     [
+      1797103140,
+      100,
+      null
+     ],
+     [
+      1797103440,
+      103,
+      null
+     ],
+     [
+      1797103740,
+      106,
+      null
+     ],
+     [
+      1797104040,
+      109,
+      null
+     ],
+     [
+      1797104340,
+      112,
+      null
+     ],
+     [
+      1797104640,
+      115,
+      null
+     ],
+     [
+      1797104940,
+      118,
+      null
+     ],
+     [
+      1797105240,
+      121,
+      null
+     ],
+     [
+      1797105540,
+      124,
+      null
+     ],
+     [
+      1797105840,
+      127,
+      null
+     ],
+     [
+      1797106140,
+      130,
+      null
+     ],
+     [
+      1797106440,
+      133,
+      1.5
+     ]
+    ],
+    "treatments": [],
     "sensor": {
      "id": "carelink-1797972324",
      "end": 1797972324,

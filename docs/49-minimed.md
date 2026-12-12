@@ -206,7 +206,7 @@ What `patientData` held:
 | `sgs` | 287 readings, 24 h, every 5 min on the pump's grid, each `{sg, timestamp, sensorState, isBackfill}` |
 | `lastSG`, `lastSGTrend` | value + time; trend `NONE` / `UP` / `UP_DOUBLE` / … |
 | `activeInsulin` | amount + time |
-| `markers` (204) | `AUTO_BASAL_DELIVERY` (150, the 5-min microboluses), `INSULIN` (40: programmed/delivered, `activationType` e.g. `AUTOCORRECTION`), `MEAL` (12, grams), `AUTO_MODE_STATUS`, `LOW_GLUCOSE_SUSPENDED` |
+| `markers` (204) | `AUTO_BASAL_DELIVERY` (150, the 5-min microboluses), `INSULIN` (40: programmed/delivered, `activationType` e.g. `AUTOCORRECTION`), `MEAL` (12, grams), `AUTO_MODE_STATUS`, `LOW_GLUCOSE_SUSPENDED`; each one's values under `data.dataValues`, mostly numeric strings (`"deliveredFastAmount":"0.2"`), the app's texts under `data.resourceValues`, then `views` (seen 2026-12-13: a flat reading imported no treatment, #216) |
 | pump | `reservoirRemainingUnits`, `pumpBatteryLevelPercent`, `pumpSuspended`, `therapyAlgorithmState` (`autoModeShieldState` `AUTO_BASAL`, `plgmLgsState`), `maxAutoBasalRate`, `lastAlarm`, `notificationHistory` |
 | sensor | `cgmInfo` (`sensorType` `OEM`, firmware 1.4.x: the Instinct), `sensorDurationHours`/`Minutes` (time left), `calFreeSensor`, `sensorState` |
 | phone | `conduitBatteryLevel`, `conduitInRange`, `conduitMedicalDeviceInRange`, `conduitSensorInRange`, `lastConduitDateTime`, `lastConduitUpdateServerDateTime` (epoch ms) |

@@ -516,11 +516,13 @@ object CareLinkParse {
             val type = m.text("type") ?: return@forEach
             val stamp = m.text("timestamp") ?: m.text("dateTime") ?: return@forEach
             val t = naive(stamp) ?: return@forEach
+            // v13 nests each marker's values, most of them numeric strings
+            val v = ((m["data"] as? JsonObject)?.get("dataValues") as? JsonObject) ?: JsonObject(emptyMap())
             if (type == "INSULIN") {
                 // D4: automatic doses are not imported (they would mute highs all day)
-                if ((m.text("activationType") ?: "") in setOf("AUTOCORRECTION", "AUTO_BASAL")) return@forEach
-                val units = m.double("deliveredFastAmount")?.takeIf { it > 0 } ?: return@forEach
-                val programmed = m.double("programmedFastAmount")
+                if ((v.text("activationType") ?: "") in setOf("AUTOCORRECTION", "AUTO_BASAL")) return@forEach
+                val units = v.amount("deliveredFastAmount")?.takeIf { it > 0 } ?: return@forEach
+                val programmed = v.amount("programmedFastAmount")
                 treatments +=
                     CareLinkTreatment(
                         treatmentId(type, stamp),
@@ -530,7 +532,7 @@ object CareLinkParse {
                         programmed.takeIf { it != units },
                     )
             } else if (type == "MEAL") {
-                val grams = m.double("amount")?.takeIf { it > 0 } ?: return@forEach
+                val grams = v.amount("amount")?.takeIf { it > 0 } ?: return@forEach
                 treatments += CareLinkTreatment(treatmentId(type, stamp), t + offset, CareLinkTreatment.Kind.Carbs, grams)
             }
         }
@@ -586,6 +588,12 @@ object CareLinkParse {
     private fun JsonObject.double(k: String): Double? = prim(k)?.takeIf { !it.isString }?.doubleOrNull
 
     private fun JsonObject.long(k: String): Long? = double(k)?.takeIf { it == floor(it) }?.toLong()
+
+    /** A marker's amount: a number or a decimal string ("0.2", "20.0"; never a boolean, an exponent or spaces). */
+    private fun JsonObject.amount(k: String): Double? =
+        prim(k)?.let { if (it.isString) it.content.takeIf(DECIMAL::matches)?.toDouble() else it.doubleOrNull }
+
+    private val DECIMAL = Regex("-?[0-9]+(\\.[0-9]+)?")
 }
 
 /** When the CareLink channel asks again (contracts/sources/carelink/poll.json; the Mac's `CareLinkPoll`). */

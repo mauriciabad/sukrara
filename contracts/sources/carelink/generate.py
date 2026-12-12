@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlsplit
@@ -443,6 +444,21 @@ SENSOR = {"WARM_UP": "warming", "CHANGE_SENSOR": "ended", "SENSOR_END_OF_LIFE": 
           "UNKNOWN": None}
 
 
+NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+
+
+def num(v):
+    """A marker's value: a JSON number or a decimal string ('0.2', '-1', '20.0'; nothing else: no exponent, no spaces),
+    never a boolean -> float; anything else None."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str) and NUMBER.fullmatch(v):
+        return float(v)
+    return None
+
+
 def tid(kind, pump_stamp):
     return str(uuid.uuid5(NS, f"carelink:{kind}:{pump_stamp}"))
 
@@ -480,18 +496,19 @@ def parse(payload, prev_sensor=None):
         t = naive(ps)
         if t is None:
             continue
+        v = (m.get("data") or {}).get("dataValues") or {}
         if kind == "INSULIN":
-            if m.get("activationType") in ("AUTOCORRECTION", "AUTO_BASAL"):
+            if v.get("activationType") in ("AUTOCORRECTION", "AUTO_BASAL"):
                 continue  # D4: automatic doses are not imported (they would mute highs all day)
-            units = m.get("deliveredFastAmount")
-            if not isinstance(units, (int, float)) or units <= 0:
+            units = num(v.get("deliveredFastAmount"))
+            if units is None or units <= 0:
                 continue
-            programmed = m.get("programmedFastAmount")
+            programmed = num(v.get("programmedFastAmount"))
             treatments.append({"id": tid("INSULIN", ps), "t": t + offset, "kind": "rapid", "units": units,
                                "programmed": programmed if programmed != units else None})
         elif kind == "MEAL":
-            grams = m.get("amount")
-            if isinstance(grams, (int, float)) and grams > 0:
+            grams = num(v.get("amount"))
+            if grams is not None and grams > 0:
                 treatments.append({"id": tid("MEAL", ps), "t": t + offset, "kind": "carbs", "grams": grams})
     treatments.sort(key=lambda x: (x["t"], x["kind"]))
     state = SENSOR.get(p.get("sensorState"), "message") if p.get("sensorState") else None
@@ -560,8 +577,15 @@ def payload(n=12, blank_last=0, trend="UP", sensor_state="NO_ERROR_MESSAGE", lef
     return {"metadata": {"kind": "SYNTHETIC"}, "patientData": pd}
 
 
-def mk(kind, t, **kw):
-    return {"type": kind, "timestamp": stamp(t + TZ), **kw}
+def mk(kind, t, resources=None, **values):
+    """A marker as display/message v13 sends it (seen live 2026-12-13): its values under data.dataValues, most of them
+    numeric strings, the app's display texts under data.resourceValues, then 'views'."""
+    return {"type": kind, "timestamp": stamp(t + TZ), "displayTime": stamp(t + TZ),
+            "data": {"dataValues": values, "resourceValues": resources or {}}, "views": []}
+
+
+def meal_texts(g):
+    return {"LS_Grams": [g], "LS_CarbsWithValue": [g], "LS_CarbsEnteredWithValue": [f"{float(g):.1f}"], "LS_Meal": []}
 
 
 disp = []
@@ -598,15 +622,38 @@ Y("LO and HI: below 40 and above 400", payload(n=2, extra={"sgs": [
     {"sg": 402, "timestamp": stamp(GRID + TZ), "sensorState": "NO_ERROR_MESSAGE", "isBackfill": False}],
     "lastSG": {"sg": 402, "timestamp": stamp(GRID + TZ)}}),
   check=lambda g: [r[1] for r in g["readings"]] == [39, 401] and g["readings"][-1][2] is None)
-Y("manual boluses and meals: read-only treatments; automatic doses skipped (D4)", payload(markers=[
-    mk("INSULIN", GRID - 3000, activationType="RECOMMENDED", programmedFastAmount=6.5, deliveredFastAmount=6.5, completed=True),
-    mk("MEAL", GRID - 3000, amount=55),
-    mk("INSULIN", GRID - 2400, activationType="AUTOCORRECTION", programmedFastAmount=0.6, deliveredFastAmount=0.6, completed=True),
-    mk("AUTO_BASAL_DELIVERY", GRID - 2100, bolusAmount=0.025),
-    mk("INSULIN", GRID - 1200, activationType="MANUAL", programmedFastAmount=4.0, deliveredFastAmount=2.1, completed=False),
+Y("manual boluses and meals: read-only treatments; automatic doses and other markers skipped (D4)", payload(markers=[
+    mk("INSULIN", GRID - 3000, insulinType="UNKNOWN", activationType="RECOMMENDED", programmedFastAmount="6.5",
+       deliveredFastAmount="6.5", completed=True),
+    mk("MEAL", GRID - 3000, resources=meal_texts("55"), amount=55.0),
+    mk("INSULIN", GRID - 2400, insulinType="UNKNOWN", activationType="AUTOCORRECTION", programmedFastAmount="0.6",
+       deliveredFastAmount="0.6", completed=True),
+    mk("AUTO_BASAL_DELIVERY", GRID - 2100, bolusAmount="0.075", maxAutoBasalRate="0.7204"),
+    mk("INSULIN", GRID - 1200, insulinType="UNKNOWN", activationType="MANUAL", programmedFastAmount="4.0",
+       deliveredFastAmount="2.1", completed=False),
     mk("AUTO_MODE_STATUS", GRID - 900, autoModeOn=True),
+    mk("LOW_GLUCOSE_SUSPENDED", GRID - 600, deliverySuspended=False),
+    mk("A_TYPE_SUKRARA_DOESNT_KNOW", GRID - 300, amount="12"),
 ]), check=lambda g: [(x["kind"], x.get("units") or x.get("grams"), x.get("programmed")) for x in g["treatments"]]
   == [("carbs", 55, None), ("rapid", 6.5, None), ("rapid", 2.1, 4.0)])
+Y("a meal's grams as a string and a bolus's units as numbers: read the same", payload(markers=[
+    mk("INSULIN", GRID - 1800, insulinType="UNKNOWN", activationType="MANUAL", programmedFastAmount=3,
+       deliveredFastAmount=3, completed=True),
+    mk("MEAL", GRID - 1800, resources=meal_texts("20"), amount="20"),
+]), check=lambda g: [(x["kind"], x.get("units") or x.get("grams"), x.get("programmed")) for x in g["treatments"]]
+  == [("carbs", 20, None), ("rapid", 3, None)])
+Y("values that aren't amounts: skipped (empty, words, a boolean, zero, an exponent, values outside data.dataValues)",
+  payload(markers=[
+      mk("INSULIN", GRID - 3300, activationType="MANUAL", programmedFastAmount="1.0", deliveredFastAmount=""),
+      mk("INSULIN", GRID - 3000, activationType="MANUAL", programmedFastAmount="1.0", deliveredFastAmount="one"),
+      mk("INSULIN", GRID - 2700, activationType="MANUAL", programmedFastAmount="1.0", deliveredFastAmount=True),
+      mk("INSULIN", GRID - 2400, activationType="MANUAL", programmedFastAmount="1.0", deliveredFastAmount="0.0"),
+      mk("MEAL", GRID - 2100, amount="1e2"),
+      mk("MEAL", GRID - 1800, amount=0),
+      {"type": "INSULIN", "timestamp": stamp(GRID - 1500 + TZ), "activationType": "MANUAL",
+       "programmedFastAmount": 2.0, "deliveredFastAmount": 2.0, "completed": True},
+      {"type": "MEAL", "timestamp": stamp(GRID - 1500 + TZ), "amount": 30},
+  ]), check=lambda g: g["treatments"] == [])
 Y("no anchor (no conduit time): nothing is placed", payload(extra={"lastConduitDateTime": None}),
   check=lambda g: g["outcome"] == "noAnchor")
 
@@ -623,13 +670,17 @@ dump("display.json", {
         "the conduit's last upload, s); no sensor and no pump snapshot from it (its zeros mean nothing). 'sensor': the time",
         "left = sensorDurationMinutes, else sensorDurationHours (E5: confirm live), end = lastUpload + it; the id is",
         "'carelink-<end>' unless 'previousSensor''s end is within 'newSensor_s' (then its id: the same sensor);",
-        "'sensorState' = 'sensorStates' (another value = 'message'). 'treatments' (D4) from 'markers': INSULIN with",
-        "deliveredFastAmount > 0 -> rapid ('programmed' when it differs: a stopped bolus), except activationType",
-        "AUTOCORRECTION / AUTO_BASAL; MEAL -> carbs (grams); every other type skipped. id = UUID v5 (namespace bytes",
+        "'sensorState' = 'sensorStates' (another value = 'message'). 'treatments' (D4) from 'markers', each one's values",
+        "under data.dataValues (nowhere else), an amount a JSON number or a decimal string ('0.2'; no exponent, no",
+        "spaces; anything else is no amount): INSULIN with deliveredFastAmount > 0 -> rapid ('programmed' when",
+        "programmedFastAmount differs: a stopped bolus; 'completed' not read: a running bolus updates on the next read),",
+        "except activationType AUTOCORRECTION / AUTO_BASAL; MEAL with amount > 0 -> carbs (grams); every other type",
+        "(AUTO_BASAL_DELIVERY, AUTO_MODE_STATUS, LOW_GLUCOSE_SUSPENDED, ...) skipped. id = UUID v5 (namespace bytes",
         "'SukraraCareLink!') of 'carelink:<type>:<the marker's own timestamp text>', so a re-read never duplicates it.",
         "'pump' = the pump snapshot kept in the source's state, shown nowhere this round (docs/51 'Room for the pump",
         "round'): iob (activeInsulin.amount, -1 = none), SmartGuard's shield state, reservoir, batteries, the last alarm's",
-        "type. 'noAnchor' = no conduit time: nothing is placed. Marker and sensor field names: E5."
+        "type. 'noAnchor' = no conduit time: nothing is placed. Sensor field names: E5; the markers' shape was seen live",
+        "on 2026-12-13 (a 780G, MiniMed Mobile; whether MEAL's amount comes as a number or a string isn't sure: both read)."
     ],
     "trends": TREND,
     "sensorStates": SENSOR,
