@@ -318,11 +318,25 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
 - Posts are decided whether or not the hub collects: readings wait in a buffer (a post at the listener's connect, before
   the hub runs, isn't lost); the slots' grid and the checks live in the typed state `minimed-source`.
 - Tests: `MiniMedReadTest`, `MiniMedSlotsTest`, `MiniMedHealthTest` (contracts), `MiniMedSourceTest` (JVM: trust, the
-  grid, every channel state, the rebind). The extractor and self-check are walked on the emulator with the fake (Q33)
-  instead of Robolectric: a synthetic layout in `src/debug/res` would need MiniMed's string names in Sukrara's own
-  resources.
-- Not in M2: a MiniMed word in the glucose notification's and the widgets' short reason (they say what they say for any
-  source), the alerts step's line (D6), a locale span on MiniMed's quoted words.
+  grid, every channel state, the rebind), `MiniMedLanguageTest`, the notification's lines in `LiveNotificationContentTest`,
+  goldens `minimed-step-{light,dark}` and `minimed-alerts-light` (`MiniMedStepGoldenTest`). The extractor and
+  self-check are walked on the emulator with the fake (Q33) instead of Robolectric: they run on another app's
+  resources (`createPackageContext`, `RemoteViews.apply` with MiniMed's layout), which Robolectric can't install; a
+  synthetic layout in `src/debug/res` would need MiniMed's string names in Sukrara's own resources.
+- The glucose notification's line names MiniMed's state under *No reading since* / *Waiting* (access, out of range, not
+  posting, its update), never under a value (as home). The widgets keep the card's *No reading since* and open the app,
+  as for every other source: the card has one reason of its own (`CardPause`, LibreView's maintenance, an expected
+  wait) and a MiniMed reason there is a cross-app card round (`contracts/graph`, both renderers), left for one.
+- The alerts step's line (D6) is an info notice above the thresholds, MiniMed only.
+- MiniMed's quoted words carry a locale span (`miniMedStateText` returns an `AnnotatedString`): the language is the one
+  whose MiniMed words the message is (`LoadedVocabulary.messageLangs`, the phone's first when several say it alike),
+  else the phone's language MiniMed carries, else English.
+- Field test (the owner's 780G, 2026-12-12): a steady value was read once only until the grid was learnt (3 changes):
+  at a flat low the value went stale. `slots.json` now takes the grid from the first reading (post − delay_s) until it
+  is learnt: the first post in the next slot's window is that slot's reading even with the value unchanged, active
+  insulin re-posts after it in the window are ignored (cases: the field trace, connecting on a re-post). Developer
+  options count USB debugging too (the warning didn't show on the phone; not reproduced on API 36 / 37 emulators).
+  With MiniMed Mobile installed the picker recommends it; the permissions step has no Bluetooth row for it.
 - **Seams for M3 (CareLink)**: `MiniMedSource(careLink = …)` takes CareLink's `OnlineHealth` (combined by
   `MiniMedHealth.combine`, the page's `health`); `MiniMedSlots.careLinkPhase()` takes CareLink's grid; CareLink's
   readings join the same `readings` flow (the hub ranks them); `SourceChannel.CareLink.built = true` offers someone

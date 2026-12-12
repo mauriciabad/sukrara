@@ -4,9 +4,11 @@
 package app.mauri.sukrara.integrations.minimed
 
 import android.content.Context
+import android.content.res.Resources
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.Locale
 
 /** [MiniMedPhone] on Android: the package manager, Sukrara's notification access, MiniMed's looper. */
 class AndroidMiniMedPhone(
@@ -38,6 +40,13 @@ class AndroidMiniMedPhone(
     ): MiniMedCheckResult = selfCheck.run(v, progress)
 
     override fun devOptionsOn(): Boolean = devWatch.on()
+
+    // the system's, not Sukrara's own language (MiniMed follows the phone)
+    override fun languages(): List<Locale> =
+        Resources
+            .getSystem()
+            .configuration.locales
+            .let { l -> List(l.size()) { l[it] } }
 
     override val devOptions: Flow<Boolean> = devWatch.flow
 

@@ -7,9 +7,11 @@ import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationIcon
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
@@ -225,6 +227,31 @@ class LiveNotificationContentTest {
         assertEquals(R.string.monitor_notif_sensor_ended, c.title.res)
         assertEquals(Target.SensorSetup, c.tap)
         assertEquals(Icon.SENSOR_ENDED, c.icon)
+    }
+
+    @Test
+    fun `MiniMed's notification channel says why under no readings and waiting, never under a value`() {
+        val miniMed = SourceSpec(Person.Yours, SourceKind.MiniMed)
+        val lines =
+            mapOf(
+                SourceProblem.NotificationAccess to R.string.monitor_notif_minimed_access,
+                SourceProblem.PumpOutOfRange to R.string.monitor_notif_minimed_out_of_range,
+                SourceProblem.PumpAppQuiet to R.string.monitor_notif_minimed_quiet,
+                SourceProblem.PumpAppChanged to R.string.monitor_notif_minimed_changed,
+            )
+        for ((problem, line) in lines) {
+            val source = SourceStatus.Interrupted(now - Duration.ofMinutes(25), problem)
+            val old = content(state(ageS = 25 * 60, role = miniMed).copy(source = source))
+            assertEquals(R.string.monitor_notif_no_readings_since, old.title.res)
+            assertEquals(problem.name, UiText(line), old.text)
+            assertFalse("the lock widget doesn't say it", old.hideUnderWidget)
+            val waiting = content(state(mgdl = null, role = miniMed).copy(source = source))
+            assertEquals(UiText(R.string.monitor_notif_waiting), waiting.title)
+            assertEquals(problem.name, UiText(line), waiting.text)
+            assertNull("a value shows: home says nothing either", content(state(role = miniMed).copy(source = source)).text)
+        }
+        val other = SourceStatus.Interrupted(now - Duration.ofMinutes(25), SourceProblem.PumpOutOfRange)
+        assertNull("another source", content(state(ageS = 25 * 60).copy(source = other)).text)
     }
 
     @Test

@@ -46,6 +46,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
+import java.util.Locale
 
 /** What the phone tells the source of MiniMed Mobile and Sukrara's notification access (Android's; a fake in tests). */
 interface MiniMedPhone {
@@ -76,6 +77,9 @@ interface MiniMedPhone {
 
     /** Developer options are on (MiniMed's blocker). */
     fun devOptionsOn(): Boolean
+
+    /** The phone's languages in order (MiniMed shows its words in the first it carries). */
+    fun languages(): List<Locale> = listOf(Locale.getDefault())
 
     /** Developer options turned on or off. */
     val devOptions: Flow<Boolean>
@@ -125,6 +129,8 @@ data class MiniMedSourceState(
     val lastState: String? = null,
     val message: String? = null,
     val messageKind: String? = null,
+    /** The language of [message] (a BCP 47 tag): TalkBack reads MiniMed's words in it. */
+    val messageLang: String? = null,
     val refusedInARow: Int = 0,
     val removed: Boolean = false,
     /** When the newest post's state began (the pump out of range since, warming up since). */
@@ -173,6 +179,7 @@ data class MiniMedPage(
     val since: Instant? = null,
     val message: String? = null,
     val messageKind: MiniMedMessageKind? = null,
+    val messageLang: String? = null,
     val unit: GlucoseUnit? = null,
 )
 
@@ -402,6 +409,7 @@ class MiniMedSource(
                 lastState = post.state.name,
                 message = post.message,
                 messageKind = post.messageKind?.id,
+                messageLang = post.message?.let { m -> e.vocabulary.language(m, phone.languages()) },
                 refusedInARow = if (post.state == MiniMedState.NotRecognised) it.refusedInARow + 1 else 0,
                 removed = false,
                 sinceS = if (changed || it.sinceS == 0L) t else it.sinceS,
@@ -569,6 +577,7 @@ class MiniMedSource(
                 since = st.sinceS.takeIf { it > 0 }?.let(Instant::ofEpochSecond),
                 message = st.message,
                 messageKind = kind,
+                messageLang = st.messageLang,
                 unit = GlucoseUnit.entries.firstOrNull { it.key == st.unit },
             )
         watchdog(access, connected, now)

@@ -1496,6 +1496,14 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       reading from the fake). MiniMed picked again: reading at the next post.
 - [ ] *Pair new sensor* (home's no-sensor reason or a shortcut) while MiniMed is the source → *Is this sensor on your
       pump?*; *No, pair it here* opens the source picker, never the scan.
+- [ ] A steady value (the fake posting the same value every 5 min, active-insulin re-posts 10 s and 68 s after each):
+      one reading a slot from the first reading on, the value never stale; the re-posts add nothing.
+- [ ] No value: the glucose notification's line says why (*Sukrara can't read notifications*, *Pump out of range of
+      the phone*, *No notification from MiniMed Mobile*); the alerts step has the line *Your pump and MiniMed Mobile
+      alert too…*; with MiniMed Mobile installed the picker marks it *Recommended*; the permissions step has no Bluetooth.
+- [ ] TalkBack: each checklist line read with its state (*Done* / *To do* / *Working* / *Failed*), the Settings rows
+      read with their state, changes announced politely; the fake's message in German (its README's
+      language and state extras) is read in German inside the English sentence.
 - [ ] Spanish, dark theme, the largest font: no text cut on the checklist and the rows.
 
 ## Q29 Website

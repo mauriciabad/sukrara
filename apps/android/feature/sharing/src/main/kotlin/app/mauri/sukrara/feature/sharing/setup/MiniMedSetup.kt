@@ -33,6 +33,8 @@ data class MiniMedSetup(
     val since: Instant? = null,
     val message: String? = null,
     val messageKind: MiniMedMessageKind? = null,
+    /** The language MiniMed shows [message] in (TalkBack reads it so). */
+    val messageLang: String? = null,
     val unit: GlucoseUnit? = null,
     val sukraraUnit: GlucoseUnit = GlucoseUnit.MGDL,
     val unitAsked: Boolean = false,

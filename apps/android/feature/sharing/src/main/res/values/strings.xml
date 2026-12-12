@@ -120,6 +120,8 @@
     <string name="sh_setup_alerts_title">Check your alerts</string>
     <!-- Setup alerts step: explanation -->
     <string name="sh_setup_alerts_body">Nothing is saved until you confirm.</string>
+    <!-- the alerts step with MiniMed as the source (docs/51 D6) -->
+    <string name="sh_setup_alerts_minimed">Your pump and MiniMed Mobile alert too. Sukrara\'s alerts come about 1 min after theirs.</string>
     <!-- Error: thresholds out of order -->
     <string name="sh_setup_alerts_order">Keep the order: very low below low, low below high, high below very high, very high below extremely high.</string>
     <!-- Button: confirm the alert thresholds -->

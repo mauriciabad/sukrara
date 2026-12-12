@@ -484,6 +484,9 @@
     <string name="in_minimed_on">On</string>
     <string name="in_minimed_off">Off: Sukrara can\'t read MiniMed Mobile</string>
     <string name="in_minimed_notifications">Its notifications</string>
+    <!-- Settings › Source › MiniMed while Developer options are on (docs/51 D9): the row opens them -->
+    <string name="in_minimed_dev_title">Turn off developer options</string>
+    <string name="in_minimed_dev_summary">They\'re on: MiniMed Mobile won\'t open after a restart or an update.</string>
     <string name="in_minimed_checked_with">Checked with</string>
     <string name="in_minimed_checked_summary">MiniMed Mobile %1$s · %2$d checks</string>
     <string name="in_minimed_sensor">Sensor</string>

@@ -581,8 +581,10 @@ source lives in its own store (`source`), so a damaged setup file never asks for
 - **Permissions**: THE alert checklist (`graph.alerts.readiness`, the monitor's `AndroidAlertReadiness`: the same
   instance home's reliability row and Settings › Alert reliability read) with the same names as Settings (one string
   set, `:core:designsystem` `ds_req_*`): *Notifications*, *Full-screen alerts*, *Alarms and reminders*, *No battery
-  restrictions*, *Alert sound*, *Do Not Disturb* (not a requirement: a moon instead of a tick, the statement *Sukrara doesn't alert in Do Not Disturb* / *Sukrara alerts in Do Not Disturb* and one button, *Let Sukrara through* / *Don't let Sukrara through*, as in Settings), *Sound while the phone is unlocked* (no *Allow*: *Test the sound*, then *I heard it* / *It only vibrated*, as in Settings), *Bluetooth* (wearer only: its Allow asks *Nearby devices* for the sensor and for Bluetooth sharing in one dialog,
-  docs/40). A follower's phone also lists *Nearby devices* (*Readings over Bluetooth when you're near them and the
+  restrictions*, *Alert sound*, *Do Not Disturb* (not a requirement: a moon instead of a tick, the statement *Sukrara doesn't alert in Do Not Disturb* / *Sukrara alerts in Do Not Disturb* and one button, *Let Sukrara through* / *Don't let Sukrara through*, as in Settings), *Sound while the phone is unlocked* (no *Allow*: *Test the sound*, then *I heard it* / *It only vibrated*, as in Settings), *Bluetooth* (only while Sukrara reads your sensor, or before a source is picked: its Allow asks *Nearby devices* for
+  the sensor and for Bluetooth sharing in one dialog, docs/40; Bluetooth sharing asks for it itself otherwise). The
+  system pages open in a task of their own (Back or the battery dialog's answer returns to Sukrara, never to a Settings
+  page another app left open). A follower's phone also lists *Nearby devices* (*Readings over Bluetooth when you're near them and the
   internet is down*): optional, not counted for *Continue*. Each missing item has *Allow*: runtime permissions are asked
   in context the first time, then the matching system page opens. Re-read on every resume. Under the checklist, *Send a test alert*
   (*The real alert, marked as a test. Try it with a mode such as Bedtime on to hear what it lets through.*; *Send*) posts Settings' real test alert for the
@@ -1427,8 +1429,10 @@ channel (someone else's glucose, 24 h back, boluses), comes in M3: until then Mi
   `notification.json`) refuses what it can't place, never guesses. Before Sukrara trusts a MiniMed version it checks it
   on the phone (`MiniMedSelfCheck`: MiniMed's real layout filled with its own strings × languages × units × arrows,
   high / low, the states, the refusals); a failed check reads nothing from that version. Posts become readings on the
-  pump's 5-min grid (`MiniMedSlots`, `slots.json`: a burst settles to its last post, the grid learnt from value changes,
-  a steady value one reading a slot, *Above 400* / *Below 40* as HI / LO); the pump's arrow is the reading's sensor
+  pump's 5-min grid (`MiniMedSlots`, `slots.json`: a burst settles to its last post, the grid learnt from value changes
+  and, until then, the one the first reading gives; a steady value is one reading a slot from the first reading on, the
+  first post in the slot's window, active-insulin re-posts after it ignored; *Above 400* / *Below 40* as HI / LO); the
+  pump's arrow is the reading's sensor
   rate (D3; THE trend stays computed). Outputs (`outputs.json` `minimed`): Nightscout, Health Connect, followers,
   Garmin; never LibreView; Tidepool only with *Glucose from MiniMed* on (off: CareLink may send it already); no app
   broadcasts.
@@ -1437,17 +1441,26 @@ channel (someone else's glucose, 24 h back, boluses), comes in M3: until then Mi
   access* (*Allow* opens Sukrara's own access page; the restricted-settings help only for an install no store made,
   after a return without access), *Checked with MiniMed Mobile 3.4.0* (a ring filling as the checks run, the count
   beside it; *Check again*), *Waiting for MiniMed's next reading · every 5 min* → *Reading received*. Developer options
-  on: a warning with *Turn off* (MiniMed won't open after a restart). MiniMed showing another unit: *MiniMed shows
-  mmol/L. Show mmol/L in Sukrara too?* once. *Continue* once access is on and the check passed.
+  on (or USB debugging): a warning with *Turn off* (MiniMed won't open after a restart). MiniMed showing another unit:
+  *MiniMed shows mmol/L. Show mmol/L in Sukrara too?* once. *Continue* once access is on and the check passed. With
+  MiniMed Mobile on the phone the source picker marks *MiniMed Mobile* *Recommended* (not *Sukrara reads your sensor*:
+  the pump keeps its sensor). The permissions step lists no Bluetooth (only reading your sensor needs it). The alerts
+  step says *Your pump and MiniMed Mobile alert too. Sukrara's alerts come about 1 min after theirs.* (D6; Sukrara's
+  defaults unchanged).
 - **Settings › Source › MiniMed**: *MiniMed Mobile* (the state in words; opens the checklist), *Notification access*
   (*On* / *Off*), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
-  MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off* Developer options, *Sensor*. Another
+  MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off developer options* while they are on, *Sensor*. Another
   source in use: *Also saved on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
   isn't the source, and is rebound after a restart or an update (`requestRebind`, then the component toggle).
 - **Sensor**: the pump reads it: Settings › Sensor says *Your pump reads this sensor. Start a new one with your pump and
   MiniMed Mobile.*, no *Pair new sensor*, no LibreView account; *Started* is yours to set (with *Lasts*), MiniMed's
   warm-up message is *Warming up*. *Pair new sensor* reached anyway while MiniMed is the source or installed asks **Is
   this sensor on your pump?** first.
+- **No value**: home's reason (above); the glucose notification's line under *No reading since* / *Waiting* says it
+  in fewer words (*Sukrara can't read notifications*, *Pump out of range of the phone*, *No notification from MiniMed
+  Mobile*, *Sukrara can't read MiniMed Mobile since its update*); the widgets show the card (*No reading since*) and
+  open the app, where the reason and its way out are, as for every source. MiniMed's own words are quoted in its
+  language: TalkBack reads them in it (a locale span; the language whose MiniMed words they are, else the phone's).
 - **Followers** get its state as `st` (`notificationAccess`, `pumpOutOfRange`, `pumpAppQuiet`, `pumpAppChanged`).
 
 **States and exits**: Source → *MiniMed Mobile* → *Read MiniMed Mobile*: *Allow* → Sukrara's access page → back (the

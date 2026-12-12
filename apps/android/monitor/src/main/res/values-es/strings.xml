@@ -91,6 +91,10 @@
     <string name="monitor_maintenance_text">LibreLinkUp no enviará glucosa de %1$s a %2$s. Las lecturas vuelven solas después.</string>
     <string name="monitor_notif_maintenance_until">Mantenimiento de LibreView hasta las %1$s</string>
     <string name="monitor_notif_maintenance">Mantenimiento de LibreView</string>
+    <string name="monitor_notif_minimed_access">Sukrara no puede leer las notificaciones</string>
+    <string name="monitor_notif_minimed_out_of_range">Bomba fuera del alcance del teléfono</string>
+    <string name="monitor_notif_minimed_quiet">Sin notificación de MiniMed Mobile</string>
+    <string name="monitor_notif_minimed_changed">Sukrara no puede leer MiniMed Mobile desde su actualización</string>
     <string name="monitor_channel_alert_very_low">Muy baja</string>
     <string name="monitor_channel_alert_low">Baja</string>
     <string name="monitor_channel_alert_high">Alta</string>

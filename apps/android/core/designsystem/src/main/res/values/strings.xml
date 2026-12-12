@@ -41,7 +41,7 @@
     <string name="ds_req_exact_alarm">Alarms and reminders</string>
     <string name="ds_req_exact_alarm_why">Checks for missing readings on time, even when the phone sleeps.</string>
     <string name="ds_req_battery">No battery restrictions</string>
-    <string name="ds_req_battery_why">Keeps Sukrara reading the sensor in the background.</string>
+    <string name="ds_req_battery_why">Keeps Sukrara getting readings in the background.</string>
     <string name="ds_req_channel">Alert sound</string>
     <string name="ds_req_channel_why">The alert categories keep their sound in Android\'s settings.</string>
     <string name="ds_req_dnd">Do Not Disturb</string>

@@ -393,9 +393,13 @@ class AndroidAlertReadiness(
             .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
             .putExtra(Settings.EXTRA_CHANNEL_ID, id)
 
+    // a task of its own: Back / the dialog's answer returns to Sukrara, never to a Settings page another app left open
+    // in Settings' task (the field test, 2026-12-12); it leaves Recents when it closes
     private fun start(intent: Intent): Boolean =
         try {
-            ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ctx.startActivity(
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+            )
             true
         } catch (e: ActivityNotFoundException) {
             Log.w("Sukrara.readiness", "no screen for ${intent.action}: ${e.javaClass.simpleName}")

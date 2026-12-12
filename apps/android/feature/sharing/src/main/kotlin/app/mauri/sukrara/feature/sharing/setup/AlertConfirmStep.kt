@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.sharing.setup
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.feature.sharing.R
@@ -14,7 +15,8 @@ import app.mauri.sukrara.feature.sharing.R
  * P4: the alert thresholds the runtime will use, in Settings' own rows ([SetupActions.thresholdRows]: the same names,
  * sentences and number dialog as Settings › Review alert thresholds); "Confirm thresholds" is the only way to
  * complete the step (Later → "Alerts not confirmed" on the Finish-setup card). Nothing is saved until the person
- * confirms.
+ * confirms. MiniMed as the source (docs/51 D6): one line saying the pump and MiniMed Mobile alert too, about a minute
+ * before Sukrara (its defaults stay; which app rings is the person's to choose later, #290).
  */
 @Composable
 internal fun ColumnScope.AlertConfirmStep(
@@ -22,6 +24,7 @@ internal fun ColumnScope.AlertConfirmStep(
     actions: SetupActions,
 ) {
     StepHeader(stringResource(R.string.sh_setup_alerts_title), stringResource(R.string.sh_setup_alerts_body))
+    if (u.facts.running?.kind == SourceKind.MiniMed) NoticeCard(stringResource(R.string.sh_setup_alerts_minimed))
     actions.thresholdRows(u.alerts.settings, actions.editThreshold)
     if (!u.alerts.ordered) NoticeCard(stringResource(R.string.sh_setup_alerts_order), tone = NoticeTone.Error)
     StepButtons(

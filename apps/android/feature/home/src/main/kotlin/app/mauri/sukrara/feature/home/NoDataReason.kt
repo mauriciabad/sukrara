@@ -393,7 +393,8 @@ sealed interface NoDataReason {
 
 /**
  * MiniMed's notification channel as home words it (`:integrations` MiniMedSource's page): its [channel] state, when it
- * began ([since]), MiniMed's newest post ([lastPost]), MiniMed's own [message] and MiniMed Mobile's [version].
+ * began ([since]), MiniMed's newest post ([lastPost]), MiniMed's own [message] (in the language [messageLang]) and
+ * MiniMed Mobile's [version].
  */
 data class MiniMedHome(
     val channel: MiniMedChannelState,
@@ -402,6 +403,7 @@ data class MiniMedHome(
     val message: String? = null,
     val messageKind: MiniMedMessageKind? = null,
     val version: String? = null,
+    val messageLang: String? = null,
 )
 
 /** Why Juggluco on this phone sends nothing (home's no-data reason). */

@@ -112,6 +112,11 @@
     <!-- the glucose notification's second line while LibreView is down for maintenance: %1$s = its end -->
     <string name="monitor_notif_maintenance_until">LibreView maintenance until %1$s</string>
     <string name="monitor_notif_maintenance">LibreView maintenance</string>
+    <!-- the glucose notification's second line while MiniMed Mobile's notification brings no value (docs/51) -->
+    <string name="monitor_notif_minimed_access">Sukrara can\'t read notifications</string>
+    <string name="monitor_notif_minimed_out_of_range">Pump out of range of the phone</string>
+    <string name="monitor_notif_minimed_quiet">No notification from MiniMed Mobile</string>
+    <string name="monitor_notif_minimed_changed">Sukrara can\'t read MiniMed Mobile since its update</string>
     <string name="monitor_channel_alert_very_low">Very low</string>
     <string name="monitor_channel_alert_low">Low</string>
     <string name="monitor_channel_alert_high">High</string>

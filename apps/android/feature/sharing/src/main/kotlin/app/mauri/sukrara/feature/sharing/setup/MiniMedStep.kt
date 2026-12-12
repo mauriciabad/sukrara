@@ -102,6 +102,7 @@ internal fun ColumnScope.MiniMedStep(
                 lastPost = m.lastPost?.let { ClockText.time(it.epochSecond) },
                 message = m.message,
                 messageKind = m.messageKind,
+                messageLang = m.messageLang,
                 version = m.version,
             ).takeIf { m.channel != MiniMedChannelState.NotPosting || m.lastPost != null }
         },

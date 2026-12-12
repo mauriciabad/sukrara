@@ -1390,7 +1390,7 @@ class AppGraph(
             miniMed = {
                 combine(spec, integrations.miniMedSource.page) { s, p ->
                     p.takeIf { s?.kind == SourceKind.MiniMed }?.let {
-                        MiniMedHome(it.channel, it.since, it.lastPost, it.message, it.messageKind, it.versionName)
+                        MiniMedHome(it.channel, it.since, it.lastPost, it.message, it.messageKind, it.versionName, it.messageLang)
                     }
                 }.distinctUntilChanged()
             },

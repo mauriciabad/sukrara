@@ -51,6 +51,7 @@ class AppMiniMedSetup(
                 since = p.since,
                 message = p.message,
                 messageKind = p.messageKind,
+                messageLang = p.messageLang,
                 unit = p.unit,
                 sukraraUnit = GlucoseUnit.of(unit),
                 unitAsked = asked,

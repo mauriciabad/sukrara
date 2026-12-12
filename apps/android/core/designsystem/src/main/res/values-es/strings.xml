@@ -40,7 +40,7 @@
     <string name="ds_req_exact_alarm">Alarmas y recordatorios</string>
     <string name="ds_req_exact_alarm_why">Comprueba a tiempo si faltan lecturas, aunque el teléfono duerma.</string>
     <string name="ds_req_battery">Sin restricciones de batería</string>
-    <string name="ds_req_battery_why">Mantiene a Sukrara leyendo el sensor en segundo plano.</string>
+    <string name="ds_req_battery_why">Mantiene a Sukrara recibiendo lecturas en segundo plano.</string>
     <string name="ds_req_channel">Sonido de alerta</string>
     <string name="ds_req_channel_why">Las categorías de alerta conservan su sonido en los ajustes de Android.</string>
     <string name="ds_req_dnd">No molestar</string>

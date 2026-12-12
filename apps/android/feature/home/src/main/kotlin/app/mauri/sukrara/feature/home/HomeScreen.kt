@@ -78,6 +78,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -934,7 +935,8 @@ private fun ReasonPage(
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         kind = StateKind.NoData,
         title = text.first,
-        reason = text.second,
+        // MiniMed's reasons keep to the row under the card (their spans aren't needed here)
+        reason = text.second.toString(),
         action = reason.action?.let { actionLabel(reason) },
         onAction = { reason.action?.let(onAction) },
     )
@@ -961,7 +963,7 @@ private fun ReasonRow(
         if (r is NoDataReason.UpdateToFollow) {
             UpdateNotice(
                 text.first,
-                text.second,
+                text.second.toString(),
                 r.action?.let { action -> { onAction(action) } },
                 Modifier.padding(NoticeDefaults.PageMargins).testTag(UPDATE_NOTICE_TAG),
             )
@@ -975,7 +977,12 @@ private fun ReasonRow(
         ) {
             Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                 Text(text.first, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                Text(text.second, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // spans kept: MiniMed's quoted words in MiniMed's language
+                Text(
+                    text.second as? AnnotatedString ?: AnnotatedString(text.second.toString()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             val wait = (r as? NoDataReason.SourceTrouble)?.takeIf { it.waitOnly }
             if (wait != null) {
@@ -1020,7 +1027,7 @@ internal const val UPDATE_NOTICE_TAG = "home-update-notice"
 private fun reasonText(
     reason: NoDataReason,
     now: Instant,
-): Pair<String, String> =
+): Pair<String, CharSequence> =
     when (reason) {
         NoDataReason.SetupIncomplete -> {
             stringResource(R.string.reason_setup_title) to stringResource(R.string.reason_setup_body)
@@ -1234,6 +1241,7 @@ private fun reasonText(
                     lastPost = m.lastPost?.let(::clockTime),
                     message = m.message,
                     messageKind = m.messageKind,
+                    messageLang = m.messageLang,
                     version = m.version,
                 )
         }

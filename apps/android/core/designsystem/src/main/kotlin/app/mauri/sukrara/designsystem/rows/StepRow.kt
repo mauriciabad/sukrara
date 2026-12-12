@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
@@ -45,13 +46,13 @@ import app.mauri.sukrara.designsystem.motion.Motion
  * Sukrara*, *Read MiniMed Mobile*): a to-do ring, or the check that pops in (fade + scale, a snap with reduced motion)
  * with the confirm haptic when it ticks while shown. TalkBack reads the step with its state (*Done* / *To do* /
  * *Working* / *Failed*) and announces the change (a polite live region). [action]: the step's one button (*Open the
- * Libre app*), shown until it is done. [progress]: work running (done of total, total 0 = not known yet), drawn as a ring
+ * Libre app*), shown until it is done; [text] may carry spans (a language). [progress]: work running (done of total, total 0 = not known yet), drawn as a ring
  * that fills; [failed]: the step can't be done (the error mark, the reject haptic). [below]: help under the text.
  */
 @Composable
 fun StepRow(
     title: String,
-    text: String?,
+    text: CharSequence?,
     done: Boolean,
     modifier: Modifier = Modifier,
     action: Pair<String, () -> Unit>? = null,
@@ -139,7 +140,14 @@ fun StepRow(
             }
             Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
-                text?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                // an AnnotatedString keeps its spans (MiniMed's quoted words in MiniMed's language)
+                text?.let {
+                    Text(
+                        it as? AnnotatedString ?: AnnotatedString(it.toString()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (action != null && !done) {
                     OutlinedButton(onClick = action.second, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
                         Text(action.first)

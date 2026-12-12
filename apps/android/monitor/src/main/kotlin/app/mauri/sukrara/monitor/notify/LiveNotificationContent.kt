@@ -10,6 +10,9 @@ import app.mauri.sukrara.core.model.NotMonitoringReason
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceProblem
+import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.RangeState
 import app.mauri.sukrara.graph.TrendMark
@@ -184,6 +187,8 @@ data class LiveNotificationContent(
         ): LiveNotificationContent {
             val look = face(state, now, prefs.unit)
             val detail = detail(state)
+            // no value on the card: MiniMed's notification channel says why (home's reason in fewer words)
+            val why = miniMed(state) ?: detail
             return when (look.state) {
                 GlucoseLook.State.ENDED -> {
                     plain(
@@ -209,7 +214,7 @@ data class LiveNotificationContent(
                     if (state.notMonitoring != null) {
                         notMonitoring(state)
                     } else {
-                        plain(UiText(R.string.monitor_notif_waiting), detail, Icon.APP, Target.QuickTreatment())
+                        plain(UiText(R.string.monitor_notif_waiting), why, Icon.APP, Target.QuickTreatment())
                     }
                 }
 
@@ -217,7 +222,7 @@ data class LiveNotificationContent(
                     val at = state.latest!!.t
                     LiveNotificationContent(
                         title = UiText(R.string.monitor_notif_no_readings_since, listOf(at)),
-                        text = detail,
+                        text = why,
                         strike = false,
                         chip = null,
                         icon = Icon.NO_READINGS,
@@ -326,6 +331,22 @@ data class LiveNotificationContent(
             tap: Target,
             actions: List<Action> = emptyList(),
         ) = LiveNotificationContent(title, text, strike = false, chip = null, icon = icon, readingAt = null, tap = tap, actions = actions)
+
+        /**
+         * Why MiniMed Mobile's notification brings nothing (docs/51 "States and exits"), as the line under *No reading
+         * since* / *Waiting*: Sukrara can't read notifications, the pump out of range, MiniMed not posting, its update
+         * Sukrara can't read; null for any other source or state (home has the times and the ways out).
+         */
+        private fun miniMed(state: GlucoseState): UiText? {
+            if (state.spec?.kind != SourceKind.MiniMed) return null
+            return when ((state.source as? SourceStatus.Interrupted)?.problem) {
+                SourceProblem.NotificationAccess -> UiText(R.string.monitor_notif_minimed_access)
+                SourceProblem.PumpOutOfRange -> UiText(R.string.monitor_notif_minimed_out_of_range)
+                SourceProblem.PumpAppQuiet -> UiText(R.string.monitor_notif_minimed_quiet)
+                SourceProblem.PumpAppChanged -> UiText(R.string.monitor_notif_minimed_changed)
+                else -> null
+            }
+        }
 
         /**
          * The second line (under the value or state): LibreView's maintenance and its end (docs/45: an expected wait,

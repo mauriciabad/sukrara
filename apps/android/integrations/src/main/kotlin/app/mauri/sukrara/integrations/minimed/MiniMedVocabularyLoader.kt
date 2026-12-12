@@ -21,7 +21,9 @@ import java.util.Locale
 /**
  * MiniMed's words and pictures as the installed app carries them (docs/49 "A reader for every language, unit and
  * update"): the status layout's view ids ([ids], 0 = missing), the words for the reader ([words]), the 12 arrow masks
- * ([masks]) and the languages it is translated to ([translated]). [layout] = it still has the status layout by name.
+ * ([masks]), the languages it is translated to ([translated]) and those of each sensor message ([messageLangs]: its
+ * normalised words → the language tags that say it so, "" = the app's default). [layout] = it still has the status
+ * layout by name.
  */
 class LoadedVocabulary(
     val pkg: String,
@@ -31,8 +33,31 @@ class LoadedVocabulary(
     val masks: Map<String, BooleanArray>,
     val translated: List<String>,
     val layout: Boolean,
+    val messageLangs: Map<String, List<String>> = emptyMap(),
 ) {
     fun id(name: String): Int = ids[name] ?: 0
+
+    /**
+     * The language MiniMed shows [message] in (a BCP 47 tag), so TalkBack reads its quoted words in it: the languages whose
+     * words it is (the phone's own first when several say it alike), else (a message with a number in it) the phone's
+     * language when MiniMed carries it; MiniMed's default is English. [phone] = the phone's languages, in order.
+     */
+    fun language(
+        message: String,
+        phone: List<Locale>,
+    ): String {
+        val said = messageLangs[MiniMedVocabulary.norm(message)]
+        val carried = said ?: (listOf("") + translated)
+        for (l in phone) {
+            carried.firstOrNull { it.isNotEmpty() && Locale.forLanguageTag(it).language == l.language }?.let { return it }
+        }
+        return said?.firstOrNull()?.ifEmpty { null } ?: DEFAULT_LANGUAGE
+    }
+
+    companion object {
+        /** MiniMed's default resources' language. */
+        const val DEFAULT_LANGUAGE = "en"
+    }
 }
 
 /**
@@ -77,6 +102,7 @@ class MiniMedVocabularyLoader(
         val high = HashMap<String, Int>()
         val low = HashMap<String, Int>()
         val messages = HashMap<String, MiniMedMessageKind>()
+        val messageLangs = HashMap<String, MutableList<String>>()
         val translated = ArrayList<String>()
         val updatingDefault = rid("BC_STATUS_UPDATING", "string").takeIf { it != 0 }?.let { res.getString(it) }
         for (tag in listOf("") + pctx.assets.locales.filter { it.isNotEmpty() }) {
@@ -98,7 +124,13 @@ class MiniMedVocabularyLoader(
                     }
                 }
             }
-            for ((name, kind) in MESSAGES) str(name)?.let { messages[MiniMedVocabulary.norm(it)] = kind }
+            for ((name, kind) in MESSAGES) {
+                str(name)?.let {
+                    val n = MiniMedVocabulary.norm(it)
+                    messages[n] = kind
+                    messageLangs.getOrPut(n, ::ArrayList) += tag
+                }
+            }
         }
         val masks = HashMap<String, BooleanArray>()
         for (name in MiniMedVocabulary.ARROWS.keys) {
@@ -114,7 +146,7 @@ class MiniMedVocabularyLoader(
                 arrows = MiniMedVocabulary.ARROWS.filterKeys { it in masks },
                 messages = messages,
             )
-        return LoadedVocabulary(pkg, versionCode, ids, words, masks, translated, rid(LAYOUT, "layout") != 0)
+        return LoadedVocabulary(pkg, versionCode, ids, words, masks, translated, rid(LAYOUT, "layout") != 0, messageLangs)
     }
 
     private fun save(
@@ -142,6 +174,8 @@ class MiniMedVocabularyLoader(
         val masks: Map<String, String>,
         val translated: List<String>,
         val layout: Boolean,
+        // no default: a cache written before it loads MiniMed's words again
+        val messageLangs: Map<String, List<String>>,
     )
 
     private fun toCache(v: LoadedVocabulary) =
@@ -157,6 +191,7 @@ class MiniMedVocabularyLoader(
             v.masks.mapValues { (_, m) -> Base64.getEncoder().encodeToString(ByteArray(m.size) { if (m[it]) 1 else 0 }) },
             v.translated,
             v.layout,
+            v.messageLangs,
         )
 
     private fun fromCache(c: Cached): LoadedVocabulary {
@@ -176,6 +211,7 @@ class MiniMedVocabularyLoader(
             masks,
             c.translated,
             c.layout,
+            c.messageLangs,
         )
     }
 

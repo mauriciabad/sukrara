@@ -1,0 +1,116 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.feature.sharing.setup
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.intl.LocaleList
+import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.core.model.AlertReadiness
+import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
+import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.share.owner.OwnerShareState
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * *Read MiniMed Mobile* as TalkBack meets it (docs/51 "States and exits"): each checklist line one node read with its
+ * state (*Done* / *To do*) in a polite live region; MiniMed's quoted words in MiniMed's language (a locale span), the
+ * rest in Sukrara's; the alerts step's line (D6) only for MiniMed.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "en")
+class MiniMedStepTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private fun ui(
+        step: SetupStep,
+        kind: SourceKind = SourceKind.MiniMed,
+    ) = SetupUi(
+        step = step,
+        index = 5,
+        count = 6,
+        facts = SetupFacts(spec = SourceSpec(Person.Yours, kind), ownSensorLive = false, hasIdentity = false),
+        record = SetupRecord(),
+        readiness = AlertReadiness(emptySet()),
+        alerts = AlertThresholds(AlertSettings()),
+        gate = RestoreGate.evaluate(false),
+        share = OwnerShareState.NoIdentity,
+        restore = RestoreUi.Idle,
+        busy = false,
+        single = false,
+        canBack = true,
+        miniMed =
+            MiniMedSetup(
+                access = true,
+                installed = true,
+                version = "1.0",
+                check = MiniMedCheck.Passed,
+                passed = 282,
+                total = 282,
+                channel = MiniMedChannelState.NoReading,
+                message = "Kein Kontakt zum Sensor",
+                messageLang = "de",
+            ),
+    )
+
+    private fun state(text: String) =
+        compose
+            .onNodeWithText(text, substring = true, useUnmergedTree = false)
+            .fetchSemanticsNode()
+            .config
+
+    @Test
+    fun `each line is read with its state, in a polite live region`() {
+        compose.setContent { SetupContent(ui(SetupStep.Sensor), SetupActions()) }
+        for ((line, want) in listOf(
+            "Notification access" to "Done",
+            "Checked with MiniMed Mobile 1.0" to "Done",
+            "Waiting for MiniMed" to "To do",
+        )) {
+            val c = state(line)
+            assertEquals(line, want, c.getOrNull(SemanticsProperties.StateDescription))
+            assertEquals(line, LiveRegionMode.Polite, c.getOrNull(SemanticsProperties.LiveRegion))
+        }
+    }
+
+    @Test
+    fun `MiniMed's quoted words carry its language, the sentence around them Sukrara's`() {
+        compose.setContent { SetupContent(ui(SetupStep.Sensor), SetupActions()) }
+        val quoted =
+            compose
+                .onAllNodesWithText("Kein Kontakt zum Sensor", substring = true, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+                .single { "Kein Kontakt" in it.text }
+        val span = quoted.spanStyles.single { it.item.localeList != null }
+        assertEquals(LocaleList("de"), span.item.localeList)
+        assertEquals("Kein Kontakt zum Sensor", quoted.text.substring(span.start, span.end))
+    }
+
+    @Test
+    fun `the alerts step says the pump and MiniMed Mobile alert first, only for MiniMed`() {
+        val line = "Your pump and MiniMed Mobile alert too"
+        compose.setContent { SetupContent(ui(SetupStep.Alerts), SetupActions()) }
+        compose.onNodeWithText(line, substring = true).assertExists()
+    }
+
+    @Test
+    fun `no MiniMed line on another source's alerts step`() {
+        compose.setContent { SetupContent(ui(SetupStep.Alerts, SourceKind.Nightscout), SetupActions()) }
+        compose.onNodeWithText("Your pump and MiniMed Mobile alert too", substring = true).assertDoesNotExist()
+    }
+}

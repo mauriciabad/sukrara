@@ -622,9 +622,10 @@ private fun ColumnScope.PermissionsStep(
     // runtime permissions are asked in context, the first time; after a "don't ask again" the settings page opens
     val asked = remember { mutableStateOf(setOf<AlertRequirement>()) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
-    // Bluetooth is the sensor's and Bluetooth sharing's: only for your glucose read here (or before a source is known)
+    // Bluetooth is the sensor's: only while Sukrara reads your sensor (or before a source is known). Sharing over Bluetooth
+    // asks for it itself when it is turned on; MiniMed, Juggluco and the online sources need none
     val spec = u.facts.spec ?: u.facts.running
-    val items = AlertRequirement.entries.filter { it.inSetup && (it != AlertRequirement.Bluetooth || spec?.owner != false) }
+    val items = AlertRequirement.entries.filter { it.inSetup && (it != AlertRequirement.Bluetooth || spec == null || spec.readsSensor) }
     for (r in items) {
         val ok = r !in u.readiness.missing
         if (r == AlertRequirement.SoundWhenUnlocked) {

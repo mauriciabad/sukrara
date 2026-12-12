@@ -102,7 +102,8 @@ internal fun ColumnScope.PersonStep(
 /**
  * *Where does your (their) glucose come from?*: the sources for the person picked, grouped by what the person feels
  * (on this phone, offline / from another Sukrara), each with what it brings, the most direct one marked *Recommended*
- * (its line starts with it: a label at the row's end squeezed the title). A tap acts (#267, [SetupMachine.pick]: the
+ * (its line starts with it: a label at the row's end squeezed the title): reading your sensor here, or MiniMed Mobile
+ * when it is on the phone. A tap acts (#267, [SetupMachine.pick]: the
  * designsystem's [ChoiceRow], no *Continue*): the source in use says *In use* and goes on to its own step; the first
  * pick, or one replacing a source with nothing to lose, is stored and its step slides in; a change that takes something
  * says what first (*Switch to …?*, *Keep following?*, *Delete the earlier history?*), *Cancel* = the picker as it was.
@@ -125,6 +126,14 @@ internal fun ColumnScope.SourceStep(
         null,
     )
     val kinds = SourceKind.forPerson(person)
+    // the most direct: your sensor read here; with MiniMed Mobile on the phone, it (the pump keeps its sensor: reading it
+    // directly would cut SmartGuard off, docs/51)
+    val recommended =
+        when {
+            person != Person.Yours -> null
+            u.miniMed.installed && SourceKind.MiniMed in kinds -> SourceKind.MiniMed
+            else -> SourceKind.Sensor
+        }
     for (group in SourceGroup.entries) {
         val inGroup = kinds.filter { it.group == group }
         if (inGroup.isEmpty()) continue
@@ -146,7 +155,7 @@ internal fun ColumnScope.SourceStep(
                     inUse = inUse == kind,
                     summary =
                         sourceMeans(spec, grouped = true).let { means ->
-                            if (spec.readsSensor) stringResource(R.string.sh_setup_source_recommended, means) else means
+                            if (kind == recommended) stringResource(R.string.sh_setup_source_recommended, means) else means
                         },
                     leading = { SourceIcon(kind) },
                 )

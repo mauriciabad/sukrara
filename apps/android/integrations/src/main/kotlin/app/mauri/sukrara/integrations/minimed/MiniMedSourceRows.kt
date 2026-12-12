@@ -83,6 +83,7 @@ fun MiniMedSourceRows(
                     ago = ago,
                     message = page.message,
                     messageKind = page.messageKind,
+                    messageLang = page.messageLang,
                     version = version,
                 )
             }
@@ -175,9 +176,9 @@ fun MiniMedSourceRows(
         }
         if (page.devOptions) {
             NavigationRow(
-                stringResource(DsR.string.ds_minimed_turn_off),
+                stringResource(R.string.in_minimed_dev_title),
                 actions.openDevOptions,
-                summary = stringResource(DsR.string.ds_minimed_dev_options),
+                summary = stringResource(R.string.in_minimed_dev_summary),
                 icon = DsR.drawable.ds_ic_warning,
                 warning = true,
             )
