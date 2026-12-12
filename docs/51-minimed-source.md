@@ -425,11 +425,10 @@ with Reduce Motion and VoiceOver; TalkBack through the checklist.
 
 ## Later
 
-One issue each (opened with this plan): active insulin on every surface; the insulin lane and automatic doses (never
-quieting alerts); pump status (reservoir, battery, SmartGuard, suspends); MiniMed's pump alerts as a timestamped
-source; the pump's arrow first; which app rings for pump users; sensor start from MiniMed's warm-up message; other
-apps on the same reader (Omnipod 5, CamAPS FX, Guardian Connect); the pump-care round of [50](50-pump-users.md)
-§5–6. The EU Data Act request joins #230's item.
+One issue each: active insulin on every surface (#285); the insulin lane and automatic doses, never quieting alerts
+(#286); pump status (#287); MiniMed's pump alerts (#288); the pump's arrow first (#289); which app rings (#290);
+sensor start from MiniMed's warm-up message (#291); other apps on the same reader (#292); the pump-care round of
+[50](50-pump-users.md) §5–6 (#293). The EU Data Act request joins #230's item.
 
 ## Sources
 
