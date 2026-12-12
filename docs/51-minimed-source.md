@@ -281,6 +281,23 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
   channels (M2, M3). `SourceKind.MiniMed.offered` / Mac `SourceKind.offered` keep it out of every picker until then.
 - `tools/check` `fixtures`: each `contracts/sources/*/generate.py` must reproduce its folder's JSON.
 
+**M4, as built** (the Mac):
+
+- **E4 done 2026-12-12**: `ASWebAuthenticationSession(callback: .customScheme("com.medtronic.carepartner"))` with
+  `prefersEphemeralWebBrowserSession` and **no `CFBundleURLTypes`** returns the redirect in a sandboxed (app-sandbox +
+  network.client, ad-hoc signed) and in a direct build: a throwaway app against `fake.py`'s redirect. No `WKWebView`
+  fallback was built. The real page (reCAPTCHA) is the owner's one sign-in.
+- `tools/carelink-probe/fake.py` serves Medtronic's paths: a client swaps only scheme, host and port (the Mac's
+  `LoopbackCareLinkHTTP`, `CareLinkHTTP.page` for the sign-in page). Knob `region` added (the EU and US SSO configs
+  share a path once rewritten).
+- The keychain item is the source's `Account` JSON (`country`, the region's endpoints, the SSO client, `username`,
+  `role`, `access`, `refresh`, `expiresAt`, `signedOut`); Android M3 may take the same shape.
+- The *Region* row picks the cloud (*Outside the US* / *United States*); `source.careLinkCountry` holds the country
+  discovery is asked with ("" = the Mac's region).
+- Not on the Mac this round: Android's *Boluses and meals from the pump* switch (always on), the channel lanes art, the
+  meal joined to its bolus in one row (two rows, same time).
+- `KeptHistory` id `miniMed-<username>/<patient or username>`; the pump's entries are kept with it.
+
 ### Android
 
 #### Files

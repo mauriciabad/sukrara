@@ -20,7 +20,8 @@ enum AppService: String, CaseIterable {
     /// Another Sukrara (the phone a follower reads): Sukrara's own app icon, the one the running app has
     /// (`NSApplication.applicationIconImage`: the bundle's `AppIcon.icns`), so it always matches the installed brand.
     case sukrara
-    /// MiniMed (CareLink): no art yet (M4 adds MiniMed's own icon with the source, docs/51); the place stays empty.
+    /// MiniMed (CareLink): MiniMed Mobile's app icon, as its App Store listing shows it (the app that uploads to
+    /// CareLink; docs/51).
     case miniMed
 
     /// The file in `Resources/ServiceIcons` (nil: Sukrara, the app's own icon).
@@ -29,14 +30,14 @@ enum AppService: String, CaseIterable {
         case .juggluco: ("juggluco", "png")
         case .nightscout: ("nightscout", "svg")
         case .libreLinkUp: ("librelinkup", "png")
-        case .sukrara, .miniMed: nil
+        case .miniMed: ("minimed", "png")
+        case .sukrara: nil
         }
     }
 
     /// The service's square art, or Sukrara's whole app icon (nil only if the resource is missing: the place stays
     /// empty, never a crash).
     var image: NSImage? {
-        if self == .miniMed { return nil }
         guard let file else { return NSApplication.shared.applicationIconImage }
         if let cached = Self.cache[self] { return cached }
         guard

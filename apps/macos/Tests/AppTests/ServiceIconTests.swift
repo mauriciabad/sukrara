@@ -26,8 +26,7 @@ import Testing
 
     /// The owner: "why not use own sukrara icon for sukrara?": Sukrara is the running app's own icon, no bundled copy.
     @Test func sukraraIsTheAppsOwnIcon() {
-        // MiniMed has no art until M4 brings its source (docs/51): it isn't offered before
-        #expect(AppService.allCases.filter { $0.file == nil && $0 != .miniMed } == [.sukrara])
+        #expect(AppService.allCases.filter { $0.file == nil } == [.sukrara])
         #expect(AppService.sukrara.image === NSApplication.shared.applicationIconImage)
     }
 
@@ -37,6 +36,7 @@ import Testing
         #expect(AppService.of(.nightscout) == .nightscout)
         #expect(AppService.of(.libreLinkUp) == .libreLinkUp)
         #expect(AppService.of(.sukrara) == .sukrara)
+        #expect(AppService.of(.miniMed) == .miniMed)
         #expect(Set(SourceKind.allCases.map(AppService.of)) == Set(AppService.allCases))
     }
 }

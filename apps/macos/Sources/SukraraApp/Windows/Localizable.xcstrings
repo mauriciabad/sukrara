@@ -14356,6 +14356,806 @@
           }
         }
       }
+    },
+    "%lld readings from the last 24 hours. The glucose is in the menu bar now." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld readings from the last 24 hours. The glucose is in the menu bar now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lecturas de las últimas 24 horas. La glucosa ya está en la barra de menús."
+          }
+        }
+      }
+    },
+    "Another device may have signed in with this login." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another device may have signed in with this login."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que otro dispositivo haya entrado con este usuario."
+          }
+        }
+      }
+    },
+    "Care partner" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Care partner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuidador"
+          }
+        }
+      }
+    },
+    "CareLink Settings…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink Settings…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes de CareLink…"
+          }
+        }
+      }
+    },
+    "CareLink asked Sukrara to wait" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink asked Sukrara to wait"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink pidió a Sukrara que espere"
+          }
+        }
+      }
+    },
+    "CareLink asked Sukrara to wait. It tries again by itself." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink asked Sukrara to wait. It tries again by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink pidió a Sukrara que espere. Vuelve a intentarlo solo."
+          }
+        }
+      }
+    },
+    "CareLink asked Sukrara to wait. Try again in a few minutes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink asked Sukrara to wait. Try again in a few minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink pidió a Sukrara que espere. Vuelve a intentarlo en unos minutos."
+          }
+        }
+      }
+    },
+    "CareLink didn't accept the sign-in. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink didn't accept the sign-in. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no aceptó el inicio de sesión. Vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "CareLink doesn't serve this region. Pick the region of your account." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink doesn't serve this region. Pick the region of your account."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no da servicio en esta región. Elige la región de tu cuenta."
+          }
+        }
+      }
+    },
+    "CareLink has no glucose yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink has no glucose yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink aún no tiene glucosa"
+          }
+        }
+      }
+    },
+    "CareLink has no glucose yet. MiniMed Mobile sends it once the pump's sensor runs." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink has no glucose yet. MiniMed Mobile sends it once the pump's sensor runs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink aún no tiene glucosa. MiniMed Mobile la envía cuando el sensor de la bomba funciona."
+          }
+        }
+      }
+    },
+    "CareLink is Medtronic's and isn't made for Sukrara: it may change or stop any day. Sukrara tells you when it does." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink is Medtronic's and isn't made for Sukrara: it may change or stop any day. Sukrara tells you when it does."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink es de Medtronic y no está hecho para Sukrara: puede cambiar o dejar de funcionar cualquier día. Sukrara te avisa si pasa."
+          }
+        }
+      }
+    },
+    "CareLink signed Sukrara out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink signed Sukrara out"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink cerró la sesión de Sukrara"
+          }
+        }
+      }
+    },
+    "CareLink signed Sukrara out. Another device may have signed in with this login." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink signed Sukrara out. Another device may have signed in with this login."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink cerró la sesión de Sukrara. Puede que otro dispositivo haya entrado con este usuario."
+          }
+        }
+      }
+    },
+    "CareLink stopped answering Sukrara" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink stopped answering Sukrara"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink dejó de responder a Sukrara"
+          }
+        }
+      }
+    },
+    "CareLink stopped answering Sukrara: Medtronic changed it. An update of Sukrara may bring it back." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink stopped answering Sukrara: Medtronic changed it. An update of Sukrara may bring it back."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink dejó de responder a Sukrara: Medtronic lo cambió. Una actualización de Sukrara puede recuperarlo."
+          }
+        }
+      }
+    },
+    "Connecting to CareLink…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to CareLink…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando con CareLink…"
+          }
+        }
+      }
+    },
+    "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp or MiniMed CareLink on this Mac. No alerts ring until a reading arrives." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp or MiniMed CareLink on this Mac. No alerts ring until a reading arrives."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue Sukrara en un móvil, o lee Juggluco, Nightscout, LibreLinkUp o MiniMed CareLink en este Mac. No suena ninguna alerta hasta que llegue una lectura."
+          }
+        }
+      }
+    },
+    "Following someone? Use a care partner account just for Sukrara: they accept it in MiniMed Mobile › Sync to CareLink › Manage Care Partners (up to 5)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Following someone? Use a care partner account just for Sukrara: they accept it in MiniMed Mobile › Sync to CareLink › Manage Care Partners (up to 5)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Sigues a alguien? Usa una cuenta de cuidador solo para Sukrara: la acepta en MiniMed Mobile › Sincronizar con CareLink › Gestionar cuidadores (hasta 5)."
+          }
+        }
+      }
+    },
+    "From your pump · read-only" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From your pump · read-only"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De tu bomba · solo lectura"
+          }
+        }
+      }
+    },
+    "From your pump · read-only · %@ of %@u" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From your pump · read-only · %@ of %@u"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De tu bomba · solo lectura · %@ de %@ u"
+          }
+        }
+      }
+    },
+    "In MiniMed Mobile: Sync to CareLink › Manage Care Partners, accept it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In MiniMed Mobile: Sync to CareLink › Manage Care Partners, accept it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En MiniMed Mobile: Sincronizar con CareLink › Gestionar cuidadores, acéptala."
+          }
+        }
+      }
+    },
+    "Medtronic changed it. An update of Sukrara may bring it back." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medtronic changed it. An update of Sukrara may bring it back."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medtronic lo cambió. Una actualización de Sukrara puede recuperarlo."
+          }
+        }
+      }
+    },
+    "MiniMed Mobile hasn't uploaded. It catches up when it's online." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMed Mobile hasn't uploaded. It catches up when it's online."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMed Mobile no ha subido datos. Se pone al día cuando tenga conexión."
+          }
+        }
+      }
+    },
+    "MiniMed Mobile sends it once the pump's sensor runs." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMed Mobile sends it once the pump's sensor runs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMed Mobile la envía cuando el sensor de la bomba funciona."
+          }
+        }
+      }
+    },
+    "No answer from CareLink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No answer from CareLink"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no responde"
+          }
+        }
+      }
+    },
+    "No answer from CareLink. Sukrara tries again by itself." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No answer from CareLink. Sukrara tries again by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no responde. Sukrara vuelve a intentarlo sola."
+          }
+        }
+      }
+    },
+    "No answer from CareLink. Try again in a moment." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No answer from CareLink. Try again in a moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no responde. Vuelve a intentarlo en un momento."
+          }
+        }
+      }
+    },
+    "No one shares glucose with this care partner account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No one shares glucose with this care partner account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie comparte glucosa con esta cuenta de cuidador"
+          }
+        }
+      }
+    },
+    "No one shares glucose with this care partner account yet. In MiniMed Mobile: Sync to CareLink › Manage Care Partners, accept it (within 24 hours), then try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No one shares glucose with this care partner account yet. In MiniMed Mobile: Sync to CareLink › Manage Care Partners, accept it (within 24 hours), then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún nadie comparte glucosa con esta cuenta de cuidador. En MiniMed Mobile: Sincronizar con CareLink › Gestionar cuidadores, acéptala (en 24 horas) y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Not signed in to CareLink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in to CareLink"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No has iniciado sesión en CareLink"
+          }
+        }
+      }
+    },
+    "Nothing new from CareLink since %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing new from CareLink since %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada nuevo de CareLink desde las %@"
+          }
+        }
+      }
+    },
+    "Nothing new from CareLink since %@: MiniMed Mobile hasn't uploaded. It catches up when it's online." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing new from CareLink since %@: MiniMed Mobile hasn't uploaded. It catches up when it's online."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada nuevo de CareLink desde las %@: MiniMed Mobile no ha subido datos. Se pone al día cuando tenga conexión."
+          }
+        }
+      }
+    },
+    "Outside the US" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outside the US"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuera de EE. UU."
+          }
+        }
+      }
+    },
+    "Region" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Región"
+          }
+        }
+      }
+    },
+    "Sensor warming up. Readings start when the pump's warm-up ends." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor warming up. Readings start when the pump's warm-up ends."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor calentándose. Las lecturas empiezan cuando termine el calentamiento en la bomba."
+          }
+        }
+      }
+    },
+    "Sign In to CareLink…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In to CareLink…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión en CareLink…"
+          }
+        }
+      }
+    },
+    "Sign Out of CareLink…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out of CareLink…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión de CareLink…"
+          }
+        }
+      }
+    },
+    "Sign in to CareLink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to CareLink"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en CareLink"
+          }
+        }
+      }
+    },
+    "Sign in with your CareLink login on Medtronic's page: Sukrara never sees the password. MiniMed Mobile uploads the pump's glucose there; Sukrara reads it about 2 minutes late, 24 hours back, with the boluses and meals given on the pump." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with your CareLink login on Medtronic's page: Sukrara never sees the password. MiniMed Mobile uploads the pump's glucose there; Sukrara reads it about 2 minutes late, 24 hours back, with the boluses and meals given on the pump."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión con tu usuario de CareLink en la página de Medtronic: Sukrara nunca ve la contraseña. MiniMed Mobile sube ahí la glucosa de la bomba; Sukrara la lee unos 2 minutos tarde, 24 horas atrás, con los bolos y comidas puestos en la bomba."
+          }
+        }
+      }
+    },
+    "Sign out of CareLink?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out of CareLink?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión de CareLink?"
+          }
+        }
+      }
+    },
+    "Signed in to CareLink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in to CareLink"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada en CareLink"
+          }
+        }
+      }
+    },
+    "Sukrara ends its CareLink session and forgets the sign-in on this Mac. The account stays as it is in CareLink." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara ends its CareLink session and forgets the sign-in on this Mac. The account stays as it is in CareLink."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara cierra su sesión de CareLink y olvida el inicio de sesión en este Mac. La cuenta sigue igual en CareLink."
+          }
+        }
+      }
+    },
+    "Sukrara ends its CareLink session and gets no glucose until you sign in again or choose another source. The readings already here stay." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara ends its CareLink session and gets no glucose until you sign in again or choose another source. The readings already here stay."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara cierra su sesión de CareLink y no recibe glucosa hasta que vuelvas a entrar o elijas otro origen. Las lecturas que ya hay se quedan."
+          }
+        }
+      }
+    },
+    "This care partner account follows several people. Pick the one Sukrara shows; you can change it in Settings › Source." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This care partner account follows several people. Pick the one Sukrara shows; you can change it in Settings › Source."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta de cuidador sigue a varias personas. Elige la que muestra Sukrara; puedes cambiarla en Ajustes › Origen."
+          }
+        }
+      }
+    },
+    "This care partner account follows several people: pick one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This care partner account follows several people: pick one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta de cuidador sigue a varias personas: elige una."
+          }
+        }
+      }
+    },
+    "United States" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "United States"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estados Unidos"
+          }
+        }
+      }
+    },
+    "Use a login no other device or app uses: a new sign-in ends the older one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a login no other device or app uses: a new sign-in ends the older one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa un usuario que no use otro dispositivo ni app: un inicio de sesión nuevo cierra el anterior."
+          }
+        }
+      }
+    },
+    "Waiting for the first reading from CareLink…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the first reading from CareLink…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando la primera lectura de CareLink…"
+          }
+        }
+      }
+    },
+    "Your own pump, and Sukrara on your phone? Pick Sukrara on a phone instead: this Mac gets everything from your phone, CareLink's glucose included, with no second sign-in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own pump, and Sukrara on your phone? Pick Sukrara on a phone instead: this Mac gets everything from your phone, CareLink's glucose included, with no second sign-in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Tu propia bomba y Sukrara en tu móvil? Elige mejor Sukrara en un móvil: este Mac recibe todo de tu móvil, también la glucosa de CareLink, sin un segundo inicio de sesión."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

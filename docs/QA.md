@@ -1434,6 +1434,40 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       the shown person's history (Mac: the kept history continues with the next source after *Keep it*); a hidden ring
       says why in Settings › Metrics. TalkBack / VoiceOver read both questions and their choices; Spanish.
 
+## Q33 MiniMed source
+
+docs/51; FEATURES.md *MiniMed as a source*. Synthetic data only: `tools/carelink-probe/fake.py` (never a real account
+in a test run; the owner's one real sign-in is separate).
+
+### Mac (CareLink)
+
+`python3 tools/carelink-probe/fake.py`, then a debug dev run with `SUKRARA_DEV=1 SUKRARA_DEV_CARELINK=http://127.0.0.1:8767`
+(never the installed app).
+
+- [ ] Setup (*No · Read it online*) and Settings › Source list *MiniMed CareLink* with MiniMed Mobile's icon in
+      *Online · needs internet*; picking it in Settings while another source runs waits under the picker
+      (*Nothing changes until this connects*).
+- [ ] *Sign In to CareLink…* opens the fake's page in the browser sheet; any username signs in; password `wrong`
+      refused on the page; *Cancel* / closing the sheet / Escape: nothing saved, no message; *Signing In…* while open.
+- [ ] Signed in → *Waiting for the first reading from CareLink…* → *Reading received* with the count of the last 24
+      hours, a trackpad tap, VoiceOver announces it; with Reduce Motion it fades. The chart fills 24 h, the arrow is
+      the pump's, the panel's badge says *CareLink*.
+- [ ] Treatments: the pump's boluses and meals show *From your pump · read-only* with a lock, a stopped bolus *2.1 of
+      4u*, no edit / delete / swipe; no auto corrections or auto basal; an entry added on the Mac sits beside them.
+- [ ] Settings › Sensor: *Started … from MiniMed*, *Ends* = CareLink's time left; `/_fake?sensor=warmup` → warming
+      up; `sensor=ended` → *Sensor ended* names the pump.
+- [ ] `/_fake?offline=1` → after a few minutes *Nothing new from CareLink since HH:MM: MiniMed Mobile hasn't
+      uploaded…* (never a 0 mg/dL), `offline=0` → the gap backfills, no duplicate on the chart.
+- [ ] `/_fake?signedout=1` → *CareLink signed Sukrara out…* (panel *Sign In Again…*, Settings *Sign In Again*) →
+      signing in reads on; `rotate=reuse` the same; `upgrade=1` → *CareLink stopped answering Sukrara…*; `down=1` →
+      *No answer from CareLink*, back by itself; Wi-Fi off → *No internet*, catches up.
+- [ ] `/_fake?role=carepartner` + a new sign-in → *Whose glucose?* (two people) → *Choose* → *Reading Leo
+      Example's glucose*; Settings' *Person* menu asks *Read …'s glucose?* before switching; `patients=none` → *No one
+      shares glucose with this care partner account yet…* (*Try Again*).
+- [ ] *Sign Out of CareLink…* (confirmed) → the fake's `/_fake` shows the family revoked; panel *Not signed in to
+      CareLink*. Another source picked while signed in → *Also saved on this Mac* lists the login with *Sign Out…*.
+- [ ] Light, dark, Spanish (`-AppleLanguages (es)`), VoiceOver through the sign-in and the status line.
+
 ## Q29 Website
 
 sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Automated already: `npm run check`

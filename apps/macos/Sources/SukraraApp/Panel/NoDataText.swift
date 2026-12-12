@@ -32,7 +32,7 @@ struct NoDataText: Equatable {
             return NoDataText(
                 title: L10n.t("Not monitoring: no source"),
                 body: L10n.t(
-                    "Follow Sukrara on a phone, or read Juggluco, Nightscout or LibreLinkUp on this Mac. No alerts ring until a reading arrives."
+                    "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp or MiniMed CareLink on this Mac. No alerts ring until a reading arrives."
                 ),
                 action: L10n.t("Pick a Source…"))
         case .notFollowing:
@@ -198,6 +198,52 @@ struct NoDataText: Equatable {
                     body: L10n.t(
                         "Abbott is servicing LibreView, so LibreLinkUp sends no glucose. It comes back by itself when that ends. To get glucose meanwhile, change the source."
                     ), action: L10n.t("Change Source…"))
+            }
+        case .careLink(let wait):
+            let settings = L10n.t("CareLink Settings…")
+            switch wait {
+            case .notSignedIn:
+                return NoDataText(title: L10n.t("Not signed in to CareLink"), action: L10n.t("Sign In…"))
+            case .connecting:
+                return NoDataText(title: L10n.t("Connecting to CareLink…"))
+            case .noGlucose:
+                return NoDataText(
+                    title: L10n.t("CareLink has no glucose yet"),
+                    body: L10n.t("MiniMed Mobile sends it once the pump's sensor runs."))
+            case .silent(let since):
+                let at = SukraraCore.Clock.time(Date(timeIntervalSince1970: since))
+                return NoDataText(
+                    title: L10n.t("Nothing new from CareLink since \(at)"),
+                    body: L10n.t("MiniMed Mobile hasn't uploaded. It catches up when it's online."))
+            case .offline:
+                return NoDataText(title: L10n.t("No internet"), body: L10n.t("Sukrara catches up when you're back."))
+            case .unreachable:
+                return NoDataText(title: L10n.t("No answer from CareLink"), body: L10n.t("It tries again by itself."))
+            case .signedOut:
+                return NoDataText(
+                    title: L10n.t("CareLink signed Sukrara out"),
+                    body: L10n.t("Another device may have signed in with this login."),
+                    action: L10n.t("Sign In Again…"))
+            case .rateLimited:
+                return NoDataText(
+                    title: L10n.t("CareLink asked Sukrara to wait"), body: L10n.t("It tries again by itself."))
+            case .notShared:
+                return NoDataText(
+                    title: L10n.t("No one shares glucose with this care partner account"),
+                    body: L10n.t("In MiniMed Mobile: Sync to CareLink › Manage Care Partners, accept it."),
+                    action: settings)
+            case .pickedGone:
+                return NoDataText(
+                    title: L10n.t("The person picked stopped sharing glucose"),
+                    body: L10n.t("Others still share with this account: pick again."), action: settings)
+            case .choose:
+                return NoDataText(
+                    title: L10n.t("Whose glucose?"),
+                    body: L10n.t("This care partner account follows several people: pick one."), action: settings)
+            case .stopped:
+                return NoDataText(
+                    title: L10n.t("CareLink stopped answering Sukrara"),
+                    body: L10n.t("Medtronic changed it. An update of Sukrara may bring it back."), action: settings)
             }
         }
     }

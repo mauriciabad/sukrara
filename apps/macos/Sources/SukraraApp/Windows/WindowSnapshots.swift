@@ -545,6 +545,98 @@
             }
             out += nightscoutScenes(follow: follow(.notFollowing))
             out += libreLinkUpScenes(follow: follow(.notFollowing))
+            out += careLinkScenes(follow: follow(.notFollowing))
+            return out
+        }
+
+        /// MiniMed (CareLink) as the source (#216, docs/51): the online sources with it picked, the sign-in in each
+        /// state, Settings › Source in each health state.
+        private static func careLinkScenes(follow: FollowModel) -> [(String, AnyView)] {
+            var out: [(String, AnyView)] = []
+            let now = Date()
+            let alex = CareLinkPatient(username: "wearer_a", name: "Alex Example")
+            let leo = CareLinkPatient(username: "wearer_e", name: "Leo Example")
+            func scratch(patient: String = "") -> InMemorySettingsStore {
+                let s = InMemorySettingsStore()
+                s.set(SourceKind.miniMed.rawValue, for: MacSettings.sourceKind)
+                s.set(patient, for: MacSettings.careLinkPatient)
+                s.set("ES", for: MacSettings.careLinkCountry)
+                return s
+            }
+            func snap(
+                _ outcome: SourceHealth.Outcome?, _ ages: [TimeInterval], username: String = "lucia_g",
+                role: CareLinkRole = .patient, patients: [CareLinkPatient] = [], patient: String = "",
+                signInAgain: Bool = false, blank: Bool = false
+            ) -> CareLinkSnapshot {
+                let readings = ages.map { Reading(t: now.addingTimeInterval(-$0), mgdl: 118) }
+                return CareLinkSnapshot(
+                    username: username, role: role, signInAgain: signInAgain, patients: patients, patient: patient,
+                    name: patients.first { $0.username == patient }?.name ?? "", running: true, outcome: outcome,
+                    readings: readings, monitoring: outcome == .ok,
+                    sensor: CareLinkSensor(id: "s", end: Int(now.timeIntervalSince1970) + 9 * 86_400, state: .active),
+                    blank: blank, lastUpload: blank ? readings.last?.t.addingTimeInterval(84) : nil)
+            }
+            let online = SetupModel(settings: SettingsModel(store: scratch(), follow: follow, version: "0.20.0"))
+            online.pickedPhone = false
+            online.pickedKind = .miniMed
+            online.flow.open(.source)
+            out.append(("setup-source-online-carelink", AnyView(SetupView(model: online, close: {}))))
+            let connects: [(String, String, CareLinkSnapshot, CareLinkConnectResult?)] = [
+                ("signin", "", .off, nil),
+                ("refused", "", .off, .refused),
+                ("choose", "", snap(nil, [], username: "partner_c", role: .carepartner, patients: [alex, leo]), nil),
+                ("noone", "", snap(.notShared, [], username: "partner_c", role: .carepartner), .noOne),
+                ("waiting", "", snap(nil, []), nil),
+                ("received", "", snap(.ok, (0..<288).map { Double((287 - $0) * 300 + 100) }), nil),
+            ]
+            for (name, patient, snapshot, result) in connects {
+                let m = SetupModel(
+                    settings: SettingsModel(store: scratch(patient: patient), follow: follow, version: "0.20.0"))
+                let cl = m.settings.careLink
+                cl.snapshot = { snapshot }
+                cl.available = { true }
+                cl.now = { now }
+                cl.result = result
+                if name == "choose" { cl.picked = leo.username }
+                m.flow.open(.follow)
+                out.append(("setup-connect-carelink-\(name)", AnyView(SetupView(model: m, close: {}))))
+            }
+            let states: [(String, String, CareLinkSnapshot)] = [
+                ("live", "", snap(.ok, [100, 400])),
+                (
+                    "carepartner", leo.username,
+                    snap(
+                        .ok, [100], username: "partner_c", role: .carepartner, patients: [alex, leo],
+                        patient: leo.username)
+                ),
+                ("blank", "", snap(.ok, [1500, 1800], blank: true)),
+                ("signedout", "", snap(.refused, [1500], signInAgain: true)),
+                ("stopped", "", snap(.retired, [4000])),
+                ("signin", "", .off),
+            ]
+            for (name, patient, snapshot) in states {
+                let store = scratch(patient: patient)
+                let m = SettingsModel(store: store, follow: follow, version: "0.20.0")
+                m.careLink.snapshot = { snapshot }
+                m.careLink.available = { true }
+                m.careLink.now = { now }
+                m.sensorLife.now = { now }
+                m.sensorLife.sensor = {
+                    snapshot.sensor.flatMap {
+                        SensorLifeSettings(store: store).life(
+                            .miniMed, said: SensorLives.Said(id: $0.id, end: $0.end), now: now.timeIntervalSince1970)
+                    }
+                }
+                m.pane = .source
+                out.append(
+                    (
+                        "settings-source-carelink-\(name)",
+                        AnyView(
+                            SettingsView(
+                                model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
+                            ).settingsWindow(m, width: 560, height: 1120))
+                    ))
+            }
             return out
         }
 

@@ -34,9 +34,8 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
     /// time left (life `maybeEnd`).
     case miniMed
 
-    /// The picker offers it. MiniMed isn't offered yet: it has no channel on the Mac until M4 (the CareLink client,
-    /// docs/51) turns it on; every other source is.
-    public var offered: Bool { self != .miniMed }
+    /// The picker offers it (every source the Mac reads).
+    public var offered: Bool { true }
 
     /// The sources the pickers list, in their order.
     public static var offeredCases: [SourceKind] { allCases.filter(\.offered) }

@@ -55,6 +55,9 @@ public final class TreatmentsModel {
     public var wearer: String?
     /// The entries that came from the Nightscout site (read-only here: *From Nightscout · change it there*).
     public var pulled: Set<String> = []
+    /// The pump's manual boluses and meals (MiniMed's CareLink, read-only: *From your pump*), each with what was
+    /// programmed when a bolus stopped early (nil = delivered as programmed).
+    public var fromPump: [String: Double?] = [:]
     /// A line under the list about where the entries go (*This token can only read…*), nil = none.
     public var note: String?
     /// Where entries go: the follower runtime (the wearer's log) or this Mac's Nightscout log.

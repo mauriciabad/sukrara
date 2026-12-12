@@ -48,7 +48,7 @@ public final class SourceChoiceModel {
     /// picking the one in use again drops it.
     static func switchesWhenConnected(picked: SourceKind, running: SourceKind?, connected: Bool) -> Bool {
         guard let running, running != picked, !connected else { return false }
-        return picked == .nightscout || picked == .libreLinkUp
+        return picked == .nightscout || picked == .libreLinkUp || picked == .miniMed
     }
 
     /// No source (*Stop following* alone): the panel's *Pick a Source…*.
@@ -222,8 +222,7 @@ struct SourcePane: View {
         case .nightscout: !model.nightscout.site.isEmpty
         case .libreLinkUp: !model.libreLinkUp.patient.isEmpty
         case .sukrara, .lanJuggluco: true
-        // not offered until M4 (the CareLink client, docs/51): never connected
-        case .miniMed: false
+        case .miniMed: model.careLink.connected
         }
     }
 
@@ -281,7 +280,8 @@ struct SourcePane: View {
                         switch pending {
                         case .nightscout: NightscoutConnect(model: model.nightscout)
                         case .libreLinkUp: LibreLinkUpConnect(model: model.libreLinkUp)
-                        case .sukrara, .lanJuggluco, .miniMed: EmptyView()
+                        case .miniMed: CareLinkConnect(model: model.careLink)
+                        case .sukrara, .lanJuggluco: EmptyView()
                         }
                     } header: {
                         Text(SourceChoiceModel.title(pending))
@@ -334,8 +334,7 @@ struct SourcePane: View {
                 case .libreLinkUp:
                     LibreLinkUpRows(model: model.libreLinkUp)
                 case .miniMed:
-                    // its CareLink rows come with M4 (docs/51); it isn't offered before
-                    EmptyView()
+                    CareLinkRows(model: model.careLink)
                 }
                 // the sensor's start and length where the source doesn't say them (docs/44 decision 10)
                 if running.kind.wear != nil {

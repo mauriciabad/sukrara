@@ -1263,6 +1263,56 @@ to LibreLinkUp* · *Sign In…*). Leaving: *Where it comes from* (the account an
 panel's reasons open Settings › Source. VoiceOver reads every field, problem and state; the status line is announced
 when it changes.
 
+## MiniMed as a source (Mac: CareLink)
+
+docs/51 (#216): a MiniMed 780G's glucose on the Mac through CareLink, Medtronic's cloud MiniMed Mobile uploads to
+(Android's notification channel: its own section). `source.kind` `miniMed`, group *Online · needs internet*: *MiniMed
+CareLink* · *Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down*, MiniMed Mobile's
+app icon. For someone who doesn't run Sukrara on a phone (J2) or a follower with a **care partner account** (J5); a
+wearer whose phone runs Sukrara follows the phone instead (D8: a new CareLink sign-in with the same login ends the
+older one, so the sign-in says so).
+
+- **Reading CareLink** (`SukraraCore/CareLink`, `SukraraShare/CareLink`, `contracts/sources/carelink`): discovery
+  for the region (`source.careLinkCountry`, the *Region* row: *Outside the US* / *United States*; every URL https on
+  Medtronic's hosts), then `display/message` every 5 min, timed to MiniMed Mobile's uploads (the newest reading + 5 min
+  + a margin of 90 s that grows by 10 s to 150 s while nothing new comes, at least 2 min apart; failures back off 1 →
+  10 min, a 429 at least 10 min, *Upgrade application* an hour). The last 24 hours: pump times anchored to the server's
+  clock in whole minutes (never the zone name), `sg: 0` never a reading, below 40 / above 400 as LO / HI, the pump's
+  arrow as the newest reading's sensor rate (THE trend unchanged, D3). Readings id `carelink` (ranked *online*).
+- **Sign-in** (D5): *Sign In to CareLink…* opens Medtronic's page in the system browser's sheet
+  (`ASWebAuthenticationSession`, ephemeral, the CareLink Connect app's public client, PKCE): Sukrara never sees the
+  password; the redirect to `com.medtronic.carepartner:` comes back without Sukrara declaring that scheme (docs/51
+  E4). The tokens live only in the Keychain (`source.careLinkSecret`); every refresh goes through one task and a
+  rotated refresh token is written there before its access token is used (a reused one ends the session). A care
+  partner account reads its links: the only one, or *Whose glucose?* (`source.careLinkPatient`; another person than
+  the one held is asked first, the other kept apart: `KeptHistory`).
+- **Treatments (D4)**: the pump's manual boluses and meals are read-only entries (*From your pump · read-only*, a
+  stopped bolus *2.1 of 4u*, a lock instead of edit / delete) beside this Mac's own log; automatic corrections and
+  auto-basal are never imported (they would quiet highs all day). They mark the chart, quiet the alerts as a logged dose
+  does and go to the CSV export; nothing is uploaded.
+- **Sensor**: CareLink says the time left: the end, the start = end − *Lasts* (`source.miniMedWear`, 15 d); *Sensor
+  ended* names the pump (*Replace it on your pump*); `WARM_UP` = warming up.
+- **Panel**: the *CareLink* path badge; the no-data reasons below; widgets the same in fewer words.
+- **Dev runs**: `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` (a debug dev run) sends every CareLink call and the
+  sign-in page to `tools/carelink-probe/fake.py`; only an installed normal build talks to Medtronic (`LaunchPlan`
+  `careLink`).
+
+**States and exits** (Mac): *not signed in* (panel *Not signed in to CareLink* · *Sign In…*; Settings › Source's
+sign-in) → *Sign In to CareLink…* → Medtronic's page (closing it or Escape: nothing saved, back where it was;
+refused: *CareLink didn't accept the sign-in. Try again.*; no internet / no answer: said under the button) → *Signed
+in as …* → a care partner with several people: *Whose glucose?* (*Choose*, *Change Account*) / with none: *No one
+shares glucose with this care partner account yet…* (*Try Again*, *Change Account*) → *Waiting for the first reading
+from CareLink…* → *Reading received* (a check that pops in, a trackpad tap, announced; Reduce Motion: a fade). *Live*
+/ *Late*: nothing to do. *Nothing new from CareLink since 20:24: MiniMed Mobile hasn't uploaded…* (the blank answer:
+the phone offline, the pump or sensor out of range) and *No internet* / *No answer* / *asked to wait*: clear by
+themselves (*Try Again*). *CareLink signed Sukrara out…* (another sign-in with the login, a CareLink release): panel
+*Sign In Again…*, Settings' *Sign In Again* → the sign-in. *CareLink stopped answering Sukrara…* (*Upgrade
+application*): an update of Sukrara; *Try Again*; *Where it comes from* → another source. The person picked stopped
+sharing: *Pick Again*. *Change Account…* → the sign-in (*Keep This Account* goes back). *Sign Out of CareLink…*
+(confirmed: the session revoked at CareLink, the tokens deleted, the readings stay) → not signed in. Leaving MiniMed:
+*Also saved on this Mac* lists the CareLink login with *Sign Out…*. Everything reachable from Settings › Source
+without a notification; VoiceOver reads each status line once as it changes and the sign-in's outcome.
+
 ## Following (Android)
 
 - **Join** (setup, after choosing another Sukrara as the source): the *Follow someone* step takes the wearer's invite link (pasted, or filled

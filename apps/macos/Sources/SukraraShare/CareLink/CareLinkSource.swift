@@ -430,7 +430,7 @@ public actor CareLinkSource: CareLinkSourcing {
             current = snap
         }
         await save(s)
-        config = nil
+        // the config stays: a new sign-in reads on at once
         var snap = current
         snap.username = ""
         snap.role = nil
@@ -468,7 +468,7 @@ public actor CareLinkSource: CareLinkSourcing {
     public func readings(since: Date) async -> [Reading] { (try? await live.load(since: since)) ?? [] }
 
     public func write(_ treatment: Treatment) async -> Bool {
-        guard config != nil else { return false }
+        guard config != nil, saved() != nil else { return false }
         var s = await log()
         if let have = s.entries[treatment.id], have.u >= treatment.u { return true }
         var t = treatment

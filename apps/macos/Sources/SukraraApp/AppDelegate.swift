@@ -67,6 +67,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         return LibreLinkUpConfig(patient: patient)
     }
 
+    /// Whom CareLink reads while MiniMed is the source ("" = the account's own, or no one picked yet: the source
+    /// says so); its account is the source's own, in the Keychain.
+    private var careLinkConfig: CareLinkConfig? {
+        guard storedKind == .miniMed else { return nil }
+        return CareLinkConfig(patient: store.value(MacSettings.careLinkPatient))
+    }
+
     /// The Keychain holding Juggluco's API secret (nil when this run has no Juggluco source).
     private var secrets: (any SecretStoring)?
     /// Juggluco's API secret, read once from the Keychain and kept as the Settings window changes it.
@@ -116,12 +123,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         libreLinkUp.recheckSource = { [weak model] saved in await model?.recheckLibreLinkUp(saved: saved) }
         libreLinkUp.signOutSource = { [weak model] in model?.signOutLibreLinkUp() }
+        let careLink = windows.settings.careLink
+        careLink.available = { [weak model] in model?.careLink != nil }
+        careLink.snapshot = { [weak model] in model?.careLinkSnapshot ?? .off }
+        careLink.retry = { [weak model] in model?.retryCareLink() }
+        careLink.begin = { [weak model] country in await model?.beginCareLink(country: country) }
+        careLink.finish = { [weak model] callback in await model?.finishCareLink(callback: callback) }
+        careLink.recheckSource = { [weak model] saved in await model?.recheckCareLink(saved: saved) }
+        careLink.signOutSource = { [weak model] in model?.signOutCareLink() }
         windows.settings.need = { [weak model] window in model?.slots?.need(window) }
         let alsoSaved = windows.settings.alsoSaved
         alsoSaved.keptNotShown = { [weak model] in model?.keptNotShown() ?? [] }
         alsoSaved.deleteKept = { [weak model] id in model?.deleteKept(id) }
         alsoSaved.forgetNightscoutSource = { [weak model] in await model?.forgetNightscout() }
         model.onLibreLinkUp = { [weak windows] snapshot in windows?.apply(libreLinkUp: snapshot) }
+        model.onCareLink = { [weak windows] snapshot in windows?.apply(careLink: snapshot) }
         model.onLan = { [weak windows] snapshot in windows?.apply(lan: snapshot) }
         // a Mac updated with a live follow behind another source: asked in Settings › Source, never left unasked
         model.onFollowBehind = { [weak windows] inUse in
@@ -197,6 +213,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.lanConfig = lanConfig
         model.nightscoutConfig = nightscoutConfig
         model.libreLinkUpConfig = libreLinkUpConfig
+        model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
         model.run()
         if case .snapshot = model.plan.mode {} else { windows.showSetupIfFirstRun() }
@@ -325,7 +342,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The network came back: reconnect the relays now instead of waiting for the pool's watchdog (up to 270 s).
     private func observeNetwork() {
-        guard model.follower != nil || model.lan != nil || model.nightscout != nil || model.libreLinkUp != nil else {
+        guard
+            model.follower != nil || model.lan != nil || model.nightscout != nil || model.libreLinkUp != nil
+                || model.careLink != nil
+        else {
             return
         }
         // only a transition to satisfied: the monitor's first callback (at start) reports the current path, and the
@@ -369,6 +389,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.lanConfig = lanConfig
         model.nightscoutConfig = nightscoutConfig
         model.libreLinkUpConfig = libreLinkUpConfig
+        model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
         shortcut?.set(on: store.value(MacSettings.readAloudShortcut))
     }

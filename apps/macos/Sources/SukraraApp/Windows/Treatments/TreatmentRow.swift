@@ -16,6 +16,8 @@ struct TreatmentRow: View {
     let loggedBy: String
     /// Where a read-only entry lives (*From Nightscout · change it there*), shown under its time; nil = none.
     var elsewhere: String? = nil
+    /// Its symbol: the globe for a site, a lock for the pump's entries.
+    var elsewhereSymbol = "globe"
     let canChange: Bool
     let shown: TreatmentsModel.Shown?
     let glucose: Reading?
@@ -49,7 +51,7 @@ struct TreatmentRow: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     if let elsewhere {
-                        Label(elsewhere, systemImage: "globe").font(.callout).foregroundStyle(.secondary)
+                        Label(elsewhere, systemImage: elsewhereSymbol).font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 .accessibilityElement(children: .combine)

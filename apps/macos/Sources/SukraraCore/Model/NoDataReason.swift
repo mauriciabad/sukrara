@@ -39,6 +39,8 @@ public enum NoDataReason: Codable, Sendable, Equatable {
     case nightscout(NightscoutWait)
     /// LibreLinkUp gives no reading.
     case libreLinkUp(LibreLinkUpWait)
+    /// MiniMed's CareLink gives no reading (docs/51 "States and exits").
+    case careLink(CareLinkWait)
 
     /// Why Juggluco gives no reading (`LanState` in words the widget can carry).
     public enum JugglucoWait: Codable, Sendable, Equatable {
@@ -98,11 +100,38 @@ public enum NoDataReason: Codable, Sendable, Equatable {
         case maintenance(until: TimeInterval?)
     }
 
+    /// Why MiniMed's CareLink gives no reading (contracts/sources/health.json, the CareLink states of docs/51).
+    public enum CareLinkWait: Codable, Sendable, Equatable {
+        /// MiniMed is the source, nobody signed in to CareLink yet: sign in.
+        case notSignedIn
+        /// The first call is on its way.
+        case connecting
+        /// CareLink answers but has no glucose at all.
+        case noGlucose
+        /// Nothing new since `since` (epoch s): MiniMed Mobile hasn't uploaded (the phone offline, the pump or sensor
+        /// out of range); it catches up when it's online.
+        case silent(since: TimeInterval)
+        case offline
+        /// A network, but no answer from CareLink (down, a release): it tries again by itself.
+        case unreachable
+        /// CareLink signed Sukrara out (another sign-in with the login, a CareLink release): sign in again.
+        case signedOut
+        case rateLimited
+        /// A care partner account no one shares with (yet, or any more).
+        case notShared
+        /// The person picked stopped sharing with the care partner account; others still do.
+        case pickedGone
+        /// A care partner account that follows several people: whose glucose?
+        case choose
+        /// CareLink stopped answering Sukrara (*Upgrade application*): Medtronic changed it.
+        case stopped
+    }
+
     /// What the panel offers for it: follow someone (a new invite), the Following settings (cancel a request, stop
     /// following), Juggluco's settings (address, secret), the Nightscout source's (site, token) or LibreLinkUp's
     /// (sign in, whose glucose).
     public enum Action: Sendable, Equatable {
-        case follow, following, source, juggluco, nightscout, libreLinkUp, update
+        case follow, following, source, juggluco, nightscout, libreLinkUp, careLink, update
     }
 
     /// LibreView's maintenance: an expected wait (the clock symbol, never the "no readings" or an error mark).
@@ -125,6 +154,10 @@ public enum NoDataReason: Codable, Sendable, Equatable {
             .libreLinkUp(.stopped), .libreLinkUp(.maintenance):
             .libreLinkUp
         case .libreLinkUp: nil
+        case .careLink(.notSignedIn), .careLink(.signedOut), .careLink(.notShared), .careLink(.pickedGone),
+            .careLink(.choose), .careLink(.stopped):
+            .careLink
+        case .careLink: nil
         case .updateToFollow(let thisApp): thisApp ? .update : nil
         case .offlineBuild, .wearer: nil
         }

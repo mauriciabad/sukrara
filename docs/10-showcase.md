@@ -1280,6 +1280,12 @@ share mark, no longer the app's. Basis: as LibreView's, Abbott's terms allow its
 services of the company" ([abbott.com terms](https://www.abbott.com/en-us/online-terms-and-conditions)); shown only on
 rows that name LibreLinkUp, unaltered (Abbott's "a" kept).
 
+**MiniMed Mobile's icon (Mac, #216, 2026-12-12).** The MiniMed source (CareLink on the Mac) shows MiniMed Mobile's app
+icon, the app that uploads the pump's glucose to CareLink and that the person knows from their phone: the square art
+its [App Store listing](https://apps.apple.com/es/app/minimed-mobile/id1464664725) publishes, unchanged, at 256 px
+(`ServiceIcons/minimed.png`). Shown only on rows that name MiniMed or CareLink (the source, its *Account* row, *Also
+saved*), unaltered.
+
 **How macOS shows other apps' icons** (the choice). [HIG › App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons):
 "In iOS, iPadOS, and macOS, icons are square, and the system applies masking to produce rounded corners"; macOS 26
 enforces that shape on every app icon (a non-conforming one sits in a gray rounded square:

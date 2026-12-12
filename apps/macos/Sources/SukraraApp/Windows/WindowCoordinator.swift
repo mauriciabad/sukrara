@@ -24,6 +24,8 @@ final class WindowCoordinator {
     private let nightscoutActions: NightscoutTreatmentActions
     /// The same with LibreLinkUp as the source.
     private let libreLinkUpActions: LibreLinkUpTreatmentActions
+    /// The same with MiniMed (CareLink) as the source: this Mac's own entries; the pump's stay read-only.
+    private let careLinkActions: CareLinkTreatmentActions
     /// The same with Juggluco on the network as the source.
     private let jugglucoActions: JugglucoTreatmentActions
 
@@ -33,6 +35,7 @@ final class WindowCoordinator {
         self.adapter = adapter
         nightscoutActions = NightscoutTreatmentActions(model: model)
         libreLinkUpActions = LibreLinkUpTreatmentActions(model: model)
+        careLinkActions = CareLinkTreatmentActions(model: model)
         jugglucoActions = JugglucoTreatmentActions(model: model)
         follow = FollowModel(status: .notFollowing, actions: adapter)
         settings = SettingsModel(
@@ -95,6 +98,7 @@ final class WindowCoordinator {
         let canWrite = if case .following(_, true) = snapshot.link { true } else { false }
         treatments.actions = adapter
         treatments.pulled = []
+        treatments.fromPump = [:]
         treatments.note = nil
         treatments.isFollowing = snapshot.link.isFollowing
         treatments.wearer = snapshot.link.isFollowing ? FollowerAdapter.wearerName(snapshot.link) : nil
@@ -111,6 +115,7 @@ final class WindowCoordinator {
         treatments.isFollowing = false
         treatments.wearer = nil
         treatments.pulled = snapshot.pulled
+        treatments.fromPump = [:]
         treatments.note =
             snapshot.treatmentsOn && snapshot.readOnly
             ? L10n.t("This token can only read: your treatments stay on this Mac") : nil
@@ -128,8 +133,28 @@ final class WindowCoordinator {
         treatments.isFollowing = false
         treatments.wearer = nil
         treatments.pulled = []
+        treatments.fromPump = [:]
         treatments.note = nil
         treatments.sync(snapshot.treatments, deliveries: [:], canWrite: model.libreLinkUpActive)
+    }
+
+    /// A CareLink snapshot while MiniMed is the source: the treatment windows show the pump's manual boluses and meals
+    /// read-only (*From your pump*) beside this Mac's own log.
+    func apply(careLink snapshot: CareLinkSnapshot) {
+        guard model.sourceKind == .miniMed else { return }
+        treatments.actions = careLinkActions
+        treatments.isFollowing = false
+        treatments.wearer = nil
+        treatments.pulled = []
+        treatments.fromPump = [:]
+        treatments.fromPump = Dictionary(
+            snapshot.fromPump.map { ($0.id, $0.programmed) }, uniquingKeysWith: { a, _ in a })
+        treatments.note = nil
+        let own = snapshot.treatments.filter { !$0.del }
+        treatments.sync(
+            own + snapshot.fromPump.map(\.treatment),
+            deliveries: Dictionary(uniqueKeysWithValues: own.map { ($0.id, .sent) }),
+            canWrite: model.careLinkActive)
     }
 
     /// A Juggluco snapshot while it is the source: the treatment windows show this Mac's own log (Juggluco's web
@@ -140,6 +165,7 @@ final class WindowCoordinator {
         treatments.isFollowing = false
         treatments.wearer = nil
         treatments.pulled = []
+        treatments.fromPump = [:]
         treatments.note = nil
         treatments.sync(snapshot.treatments, deliveries: [:], canWrite: model.lanActive)
     }

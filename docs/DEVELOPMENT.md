@@ -391,7 +391,8 @@ extras: docs/FEATURES.md "Sensor reminders and countdowns", "Insulin pens", "Suk
 QR scanner reads the made-up `SyntheticCamera` feed, never the Mac's camera; its *Stop Following* with *Keep it* writes
 the made-up week as a kept history). A debug dev run walks the online sources against servers on this Mac (docs/44
 Appendix G finding 17, `DevOnline`): `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8766` sends LibreLinkUp's calls to
-`tools/librelinkup-probe/fake.py`, `SUKRARA_DEV_NIGHTSCOUT=1` runs the Nightscout source for a site on this Mac's
+`tools/librelinkup-probe/fake.py`, `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` sends MiniMed's CareLink calls and its sign-in page to
+`tools/carelink-probe/fake.py` (any username, password `wrong` refused; knobs in its README), `SUKRARA_DEV_NIGHTSCOUT=1` runs the Nightscout source for a site on this Mac's
 loopback (any stub answering Nightscout's API); such a run keeps its accounts in memory, never the login Keychain.
 The `debug-docs` check fails when
 docs/FEATURES.md, docs/QA.md or this file name a command or extra the code doesn't have: add the command to the code

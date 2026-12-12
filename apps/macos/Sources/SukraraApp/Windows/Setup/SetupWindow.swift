@@ -178,6 +178,10 @@ public struct SetupView: View {
                         page(.follow, L10n.t("Sign in to LibreLinkUp"), service: .libreLinkUp) {
                             LibreLinkUpConnect(model: model.settings.libreLinkUp)
                         }
+                    } else if model.runningKind == .miniMed {
+                        page(.follow, L10n.t("Sign in to CareLink"), service: .miniMed) {
+                            CareLinkConnect(model: model.settings.careLink)
+                        }
                     } else if model.runningKind == .lanJuggluco {
                         page(.follow, L10n.t("Connect Juggluco"), service: .juggluco) {
                             Form { JugglucoRows(model: model.settings.juggluco) }.formStyle(.grouped)
@@ -365,6 +369,11 @@ public struct SetupView: View {
             // connected: LibreLinkUp answered for the person picked
             let llu = model.settings.libreLinkUp
             return llu.mode == .connected && llu.snapshot().monitoring
+        }
+        if model.runningKind == .miniMed {
+            // connected: CareLink answered for the person read
+            let careLink = model.settings.careLink
+            return careLink.mode == .connected && careLink.snapshot().monitoring
         }
         switch model.follow.status {
         case .following, .waiting: return true

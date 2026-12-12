@@ -14,6 +14,8 @@ public final class AlsoSavedModel {
     enum Item: Equatable, Identifiable {
         /// LibreLinkUp's account (its email): *Sign Out…*.
         case libreLinkUp(email: String)
+        /// MiniMed's CareLink sign-in (its username): *Sign Out…* (the session ends at CareLink too).
+        case careLink(username: String)
         /// A Nightscout site (its host) and its token: *Forget…*.
         case nightscout(host: String)
         /// Juggluco's address (or "" with only the API secret): *Forget…*.
@@ -24,6 +26,7 @@ public final class AlsoSavedModel {
         var id: String {
             switch self {
             case .libreLinkUp: "libreLinkUp"
+            case .careLink: "careLink"
             case .nightscout: "nightscout"
             case .juggluco: "juggluco"
             case .kept(let info): "kept-\(info.id)"
@@ -58,6 +61,8 @@ public final class AlsoSavedModel {
         var out: [Item] = []
         let email = settings.libreLinkUp.snapshot().email
         if running != .libreLinkUp, !email.isEmpty { out.append(.libreLinkUp(email: email)) }
+        let username = settings.careLink.snapshot().username
+        if running != .miniMed, !username.isEmpty { out.append(.careLink(username: username)) }
         let site = settings.nightscout.site
         if running != .nightscout, !site.isEmpty || nightscoutSecret {
             out.append(.nightscout(host: NightscoutSite.parse(site).host))
@@ -75,6 +80,7 @@ public final class AlsoSavedModel {
         guard let settings else { return }
         switch item {
         case .libreLinkUp: settings.libreLinkUp.signOut()
+        case .careLink: settings.careLink.signOut()
         case .nightscout:
             settings.nightscout.forget()
             await forgetNightscoutSource()
@@ -105,6 +111,13 @@ public final class AlsoSavedModel {
                 L10n.t("Sign out of LibreLinkUp?"),
                 L10n.t(
                     "Sukrara forgets this account's sign-in on this Mac. The account and whom it follows stay as they are in LibreLinkUp."
+                ), L10n.t("Sign Out"), false
+            )
+        case .careLink:
+            (
+                L10n.t("Sign out of CareLink?"),
+                L10n.t(
+                    "Sukrara ends its CareLink session and forgets the sign-in on this Mac. The account stays as it is in CareLink."
                 ), L10n.t("Sign Out"), false
             )
         case .nightscout:
@@ -167,6 +180,10 @@ struct AlsoSavedRows: View {
         case .libreLinkUp(let email):
             line(email, button: L10n.t("Sign Out…"), item: item) {
                 ServiceLabel("LibreLinkUp", service: .libreLinkUp)
+            }
+        case .careLink(let username):
+            line(username, button: L10n.t("Sign Out…"), item: item) {
+                ServiceLabel("MiniMed CareLink", service: .miniMed)
             }
         case .nightscout(let host):
             line(host, button: L10n.t("Forget…"), item: item) {

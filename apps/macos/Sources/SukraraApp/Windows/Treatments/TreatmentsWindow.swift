@@ -438,12 +438,14 @@ public struct TreatmentsView: View {
     /// One entry (`TreatmentRow`). VoiceOver reads the entry's lines as one element (who logged it as the hint, Edit
     /// and Delete as its actions); the doses, the delivery's Retry and the glucose then stay elements of their own.
     private func rowView(_ row: TreatmentsModel.Row, now: Date) -> some View {
-        TreatmentRow(
+        let elsewhere =
+            model.pulled.contains(row.id)
+            ? L10n.t("From Nightscout · change it there")
+            : model.fromPump[row.id].map { Self.pumpLine(row.treatment, programmed: $0) }
+        return TreatmentRow(
             row: row, now: now,
-            loggedBy: model.pulled.contains(row.id)
-                ? L10n.t("From Nightscout · change it there")
-                : Self.loggedBy(row.treatment, mine: model.isMine(row), wearer: model.wearer),
-            elsewhere: model.pulled.contains(row.id) ? L10n.t("From Nightscout · change it there") : nil,
+            loggedBy: elsewhere ?? Self.loggedBy(row.treatment, mine: model.isMine(row), wearer: model.wearer),
+            elsewhere: elsewhere, elsewhereSymbol: model.fromPump[row.id] != nil ? "lock" : "globe",
             canChange: model.canChange(row), shown: model.shown(row), glucose: model.glucoseThen(row),
             unit: model.unit(),
             edit: { editing = row },
@@ -458,6 +460,12 @@ public struct TreatmentsView: View {
             guard !Task.isCancelled else { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { model.acceptedShown(row.id) }
         }
+    }
+
+    /// "From your pump · read-only", with "2.1 of 4u" for a bolus stopped early (MiniMed's CareLink, D4).
+    static func pumpLine(_ t: Treatment, programmed: Double?) -> String {
+        guard let programmed, t.k == .rapid else { return L10n.t("From your pump · read-only") }
+        return L10n.t("From your pump · read-only · \(amount(t.a)) of \(amount(programmed))u")
     }
 
     /// "From the pen · 1.5u primed" ("From the pen" without priming); nil for an entry typed by hand.

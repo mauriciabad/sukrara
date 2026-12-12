@@ -102,6 +102,28 @@ public final class AppModel {
     /// Every LibreLinkUp snapshot, after the model took its part (Settings › Source, setup's Connect, the treatment
     /// windows).
     @ObservationIgnored var onLibreLinkUp: ((LibreLinkUpSnapshot) -> Void)?
+    /// The MiniMed source's CareLink channel (nil when the plan doesn't allow it: dev, fixture and snapshot runs).
+    @ObservationIgnored let careLink: (any CareLinkSourcing)?
+    /// What the CareLink channel last said.
+    private(set) var careLinkSnapshot = CareLinkSnapshot.off
+    /// Whom CareLink reads while MiniMed is the source (nil otherwise).
+    var careLinkConfig: CareLinkConfig? {
+        didSet {
+            guard careLinkConfig != oldValue else { return }
+            let wasMonitoring = monitoring
+            syncCareLink()
+            applyTreatments()
+            guard monitoring != wasMonitoring else { return }
+            monitoringChanged(from: wasMonitoring)
+            applySensor()
+            apply(readings: monitoredReadings)
+            feedWidget()
+        }
+    }
+    @ObservationIgnored private var careLinkSent: CareLinkConfig?
+    @ObservationIgnored private var careLinkTask: Task<Void, Never>?
+    /// Every CareLink snapshot, after the model took its part (Settings › Source, setup, the treatment windows).
+    @ObservationIgnored var onCareLink: ((CareLinkSnapshot) -> Void)?
     /// Every Juggluco snapshot, after the model took its part (the treatment windows).
     @ObservationIgnored var onLan: ((LanSnapshot) -> Void)?
     /// Where the glucose comes from as answered (`source.kind`, docs/44); nil = not answered yet: the Mac reads what it
@@ -113,6 +135,7 @@ public final class AppModel {
             if let last = lastSnapshot { apply(last) } else { syncLan() }
             syncNightscout()
             syncLibreLinkUp()
+            syncCareLink()
             applyTreatments()
             if monitoring != wasMonitoring {
                 // an online source switched off: its readings and sensor leave the card and the alerts at once
@@ -123,6 +146,7 @@ public final class AppModel {
             }
             onNightscout?(nightscoutSnapshot)
             onLibreLinkUp?(libreLinkUpSnapshot)
+            onCareLink?(careLinkSnapshot)
         }
     }
     /// Whose glucose, each source's wear length and the manual start (Settings › Source's *Sensor*): the sensor life
@@ -208,7 +232,17 @@ public final class AppModel {
     private var libreLinkUpUnset: Bool {
         libreLinkUp != nil && sourceKind == .libreLinkUp && !followMonitoring && libreLinkUpSent == nil
     }
-    private var monitoring: Bool { followMonitoring || lanMonitoring || nightscoutMonitoring || libreLinkUpMonitoring }
+    /// CareLink's readings feed the card and the alert rules: MiniMed the source, signed in, and it answered once.
+    private var careLinkMonitoring: Bool { !followMonitoring && careLinkSent != nil && careLinkSnapshot.monitoring }
+    /// MiniMed is the source and CareLink runs: its logs are the treatment log, its state the no-data reason.
+    var careLinkActive: Bool { !followMonitoring && careLinkSent != nil && careLinkSnapshot.running }
+    /// MiniMed is the answered source but nobody is signed in to CareLink (or no one picked): sign in.
+    private var careLinkUnset: Bool {
+        careLink != nil && sourceKind == .miniMed && !followMonitoring && !careLinkActive
+    }
+    private var monitoring: Bool {
+        followMonitoring || lanMonitoring || nightscoutMonitoring || libreLinkUpMonitoring || careLinkMonitoring
+    }
     /// How Nightscout's or LibreLinkUp's readings come (the panel's badge, with the source's name): over the internet,
     /// or none while offline; nil when neither is the source.
     var onlinePath: (path: LinkPath, site: String)? {
@@ -218,11 +252,14 @@ public final class AppModel {
         if libreLinkUpActive, libreLinkUpSnapshot.outcome != nil {
             return (libreLinkUpSnapshot.online ? .internet : .offline, "LibreLinkUp")
         }
+        if careLinkActive, careLinkSnapshot.outcome != nil {
+            return (careLinkSnapshot.online ? .internet : .offline, "CareLink")
+        }
         return nil
     }
     /// This Mac keeps the treatment log itself (every source but another Sukrara: Nightscout's site, LibreLinkUp,
     /// Juggluco on the network).
-    var ownLogActive: Bool { nightscoutActive || libreLinkUpActive || lanActive }
+    var ownLogActive: Bool { nightscoutActive || libreLinkUpActive || careLinkActive || lanActive }
     /// The source reads a stream from another Sukrara (or nothing is answered yet: what the Mac follows). One person,
     /// one link: only then does anything of the link count (its readings, settings, name, path, alerts, reasons).
     var followsSource: Bool { sourceKind == nil || sourceKind == .sukrara }
@@ -294,7 +331,7 @@ public final class AppModel {
         plan: LaunchPlan, clock: any TimeSource = SystemClock(), alerts: AlertController? = nil,
         updates: Updates? = nil, loginItem: LoginItem? = nil, follower: (any FollowerService)? = nil,
         widget: WidgetFeed? = nil, lan: (any LanSourcing)? = nil, nightscout: (any NightscoutSourcing)? = nil,
-        libreLinkUp: (any LibreLinkUpSourcing)? = nil, kept: URL? = nil
+        libreLinkUp: (any LibreLinkUpSourcing)? = nil, careLink: (any CareLinkSourcing)? = nil, kept: URL? = nil
     ) {
         self.plan = plan
         self.kept = kept
@@ -307,6 +344,7 @@ public final class AppModel {
         self.lan = lan
         self.nightscout = nightscout
         self.libreLinkUp = libreLinkUp
+        self.careLink = careLink
         now = clock.now
         alerts?.setWhy { [weak self] in self?.alertWhy }
         alerts?.onUIChange = { [weak self] in
@@ -334,6 +372,12 @@ public final class AppModel {
             feeds.append(
                 Task { [weak self] in
                     for await snapshot in await libreLinkUp.snapshots() { self?.apply(libreLinkUp: snapshot) }
+                })
+        }
+        if let careLink {
+            feeds.append(
+                Task { [weak self] in
+                    for await snapshot in await careLink.snapshots() { self?.apply(careLink: snapshot) }
                 })
         }
         guard let follower else { return }
@@ -374,6 +418,7 @@ public final class AppModel {
         syncLan()
         syncNightscout()
         syncLibreLinkUp()
+        syncCareLink()
         monitoringChanged(from: wasMonitoring)
         if let alerts { alerts.setMirroring(followMonitoring && alerts.settings.source == .wearer) }
         applyTreatments()
@@ -418,6 +463,14 @@ public final class AppModel {
         case .follow: lastSnapshot?.identity.map { KeptHistory.id(.sukrara, $0) }
         case .libreLinkUp:
             libreLinkUpSnapshot.patient.isEmpty ? nil : KeptHistory.id(.libreLinkUp, libreLinkUpSnapshot.patient)
+        case .careLink:
+            careLinkSnapshot.username.isEmpty
+                ? nil
+                : KeptHistory.id(
+                    .miniMed,
+                    CareLinkState.whose(
+                        account: careLinkSnapshot.username,
+                        patient: careLinkSnapshot.role == .carepartner ? careLinkSnapshot.patient : nil))
         case .nightscout: nightscoutSent.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
         case .lan: KeptHistory.id(.lanJuggluco, "network")
         case .none: nil
@@ -528,12 +581,28 @@ public final class AppModel {
         feedWidget()
     }
 
+    /// What MiniMed's CareLink channel said: its readings feed the card and the alerts while MiniMed is the source, the
+    /// pump's manual boluses and meals with this Mac's own log the marks, the quiets and the export.
+    func apply(careLink snapshot: CareLinkSnapshot) {
+        let wasMonitoring = monitoring
+        let wasActive = careLinkActive
+        careLinkSnapshot = snapshot
+        monitoringChanged(from: wasMonitoring)
+        onCareLink?(snapshot)
+        guard careLinkActive || wasActive || wasMonitoring else { return }
+        applyTreatments()
+        applySensor()
+        apply(readings: monitoredReadings)
+        feedWidget()
+    }
+
     /// The readings the card and the alert rules use: following wins over Juggluco and the online sources (never two
     /// people's mixed; only one of them is ever the source).
     private var monitoredReadings: [Reading] {
         if followMonitoring { return followReadings }
         if lanMonitoring { return lanSnapshot.readings }
         if nightscoutMonitoring { return nightscoutSnapshot.readings }
+        if careLinkMonitoring { return careLinkSnapshot.readings }
         return libreLinkUpMonitoring ? libreLinkUpSnapshot.readings : []
     }
 
@@ -560,6 +629,10 @@ public final class AppModel {
         } else if libreLinkUpMonitoring {
             kind = .libreLinkUp
             said = libreLinkUpSnapshot.sensor.map { SensorLives.Said(id: $0.serial, start: $0.start) }
+        } else if careLinkMonitoring {
+            // CareLink says the end (the time left), never the start: start = end − the wear length
+            kind = .miniMed
+            said = careLinkSnapshot.sensor.map { SensorLives.Said(id: $0.id, end: $0.end) }
         } else {
             return nil
         }
@@ -578,7 +651,11 @@ public final class AppModel {
                 ? nightscoutSnapshot.treatments.filter { !$0.del }
                 : libreLinkUpActive
                     ? libreLinkUpSnapshot.treatments.filter { !$0.del }
-                    : lanActive ? lanSnapshot.treatments.filter { !$0.del } : []
+                    : careLinkActive
+                        // the pump's manual boluses and meals (read-only, D4) beside this Mac's own entries
+                        ? (careLinkSnapshot.treatments.filter { !$0.del } + careLinkSnapshot.fromPump.map(\.treatment))
+                            .sorted { ($0.t, $0.id) < ($1.t, $1.id) }
+                        : lanActive ? lanSnapshot.treatments.filter { !$0.del } : []
         // the alert rules hear the wearer's treatments as before (also before a reading), Nightscout's while it is
         // the source
         let heard = followsSource ? followed : live
@@ -619,7 +696,7 @@ public final class AppModel {
         if nightscoutMonitoring { return .itsApp }
         if libreLinkUpMonitoring { return .libreApp }
         // MiniMed: the pump reads its sensor (a new one is started on the pump)
-        return sourceKind == .miniMed ? .pump : .here
+        return careLinkMonitoring || sourceKind == .miniMed ? .pump : .here
     }
 
     /// Monitoring started, stopped or moved to the other source: the alert rules forget the old one and the history
@@ -630,7 +707,9 @@ public final class AppModel {
             followMonitoring
             ? .follow
             : lanMonitoring
-                ? .lan : nightscoutMonitoring ? .nightscout : libreLinkUpMonitoring ? .libreLinkUp : .none
+                ? .lan
+                : nightscoutMonitoring
+                    ? .nightscout : libreLinkUpMonitoring ? .libreLinkUp : careLinkMonitoring ? .careLink : .none
         // stopped, or straight from Juggluco to a wearer (or back): the episodes were about the other readings
         if wasMonitoring && (!monitoring || (historySource != .none && source != historySource)) {
             alerts?.resetMonitoring()
@@ -754,6 +833,69 @@ public final class AppModel {
     func writeLibreLinkUp(_ treatment: Treatment) async -> Bool {
         guard libreLinkUpActive, let libreLinkUp else { return false }
         return await libreLinkUp.write(treatment)
+    }
+
+    /// Hands whom CareLink reads to the MiniMed source while it is the source (and nobody followed is read), else off.
+    private func syncCareLink() {
+        guard careLink != nil else { return }
+        let waiting = follower != nil && !followerKnown && sourceKind != .miniMed
+        let want = followMonitoring || waiting || sourceKind != .miniMed ? nil : careLinkConfig
+        guard want != careLinkSent else { return }
+        careLinkSent = want
+        toCareLink { await $0.set(want) }
+    }
+
+    /// Runs `step` on the CareLink channel after every earlier one.
+    private func toCareLink(_ step: @escaping @Sendable (any CareLinkSourcing) async -> Void) {
+        guard let careLink else { return }
+        let previous = careLinkTask
+        careLinkTask = Task {
+            await previous?.value
+            await step(careLink)
+        }
+    }
+
+    /// Try Again on the CareLink channel.
+    func retryCareLink() {
+        guard careLinkSent != nil else { return }
+        toCareLink { await $0.retry() }
+    }
+
+    /// The sign-in's first half: Medtronic's page for `country`; nil when this run has no CareLink source.
+    func beginCareLink(country: String) async -> CareLinkBegin? {
+        guard let careLink else { return nil }
+        await careLinkTask?.value
+        return await careLink.begin(country: country)
+    }
+
+    /// The sign-in's second half: what the browser came back with (nil = closed).
+    func finishCareLink(callback: URL?) async -> CareLinkConnectResult? {
+        guard let careLink else { return nil }
+        await careLinkTask?.value
+        return await careLink.finish(callback: callback)
+    }
+
+    /// *Try Again* after no one shared with a care partner account.
+    func recheckCareLink(saved: String?) async -> CareLinkConnectResult? {
+        guard let careLink else { return nil }
+        await careLinkTask?.value
+        return await careLink.recheck(saved: saved)
+    }
+
+    /// *Sign Out of CareLink* (confirmed): the session ends, the tokens go; the readings and logs stay.
+    func signOutCareLink() {
+        toCareLink { await $0.signOut() }
+        let task = careLinkTask
+        Task { [weak self] in
+            await task?.value
+            self?.keptRevision += 1
+        }
+    }
+
+    /// Writes one of this Mac's treatments into the MiniMed source's own log (the pump's stay read-only).
+    func writeCareLink(_ treatment: Treatment) async -> Bool {
+        guard careLinkActive, let careLink else { return false }
+        return await careLink.write(treatment)
     }
 
     /// Runs `step` on the Juggluco source after every earlier one (switching, Try Again and stop stay in order).
@@ -937,6 +1079,7 @@ public final class AppModel {
         let lan = self.lan
         let nightscout = self.nightscout
         let libreLinkUp = self.libreLinkUp
+        let careLink = self.careLink
         Task { [weak self] in
             let loaded: [Reading] =
                 switch source {
@@ -944,6 +1087,7 @@ public final class AppModel {
                 case .lan: await lan?.readings(since: since) ?? []
                 case .nightscout: await nightscout?.readings(since: since) ?? []
                 case .libreLinkUp: await libreLinkUp?.readings(since: since) ?? []
+                case .careLink: await careLink?.readings(since: since) ?? []
                 case .none: []
                 }
             let (before, marks) = await Self.continuation(of: identity, in: kept)
@@ -1028,7 +1172,7 @@ public final class AppModel {
         // shown over the stored readings too: with the Keychain unreadable no new reading can arrive, and the alerts
         // go on over the last ones (no data included) while the runtime retries
         // the link's reasons only while it is the source (Appendix G finding 14)
-        let ownSource = !followsSource || lanMonitoring || ownLogActive || libreLinkUpUnset
+        let ownSource = !followsSource || lanMonitoring || ownLogActive || libreLinkUpUnset || careLinkUnset
         if keychainUnreadable, !ownSource { return .broken(.keyUnreadable) }
         if case .broken(let why) = link, !ownSource { return .broken(why) }
         // every new reading of the wearer's is dropped until one of the apps updates: said over the last value too
@@ -1038,21 +1182,24 @@ public final class AppModel {
             if followMonitoring { return .wearer(wearerQuiet) }
             if nightscoutMonitoring { return Self.nightscoutWait(nightscoutSnapshot, now: clock.now) }
             if libreLinkUpMonitoring { return Self.libreLinkUpWait(libreLinkUpSnapshot, now: clock.now) }
+            if careLinkMonitoring { return Self.careLinkWait(careLinkSnapshot, now: clock.now) }
             return lanMonitoring ? Self.lanWait(lanSnapshot.state) : nil
         }
         if !followMonitoring, lanSent != nil, let wait = Self.lanWait(lanSnapshot.state) { return wait }
         if nightscoutActive, let wait = Self.nightscoutWait(nightscoutSnapshot, now: clock.now) { return wait }
         if libreLinkUpActive, let wait = Self.libreLinkUpWait(libreLinkUpSnapshot, now: clock.now) { return wait }
+        if careLinkActive, let wait = Self.careLinkWait(careLinkSnapshot, now: clock.now) { return wait }
         // a sensor warming up before any reading: the card's warm-up, not a reason
         if nightscoutActive, nightscoutSnapshot.health(at: clock.now) == .warmingUp { return nil }
         if libreLinkUpActive, libreLinkUpSnapshot.health(at: clock.now) == .warmingUp { return nil }
+        if careLinkActive, careLinkSnapshot.health(at: clock.now) == .warmingUp { return nil }
+        if careLinkUnset { return .careLink(careLinkSnapshot.signInAgain ? .signedOut : .notSignedIn) }
         if libreLinkUpUnset { return .libreLinkUp(.notSignedIn) }
         switch sourceKind {
         case .nightscout: return nightscoutActive ? nil : .nightscout(.noSite)
         case .libreLinkUp: return .libreLinkUp(.notSignedIn)
         case .lanJuggluco: return Self.lanWait(lanSnapshot.state) ?? .juggluco(.looking)
-        // nothing reads MiniMed on the Mac until M4 (the CareLink client, docs/51): as if no source were picked
-        case .miniMed: return .noSource
+        case .miniMed: return careLinkActive ? nil : .careLink(.notSignedIn)
         case .sukrara: break
         case nil:
             // no source: left a link with nothing picked (or never answered), and nothing followed
@@ -1169,6 +1316,25 @@ public final class AppModel {
         }
     }
 
+    /// Why MiniMed's CareLink channel gives no reading now (contracts/sources/health.json; docs/51 "States and
+    /// exits"), nil while it is live.
+    static func careLinkWait(_ snapshot: CareLinkSnapshot, now: Date) -> NoDataReason? {
+        switch snapshot.health(at: now) {
+        case .connecting: .careLink(.connecting)
+        // warming up: the card says it (the sensor's life), nothing is wrong
+        case .live, .late, .warmingUp: nil
+        case .noNewReadings:
+            snapshot.quietSince.map { .careLink(.silent(since: $0.timeIntervalSince1970)) } ?? .careLink(.noGlucose)
+        case .offline: .careLink(.offline)
+        case .unreachable: .careLink(.unreachable)
+        case .signedOut: snapshot.username.isEmpty ? .careLink(.notSignedIn) : .careLink(.signedOut)
+        case .rateLimited: .careLink(.rateLimited)
+        case .notShared:
+            snapshot.choose ? .careLink(.choose) : snapshot.pickedGone ? .careLink(.pickedGone) : .careLink(.notShared)
+        case .stopped, .actionNeeded, .maintenance: .careLink(.stopped)
+        }
+    }
+
     /// Why Juggluco gives no reading (nil when it is off).
     static func lanWait(_ state: LanState) -> NoDataReason? {
         switch state {
@@ -1236,6 +1402,7 @@ public final class AppModel {
         retryLan()  // Juggluco's stream died with the network too: look again now, not after the backoff
         retryNightscout()
         retryLibreLinkUp()
+        retryCareLink()
     }
 
     /// The Mac's network path changed: the online sources say *No internet* while it is down and ask again when it's
@@ -1243,6 +1410,7 @@ public final class AppModel {
     func network(online: Bool) {
         toNightscout { await $0.network(online: online) }
         toLibreLinkUp { await $0.network(online: online) }
+        toCareLink { await $0.network(online: online) }
     }
 
     /// The clock changed (also small NTP corrections): re-read the time and re-check the alerts; the connections stay.
@@ -1277,14 +1445,17 @@ public final class AppModel {
         toNightscout { await $0.set(nil) }
         libreLinkUpSent = nil
         toLibreLinkUp { await $0.set(nil) }
+        careLinkSent = nil
+        toCareLink { await $0.set(nil) }
         await lanTask?.value
         await nightscoutTask?.value
         await libreLinkUpTask?.value
+        await careLinkTask?.value
         await follower?.stop()
     }
 }
 
 /// Where the history was loaded from.
 private enum HistorySource {
-    case none, follow, lan, nightscout, libreLinkUp
+    case none, follow, lan, nightscout, libreLinkUp, careLink
 }

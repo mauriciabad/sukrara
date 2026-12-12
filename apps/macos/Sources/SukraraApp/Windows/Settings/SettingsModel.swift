@@ -23,6 +23,8 @@ public final class SettingsModel {
     public let nightscout: NightscoutModel
     /// LibreLinkUp (Settings › Source, setup's Connect).
     public let libreLinkUp: LibreLinkUpModel
+    /// MiniMed's CareLink (Settings › Source, setup's sign-in).
+    public let careLink: CareLinkModel
     /// Whose glucose and where it comes from (Settings › Source, setup's two steps).
     public let source: SourceChoiceModel
     /// The sensor's start and wear length of a source that doesn't say them (Settings › Source › *Sensor*).
@@ -81,6 +83,7 @@ public final class SettingsModel {
         self.juggluco = JugglucoModel(store: store)
         self.nightscout = NightscoutModel(store: store)
         self.libreLinkUp = LibreLinkUpModel(store: store)
+        self.careLink = CareLinkModel(store: store)
         self.source = SourceChoiceModel(store: store)
         self.sensorLife = SensorLifeModel(store: store)
         self.leave = LeaveLinkModel()

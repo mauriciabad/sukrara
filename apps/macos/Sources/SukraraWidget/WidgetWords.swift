@@ -58,6 +58,12 @@ struct WidgetWords: Sendable {
                     "LibreView maintenance", until.map { "Until \(Self.clock($0))" } ?? "Glucose comes back by itself"
                 )
             case .libreLinkUp: return ("No reading from LibreLinkUp", why)
+            case .careLink(.notSignedIn): return ("Not signed in to CareLink", "Open Sukrara to sign in")
+            case .careLink(.connecting): return ("Connecting to CareLink", "Over the internet")
+            case .careLink(.offline): return ("No internet", "Sukrara catches up when you're back")
+            case .careLink(.silent): return ("Nothing new from CareLink", "MiniMed Mobile hasn't uploaded")
+            case .careLink(.signedOut): return ("CareLink signed Sukrara out", "Open Sukrara to sign in again")
+            case .careLink: return ("No reading from CareLink", why)
             }
         })
 
@@ -106,6 +112,14 @@ struct WidgetWords: Sendable {
                     until.map { "Hasta las \(Self.clock($0))" } ?? "La glucosa vuelve sola"
                 )
             case .libreLinkUp: return ("Sin lecturas de LibreLinkUp", why)
+            case .careLink(.notSignedIn):
+                return ("No has iniciado sesión en CareLink", "Abre Sukrara para iniciar sesión")
+            case .careLink(.connecting): return ("Conectando con CareLink", "Por internet")
+            case .careLink(.offline): return ("Sin internet", "Sukrara se pone al día cuando vuelva")
+            case .careLink(.silent): return ("Nada nuevo de CareLink", "MiniMed Mobile no ha subido datos")
+            case .careLink(.signedOut):
+                return ("CareLink cerró la sesión de Sukrara", "Abre Sukrara para volver a entrar")
+            case .careLink: return ("Sin lecturas de CareLink", why)
             }
         })
 

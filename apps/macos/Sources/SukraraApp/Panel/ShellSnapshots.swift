@@ -64,6 +64,22 @@
             func write(_ treatment: Treatment) -> Bool { false }
         }
 
+        /// MiniMed's CareLink that only ever says `snapshot` (nothing is asked of CareLink).
+        private actor StillCareLink: CareLinkSourcing {
+            let snapshot: CareLinkSnapshot
+            init(_ snapshot: CareLinkSnapshot) { self.snapshot = snapshot }
+            func snapshots() -> AsyncStream<CareLinkSnapshot> { AsyncStream { $0.yield(snapshot) } }
+            func set(_ config: CareLinkConfig?) {}
+            func begin(country: String) -> CareLinkBegin { .unreachable }
+            func finish(callback: URL?) -> CareLinkConnectResult { .cancelled }
+            func recheck(saved: String?) -> CareLinkConnectResult { .unreachable }
+            func signOut() {}
+            func retry() {}
+            func network(online: Bool) {}
+            func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
+            func write(_ treatment: Treatment) -> Bool { false }
+        }
+
         static func scenes() -> [(String, Scene)] {
             let now = Date()
             let day = RealisticSynthetic.readings(until: now.timeIntervalSince1970 - 60, days: 1).map {
@@ -91,6 +107,7 @@
                 mode: LaunchMode = .normal, scroll: ChartScroll = ChartScroll(),
                 keychainUnreadable: Bool = false, update: Updates.Reminder = .none, nearby: NearbyState? = nil,
                 relays: Int? = 3, nightscout: NightscoutSnapshot? = nil, libreLinkUp: LibreLinkUpSnapshot? = nil,
+                careLink: CareLinkSnapshot? = nil,
                 followUpdate: FollowerSession.FollowUpdate? = nil, act: (AlertController) -> Void = { _ in }
             ) -> Scene {
                 var own = AlertSettings()
@@ -107,7 +124,14 @@
                 if case .available(let version, let ready) = update { updates.found(version: version, ready: ready) }
                 let model = AppModel(
                     plan: plan, alerts: controller, updates: updates, nightscout: nightscout.map(StillNightscout.init),
-                    libreLinkUp: libreLinkUp.map(StillLibreLinkUp.init))
+                    libreLinkUp: libreLinkUp.map(StillLibreLinkUp.init), careLink: careLink.map(StillCareLink.init))
+                if let careLink {
+                    // MiniMed (CareLink) as the source: its readings and the sensor's end
+                    model.sourceKind = .miniMed
+                    model.careLinkConfig = CareLinkConfig(patient: "")
+                    model.apply(FollowerSnapshot.empty)
+                    model.apply(careLink: careLink)
+                }
                 if let libreLinkUp {
                     // LibreLinkUp as the source: its readings and the sensor's serial and start
                     model.sourceKind = .libreLinkUp
@@ -131,7 +155,7 @@
                 snapshot.update = followUpdate
                 let start = Int(now.timeIntervalSince1970) - 6 * 86400
                 snapshot.sensor = WearerSensor(start: start, end: start + 14 * 86400, warmupEnd: start + 3600)
-                if nightscout == nil && libreLinkUp == nil { model.apply(snapshot) }
+                if nightscout == nil && libreLinkUp == nil && careLink == nil { model.apply(snapshot) }
                 act(controller)
                 controller.refreshUI()
                 model.notificationPermission = permission
@@ -307,7 +331,42 @@
                             ]))
                 ),
             ]
-            return nightscout + libreLinkUp + styles + [
+            // MiniMed (CareLink) as the source: live (its path badge), signed out by CareLink, MiniMed Mobile not
+            // uploading (the blank answer)
+            func carelink(
+                _ readings: [Reading], outcome: SourceHealth.Outcome = .ok, signInAgain: Bool = false,
+                blank: Bool = false
+            ) -> CareLinkSnapshot {
+                CareLinkSnapshot(
+                    username: "lucia_g", role: .patient, signInAgain: signInAgain, running: true, outcome: outcome,
+                    readings: readings, monitoring: true,
+                    fromPump: [
+                        CareLinkTreatment(
+                            id: "b1", t: Int(now.timeIntervalSince1970) - 5400, kind: .rapid, amount: 6.5),
+                        CareLinkTreatment(id: "m1", t: Int(now.timeIntervalSince1970) - 5400, kind: .carbs, amount: 55),
+                    ],
+                    sensor: CareLinkSensor(id: "s", end: Int(now.timeIntervalSince1970) + 9 * 86_400, state: .active),
+                    blank: blank, lastUpload: readings.last.map { $0.t.addingTimeInterval(84) })
+            }
+            let careLink: [(String, Scene)] = [
+                (
+                    "panel-carelink-live",
+                    scene(link: .notFollowing, readings: [], careLink: carelink(ending(142, rate: 1.5, age: 100)))
+                ),
+                (
+                    "panel-carelink-signedout",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        careLink: carelink(ending(126, rate: 0, age: 35 * 60), outcome: .refused, signInAgain: true))
+                ),
+                (
+                    "panel-carelink-blank",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        careLink: carelink(ending(98, rate: -0.2, age: 40 * 60), blank: true))
+                ),
+            ]
+            return nightscout + libreLinkUp + careLink + styles + [
                 // in range, every range's colour and stale on the bar, over a wallpaper and with Reduce Transparency
                 ("menubar-inks", inks),
                 ("panel-following", scene(readings: ending(112, rate: -0.4))),

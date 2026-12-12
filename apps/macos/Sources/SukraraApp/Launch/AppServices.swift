@@ -30,6 +30,9 @@ final class AppServices: ServiceStarting {
     /// LibreLinkUp: created idle, switched on and off by `AppModel` while it is the person's source (its account in
     /// the Keychain).
     private(set) var libreLinkUp: LibreLinkUpSource?
+    /// MiniMed's CareLink: created idle, switched on and off by `AppModel` while MiniMed is the person's source (its
+    /// tokens in the Keychain).
+    private(set) var careLink: CareLinkSource?
     /// Hands the card to the widgets (App Group file + timeline reloads). Fed by `AppModel` on every change.
     private(set) var widget: WidgetFeed?
     /// Makes the Mac's camera for the QR scanner (`SystemCamera`; it opens the camera only while the scanner is on
@@ -209,6 +212,10 @@ final class AppServices: ServiceStarting {
             libreLinkUp = LibreLinkUpSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "librelinkup", directoryHint: .isDirectory),
                 kept: plan.data.paths.kept, secrets: secrets)
+        case .careLink:
+            careLink = CareLinkSource.files(
+                directory: plan.data.paths.appSupport.appending(path: "carelink", directoryHint: .isDirectory),
+                kept: plan.data.paths.kept, secrets: secrets)
         }
     }
 
@@ -231,6 +238,7 @@ final class AppServices: ServiceStarting {
         var follower: (any FollowerService)? = follower
         var nightscout: (any NightscoutSourcing)? = nightscout
         var libreLinkUp: (any LibreLinkUpSourcing)? = libreLinkUp
+        var careLink: (any CareLinkSourcing)? = careLink
         #if DEBUG
             if plan.mode == .fixture { follower = FixtureFollower(kept: plan.data.paths.kept) }
             // a dev run asked to: the online sources against servers on this Mac (Appendix G finding 17)
@@ -247,11 +255,17 @@ final class AppServices: ServiceStarting {
                         directory: support.appending(path: "librelinkup", directoryHint: .isDirectory),
                         kept: plan.data.paths.kept, secrets: secrets, http: LoopbackLibreLinkUpHTTP(base: base))
                 }
+                if careLink == nil, let base = DevOnline.careLink(env) {
+                    careLink = CareLinkSource.files(
+                        directory: support.appending(path: "carelink", directoryHint: .isDirectory),
+                        kept: plan.data.paths.kept, secrets: secrets, http: LoopbackCareLinkHTTP(base: base))
+                }
             }
         #endif
         return AppModel(
             plan: plan, clock: clock, alerts: alerts, updates: updates, loginItem: loginItem, follower: follower,
-            widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, kept: plan.data.paths.kept)
+            widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, careLink: careLink,
+            kept: plan.data.paths.kept)
     }
 }
 
