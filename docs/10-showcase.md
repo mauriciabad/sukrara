@@ -1282,7 +1282,7 @@ rows that name LibreLinkUp, unaltered (Abbott's "a" kept).
 
 **MiniMed Mobile's icon (Mac, #216, 2026-12-12).** The MiniMed source (CareLink on the Mac) shows MiniMed Mobile's app
 icon, the app that uploads the pump's glucose to CareLink and that the person knows from their phone: the square art
-its [App Store listing](https://apps.apple.com/es/app/minimed-mobile/id1464664725) publishes, unchanged, at 256 px
+its [App Store listing](https://apps.apple.com/gb/app/minimed-mobile/id1464664725) publishes, unchanged, at 256 px
 (`ServiceIcons/minimed.png`). Shown only on rows that name MiniMed or CareLink (the source, its *Account* row, *Also
 saved*), unaltered.
 

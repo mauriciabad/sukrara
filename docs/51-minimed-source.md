@@ -502,7 +502,7 @@ sensor start from MiniMed's warm-up message (#291); other apps on the same reade
 
 Product design:
 
-1. CareLink Connect reviews: [App Store US](https://apps.apple.com/us/app/carelink-connect-us/id1535972481?see-all=reviews&platform=iphone), [App Store AU](https://apps.apple.com/au/app/carelink-connect/id1467892577), [Google Play](https://play.google.com/store/apps/details?id=com.medtronic.diabetes.carepartner&hl=en_US)
+1. CareLink Connect reviews: [App Store US](https://apps.apple.com/us/app/carelink-connect-us/id1535972481?see-all=reviews&platform=iphone), [App Store AU](https://apps.apple.com/au/app/carelink-connect/id1467892577), [Google Play](https://play.google.com/store/apps/details?id=com.medtronic.diabetes.carepartner&hl=en)
 2. Medtronic: [Setting up CareLink Connect](https://www.medtronicdiabetes.com/customer-support/minimed-780g-system-support/setting-up-carelink-connect-app), [How care partners follow](https://www.medtronicdiabetes.com/res/docs/How-to-set-up-care-partners.pdf)
 3. [AuthTabIntent](https://developer.android.com/reference/androidx/browser/auth/AuthTabIntent), [passkeys architecture (Auth Tab, Chrome 137)](https://developer.android.com/identity/passkeys/architecture)
 4. [ASWebAuthenticationSession.Callback.customScheme](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession/callback/customscheme(_:))
