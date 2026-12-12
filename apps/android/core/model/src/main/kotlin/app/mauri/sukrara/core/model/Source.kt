@@ -59,6 +59,11 @@ enum class SourceChannel(
     val delaySeconds: Int,
     val backfill: Boolean,
     val readings: Set<SourceId>,
+    /**
+     * This app reads it already. A source is offered to a person only through a channel that is ([SourceKind.offered]):
+     * MiniMed's CareLink lands in docs/51 M3, so until then someone else's MiniMed is in no picker.
+     */
+    val built: Boolean,
 ) {
     /** MiniMed Mobile's ongoing status notification, read on this phone (docs/49): your glucose only. */
     Notification(
@@ -68,6 +73,7 @@ enum class SourceChannel(
         delaySeconds = 65,
         backfill = false,
         readings = setOf(SourceId.MiniMed),
+        built = false,
     ),
 
     /** Medtronic's CareLink: the wearer's own login, or a care partner's account for someone else's glucose. */
@@ -78,6 +84,7 @@ enum class SourceChannel(
         delaySeconds = 90,
         backfill = true,
         readings = setOf(SourceId.CareLink),
+        built = false,
     ),
 }
 
@@ -111,11 +118,6 @@ enum class SourceKind(
      * channels that bring it ([offline] etc. with a person).
      */
     val channels: List<SourceChannel> = emptyList(),
-    /**
-     * The picker and setup offer it. False while the source has no working channel yet: MiniMed until its notification
-     * channel (docs/51 M2) or CareLink (M3) lands; a stored MiniMed answer still reads (nothing stores one yet).
-     */
-    val offered: Boolean = true,
 ) {
     /** Sukrara reads the sensor itself (a Libre 3 by NFC + Bluetooth, the other families by Bluetooth). */
     Sensor(
@@ -184,7 +186,7 @@ enum class SourceKind(
     /**
      * A MiniMed 780G (docs/51): MiniMed Mobile's notification on this phone (offline) and Medtronic's CareLink (online,
      * 24 h back, boluses and meals, the sensor's time left), one source with two channels. Someone else's glucose comes
-     * through CareLink only (a care partner account). Not offered yet ([offered]).
+     * through CareLink only (a care partner account), offered once that channel is built ([offered]).
      */
     MiniMed(
         "miniMed",
@@ -198,7 +200,6 @@ enum class SourceKind(
         life = SourceLife.MaybeEnd,
         wear = SettingsSpec.Keys.MINI_MED_WEAR,
         channels = listOf(SourceChannel.Notification, SourceChannel.CareLink),
-        offered = false,
     ),
 
     /** Sukrara on another phone or Mac shares it (over the internet, or Bluetooth nearby): a Sukrara stream. */
@@ -215,6 +216,12 @@ enum class SourceKind(
         wear = null,
     ),
     ;
+
+    /**
+     * The picker and setup offer it for [person]: a source of one way always; a source with channels when one that brings
+     * [person]'s glucose is [SourceChannel.built] (a stored answer still reads).
+     */
+    fun offered(person: Person): Boolean = person in persons && (channels.isEmpty() || channelsFor(person).any { it.built })
 
     /** The channels that bring [person]'s glucose (all of them for a source of one way: none listed). */
     fun channelsFor(person: Person): List<SourceChannel> = channels.filter { person in it.persons }
@@ -246,7 +253,7 @@ enum class SourceKind(
         fun of(id: String?): SourceKind? = entries.firstOrNull { it.id == id }
 
         /** The sources the picker offers for [person], in the picker's order (grouped); never one not [offered] yet. */
-        fun forPerson(person: Person): List<SourceKind> = entries.filter { it.offered && person in it.persons }
+        fun forPerson(person: Person): List<SourceKind> = entries.filter { it.offered(person) }
     }
 }
 

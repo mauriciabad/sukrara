@@ -218,17 +218,26 @@ fun TidepoolContent(
                 summary = off ?: stringResource(if (s.fromLibreLinkUp) R.string.in_tp_from_llu_on else R.string.in_tp_from_llu_off),
             )
         }
-        // an online source's data (contracts/sources/outputs.json "off"): its site may already send it to Tidepool
-        if (state.role?.kind == SourceKind.Nightscout || s.fromSource) {
+        // an online source's data, or a MiniMed pump's (contracts/sources/outputs.json "off"): its site, or CareLink, may
+        // already send it to Tidepool
+        val pump = state.role?.kind == SourceKind.MiniMed
+        if (state.role?.kind == SourceKind.Nightscout || pump || s.fromSource) {
             SwitchRow(
-                stringResource(R.string.in_tp_from_source),
+                stringResource(if (pump) R.string.in_tp_from_minimed else R.string.in_tp_from_source),
                 s.fromSource,
                 { v ->
                     actions.change { it.copy(fromSource = v) }
                 },
                 enabled = on || s.fromSource,
                 summary =
-                    off ?: stringResource(if (s.fromSource) R.string.in_tp_from_source_on else R.string.in_tp_from_source_summary),
+                    off ?: stringResource(
+                        when {
+                            pump && s.fromSource -> R.string.in_tp_from_minimed_on
+                            pump -> R.string.in_tp_from_minimed_summary
+                            s.fromSource -> R.string.in_tp_from_source_on
+                            else -> R.string.in_tp_from_source_summary
+                        },
+                    ),
             )
         }
     }

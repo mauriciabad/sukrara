@@ -464,6 +464,9 @@
     <string name="in_tp_from_source">Glucose and treatments from Nightscout</string>
     <string name="in_tp_from_source_summary">Off: your site may send them to Tidepool itself, and twice would count double</string>
     <string name="in_tp_from_source_on">Sent to Tidepool. If your site sends them too, they count twice there</string>
+    <string name="in_tp_from_minimed">Glucose from MiniMed</string>
+    <string name="in_tp_from_minimed_summary">Off: CareLink may send it to Tidepool already, and twice would count double</string>
+    <string name="in_tp_from_minimed_on">Sent to Tidepool. If CareLink sends it too, it counts twice there</string>
     <string name="in_status_libre_app_stopped">Stopped since %1$s: the Libre app stopped sending your glucose to LibreLinkUp right after Sukrara signed in to LibreView. In the Libre app, sign out and sign in again, then tap here.</string>
     <string name="in_lv_beside_title">Beside the Libre app</string>
     <string name="in_lv_beside_text">The Libre app sends your glucose to LibreView. Sukrara sends your insulin, carbs and notes, which your clinic sees under the device %1$s. Log each treatment in one app only: one logged in both shows twice.</string>

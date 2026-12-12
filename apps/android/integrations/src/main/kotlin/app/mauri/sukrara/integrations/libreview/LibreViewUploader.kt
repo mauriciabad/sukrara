@@ -230,11 +230,11 @@ class LibreViewUploader(
 
     val intervalFlow: Flow<Double> = settings.flow(INTERVAL)
 
-    /** The wearer's newest reading from this phone's own sensor (any source: what LibreView should get). */
+    /** The wearer's newest reading from this phone's own sensor (what LibreView should get: never a pump's, docs/51 D10). */
     private val newest: Flow<Reading?> =
         latest
             .map { r ->
-                r?.takeIf { it.source in SourceId.FirstHand && it.source !in SourceId.Online }
+                r?.takeIf { it.source in SourceId.FirstHand && it.source !in SourceId.Online && it.source !in SourceId.Pump }
             }.distinctUntilChanged()
 
     /**

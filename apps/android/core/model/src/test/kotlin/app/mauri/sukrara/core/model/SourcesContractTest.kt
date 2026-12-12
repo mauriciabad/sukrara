@@ -101,10 +101,11 @@ class SourcesContractTest {
     @Test
     fun `a source not offered yet is in no picker`() {
         for (person in Person.entries) {
-            assertEquals(SourceKind.entries.filter { it.offered && person in it.persons }, SourceKind.forPerson(person))
+            assertEquals(SourceKind.entries.filter { it.offered(person) }, SourceKind.forPerson(person))
         }
-        // MiniMed waits for its notification channel (docs/51 M2) or CareLink (M3)
-        assertEquals(false, SourceKind.MiniMed.offered)
+        // MiniMed: your glucose once its notification channel's UI lands (docs/51 M2); someone else's with CareLink (M3)
+        assertEquals(false, SourceKind.MiniMed.offered(Person.Yours))
+        assertEquals(false, SourceKind.MiniMed.offered(Person.Theirs))
     }
 
     @Test

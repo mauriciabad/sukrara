@@ -458,6 +458,9 @@
     <string name="in_tp_from_source">Glucosa y tratamientos de Nightscout</string>
     <string name="in_tp_from_source_summary">Desactivado: tu sitio puede enviarlos a Tidepool por sí mismo, y dos veces contarían doble</string>
     <string name="in_tp_from_source_on">Se envían a Tidepool. Si tu sitio también los envía, allí cuentan dos veces</string>
+    <string name="in_tp_from_minimed">Glucosa de MiniMed</string>
+    <string name="in_tp_from_minimed_summary">Desactivado: CareLink puede enviarla ya a Tidepool, y dos veces contaría doble</string>
+    <string name="in_tp_from_minimed_on">Se envía a Tidepool. Si CareLink también la envía, allí cuenta dos veces</string>
     <string name="in_status_libre_app_stopped">Parado desde %1$s: la app Libre dejó de enviar tu glucosa a LibreLinkUp justo después de que Sukrara iniciara sesión en LibreView. En la app Libre, cierra sesión y vuelve a iniciarla; luego toca aquí.</string>
     <string name="in_lv_beside_title">Junto a la app Libre</string>
     <string name="in_lv_beside_text">La app Libre envía tu glucosa a LibreView. Sukrara envía tu insulina, carbohidratos y notas, que tu clínica ve en el dispositivo %1$s. Anota cada tratamiento en una sola app: si lo anotas en las dos, sale dos veces.</string>

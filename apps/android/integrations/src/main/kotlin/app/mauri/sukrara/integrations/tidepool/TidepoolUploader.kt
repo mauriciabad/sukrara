@@ -53,8 +53,8 @@ data class TpSettings(
     /** A follower's own, separate choice to upload the person they follow (off: a follower uploads nothing). */
     val uploadFollowed: Boolean = false,
     /**
-     * Glucose and treatments that came from an online source (a Nightscout site): off unless turned on
-     * (contracts/sources/outputs.json "off"), as the site's own uploader may send them to Tidepool already.
+     * Glucose and treatments that came from an online source (a Nightscout site) or a MiniMed pump: off unless turned on
+     * (contracts/sources/outputs.json "off"), as the site's own uploader (CareLink) may send them to Tidepool already.
      */
     val fromSource: Boolean = false,
     /**
@@ -326,7 +326,7 @@ class TidepoolUploader(
                     !it.imported &&
                         when (it.source) {
                             SourceId.LibreLinkUp, SourceId.LibreLinkUpGraph -> s.fromLibreLinkUp
-                            in SourceId.Online -> s.fromSource
+                            in SourceId.Online, in SourceId.Pump -> s.fromSource
                             else -> true
                         }
                 }
