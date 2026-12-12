@@ -39,12 +39,12 @@ MiniMed Mobile and CareLink. Can she use Sukrara?
   publicly documented (OpenMinimed), but it needs Medtronic's static keys lifted from the app, and it takes the pump's
   only phone slot. The Instinct belongs to the pump, and its NFC gives no glucose.
 - **Developer Options:** MiniMed Mobile 3.4.0 contains the blocker ("we do not allow the app to run on a device with
-  Developer options enabled"), and it kept working with them on, its screen included. The phone's settings say why:
-  it booted at 17:50, MiniMed started at 17:51, and Developer Options and USB debugging were switched on **after**
-  that (their settings rows were written after `boot_count`'s). So the check hasn't run since they went on; most
-  likely it runs when the app starts (not tested: that would stop her app). The next start is a phone restart, a Play
-  update (one installed itself at 03:50 that day) or Android killing the app. **Turn them off when adb is no longer
-  needed.**
+  Developer options enabled"), and Medtronic documents it, but it was **never seen on this phone**: MiniMed kept
+  running with them on, its screen included. Probed on 2026-12-13 (the spike's `SelfTestActivity --es devopts 1`): on
+  this Pixel 7a with **Android 17, an app reads `development_settings_enabled` and `adb_enabled` as 0** while the
+  system holds 1, for apps targeting SDK 36 (MiniMed's target) and 37 alike. If MiniMed checks those settings, its
+  blocker can't fire here; on older Android, where apps read them, it can. A cold start of MiniMed with them on would
+  settle it (not done: the owner's and her call).
 - **Recommendation:** two sources for MiniMed users, used together. The **notification** (Android, offline, every
   5 min, glucose + arrow + active insulin + shield). **CareLink** (both apps, online), which fills gaps, corrects
   the times and brings treatments.
@@ -256,7 +256,7 @@ within 24 h, same country): their own password, and she can remove them without 
 | [28](28-insulin-pump.md) Short answer | "Its Bluetooth protocol has never been documented in public. Data reaches a phone only through MiniMed Mobile → CareLink cloud" | OpenMinimed documents it (still keyed by Medtronic's static keys). Data also reaches the phone **offline** through the notification |
 | 28 §2 table | "Glucose, locally: **no**: cloud only"; "boluses/carbs not yet wired" | locally from the notification; CareLink's `markers` carry boluses and meals |
 | 28 §2 table | "the Instinct needs the newer 'Cumulus' CareLink API … xDrip+'s CareLink Follower is unreliable with it" | "Cumulus" is the v13 `display/message` route every 780G account uses; xDrip+ has read Instinct through it since 2026-01-30 ([#4330](https://github.com/NightscoutFoundation/xDrip/pull/4330)). Read live here |
-| 28, 44 | MiniMed Mobile refuses phones with Developer Options on | the blocker exists, but the running app kept running with them on: checked at launch at most |
+| 28, 44 | MiniMed Mobile refuses phones with Developer Options on | the blocker exists, but on Android 17 apps read Developer Options and USB debugging as off, so it most likely can't fire there; never seen |
 | [44](44-external-sources.md) sources table | official app's notification: "value + often arrow" | holds for MiniMed too (title character + picture); MiniMed Mobile (780G, Instinct included) is an offline notification source with glucose, arrow, active insulin and pump state |
 
 ## For Sukrara
@@ -288,7 +288,7 @@ text parsing of the notification as the main path (the view ids, drawables and M
   `message_icon` and `plgm_state` slots, and every notification outside the status channel (pump alerts, CareLink,
   updates): their layouts and strings are known from the app, their content live is not.
 - How long a refresh token lives; the care partner account.
-- The Developer Options blocker at launch (testing it would stop her app); the timeline above makes it likely.
+- The Developer Options blocker at a cold start (on Android 17 apps read the settings as off, so most likely it can't fire there).
 
 ## Left on the phone and the Mac
 

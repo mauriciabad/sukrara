@@ -26,6 +26,19 @@ import java.util.Locale
 class SelfTestActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.hasExtra("devopts")) {
+            // How an app sees Developer options / USB debugging (docs/51: the field test found Sukrara reading "off")
+            for (key in listOf(android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, android.provider.Settings.Global.ADB_ENABLED)) {
+                val v = try {
+                    android.provider.Settings.Global.getInt(contentResolver, key, -1).toString()
+                } catch (e: Exception) {
+                    "threw $e"
+                }
+                Log.i("MMTEST", "devopts $key = $v")
+            }
+            finish()
+            return
+        }
         val pkg = intent.getStringExtra("package") ?: PKG
         val t = HandlerThread("selftest").apply { start() }
         android.os.Handler(t.looper).post {

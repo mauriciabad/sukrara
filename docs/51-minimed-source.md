@@ -28,6 +28,8 @@ automatic doses, pump status, pump alerts, "pump arrow first", which app rings (
 | D9 | **Developer Options are watched, never changed**: a warning with *Turn off* (opens them) | MiniMed Mobile won't start with them on ([49](49-minimed.md)) | — |
 | D10 | Outputs: LibreView **no**, CareLink **never**, Tidepool **off by default** (CareLink may already reach it), Nightscout, Health Connect, followers, Garmin **yes**, app broadcasts **no** this round (a loop must not dose from a notification read) | the UX design said Tidepool on, the engineering plan off: off is the safe default for doubled data |
 
+*D9, field test 2026-12-13: on Android 17 an app reads Developer Options and USB debugging as off (0) while they are on, for SDK 36 and 37 targets alike, so the warning never shows there and MiniMed's own blocker most likely can't fire either ([49](49-minimed.md)); the watch stays for older Android, where apps read them.*
+
 ## The person and journeys (product design)
 
 **Lucía, 780G + Instinct + MiniMed Mobile EU on a Pixel, Spain, mg/dL.** The pump boluses, corrects every 5 min and
