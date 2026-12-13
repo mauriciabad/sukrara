@@ -8,10 +8,16 @@ import SukraraCore
 /// The doctor's report for the last `days` (LibreView's AGP page, Android's ReportCard): time in the five ranges with
 /// each share's consensus goal, average glucose, GMI, variability (CV) and the share of the window with sensor data.
 /// Every number and its text comes from here (`GlucoseMetrics`, `ShareText`, `Goal`); the window only lays it out.
+/// The periods and the window: contracts/graph/report/report.json (Android's `Report` the same).
 public struct GlucoseReport: Equatable, Sendable {
-    /// The report's periods (days), the window's segmented control.
-    public static let periods = [1, 7, 14, 30]
+    /// The report's periods (days), the window's segmented control: 90 = the history this Mac keeps.
+    public static let periods = [1, 7, 14, 30, 90]
     public static let defaultDays = 14
+    /// A period ends at now rounded down to this: the report is counted again every 5 minutes, not every reading.
+    public static let step: TimeInterval = 300
+
+    /// Where a period counted at `now` ends (epoch s).
+    public static func end(_ now: TimeInterval) -> TimeInterval { (now / step).rounded(.down) * step }
 
     /// One line of the time-in-ranges table, high on top.
     public struct Row: Equatable, Sendable, Identifiable {
@@ -62,7 +68,8 @@ public struct GlucoseReport: Equatable, Sendable {
         _ readings: [GraphReading], days: Int, now: TimeInterval, config: GraphConfig, unit: GlucoseUnit
     ) -> GlucoseReport {
         let b = config.bands.sane()
-        let m = GlucoseMetrics.of(readings, from: now - TimeInterval(days) * 86400, to: now, bands: b)
+        let to = end(now)
+        let m = GlucoseMetrics.of(readings, from: to - TimeInterval(days) * 86400, to: to, bands: b)
         let t = m.tir
         // every number in the card's language, like the values: "5,2", "6,8 %" in Spanish
         let locale = CardWords.current.locale

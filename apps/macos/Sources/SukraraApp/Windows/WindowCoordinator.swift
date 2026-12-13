@@ -46,7 +46,10 @@ final class WindowCoordinator {
         setup = SetupModel(settings: settings)
         treatments = TreatmentsModel(rows: [], canWrite: false, actions: adapter)
         // the rows' glucose then: the readings the card shows (each with its own trend) and the card's unit
-        treatments.readings = { [weak model] in model?.allReadings ?? [] }
+        treatments.readings = { [weak model] in
+            // its 7 calendar days (8 × 24 h hold them), never the whole 90 days
+            model?.readings(since: Date().addingTimeInterval(-Double(TreatmentsModel.shownDays + 1) * 86_400)) ?? []
+        }
         treatments.unit = { [weak model] in model?.unit ?? .mgdl }
         treatments.arrows = { [weak model] in model?.graph.arrows ?? .turning }
         report = ReportModel(store: store, app: model)

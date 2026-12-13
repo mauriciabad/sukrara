@@ -98,6 +98,18 @@ Rule: whole percent from 10 %, one decimal under 10 %, and more decimals (up to 
 be on the other side of the goal than the value; a non-zero share that rounds to 0 is `<0.1`.
 
 
+## Glucose report (`report/report.json`)
+
+THE report's periods and window (Android `Report` in core:graph, run by `GraphFixtureTest.report`; Mac `GlucoseReport`,
+`ReportFixtureTests`). The periods are the settings schema's `reportPeriod` (1, 7, 14, 30, 90 days; 90 = the history
+both apps keep); `opens` the one a report starts on; a period ends at now rounded down to `stepS` (300: counted again
+every 5 minutes) and covers the `days` before it. A case: `name`; `days`; `now` (seconds after the fixtures' now,
+default 0); `readings`: runs of `[from, to, every, mg/dL]` in seconds relative to the fixtures' now. `expect`: `empty`,
+or `coverage` (`ShareText.coverage`), `lowCoverage` (under `minCoverage`, 70 %: the report's note), `inRange` (its share
+against its goal) and `mean` (mg/dL, rounded). Covers 90 days full, a 31-day store in a 90-day period, 64 / 62 of 90
+days on either side of 70 %, readings older than the period, shorter periods inside a 90-day history, 129,600
+one-minute readings, nothing in the period and the 5-minute step.
+
 ## Time-in-range marks (`mark/*.json`)
 
 The ring's crown / laurel and the % column's crown (docs/FEATURES.md, "Time-in-range marks"). Run by

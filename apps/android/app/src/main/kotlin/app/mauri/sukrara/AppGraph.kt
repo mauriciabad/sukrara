@@ -1387,6 +1387,7 @@ class AppGraph(
             glucose = monitor.hub.state,
             graphConfig = graphConfig,
             storedHistory = monitor.storedHistory,
+            storedReadings = { from, to -> hubReadings.range(from, to) },
             readinessSource = alerts.readiness,
             alertControls = alerts.controls,
             resume = { scope.launch { startMonitoring(StartReason.Resume) } },

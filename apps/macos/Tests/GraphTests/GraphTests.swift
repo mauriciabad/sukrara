@@ -43,7 +43,7 @@ func cardContext(_ size: CGSize) -> CGContext {
 /// Every fixture set has cases (a moved or emptied folder would let the parameterized tests pass with none).
 @Test(arguments: [
     "freshness/freshness.json", "clock", "sensor", "place/place.json", "mark", "share", "status.json", "labels",
-    "range/range.json", "range/bands.json",
+    "range/range.json", "range/bands.json", "report",
 ])
 func fixtureSetHasCases(_ set: String) {
     #expect(!GraphFixtures.cases(set).isEmpty, "\(set) under \(GraphFixtures.dir.path)")
@@ -439,6 +439,38 @@ func fixtureSetHasCases(_ set: String) {
             goal == "coverage"
             ? ShareText.coverage(x, locale: locale) : ShareText.of(x, goal.flatMap { goals[$0] }, locale: locale)
         #expect(got == c.string("expect"))
+    }
+}
+
+/// contracts/graph/report/report.json: the report's periods, its 5-minute step and what a period counts (Android
+/// `GraphFixtureTest.report`).
+@Suite struct ReportFixtureTests {
+    @Test func periodsAndStep() {
+        let file = GraphFixtures.object("report/report.json")
+        #expect(GlucoseReport.periods == (SettingsSpec.options["reportPeriod"] ?? []).compactMap { Int($0) })
+        #expect(GlucoseReport.defaultDays == file.number("opens").map { Int($0) })
+        #expect(GlucoseReport.step == file.number("stepS"))
+        #expect(Goal.minCoverage == file.number("minCoverage"))
+    }
+
+    @Test(arguments: GraphFixtures.cases("report"))
+    func period(_ c: JSON) {
+        var readings: [GraphReading] = []
+        for run in c["readings"] as? [[NSNumber]] ?? [] {
+            let r = run.map(\.doubleValue)
+            readings += stride(from: r[0], to: r[1], by: r[2]).map { GraphReading(t: now + $0, v: r[3]) }
+        }
+        let days = Int(c.number("days") ?? 0)
+        #expect(GlucoseReport.periods.contains(days))
+        let report = GlucoseReport.of(
+            readings, days: days, now: now + (c.number("now") ?? 0), config: GraphConfig(), unit: .mgdl)
+        let e = c.expect
+        #expect(report.empty == e.bool("empty"))
+        guard !report.empty else { return }
+        #expect(report.coverage == e.string("coverage"))
+        #expect(report.lowCoverage == e.bool("lowCoverage"))
+        #expect(report.rows.first { $0.kind == .target }?.share == e.string("inRange"))
+        #expect(report.average.value == "\(Int(e.number("mean") ?? 0)) mg/dL")
     }
 }
 

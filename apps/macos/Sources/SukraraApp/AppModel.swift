@@ -19,17 +19,20 @@ public final class AppModel {
     private(set) var readings: [Reading] = [] {
         didSet {
             cardReadings = Self.graph(readings, delay: sourceDelay, start: sourceStartEvery)
-            panelReadings = Self.graph(allReadings, delay: sourceDelay, start: sourceStartEvery)
+            panelReadings = Self.graph(chartReadings, delay: sourceDelay, start: sourceStartEvery)
         }
     }
-    /// The source's stored history (up to 31 days), loaded when monitoring starts and again when the panel opens: the
-    /// panel's chart scrolls through it, and every surface's 7 / 14 / 30-day slots are counted over it (`slots`).
+    /// The source's stored history (up to 90 days, the store's keep), loaded when monitoring starts and again when the
+    /// panel opens: the panel's chart scrolls through its last 31 days, every surface's 7 / 14 / 30-day slots are
+    /// counted over those (`slots`, as on the phone), the Glucose Report and the export read all of it.
     private(set) var history: [Reading] = [] {
         didSet {
             historyVersion += 1
-            panelReadings = Self.graph(allReadings, delay: sourceDelay, start: sourceStartEvery)
+            panelReadings = Self.graph(chartReadings, delay: sourceDelay, start: sourceStartEvery)
         }
     }
+    /// Counts the history's loads (a source's stored days read, or dropped): the Glucose Report counts again.
+    private(set) var historyLoads = 0
     /// `readings` and `allReadings` as the card draws them, made once per change: the panel's chart redraws on every
     /// scroll step and must not convert a month of readings each time.
     private var cardReadings: [GraphReading] = []
@@ -552,7 +555,7 @@ public final class AppModel {
     /// treatment log the marks, the quiets and the export.
     func apply(nightscout snapshot: NightscoutSnapshot) {
         let wasMonitoring = monitoring
-        // a history read-back just ended (#299): the 31 days are read again for the metrics and the graph
+        // a history read-back just ended (#299): the 90 days are read again for the metrics, the graph and the report
         let readBack = nightscoutSnapshot.bringingBackSince != nil && snapshot.bringingBackSince == nil
         nightscoutSnapshot = snapshot
         monitoringChanged(from: wasMonitoring)
@@ -722,6 +725,7 @@ public final class AppModel {
         guard source != historySource || (source != .none && identity(of: source) != historyIdentity) else { return }
         historySource = source
         history = []
+        historyLoads += 1
         continued = []
         continuedTreatments = []
         keptRevision += 1
@@ -767,7 +771,7 @@ public final class AppModel {
         toNightscout { await $0.retry() }
     }
 
-    /// *Bring Back 31 Days* on the Nightscout source (the person's ask; #299).
+    /// *Bring Back 90 Days* on the Nightscout source (the person's ask; #299).
     func bringBackNightscout() {
         guard nightscoutSent != nil else { return }
         toNightscout { await $0.bringBack() }
@@ -964,11 +968,11 @@ public final class AppModel {
         let cutoff = clock.now.addingTimeInterval(-86_400)
         let keptDay = continued.lastIndex { $0.t < cutoff }.map { Array(continued[($0 + 1)...]) } ?? continued
         let sorted = LinkRules.continuing(kept: keptDay, current: new.sorted { $0.t < $1.t })
-        // readings leaving the last 24 hours join the history, so the month stays whole while the panel stays shut
+        // readings leaving the last 24 hours join the history, so the 90 days stay whole while the panel stays shut
         if historySource != .none, let first = sorted.first?.t {
             let after = history.last?.t ?? .distantPast
             history += readings.filter { $0.t < first && $0.t > after }
-            let oldest = clock.now.addingTimeInterval(-ChartView.maxSpan)
+            let oldest = clock.now.addingTimeInterval(-ReadingsFileStore.retention)
             if let firstKept = history.firstIndex(where: { $0.t >= oldest }), firstKept > 0 {
                 history.removeFirst(firstKept)
             }
@@ -989,7 +993,7 @@ public final class AppModel {
         TrendRate.annotate(list, setting: setting)
     }
 
-    /// `withTrend` off the main thread, for the month of history (0.04 s in a release build, 0.8 s in a debug one: on
+    /// `withTrend` off the main thread, for the history (a month: 0.04 s in a release build, 0.8 s in a debug one; on
     /// the main thread it stalled the panel as it opened, #181): the same function, so the same trends.
     @concurrent nonisolated private static func withTrendInBackground(_ list: [Reading], setting: TrendSetting) async
         -> [Reading]
@@ -1049,7 +1053,7 @@ public final class AppModel {
     }
 
     /// The panel card's data: `cardData` with the stored history before the snapshot's readings, so the chart
-    /// scrolls and zooms through up to 31 days.
+    /// scrolls and zooms through up to 31 days (`ChartView.maxSpan`, the phone's home too).
     var panelData: CardData {
         var data = cardData
         guard !history.isEmpty else { return data }
@@ -1057,10 +1061,27 @@ public final class AppModel {
         return data
     }
 
-    /// The stored history and the last 24 hours, oldest first (the report, the export and the slots).
-    var allReadings: [Reading] {
-        guard let first = readings.first?.t else { return history }
-        return history.prefix { $0.t < first } + readings
+    /// The stored history and the last 24 hours, oldest first (the report, the export, the Treatments window).
+    var allReadings: [Reading] { Self.joined(history, readings) }
+
+    /// `history` up to where `live` starts, then `live`.
+    nonisolated static func joined(_ history: [Reading], _ live: [Reading]) -> [Reading] {
+        guard let first = live.first?.t else { return history }
+        return history.prefix { $0.t < first } + live
+    }
+
+    /// `allReadings` of the chart's last 31 days (`ChartView.maxSpan`): the panel's card and the slots.
+    private var chartReadings: [Reading] { readings(since: now.addingTimeInterval(-ChartView.maxSpan)) }
+
+    /// `allReadings` from `oldest` on (the history cut by binary search, never copied whole: 90 days are ~130,000).
+    func readings(since oldest: Date) -> [Reading] {
+        var lo = 0
+        var hi = history.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if history[mid].t < oldest { lo = mid + 1 } else { hi = mid }
+        }
+        return Self.joined(Array(history[lo...]), readings)
     }
 
     /// `readings` as the card draws them, each old from its `GraphReading.stale` (its cadence and `delay`, #216).
@@ -1086,7 +1107,7 @@ public final class AppModel {
         if new != slots { slots = new }
     }
 
-    /// Loads the monitored source's stored history (31 days) with the kept histories it continues: when monitoring
+    /// Loads the monitored source's stored history (90 days) with the kept histories it continues: when monitoring
     /// starts and each time the panel opens. The identity read now continues a kept history left waiting for it.
     func loadHistory() {
         let source = historySource
@@ -1094,11 +1115,12 @@ public final class AppModel {
         historyIdentity = identity
         guard source != .none else {
             history = []
+            historyLoads += 1
             refreshSlots()
             return
         }
         let kept = self.kept
-        let since = clock.now.addingTimeInterval(-ChartView.maxSpan)
+        let since = clock.now.addingTimeInterval(-ReadingsFileStore.retention)
         let follower = self.follower
         let lan = self.lan
         let nightscout = self.nightscout
@@ -1130,6 +1152,7 @@ public final class AppModel {
                 self.graph.trend == setting, await Self.differ(sorted, current)
             else { return }
             self.history = sorted
+            self.historyLoads += 1
             self.refreshSlots()
             self.feedWidget()
         }

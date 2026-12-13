@@ -81,13 +81,15 @@ object DebugFakes {
 
     /**
      * `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei every 5]
-     * [--ei hours 40]`: the synthetic wearer source replaces the sensor (and makes this
+     * [--ei hours 40] [--ei history 90]`: the synthetic wearer source replaces the sensor (and makes this
      * phone the wearer if setup hasn't chosen a role), or goes away again. `cycle` puts "now" at minute M of the curve's
      * 3-hour cycle (135 = its lowest point, 45 mg/dL; 45 = its highest); `endsInMin` makes the sensor end N minutes from now
      * (the sensor-end warning shows from 6 h before); `warmupMin` makes it a new sensor warming up for W more minutes (no
      * readings, the warm-up countdown on the card and the notification; ready → readings start); `every` = minutes between
-     * readings (5: a MiniMed-like source), `hours` = the backfill (40: a new source's first days; default three days). The
-     * monitoring service restarts with the
+     * readings (5: a MiniMed-like source), `hours` = the backfill (40: a new source's first days; default three days),
+     * `history` = days of the same curve stored straight into the history before the backfill, as an import would (90:
+     * the glucose report's longest period; through the hub, weeks of readings take minutes). The monitoring service
+     * restarts with the
      * new source; from the background Android may refuse that start (then "Monitoring stopped" shows: open the app).
      */
     private fun synthetic(
@@ -104,6 +106,22 @@ object DebugFakes {
             val endsAt = if (endsInMin >= 0) graph.clock.now() + java.time.Duration.ofMinutes(endsInMin.toLong()) else null
             val warmupMin = intent.getIntExtra("warmupMin", -1)
             val readyAt = if (warmupMin > 0) graph.clock.now() + java.time.Duration.ofMinutes(warmupMin.toLong()) else null
+            val every = intent.getIntExtra("every", 1).toLong().coerceIn(1, 15)
+            val hours = intent.getIntExtra("hours", 72).toLong()
+            val historyDays = intent.getIntExtra("history", 0).toLong().coerceIn(0, 90)
+            if (on && historyDays > 0) {
+                // the days before the backfill, in Room batches (the source's own backfill then joins them)
+                val now = graph.clock.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+                val until = now - java.time.Duration.ofHours(hours)
+                val first = now - java.time.Duration.ofDays(historyDays)
+                val times = generateSequence(first) { it + java.time.Duration.ofMinutes(every) }.takeWhile { it < until }
+                var stored = 0
+                times.map { SyntheticSource.reading(it, shift) }.chunked(5_000).forEach {
+                    graph.hubReadings.upsert(it)
+                    stored += it.size
+                }
+                Log.i("SukraraDebug", "SYNTHETIC: $stored readings stored over $historyDays days")
+            }
             SyntheticSource.set(
                 context,
                 on,
@@ -111,8 +129,8 @@ object DebugFakes {
                 shift = shift,
                 endsAt = endsAt,
                 readyAt = readyAt,
-                every = intent.getIntExtra("every", 1).toLong(),
-                hours = intent.getIntExtra("hours", 72).toLong(),
+                every = every,
+                hours = hours,
             )
             if (on) graph.source.update { if (it.spec == null) SourceRecord.of(SourceSpec.YourSensor) else it }
             context.stopService(Intent(context, MonitoringService::class.java))

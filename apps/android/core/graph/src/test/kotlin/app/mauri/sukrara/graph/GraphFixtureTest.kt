@@ -20,6 +20,7 @@ import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.GlucoseStats
 import app.mauri.sukrara.graph.stats.Goal
+import app.mauri.sukrara.graph.stats.Report
 import app.mauri.sukrara.graph.stats.ShareText
 import app.mauri.sukrara.graph.stats.TimeInRange
 import app.mauri.sukrara.graph.stats.TirRange
@@ -65,6 +66,34 @@ class GraphFixtureTest {
             val x = c["x"].double()!!
             val got = if (c["goal"].str() == "coverage") ShareText.coverage(x, locale) else ShareText.of(x, goal, locale)
             assertEquals(name(c), c["expect"].str(), got)
+        }
+    }
+
+    /** The report's periods and window (contracts/graph/report/report.json): 90 days, coverage, the 5-minute step. */
+    @Test
+    fun report() {
+        val file = Fixtures.read("report/report.json")
+        assertEquals(SettingsSpec.OPTIONS.getValue("reportPeriod").map(String::toInt), Report.DAYS)
+        assertEquals(file["opens"].long()!!.toInt(), Report.OPENS)
+        assertEquals(file["stepS"].long(), Report.STEP_S)
+        assertEquals(file["minCoverage"].double()!!, Goal.MIN_COVERAGE, 0.0)
+        val base = 1_800_000_000L
+        for (c in cases("report/report.json")) {
+            val points =
+                c["readings"]!!.jsonArray.flatMap { run ->
+                    val (from, to, every, mg) = run.jsonArray.map { it.long()!! }
+                    (from until to step every).map { GlucosePoint(base + it, mg.toInt(), null) }
+                }
+            val days = c["days"].long()!!.toInt()
+            assertTrue(name(c), days in Report.DAYS)
+            val m = Report.metrics(points, base + (c["now"].long() ?: 0L), days, Bands())
+            val want = c["expect"]!!.jsonObject
+            assertEquals(name(c), want["empty"].bool(), m.empty)
+            if (m.empty) continue
+            assertEquals(name(c), want["coverage"].str(), ShareText.coverage(m.tir.coverage, Locale.US))
+            assertEquals(name(c), want["lowCoverage"].bool(), Report.lowCoverage(m))
+            assertEquals(name(c), want["inRange"].str(), ShareText.of(m.tir.inRange, Goal.IN_RANGE, Locale.US))
+            assertEquals(name(c), want["mean"].long(), Math.round(m.mean))
         }
     }
 

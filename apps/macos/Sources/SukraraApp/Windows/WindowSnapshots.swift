@@ -522,19 +522,24 @@
                         TreatmentsView(model: TreatmentsModel(rows: [], canWrite: false, actions: nil), add: {}).frame(
                             width: 460, height: 300))
                 ))
-            // the report over a synthetic fortnight, a thin week (low coverage) and nothing
+            // the report over a synthetic fortnight, a thin week (low coverage), nothing, a quarter, and the 90 days
+            // of a month (low coverage)
             let plan = LaunchPlan(mode: .normal, services: .none, data: .isolated(root: URL(fileURLWithPath: "/tmp")))
-            for (name, days) in [("report", 14), ("report-low-coverage", 3), ("report-empty", 0)] {
+            for (name, readingDays, period) in [
+                ("report", 14, 14), ("report-low-coverage", 3, 7), ("report-empty", 0, 14), ("report-90", 90, 90),
+                ("report-90-month", 31, 90),
+            ] {
                 let app = AppModel(plan: plan)
                 let now = Date().timeIntervalSince1970
                 app.apply(
-                    readings: days == 0
+                    readings: readingDays == 0
                         ? []
-                        : RealisticSynthetic.readings(until: now - 60, days: days).map {
+                        : RealisticSynthetic.readings(until: now - 60, days: readingDays).map {
                             Reading(t: Date(timeIntervalSince1970: $0.t), mgdl: $0.sgv, sensorRate: $0.rate)
                         })
                 let report = ReportModel(store: store, app: app)
-                report.days = days == 3 ? 7 : 14
+                report.days = period
+                report.countNow()
                 out.append((name, AnyView(ReportView(model: report))))
             }
             // About Sukrara: the GitHub version and the App Store version

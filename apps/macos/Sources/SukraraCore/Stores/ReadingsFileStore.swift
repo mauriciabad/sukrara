@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// The readings history: `readings.csv` under the App Support folder, 31 days.
+/// The readings history: `readings.csv` under the App Support folder, 90 days (the phone's too: the glucose report's
+/// longest period, the history fill's days).
 ///
 /// Format: a header line `t_ms,mgdl,rate`, then one line per reading, oldest first — Unix epoch milliseconds,
 /// mg/dL, mg/dL per minute or empty. CSV rather than JSONL: half the size, appendable, the same columns as the
@@ -13,7 +14,9 @@ import Foundation
 /// and sets `issue`.
 public actor ReadingsFileStore: ReadingsStoring {
     public static let fileName = "readings.csv"
-    public static let retention: TimeInterval = 31 * 86_400
+    public static let retention: TimeInterval = 90 * 86_400
+    /// `retention` in whole days.
+    public static let retentionDays = 90
     static let header = "t_ms,mgdl,rate"
     /// Retention is applied on load and then at most this often.
     private static let compactEvery: TimeInterval = 3600
@@ -31,16 +34,30 @@ public actor ReadingsFileStore: ReadingsStoring {
 
     public func load(since: Date) throws -> [Reading] {
         let all = try readings()
-        let first = all.firstIndex { $0.t >= since } ?? all.endIndex
-        return Array(all[first...])
+        return Array(all[Self.firstIndex(in: all) { $0.t >= since }...])
+    }
+
+    /// The first index of sorted `all` where `after` holds (binary search; `endIndex` when none).
+    static func firstIndex(in all: [Reading], where after: (Reading) -> Bool) -> Int {
+        var lo = all.startIndex
+        var hi = all.endIndex
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if after(all[mid]) { hi = mid } else { lo = mid + 1 }
+        }
+        return lo
     }
 
     public func merge(_ new: [Reading]) throws {
         var all = try readings()
         let cutoff = clock.now.addingTimeInterval(-Self.retention)
-        var known = Set(all.map(\.t))
+        let sorted = new.sorted(by: { $0.t < $1.t })
+        // only the stored readings from the oldest new one on can be the same (90 days are ~130,000 readings; a new
+        // reading a minute checks none)
+        let from = sorted.first.map { first in Self.firstIndex(in: all) { $0.t >= first.t } } ?? all.endIndex
+        var known = Set(all[from...].map(\.t))
         var added: [Reading] = []
-        for reading in new.sorted(by: { $0.t < $1.t }) where reading.t >= cutoff && known.insert(reading.t).inserted {
+        for reading in sorted where reading.t >= cutoff && known.insert(reading.t).inserted {
             added.append(reading)
         }
         guard !added.isEmpty else { return }

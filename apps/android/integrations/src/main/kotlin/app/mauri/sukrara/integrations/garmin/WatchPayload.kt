@@ -32,7 +32,6 @@ import app.mauri.sukrara.graph.stats.Goal
 import app.mauri.sukrara.graph.stats.TimeInRange
 import app.mauri.sukrara.graph.stats.TirRange
 import app.mauri.sukrara.integrations.CurrentSensor
-import app.mauri.sukrara.settings.SettingsSpec
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.floor
@@ -179,8 +178,8 @@ object WatchPayload {
         return p
     }
 
-    /** The Numbers page's periods (days) and the one it opens on (Android's report card: 1 / 7 / 14 / 30, from 14). */
-    val REPORT_DAYS: List<Long> = SettingsSpec.OPTIONS.getValue("reportPeriod").map(String::toLong)
+    /** The Numbers page's periods (days): 1 / 7 / 14 / 30 ([WatchDisplay.REPORT_DAYS]; the phone's report adds 90). */
+    val REPORT_DAYS: List<Long> = WatchDisplay.REPORT_DAYS.map(Int::toLong)
 
     private fun display(d: GarminDisplay): Map<String, Any?> =
         linkedMapOf(

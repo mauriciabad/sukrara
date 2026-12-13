@@ -159,8 +159,8 @@ export const SCREENS = {
 			es: { light: macReportLightEs, dark: macReportDarkEs },
 		},
 		alt: {
-			en: 'The glucose report on the Mac: time in ranges over 14 days, average glucose, GMI and variability, each against the international consensus goal, and Export CSV.',
-			es: 'El informe de glucosa en el Mac: tiempo en rangos durante 14 días, glucosa media, GMI y variabilidad, cada uno frente al objetivo del consenso internacional, y Exportar CSV.',
+			en: 'The glucose report on the Mac: time in ranges over 90 days, average glucose, GMI and variability, each against the international consensus goal, and Export CSV.',
+			es: 'El informe de glucosa en el Mac: tiempo en rangos durante 90 días, glucosa media, GMI y variabilidad, cada uno frente al objetivo del consenso internacional, y Exportar CSV.',
 		},
 	},
 	macTreatment: {

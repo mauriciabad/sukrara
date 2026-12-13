@@ -14,10 +14,11 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
 - **Emulator**: `medium_phone` (wearer, debug build = synthetic glucose) and `small_phone` (follower); at most two at
   once. DebugReceiver: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a
   app.mauri.sukrara.debug.<NAME> …`, written below as `<NAME> …`. The only commands: `SYNTHETIC --ez on true|false
-  [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei every 5] [--ei hours 40]` (the synthetic
-  sensor: a 3-hour curve from 45 to 215 mg/dL; `cycle 135` = its lowest point now, `cycle 45` its highest, `cycle 0` 130
-  and rising; a sensor that ends in N min; a new one warming up for W min; a reading every 5 min like MiniMed's, 40 h of
-  backfill instead of three days: a new source's first days), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
+  [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei every 5] [--ei hours 40] [--ei history
+  90]` (the synthetic sensor: a 3-hour curve from 45 to 215 mg/dL; `cycle 135` = its lowest point now, `cycle 45` its
+  highest, `cycle 0` 130 and rising; a sensor that ends in N min; a new one warming up for W min; a reading every 5 min
+  like MiniMed's, 40 h of backfill instead of three days: a new source's first days; 90 days of the curve stored
+  straight into the history before the backfill, in seconds: the 90-day report), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
   true]` (made-up alerts through the real notifier, outside the alert rules), `PEN_READ …`, `PEN_TAGS --ez blocked
   true|false` and `PEN_JUGGLUCO --ez installed true|false` (docs/FEATURES.md "Sensor reminders and countdowns",
   "Insulin pens"), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen
@@ -617,6 +618,15 @@ over nothing:
 
 ## Q15 Data export
 
+- [ ] Glucose report, 90 days (emulator wearer, debug: `SYNTHETIC --ez on true --ei history 90` fills 90 days, then
+      reopen the app; `--ei history 40` after *Clear storage* for 40): home's report card *1d* *7d* *14d* *30d* *90d* fit on one row (also
+      with the largest font), *90d* counts the quarter (the numbers fade for a moment while it counts, never a frozen
+      frame: scroll home meanwhile), 40 days in 90 show *Readings cover only 44 % of this period…*; TalkBack reads
+      *90 days*. Back to *14d*: the 14 days' numbers. Rotate: the period stays; leave home and come back: 14 days again.
+- [ ] Mac Glucose Report (`sukrara-snap windows <dir>` → `report-90-*.png`, `report-90-month-*.png`; or a Nightscout
+      site with *Bring Back 90 Days*): *90 days* in the segmented control (Spanish *90 días* fits), the period is
+      remembered across launches, a month of data in 90 days shows the 70 % notice, *Export CSV…* on 90 days starts on
+      *All time*. The panel's chart still zooms out to 31 days at most.
 - [ ] Emulator (wearer, debug = synthetic glucose): Settings → Export data; the count updates when the period changes;
       This sensor shows only when the current sensor is known (`Exporter.currentSensor`).
 - [ ] *Save file*: the system picker suggests `sukrara-glucose-<from>-to-<to>.csv`; saving shows "File saved";
@@ -854,7 +864,7 @@ Every app change (CLAUDE.md *Complete flows*; user, 2026-10-21: "There's no way 
       *When?* › *Minutes ago* is the length wheel (flick: a tick per length, minutes then hours in one scroll, it
       snaps), the chips *5m* *15m* *30m* *1h* scroll it there; TalkBack: *Minutes ago, 5 minutes*, swipe up / down
       steps one length, the chips read *5 minutes*; Spanish *5 min* / *1 h*. Home's quiet sheet *Change to* and the
-      report's *1d* … *30d* use the same short lengths. The sheet with the keyboard: opening, both come up together;
+      report's *1d* … *90d* use the same short lengths. The sheet with the keyboard: opening, both come up together;
       drag the sheet down slowly: the keyboard follows under the finger and leaves with it, a short drag springs back
       with the keyboard; again with Remove animations on. `screenrecord` the two and step the frames.
 
@@ -1427,8 +1437,9 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       says *Missing days come back by themselves*. Slow pages: a tap while *Bringing back readings since … · tap to stop*
       → *Stopped: tap to continue*, nothing by itself on the next reads; a tap reads the 90 days again. Pages answering
       500: *Your site didn't answer: it tries again later*, the glucose stays live. Someone else's site: no read-back.
-      Mac (a site on this Mac or the snapshots `settings-source-nightscout-fill-*`): *History* says the same for its 31
-      days, *Stop* / *Bring Back 31 Days*; the panel's metrics include the days read back once it ends.
+      Mac (a site on this Mac or the snapshots `settings-source-nightscout-fill-*`): *History* says the same for its 90
+      days, *Stop* / *Bring Back 90 Days*; the panel's metrics and the Glucose Report include the days read back once it
+      ends.
 - [ ] Sensor start and length (decision 10): a site without a *Sensor Start* → Settings › Sensor says *Start not known*
   with *Set start*; the dialog refuses a time later than now and a start whose length is over; *Save* → warming up /
   running, the reminders follow; a *Sensor Start* posted on the site later replaces it; *Remove* → not known again;

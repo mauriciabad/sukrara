@@ -27,6 +27,8 @@ import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.Bands
+import app.mauri.sukrara.graph.stats.GlucosePoint
+import app.mauri.sukrara.graph.stats.Report
 import app.mauri.sukrara.graph.stats.toPoint
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -105,17 +107,32 @@ class HistoryGallery {
         }
     }
 
-    /** The report card over the synthetic month: 14 days, 1 day, a period with too little data (the note), none. */
+    /**
+     * The report card over synthetic history: 14 days and 1 day of the month, 90 days of a quarter, the 90 days of a
+     * month alone and a sparse week (too little data: the note), none.
+     */
     @Test fun reportCard() {
         val points = month.map { it.toPoint() }
+        val quarter =
+            (0 until 90 * 288).map { i ->
+                val day = sin(i / 288.0 * 2 * Math.PI) * 50
+                val older = if (i < 60 * 288) 30 else 0
+                GlucosePoint(
+                    NOW.epochSecond - 300L * (90 * 288 - 1 - i),
+                    (130 + day + older + sin(i / 17.0) * 15).toInt().coerceIn(45, 380),
+                    null,
+                )
+            }
         val bands = Bands()
         val sparse = points.filterIndexed { i, _ -> i % 288 < 120 }
         val cases =
             listOf(
-                Triple("14d", 14, reportMetrics(points, NOW.epochSecond, 14, bands)),
-                Triple("1d", 1, reportMetrics(points, NOW.epochSecond, 1, bands)),
-                Triple("low-coverage", 7, reportMetrics(sparse, NOW.epochSecond, 7, bands)),
-                Triple("empty", 1, reportMetrics(emptyList(), NOW.epochSecond, 1, bands)),
+                Triple("14d", 14, Report.metrics(points, NOW.epochSecond, 14, bands)),
+                Triple("1d", 1, Report.metrics(points, NOW.epochSecond, 1, bands)),
+                Triple("90d", 90, Report.metrics(quarter, NOW.epochSecond, 90, bands)),
+                Triple("90d-month", 90, Report.metrics(points, NOW.epochSecond, 90, bands)),
+                Triple("low-coverage", 7, Report.metrics(sparse, NOW.epochSecond, 7, bands)),
+                Triple("empty", 1, Report.metrics(emptyList(), NOW.epochSecond, 1, bands)),
             )
         var case by mutableStateOf(cases.first())
         var dark by mutableStateOf(false)

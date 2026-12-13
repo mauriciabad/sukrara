@@ -378,8 +378,8 @@ back (no import: the site's readings rank *online*), after its live read, page b
 state (`nightscout-source` / the Mac's `nightscout/state.json`), keyed by the site (another site starts over).
 Android: your own site only; *Bring back 90 days* shows the state and stops a running read-back; home's tip only when
 it can't; home re-reads its older days 3 s after a read-back brought readings; setup's *Your history is coming back*
-replaces *Bring back 90 days from Nightscout* / *From a file or Tidepool instead* / *Start empty*. Mac: its 31-day
-store, a *History* row (*Bring Back 31 Days* / *Stop*, the same four states), the panel's history read again when a
+replaces *Bring back 90 days from Nightscout* / *From a file or Tidepool instead* / *Start empty*. Mac: its 90-day
+store (31 days until the 90-day report, 2026-12-13), a *History* row (*Bring Back 90 Days* / *Stop*, the same four states), the panel's history read again when a
 read-back ends. Tests: `NightscoutSourceTest` (a 3-day gap asks one range; someone else's site nothing; a stop sticks
 then *Bring back 90 days*; a 500 backs off, the glucose live), Mac `NightscoutSourceTests` (an empty Mac fills 30 days
 then asks nothing; stop; failure). Walked: Android against a throwaway synthetic site on loopback, Mac snapshots

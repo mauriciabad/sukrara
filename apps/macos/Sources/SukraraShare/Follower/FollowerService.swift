@@ -136,7 +136,7 @@ public protocol FollowerService: Sendable {
     /// The person compared the pairing codes on both devices: `same` lets the wearer's key in (held, or the next one);
     /// a different code ends the join (the follower key goes, nothing is sent). False when there was nothing to confirm.
     func confirmNearby(same: Bool) async -> Bool
-    /// The wearer's stored readings since `since`, oldest first (the store keeps 31 days); empty while not following.
+    /// The wearer's stored readings since `since`, oldest first (the store keeps 90 days); empty while not following.
     func readings(since: Date) async -> [Reading]
     /// How this Mac appears to the wearer: used by the next join, and sent at once (end-to-end encrypted) while a
     /// follow exists. A blank name keeps the previous one.

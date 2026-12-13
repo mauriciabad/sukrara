@@ -65,8 +65,16 @@ data class WatchDisplay(
         /** Every metric Same as the app. */
         val SAME_SLOTS: List<RingSpec?> = listOf(null, null, null)
 
-        /** The report periods the watch can open on (days), as the phone's report offers them. */
-        val REPORT_DAYS: List<Int> = SettingsSpec.OPTIONS.getValue("reportPeriod").map(String::toInt)
+        /**
+         * The report periods the watch can open on (days): the phone's report's (`reportPeriod`) up to 30 days, the four
+         * the watch payload's `rep` carries (contracts/watchface/payload/schema.json); 90 days would be a new payload
+         * version and Garmin app release.
+         */
+        val REPORT_DAYS: List<Int> =
+            SettingsSpec.OPTIONS
+                .getValue("reportPeriod")
+                .map(String::toInt)
+                .filter { it <= 30 }
 
         /** The phone's report card starts here: the app's own value. */
         const val REPORT_START = 14

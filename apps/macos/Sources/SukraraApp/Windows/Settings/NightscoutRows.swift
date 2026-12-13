@@ -20,7 +20,7 @@ public final class NightscoutModel {
     /// This run may call the internet (false in dev, fixture and snapshot runs).
     @ObservationIgnored var available: () -> Bool = { false }
     @ObservationIgnored var retry: () -> Void = {}
-    /// *Bring Back 31 Days* and *Stop* on the history row (#299).
+    /// *Bring Back 90 Days* and *Stop* on the history row (#299).
     @ObservationIgnored var bringBack: () -> Void = {}
     @ObservationIgnored var stopBringingBack: () -> Void = {}
     /// The token changed (the Keychain posts nothing): the app re-reads the config.
@@ -357,8 +357,8 @@ struct NightscoutRows: View {
     }
 }
 
-/// The automatic history fill (#299): what it does with the 31 days this Mac keeps, with its one action (*Stop* while
-/// it runs, *Bring Back 31 Days* otherwise), read by VoiceOver when it changes.
+/// The automatic history fill (#299): what it does with the 90 days this Mac keeps, with its one action (*Stop* while
+/// it runs, *Bring Back 90 Days* otherwise), read by VoiceOver when it changes.
 struct NightscoutHistoryRow: View {
     @Bindable var model: NightscoutModel
 
@@ -377,8 +377,8 @@ struct NightscoutHistoryRow: View {
             if snap.fill == .running {
                 Button(L10n.t("Stop"), action: model.stopBringingBack)
             } else {
-                Button(L10n.t("Bring Back 31 Days"), action: model.bringBack)
-                    .help(L10n.t("Read the site's readings of the last 31 days again, never twice"))
+                Button(L10n.t("Bring Back 90 Days"), action: model.bringBack)
+                    .help(L10n.t("Read the site's readings of the last 90 days again, never twice"))
             }
         }
         .accessibilityElement(children: .combine)
@@ -393,7 +393,7 @@ struct NightscoutHistoryRow: View {
         case .fills: return L10n.t("Missing days come back by themselves")
         case .stopped: return L10n.t("Stopped: missing days wait for you")
         case .retrying: return L10n.t("Your site didn't answer: it tries again later")
-        case .none: return L10n.t("Readings of the last 31 days from your site, never twice")
+        case .none: return L10n.t("Readings of the last 90 days from your site, never twice")
         }
     }
 }

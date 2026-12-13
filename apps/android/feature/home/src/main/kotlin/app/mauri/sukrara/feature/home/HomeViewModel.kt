@@ -42,7 +42,13 @@ import app.mauri.sukrara.feature.home.banners.MainMetric
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.stats.Bands
+import app.mauri.sukrara.graph.stats.GlucoseMetrics
+import app.mauri.sukrara.graph.stats.Report
+import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.protocol.event.Avatar
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -56,8 +62,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -81,6 +89,15 @@ interface HomeDeps {
      * with [glucose]'s recent readings to scroll and zoom back and to count the multi-day slots.
      */
     val storedHistory: Flow<List<Reading>> get() = flowOf(emptyList())
+
+    /**
+     * The stored readings in [from, to), oldest first, without trends: the glucose report's 90 days read the part home's
+     * 31 don't hold. Empty when the history can't be read (before the first unlock).
+     */
+    suspend fun readings(
+        from: Instant,
+        to: Instant,
+    ): List<Reading> = emptyList()
 
     /** The alert checklist; null = not known on this build yet (no warning is claimed either way). */
     val readiness: StateFlow<AlertReadiness?>
@@ -312,6 +329,8 @@ class HomeViewModel(
     private val deps: HomeDeps,
     /** How far back [HomeUiState.treatments] lists: home's last 24 h, or the Treatments page's [HISTORY_WINDOW]. */
     private val listWindow: Duration = TREATMENTS_WINDOW,
+    /** Where the glucose report is counted: off the main thread (tests run it on theirs). */
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val undo = MutableStateFlow<Treatment?>(null)
     private val undoInClinic = MutableStateFlow(false)
@@ -422,6 +441,76 @@ class HomeViewModel(
                 followPath = env.followPath?.takeIf { glucose.spec?.stream == true },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial())
+
+    private val reportDays = MutableStateFlow(Report.OPENS)
+
+    /** The report card's period (*1d* … *90d*): a view control, home opens on [Report.OPENS] days again. */
+    fun reportDays(days: Int) {
+        if (days in Report.DAYS) reportDays.value = days
+    }
+
+    /**
+     * The stored readings a report longer than home's 31 days adds before them (up to 90 days), read again with home's
+     * stored days (hourly, after an import); nothing while a shorter period is chosen.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val reportOlder: Flow<List<Reading>> =
+        reportDays
+            .map { Duration.ofDays(it.toLong()) > CHART_WINDOW }
+            .distinctUntilChanged()
+            .flatMapLatest { longer ->
+                if (!longer) {
+                    flowOf(emptyList())
+                } else {
+                    deps.storedHistory.mapLatest { stored ->
+                        val now = deps.clock.now()
+                        val from = now - Duration.ofDays(Report.LONGEST.toLong()) - Duration.ofSeconds(Report.STEP_S)
+                        withContext(compute) { deps.readings(from, stored.firstOrNull()?.t ?: now) }
+                    }
+                }
+            }
+
+    /**
+     * The glucose report card: the chosen period at once, its numbers counted off the main thread (90 days of 1-minute
+     * readings are about 130,000) once per 5-minute step, period, range change or re-read of the stored days.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val report: StateFlow<HomeReport> =
+        combine(
+            reportDays,
+            combine(reportDays, reportOlder, deps.storedHistory, state) { days, older, stored, s ->
+                ReportInput(days, s.now.epochSecond, s.config.bands, older, stored, s.history)
+            }.distinctUntilChanged { a, b ->
+                a.days == b.days && Report.end(a.nowS) == Report.end(b.nowS) && a.bands == b.bands &&
+                    a.older === b.older && a.stored === b.stored && a.history.firstOrNull()?.t == b.history.firstOrNull()?.t
+            }.mapLatest<ReportInput, Pair<Int, GlucoseMetrics>?> { withContext(compute) { it.days to it.count() } }
+                .onStart { emit(null) },
+        ) { days, counted -> HomeReport(days, counted?.second, counted?.first ?: days) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeReport())
+
+    /** What the report counts: home's history with the older stored days before it, over the period chosen. */
+    private data class ReportInput(
+        val days: Int,
+        val nowS: Long,
+        val bands: Bands,
+        val older: List<Reading>,
+        val stored: List<Reading>,
+        val history: List<Reading>,
+    ) {
+        fun count(): GlucoseMetrics {
+            val all = ReadingHistory.join(older, history)
+            // only the period's readings become points (a 1-day report over 31 days maps a day)
+            val from = Instant.ofEpochSecond(Report.end(nowS) - days * 86_400L)
+            var lo = 0
+            var hi = all.size
+            while (lo < hi) {
+                val m = (lo + hi) ushr 1
+                if (all[m].t.isBefore(from)) lo = m + 1 else hi = m
+            }
+            val points = all.subList(lo, all.size).map { it.toPoint() }
+            return Report.metrics(points, nowS, days, bands)
+        }
+    }
 
     private fun initial(): HomeUiState {
         val now = deps.clock.now()

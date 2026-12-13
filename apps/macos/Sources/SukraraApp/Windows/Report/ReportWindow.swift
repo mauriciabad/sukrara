@@ -9,14 +9,22 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The Glucose Report window's state: the period (remembered in `reportDays`), the report over the wearer's readings
-/// (`GlucoseReport`, every number from the renderer's stats) and what Export CSV… writes.
+/// (`GlucoseReport`, every number from the renderer's stats, counted off the main thread) and what Export CSV… writes.
 @Observable
 final class ReportModel {
     var days: Int {
-        didSet { store.set(days, for: MacSettings.reportDays) }
+        didSet {
+            store.set(days, for: MacSettings.reportDays)
+            recount()
+        }
     }
+    /// The report last counted (nil before the first count): for `days`, or for the period chosen before while the
+    /// new one is counted (the window fades it).
+    private(set) var report: GlucoseReport?
     @ObservationIgnored private let store: any SettingsStoring
     @ObservationIgnored private let app: AppModel
+    @ObservationIgnored private var counted: Count?
+    @ObservationIgnored private var counting: Task<Void, Never>?
 
     init(store: any SettingsStoring, app: AppModel) {
         self.store = store
@@ -25,13 +33,62 @@ final class ReportModel {
         days = GlucoseReport.periods.contains(d) ? d : GlucoseReport.defaultDays
     }
 
-    /// The report at the app's "now" (it moves with each reading and freshness step).
-    var report: GlucoseReport {
-        GlucoseReport.of(
-            AppModel.graph(app.allReadings), days: days, now: app.cardData.now, config: app.graph, unit: app.unit)
+    /// What a count is over: the period, its end (the 5-minute step), the settings it is written in and the history
+    /// loaded. The window counts again when it changes.
+    struct Count: Equatable {
+        var days: Int
+        var end: TimeInterval
+        var unit: GlucoseUnit
+        var config: GraphConfig
+        var loads: Int
     }
 
-    var hasReadings: Bool { !app.allReadings.isEmpty }
+    /// The count the window shows now (reading it observes what it depends on).
+    var count: Count {
+        Count(
+            days: days, end: GlucoseReport.end(app.now.timeIntervalSince1970), unit: app.unit, config: app.graph,
+            loads: app.historyLoads)
+    }
+
+    /// Counts the report again when `count` changed: 90 days of 1-minute readings are about 130,000, so off the main
+    /// thread; a count already running for an older `count` is dropped.
+    func recount() {
+        let key = count
+        guard key != counted else { return }
+        counted = key
+        counting?.cancel()
+        let history = app.history, live = app.readings, now = app.now.timeIntervalSince1970
+        counting = Task { [weak self] in
+            let report = await Self.counted(history, live, key: key, now: now)
+            guard let self, !Task.isCancelled, self.counted == key else { return }
+            self.report = report
+        }
+    }
+
+    /// The same count at once on this thread (snapshots, tests).
+    func countNow() {
+        counted = count
+        report = Self.report(app.history, app.readings, key: count, now: app.now.timeIntervalSince1970)
+    }
+
+    @concurrent nonisolated private static func counted(
+        _ history: [Reading], _ live: [Reading], key: Count, now: TimeInterval
+    ) async -> GlucoseReport {
+        report(history, live, key: key, now: now)
+    }
+
+    nonisolated private static func report(_ history: [Reading], _ live: [Reading], key: Count, now: TimeInterval)
+        -> GlucoseReport
+    {
+        GlucoseReport.of(
+            AppModel.joined(history, live).map(GraphReading.init), days: key.days, now: now, config: key.config,
+            unit: key.unit)
+    }
+
+    /// The period being counted isn't the one shown yet.
+    var stale: Bool { report.map { $0.days != days } ?? false }
+
+    var hasReadings: Bool { !app.history.isEmpty || !app.readings.isEmpty }
 
     /// The sensor the export's "This sensor" period covers (its start and end; the wearer's serial isn't shared).
     var sensor: GlucoseCsv.Sensor? {
@@ -46,6 +103,7 @@ final class ReportModel {
         case 7: .d7
         case 14: .d14
         case 30: .d30
+        case 90: .all  // the history this Mac keeps
         default: .d7
         }
     }
@@ -53,7 +111,7 @@ final class ReportModel {
     /// The time range `period` covers at `now` (epoch s); nil when it has no known range (no sensor).
     func range(_ period: GlucoseCsv.Period, now: Date) -> (from: Int64, to: Int64)? {
         let oldest = min(
-            app.allReadings.first.map { Int64($0.t.timeIntervalSince1970) } ?? .max,
+            (app.history.first ?? app.readings.first).map { Int64($0.t.timeIntervalSince1970) } ?? .max,
             app.treatments.map(\.t).min() ?? .max)
         return period.range(
             now: Int64(now.timeIntervalSince1970), sensor: sensor, oldest: oldest == .max ? nil : oldest)
@@ -80,9 +138,9 @@ final class ReportModel {
 struct ReportView: View {
     @Bindable var model: ReportModel
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let report = model.report
         VStack(alignment: .leading, spacing: 14) {
             Picker(L10n.t("Period"), selection: $model.days) {
                 ForEach(GlucoseReport.periods, id: \.self) { d in
@@ -92,6 +150,29 @@ struct ReportView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .frame(maxWidth: .infinity)
+            if let report = model.report {
+                numbers(report)
+                    .opacity(model.stale ? 0.4 : 1)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: model.stale)
+            } else {
+                Color.clear.frame(height: 120)
+            }
+            HStack {
+                Spacer()
+                Button(L10n.t("Export CSV…")) { ReportExport.run(model) }
+                    .disabled(!model.hasReadings)
+                    .help(model.hasReadings ? "" : L10n.t("No readings to export yet."))
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+        // counted when the window shows, then again for a new period, 5-minute step, unit, range or history
+        .task(id: model.count) { model.recount() }
+    }
+
+    /// The report's numbers (or why there are none).
+    @ViewBuilder private func numbers(_ report: GlucoseReport) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Text(L10n.t("Time in ranges")).font(.headline)
                 Spacer()
@@ -107,7 +188,8 @@ struct ReportView: View {
                 if report.lowCoverage {
                     Notice(
                         L10n.t(
-                            "Only \(report.coverage + " %") of the period has sensor data; a report needs \("70 %").")
+                            "Only \(report.coverage + "\u{00A0}%") of the period has sensor data; a report needs \("70\u{00A0}%")."
+                        )
                     )
                     .font(.caption)
                 }
@@ -120,15 +202,7 @@ struct ReportView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            HStack {
-                Spacer()
-                Button(L10n.t("Export CSV…")) { ReportExport.run(model) }
-                    .disabled(!model.hasReadings)
-                    .help(model.hasReadings ? "" : L10n.t("No readings to export yet."))
-            }
         }
-        .padding(20)
-        .frame(width: 420)
     }
 
     private func ranges(_ report: GlucoseReport) -> some View {

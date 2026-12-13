@@ -61,15 +61,62 @@ import Testing
         #expect(GlucoseReport.of([], days: 1, now: 0, config: GraphConfig(), unit: .mgdl).empty)
     }
 
-    /// The period is remembered; an unknown stored value falls back to 14 days.
+    /// 90 days of 1-minute readings (129,600) are counted in milliseconds (a release build: a few; this debug one is
+    /// slower): off the main thread, once per 5-minute step.
+    @Test func ninetyDaysOfMinuteReadingsAreCheap() {
+        let now = clock.now.timeIntervalSince1970
+        let count = 90 * 1440
+        let minutes: [GraphReading] = (0..<count).map { (i: Int) -> GraphReading in
+            let ago = TimeInterval(count - 1 - i) * 60
+            return GraphReading(t: now - ago, v: Double(100 + i % 120))
+        }
+        var times: [Double] = []
+        for _ in 0..<5 {
+            let t0 = ContinuousClock.now
+            let r = GlucoseReport.of(minutes, days: 90, now: now, config: GraphConfig(), unit: .mgdl)
+            let d = (ContinuousClock.now - t0).components
+            times.append(Double(d.seconds) * 1000 + Double(d.attoseconds) / 1e15)
+            #expect(!r.empty)
+        }
+        let median = times.sorted()[times.count / 2]
+        print("90-day report over \(minutes.count) readings: median \(String(format: "%.1f", median)) ms")
+        #expect(median < 2000)
+    }
+
+    /// The period is remembered (90 days too); an unknown stored value falls back to 14 days.
     @Test func reportPeriodIsRemembered() {
         let store = InMemorySettingsStore()
         let (_, m) = model([], store: store)
         #expect(m.days == 14)
         m.days = 7
         #expect(store.value(MacSettings.reportDays) == 7)
+        m.days = 90
+        #expect(model([], store: store).1.days == 90)
         store.set(5, for: MacSettings.reportDays)
         #expect(model([], store: store).1.days == 14)
+    }
+
+    /// The window's report is counted off the main thread over the stored history and the last 24 hours (90 days of
+    /// 1-minute readings are about 130,000: contracts/graph/report); a month in a 90-day period says the numbers don't
+    /// count yet.
+    @Test func ninetyDaysAreCountedOffTheMainThread() async throws {
+        let quarter = readings(days: 90) { $0 <= 30 * 288 ? 120 : 250 }
+        let (_, m) = model(quarter)
+        m.days = 90
+        #expect(m.stale == false)
+        m.recount()
+        for _ in 0..<500 where m.report?.days != 90 { try await Task.sleep(for: .milliseconds(10)) }
+        let r = try #require(m.report)
+        #expect(r.days == 90 && !r.lowCoverage)
+        #expect(r.rows.first { $0.kind == .above }?.share == "67")
+        m.days = 30
+        #expect(m.stale, "the 90 days stay, faded, until the 30 are counted")
+        m.countNow()
+        #expect(m.report?.rows.first { $0.kind == .target }?.share == "100")
+        let (_, month) = model(Array(quarter.prefix(31 * 288)))
+        month.days = 90
+        month.countNow()
+        #expect(month.report?.lowCoverage == true && month.report?.coverage == "34")
     }
 
     /// Export CSV…: each period writes its own range and file name; the save panel starts on the report's period.
@@ -79,6 +126,8 @@ import Testing
         #expect(m.startPeriod == .d7)
         m.days = 1
         #expect(m.startPeriod == .d7)
+        m.days = 90
+        #expect(m.startPeriod == .all, "90 days: all this Mac keeps")
         let now = clock.now
         let week = try #require(m.csv(.d7, now: now))
         let all = try #require(m.csv(.all, now: now))

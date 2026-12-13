@@ -74,7 +74,7 @@ public protocol LanSourcing: Sendable {
     func set(_ config: LanConfig?) async
     /// Try Again: look / connect now instead of after the backoff.
     func retry() async
-    /// Its stored readings since `since`, oldest first (31 days kept).
+    /// Its stored readings since `since`, oldest first (90 days kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone) in its log; false = not taken (off).
     func write(_ treatment: Treatment) async -> Bool
@@ -92,7 +92,7 @@ public protocol LanHTTP: Sendable {
 
 /// Reads Juggluco's web server on the home network: finds it (the typed address, else a sweep of the Mac's private
 /// IPv4 networks on :17580 for `status.json` saying "juggluco"), loads the history, then holds the live stream open;
-/// every reading goes into its own 31-day store (kept apart from a followed wearer's, which an unfollow wipes).
+/// every reading goes into its own 90-day store (kept apart from a followed wearer's, which an unfollow wipes).
 /// Reconnects with backoff (5 s → 60 s). Plain http, only ever to RFC 1918 addresses: the person turns it on.
 public actor JugglucoLanSource: LanSourcing {
     private let http: any LanHTTP

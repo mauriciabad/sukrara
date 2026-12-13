@@ -39,14 +39,17 @@ struct StoreTests {
                 == [110, 130])
     }
 
-    @Test func retentionDropsReadingsOlderThan31Days() async throws {
+    @Test func retentionDropsReadingsOlderThan90Days() async throws {
         let store = ReadingsFileStore(directory: directory, clock: clock)
-        try await store.merge([reading(60 * 24 * 30, 100), reading(0, 130)])
+        try await store.merge([reading(60 * 24 * 89, 100), reading(60 * 24 * 40, 110), reading(0, 130)])
         clock.advance(by: 2 * 86_400)
         let later = ReadingsFileStore(directory: directory, clock: clock)
-        #expect(try await later.load(since: .distantPast).map(\.mgdl) == [130])
-        try await later.merge([reading(60 * 24 * 40, 90)])  // too old to keep
-        #expect(try await later.load(since: .distantPast).count == 1)
+        #expect(try await later.load(since: .distantPast).map(\.mgdl) == [110, 130])
+        try await later.merge([reading(60 * 24 * 95, 90)])  // too old to keep
+        #expect(try await later.load(since: .distantPast).count == 2)
+        // a reading between two stored ones is new; one already stored isn't added twice
+        try await later.merge([reading(60 * 24 * 20, 120), reading(60 * 24 * 2, 130)])
+        #expect(try await later.load(since: .distantPast).map(\.mgdl) == [110, 120, 130])
     }
 
     @Test func truncatedLastLineIsDroppedQuietly() async throws {

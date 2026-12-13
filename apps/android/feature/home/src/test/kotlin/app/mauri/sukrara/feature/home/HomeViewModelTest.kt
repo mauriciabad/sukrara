@@ -8,6 +8,8 @@ import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.PenDoseInfo
 import app.mauri.sukrara.core.model.PenEntryInfo
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
@@ -40,6 +42,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Duration
 import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,6 +62,20 @@ class HomeViewModelTest {
 
         override fun acknowledge(problem: DataProblem) {
             dataProblems.value -= problem
+        }
+
+        /** Home's stored days, and every stored reading the report may read further back ([readings]). */
+        val stored = MutableStateFlow<List<Reading>>(emptyList())
+        override val storedHistory get() = stored
+        var all: List<Reading> = emptyList()
+        val asked = mutableListOf<Pair<Instant, Instant>>()
+
+        override suspend fun readings(
+            from: Instant,
+            to: Instant,
+        ): List<Reading> {
+            asked += from to to
+            return all.filter { !it.t.isBefore(from) && it.t.isBefore(to) }
         }
 
         override fun resumeMonitoring() = Unit
@@ -185,6 +202,54 @@ class HomeViewModelTest {
             runCurrent()
             assertEquals(PenNotice(PenNotice.Kind.ChangedSince), vm.penNotice.value)
             assertEquals(listOf("answer a Suggested", "answer b Same(entry=null)"), deps.writes)
+        }
+
+    @Test fun `the report counts its period off the main thread, and 90 days read the stored days before home's month`() =
+        runTest(dispatcher) {
+            val deps = Deps()
+            val now = Samples.NOW
+
+            fun every5(
+                fromDays: Long,
+                toDays: Long,
+                mg: Int,
+            ) = (0 until (fromDays - toDays) * 288).map {
+                Reading(now - Duration.ofDays(fromDays) + Duration.ofMinutes(5 * it), mg, null, SourceId.Libre3)
+            }
+            // a quarter: two months high, then the month home holds in range
+            deps.all = every5(90, 31, 250) + every5(31, 0, 120)
+            deps.stored.value = every5(31, 0, 120)
+            deps.glucose.value = deps.glucose.value.copy(recent = emptyList())
+            val vm = HomeViewModel(deps, compute = dispatcher)
+            backgroundScope.launch { vm.report.collect {} }
+            runCurrent()
+            assertEquals(14, vm.report.value.days)
+            assertEquals(14, vm.report.value.counted)
+            assertTrue(
+                vm.report.value.metrics!!
+                    .tir.inRange > 0.99,
+            )
+            assertTrue("14 days read nothing older", deps.asked.isEmpty())
+
+            vm.reportDays(90)
+            runCurrent()
+            val quarter = vm.report.value
+            assertEquals(90, quarter.counted)
+            assertEquals(59.0 / 90, quarter.metrics!!.tir.above, 0.01)
+            // read once, up to where home's stored days start
+            assertEquals(
+                listOf(
+                    deps.stored.value
+                        .first()
+                        .t,
+                ),
+                deps.asked.map { it.second },
+            )
+            assertTrue(deps.asked.single().first <= now - Duration.ofDays(90))
+
+            vm.reportDays(5)
+            runCurrent()
+            assertEquals("not a period: ignored", 90, vm.report.value.days)
         }
 
     @Test fun `injected hint shows after carbs without rapid insulin near them, for an hour`() {

@@ -33,34 +33,34 @@
         }
       }
     },
-    "Bring Back 31 Days" : {
+    "Bring Back 90 Days" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bring Back 31 Days"
+            "value" : "Bring Back 90 Days"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recuperar 31 días"
+            "value" : "Recuperar 90 días"
           }
         }
       }
     },
-    "Read the site's readings of the last 31 days again, never twice" : {
+    "Read the site's readings of the last 90 days again, never twice" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Read the site's readings of the last 31 days again, never twice"
+            "value" : "Read the site's readings of the last 90 days again, never twice"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuelve a leer las lecturas del sitio de los últimos 31 días, nunca dos veces"
+            "value" : "Vuelve a leer las lecturas del sitio de los últimos 90 días, nunca dos veces"
           }
         }
       }
@@ -129,18 +129,18 @@
         }
       }
     },
-    "Readings of the last 31 days from your site, never twice" : {
+    "Readings of the last 90 days from your site, never twice" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readings of the last 31 days from your site, never twice"
+            "value" : "Readings of the last 90 days from your site, never twice"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las lecturas de los últimos 31 días de tu sitio, nunca dos veces"
+            "value" : "Las lecturas de los últimos 90 días de tu sitio, nunca dos veces"
           }
         }
       }

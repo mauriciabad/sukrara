@@ -393,12 +393,12 @@ import Testing
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
         let s = try #require(await wait(r.source) { $0.fill == .fills && !pulls(r).isEmpty })
         #expect(s.bringingBackSince == nil)
-        // the 30 days before the live day are in the store, from the site's own read-back
-        let old = try await r.store.load(since: clock.now.addingTimeInterval(-31 * 86_400))
-        #expect(old.filter { $0.t < clock.now.addingTimeInterval(-86_400) }.count > 8000)
+        // the 89 days before the live day are in the store, from the site's own read-back
+        let old = try await r.store.load(since: clock.now.addingTimeInterval(-90 * 86_400))
+        #expect(old.filter { $0.t < clock.now.addingTimeInterval(-86_400) }.count > 88 * 288)
         let state = try JSONDecoder().decode(
             NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
-        #expect((state.fill?.settled.count ?? 0) >= 29)
+        #expect((state.fill?.settled.count ?? 0) >= 88)
         // later reads: nothing missing, nothing asked
         let asked = pulls(r).count
         clock.advance(by: 3_600)
@@ -430,7 +430,7 @@ import Testing
         _ = await wait(r.source) { $0.lastAnswer == clock.now }
         try await Task.sleep(for: .milliseconds(300))
         #expect(pulls(r).count == asked)
-        // *Bring Back 31 Days*: it reads back, and fills by itself again after
+        // *Bring Back 90 Days*: it reads back, and fills by itself again after
         await r.source.bringBack()
         _ = try #require(await wait(r.source) { $0.fill == .fills && pulls(r).count > asked })
         await r.source.set(nil)

@@ -64,7 +64,7 @@ cd apps/macos && swift build --product sukrara-snap && SNAP="$(swift build --pro
 R=$(mktemp -d); "$SNAP" shell $R/en/shell; "$SNAP" windows $R/en/windows; "$SNAP" shell-es $R/es/shell; "$SNAP" windows-es $R/es/windows
 for l in en es; do for t in light dark; do A=../../website/src/assets/mac/$l
   cwebp -quiet -lossless -z 9 $R/$l/shell/panel-nearby-$t.png -o $A/panel-$t.webp
-  cwebp -quiet -lossless -z 9 $R/$l/windows/report-$t.png -o $A/report-$t.webp
+  cwebp -quiet -lossless -z 9 $R/$l/windows/report-90-$t.png -o $A/report-$t.webp
   cwebp -quiet -lossless -z 9 $R/$l/windows/treatment-add-$t.png -o $A/treatment-add-$t.webp; done; done; rm -rf $R
 ```
 

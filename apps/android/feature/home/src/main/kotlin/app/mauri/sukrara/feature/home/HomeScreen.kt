@@ -171,6 +171,7 @@ fun HomeScreen(
     val penNotice by viewModel.penNotice.collectAsStateWithLifecycle()
     val penQuestions by viewModel.penQuestions.collectAsStateWithLifecycle()
     val penRead by viewModel.penRead.collectAsStateWithLifecycle()
+    val report by viewModel.report.collectAsStateWithLifecycle()
     val allowFeature = rememberAllowFeature(viewModel.featureChecks)
     HomeContent(
         state = state,
@@ -178,6 +179,7 @@ fun HomeScreen(
         penNotice = penNotice,
         penQuestions = penQuestions,
         penRead = penRead,
+        report = report,
         callbacks =
             HomeCallbacks(
                 onAction = onAction,
@@ -193,6 +195,7 @@ fun HomeScreen(
                 onUndo = viewModel::undoDelete,
                 onUndoGone = viewModel::undoShown,
                 onRetry = viewModel::retry,
+                onReportDays = viewModel::reportDays,
                 onOpenDataProblems = onOpenDataProblems,
                 pen =
                     PenCallbacks(
@@ -232,6 +235,8 @@ data class HomeCallbacks(
     val onUndoGone: () -> Unit = {},
     /** *Retry* on an entry nothing took (a writer's *Not sent*). */
     val onRetry: (Treatment) -> Unit = {},
+    /** The glucose report's period picker. */
+    val onReportDays: (Int) -> Unit = {},
     val onOpenDataProblems: () -> Unit = {},
     val pen: PenCallbacks = PenCallbacks(),
 )
@@ -263,6 +268,7 @@ fun HomeContent(
     penNotice: PenNotice? = null,
     penQuestions: List<PenQuestionInfo> = emptyList(),
     penRead: PenRead? = null,
+    report: HomeReport = HomeReport(),
 ) {
     val haptics = rememberHaptics()
     val snackbar = remember { SnackbarHostState() }
@@ -373,7 +379,7 @@ fun HomeContent(
                     bottom = padding.calculateBottomPadding(),
                 ).fillMaxSize(),
         ) {
-            HomeColumn(state, callbacks, scroll, top, safetyBanner, infoBanner, viewport = maxHeight - top, penQuestions, penRead) {
+            HomeColumn(state, callbacks, scroll, top, safetyBanner, infoBanner, maxHeight - top, penQuestions, penRead, report) {
                 muteDialog = true
             }
         }
@@ -467,6 +473,7 @@ private fun HomeColumn(
     viewport: Dp,
     penQuestions: List<PenQuestionInfo>,
     penRead: PenRead?,
+    report: HomeReport,
     onMuteAll: () -> Unit,
 ) {
     val haptics = rememberHaptics()
@@ -501,7 +508,7 @@ private fun HomeColumn(
             haptics.confirm()
             callbacks.onDelete(it)
         }
-        if (state.history.isNotEmpty()) ReportCard(state.history, state.now, state.config.bands)
+        if (state.history.isNotEmpty()) ReportCard(report, callbacks.onReportDays, state.config.bands)
         // room for the floating button over the last row
         Spacer(Modifier.height(88.dp))
     }

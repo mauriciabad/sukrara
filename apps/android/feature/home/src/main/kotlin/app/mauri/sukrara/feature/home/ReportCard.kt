@@ -7,6 +7,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,15 +32,13 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +54,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseUnit
-import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
@@ -64,66 +62,50 @@ import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseMetrics
-import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.Goal
+import app.mauri.sukrara.graph.stats.Report
 import app.mauri.sukrara.graph.stats.ShareText
-import app.mauri.sukrara.graph.stats.toPoint
-import java.time.Instant
 
-/** The report's periods, days; it opens on [REPORT_DEFAULT_DAYS] like the clinic's report (not stored: a view control). */
-internal val REPORT_DAYS = listOf(1, 7, 14, 30)
-internal const val REPORT_DEFAULT_DAYS = 14
-
-/** The report's numbers over the [days] before [nowS] (re-counted every 5 minutes, not every frame). */
-internal fun reportMetrics(
-    points: List<GlucosePoint>,
-    nowS: Long,
-    days: Int,
-    bands: Bands,
-): GlucoseMetrics {
-    val to = nowS / REPORT_STEP_S * REPORT_STEP_S
-    return GlucoseMetrics.of(points, to - days * DAY_S, to, bands)
-}
-
-private const val DAY_S = 86_400L
-private const val REPORT_STEP_S = 300L
+/**
+ * The report card: the period chosen ([days], at once) and the numbers last counted ([metrics] over [counted] days, off
+ * the main thread by [HomeViewModel.report]; null before the first count).
+ */
+data class HomeReport(
+    val days: Int = Report.OPENS,
+    val metrics: GlucoseMetrics? = null,
+    val counted: Int = days,
+)
 
 /**
  * The doctor's report on home, in the layout of the clinic's glucose report: time in the five ranges as one stacked
  * bar with each share and its consensus goal, then average glucose, GMI and glucose variability with theirs. A met
- * goal is green with a check, a missed one orange. Counts [history] (home's 31 days).
+ * goal is green with a check, a missed one orange. Over 1 to 90 days ([Report]).
  */
 @Composable
 internal fun ReportCard(
-    history: List<Reading>,
-    now: Instant,
+    report: HomeReport,
+    onDays: (Int) -> Unit,
     bands: Bands,
     modifier: Modifier = Modifier,
-) {
-    var days by rememberSaveable { mutableIntStateOf(REPORT_DEFAULT_DAYS) }
-    val points = remember(history) { history.map { it.toPoint() } }
-    val step = now.epochSecond / REPORT_STEP_S
-    val metrics = remember(points, days, bands, step) { reportMetrics(points, now.epochSecond, days, bands) }
-    ReportCardContent(metrics, days, { days = it }, bands, modifier)
-}
+) = ReportCardContent(report.metrics, report.days, onDays, bands, modifier, counted = report.counted)
 
-/** The card for given numbers (the gallery renders it with synthetic data). */
+/**
+ * The card for given numbers (the gallery renders it with synthetic data): [metrics] counted over [counted] days, faded
+ * while the [days] just chosen are being counted; null = not counted yet (the title and the periods only).
+ */
 @Composable
 internal fun ReportCardContent(
-    metrics: GlucoseMetrics,
+    metrics: GlucoseMetrics?,
     days: Int,
     onDays: (Int) -> Unit,
     bands: Bands,
     modifier: Modifier = Modifier,
+    counted: Int = days,
 ) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val palette = GraphPalette.of(dark)
     val tone = GoalTone(good = Color(palette.tight), bad = Color(palette.high))
     val haptics = rememberHaptics()
-    val locale = LocalConfiguration.current.locales[0]
-    val unit = LocalGlucoseUnit.current
-
-    fun glucose(mgdl: Int) = "${unit.text(mgdl, locale)} ${unit.symbol}"
     Card(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(
             Modifier.padding(16.dp).animateContentSize(),
@@ -138,50 +120,77 @@ internal fun ReportCardContent(
                 haptics.tick()
                 onDays(it)
             }
-            if (metrics.empty) {
-                Text(
-                    pluralStringResource(R.plurals.report_empty, days, days),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                return@Column
-            }
-            if (metrics.tir.coverage < Goal.MIN_COVERAGE) {
-                Text(
-                    stringResource(R.string.report_low_coverage, ShareText.coverage(metrics.tir.coverage)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Ranges(metrics, bands, palette, tone)
-            HorizontalDivider()
-            MetricRow(
-                stringResource(R.string.report_average),
-                glucose(Math.round(metrics.mean).toInt()),
-                listOf(if (unit == GlucoseUnit.MGDL) Goal.AVERAGE.text else "< ${glucose(Goal.AVERAGE_MGDL)}"),
-                Goal.AVERAGE.met(metrics),
-                tone,
+            if (metrics == null) return@Column
+            // the period just chosen is being counted: the last numbers stay, faded, until its own arrive
+            val reduced = LocalReducedMotion.current
+            val fade by animateFloatAsState(
+                if (counted == days) 1f else 0.4f,
+                if (reduced) snap() else tween(150),
+                label = "counting",
             )
-            MetricRow(
-                stringResource(R.string.report_gmi),
-                String.format(locale, "%.1f %% · %d mmol/mol", metrics.gmi, Math.round(metrics.gmiMmolMol)),
-                listOf(Goal.GMI.text, "< 53 mmol/mol"),
-                Goal.GMI.met(metrics),
-                tone,
-                caption = stringResource(R.string.report_gmi_caption),
-            )
-            MetricRow(
-                stringResource(R.string.report_cv),
-                String.format(locale, "%.1f %%", metrics.cv),
-                listOf(Goal.CV.text),
-                Goal.CV.met(metrics),
-                tone,
-            )
+            ReportNumbers(metrics, counted, bands, palette, tone, Modifier.graphicsLayer { alpha = fade })
+        }
+    }
+}
+
+/** The report's numbers over [counted] days (or why there are none). */
+@Composable
+private fun ReportNumbers(
+    metrics: GlucoseMetrics,
+    counted: Int,
+    bands: Bands,
+    palette: GraphPalette,
+    tone: GoalTone,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val unit = LocalGlucoseUnit.current
+
+    fun glucose(mgdl: Int) = "${unit.text(mgdl, locale)} ${unit.symbol}"
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (metrics.empty) {
             Text(
-                stringResource(R.string.report_footer, ShareText.coverage(metrics.tir.coverage)),
+                pluralStringResource(R.plurals.report_empty, counted, counted),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        if (Report.lowCoverage(metrics)) {
+            Text(
+                stringResource(R.string.report_low_coverage, ShareText.coverage(metrics.tir.coverage)),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Ranges(metrics, bands, palette, tone)
+        HorizontalDivider()
+        MetricRow(
+            stringResource(R.string.report_average),
+            glucose(Math.round(metrics.mean).toInt()),
+            listOf(if (unit == GlucoseUnit.MGDL) Goal.AVERAGE.text else "< ${glucose(Goal.AVERAGE_MGDL)}"),
+            Goal.AVERAGE.met(metrics),
+            tone,
+        )
+        MetricRow(
+            stringResource(R.string.report_gmi),
+            String.format(locale, "%.1f %% · %d mmol/mol", metrics.gmi, Math.round(metrics.gmiMmolMol)),
+            listOf(Goal.GMI.text, "< 53 mmol/mol"),
+            Goal.GMI.met(metrics),
+            tone,
+            caption = stringResource(R.string.report_gmi_caption),
+        )
+        MetricRow(
+            stringResource(R.string.report_cv),
+            String.format(locale, "%.1f %%", metrics.cv),
+            listOf(Goal.CV.text),
+            Goal.CV.met(metrics),
+            tone,
+        )
+        Text(
+            stringResource(R.string.report_footer, ShareText.coverage(metrics.tir.coverage)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.outline,
+        )
     }
 }
 
@@ -199,12 +208,12 @@ private fun PeriodPicker(
     val resources = LocalContext.current.resources
     val words = remember(resources) { CardWords.of(resources).durations }
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        REPORT_DAYS.forEachIndexed { i, d ->
+        Report.DAYS.forEachIndexed { i, d ->
             val spoken = pluralStringResource(R.plurals.report_days, d, d)
             SegmentedButton(
                 selected = d == days,
                 onClick = { if (d != days) onDays(d) },
-                shape = SegmentedButtonDefaults.itemShape(i, REPORT_DAYS.size),
+                shape = SegmentedButtonDefaults.itemShape(i, Report.DAYS.size),
                 modifier = Modifier.semantics { contentDescription = spoken },
                 icon = {},
             ) { Text(Durations.whole(d * 1440L, words), maxLines = 1) }

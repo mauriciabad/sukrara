@@ -177,7 +177,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 ### Data analysis and reports
 
-- Glucose report: time in ranges, average glucose, GMI (estimated HbA1c) and glucose variability (CV).
+- Glucose report: time in ranges, average glucose, GMI (estimated HbA1c) and glucose variability (CV), over 1, 7,
+  14, 30 or 90 days.
 - Your doctor or clinic still gets your data through LibreView or Tidepool.
 - Bring your last 90 days back from Tidepool, LibreView (you sign in on LibreView's own page inside Sukrara and tap
   its download: the file comes straight in, no Downloads folder or file picker), CareLink (downloaded with the MiniMed

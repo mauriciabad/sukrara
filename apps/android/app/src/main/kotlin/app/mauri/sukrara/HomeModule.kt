@@ -77,6 +77,8 @@ class HomeModule(
     override val glucose: StateFlow<GlucoseState>,
     override val graphConfig: Flow<GraphConfig>,
     override val storedHistory: Flow<List<Reading>>,
+    /** The stored readings in a range, without trends (the glucose report's 90 days). */
+    private val storedReadings: suspend (Instant, Instant) -> List<Reading> = { _, _ -> emptyList() },
     private val readinessSource: AlertReadinessSource,
     /** The alert runtime's actions (Mute alerts, a side's Unmute…), run on [scope]. */
     private val alertControls: AlertControls,
@@ -332,6 +334,11 @@ class HomeModule(
             }
         }
     }
+
+    override suspend fun readings(
+        from: Instant,
+        to: Instant,
+    ): List<Reading> = storedReadings(from, to)
 
     override fun resumeMonitoring() = resume()
 

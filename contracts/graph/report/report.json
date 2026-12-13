@@ -1,0 +1,58 @@
+{
+  "_about": "THE glucose report's period rules (Android ReportCard over core:graph Report, Mac GlucoseReport; README 'Glucose report'). The periods are the settings schema's option list 'reportPeriod' (1, 7, 14, 30, 90 days); `opens` is the period a report starts on (Android's card; the Mac's window until it remembers one, report.days). A period ends at now rounded down to `stepS` (the report is counted again every 5 minutes) and covers the `days` before. `now` (default 0): the clock, seconds after the fixtures' now (1 800 000 000, on a 5-minute step). `readings`: runs of [from, to, every, mg/dL], seconds relative to the fixtures' now, a reading every `every` s from `from` while before `to`. `expect`: `empty` (no reading in the period), or `coverage` (the share of the period with data, ShareText.coverage), `lowCoverage` (under `minCoverage`: the report says the numbers don't count yet), `inRange` (ShareText against its goal) and `mean` (mg/dL, rounded).",
+  "opens": 14,
+  "stepS": 300,
+  "minCoverage": 0.7,
+  "cases": [
+    {
+      "name": "90 days of readings fill the 90-day report",
+      "days": 90, "readings": [[-7776000, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "31 stored days in a 90-day report: about a third, the numbers don't count yet",
+      "days": 90, "readings": [[-2678400, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "34", "lowCoverage": true, "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "64 of 90 days: enough",
+      "days": 90, "readings": [[-5529600, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "71", "lowCoverage": false, "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "62 of 90 days: under 70 %",
+      "days": 90, "readings": [[-5356800, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "69", "lowCoverage": true, "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "readings older than 90 days aren't counted",
+      "days": 90, "readings": [[-8640000, -7776000, 300, 300], [-7776000, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "a day of a 90-day history counts that day only",
+      "days": 1, "readings": [[-7776000, -86400, 300, 250], [-86400, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "14 days of a 90-day history: 13 days high, the last in range",
+      "days": 14, "readings": [[-7776000, -86400, 300, 250], [-86400, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "7.1", "mean": 241}
+    },
+    {
+      "name": "the 1-minute readings of 90 days (about 130,000)",
+      "days": 90, "readings": [[-7776000, 0, 60, 150]],
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "100", "mean": 150}
+    },
+    {
+      "name": "nothing in the last 90 days",
+      "days": 90, "readings": [[-10368000, -7862400, 300, 120]],
+      "expect": {"empty": true}
+    },
+    {
+      "name": "the period ends at the last 5-minute step: readings of the last 4 minutes wait for the next",
+      "now": 240, "days": 1, "readings": [[60, 240, 60, 120]],
+      "expect": {"empty": true}
+    }
+  ]
+}

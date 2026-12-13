@@ -46,7 +46,7 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     public var lastAnswer: Date?
     /// The sensor the site's newest Sensor Start / Sensor Change started (nil = its life is unknown).
     public var sensor: WearerSensor?
-    /// The automatic history fill (#299): what Settings › Source says of the 31 days.
+    /// The automatic history fill (#299): what Settings › Source says of the 90 days.
     public var fill: FillStatus = .none
     /// A history read-back is running: from when.
     public var bringingBackSince: Date?
@@ -90,13 +90,13 @@ public protocol NightscoutSourcing: Sendable {
     func retry() async
     /// Whether this Mac has a network (the path monitor).
     func network(online: Bool) async
-    /// Its stored readings since `since`, oldest first (31 days kept).
+    /// Its stored readings since `since`, oldest first (90 days kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (read-only from the site, or off).
     func write(_ treatment: Treatment) async -> Bool
     /// Settings › Source's *Forget* while another source is read: the site's readings and log are kept aside.
     func forget() async
-    /// *Bring Back 31 Days* (the person's ask): the next read reads the whole kept history back; a stop of theirs is
+    /// *Bring Back 90 Days* (the person's ask): the next read reads the whole kept history back; a stop of theirs is
     /// lifted (#299).
     func bringBack() async
     /// *Stop* on a running read-back: it ends after its page and sticks.
@@ -105,7 +105,7 @@ public protocol NightscoutSourcing: Sendable {
 
 /// Reads a Nightscout site (docs/44 step 1): the last 24 hours of glucose at first and after a gap, then what's new,
 /// asking again when the next reading is due (`NightscoutPoll`); with *Treatments both ways* the site's treatments
-/// arrive read-only and this Mac's own go up (`NightscoutTreatments.plan`). Every reading goes into its own 31-day
+/// arrive read-only and this Mac's own go up (`NightscoutTreatments.plan`). Every reading goes into its own 90-day
 /// store, the treatment log into `nightscout/state.json`; another site's are kept aside under `kept` (per site,
 /// `KeptHistory`) and taken back when it is read again. HTTPS only (loopback http
 /// for a site on this Mac), redirects never followed, the token or secret only ever to the site's own address.
@@ -121,7 +121,7 @@ public actor NightscoutSource: NightscoutSourcing {
     /// How far back the first read (and a read after a gap) goes: the live window.
     static let backfill: TimeInterval = 86_400
     /// The days its store keeps: what a read-back and the automatic fill reach.
-    static let keptDays = 31
+    static let keptDays = ReadingsFileStore.retentionDays
     /// One read-back page.
     static let page = 1000
     /// The JWT is refreshed this long before it expires.
@@ -145,7 +145,7 @@ public actor NightscoutSource: NightscoutSourcing {
     private var sensorChecked: Date?
     /// How often the newest Sensor Start / Sensor Change is asked for (the 24-hour window is read more often).
     static let sensorEvery: TimeInterval = 1800
-    /// *Bring Back 31 Days* asked: the next read reads back from here.
+    /// *Bring Back 90 Days* asked: the next read reads back from here.
     private var askedFrom: Date?
     /// *Stop* on a running read-back.
     private var stopAsked = false
@@ -638,7 +638,7 @@ public actor NightscoutSource: NightscoutSourcing {
 
     public func stopBringingBack() async { stopAsked = true }
 
-    /// The history read-back (#299): the person's (*Bring Back 31 Days*), else the automatic fill's missing days
+    /// The history read-back (#299): the person's (*Bring Back 90 Days*), else the automatic fill's missing days
     /// (`HistoryFill`: due, older than the live window, never a settled day), newest page first into the store. Its
     /// days settle when it ends; *Stop* sticks; a failure counts for the back-off and leaves the live read alone.
     private func bringBack(_ root: URL, config: NightscoutConfig, gen: Int) async {
