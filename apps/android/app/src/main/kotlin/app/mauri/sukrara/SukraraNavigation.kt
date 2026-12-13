@@ -722,6 +722,8 @@ fun SukraraNavigation(
                             onDone = { backStack.remove(SetupRoute) },
                             sendTestAlert = rememberSendTestAlert(graph.settingsUi.deps),
                             onOpenHistoryImport = {
+                                // MiniMed with its CareLink signed in: *Bring back 90 days from CareLink* starts it
+                                graph.integrations.bringBackCareLink()
                                 backStack.remove(SetupRoute)
                                 backStack.push(ImportRoute)
                             },
@@ -750,6 +752,7 @@ fun SukraraNavigation(
                             onDone = { backStack.pop(key) },
                             sendTestAlert = rememberSendTestAlert(graph.settingsUi.deps),
                             onOpenHistoryImport = {
+                                graph.integrations.bringBackCareLink()
                                 backStack.pop(key)
                                 backStack.push(ImportRoute)
                             },
@@ -883,6 +886,8 @@ fun SukraraNavigation(
                             ImportPage(
                                 viewModel(factory = graph.integrations.importViewModels),
                                 openTidepool = { backStack.push(TidepoolRoute) },
+                                // the MiniMed source's own CareLink page: its *Sign in again* (Back returns here)
+                                openCareLinkSource = { backStack.push(CareLinkKey) },
                             )
                         }
                     }
@@ -1042,6 +1047,7 @@ fun SukraraNavigation(
                             graph,
                             openSensor = { backStack.push(SensorSettingsKey) },
                             onBack = { backStack.remove(CareLinkKey) },
+                            openImport = { backStack.push(ImportRoute) },
                         )
                     }
                     entry<DataProblemsRoute> {

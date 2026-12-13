@@ -1,0 +1,444 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.integrations.history
+
+import app.mauri.sukrara.core.data.carelink.CareLink
+import app.mauri.sukrara.core.data.carelink.CareLinkRegion
+import app.mauri.sukrara.core.data.carelink.CareLinkRole
+import app.mauri.sukrara.core.data.carelink.CareLinkSignIn
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.storage.ImportSource
+import app.mauri.sukrara.core.testing.Contracts
+import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.core.testing.InMemoryHistoryImport
+import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
+import app.mauri.sukrara.core.testing.InMemorySecureStore
+import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.integrations.minimed.CareLinkAccount
+import app.mauri.sukrara.integrations.nightscout.site.NetworkState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * The online CareLink import (docs/52 H2) against a fake CareLink on loopback (MockWebServer), every import of
+ * contracts/history/carelink-reports.json: the MiniMed source's session borrowed (one refresh on a 401, never a sign-in),
+ * windows newest first, reportStatus polled, each window's CSV through THE import path, every outcome; then *Stop* and
+ * *Continue*, the process ending under it, and never twice with a chosen file or the live channel. Synthetic data only.
+ */
+class CareLinkOnlineTest {
+    private val contract = Json.parseToJsonElement(File(Contracts.root, "history/carelink-reports.json").readText()).jsonObject
+    private val imports = contract["imports"]!!.jsonArray.map { it.jsonObject }
+    private val csvs = contract["csv"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
+    private val clock = FakeClock(Instant.parse("2026-12-13T12:00:00Z"), ZoneId.of("Africa/Lagos"))
+    private val readings = InMemoryReadingsRepository()
+    private val treatments = InMemoryTreatmentsRepository()
+    private val store = InMemoryHistoryImport(readings, treatments)
+    private val server = MockWebServer()
+    private val secure = InMemorySecureStore()
+    private lateinit var account: CareLinkAccount
+    private val progress = InMemoryStateStore(CareLinkImportProgress())
+
+    /** The case being served: its answers given first (per call), the range, the empty windows. */
+    private var case: JsonObject = imports.first()
+    private val queues = HashMap<String, ArrayDeque<JsonObject>>()
+    private val asked = CopyOnWriteArrayList<String>()
+    private val calls = CopyOnWriteArrayList<String>()
+    private var lastCode = 200
+    private val pauses = CopyOnWriteArrayList<Pair<Long, Int>>()
+
+    /** The 90-day import's readings and entries, each once. */
+    private val full = imports.first()["expect"]!!.jsonObject
+    private val allReadings = full["readings"]!!.jsonPrimitive.int
+    private val allEntries = full["entries"]!!.jsonPrimitive.int
+
+    /** Called on each pause (the test's way to stop half-way). */
+    private var onPause: (Long) -> Unit = {}
+
+    private object Online : NetworkState {
+        override fun online() = true
+
+        override val back: Flow<Unit> = emptyFlow()
+    }
+
+    private fun serve(c: JsonObject) {
+        case = c
+        queues.clear()
+        for ((k, v) in c["answers"]!!.jsonObject) queues[k] = ArrayDeque(v.jsonArray.map { it.jsonObject })
+    }
+
+    private fun answer(a: JsonObject): MockResponse {
+        lastCode = a["code"]!!.jsonPrimitive.int
+        val r =
+            MockResponse()
+                .setResponseCode(lastCode)
+                .setBody(a["body"]!!.jsonPrimitive.content)
+                .setHeader("Content-Type", a["contentType"]?.jsonPrimitive?.content ?: "application/json")
+        a["retryAfter"]?.jsonPrimitive?.longOrNull?.let { r.setHeader("Retry-After", it) }
+        return r
+    }
+
+    private fun ok(
+        body: String,
+        type: String = "application/json",
+    ): MockResponse {
+        lastCode = 200
+        return MockResponse().setBody(body).setHeader("Content-Type", type)
+    }
+
+    @Before
+    fun setUp() {
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val url = request.requestUrl!!
+                    val name =
+                        when (url.encodedPath) {
+                            "/patient/users/me" -> "users/me"
+                            "/patient/reports/snapshotTimelinesRange" -> "range"
+                            "/patient/reports/generateReport" -> "generateReport"
+                            "/patient/reports/reportStatus" -> "reportStatus"
+                            "/patient/reports/reportCsv" -> "reportCsv"
+                            "/oauth/token" -> "token"
+                            else -> return MockResponse().setResponseCode(404)
+                        }
+                    calls += name
+                    queues[name]?.removeFirstOrNull()?.let { return answer(it) }
+                    return when (name) {
+                        "users/me" -> {
+                            ok("""{"id":"SYNTHETIC-patient-1","accountId":99}""")
+                        }
+
+                        "range" -> {
+                            answer(case["range"]!!.jsonObject)
+                        }
+
+                        "generateReport" -> {
+                            val b = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+                            assertEquals("SYNTHETIC-patient-1", b["patientId"]!!.jsonPrimitive.content)
+                            assertTrue(b["aggregatedCsvEnabled"]!!.jsonPrimitive.boolean)
+                            ok("""{"uuid":"${b["startDate"]!!.jsonPrimitive.content}..${b["endDate"]!!.jsonPrimitive.content}"}""")
+                        }
+
+                        "reportStatus" -> {
+                            ok("""{"status":"READY"}""")
+                        }
+
+                        "reportCsv" -> {
+                            val uuid = url.queryParameter("uuid")!!
+                            assertEquals("false", url.queryParameter("dMInFileName"))
+                            asked += uuid
+                            val ws = case["windows"]!!.jsonArray.map { key(it) }
+                            val empty = case["empty"]!!.jsonArray.map { it.jsonPrimitive.int }
+                            ok(if (ws.indexOf(uuid) in empty) csvs.getValue("empty") else csvs.getValue(uuid), "application/csv")
+                        }
+
+                        else -> {
+                            ok("""{"access_token":"A2","refresh_token":"R2","expires_in":3600,"token_type":"Bearer"}""")
+                        }
+                    }
+                }
+            }
+        server.start()
+        account = CareLinkAccount(secure, CareLink(OkHttpClient(), "http" to "127.0.0.1:${server.port}"), clock)
+        runBlocking { signIn() }
+    }
+
+    @After
+    fun tearDown() = server.shutdown()
+
+    private suspend fun signIn() {
+        account.save(
+            CareLinkAccount.Stored(
+                "NG",
+                CareLinkRegion(
+                    "EU",
+                    "https://carelink.minimed.eu/api/carepartner/v2",
+                    "https://clcloud.minimed.eu/connect/carepartner/v13",
+                    "https://clcloud.minimed.eu/connect/carepartner/v13/sso/auth0_sso_config_v1.json",
+                ),
+                CareLinkSignIn(
+                    "https://carelink-login.minimed.eu/authorize",
+                    "https://carelink-login.minimed.eu/oauth/token",
+                    "https://carelink-login.minimed.eu/oauth/revoke",
+                    "SYNTHETIC-public-client-0001",
+                    "profile openid offline_access",
+                    "carepartner.patient.ous",
+                    "com.medtronic.carepartner:/sso",
+                ),
+                "wearer_a",
+                CareLinkRole.Patient.id,
+                "A1",
+                "R1",
+                clock.now().epochSecond + 3600,
+            ),
+        )
+    }
+
+    private fun key(w: JsonElement) = w.jsonArray.let { "${it[0].jsonPrimitive.content}..${it[1].jsonPrimitive.content}" }
+
+    private val pause: suspend (Long) -> Unit = { ms ->
+        pauses += ms to lastCode
+        onPause(ms)
+    }
+
+    private fun importer(pump: Boolean = true) =
+        HistoryImporter(
+            store,
+            { null },
+            clock,
+            Dispatchers.Unconfined,
+            pumpEntries = { pump },
+            pause = pause,
+            careLink = CareLinkOnline(account, Online, clock, Dispatchers.IO, {}, pause),
+            progress = progress,
+            appVersion = "1.0-test",
+        )
+
+    private fun reset() {
+        runBlocking {
+            readings.deleteAll()
+            treatments.deleteAll()
+        }
+        asked.clear()
+        calls.clear()
+        pauses.clear()
+        runBlocking {
+            progress.update { CareLinkImportProgress() }
+            secure.delete(CareLinkAccount.NAME)
+            signIn()
+        }
+    }
+
+    @Test
+    fun `every import of the contract ends as it says`() =
+        runBlocking {
+            check(imports.size >= 15)
+            for (c in imports) {
+                reset()
+                serve(c)
+                val name = c["name"]!!.jsonPrimitive.content
+                val done = c["startDone"]!!.jsonPrimitive.int
+                if (done > 0) {
+                    val ws = c["windows"]!!.jsonArray
+                    progress.update {
+                        CareLinkImportProgress(
+                            ws
+                                .last()
+                                .jsonArray[0]
+                                .jsonPrimitive.content,
+                            ws
+                                .first()
+                                .jsonArray[1]
+                                .jsonPrimitive.content,
+                            done = done,
+                            at = clock.now().epochSecond,
+                        )
+                    }
+                }
+                val importer = importer()
+                importer.importCareLink()
+                val e = c["expect"]!!.jsonObject
+                val state = importer.state.value
+                val outcome =
+                    when (state) {
+                        is ImportState.Done -> {
+                            "done"
+                        }
+
+                        is ImportState.Failed -> {
+                            when (state.why) {
+                                ImportFailure.Refused -> "refused"
+                                ImportFailure.SignedOut -> "signedOut"
+                                ImportFailure.Unavailable -> "unavailable"
+                                ImportFailure.TooSlow -> "tooSlow"
+                                else -> state.why.toString()
+                            }
+                        }
+
+                        else -> {
+                            state.toString()
+                        }
+                    }
+                assertEquals(name, e["outcome"]!!.jsonPrimitive.content, outcome)
+                assertEquals(name, e["windowsAsked"]!!.jsonArray.map { key(it) }, asked.toList())
+                val tally =
+                    when (state) {
+                        is ImportState.Done -> state.tally
+                        is ImportState.Failed -> state.tally
+                        else -> error(name)
+                    }
+                e["readings"]?.let { assertEquals(name, it.jsonPrimitive.int, tally.readings) }
+                e["entries"]?.let { assertEquals(name, it.jsonPrimitive.int, tally.entries) }
+                e["pumpEvents"]?.let { assertEquals(name, it.jsonPrimitive.int, tally.pumpEvents) }
+                if (e["readings"] != null) assertEquals("$name: never 'already here'", 0, tally.alreadyHere)
+                e["refreshes"]?.let { assertEquals(name, it.jsonPrimitive.int, calls.count { c -> c == "token" }) }
+                e["statusAsks"]?.let { assertEquals(name, it.jsonPrimitive.int, calls.count { c -> c == "reportStatus" }) }
+                e["busyWaitsMs"]?.let { w ->
+                    assertEquals(
+                        name,
+                        w.jsonArray.map { it.jsonPrimitive.content.toLong() },
+                        pauses.filter { it.second in setOf(429, 503) }.map { it.first },
+                    )
+                }
+                e["signedOut"]?.let { assertEquals(name, it.jsonPrimitive.boolean, account.current()!!.signedOut) }
+                e["refusedKept"]?.let { assertEquals(name, "1.0-test", progress.data.first().refusedIn) }
+                e["since"]?.let { assertEquals(name, it.jsonPrimitive.content, (state as ImportState.Done).online?.since.toString()) }
+                e["none"]?.let { assertEquals(name, true, (state as ImportState.Done).online?.none) }
+                // no request ever asked for a sign-in; the CareLink calls all carried the session's token
+                assertTrue(name, calls.none { it == "authorize" })
+                if (outcome == "done") assertFalse(name, progress.data.first().open)
+            }
+        }
+
+    @Test
+    fun `importing again adds nothing, and the shared days are never counted twice`() =
+        runBlocking {
+            serve(imports.first())
+            importer().importCareLink()
+            val again = importer()
+            asked.clear()
+            again.importCareLink()
+            val done = again.state.value as ImportState.Done
+            assertEquals(0, done.tally.added)
+            assertEquals(7, asked.size)
+            // every reading and entry, each once
+            assertEquals(allReadings + allEntries, done.tally.alreadyHere)
+        }
+
+    @Test
+    fun `Stop keeps the windows done, Continue asks only for the rest, the readings once`() =
+        runBlocking {
+            serve(imports.first())
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val importer = importer()
+            importer.start(scope)
+            val stopped = CompletableDeferred<Unit>()
+            onPause = { if (asked.size == 2 && it == CareLinkOnline.BETWEEN_MS) importer.stop().also { stopped.complete(Unit) } }
+            importer.launchCareLink()
+            withTimeout(20_000) { stopped.await() }
+            val s = withTimeout(20_000) { importer.state.first { it is ImportState.Stopped } } as ImportState.Stopped
+            assertNotNull(s.online)
+            // its place: written as it ends (just after the card turns)
+            val kept = withTimeout(20_000) { progress.data.first { !it.running } }
+            assertEquals(2, kept.done)
+            onPause = {}
+            asked.clear()
+            importer.launchCareLink()
+            val done = withTimeout(20_000) { importer.state.first { it is ImportState.Done } } as ImportState.Done
+            assertEquals(5, asked.size)
+            assertEquals(allReadings, done.tally.readings)
+            assertEquals(allEntries, done.tally.entries)
+            assertEquals(allReadings, readings.range(clock.now() - Duration.ofDays(100), clock.now()).size)
+            scope.cancel()
+        }
+
+    @Test
+    fun `after the process ended under it, it goes on by itself once, then waits for Continue (its card)`() =
+        runBlocking {
+            serve(imports.first())
+            val ws = imports.first()["windows"]!!.jsonArray
+            val open =
+                CareLinkImportProgress(
+                    ws
+                        .last()
+                        .jsonArray[0]
+                        .jsonPrimitive.content,
+                    ws
+                        .first()
+                        .jsonArray[1]
+                        .jsonPrimitive.content,
+                    done = 3,
+                    at = clock.now().epochSecond,
+                    running = true,
+                )
+            progress.update { open }
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val importer = importer()
+            importer.start(scope)
+            withTimeout(20_000) { importer.state.first { it is ImportState.Done } }
+            assertEquals(4, asked.size)
+            scope.cancel()
+            // it already went on once: the next time the card says where it stopped, nothing is asked
+            progress.update { open.copy(resumes = 1) }
+            asked.clear()
+            val scope2 = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val second = importer()
+            second.start(scope2)
+            val s = withTimeout(20_000) { second.state.first { it is ImportState.Stopped } } as ImportState.Stopped
+            assertEquals(3 * 13 + 1, s.online!!.daysDone)
+            assertTrue(asked.isEmpty())
+            scope2.cancel()
+        }
+
+    @Test
+    fun `a chosen file first and the live channel's readings, then online adds only what's missing`() =
+        runBlocking {
+            serve(imports.first())
+            // a reading the live channel brought (CareLink's own, ranked above imported): 17 Nov 08:00:18 on the pump
+            val live = Instant.parse("2026-11-17T07:00:18Z")
+            readings.upsert(listOf(Reading(live, 117, null, SourceId.CareLink)))
+            val file = importer()
+            file.importFile(csvs.getValue("2026-11-30..2026-12-13"))
+            val fromFile = (file.state.value as ImportState.Done).tally
+            assertTrue(fromFile.readings > 0 && fromFile.entries > 0)
+            val i = importer()
+            i.importCareLink()
+            val done = i.state.value as ImportState.Done
+            assertEquals(allReadings - fromFile.readings - 1, done.tally.readings)
+            assertEquals(allEntries - fromFile.entries, done.tally.entries)
+            val all = readings.range(clock.now() - Duration.ofDays(100), clock.now())
+            assertEquals(allReadings, all.size)
+            assertEquals(SourceId.CareLink, all.first { it.t == live }.source)
+            assertEquals(allEntries, treatments.all.size)
+            assertTrue(treatments.all.all { it.fromPump && it.importedFrom == ImportSource.CareLink })
+        }
+
+    @Test
+    fun `boluses and meals from the pump off are counted, not added`() =
+        runBlocking {
+            serve(imports.first())
+            val i = importer(pump = false)
+            i.importCareLink()
+            val done = i.state.value as ImportState.Done
+            assertEquals(0, done.tally.entries)
+            assertEquals(allEntries, done.tally.pumpOff)
+            assertTrue(treatments.all.isEmpty())
+        }
+}

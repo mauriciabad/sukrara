@@ -1085,8 +1085,25 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       and meals from the pump are off: N left out", on again brings nothing twice. Setup with MiniMed: *Bring back 90
       days from CareLink* (24 hours came with CareLink / the notification only). The owner-allowed real export is
       checked once, locally (never committed, the emulator copy deleted after).
-- [ ] TalkBack: the progress card reads the added counts as they change; *Stop* and *OK* are buttons. Largest font,
-      dark theme, Spanish.
+- [ ] CareLink online (docs/52 H2; `tools/carelink-probe/fake.py`, `adb reverse tcp:8767 tcp:8767`, the debug
+      `CARELINK --es server http://127.0.0.1:8767`, MiniMed the source, CareLink signed in as a patient): the row says
+      *Download the last 90 days from <username>*; tap → the card counts days ("14 of 40 days"), says *CareLink has your
+      data from …* (knob `history=40`), *Asking CareLink for …* / *CareLink is preparing …*, the bar moves per window,
+      the counts roll up; done → the counts + *OK*; the graph and the treatment list (*From your pump*) have the days,
+      nothing twice next to the live channel's readings and entries; *Download* again adds 0. *Stop* half way → the
+      days done, *Continue* / *OK*; *OK* → the row says *Continue: N of M days done*; *Continue* asks only the rest.
+      Kill the app mid-import (`adb shell am kill`… or force-stop) → on the next launch it goes on by itself once.
+      Knobs: `reports=refused` → *CareLink doesn't let Sukrara download your history…* with *Open CareLink* / *Choose
+      the file*, and the row turns into the file's steps until the next app version; `reports=down` / `page` → *CareLink
+      isn't answering…* + *Try again*; `status=never` → after 90 s *CareLink took too long…*; `ratelimit=1` → *CareLink
+      is busy…* then *isn't answering* after three waits (never more requests than that); `signedout=1` → *CareLink
+      signed Sukrara out…* + *Sign in again* (the CareLink page; Back returns), the CareLink page itself signed out the
+      same way; airplane mode mid-import → *Waiting for the internet…*, back on → it goes on. A care partner account or
+      no CareLink → the file's steps; signed out → *Sign in to CareLink first* (the CareLink page). Settings › Source ›
+      MiniMed › CareLink › *Bring back 90 days* opens Import history with it running; setup's *Bring back 90 days from
+      CareLink* (CareLink signed in) too.
+- [ ] TalkBack: the progress card reads the added counts as they change; *Stop*, *Continue*, *Try again* and *OK* are
+      buttons. Largest font, dark theme, Spanish.
 
 ## Q24 Backup to a password manager
 

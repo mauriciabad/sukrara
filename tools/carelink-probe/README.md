@@ -33,6 +33,11 @@ pass unchanged.
 | `GET /api/carepartner/v2/users/me` | the role (`PATIENT_OUS` / `CARE_PARTNER_OUS`, US ones for a US sign-in), the typed username |
 | `GET /api/carepartner/v2/links/patients` | a care partner's patients (`wearer_a`, `wearer_e`) |
 | `POST /connect/carepartner/v13/display/message` | 24 h of readings every 5 min (pump-local times, UTC + `tz`), markers, pump; `appVersion` < 3.7 → 403 "Upgrade application" |
+| `GET /patient/users/me` | the report API's patient id (`id`), docs/52 H2 |
+| `GET /patient/reports/snapshotTimelinesRange` | `{start, end}`: the data starts `history` days back |
+| `POST /patient/reports/generateReport` | `{uuid}` for `startDate`..`endDate` (400 without a patient id or `CSV`) |
+| `GET /patient/reports/reportStatus?uuid=` | `NOT_READY`, then `READY` (knob `status`) |
+| `GET /patient/reports/reportCsv?uuid=&dMInFileName=false` | the window's CSV, no BOM (`application/csv`): [`contracts/history`](../../contracts/history/generate.py)'s `synthetic_report` with the same curve, meals and boluses as display/message, on the pump's clock |
 
 The glucose is a smooth curve (130 ± 70 mg/dL over 3 h); each reading is online ~85 s after its time, so a polling
 client sees a new one every 5 min.
@@ -56,3 +61,6 @@ client sees a new one every 5 min.
 | `ttl` | access token lifetime in s (default 10800) |
 | `tz` | the pump clock's offset in hours (default 1) |
 | `lo` | `1` one reading below 40 and one above 400 in the last hour |
+| `reports` | `ok` (default), `refused` (403), `gone` (404), `down` (500), `page` (a 200 maintenance page): the report API |
+| `status` | `ready` (default: `NOT_READY` once, then `READY`), `slow` (4 times), `failed`, `never` |
+| `history` | days of data CareLink has (default 40: Import history's 90 days start there) |

@@ -4,15 +4,15 @@
 package app.mauri.sukrara.debug
 
 import app.mauri.sukrara.core.data.carelink.CareLink
+import app.mauri.sukrara.core.data.carelink.CareLinkReports
+import app.mauri.sukrara.core.data.carelink.ReportWindow
+import app.mauri.sukrara.integrations.history.CareLinkCsv
 import app.mauri.sukrara.integrations.minimed.CareLinkAccount
 import app.mauri.sukrara.integrations.minimed.CareLinkSession
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import java.net.URI
 import java.net.URLEncoder
 import java.time.LocalDate
@@ -52,7 +52,8 @@ class CareLinkReportProbe(
         log(line("snapshotTimelinesRange", api.get("$origin/patient/reports/snapshotTimelinesRange", a.access)))
         if (patientId == null) return log("done: no patient id, no report asked")
 
-        val gen = api.postJson("$origin/patient/reports/generateReport", body(patientId, from, to), a.access)
+        val body = CareLinkReports.body(patientId, ReportWindow(from, to), OffsetDateTime.now())
+        val gen = api.postJson("$origin/patient/reports/generateReport", body, a.access)
         log(line("generateReport", gen))
         val uuid = gen?.takeIf { it.code in 200..299 }?.let { field(it.body, "uuid") } ?: return log("done: no report uuid")
 
@@ -94,39 +95,6 @@ class CareLinkReportProbe(
         const val POLLS = 45
         const val POLL_MS = 2_000L
 
-        /** generateReport's body (docs/52): the CSV only, every PDF section off, automatic insulin as daily totals. */
-        fun body(
-            patientId: String,
-            from: LocalDate,
-            to: LocalDate,
-        ): String =
-            buildJsonObject {
-                put("clientTime", OffsetDateTime.now().withNano(0).toString())
-                put("dailyDetailReportDays", JsonArray(emptyList()))
-                put("patientId", patientId)
-                put("reportFileFormat", "CSV")
-                put("aggregatedCsvEnabled", true)
-                for (f in FLAGS) put("reportShow$f", false)
-                put("startDate", from.toString())
-                put("endDate", to.toString())
-            }.toString()
-
-        private val FLAGS =
-            listOf(
-                "Adherence",
-                "AssessmentAndProgress",
-                "BolusWizardFoodBolus",
-                "DashBoard",
-                "DataTable",
-                "DeviceSettings",
-                "EpisodeSummary",
-                "Logbook",
-                "Overview",
-                "WeeklyReview",
-                "SettingsHistory",
-                "InsulinAssessment",
-            )
-
         /** users/me's `id` (not `accountId`: docs/52). */
         fun id(body: String): String? = field(body, "id")
 
@@ -142,8 +110,8 @@ class CareLinkReportProbe(
                 ?.takeIf { it.isNotEmpty() && it != "null" }
 
         /**
-         * What a CSV looks like, without a value: its line count, the separator, whether it starts with a BOM, and the
-         * kind of each section line (`-------;<device>;<kind>;<serial>;-------`: the kind only) with its row count.
+         * What a CSV looks like, without a value: its line count, the separator, whether it starts with a BOM, and what
+         * [CareLinkCsv] reads from it (the import's own tally: readings, entries, rows not kept, per device).
          */
         fun shape(text: String): String {
             val lines = text.removePrefix("\uFEFF").split('\n')
@@ -155,19 +123,20 @@ class CareLinkReportProbe(
                 } else {
                     ','
                 }
-            val sections = ArrayList<Pair<String, Int>>()
-            for (l in lines) {
-                val cells = l.trimEnd('\r').split(sep)
-                if (cells.size >= 3 && cells.first().startsWith("-----")) {
-                    sections += cells[2].trim() to 0
-                } else if (sections.isNotEmpty() && cells.size > 5 && cells[0].trim().toIntOrNull() != null) {
-                    sections[sections.lastIndex] = sections.last().let { it.first to it.second + 1 }
-                }
-            }
             val bom = text.startsWith("\uFEFF")
             val crlf = "\r\n" in text
-            return "${text.length} chars, ${lines.size} lines, sep '$sep', bom=$bom, crlf=$crlf, sections: " +
-                sections.joinToString { "${it.first} (${it.second} rows)" }.ifEmpty { "none" }
+            val read =
+                when (val r = CareLinkCsv.parse(text)) {
+                    is CareLinkCsv.Result.Refused -> {
+                        "not read (${r.why.javaClass.simpleName})"
+                    }
+
+                    is CareLinkCsv.Result.Ok -> {
+                        r.parsed.devices.joinToString { "device: $it" } +
+                            ", skipped ${r.parsed.skipped}, pump events ${r.parsed.pumpEvents}"
+                    }
+                }
+            return "${text.length} chars, ${lines.size} lines, sep '$sep', bom=$bom, crlf=$crlf, $read"
         }
     }
 }

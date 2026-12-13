@@ -1490,7 +1490,9 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   (*Sign in again*, *Try again*, *Pick again*; live / late only on CareLink's own page: Settings › Source's *Last
   reading* says them), *Account* (*Change
   account*: the sign-in, *Keep this account*), *Region*, *Person* (a care partner's pick), *Boluses and meals from the
-  pump* (`source.careLinkTreatments`, on), *Sign out of CareLink* (confirmed: the session revoked, the readings stay).
+  pump* (`source.careLinkTreatments`, on), *Bring back 90 days* (your own account: Import history's online CareLink
+  import starts and its page opens: [Import history](#import-history)), *Sign out of CareLink* (confirmed: the session
+  revoked, the readings stay).
   Another source in use: *Also saved on this phone › Sign out of CareLink*.
 - **The pump's boluses and meals** (D4): manual boluses and meals as read-only entries (`via` `carelink`), never the
   automatic doses: the pump mark and *from your pump · read-only* in the row, no edit, no swipe; a bolus stopped short
@@ -2490,8 +2492,32 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   glucose data* file is behind a captcha. The LibreView row explains the three steps (open LibreView and sign in, as
   the app's LibreView account's email when there is one: "sign in as ana@example.com"; Glucose History › Download
   glucose data, choose the file here) with *Open LibreView* (the browser) and *Choose the file*.
-- **From CareLink** (docs/52 H1, the file; the online download waits for the X1 probe): the *CareLink* row explains
-  the four steps of Medtronic's own export ("1. Open CareLink and sign in. 2. Reports › Custom: from 14 Sep to today.
+- **From CareLink online** (docs/52 H2; MiniMed is the source and its CareLink is the person's own account, signed in):
+  the *CareLink* row says "Download the last 90 days from lucia_g" (an open import: "Continue: 42 of 91 days done")
+  and downloads CareLink's own *Data export (CSV)* through its report API (`CareLinkOnline`, `CareLinkReports`,
+  contracts/history/carelink-reports.json) with the MiniMed source's session (`CareLinkAccount.session()`: never a
+  sign-in, never a second refresh path, never signs the source out). `users/me` (the patient id) →
+  `snapshotTimelinesRange` (days CareLink has nothing for are never asked; "CareLink has your data from 3 Nov" when it
+  starts inside the 90 days; nothing at all → "CareLink has nothing from the last 90 days") → per 14-day window, newest
+  first (each shares its first day with the next one's last, so an older window's pump clock is anchored by the
+  readings the newer one stored; a window keeps only what is older than those): `generateReport` → `reportStatus`
+  (after 2 s, then each wait half again longer up to 8 s, 90 s in all) → `reportCsv` (at most 25 MB) → the same reader
+  and import path as the file, one window at a time, one second apart. A 401 refreshes once through the source's
+  session and asks again; a refresh CareLink refuses is the source's own signed-out state; a fresh token refused, a
+  403 / 404 / other 4xx or an answer that isn't the API's → "CareLink doesn't let Sukrara download your history.
+  Download it on CareLink's site and choose the file here." (*Open CareLink*, *Choose the file*; the row shows the
+  file's steps until the next app version); a 429 / 503 waits for `Retry-After` (30 s without, at most 2 min), three
+  times; another 5xx or a maintenance page → "CareLink isn't answering (it may be under maintenance). What was added
+  stays: import again later."; a report not ready in 90 s or FAILED → "CareLink took too long to prepare your
+  history…"; no network → it waits for the network (up to 5 minutes, "Waiting for the internet…"), else the plain
+  network reason. Its place is kept (typed state file `carelink-import`): the windows done stay done after *Stop*, a
+  failure or the process ending, and *Continue* / *Try again* asks only for the rest (an import left over 7 days starts
+  over; after the process ended under it, it goes on by itself once, then its card waits for *Continue*). Signed out
+  → *Sign in to CareLink first* (the CareLink page and its *Sign in again*; Back returns). Settings › Source › MiniMed ›
+  CareLink has *Bring back 90 days* (the person's own account), and setup's *Bring back 90 days from CareLink* starts
+  it too; both open Import history on its card.
+- **From CareLink's file** (docs/52 H1; without MiniMed's CareLink signed in, a care partner's account, or when CareLink
+  refuses the report API): the *CareLink* row explains the four steps of Medtronic's own export ("1. Open CareLink and sign in. 2. Reports › Custom: from 14 Sep to today.
   3. Data export (CSV), at the bottom. 4. Choose that file here", the date = 90 days ago) with *Open CareLink* (the
   browser at `carelink.minimed.eu`, `.com` for a US / Puerto Rico phone), *Choose the file* and *Cancel*. The file
   (`CareLinkCsv`, contracts/history/carelink-csv.json): UTF-8 with or without a BOM, `;` or `,` cells, `.` or `,`
@@ -2556,8 +2582,11 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   LibreView, Tidepool, Nightscout or Health Connect: those have them already or got them from the same place, and a
   second copy (new ids, new record numbers) would count twice.
 - **Progress**: the page shows the running import in a card above the sources: *Importing from Tidepool…* (or
-  *…LibreView's file…*, *…from CareLink…*, *…the file…*), a progress bar by week (it slides; snaps with reduced motion), "Added N readings
-  and M treatments" counting up, read by TalkBack as it changes, and *Stop*. It runs in the app's scope: leaving the page
+  *…LibreView's file…*, *…from CareLink…*, *…the file…*), a progress bar by week (online CareLink: by window, with
+  "42 of 91 days", CareLink's first day and what it is doing: "Asking CareLink for 30 Nov – 13 Dec", "CareLink is
+  preparing 30 Nov – 13 Dec…", "Waiting for the internet…", "CareLink is busy: trying again in a moment"; it slides;
+  snaps with reduced motion), "Added N readings and M treatments" counting up (the numbers roll to each new total;
+  snap with reduced motion), read by TalkBack as it changes, and *Stop*. It runs in the app's scope: leaving the page
   or locking the phone doesn't stop it. At the end: *Imported from …* with what was added, what was already here, what
   was older than 90 days or from the last 15 minutes, what Sukrara doesn't keep (a confirm haptic), and *OK*.
 - **Bring your history back** (setup's last step, wearer): "Sukrara starts with an empty history…"; *Bring it back*
@@ -2571,11 +2600,17 @@ dialog: *Open LibreView* / *Choose the file* / *Cancel*, the CareLink steps dial
 returns) / *Choose the file* / *Cancel*); Tidepool signed out → *Sign in to Tidepool first* (the Tidepool page, Back
 returns). *Picking files* → the system picker, one file or several (its Back imports nothing). *Importing* → the
 progress card with *Stop* (sources disabled meanwhile); leaving the page keeps it running and the Share with apps row
-says *Importing…*. *Stopped* → "What was added stays. Importing again adds only what is missing." + *OK*. *Imported*
-→ the counts + *OK* (back to the sources; importing again adds only what is missing). *Couldn't import* → the reason
-(not a glucose file, couldn't open it, not signed in to Tidepool: *Sign in to Tidepool*, network: the plain-words
-reason) + *OK*; dates it can't read → the first such date and what to do, *Choose another file* (the picker),
-*Report the problem* (the browser; Back returns) or *OK*. Setup's step → *Bring it back* (MiniMed: *Bring back 90 days from CareLink*) / *Start empty* / Back (= *Start empty*). A follower → the
+says *Importing…*. *Stopped* → "What was added stays. Importing again adds only what is missing." + *OK* (online
+CareLink: the days done, "Continue asks CareLink only for the days left." + *Continue* / *OK*; after *OK* the row
+still says "Continue: N of M days done"; after the process ended under it, the same card). *Imported* → the counts +
+*OK* (back to the sources; importing again adds only what is missing). *Couldn't import* → the reason (not a glucose
+file, couldn't open it, not signed in to Tidepool: *Sign in to Tidepool*, network: the plain-words reason) + *OK*;
+online CareLink: signed out → *Sign in again* (the CareLink page; Back returns to Import history), refused → *Open
+CareLink* / *Choose the file*, not answering / too slow / network → *Try again* (the days left) + *OK*; CareLink signed
+out before it starts → the row's *Sign in to CareLink first* (the CareLink page); dates it can't read → the first such date and what to do, *Choose another file* (the picker),
+*Report the problem* (the browser; Back returns) or *OK*. Setup's step → *Bring it back* (MiniMed: *Bring back 90 days from CareLink*, which starts the online import when
+MiniMed's CareLink is signed in) / *Start empty* / Back (= *Start empty*). The CareLink page's *Bring back 90 days* →
+Import history with the import running (Back returns to the CareLink page). A follower → the
 note only. Every state shows on the page and in the Share with apps row, reachable with TalkBack and without a
 notification. Back leaves the page.
 
@@ -3812,7 +3847,7 @@ Wearer only (`sensorend/`; rules in `SensorEndPlan`, tests `SensorEndPlanTest`);
   *Start fresh* or leaving the role forgets it). Tests `SensorEndNotifierTest` (a restart, a swipe through a restart,
   a post killed half way).
 - Settings export / import / reset include the reminders, the first-unlock and evening switches, the night window, both countdown switches, the countdown hours and *Remind again*.
-- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and the CSV's section kinds under `Sukrara.CareLinkProbe`; stores nothing). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). The Mac's: `sukrara-snap card|windows|shell <dir>` (`-es` for Spanish) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
+- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and what `CareLinkCsv` reads from the CSV (counts per device) under `Sukrara.CareLinkProbe`; stores nothing). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). The Mac's: `sukrara-snap card|windows|shell <dir>` (`-es` for Spanish) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
 
 **States and exits** (wearer; followers get none of these): *Reminder shown* (days before, the evening before a
 night-time end, the last day) → tap opens the app, swipe removes it; the next one replaces it; turning its switch off

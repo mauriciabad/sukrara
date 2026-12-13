@@ -10,6 +10,9 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -64,12 +67,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** What Import history shows. */
 data class ImportUi(
@@ -82,6 +87,10 @@ data class ImportUi(
     val libreViewEmail: String = "",
     /** The first day of the history the phone keeps (now − 90 days): the steps' *from* date. */
     val periodStart: LocalDate = LocalDate.now().minusDays(HistoryImport.PERIOD.toDays()),
+    /** The CareLink row: a download (MiniMed's own CareLink signed in), *Sign in to CareLink first*, or the file's steps. */
+    val careLink: CareLinkAccess = CareLinkAccess.File,
+    /** An open online CareLink import: how far it got (the row says *Continue*). */
+    val careLinkLeft: OnlineProgress? = null,
 ) {
     val running: Boolean get() = state is ImportState.Running
 }
@@ -89,6 +98,10 @@ data class ImportUi(
 class ImportActions(
     val importTidepool: () -> Unit = {},
     val openTidepool: () -> Unit = {},
+    /** The online CareLink import: starts it, or continues an open one. */
+    val importCareLink: () -> Unit = {},
+    /** Settings › Source › MiniMed › CareLink: its *Sign in again*. */
+    val openCareLinkSource: () -> Unit = {},
     val openLibreView: () -> Unit = {},
     /** CareLink's site (the region's), where *Reports › Data export (CSV)* is. */
     val openCareLink: () -> Unit = {},
@@ -108,10 +121,28 @@ class ImportViewModel(
     /** The app's LibreView account's email, null when signed out. */
     libreView: Flow<String?>,
     private val io: CoroutineDispatcher,
+    careLink: Flow<CareLinkAccess> = flowOf(CareLinkAccess.File),
+    careLinkLeft: Flow<OnlineProgress?> = flowOf(null),
 ) : ViewModel() {
     val ui: StateFlow<ImportUi?> =
-        combine(wearer, importer.state, tidepool, libreView) { w, s, (signed, email), lv ->
-            ImportUi(w, s, signed, email, lv.orEmpty(), LocalDate.now().minusDays(HistoryImport.PERIOD.toDays()))
+        combine(
+            combine(wearer, importer.state, tidepool, libreView) { w, s, tp, lv -> listOf(w, s, tp, lv) },
+            careLink,
+            careLinkLeft,
+        ) { (w, s, tp, lv), cl, left ->
+            @Suppress("UNCHECKED_CAST")
+            val account = tp as Pair<Boolean, String>
+            val (signed, email) = account
+            ImportUi(
+                w as Boolean,
+                s as ImportState,
+                signed,
+                email,
+                (lv as String?).orEmpty(),
+                LocalDate.now().minusDays(HistoryImport.PERIOD.toDays()),
+                cl,
+                left,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Reads the chosen files (the system picker's grant) off the main thread and imports them as one import. */
@@ -139,6 +170,8 @@ class ImportViewModel(
 
     fun importTidepool() = importer.launchTidepool()
 
+    fun importCareLink() = importer.launchCareLink()
+
     fun stop() = importer.stop()
 
     fun dismiss() = importer.dismiss()
@@ -155,6 +188,8 @@ fun ImportPage(
     viewModel: ImportViewModel,
     openTidepool: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Settings › Source › MiniMed › CareLink (its *Sign in again*). */
+    openCareLinkSource: () -> Unit = {},
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -168,6 +203,8 @@ fun ImportPage(
             ImportActions(
                 importTidepool = viewModel::importTidepool,
                 openTidepool = openTidepool,
+                importCareLink = viewModel::importCareLink,
+                openCareLinkSource = openCareLinkSource,
                 openLibreView = { open(context, LIBREVIEW) },
                 openCareLink = { open(context, careLinkSite(Locale.getDefault().country)) },
                 chooseFile = { picker.launch(FILE_TYPES) },
@@ -291,14 +328,45 @@ fun ImportContent(
             enabled = !ui.running,
             leading = { ServiceIcon(Service.LibreView) },
         )
-        // the file path (docs/52 H1); the online download (H2) turns this row into Tidepool's kind when it lands
-        ActionRow(
-            stringResource(R.string.in_carelink_row),
-            { careLink = true },
-            summary = stringResource(R.string.in_import_carelink_summary),
-            enabled = !ui.running,
-            leading = { ServiceIcon(Service.MiniMed) },
-        )
+        // online with the MiniMed source's own session (docs/52 H2), else its sign-in first, else the file's steps (H1)
+        when (val cl = ui.careLink) {
+            is CareLinkAccess.Online -> {
+                val left = ui.careLinkLeft
+                ActionRow(
+                    stringResource(R.string.in_carelink_row),
+                    actions.importCareLink,
+                    summary =
+                        if (left != null) {
+                            stringResource(R.string.in_import_carelink_continue, left.daysDone, left.days)
+                        } else {
+                            stringResource(R.string.in_import_carelink_online, cl.username)
+                        },
+                    enabled = !ui.running,
+                    leading = { ServiceIcon(Service.MiniMed) },
+                    onClickLabel = stringResource(R.string.in_import_action),
+                )
+            }
+
+            CareLinkAccess.SignIn -> {
+                NavigationRow(
+                    stringResource(R.string.in_carelink_row),
+                    actions.openCareLinkSource,
+                    summary = stringResource(R.string.in_import_carelink_sign_in),
+                    enabled = !ui.running,
+                    leading = { ServiceIcon(Service.MiniMed) },
+                )
+            }
+
+            CareLinkAccess.File -> {
+                ActionRow(
+                    stringResource(R.string.in_carelink_row),
+                    { careLink = true },
+                    summary = stringResource(R.string.in_import_carelink_summary),
+                    enabled = !ui.running,
+                    leading = { ServiceIcon(Service.MiniMed) },
+                )
+            }
+        }
     }
     SettingsGroup(title = stringResource(R.string.in_apps_files_group)) {
         ActionRow(
@@ -387,34 +455,77 @@ private fun ImportStatus(
                     val target = if (state.steps == 0) 0f else state.step.toFloat() / state.steps
                     val progress by animateFloatAsState(target, Motion.defaultSpatial(LocalReducedMotion.current), label = "import")
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                    Text(addedText(state.tally), style = MaterialTheme.typography.bodyMedium)
+                    state.online?.let { OnlineLines(it) }
+                    Text(addedText(state.tally, counting = true), style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = actions.stop) { Text(stringResource(R.string.in_import_stop)) }
                 }
 
                 is ImportState.Done -> {
                     Title(stringResource(doneTitle(state.source)))
-                    TallyLines(state.tally)
+                    TallyLines(state.tally, state.online)
                     Button(onClick = actions.dismiss) { Text(stringResource(R.string.in_import_ok)) }
                 }
 
                 is ImportState.Stopped -> {
                     Title(stringResource(R.string.in_import_stopped))
+                    val online = state.online
+                    if (online !=
+                        null
+                    ) {
+                        Text(
+                            stringResource(R.string.in_import_days, online.daysDone, online.days),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     Text(addedText(state.tally), style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.in_import_stopped_body), style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = actions.dismiss) { Text(stringResource(R.string.in_import_ok)) }
+                    Text(
+                        stringResource(if (online != null) R.string.in_import_stopped_online else R.string.in_import_stopped_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (online != null) {
+                            Button(onClick = actions.importCareLink) { Text(stringResource(R.string.in_import_continue)) }
+                            OutlinedButton(onClick = actions.dismiss) { Text(stringResource(R.string.in_import_ok)) }
+                        } else {
+                            Button(onClick = actions.dismiss) { Text(stringResource(R.string.in_import_ok)) }
+                        }
+                    }
                 }
 
                 is ImportState.Failed -> {
                     Title(stringResource(R.string.in_import_failed))
-                    Text(failureText(state.why), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Text(
+                        failureText(state.why, state.source),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                     if (state.tally.added > 0) Text(addedText(state.tally), style = MaterialTheme.typography.bodyMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val why = state.why
-                        if (why == ImportFailure.SignedOut) {
+                        if (why == ImportFailure.SignedOut && state.source == ImportSource.CareLink) {
+                            // the source's own sign-in (never one of the import's)
+                            Button(onClick = {
+                                actions.dismiss()
+                                actions.openCareLinkSource()
+                            }) { Text(stringResource(DsR.string.ds_online_sign_in)) }
+                        } else if (why == ImportFailure.SignedOut) {
                             Button(onClick = {
                                 actions.dismiss()
                                 actions.openTidepool()
                             }) { Text(stringResource(R.string.in_import_tidepool_sign_in_action)) }
+                        }
+                        if (why == ImportFailure.Refused) {
+                            Button(onClick = actions.openCareLink) { Text(stringResource(R.string.in_import_carelink_open)) }
+                            OutlinedButton(onClick = {
+                                actions.dismiss()
+                                actions.chooseFile()
+                            }) { Text(stringResource(R.string.in_import_libreview_choose)) }
+                        }
+                        if (state.online != null &&
+                            (why == ImportFailure.Unavailable || why == ImportFailure.TooSlow || why is ImportFailure.Network)
+                        ) {
+                            // what was added stays: only the days left are asked for
+                            Button(onClick = actions.importCareLink) { Text(stringResource(DsR.string.ds_online_try_again)) }
                         }
                         if (why is ImportFailure.UnknownDates) {
                             // another file is the likelier way out; telling us adds the layout for everyone
@@ -439,10 +550,61 @@ private fun ImportStatus(
 @Composable
 private fun Title(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
 
+/** The online CareLink import's days, CareLink's first day, and what it is doing or waiting on. */
 @Composable
-private fun TallyLines(t: ImportTally) {
+private fun OnlineLines(o: OnlineProgress) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val fmt = remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
+        Text(stringResource(R.string.in_import_days, o.daysDone, o.days), style = MaterialTheme.typography.bodyMedium)
+        o.since?.let {
+            Text(
+                stringResource(R.string.in_import_carelink_since, fmt.format(it)),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        val w = o.window
+        val doing =
+            when {
+                o.wait == OnlineWait.Network -> {
+                    stringResource(R.string.in_import_wait_network)
+                }
+
+                o.wait == OnlineWait.Busy -> {
+                    stringResource(R.string.in_import_wait_busy)
+                }
+
+                w != null && o.wait == OnlineWait.Preparing -> {
+                    stringResource(
+                        R.string.in_import_preparing,
+                        fmt.format(w.first),
+                        fmt.format(w.last),
+                    )
+                }
+
+                w != null -> {
+                    stringResource(R.string.in_import_asking, fmt.format(w.first), fmt.format(w.last))
+                }
+
+                else -> {
+                    null
+                }
+            }
+        if (doing != null) {
+            Text(doing, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun TallyLines(
+    t: ImportTally,
+    online: OnlineProgress? = null,
+) {
+    val fmt = remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
     val lines =
         listOfNotNull(
+            if (online?.none == true) stringResource(R.string.in_import_carelink_none) else null,
+            online?.since?.let { stringResource(R.string.in_import_carelink_since, fmt.format(it)) },
             addedText(t),
             if (t.alreadyHere > 0) pluralStringResource(R.plurals.in_import_already, t.alreadyHere, t.alreadyHere) else null,
             if (t.outsidePeriod > 0) pluralStringResource(R.plurals.in_import_outside, t.outsidePeriod, t.outsidePeriod) else null,
@@ -453,22 +615,73 @@ private fun TallyLines(t: ImportTally) {
     Text(lines.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
 }
 
+/** What was added; [counting]: the numbers count up to each new total (snap with *Remove animations*). */
 @Composable
-private fun addedText(t: ImportTally): String =
-    stringResource(
+private fun addedText(
+    t: ImportTally,
+    counting: Boolean = false,
+): String {
+    val reduced = LocalReducedMotion.current
+    val readings =
+        if (counting) {
+            animateIntAsState(t.readings, if (reduced) snap() else tween(COUNT_MS), label = "readings").value
+        } else {
+            t.readings
+        }
+    val entries =
+        if (counting) {
+            animateIntAsState(t.entries, if (reduced) snap() else tween(COUNT_MS), label = "entries").value
+        } else {
+            t.entries
+        }
+    return stringResource(
         R.string.in_import_added,
-        pluralStringResource(R.plurals.in_import_readings, t.readings, t.readings),
-        pluralStringResource(R.plurals.in_import_entries, t.entries, t.entries),
+        pluralStringResource(R.plurals.in_import_readings, readings, readings),
+        pluralStringResource(R.plurals.in_import_entries, entries, entries),
     )
+}
+
+private const val COUNT_MS = 700
 
 @Composable
-private fun failureText(why: ImportFailure): String =
+private fun failureText(
+    why: ImportFailure,
+    source: ImportSource,
+): String =
     when (why) {
-        ImportFailure.NotGlucoseData -> stringResource(R.string.in_import_err_not_glucose)
-        is ImportFailure.UnknownDates -> stringResource(R.string.in_import_err_dates, why.example)
-        ImportFailure.Unreadable -> stringResource(R.string.in_import_err_unreadable)
-        ImportFailure.SignedOut -> stringResource(R.string.in_import_err_signed_out)
-        is ImportFailure.Network -> stringResource(why.why.text)
+        ImportFailure.NotGlucoseData -> {
+            stringResource(R.string.in_import_err_not_glucose)
+        }
+
+        is ImportFailure.UnknownDates -> {
+            stringResource(R.string.in_import_err_dates, why.example)
+        }
+
+        ImportFailure.Unreadable -> {
+            stringResource(R.string.in_import_err_unreadable)
+        }
+
+        ImportFailure.SignedOut -> {
+            stringResource(
+                if (source == ImportSource.CareLink) R.string.in_import_err_carelink_signed_out else R.string.in_import_err_signed_out,
+            )
+        }
+
+        ImportFailure.Refused -> {
+            stringResource(R.string.in_import_err_refused)
+        }
+
+        ImportFailure.Unavailable -> {
+            stringResource(R.string.in_import_err_unavailable)
+        }
+
+        ImportFailure.TooSlow -> {
+            stringResource(R.string.in_import_err_too_slow)
+        }
+
+        is ImportFailure.Network -> {
+            stringResource(why.why.text)
+        }
     }
 
 private fun runningTitle(s: ImportSource): Int =

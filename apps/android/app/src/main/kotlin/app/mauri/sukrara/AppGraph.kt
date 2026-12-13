@@ -90,6 +90,7 @@ import app.mauri.sukrara.integrations.garmin.WatchLogged
 import app.mauri.sukrara.integrations.garmin.WatchQuiet
 import app.mauri.sukrara.integrations.garmin.WatchUndone
 import app.mauri.sukrara.integrations.healthconnect.HcState
+import app.mauri.sukrara.integrations.history.CareLinkImportProgress
 import app.mauri.sukrara.integrations.librelinkup.LluSourceConfig
 import app.mauri.sukrara.integrations.librelinkup.LluSourceSettings
 import app.mauri.sukrara.integrations.librelinkup.LluSourceState
@@ -786,6 +787,14 @@ class AppGraph(
             },
             // a lost state only reads CareLink's 24 hours again
             careLinkState = data.typedStore("carelink-source", CareLinkState.serializer(), CareLinkState(), whenCorrupt = CareLinkState()),
+            // a lost one asks CareLink again for windows already stored (nothing is added twice)
+            careLinkImport =
+                data.typedStore(
+                    "carelink-import",
+                    CareLinkImportProgress.serializer(),
+                    CareLinkImportProgress(),
+                    whenCorrupt = CareLinkImportProgress(),
+                ),
             careLinkConfig = careLinkConfig,
             anotherCareLinkPerson = {
                 hubReadings.deleteAll()

@@ -23,6 +23,13 @@ the URLs the fake hands out (discovery, SSO config) are the real-looking Medtron
                                                              revokes the sign-in's whole family), revocation
   GET  /api/carepartner/v2/users/me, /links/patients         Bearer: the role, a care partner's patients
   POST /connect/carepartner/v13/display/message              Bearer: 24 h of readings every 5 min, markers, pump
+  GET  /patient/users/me                                     Bearer: the patient id (the report API, docs/52 H2)
+  GET  /patient/reports/snapshotTimelinesRange               Bearer: {start, end} (knob `history`)
+  POST /patient/reports/generateReport                       Bearer: {uuid} for startDate..endDate
+  GET  /patient/reports/reportStatus?uuid                    Bearer: NOT_READY, then READY (knob `status`)
+  GET  /patient/reports/reportCsv?uuid&dMInFileName=false    Bearer: the window's synthetic CSV (contracts/history's
+                                                             synthetic_report: the same curve, meals and boluses as
+                                                             display/message, the pump clock UTC + `tz`)
 
 The glucose is a smooth curve (130 ± 70 mg/dL over 3 hours; the second patient an hour behind) on the pump's 5-min
 grid, each reading online ~85 s after its time, so a polling client sees a new one every 5 min. Pump times are local
@@ -45,6 +52,9 @@ state and every token family):
   ttl       seconds a new access token lasts (default 10800)
   tz        the pump clock's offset from UTC in hours (default 1)
   lo        1 = one reading below 40 and one above 400 in the last hour
+  reports   ok (default) | refused (403) | gone (404) | down (500) | page (a 200 maintenance page): the report API
+  status    ready (default: NOT_READY once, then READY) | slow (NOT_READY 4 times) | failed | never
+  history   days of data CareLink has (default 40: Import history's 90 days start there)
 Python 3.9+ standard library.
 """
 from __future__ import annotations
@@ -79,7 +89,9 @@ NOW0 = int(time.time())
 
 STATE = {"offline": 0, "offlineAt": None, "backfilled": [], "rotate": "on", "upgrade": 0, "down": 0, "ratelimit": 0,
          "role": "patient", "region": "eu", "patients": "two", "sensorStart": NOW0 - 3 * 86400,
-         "sensorEnd": NOW0 - 3 * 86400 + LIFE, "ttl": 10800, "tz": 1.0, "lo": None}
+         "sensorEnd": NOW0 - 3 * 86400 + LIFE, "ttl": 10800, "tz": 1.0, "lo": None, "reports": "ok", "status": "ready",
+         "history": 40}
+REPORTS: dict[str, dict] = {}  # uuid -> {first, last, polls}
 CODES: dict[str, dict] = {}  # code -> {challenge, username, audience, redirect, expires}
 FAMILIES: list[dict] = []  # one per sign-in: username, role, region, refresh, old, access {token: expires}, revoked
 LOCK = threading.Lock()
@@ -238,6 +250,52 @@ def payload(patient: str) -> dict:
         "markers": markers([t for t in grid if t <= seen]),
     }
     return {"metadata": {"kind": "SYNTHETIC"}, "patientData": pd}
+
+
+# ------------------------------------------------------------------ the report API (docs/52 H2)
+
+def history_module():
+    """contracts/history/generate.py (its synthetic exports), loaded once from this checkout."""
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "contracts", "history", "generate.py")
+    spec = importlib.util.spec_from_file_location("history_generate", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+HISTORY = None
+
+
+def report_csv(first: str, last: str) -> str:
+    """The window's CSV: wearer_a's curve on the pump's grid, its meals and boluses, nothing before the history start."""
+    global HISTORY
+    if HISTORY is None:
+        HISTORY = history_module()
+    now = datetime.now(timezone.utc)
+    start = datetime.fromtimestamp(NOW0 - STATE["history"] * 86400, timezone.utc).date()
+    first = max(first, start.isoformat())
+    if first > last:
+        return HISTORY.EMPTY_REPORT
+    x = HISTORY.synthetic_report(first, last, round(STATE["tz"] * 3600), lambda t: value(t, 0), now)
+    return x.text().removeprefix("\ufeff")  # the API's CSV has no BOM (X1)
+
+
+def reports_refused(handler) -> bool:
+    """The `reports` knob's answer, if not ok (True = answered)."""
+    r = STATE["reports"]
+    if r == "refused":
+        handler.send(403, {"message": "Forbidden"})
+    elif r == "gone":
+        handler.send(404, {"message": "Not Found"})
+    elif r == "down":
+        handler.send(500, {"message": "Internal Server Error"})
+    elif r == "page":
+        handler.html(200, "<!DOCTYPE html><html><body><h1>CareLink is under maintenance</h1></body></html>")
+    else:
+        return False
+    return True
 
 
 # ------------------------------------------------------------------ sign-in and tokens
@@ -436,6 +494,38 @@ class Handler(BaseHTTPRequestHandler):
             links = LINKS[STATE["patients"]] if f["role"] == "carepartner" else []
             return self.send(200, [{"username": u, "firstName": PATIENTS[u][0], "lastName": PATIENTS[u][1],
                                     "status": s} for u, s in links])
+        if path.startswith("/patient/"):
+            return self.report_get(path, q)
+        return self.send(404, {"message": "Not Found"})
+
+    def report_get(self, path: str, q: dict):
+        if STATE["ratelimit"]:
+            return self.send(429, {"message": "Too Many Requests"}, {"Retry-After": 600})
+        f = bearer(self.headers.get("Authorization"))
+        if not f:
+            return self.send(401, {"message": "Unauthorized"})
+        if reports_refused(self):
+            return None
+        if path == "/patient/users/me":
+            return self.send(200, {"id": "SYNTHETIC-patient-" + f["username"], "accountId": 99, "role": "PATIENT_OUS",
+                                   "firstName": "Alex", "lastName": "Example"})
+        if path == "/patient/reports/snapshotTimelinesRange":
+            start = datetime.fromtimestamp(NOW0 - STATE["history"] * 86400, timezone.utc)
+            return self.send(200, {"start": start.strftime("%Y-%m-%dT00:00:00.000Z"),
+                                   "end": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")})
+        r = REPORTS.get(q.get("uuid", ""))
+        if path == "/patient/reports/reportStatus":
+            if not r:
+                return self.send(404, {"message": "Not Found"})
+            r["polls"] += 1
+            word = {"failed": "FAILED", "never": "NOT_READY"}.get(STATE["status"])
+            if word is None:
+                word = "READY" if r["polls"] > (4 if STATE["status"] == "slow" else 1) else "NOT_READY"
+            return self.send(200, {"status": word})
+        if path == "/patient/reports/reportCsv":
+            if not r:
+                return self.send(404, {"message": "Not Found"})
+            return self.answer(200, report_csv(r["first"], r["last"]).encode(), "application/csv")
         return self.send(404, {"message": "Not Found"})
 
     def post(self, path: str, form: dict, raw: dict):
@@ -462,6 +552,18 @@ class Handler(BaseHTTPRequestHandler):
                 if form.get("token") == f["refresh"] or form.get("token") in f["old"]:
                     f["revoked"] = f["revoked"] or "revoked by the client"
             return self.send(200, None)
+        if path == "/patient/reports/generateReport":
+            if STATE["ratelimit"]:
+                return self.send(429, {"message": "Too Many Requests"}, {"Retry-After": 600})
+            if not bearer(self.headers.get("Authorization")):
+                return self.send(401, {"message": "Unauthorized"})
+            if reports_refused(self):
+                return None
+            if not raw.get("patientId", "").startswith("SYNTHETIC-patient-") or raw.get("reportFileFormat") != "CSV":
+                return self.send(400, {"message": "Bad Request"})
+            u = str(uuid.uuid4())
+            REPORTS[u] = {"first": raw.get("startDate", ""), "last": raw.get("endDate", ""), "polls": 0}
+            return self.send(200, {"uuid": u})
         if path == CUMULUS + "/display/message":
             if STATE["ratelimit"]:
                 return self.send(429, {"message": "Too Many Requests"}, {"Retry-After": 600})
@@ -511,7 +613,11 @@ class Handler(BaseHTTPRequestHandler):
                     STATE["sensorStart"] = min(STATE["sensorEnd"] - LIFE, now - 7200)
             elif k == "lo":
                 STATE["lo"] = slot(now) - 2700 if int(v) else None
-            elif k in ("upgrade", "down", "ratelimit", "ttl"):
+            elif k == "reports" and v in ("ok", "refused", "gone", "down", "page"):
+                STATE[k] = v
+            elif k == "status" and v in ("ready", "slow", "failed", "never"):
+                STATE[k] = v
+            elif k in ("upgrade", "down", "ratelimit", "ttl", "history"):
                 STATE[k] = int(v)
             elif k == "tz":
                 STATE[k] = float(v)

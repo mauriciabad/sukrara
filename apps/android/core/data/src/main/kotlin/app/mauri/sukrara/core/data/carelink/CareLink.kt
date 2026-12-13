@@ -78,11 +78,12 @@ class CareLink(
     /** A public GET (discovery, the SSO config); null = no answer (the network). */
     fun get(url: String): Answer? = send(url) { it.get() }
 
-    /** An authenticated GET (users/me, links/patients). */
+    /** An authenticated GET (users/me, links/patients, the report API); a body over [maxChars] answers 413 unread. */
     fun get(
         url: String,
         access: String,
-    ): Answer? = send(url, access) { it.get() }
+        maxChars: Long? = null,
+    ): Answer? = send(url, access, maxChars) { it.get() }
 
     /** The token endpoint's form POST (the code, a refresh, a revocation). */
     fun form(
@@ -100,10 +101,7 @@ class CareLink(
             it.post(JsonObject(json.toSortedMap().mapValues { (_, v) -> JsonPrimitive(v) }).toString().toRequestBody(JSON))
         }
 
-    /**
-     * A JSON POST with a body of any shape ([json] = its text): the report API's `generateReport` (docs/52; the debug
-     * `CARELINK_REPORT` probe now, the online import later).
-     */
+    /** A JSON POST with a body of any shape ([json] = its text): the report API's `generateReport` (docs/52). */
     fun postJson(
         url: String,
         json: String,
@@ -113,6 +111,7 @@ class CareLink(
     private fun send(
         url: String,
         access: String? = null,
+        maxChars: Long? = null,
         method: (Request.Builder) -> Request.Builder,
     ): Answer? {
         // an address that isn't https on Medtronic's hosts is never asked: said as gone
@@ -126,9 +125,16 @@ class CareLink(
         if (access != null) b.header("Authorization", "Bearer $access")
         return try {
             client.newCall(method(b).build()).execute().use { r ->
+                val body = r.body
+                // a capped read: the size said, else what arrives, never more than the cap kept in memory
+                if (maxChars != null && body != null &&
+                    (body.contentLength() > maxChars || body.source().request(maxChars + 1))
+                ) {
+                    return Answer(413, "")
+                }
                 Answer(
                     r.code,
-                    r.body?.string().orEmpty(),
+                    body?.string().orEmpty(),
                     r.header("Retry-After")?.trim()?.toLongOrNull(),
                     r.body?.contentType()?.let { "${it.type}/${it.subtype}" },
                 )

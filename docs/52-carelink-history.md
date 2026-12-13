@@ -264,6 +264,46 @@ one `New Device Time` (+1 h). Anchored by the phone's zone (UTC+1, nothing store
 readings added, 284 "already here" (the file's own readings under 2 min apart: 140 under a minute), 193 entries as
 *From your pump · read-only* at the pump's local times; the report showed the 14 days at once (after the reload fix).
 
+## As built (H2, the online import, 2026-12-13)
+
+**X1 answered** (the friend's phone, its own CareLink Connect session, no sign-in): `users/me` 200 → `snapshotTimelinesRange`
+200 → `generateReport` 200 → `reportStatus` `NOT_READY` then `READY` → `reportCsv` 200 `application/csv` (3 days: 103 847
+chars, `;`, CRLF, **no BOM**), no 401, no refresh. So **D2 A**: the import borrows the MiniMed source's session; no
+second client, no web sign-in (X2 not needed).
+
+**In Sukrara (Android, `next`)**: `CareLinkReports` (`:core:data`: the five calls through `CareLink`, its capped GET
+(25 MB), and the pure rules: body, windows, range, status, poll waits, what an answer means) and `CareLinkOnline`
+(`:integrations` `history/`: the session borrow and each call's handling) over `contracts/history/carelink-reports.json`
+(+ `generate.py`: 20 whole imports against a fake, every outcome); `HistoryImporter.importCareLink` (each window's CSV
+through `CareLinkCsv` and THE import path, like a chosen file: dedup, read-only pump entries, D9's switch, never an
+automatic dose); its place in the typed state file `carelink-import`; Import history's *CareLink* row as *Download the
+last 90 days from …* / *Continue: N of M days done* / *Sign in to CareLink first* / the file's steps (`CareLinkAccess`);
+the card's days, CareLink's first day, what it is doing or waiting on, counts that roll up; *Continue* / *Try again* /
+*Sign in again* / *Open CareLink* + *Choose the file*; *Bring back 90 days* on the CareLink page; setup's *Bring back
+90 days from CareLink* starts it when CareLink is signed in. `fake.py` serves `/patient/users/me` and the four report
+routes (the CSV from `contracts/history`'s `synthetic_report`, the live payload's curve and boluses; knobs `reports`,
+`status`, `history`). The X1 probe counts with `CareLinkCsv` now (its own counter read `1.00000` as no index: "0 rows").
+Tests: `CareLinkReportsTest`, `CareLinkOnlineTest` (the contract's imports over MockWebServer, again = 0, *Stop* then
+*Continue*, the process ending under it, a chosen file and a live reading first, the pump switch off).
+
+**Changed from the plan, and why**:
+
+| Plan | As built | Why |
+|---|---|---|
+| 401 → refresh → again 401 → *signed out* | a 401 after a refresh is a **refusal** (the file's steps); only a refresh CareLink refuses is *signed out* (the source's own state, written by `CareLinkAccount.session`) | a token the token endpoint just issued means the session is alive: marking it signed out would stop the person's live CareLink for a report route's answer |
+| Windows in no stated order | **newest first**, each sharing its first day with the next one's last; a window keeps only what is older than what the newer ones stored | the newest days matter most if it stops; the shared day anchors an older window's pump clock (D7 (1)) by the readings the newer one stored |
+| `reportStatus` every 2 s up to 90 s | 2 s, then each wait half again longer up to 8 s, 90 s in all (13 asks at most) | fewer asks while CareLink builds a 14-day report |
+| No internet → stop | waits for the network up to 5 min (*Waiting for the internet…*), a lost answer asked again at most 3 times | a train tunnel shouldn't end a 7-window import |
+| (not planned) | its place kept: *Stop*, a failure or the process ending keep the windows done; *Continue* asks only for the rest (7 days, then it starts over); after the process ended under it, it goes on by itself **once** (never a crash loop), then its card waits | the brief's resume; the windows done stay done |
+| Another source: a one-off sign-in (D3) | not built: without MiniMed's own CareLink the row is the file's steps | never a sign-in for the import (the session's only owner is the source) |
+| A care partner | the file's steps | the reports are the patient's |
+| Pump events counted per window | a shared day's pump events count in both windows | the CSV's counts have no times to filter by; readings and entries are exact |
+
+**What the real phone should show (H3)**: the row *Download the last 90 days from <her username>*; 7 windows (or
+fewer, from CareLink's first day), each ~10–20 s; no refusal or wait in the diagnostic log (its `import carelink:` lines
+say counts only); the live channel keeps working during and after; no doubles on the graph or in the
+treatments list; *Download* again adds 0.
+
 ## Sources
 
 1. lumose, CareLink CSV parser tests (780G header v15, `Bolus Source`, `;` + decimal comma, mmol/L): [test_carelink_csv.py](https://github.com/lumose-health/lumose/blob/HEAD/apps/api/tests/test_carelink_csv.py)

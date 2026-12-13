@@ -53,6 +53,7 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.ChoiceRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
@@ -551,6 +552,8 @@ class CareLinkPageActions(
     val setTreatments: (Boolean) -> Unit = {},
     /** Settings › Sensor (CareLink's end, the wear length). */
     val openSensor: () -> Unit = {},
+    /** *Bring back 90 days*: Import history's online CareLink import (docs/52 H2); null = not offered (a care partner). */
+    val bringBack: (() -> Unit)? = null,
 )
 
 /**
@@ -672,6 +675,19 @@ fun CareLinkPage(
                 summary = stringResource(if (treatments) R.string.in_carelink_treatments_on else R.string.in_carelink_treatments_off),
                 icon = DsR.drawable.ds_ic_dia_pump,
             )
+        }
+        // the person's own history (a care partner's reports aren't theirs to download)
+        val bringBack = actions.bringBack
+        if (bringBack != null && view.role == CareLinkRole.Patient) {
+            SettingsGroup {
+                ActionRow(
+                    stringResource(R.string.in_carelink_history),
+                    bringBack,
+                    summary = stringResource(R.string.in_carelink_history_summary),
+                    icon = DsR.drawable.ds_ic_history,
+                    onClickLabel = stringResource(R.string.in_import_action),
+                )
+            }
         }
     }
     if (view.username.isNotEmpty()) {

@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.ImportSource
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.designsystem.errors.UserErrors
@@ -18,17 +19,22 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
 /** What one import did, counted as it goes. */
+@Serializable
 data class ImportTally(
     val readings: Int = 0,
     val entries: Int = 0,
@@ -59,8 +65,20 @@ sealed interface ImportFailure {
     /** The file couldn't be opened or read. */
     data object Unreadable : ImportFailure
 
-    /** Not signed in to Tidepool (or Tidepool ended the session): sign in on the Tidepool page. */
+    /**
+     * Not signed in to Tidepool (or Tidepool ended the session): sign in on the Tidepool page. CareLink: the MiniMed
+     * source's CareLink is signed out: its own *Sign in again* on the CareLink page.
+     */
     data object SignedOut : ImportFailure
+
+    /** CareLink refused the report API (403 / 404, a fresh token refused, an answer it never gives): its file instead. */
+    data object Refused : ImportFailure
+
+    /** CareLink answered 5xx, a maintenance page, or stayed busy: import again later. */
+    data object Unavailable : ImportFailure
+
+    /** CareLink didn't have a report ready in 90 s, or said it failed. */
+    data object TooSlow : ImportFailure
 
     /** Network or server trouble that didn't pass. */
     data class Network(
@@ -78,24 +96,33 @@ sealed interface ImportState {
         val step: Int,
         val steps: Int,
         val tally: ImportTally,
+        /** CareLink online: the days, CareLink's first day, the window asked for and what it waits on. */
+        val online: OnlineProgress? = null,
     ) : ImportState
 
     data class Done(
         val source: ImportSource,
         val tally: ImportTally,
         val at: Instant,
+        val online: OnlineProgress? = null,
     ) : ImportState
 
-    /** *Stop*: what was stored stays (each week is one transaction); importing again adds only what's missing. */
+    /**
+     * *Stop*: what was stored stays (each week is one transaction); importing again adds only what's missing. CareLink
+     * online ([online] set): *Continue* asks only for the days left (also after the process ended under it).
+     */
     data class Stopped(
         val source: ImportSource,
         val tally: ImportTally,
+        val online: OnlineProgress? = null,
     ) : ImportState
 
     data class Failed(
         val source: ImportSource,
         val why: ImportFailure,
         val tally: ImportTally,
+        /** CareLink online: where it stopped (*Try again* continues). */
+        val online: OnlineProgress? = null,
     ) : ImportState
 }
 
@@ -104,8 +131,10 @@ sealed interface ImportState {
  * [HistoryImport.PERIOD] from Tidepool's data API, LibreView's file, CareLink's export ([CareLinkCsv]: several files at
  * once, each pump placed on its own clock) or a Sukrara export, through THE import path ([HistoryImportStore]), one week
  * at a time. CareLink's boluses and meals are left out (counted) while *Boluses and meals from the pump* is off
- * ([pumpEntries]); online, CareLink's report API will hand its CSV to the same path ([importTexts], docs/52 H2). One import at a time; it runs in the app's scope, so leaving the page
- * doesn't stop it, *Stop* does. Readings newer than [HistoryImport.NEWEST_AGE] are left to the sensor.
+ * ([pumpEntries]). Online, CareLink's report API ([careLink], the MiniMed source's session; docs/52 H2) hands the same
+ * path one CSV per 14-day window, newest first, each window's place kept ([progress]) so *Continue* asks only for the
+ * windows left, after *Stop*, a failure or the process ending. One import at a time; it runs in the app's scope, so
+ * leaving the page doesn't stop it, *Stop* does. Readings newer than [HistoryImport.NEWEST_AGE] are left to the sensor.
  *
  * Tidepool: one request per week of data and one for the notes, a pause of [pauseMs] between requests; a 429 / 503
  * waits for Tidepool's `Retry-After` (else [busyWaitS], at most [MAX_WAIT_S]) and tries the same request again, up to
@@ -123,6 +152,12 @@ class HistoryImporter(
     private val pauseMs: Long = 1000,
     private val busyWaitS: Long = 30,
     private val pause: suspend (Long) -> Unit = { delay(it) },
+    /** CareLink's report API with the MiniMed source's session; null: no online CareLink import (tests of other paths). */
+    private val careLink: CareLinkOnline? = null,
+    /** Where the online CareLink import is (typed state file `carelink-import`). */
+    private val progress: StateStore<CareLinkImportProgress> = InMemoryProgress(),
+    /** This app's version: CareLink's refusal of the report API holds until an update. */
+    private val appVersion: String = "",
 ) {
     private val mutableState = MutableStateFlow<ImportState>(ImportState.Idle)
     val state: StateFlow<ImportState> = mutableState.asStateFlow()
@@ -132,7 +167,27 @@ class HistoryImporter(
 
     fun start(scope: CoroutineScope) {
         this.scope = scope
+        scope.launch { restore() }
     }
+
+    /**
+     * After the process ended under an online CareLink import: it goes on by itself once (never a crash loop), else its
+     * card says where it stopped with *Continue* (unless *OK* put it away: the row still offers *Continue*).
+     */
+    private suspend fun restore() {
+        val p = progress.data.first()
+        if (!p.unfinished || !fresh(p)) return
+        if (p.running && p.resumes < 1 && careLink != null) {
+            progress.update { it.copy(resumes = it.resumes + 1) }
+            log("import carelink: going on after the app restarted")
+            launchCareLink()
+        } else if (!p.dismissed && mutableState.value == ImportState.Idle) {
+            progress.update { it.copy(running = false) }
+            mutableState.value = ImportState.Stopped(ImportSource.CareLink, p.tally, p.progress())
+        }
+    }
+
+    private fun fresh(p: CareLinkImportProgress) = clock.now().epochSecond - p.at < RESUME_WITHIN.seconds
 
     /** Starts importing the file [read] returns (null: it couldn't be read); ignored while an import runs. */
     fun launchFile(read: suspend () -> String?) = launch { importFile(read()) }
@@ -143,14 +198,19 @@ class HistoryImporter(
     /** Starts the Tidepool download; ignored while an import runs. */
     fun launchTidepool() = launch { importTidepool() }
 
+    /** Starts (or continues) the online CareLink import; ignored while an import runs. */
+    fun launchCareLink() = launch { importCareLink() }
+
     /** *Stop*: cancels the running import (what it stored stays). */
     fun stop() {
         job?.cancel()
     }
 
-    /** *OK* on a finished, stopped or failed import: back to the sources. */
+    /** *OK* on a finished, stopped or failed import: back to the sources (an open CareLink import stays continuable). */
     fun dismiss() {
-        if (mutableState.value !is ImportState.Running) mutableState.value = ImportState.Idle
+        if (mutableState.value is ImportState.Running) return
+        mutableState.value = ImportState.Idle
+        scope?.launch { progress.update { if (it.open) it.copy(dismissed = true) else it } }
     }
 
     private fun launch(block: suspend () -> Unit) {
@@ -310,17 +370,145 @@ class HistoryImporter(
         log("import tidepool: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here")
     }
 
+    /**
+     * Downloads the last [HistoryImport.PERIOD] from CareLink's report API (docs/52 H2) with the MiniMed source's session:
+     * the period from CareLink's own range (`snapshotTimelinesRange`: days it has nothing for are never asked), then
+     * 14-day windows newest first, each window's CSV through [read] and [store] as a chosen file is, one at a time with
+     * a pause between. An open import continues where it stopped (the windows done stay done); a finished one is
+     * forgotten. A window keeps only what is older than what the newer windows stored (they share an edge day, so the
+     * pump's clock is anchored by readings already here).
+     */
+    suspend fun importCareLink() {
+        val source = ImportSource.CareLink
+        val online = careLink ?: return
+        var p = progress.data.first()
+        if (!p.unfinished || !fresh(p)) p = CareLinkImportProgress(refusedIn = p.refusedIn)
+        var tally = p.tally
+
+        fun show(
+            step: Int,
+            steps: Int,
+            o: OnlineProgress?,
+        ) {
+            mutableState.value = ImportState.Running(source, step, steps, tally, o)
+        }
+        show(p.done, maxOf(1, p.windows().size), p.progress() ?: OnlineProgress(0, PERIOD_DAYS))
+        online.waiting = { w ->
+            (mutableState.value as? ImportState.Running)?.let { r ->
+                if (r.source == source) mutableState.value = r.copy(online = r.online?.copy(wait = w))
+            }
+        }
+        try {
+            runSteps(source, { tally }, { p.progress() }) {
+                val patient = online.begin()
+                if (!p.open) {
+                    val today = clock.now().atZone(clock.zone).toLocalDate()
+                    val periodFirst = today.minusDays(PERIOD_DAYS - 1L)
+                    val (since, until) = online.range()
+                    val first = maxOf(periodFirst, since ?: periodFirst)
+                    val last = minOf(today, until ?: today)
+                    if (first > last) {
+                        log("import carelink: nothing in the period")
+                        p = CareLinkImportProgress(refusedIn = p.refusedIn)
+                        throw NothingThere()
+                    }
+                    p =
+                        CareLinkImportProgress(
+                            first.toString(),
+                            last.toString(),
+                            since?.takeIf { it > periodFirst }?.toString().orEmpty(),
+                            refusedIn = p.refusedIn,
+                        )
+                }
+                p = p.copy(running = true, dismissed = false, at = clock.now().epochSecond)
+                progress.update { p }
+                val windows = p.windows()
+                for (i in p.done until windows.size) {
+                    if (i > 0) pause(CareLinkOnline.BETWEEN_MS)
+                    val w = windows[i]
+                    show(i, windows.size, p.progress()?.copy(window = w))
+                    val text = online.window(patient, w)
+                    val history =
+                        when {
+                            // days without data: the header block alone
+                            emptyReport(text) -> {
+                                FileHistory(source, emptyList(), emptyList(), 0)
+                            }
+
+                            // anything else that isn't CareLink's export: the API changed
+                            !CareLinkCsv.isCareLink(text) -> {
+                                throw CareLinkStop(ImportFailure.Refused)
+                            }
+
+                            else -> {
+                                when (val r = read(text)) {
+                                    is Read.Ok -> r.history
+                                    is Read.Refused -> throw CareLinkStop(r.why as? ImportFailure.UnknownDates ?: ImportFailure.Refused)
+                                }
+                            }
+                        }
+                    val before = p.boundary.takeIf { it > 0 }
+                    val readings = history.readings.filter { before == null || it.t.epochSecond < before }
+                    var treatments = history.treatments.filter { before == null || it.treatment.at.epochSecond < before }
+                    var pumpOff = 0
+                    if (treatments.any { it.fromPump } && !pumpEntries()) {
+                        pumpOff = treatments.count { it.fromPump }
+                        treatments = treatments.filterNot { it.fromPump }
+                    }
+                    val now = clock.now()
+                    tally =
+                        store(tally, (now - HistoryImport.PERIOD) to now, readings, treatments).let {
+                            it.copy(
+                                outsidePeriod = it.outsidePeriod + outside(readings, treatments),
+                                pumpEvents = it.pumpEvents + history.skipped + history.pumpEvents,
+                                pumpOff = it.pumpOff + pumpOff,
+                            )
+                        }
+                    val oldest =
+                        (history.readings.map { it.t.epochSecond } + history.treatments.map { it.treatment.at.epochSecond }).minOrNull()
+                    val boundary = listOfNotNull(before, oldest).minOrNull() ?: 0L
+                    p = p.copy(done = i + 1, boundary = boundary, tally = tally, at = now.epochSecond)
+                    progress.update { p }
+                    show(i + 1, windows.size, p.progress())
+                }
+            }
+            // done: forgotten (a new import asks for the whole period again)
+            progress.update { CareLinkImportProgress(refusedIn = it.refusedIn) }
+        } catch (e: NothingThere) {
+            mutableState.value = ImportState.Done(source, tally, clock.now(), OnlineProgress(0, 0, none = true))
+            progress.update { CareLinkImportProgress(refusedIn = it.refusedIn) }
+        } catch (e: CareLinkStop) {
+            if (e.why == ImportFailure.Refused) progress.update { it.copy(refusedIn = appVersion) }
+            fail(source, e.why, tally, p.progress())
+        } finally {
+            online.waiting = {}
+            // ended here (stopped, failed, done): not running; only the process ending leaves `running` set
+            withContext(NonCancellable) { progress.update { if (it.open) it.copy(running = false) else it } }
+        }
+        log("import carelink: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, ${p.done} windows")
+    }
+
+    /** CareLink has nothing in the period. */
+    private class NothingThere : Exception()
+
+    /** A report of days without data: nothing, or CareLink's header block without a section. */
+    private fun emptyReport(text: String): Boolean {
+        val t = text.removePrefix("\uFEFF").trim()
+        return t.isEmpty() || (t.trimStart('"').startsWith("Last Name") && !CareLinkCsv.isCareLink(t))
+    }
+
     /** Runs [work]; at its end the state is Done, or Stopped when it was cancelled (what it stored stays). */
     private suspend fun runSteps(
         source: ImportSource,
         tally: () -> ImportTally,
+        online: () -> OnlineProgress? = { null },
         work: suspend () -> Unit,
     ) {
         try {
             work()
-            mutableState.value = ImportState.Done(source, tally(), clock.now())
+            mutableState.value = ImportState.Done(source, tally(), clock.now(), online())
         } catch (e: CancellationException) {
-            mutableState.value = ImportState.Stopped(source, tally())
+            mutableState.value = ImportState.Stopped(source, tally(), online())
             throw e
         }
     }
@@ -329,8 +517,9 @@ class HistoryImporter(
         source: ImportSource,
         why: ImportFailure,
         tally: ImportTally,
+        online: OnlineProgress? = null,
     ) {
-        mutableState.value = ImportState.Failed(source, why, tally)
+        mutableState.value = ImportState.Failed(source, why, tally, online)
     }
 
     /** One blocking Tidepool request on [io], tried again after a 429 / 503 as Tidepool asks. */
@@ -395,5 +584,21 @@ class HistoryImporter(
         val ANCHOR_REACH: Duration = Duration.ofHours(15)
         const val RETRIES = 3
         const val MAX_WAIT_S = 120L
+
+        /** The days the online CareLink import asks for (today and the 89 before: [HistoryImport.PERIOD]). */
+        val PERIOD_DAYS = HistoryImport.PERIOD.toDays().toInt()
+
+        /** An open online CareLink import continues within this long; later it starts over. */
+        val RESUME_WITHIN: Duration = Duration.ofDays(7)
+    }
+}
+
+/** No file: the online CareLink import starts over each time (tests, previews). */
+class InMemoryProgress : StateStore<CareLinkImportProgress> {
+    private val flow = MutableStateFlow(CareLinkImportProgress())
+    override val data: Flow<CareLinkImportProgress> = flow
+
+    override suspend fun update(transform: (CareLinkImportProgress) -> CareLinkImportProgress) {
+        flow.value = transform(flow.value)
     }
 }

@@ -54,9 +54,14 @@ import app.mauri.sukrara.integrations.healthconnect.HcStatus
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectSync
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectViewModel
 import app.mauri.sukrara.integrations.healthconnect.PlatformHealth
+import app.mauri.sukrara.integrations.history.CareLinkAccess
+import app.mauri.sukrara.integrations.history.CareLinkImportProgress
+import app.mauri.sukrara.integrations.history.CareLinkOnline
 import app.mauri.sukrara.integrations.history.HistoryImporter
 import app.mauri.sukrara.integrations.history.ImportState
 import app.mauri.sukrara.integrations.history.ImportViewModel
+import app.mauri.sukrara.integrations.history.InMemoryProgress
+import app.mauri.sukrara.integrations.history.OnlineProgress
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.librelinkup.LluSourceConfig
@@ -98,6 +103,7 @@ import app.mauri.sukrara.integrations.tidepool.TidepoolViewModel
 import app.mauri.sukrara.integrations.tidepool.TpState
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -108,6 +114,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 /** Which outputs are on, for the settings overview's Share with apps summary. */
@@ -152,6 +159,8 @@ class IntegrationsModule(
     miniMedState: StateStore<MiniMedSourceState>,
     /** What the MiniMed source's CareLink channel keeps: whose glucose, the sensor, the pump's entries. */
     careLinkState: StateStore<CareLinkState>,
+    /** Where Import history's online CareLink import is (its windows done), so *Continue* asks only for the rest. */
+    careLinkImport: StateStore<CareLinkImportProgress> = InMemoryProgress(),
     /** Whether the CareLink channel reads (MiniMed the source), its country and whose glucose (the app's source file). */
     careLinkConfig: CareLinkConfig,
     /**
@@ -439,7 +448,33 @@ class IntegrationsModule(
             dispatchers.io,
             log,
             pumpEntries = { careLinkConfig.data.first()?.treatments ?: true },
+            careLink = CareLinkOnline(careLinkAccount, network, clock, dispatchers.io, log, { delay(it) }),
+            progress = careLinkImport,
+            appVersion = appVersion,
         )
+
+    /**
+     * Import history's CareLink row: online while MiniMed is the source and its CareLink is the person's own, signed in
+     * (and CareLink hasn't refused the report API in this app version), else *Sign in again* first or the file's steps.
+     */
+    val careLinkAccess: Flow<CareLinkAccess> =
+        combine(careLinkConfig.data.map { it != null }, careLinkAccount.saved, careLinkImport.data) { miniMed, saved, p ->
+            CareLinkAccess.of(miniMed, saved, p.refusedIn.isNotEmpty() && p.refusedIn == appVersion)
+        }.distinctUntilChanged()
+
+    /** An open online CareLink import: how far it got (the row's *Continue*); null = none. */
+    private val careLinkLeft: Flow<OnlineProgress?> =
+        careLinkImport.data.map { p -> p.takeIf { it.unfinished }?.progress() }.distinctUntilChanged()
+
+    private var appScope: CoroutineScope? = null
+
+    /**
+     * *Bring back 90 days from CareLink* (setup's step, the CareLink page): starts the online import when the row would
+     * (MiniMed's own CareLink signed in); otherwise Import history's CareLink row says what is needed.
+     */
+    fun bringBackCareLink() {
+        appScope?.launch { if (careLinkAccess.first() is CareLinkAccess.Online) history.launchCareLink() }
+    }
 
     /** An import ended (done, stopped or failed) having added something: home's stored days are read again. */
     val historyAdded: Flow<Unit> =
@@ -508,6 +543,7 @@ class IntegrationsModule(
         broadcasts.start(scope)
         healthConnect.start(scope)
         history.start(scope)
+        appScope = scope
         aura.start(scope)
     }
 
@@ -550,6 +586,8 @@ class IntegrationsModule(
                         tidepool.page.map { it.signedIn to it.email },
                         libreViewLogin.account.map { it.email },
                         dispatchers.io,
+                        careLinkAccess,
+                        careLinkLeft,
                     )
                 }
             }

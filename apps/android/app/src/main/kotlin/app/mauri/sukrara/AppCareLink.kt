@@ -106,6 +106,8 @@ internal fun CareLinkRows(
     graph: AppGraph,
     openSensor: () -> Unit,
     standalone: Boolean = false,
+    /** *Bring back 90 days* opens Import history (the CareLink page; null: not offered). */
+    openImport: (() -> Unit)? = null,
 ) {
     val f = careLinkFacts(graph)
     val signIn = rememberCareLinkSignIn(graph.integrations.careLinkChannel, graph.integrations.careLinkWebView)
@@ -122,6 +124,13 @@ internal fun CareLinkRows(
         CareLinkPageActions(
             setTreatments = { on -> scope.launch { graph.careLinkConfig.setTreatments(on) } },
             openSensor = openSensor,
+            bringBack =
+                openImport?.let { open ->
+                    {
+                        graph.integrations.bringBackCareLink()
+                        open()
+                    }
+                },
         ),
         standalone = standalone,
     )
@@ -133,9 +142,10 @@ internal fun CareLinkScreen(
     graph: AppGraph,
     openSensor: () -> Unit,
     onBack: () -> Unit,
+    openImport: () -> Unit = {},
 ) {
     SettingsPage(stringResource(R.string.in_carelink_title), onBack) {
-        CareLinkRows(graph, openSensor, standalone = true)
+        CareLinkRows(graph, openSensor, standalone = true, openImport = openImport)
     }
 }
 

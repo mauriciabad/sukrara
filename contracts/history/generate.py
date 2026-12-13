@@ -435,6 +435,294 @@ NOT_CARELINK = [
 ]
 
 
+# ------------------------------------------------------------------ the report API (docs/52 H2): carelink-reports.json
+
+WINDOW_DAYS = 14
+POLL_FIRST_MS, POLL_MAX_MS, POLL_LIMIT_MS = 2000, 8000, 90000
+FLAGS = ["Adherence", "AssessmentAndProgress", "BolusWizardFoodBolus", "DashBoard", "DataTable", "DeviceSettings",
+         "EpisodeSummary", "Logbook", "Overview", "WeeklyReview", "SettingsHistory", "InsulinAssessment"]
+
+
+def day(s):
+    return datetime.strptime(s, "%Y-%m-%d").date()
+
+
+def windows(first, last):
+    """first..last (ISO days) as windows of WINDOW_DAYS days, newest first, each sharing its first day with the next
+    one's last (the older window's pump clock is anchored by the readings the newer one stored)."""
+    f, end = day(first), day(last)
+    out = []
+    if f > end:
+        return out
+    while True:
+        start = max(f, end - timedelta(days=WINDOW_DAYS - 1))
+        out.append([start.isoformat(), end.isoformat()])
+        if start == f:
+            return out
+        end = start
+
+
+def poll_waits():
+    out, w, total = [], POLL_FIRST_MS, 0
+    while total + w <= POLL_LIMIT_MS:
+        out.append(w)
+        total += w
+        w = min(POLL_MAX_MS, w * 3 // 2)
+    return out
+
+
+def report_body(patient, first, last, client_time):
+    body = {"clientTime": client_time, "dailyDetailReportDays": [], "patientId": patient, "reportFileFormat": "CSV",
+            "aggregatedCsvEnabled": True}
+    for f in FLAGS:
+        body["reportShow" + f] = False
+    body["startDate"], body["endDate"] = first, last
+    return body
+
+
+def synthetic_report(first, last, offset_s, glucose, now, serial="NG0000000X", step_s=300, phase_s=240):
+    """A synthetic report of the pump-local days first..last (ISO), nothing after `now` (UTC datetime): a reading every
+    step_s on the 780G's grid (UTC phase_s past each step) from glucose(epoch s), every 6 h a meal (the wizard's carbs and
+    its bolus, 2 min after a grid slot), once a day a manual bolus stopped part way, every 2 h an automatic correction
+    (never kept), the daily automatic total (never kept); the pump's clock offset_s from UTC. Returns the Export (its
+    text(), readings, entries, pump_events). The same schedule as tools/carelink-probe/fake.py's live payload."""
+    x = Export()
+    p = Pump(x, serial, Clock(offset_s))
+    lo = datetime.combine(day(first), datetime.min.time()).replace(tzinfo=timezone.utc) - timedelta(seconds=offset_s)
+    hi = datetime.combine(day(last) + timedelta(days=1), datetime.min.time()).replace(tzinfo=timezone.utc) - \
+        timedelta(seconds=offset_s)
+    hi = min(hi, now)
+    t = epoch(lo)
+    t += (phase_s - t) % step_s
+    iso = lambda e: datetime.fromtimestamp(e, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    while t < epoch(hi):
+        p.sg(iso(t), glucose(t))
+        k = t // 300
+        if k % 72 == 30:
+            g = (40, 55, 70, 25)[k // 72 % 4]
+            p.wizard(iso(t + 120), g)
+            p.bolus(iso(t + 120), 6.5, source="CLOSED_LOOP_BG_CORRECTION_AND_FOOD_BOLUS", lasts_s=40)
+        if k % 288 == 150:
+            p.bolus(iso(t + 150), 4.0, delivered=2.1, cancelled=True, source="MANUAL", lasts_s=90)
+        if k % 24 == 7:
+            p.bolus(iso(t + 30), 0.6, source="CLOSED_LOOP_AUTO_BOLUS", lasts_s=10, keep=False)
+        t += step_s
+    d = day(first)
+    while d <= day(last):
+        p.auto(d.isoformat(), 12.5)
+        d += timedelta(days=1)
+    p.write()
+    return x
+
+
+def sparse_report(first, last, offset_s, now, serial="NG0000000X"):
+    """A small report for the contract: on its first and last days (pump-local), readings at 08:00:18 and 20:00:18, the
+    wizard's 30 g and its bolus at 12:00, an automatic correction at 13:00 (never kept); nothing after `now`. A day two
+    windows share is in both, as CareLink writes it."""
+    x = Export()
+    p = Pump(x, serial, Clock(offset_s))
+
+    def at(d, hm):
+        t = datetime.combine(day(d), datetime.strptime(hm, "%H:%M:%S").time()) - timedelta(seconds=offset_s)
+        t = t.replace(tzinfo=timezone.utc)
+        return t.strftime("%Y-%m-%dT%H:%M:%SZ") if t <= now else None
+
+    for d in sorted({first, last}):
+        for hm, v in (("08:00:18", 100 + day(d).day), ("20:00:18", 150 + day(d).day)):
+            if at(d, hm):
+                p.sg(at(d, hm), v)
+        if at(d, "12:00:00"):
+            p.wizard(at(d, "12:00:00"), 30)
+            p.bolus(at(d, "12:00:00"), 3.0, source="BOLUS_WIZARD", lasts_s=30)
+        if at(d, "13:00:00"):
+            p.bolus(at(d, "13:00:00"), 0.4, source="CLOSED_LOOP_AUTO_BOLUS", keep=False)
+    p.write()
+    return x
+
+
+EMPTY_REPORT = Export().text()  # the header block alone: days without data
+
+ZONE = "Africa/Lagos"  # UTC+1 all year: the pump's clock and the phone's zone agree, no summer time in the period
+ZONE_OFFSET = 3600
+NOW = "2026-12-13T12:00:00Z"
+TODAY = "2026-12-13"
+PERIOD_FIRST = "2026-09-15"  # today and the 89 days before
+
+
+CSVS = {"empty": EMPTY_REPORT}  # each window's CSV, by "first..last": shared by the imports
+
+
+def window_csvs(ws, empty=()):
+    """The expected readings and entries of the windows' CSVs, each once (shared days counted once)."""
+    readings, entries, events = set(), set(), 0
+    for i, (f, l) in enumerate(ws):
+        x = sparse_report(f, l, ZONE_OFFSET, utc(NOW))
+        CSVS[f + ".." + l] = x.text()
+        if i in empty:
+            continue
+        readings |= {(epoch(t), v) for t, v in x.readings}
+        entries |= {(k, a, epoch(t)) for k, a, t in x.entries}
+        events += x.pump_events
+    return sorted(readings), sorted(entries, key=lambda e: (e[2], e[0])), events
+
+
+IMPORTS = []
+
+
+def scenario(name, since=None, until=None, answers=None, done=0, empty=(), expect=None, note="", rng=None):
+    """An online import: CareLink's range ({start, end} or an answer), the answers that differ from the happy path
+    (per call: a list taken in order, then the happy answer), and what the import ends with."""
+    first = max(day(PERIOD_FIRST), day(since)) if since else day(PERIOD_FIRST)
+    last = min(day(TODAY), day(until)) if until else day(TODAY)
+    ws = windows(first.isoformat(), last.isoformat())
+    readings, entries, events = window_csvs(ws, empty)
+    asked = ws[done:]
+    if rng is None:
+        rng = a(200, json.dumps({"start": (since or "2025-06-01") + "T00:00:00.000Z", "end": (until or TODAY) + "T23:59:59.000Z"}))
+    e = {"outcome": "done", "windowsAsked": [w for w in asked], "readings": None, "entries": None}
+    e.update(expect or {})
+    if e["outcome"] == "done" and e["readings"] is None and not done:
+        e["readings"], e["entries"] = len(readings), len(entries)
+        e["pumpEvents"] = events
+    IMPORTS.append({"name": name, "note": note, "range": rng, "windows": ws, "empty": list(empty), "startDone": done,
+                    "answers": answers or {}, "expect": {k: v for k, v in e.items() if v is not None}})
+
+
+def a(code, body="", ctype="application/json", retry=None):
+    r = {"code": code, "body": body, "contentType": ctype}
+    if retry is not None:
+        r["retryAfter"] = retry
+    return r
+
+
+scenario("90 days: 7 windows, newest first, the shared days once",
+         note="CareLink's data reaches further back than the period: every window of the 90 days is asked, newest first; "
+              "each window shares its first day with the next one's last, whose readings are kept once")
+scenario("CareLink's data starts 20 days ago: only those days are asked", since="2026-11-23",
+         expect={"since": "2026-11-23"})
+scenario("CareLink has nothing in the period: no report asked", since="2025-01-01", until="2026-08-01",
+         expect={"outcome": "done", "none": True, "windowsAsked": []})
+scenario("no range answer: the whole period is asked", rng=a(404, '{"message":"Not Found"}'),
+         note="snapshotTimelinesRange only skips days: its refusal doesn't stop the import")
+scenario("a window without data: its header block alone", empty=(2,))
+scenario("continued after 3 windows: only the 4 left are asked", done=3,
+         expect={"outcome": "done", "windowsAsked": windows(PERIOD_FIRST, TODAY)[3:]})
+scenario("401 once: one refresh through the source's session, the same call again",
+         answers={"generateReport": [a(401, '{"message":"Unauthorized"}')]}, expect={"refreshes": 1})
+scenario("401 after a refresh: refused, the source stays signed in",
+         answers={"users/me": [a(401), a(401)]},
+         expect={"outcome": "refused", "refreshes": 1, "windowsAsked": [], "signedOut": False})
+scenario("the refresh refused: the source is signed out (its own Sign in again)",
+         answers={"users/me": [a(401)], "token": [a(403, '{"error":"invalid_grant"}')]},
+         expect={"outcome": "signedOut", "refreshes": 1, "windowsAsked": [], "signedOut": True})
+scenario("403 on generateReport: refused (the file's steps instead)",
+         answers={"generateReport": [a(403, '{"message":"Forbidden"}')]},
+         expect={"outcome": "refused", "windowsAsked": [], "refusedKept": True})
+scenario("404 on users/me: refused", answers={"users/me": [a(404)]}, expect={"outcome": "refused", "windowsAsked": []})
+scenario("400 on generateReport: refused", answers={"generateReport": [a(400, '{"message":"Bad Request"}')]},
+         expect={"outcome": "refused", "windowsAsked": []})
+scenario("429 with Retry-After 7, then ok: waits 7 s", answers={"generateReport": [a(429, "", retry=7)]},
+         expect={"busyWaitsMs": [7000]})
+scenario("503 without Retry-After, four times: three waits of 30 s, then unavailable",
+         answers={"users/me": [a(503)] * 4}, expect={"outcome": "unavailable", "busyWaitsMs": [30000] * 3, "windowsAsked": []})
+scenario("503 asking 600 s: each wait capped at 120 s",
+         answers={"users/me": [a(503, retry=600)] * 2}, expect={"busyWaitsMs": [120000] * 2})
+scenario("500: unavailable at once", answers={"generateReport": [a(500)]},
+         expect={"outcome": "unavailable", "windowsAsked": []})
+scenario("a maintenance page (200, text/html): unavailable",
+         answers={"users/me": [a(200, "<!DOCTYPE html><html><body>Maintenance</body></html>", "text/html")]},
+         expect={"outcome": "unavailable", "windowsAsked": []})
+scenario("reportStatus FAILED: too slow", answers={"reportStatus": [a(200, '{"status":"FAILED"}')]},
+         expect={"outcome": "tooSlow", "windowsAsked": []})
+scenario("reportStatus never READY: too slow after 90 s",
+         answers={"reportStatus": [a(200, '{"status":"NOT_READY"}')] * (len(poll_waits()) + 1)},
+         expect={"outcome": "tooSlow", "windowsAsked": [], "statusAsks": len(poll_waits()) + 1})
+scenario("reportCsv isn't CareLink's export: refused",
+         answers={"reportCsv": [a(200, "Date,Value\r\n2026-12-01,5\r\n", "text/csv")]}, expect={"outcome": "refused", "windowsAsked": []})
+
+
+def reports_contract():
+    examples = {
+        "users/me": a(200, json.dumps({"id": "SYNTHETIC-patient-1", "accountId": 99, "role": "PATIENT_OUS",
+                                       "firstName": "Alex", "lastName": "Example"})),
+        "snapshotTimelinesRange": a(200, json.dumps({"start": "2025-06-01T00:00:00.000Z", "end": TODAY + "T23:59:59.000Z"})),
+        "generateReport": a(200, json.dumps({"uuid": "SYNTHETIC-report-1"})),
+        "reportStatus": [a(200, '{"status":"NOT_READY"}'), a(200, '{"status":"READY"}')],
+        "reportCsv": {"code": 200, "contentType": "application/csv", "body": "the window's CSV (no BOM, ';', CRLF)"},
+    }
+    return {
+        "_about": [
+            "Import history's online CareLink import (docs/52 H2): CareLink's report API on the account's CareLink host",
+            "(baseUrlCareLink's origin), asked with the MiniMed source's access token (Authorization: Bearer; never a",
+            "sign-in of its own; a 401 refreshes once through the source's session). 'calls': each call, its method, path",
+            "and an example answer (the shapes measured on 2026-12-13, X1). 'body': generateReport's body. 'windows': a",
+            "period as 14-day windows newest first, each sharing its first day with the next one's last. 'range':",
+            "snapshotTimelinesRange's start / end as days (ISO date-time: its date; epoch ms: the UTC date). 'status':",
+            "reportStatus's word. 'pollWaitsMs': the waits between reportStatus asks (90 s in all). 'answers': what an",
+            "answer means. 'imports': whole imports against a fake CareLink (zone and pump clock UTC+1, now", NOW + ",",
+            "the patient id of 'calls'): 'range' = snapshotTimelinesRange's answer; 'answers' = per call, the answers",
+            "given first, in order (then the happy one: users/me, generateReport → {uuid}, reportStatus READY, the",
+            "window's CSV from 'csv' by 'first..last', or 'csv.empty' for the windows in 'empty'; 'token' = the",
+            "refresh); 'startDone' = windows already done; 'expect': 'outcome' (done,",
+            "refused, signedOut, unavailable, tooSlow), the windows whose CSV was asked, readings and entries added,",
+            "pump events, refreshes, busy waits (ms), whether the source ends signed out. Synthetic data only.",
+            "Generated by generate.py (python3 -I); edit the generator, never this file.",
+        ],
+        "calls": {
+            "users/me": {"method": "GET", "path": "/patient/users/me", "patientId": "id", "example": examples["users/me"]},
+            "snapshotTimelinesRange": {"method": "GET", "path": "/patient/reports/snapshotTimelinesRange",
+                                       "example": examples["snapshotTimelinesRange"]},
+            "generateReport": {"method": "POST", "path": "/patient/reports/generateReport", "example": examples["generateReport"]},
+            "reportStatus": {"method": "GET", "path": "/patient/reports/reportStatus?uuid=<uuid>",
+                             "example": examples["reportStatus"]},
+            "reportCsv": {"method": "GET", "path": "/patient/reports/reportCsv?uuid=<uuid>&dMInFileName=false",
+                          "example": examples["reportCsv"]},
+        },
+        "body": {"patientId": "SYNTHETIC-patient-1", "window": ["2026-11-30", TODAY], "clientTime": "2026-12-13T13:00:00+01:00",
+                 "expect": report_body("SYNTHETIC-patient-1", "2026-11-30", TODAY, "2026-12-13T13:00+01:00")},
+        "windows": [
+            {"first": PERIOD_FIRST, "last": TODAY, "expect": windows(PERIOD_FIRST, TODAY)},
+            {"first": "2026-11-23", "last": TODAY, "expect": windows("2026-11-23", TODAY)},
+            {"first": TODAY, "last": TODAY, "expect": windows(TODAY, TODAY)},
+            {"first": "2026-12-01", "last": "2026-11-30", "expect": []},
+        ],
+        "range": [
+            {"body": '{"start":"2026-10-02T00:00:00.000Z","end":"2026-12-13T09:55:00.000Z"}', "expect": ["2026-10-02", TODAY]},
+            {"body": '{"start":"2026-10-02","end":"2026-12-13"}', "expect": ["2026-10-02", TODAY]},
+            {"body": '{"start":1791072000000,"end":1797163200000}', "expect": ["2026-10-04", TODAY]},
+            {"body": '{"start":null}', "expect": [None, None]},
+            {"body": "[]", "expect": [None, None]},
+        ],
+        "status": [
+            {"body": '{"status":"READY"}', "expect": "ready"},
+            {"body": '{"status":"ready"}', "expect": "ready"},
+            {"body": '{"status":"NOT_READY"}', "expect": "waiting"},
+            {"body": '{"status":"IN_PROGRESS"}', "expect": "waiting"},
+            {"body": '{"status":"FAILED"}', "expect": "failed"},
+            {"body": '{"status":"ERROR"}', "expect": "failed"},
+            {"body": "{}", "expect": "waiting"},
+        ],
+        "pollWaitsMs": poll_waits(),
+        "answers": [
+            dict(a(200, '{"id":"x"}'), json=True, expect="ok"),
+            dict(a(200, "Index;Date", "application/csv"), json=False, expect="ok"),
+            dict(a(200, "<!DOCTYPE html><html>Maintenance</html>", "text/html"), json=True, expect="down"),
+            dict(a(200, "<!DOCTYPE html><html>Maintenance</html>", "text/html"), json=False, expect="down"),
+            dict(a(200, "not json", "application/json"), json=True, expect="refused"),
+            dict(a(401), json=True, expect="expired"),
+            dict(a(400), json=True, expect="refused"),
+            dict(a(403), json=True, expect="refused"),
+            dict(a(404), json=True, expect="refused"),
+            dict(a(429, retry=7), json=True, expect="busy"),
+            dict(a(503), json=True, expect="busy"),
+            dict(a(500), json=True, expect="down"),
+            dict(a(502), json=False, expect="down"),
+        ],
+        "imports": IMPORTS,
+        "csv": CSVS,
+    }
+
+
 def main():
     out = {
         "_about": [
@@ -458,6 +746,9 @@ def main():
     }
     with open(os.path.join(HERE, "carelink-csv.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    with open(os.path.join(HERE, "carelink-reports.json"), "w", encoding="utf-8") as f:
+        json.dump(reports_contract(), f, ensure_ascii=False, indent=1)
         f.write("\n")
 
 
