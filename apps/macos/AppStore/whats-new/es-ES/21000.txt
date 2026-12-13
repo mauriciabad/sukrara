@@ -1,0 +1,3 @@
+• Tu historial se guarda sin límite de tiempo y el Informe de glucosa añade 90 días.
+• Nightscout: los días que faltan vuelven solos.
+• El informe avisa claramente cuando un periodo tiene pocos datos.

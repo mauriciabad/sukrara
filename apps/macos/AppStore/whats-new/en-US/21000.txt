@@ -1,0 +1,3 @@
+• Your history is kept with no time limit, and the Glucose Report adds 90 days.
+• Nightscout: missing days come back by themselves.
+• The report says clearly when a period has too little data.

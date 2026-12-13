@@ -1,0 +1,4 @@
+• Tu historial se guarda sin límite de tiempo y el informe de glucosa añade 90 días.
+• Nightscout: los días que faltan vuelven solos.
+• LibreView: recupera tu historial desde su propia web dentro de Sukrara, o abre un CSV descargado con Sukrara.
+• MiniMed: pasos claros para los ajustes restringidos de Android; vuelven las horas que faltaban tras cambiar la hora de la bomba.
