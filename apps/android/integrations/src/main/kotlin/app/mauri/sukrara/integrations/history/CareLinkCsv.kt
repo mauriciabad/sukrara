@@ -443,12 +443,27 @@ object CareLinkCsv {
         device: Device,
         stored: List<Reading>,
         zone: ZoneId,
-    ): Long {
-        val fallback =
-            zone.rules
-                .getOffset(LocalDateTime.ofEpochSecond(device.newest, 0, ZoneOffset.UTC))
-                .totalSeconds
-                .toLong()
+    ): Long = lined(device, stored, zone) ?: zoneOffset(device, zone)
+
+    private fun zoneOffset(
+        device: Device,
+        zone: ZoneId,
+    ): Long =
+        zone.rules
+            .getOffset(LocalDateTime.ofEpochSecond(device.newest, 0, ZoneOffset.UTC))
+            .totalSeconds
+            .toLong()
+
+    /**
+     * [anchor] by the stored readings alone: null when they don't line the device's last day up (after a pump clock
+     * change the phone's zone would be a guess, docs/51 "Clocks").
+     */
+    fun lined(
+        device: Device,
+        stored: List<Reading>,
+        zone: ZoneId,
+    ): Long? {
+        val fallback = zoneOffset(device, zone)
         val day = device.readings.filter { it.local > device.newest - 86_400 }
         val byValue = stored.groupBy { it.mgdl }
         val minutes = HashMap<Long, Int>()
@@ -460,18 +475,18 @@ object CareLinkCsv {
                 minutes[m] = (minutes[m] ?: 0) + 1
             }
         }
-        if (minutes.isEmpty()) return fallback
+        if (minutes.isEmpty()) return null
 
         fun score(m: Long) = (minutes[m - 1] ?: 0) + (minutes[m] ?: 0) + (minutes[m + 1] ?: 0)
         val best = minutes.keys.maxWith(compareBy<Long>({ score(it) }, { minutes[it] ?: 0 }, { -abs(it * 60 - fallback) }))
         val runnerUp = minutes.keys.filter { abs(it - best) > 2 }.maxOfOrNull { score(it) } ?: 0
-        if (score(best) < MIN_MATCHES || score(best) < 2 * runnerUp) return fallback
+        if (score(best) < MIN_MATCHES || score(best) < 2 * runnerUp) return null
         val exact = listOf(best - 1, best, best + 1).maxWith(compareBy({ minutes[it] ?: 0 }, { -abs(it - best) }))
         return exact * 60
     }
 
     /**
-     * [parsed] placed with each device's [offsets] (pump-local − UTC, s; a device without one: 0): its readings and its
+     * [parsed] placed with each device's [offsets] (pump-local − UTC, s; a device without one is left out): its readings and its
      * entries, read-only pump entries (*From your pump*) that are imported (never uploaded).
      */
     fun place(
@@ -482,7 +497,8 @@ object CareLinkCsv {
         val readings = ArrayList<Reading>()
         val treatments = ArrayList<TreatmentRecord>()
         for (d in parsed.devices) {
-            val offset = offsets[d.serial] ?: 0L
+            // a pump whose clock couldn't be told is left out, never guessed (docs/51 "Clocks")
+            val offset = offsets[d.serial] ?: continue
             d.readings.mapTo(readings) { Reading(Instant.ofEpochSecond(it.local - offset), it.mgdl, null, source.readings) }
             d.entries.mapTo(treatments) { e ->
                 val at = Instant.ofEpochSecond(e.local - offset)

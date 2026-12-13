@@ -37,6 +37,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -67,6 +68,9 @@ class CareLinkOnlineTest {
     private val contract = Json.parseToJsonElement(File(Contracts.root, "history/carelink-reports.json").readText()).jsonObject
     private val imports = contract["imports"]!!.jsonArray.map { it.jsonObject }
     private val csvs = contract["csv"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
+
+    /** A window's report this test serves instead of the contract's (the clock change's). */
+    private val served = HashMap<String, String>()
     private val clock = FakeClock(Instant.parse("2026-12-13T12:00:00Z"), ZoneId.of("Africa/Lagos"))
     private val readings = InMemoryReadingsRepository()
     private val treatments = InMemoryTreatmentsRepository()
@@ -167,7 +171,10 @@ class CareLinkOnlineTest {
                             asked += uuid
                             val ws = case["windows"]!!.jsonArray.map { key(it) }
                             val empty = case["empty"]!!.jsonArray.map { it.jsonPrimitive.int }
-                            ok(if (ws.indexOf(uuid) in empty) csvs.getValue("empty") else csvs[uuid] ?: covering(uuid), "application/csv")
+                            ok(
+                                served[uuid] ?: if (ws.indexOf(uuid) in empty) csvs.getValue("empty") else csvs[uuid] ?: covering(uuid),
+                                "application/csv",
+                            )
                         }
 
                         else -> {
@@ -225,18 +232,67 @@ class CareLinkOnlineTest {
         onPause(ms)
     }
 
-    private fun importer(pump: Boolean = true) =
-        HistoryImporter(
-            store,
-            { null },
-            clock,
-            Dispatchers.Unconfined,
-            pumpEntries = { pump },
-            pause = pause,
-            careLink = CareLinkOnline(account, Online, clock, Dispatchers.IO, {}, pause),
-            progress = progress,
-            appVersion = "1.0-test",
-        )
+    private fun importer(
+        pump: Boolean = true,
+        leftOut: Instant? = null,
+    ) = HistoryImporter(
+        store,
+        { null },
+        clock,
+        Dispatchers.Unconfined,
+        pumpEntries = { pump },
+        pause = pause,
+        careLink = CareLinkOnline(account, Online, clock, Dispatchers.IO, {}, pause),
+        progress = progress,
+        appVersion = "1.0-test",
+        leftOut = { leftOut },
+    )
+
+    @Test
+    fun `after the pump's clock was set back, the span the live read left out comes back placed by the stored readings`() =
+        runBlocking {
+            // docs/51 "Clocks" (#299 field report): a fresh sign-in after the pump was set back left out what came before
+            // the live answer's two clocks; the fill asks today's report and lines it up with the live readings after it
+            val cc = contract["clockChange"]!!.jsonObject
+            val leftOut = Instant.parse(cc["leftOut"]!!.jsonPrimitive.content)
+            val truth = cc["readings"]!!.jsonArray.associate { it.jsonArray[0].jsonPrimitive.long to it.jsonArray[1].jsonPrimitive.int }
+            val window = cc["window"]!!.jsonPrimitive.content
+            for ((report, all) in listOf("csv" to true, "lagging" to false)) {
+                reset()
+                serve(imports.first())
+                served[window] = cc[report]!!.jsonPrimitive.content
+                clock.instant = Instant.parse(cc["now"]!!.jsonPrimitive.content)
+                val live = truth.filterKeys { it >= leftOut.epochSecond }
+                readings.upsert(live.map { (t, v) -> Reading(Instant.ofEpochSecond(t), v, null, SourceId.CareLink) })
+                // every day before today held: only today misses readings
+                val from = clock.now().minus(Duration.ofDays(91))
+                readings.upsert(
+                    generateSequence(from) { it + Duration.ofMinutes(5) }
+                        .takeWhile { it < Instant.parse("2026-12-12T23:00:00Z") }
+                        .map { Reading(it, 120, null, SourceId.CareLink) }
+                        .toList(),
+                )
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val importer = importer(leftOut = leftOut)
+                importer.start(scope)
+                importer.fillCareLink("wearer_a")
+                withTimeout(20_000) { importer.state.first { it is ImportState.Done } }
+                assertEquals(report, listOf(window), asked.toList())
+                val dayStart = Instant.parse("2026-12-12T23:00:00Z")
+                val today = readings.all.filter { it.t >= dayStart && it.t <= clock.now() }.associate { it.t.epochSecond to it.mgdl }
+                if (all) {
+                    // every reading at its own time, once: the hours before the change on the old clock too
+                    assertEquals(report, truth, today)
+                } else {
+                    // nothing lines the report up yet: left out, never placed by the phone's zone; today asked again later
+                    assertEquals(report, live, today)
+                    val fill = withTimeout(20_000) { progress.data.first { !it.open } }.fill
+                    assertTrue(report, LocalDate.of(2026, 12, 13).toEpochDay() !in fill.settled)
+                }
+                served.clear()
+                scope.cancel()
+            }
+        }
 
     private fun reset() {
         runBlocking {

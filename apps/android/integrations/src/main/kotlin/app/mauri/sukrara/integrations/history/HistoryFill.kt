@@ -29,6 +29,8 @@ data class FillMemory(
     val failures: Int = 0,
     /** Epoch s of the last automatic start. */
     val triedAt: Long = 0,
+    /** Days asked (epoch day) → when (epoch s): one asked under [HistoryFill.RETRY_OPEN] ago isn't asked again yet. */
+    val asked: Map<Long, Long> = emptyMap(),
 )
 
 /** What the automatic fill is doing, for the CareLink page's row and home's tip (the tip is only the fallback). */
@@ -93,6 +95,9 @@ object HistoryFill {
     /** Never two automatic starts closer than this, whatever the first one did. */
     val MIN_GAP: Duration = Duration.ofMinutes(30)
 
+    /** A day asked this recently isn't asked again yet (today never settles: not at every read). */
+    val RETRY_OPEN: Duration = Duration.ofHours(2)
+
     private const val SLOTS_PER_HOUR = (3600 / GLUCOSE_SLOT_S).toInt()
 
     /** [memory] when it is about [account], else a fresh one for it (another login starts over). */
@@ -116,7 +121,9 @@ object HistoryFill {
 
     /**
      * The missing days of the [days] up to today (oldest first), from the stretches stored per epoch hour ([slots]):
-     * each day's part older than [LIVE] holds under [MIN_COVER] of its stretches and the day isn't settled.
+     * each day's part older than [LIVE] holds under [MIN_COVER] of its stretches and the day isn't settled. [leftOut]:
+     * where the live channel's span starts when it left out what came before (CareLink couldn't tell two pump clocks
+     * apart, docs/51 "Clocks"): the part of a day before it counts too. A day [asked] under [RETRY_OPEN] ago waits.
      */
     fun missing(
         now: Instant,
@@ -124,10 +131,14 @@ object HistoryFill {
         slots: Map<Long, Int>,
         settled: Map<Long, Int>,
         days: Int,
+        leftOut: Instant? = null,
+        asked: Map<Long, Long> = emptyMap(),
     ): List<LocalDate> {
         val today = now.atZone(zone).toLocalDate()
-        val liveFrom = (now - LIVE).epochSecond / 3600
+        val liveFrom =
+            maxOf((now - LIVE).epochSecond / 3600, leftOut?.let { Math.floorDiv(it.epochSecond + 3599, 3600L) } ?: Long.MIN_VALUE)
         return (days - 1 downTo 0).map { today.minusDays(it.toLong()) }.filter { day ->
+            asked[day.toEpochDay()]?.let { if (now.epochSecond - it < RETRY_OPEN.seconds) return@filter false }
             val (first, end) = hours(day, zone)
             val old = minOf(end, liveFrom)
             if (old <= first) return@filter false // the live channel's

@@ -62,6 +62,7 @@ client sees a new one every 5 min.
 | `tz` | the pump's clock set by hand to this offset in hours, from now on (what it wrote before keeps its stamps); `--tz` sets it from the start (default 1) |
 | `phone` | the phone's offset in hours (`lastConduitDateTime`: travel before the pump is set), or `pump` (default) |
 | `rewrite` | 1 = every stamp on the pump's clock now (CareLink rewriting them after a change); 0 = as written |
+| `historyLag` | hours the report API's history lags behind now (MiniMed Mobile uploads history later than readings); the report carries each `tz` change as a `New Device Time` row |
 | `lo` | `1` one reading below 40 and one above 400 in the last hour |
 | `reports` | `ok` (default), `refused` (403), `gone` (404), `down` (500), `page` (a 200 maintenance page): the report API |
 | `status` | `ready` (default: `NOT_READY` once, then `READY`), `slow` (4 times), `failed`, `never` |

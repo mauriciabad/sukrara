@@ -122,6 +122,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import java.time.Instant
 
 /** Which outputs are on, for the settings overview's Share with apps summary. */
 data class AppsSummary(
@@ -469,6 +470,13 @@ class IntegrationsModule(
             careLink = CareLinkOnline(careLinkAccount, network, clock, dispatchers.io, log, { delay(it) }),
             progress = careLinkImport,
             appVersion = appVersion,
+            leftOut = {
+                careLinkState.data
+                    .first()
+                    .clocks.ambiguousUntilS
+                    .takeIf { it > 0 }
+                    ?.let(Instant::ofEpochSecond)
+            },
         )
 
     /**

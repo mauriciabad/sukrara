@@ -49,6 +49,7 @@ import Testing
         #expect(HistoryFill.settleAfter == Double(r["settleAfterHours"] as? Int ?? 0) * 3600)
         #expect(HistoryFill.backOff == (r["backOffHours"] as? [Int] ?? []).map { Double($0) * 3600 })
         #expect(HistoryFill.minGap == Double(r["minGapMinutes"] as? Int ?? 0) * 60)
+        #expect(HistoryFill.retryOpen == Double(r["retryOpenHours"] as? Int ?? 0) * 3600)
     }
 
     @Test func whichDaysAreMissing() {
@@ -56,7 +57,9 @@ import Testing
             let zone = TimeZone(identifier: c["zone"] as! String)!
             let got = HistoryFill.missing(
                 now: Self.date(c["now"] as! String), zone: zone, slots: Self.slots(c),
-                settled: c["settled"] as? [String: Int] ?? [:], days: c["days"] as! Int)
+                settled: c["settled"] as? [String: Int] ?? [:], days: c["days"] as! Int,
+                leftOut: (c["liveFrom"] as? String).map(Self.date),
+                asked: (c["asked"] as? [String: String] ?? [:]).mapValues { Self.date($0).timeIntervalSince1970 })
             let x = c["expect"] as! [String: Any]
             var want = x["days"] as? [String] ?? []
             if let range = x["range"] as? [String] {

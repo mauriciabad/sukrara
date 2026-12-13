@@ -503,14 +503,18 @@ def report_body(patient, first, last, client_time):
     return body
 
 
-def synthetic_report(first, last, offset_s, glucose, now, serial="NG0000000X", step_s=300, phase_s=240):
+def synthetic_report(first, last, offset_s, glucose, now, serial="NG0000000X", step_s=300, phase_s=240, changes=()):
     """A synthetic report of the pump-local days first..last (ISO), nothing after `now` (UTC datetime): a reading every
     step_s on the 780G's grid (UTC phase_s past each step) from glucose(epoch s), every 6 h a meal (the wizard's carbs and
     its bolus, 2 min after a grid slot), once a day a manual bolus stopped part way, every 2 h an automatic correction
-    (never kept), the daily automatic total (never kept); the pump's clock offset_s from UTC. Returns the Export (its
-    text(), readings, entries, pump_events). The same schedule as tools/carelink-probe/fake.py's live payload."""
+    (never kept), the daily automatic total (never kept); the pump's clock offset_s from UTC now, set by hand at each
+    of `changes` ([UTC ISO, new - old s]: a New Device Time row, the rows before on the clock then). Returns the Export
+    (its text(), readings, entries, pump_events). The same schedule as tools/carelink-probe/fake.py's live payload."""
     x = Export()
-    p = Pump(x, serial, Clock(offset_s))
+    p = Pump(x, serial, Clock(offset_s, changes))
+    for at, delta in changes:
+        if utc(at) <= now:
+            p.new_time(at, delta)
     lo = datetime.combine(day(first), datetime.min.time()).replace(tzinfo=timezone.utc) - timedelta(seconds=offset_s)
     hi = datetime.combine(day(last) + timedelta(days=1), datetime.min.time()).replace(tzinfo=timezone.utc) - \
         timedelta(seconds=offset_s)
@@ -743,6 +747,27 @@ def reports_contract():
         ],
         "imports": IMPORTS,
         "csv": CSVS,
+        "clockChange": clock_change(),
+    }
+
+
+def clock_change():
+    """docs/51 'Clocks' (#299 field report): the pump set back an hour by hand at 13:30 UTC; a fresh sign-in at 18:00 left
+    out what came before 14:29 (the live answer on two clocks). The fill asks for today; the report (pump-local, its
+    New Device Time row) is placed by the live readings stored after 14:29, never by the phone's zone. 'lagging' = the
+    same report while CareLink's history reached only 12:00 (before the change): nothing to line up with, left out."""
+    now = datetime(2026, 12, 13, 18, 0, tzinfo=timezone.utc)
+    change = "2026-12-13T13:30:00Z"
+    glucose = lambda t: 60 + ((t // 300) ** 2 * 7 + (t // 300) * 13) % 280  # never the same run twice
+    full = synthetic_report("2026-12-13", "2026-12-13", 3600, glucose, now, changes=[(change, -3600)])
+    lag = synthetic_report("2026-12-13", "2026-12-13", 3600, glucose, datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc),
+                           changes=[(change, -3600)])
+    return {
+        "_about": clock_change.__doc__.split("\n"),
+        "now": "2026-12-13T18:00:00Z", "zone": "Europe/Rome", "leftOut": "2026-12-13T14:29:00Z",
+        "window": "2026-12-13..2026-12-13",
+        "csv": full.text().removeprefix("\ufeff"), "lagging": lag.text().removeprefix("\ufeff"),
+        "readings": [[epoch(t), v] for t, v in full.readings],
     }
 
 

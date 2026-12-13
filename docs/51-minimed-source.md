@@ -512,6 +512,30 @@ exactly 08:07 and 09:07, and 63 readings an hour off when the stamps aren't rewr
   vanish. Only a stamp first seen after the last answer may land on a twin a whole number of quarter hours away
   (within 3 h).
 
+**The span left out, filled (field report, 2026-12-13 evening).** She installed 0.22.0 fresh, after setting the pump
+back at about 14:30 in Italy: the live answer mixed both clocks, so everything up to 15:29 was left out (as above), and
+the automatic fill ([52 Automatic](52-carelink-history.md#automatic-299-2026-12-13)) looks only at what is older than
+the live 24 hours: 00:00–15:30 stayed empty. The fake server replays it (`tz` 2 → 1 at 13:30 UTC, `phone` 1, a fresh
+read at 18:00 UTC: readings from 15:00 on, `ambiguousUntil` 15:29, today's part the fill looks at: none). Now:
+
+- **Added**: the fill takes the channel's `ambiguousUntil` as where the live span starts (`fill.json` `liveFrom`), so
+  today is asked; a day asked under 2 h ago waits (`retryOpenHours`). The ask reaches today, where the live readings
+  are, so the report lines up with them (D7 (1)) and its `New Device Time` row places the hours before the change
+  (`carelink-reports.json` `clockChange`; `CareLinkOnlineTest`). For 26 h after such a span a pump the stored readings
+  don't line up is left out, never placed by the phone's zone, and its days stay unsettled. `fake.py` writes the
+  pump's changes into its report and has `historyLag`.
+- **Her phone after the update**: the state 0.22.0 kept holds `ambiguousUntil` (15:29), so the next read's fill asks
+  for today; once CareLink's history reaches the live readings after 15:29, the gap fills at the right times, each
+  reading once (the import's *already here* rule). Before that, it asks again every 2 hours. No migration.
+- **The Mac** reads CareLink alone and has no report import: a span its live read leaves out stays empty there (the
+  wearer's Mac follows her phone instead).
+- **Discarded**: `TIME_CHANGE` markers (still never seen in her answers); filling the span from the live answer by
+  guessing which stamps are old (the reason it was left out).
+- **Seen, not fixed here**: her 0.22.0 import of the older days most likely had nothing stored to line up with (the
+  live span left out, the notification only from install), so each pump was placed by the phone's zone (Italy, +1)
+  while the pump showed Cyprus time (+2) since Dec 5: those imported days are probably an hour late. Check a bolus of
+  Dec 5–12 against the pump's history; an import of the same days doesn't replace earlier imported readings.
+
 **Still open** (needs her phone or her answers): whether her v13 answer carries `medicalDeviceTime` /
 `lastMedicalDeviceDataUpdateServerTime` (else `activeInsulin.datetime` alone, which docs/49 saw), whether it rewrites
 markers' `timestamp` after a change and lists `TIME_CHANGE` markers; a fresh sign-in within 24 hours of a change while

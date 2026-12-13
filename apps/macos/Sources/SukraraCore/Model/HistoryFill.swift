@@ -16,16 +16,29 @@ public struct FillMemory: Codable, Equatable, Sendable {
     public var failures: Int
     /// The last start by itself (epoch s, 0 = never).
     public var triedAt: TimeInterval
+    /// Days asked (`yyyy-MM-dd`) → when (epoch s): one asked under `retryOpen` ago isn't asked again yet.
+    public var asked: [String: TimeInterval]
 
     public init(
         account: String = "", settled: [String: Int] = [:], off: Bool = false, failures: Int = 0,
-        triedAt: TimeInterval = 0
+        triedAt: TimeInterval = 0, asked: [String: TimeInterval] = [:]
     ) {
         self.account = account
         self.settled = settled
         self.off = off
         self.failures = failures
         self.triedAt = triedAt
+        self.asked = asked
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        account = try c.decodeIfPresent(String.self, forKey: .account) ?? ""
+        settled = try c.decodeIfPresent([String: Int].self, forKey: .settled) ?? [:]
+        off = try c.decodeIfPresent(Bool.self, forKey: .off) ?? false
+        failures = try c.decodeIfPresent(Int.self, forKey: .failures) ?? 0
+        triedAt = try c.decodeIfPresent(TimeInterval.self, forKey: .triedAt) ?? 0
+        asked = try c.decodeIfPresent([String: TimeInterval].self, forKey: .asked) ?? [:]
     }
 }
 
@@ -60,6 +73,8 @@ public enum FillStatus: String, Sendable, Equatable, CaseIterable {
 public enum HistoryFill {
     /// The live window: the source's own read brings it.
     public static let live: TimeInterval = 86_400
+    /// A day asked this recently isn't asked again yet (today never settles: not at every read).
+    public static let retryOpen: TimeInterval = 2 * 3600
     public static let minCover = 0.8
     public static let settleAfter: TimeInterval = 7_200
     public static let backOff: [TimeInterval] = [3_600, 14_400, 86_400]
@@ -83,12 +98,18 @@ public enum HistoryFill {
     }
 
     /// The missing days of the `days` up to today (oldest first, `yyyy-MM-dd`) from the stretches held per epoch hour.
+    /// `leftOut`: where the live channel's span starts when it left out what came before (CareLink on Android, two
+    /// pump clocks it couldn't tell apart): the part of a day before it counts too. A day `asked` under `retryOpen` ago
+    /// waits.
     public static func missing(
-        now: Date, zone: TimeZone, slots: [Int: Int], settled: [String: Int], days: Int
+        now: Date, zone: TimeZone, slots: [Int: Int], settled: [String: Int], days: Int, leftOut: Date? = nil,
+        asked: [String: TimeInterval] = [:]
     ) -> [String] {
-        let liveFrom = Int(floor((now.timeIntervalSince1970 - live) / 3600))
+        var liveFrom = Int(floor((now.timeIntervalSince1970 - live) / 3600))
+        if let leftOut { liveFrom = max(liveFrom, Int(ceil(leftOut.timeIntervalSince1970 / 3600))) }
         let today = day(of: now, zone)
         return (0..<days).reversed().map { shift(today, by: -$0, zone) }.filter { d in
+            if let at = asked[d], now.timeIntervalSince1970 - at < retryOpen { return false }
             let (first, end) = hours(d, zone)
             let old = min(end, liveFrom)
             if old <= first { return false }

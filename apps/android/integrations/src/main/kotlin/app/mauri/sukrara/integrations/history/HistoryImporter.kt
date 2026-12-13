@@ -161,6 +161,12 @@ class HistoryImporter(
     private val progress: StateStore<CareLinkImportProgress> = InMemoryProgress(),
     /** This app's version: CareLink's refusal of the report API holds until an update. */
     private val appVersion: String = "",
+    /**
+     * Where the live CareLink channel's span starts when it left out what came before (two pump clocks it couldn't tell
+     * apart after a change set by hand, docs/51 "Clocks"), else null: the fill asks for that span, and while it is recent
+     * a pump is placed only by the readings stored, never by the phone's zone.
+     */
+    private val leftOut: suspend () -> Instant? = { null },
 ) {
     private val mutableState = MutableStateFlow<ImportState>(ImportState.Idle)
     val state: StateFlow<ImportState> = mutableState.asStateFlow()
@@ -236,11 +242,30 @@ class HistoryImporter(
                 null
             } else {
                 val slots = store.slotsPerHour(now - HistoryImport.PERIOD - Duration.ofDays(1), now)
-                val days = HistoryFill.missing(now, clock.zone, slots, memory.settled, PERIOD_DAYS)
+                val left = leftOut()
+                val days = HistoryFill.missing(now, clock.zone, slots, memory.settled, PERIOD_DAYS, left, memory.asked)
                 if (days.isEmpty()) return
-                days.first() to days.last()
+                // after a pump clock change the newest window reaches today, where the live readings anchor it
+                val today = now.atZone(clock.zone).toLocalDate()
+                days.first() to (if (left != null && left > now - CLOCK_DOUBT) today else days.last())
             }
-        progress.update { it.copy(fill = it.fill.copy(triedAt = now.epochSecond)) }
+        val oldest =
+            now
+                .atZone(clock.zone)
+                .toLocalDate()
+                .minusDays(PERIOD_DAYS - 1L)
+                .toEpochDay()
+        val asked =
+            want
+                ?.let { (a, b) ->
+                    generateSequence(a) { it.plusDays(1) }.takeWhile { it <= b }.associate {
+                        it.toEpochDay() to
+                            now.epochSecond
+                    }
+                }.orEmpty()
+        progress.update {
+            it.copy(fill = it.fill.copy(triedAt = now.epochSecond, asked = (it.fill.asked + asked).filterKeys { d -> d >= oldest }))
+        }
         log("import carelink: by itself, ${want?.let { "${it.second.toEpochDay() - it.first.toEpochDay() + 1} days" } ?: "the rest"}")
         launch { importCareLink(want) }
     }
@@ -375,13 +400,27 @@ class HistoryImporter(
             FileProblem.NotGlucoseData -> ImportFailure.NotGlucoseData
         }
 
-    /** Each pump's clock offset (docs/52 D7): by the readings stored around its last day, else the phone's zone. */
-    private suspend fun anchors(parsed: CareLinkCsv.Parsed): Map<String, Long> =
-        parsed.devices.associate { d ->
-            val newest = Instant.ofEpochSecond(d.newest)
-            val stored = store.storedReadings(newest - ANCHOR_REACH - Duration.ofDays(1), newest + ANCHOR_REACH)
-            d.serial to CareLinkCsv.anchor(d, stored, clock.zone)
-        }
+    /** The last read had a pump whose clock couldn't be told: left out, its days not settled. */
+    private var unplaced = false
+
+    /**
+     * Each pump's clock offset (docs/52 D7): by the readings stored around its last day, else the phone's zone; after a
+     * recent pump clock change (the live channel left a span out) by the stored readings only, else the pump is left out.
+     */
+    private suspend fun anchors(parsed: CareLinkCsv.Parsed): Map<String, Long> {
+        val doubt = leftOut()?.let { it > clock.now() - CLOCK_DOUBT } == true
+        return parsed.devices
+            .mapNotNull { d ->
+                val newest = Instant.ofEpochSecond(d.newest)
+                val stored = store.storedReadings(newest - ANCHOR_REACH - Duration.ofDays(1), newest + ANCHOR_REACH)
+                val offset = if (doubt) CareLinkCsv.lined(d, stored, clock.zone) else CareLinkCsv.anchor(d, stored, clock.zone)
+                if (offset == null) {
+                    unplaced = true
+                    log("import carelink: a pump's clock can't be told yet (a clock change): left out")
+                }
+                offset?.let { d.serial to it }
+            }.toMap()
+    }
 
     /** Downloads the last [HistoryImport.PERIOD] from the signed-in Tidepool account. */
     suspend fun importTidepool() {
@@ -448,6 +487,7 @@ class HistoryImporter(
                 if (r.source == source) mutableState.value = r.copy(online = r.online?.copy(wait = w))
             }
         }
+        var anyUnplaced = false
         try {
             runSteps(source, { tally }, { p.progress() }) {
                 val patient = online.begin()
@@ -484,6 +524,7 @@ class HistoryImporter(
                     val w = windows[i]
                     show(i, windows.size, p.progress()?.copy(window = w))
                     val text = online.window(patient, w)
+                    unplaced = false
                     val history =
                         when {
                             // days without data: the header block alone
@@ -529,14 +570,16 @@ class HistoryImporter(
                             boundary = boundary,
                             tally = tally,
                             at = now.epochSecond,
-                            fill = settled(p.fill, w.first, w.last),
+                            // a pump left out (its clock not told yet): its days stay missing, asked again later
+                            fill = if (unplaced) p.fill else settled(p.fill, w.first, w.last),
                         )
+                    anyUnplaced = anyUnplaced || unplaced
                     progress.update { p }
                     show(i + 1, windows.size, p.progress())
                 }
             }
             // done: forgotten (a new import asks for the whole period again); every day asked is settled
-            val fill = settled(p.fill, p.askedFirst, p.askedLast).copy(failures = 0)
+            val fill = (if (anyUnplaced) p.fill else settled(p.fill, p.askedFirst, p.askedLast)).copy(failures = 0)
             progress.update { it.closed().copy(fill = fill) }
         } catch (e: NothingThere) {
             mutableState.value = ImportState.Done(source, tally, clock.now(), OnlineProgress(0, 0, none = true))
@@ -683,6 +726,9 @@ class HistoryImporter(
 
         /** How far a pump's clock may be from UTC: the stored readings an anchor looks at, either side. */
         val ANCHOR_REACH: Duration = Duration.ofHours(15)
+
+        /** A span the live CareLink channel left out this recently means a pump clock changed: no zone guesses. */
+        val CLOCK_DOUBT: Duration = Duration.ofHours(26)
         const val RETRIES = 3
         const val MAX_WAIT_S = 120L
 

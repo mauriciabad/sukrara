@@ -1,11 +1,12 @@
 {
-  "_about": "THE automatic history fill (#299, docs/52 'Automatic'): which days of the history a device keeps miss readings, when a fill may start by itself, which days an ask settles, and what the person sees. Android's HistoryFill (CareLink and Nightscout, 90 days) and the Mac's HistoryFill (Nightscout, its 31-day store) pass every case. Times: `now` is UTC; days and `holes` are local to `zone`. `held`: runs of local days (both included) holding every 5-minute stretch (12 an hour); `holes`: [local start, hours, stretches left an hour] taken out of them. `expect` of `missing`: `days` (the list) or `range` (every day from the first to the last).",
+  "_about": "THE automatic history fill (#299, docs/52 'Automatic'): which days of the history a device keeps miss readings, when a fill may start by itself, which days an ask settles, and what the person sees. Android's HistoryFill (CareLink and Nightscout, 90 days) and the Mac's HistoryFill (Nightscout, its 31-day store) pass every case. Times: `now` is UTC; days and `holes` are local to `zone`. `held`: runs of local days (both included) holding every 5-minute stretch (12 an hour); `holes`: [local start, hours, stretches left an hour] taken out of them. `expect` of `missing`: `days` (the list) or `range` (every day from the first to the last). `liveFrom` (optional, UTC): where the live channel's span starts when it left out what came before it (CareLink couldn't tell two pump clocks apart after one was set by hand, docs/51 'Clocks'): the part of a day before it is looked at too (the hour holding it counts). `asked` (optional, local day -> UTC): when a day was last asked; one asked under `retryOpenHours` ago isn't asked again yet (today never settles: it isn't asked at every read).",
   "rules": {
     "liveHours": 24,
     "minCover": 0.8,
     "settleAfterHours": 2,
     "backOffHours": [1, 4, 24],
-    "minGapMinutes": 30
+    "minGapMinutes": 30,
+    "retryOpenHours": 2
   },
   "missing": [
     {
@@ -73,6 +74,40 @@
       "now": "2026-12-13T12:00:00Z", "zone": "America/New_York", "days": 90,
       "held": [["2026-09-14", "2026-12-13"]], "holes": [["2026-12-09T00:00", 24, 0]], "settled": {},
       "expect": {"days": ["2026-12-09"]}
+    },
+    {
+      "name": "the live read left out the hours before a pump clock set back (to 15:29): today's part before it is missing",
+      "now": "2026-12-13T18:00:00Z", "zone": "Europe/Rome", "days": 90,
+      "held": [["2026-09-15", "2026-12-13"]], "holes": [["2026-12-13T00:00", 15, 0]], "settled": {},
+      "liveFrom": "2026-12-13T14:29:00Z",
+      "expect": {"days": ["2026-12-13"]}
+    },
+    {
+      "name": "without that span today is all the live window's: nothing asked (the gap that stayed, #299 field report)",
+      "now": "2026-12-13T18:00:00Z", "zone": "Europe/Rome", "days": 90,
+      "held": [["2026-09-15", "2026-12-13"]], "holes": [["2026-12-13T00:00", 15, 0]], "settled": {},
+      "expect": {"days": []}
+    },
+    {
+      "name": "a span left out over a day ago is the plain rule's",
+      "now": "2026-12-13T18:00:00Z", "zone": "Europe/Rome", "days": 90,
+      "held": [["2026-09-15", "2026-12-13"]], "holes": [["2026-12-13T00:00", 15, 0]], "settled": {},
+      "liveFrom": "2026-12-12T17:00:00Z",
+      "expect": {"days": []}
+    },
+    {
+      "name": "today asked 1 h 30 ago: not again yet",
+      "now": "2026-12-13T18:00:00Z", "zone": "Europe/Rome", "days": 90,
+      "held": [["2026-09-15", "2026-12-13"]], "holes": [["2026-12-13T00:00", 15, 0]], "settled": {},
+      "liveFrom": "2026-12-13T14:29:00Z", "asked": {"2026-12-13": "2026-12-13T16:30:00Z"},
+      "expect": {"days": []}
+    },
+    {
+      "name": "today asked 2 h ago: again",
+      "now": "2026-12-13T18:00:00Z", "zone": "Europe/Rome", "days": 90,
+      "held": [["2026-09-15", "2026-12-13"]], "holes": [["2026-12-13T00:00", 15, 0]], "settled": {},
+      "liveFrom": "2026-12-13T14:29:00Z", "asked": {"2026-12-13": "2026-12-13T16:00:00Z"},
+      "expect": {"days": ["2026-12-13"]}
     }
   ],
   "due": [

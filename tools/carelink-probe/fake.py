@@ -55,6 +55,7 @@ state and every token family):
             before keeps its stamps
   phone     the phone's offset from UTC in hours (travel: lastConduitDateTime), or `pump` (default: the pump's)
   rewrite   1 = every stamp on the pump's clock now (CareLink rewriting them after a clock change); 0 = as written
+  historyLag hours the report API's history lags behind now (MiniMed Mobile uploads history later than readings)
   lo        1 = one reading below 40 and one above 400 in the last hour
   reports   ok (default) | refused (403) | gone (404) | down (500) | page (a 200 maintenance page): the report API
   status    ready (default: NOT_READY once, then READY) | slow (NOT_READY 4 times) | failed | never
@@ -73,7 +74,7 @@ import sys
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
@@ -94,7 +95,8 @@ NOW0 = int(time.time())
 STATE = {"offline": 0, "offlineAt": None, "backfilled": [], "rotate": "on", "upgrade": 0, "down": 0, "ratelimit": 0,
          "role": "patient", "region": "eu", "patients": "two", "sensorStart": NOW0 - 3 * 86400,
          "sensorEnd": NOW0 - 3 * 86400 + LIFE, "ttl": 10800, "tz": 1.0, "lo": None, "reports": "ok", "status": "ready",
-         "history": 40, "clocks": [(0, 1.0)], "phone": None, "rewrite": 0}
+         "history": 40, "clocks": [(0, 1.0)], "phone": None, "rewrite": 0,
+         "historyLag": 0}
 REPORTS: dict[str, dict] = {}  # uuid -> {first, last, polls}
 CODES: dict[str, dict] = {}  # code -> {challenge, username, audience, redirect, expires}
 FAMILIES: list[dict] = []  # one per sign-in: username, role, region, refresh, old, access {token: expires}, revoked
@@ -302,7 +304,10 @@ def report_csv(first: str, last: str) -> str:
     first = max(first, start.isoformat())
     if first > last:
         return HISTORY.EMPTY_REPORT
-    x = HISTORY.synthetic_report(first, last, round(STATE["tz"] * 3600), lambda t: value(t, 0), now)
+    changes = [(datetime.fromtimestamp(at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), round((h - prev) * 3600))
+               for (_, prev), (at, h) in zip(STATE["clocks"], STATE["clocks"][1:]) if h != prev]
+    upto = now - timedelta(hours=STATE["historyLag"])  # what MiniMed Mobile has uploaded as history
+    x = HISTORY.synthetic_report(first, last, round(STATE["tz"] * 3600), lambda t: value(t, 0), upto, changes=changes)
     return x.text().removeprefix("\ufeff")  # the API's CSV has no BOM (X1)
 
 
@@ -650,6 +655,8 @@ class Handler(BaseHTTPRequestHandler):
                 STATE[k] = None if v == "pump" else float(v)
             elif k == "rewrite":
                 STATE[k] = int(v)
+            elif k == "historyLag":
+                STATE[k] = float(v)
             elif (k, v) in {("rotate", "on"), ("rotate", "off"), ("rotate", "reuse"), ("role", "patient"),
                             ("role", "carepartner"), ("region", "eu"), ("region", "us")} or \
                     (k == "patients" and v in LINKS):

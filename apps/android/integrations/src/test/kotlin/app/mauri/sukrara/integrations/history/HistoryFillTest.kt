@@ -59,6 +59,15 @@ class HistoryFillTest {
     fun `the contract's rules are these`() {
         val r = contract.getValue("rules").jsonObject
         assertEquals(
+            HistoryFill.RETRY_OPEN,
+            Duration.ofHours(
+                r
+                    .getValue("retryOpenHours")
+                    .jsonPrimitive.int
+                    .toLong(),
+            ),
+        )
+        assertEquals(
             HistoryFill.LIVE,
             Duration.ofHours(
                 r
@@ -100,6 +109,11 @@ class HistoryFillTest {
                     slots(c),
                     days(c.getValue("settled").jsonObject),
                     c.getValue("days").jsonPrimitive.int,
+                    c["liveFrom"]?.let { Instant.parse(it.jsonPrimitive.content) },
+                    (c["asked"] as? JsonObject)
+                        ?.map { (k, v) -> LocalDate.parse(k).toEpochDay() to Instant.parse(v.jsonPrimitive.content).epochSecond }
+                        ?.toMap()
+                        .orEmpty(),
                 )
             val x = c.getValue("expect").jsonObject
             val want =

@@ -663,12 +663,15 @@ public actor NightscoutSource: NightscoutSourcing {
             let held = HistoryFill.slots(
                 await stored(since: now.addingTimeInterval(-Double(Self.keptDays + 1) * 86_400)))
             let days = HistoryFill.missing(
-                now: now, zone: zone, slots: held, settled: memory.settled, days: Self.keptDays)
+                now: now, zone: zone, slots: held, settled: memory.settled, days: Self.keptDays, asked: memory.asked)
             guard let first = days.first, let last = days.last else { return }
             from = HistoryFill.start(first, zone)
             until = min(HistoryFill.start(HistoryFill.shift(last, by: 1, zone), zone), liveFrom)
             var m = memory
             m.triedAt = now.timeIntervalSince1970
+            for d in days { m.asked[d] = now.timeIntervalSince1970 }
+            let oldest = HistoryFill.shift(HistoryFill.day(of: now, zone), by: -(Self.keptDays - 1), zone)
+            m.asked = m.asked.filter { $0.key >= oldest }
             s.fill = m
             await save(s)
         }

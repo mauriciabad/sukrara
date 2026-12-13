@@ -1553,9 +1553,13 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   a bolus or meal CareLink lists again under a rewritten time stays one entry, and a copy an older version kept is
   removed (a deleted version: followers drop it too). No reading lands after the pump's newest and no entry after the
   upload that brought it; where one answer mixes two clocks it can't tell apart (no earlier answer to go by), those
-  are left out, never misplaced (the notification's readings carry the phone's own time and fill in).
+  are left out, never misplaced (the notification's readings carry the phone's own time and fill in). A span left out
+  comes back by itself from CareLink's history (the automatic fill, [Import history](#import-history)): placed by the
+  live readings after it and the report's `New Device Time` row, never by the phone's zone; until CareLink's history
+  reaches those readings it stays empty and is asked again every 2 hours.
 
-**States and exits**: Source → *MiniMed Mobile* → *Read MiniMed Mobile and CareLink*: *Allow* → Sukrara's access page
+**States and exits**: a span left out after a pump clock change → nothing to do: it fills by itself (*Bring back 90
+days* on the CareLink page also asks now; *Stop* there stops it, *Continue* resumes). Source → *MiniMed Mobile* → *Read MiniMed Mobile and CareLink*: *Allow* → Sukrara's access page
 → back (the line ticks) / greyed out → *Open App info* → *Allow restricted settings* → back; the check runs → passed
 (*Check again*) / failed (*Send report*, *Check for updates*, *Check again*; an update of Sukrara); *Waiting for
 MiniMed's next reading* → *Reading received* → *Continue*; *Later* → home's *Finish setup*; Back → the picker (the
