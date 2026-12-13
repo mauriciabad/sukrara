@@ -6,31 +6,80 @@ package app.mauri.sukrara.integrations.history
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.core.testing.InMemoryHistoryImport
+import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
+import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.history.LibreViewDownloadActivity.Result
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * LibreView's page in Sukrara hands its caught file to Import history through this app's cache once (read, then gone),
  * and its result says what the person did (docs/52 "LibreView in Sukrara").
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class LibreViewDownloadTest {
+    @get:Rule val compose = createComposeRule()
+
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val contract = LibreViewDownloadActivity.Contract()
 
-    @Test fun `the caught file is read once, then gone`() {
-        LibreViewDownloadActivity.inbox(app).writeText("Glucose Data,Generated on\r\n")
-        assertEquals("Glucose Data,Generated on\r\n", LibreViewDownloadActivity.take(app))
+    @Test fun `the caught file is read once with what its cut left out, then gone`() {
+        assertTrue(LibreViewDownloadActivity.keep(app, FileText("Glucose Data,Generated on\r\n", leftOut = 331_245)))
+        assertTrue(LibreViewDownloadActivity.waiting(app))
+        assertEquals(FileText("Glucose Data,Generated on\r\n", 331_245), LibreViewDownloadActivity.take(app))
         assertFalse(LibreViewDownloadActivity.inbox(app).exists())
+        assertFalse(LibreViewDownloadActivity.waiting(app))
         assertNull(LibreViewDownloadActivity.take(app))
+        // one left long ago is never imported by itself
+        assertTrue(LibreViewDownloadActivity.keep(app, FileText("x")))
+        assertFalse(LibreViewDownloadActivity.waiting(app, now = System.currentTimeMillis() + 31 * 60_000L))
+        LibreViewDownloadActivity.take(app)
+    }
+
+    /**
+     * A file the page caught whose answer never reached Import history (its screen recreated): imported when Import
+     * history opens, the card says so, and after *OK* the last import stays on the page.
+     */
+    @Test fun `a caught file Import history never got is imported when it opens, and its outcome stays`() {
+        val file = javaClass.getResource("/history/libreview-us.csv")!!.readText()
+        assertTrue(LibreViewDownloadActivity.keep(app, FileText(file, leftOut = 12)))
+        val importer =
+            HistoryImporter(
+                InMemoryHistoryImport(InMemoryReadingsRepository(), InMemoryTreatmentsRepository()),
+                { null },
+                FakeClock(Instant.parse("2026-11-14T15:00:00Z"), ZoneId.of("America/New_York")),
+                Dispatchers.Unconfined,
+            ).apply { start(CoroutineScope(Dispatchers.Unconfined)) }
+        val model = ImportViewModel(importer, flowOf(true), flowOf(false to ""), flowOf(null), Dispatchers.Unconfined)
+        compose.setContent { SukraraTheme(dark = false, dynamic = false) { ImportPage(model, openTidepool = {}) } }
+        compose.waitUntil(5_000) { importer.state.value is ImportState.Done }
+        compose.onNodeWithText(app.getString(R.string.in_import_done_libreview)).assertExists()
+        assertFalse(LibreViewDownloadActivity.inbox(app).exists())
+        compose.onNodeWithText(app.getString(R.string.in_import_ok)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.in_import_last)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.in_import_done_libreview)).assertExists()
     }
 
     @Test fun `the result says caught, browser or closed`() {

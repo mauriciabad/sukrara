@@ -7,8 +7,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import java.net.URI
 import java.util.Locale
 
@@ -24,8 +24,11 @@ object LibreViewWeb {
     /** Where the person starts: LibreView's sign-in (its country and language picker, then *Glucose History*). */
     const val SITE = "https://www.libreview.com"
 
-    /** Years of LibreView history are a few MB; anything far bigger isn't LibreView's glucose file (characters). */
-    const val MAX_CHARS = 64 * 1024 * 1024
+    /**
+     * LibreView's file holds the account's whole history (34 MB on the owner's, 2026-12-13); anything far bigger isn't
+     * its glucose file (characters; the page holds it, Sukrara keeps only what [HistoryTrim] keeps).
+     */
+    const val MAX_CHARS = HistoryTrim.MAX_CHARS
 
     /** How much of the file one read back carries (characters): a big file comes in parts, never one huge message. */
     const val PART_CHARS = 1024 * 1024
@@ -83,10 +86,21 @@ object LibreViewWeb {
     /** The script that hands back the read's state: waiting, its error, or [PART_CHARS] of the text from [from]. */
     fun pollScript(
         key: String,
-        from: Int,
+        from: Long,
     ): String =
         "(function(){var v=window[${JsonPrimitive(key)}];if(!v)return {s:'gone'};if(v.e)return {s:'error',e:v.e};" +
             "if(v.t===undefined)return {s:'wait'};return {s:'part',n:v.t.length,t:v.t.substr($from,$PART_CHARS)};})()"
+
+    /** Whether [pollScript]'s answer [raw] says the page is still reading (told without decoding the answer). */
+    fun waiting(raw: String): Boolean = raw == WAITING
+
+    /**
+     * Whether [raw] may be followed by another part: only a whole part's answer is this long (an error, the end or the
+     * last part are shorter; a last part that isn't is followed by an empty one).
+     */
+    fun full(raw: String): Boolean = raw.length >= PART_CHARS
+
+    private const val WAITING = "{\"s\":\"wait\"}"
 
     /** The script that removes the read's result from the page (once taken, or given up). */
     fun dropScript(key: String): String = "(function(){delete window[${JsonPrimitive(key)}];return 1;})()"
@@ -98,7 +112,7 @@ object LibreViewWeb {
 
         /** A part of the file ([total] characters in all). */
         data class Part(
-            val total: Int,
+            val total: Long,
             val text: String,
         ) : Poll
 
@@ -125,7 +139,7 @@ object LibreViewWeb {
             }
 
             "part" -> {
-                val total = (o["n"] as? JsonPrimitive)?.intOrNull
+                val total = (o["n"] as? JsonPrimitive)?.longOrNull
                 val text = str("t")
                 if (total == null || text == null) Poll.Failed("bad answer") else Poll.Part(total, text)
             }
@@ -188,6 +202,23 @@ object LibreViewWeb {
             "outcome=${outcome.word}",
             detail?.let { clean(it) },
         ).joinToString(" ")
+    }
+
+    /**
+     * The log line for the import of a caught file once it ended: its outcome and counts only (added, already here,
+     * left out, skipped; never a value, a time or the file).
+     */
+    fun importLine(state: ImportState): String {
+        fun counts(t: ImportTally) =
+            "added=${t.added} readings=${t.readings} treatments=${t.entries} already=${t.alreadyHere} " +
+                "left-out=${t.outsidePeriod} skipped=${t.skipped}"
+        return when (state) {
+            is ImportState.Done -> "import outcome=done ${counts(state.tally)}"
+            is ImportState.Stopped -> "import outcome=stopped ${counts(state.tally)}"
+            is ImportState.Failed -> "import outcome=failed why=${state.why.javaClass.simpleName} ${counts(state.tally)}"
+            is ImportState.Running -> "import outcome=running"
+            ImportState.Idle -> "import outcome=none"
+        }
     }
 
     /** Whether [text] is a glucose file Sukrara imports (LibreView's layout, a Sukrara export): its column row is there. */

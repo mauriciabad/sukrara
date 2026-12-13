@@ -16,7 +16,7 @@ import android.net.Uri
  *
  * MainActivity is exported, so anything may send it this: only the action, the URI and its type are read (never an
  * extra), only a `content:` URI of another app's provider (never `file:`, never one of Sukrara's own providers), only a
- * CSV type; the file is read once, at most [ImportViewModel.MAX_FILE_BYTES], and imported only when it is in a layout
+ * CSV type; the file is read once, cut to the days the import keeps as it is read ([HistoryTrim]), and imported only when it is in a layout
  * the import reads ([HistoryCsv], [CareLinkCsv]); anything else is *This isn't a glucose file*.
  */
 object OpenedFile {

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -74,8 +75,11 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -96,6 +100,8 @@ data class ImportUi(
     val careLinkLeft: OnlineProgress? = null,
     /** A source is chosen (setup answered): before that, Sukrara doesn't know whose glucose it shows. */
     val setUp: Boolean = true,
+    /** The last import's outcome (kept after its card's *OK* and the app's restart), null before any. */
+    val last: LastImport? = null,
 ) {
     val running: Boolean get() = state is ImportState.Running
 }
@@ -137,13 +143,16 @@ class ImportViewModel(
     setUp: Flow<Boolean> = flowOf(true),
     /** A CSV opened with Sukrara ([OpenedFile]), until this page takes it ([takeOpened]). */
     private val openedFile: MutableStateFlow<Uri?> = MutableStateFlow(null),
+    /** Now (a chosen file is cut to the days the import keeps as it is read: [HistoryTrim]). */
+    private val now: () -> Instant = Instant::now,
 ) : ViewModel() {
     val ui: StateFlow<ImportUi?> =
         combine(
             combine(wearer, importer.state, tidepool, libreView, setUp) { w, s, tp, lv, set -> listOf(w, s, tp, lv, set) },
             careLink,
             careLinkLeft,
-        ) { (w, s, tp, lv, set), cl, left ->
+            importer.lastImport,
+        ) { (w, s, tp, lv, set), cl, left, last ->
             @Suppress("UNCHECKED_CAST")
             val account = tp as Pair<Boolean, String>
             val (signed, email) = account
@@ -157,6 +166,7 @@ class ImportViewModel(
                 cl,
                 left,
                 set as Boolean,
+                last,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -185,33 +195,49 @@ class ImportViewModel(
         mutableRefusal.value = null
     }
 
-    /** Reads the chosen files (the system picker's grant) off the main thread and imports them as one import. */
+    /**
+     * Reads the chosen files (the system picker's grant) off the main thread, each cut to the days the import keeps as
+     * it is read ([HistoryTrim]: LibreView's file holds years), and imports them as one import.
+     */
     fun importFiles(
         context: Context,
         uris: List<Uri>,
     ) {
         if (uris.isEmpty()) return
         val app = context.applicationContext
+        val at = now()
         importer.launchFiles(
             uris.map { uri ->
                 suspend {
                     withContext(io) {
-                        runCatching {
-                            app.contentResolver.openInputStream(uri)?.use { input ->
-                                val bytes = input.readNBytes(MAX_FILE_BYTES + 1)
-                                if (bytes.size > MAX_FILE_BYTES) null else HistoryCsv.decode(bytes)
-                            }
-                        }.getOrNull()
+                        runCatching { app.contentResolver.openInputStream(uri)?.use { HistoryTrim.read(it, at) } }.getOrNull()
                     }
                 }
             },
         )
     }
 
-    /** Imports the file LibreView's page in Sukrara caught ([LibreViewDownloadActivity.inbox]; read and deleted). */
+    /**
+     * Imports the file LibreView's page in Sukrara caught ([LibreViewDownloadActivity.inbox]; read and deleted); its
+     * outcome goes to the page's log line ([LibreViewWeb.importLine]).
+     */
     fun importCaught(context: Context) {
         val app = context.applicationContext
-        importer.launchFile { withContext(io) { runCatching { LibreViewDownloadActivity.take(app) }.getOrNull() } }
+        importer.launchFile(
+            { withContext(io) { runCatching { LibreViewDownloadActivity.take(app) }.getOrNull() } },
+            ended = { Log.i(LibreViewWeb.TAG, LibreViewWeb.importLine(it)) },
+        )
+    }
+
+    /**
+     * A file LibreView's page caught that Import history never got (the page's answer lost with a recreated screen):
+     * imported when Import history opens, if it is recent and nothing else runs.
+     */
+    fun importWaiting(context: Context): Boolean {
+        val now = ui.value ?: return false
+        if (!now.wearer || now.running || !LibreViewDownloadActivity.waiting(context)) return false
+        importCaught(context)
+        return true
     }
 
     fun importTidepool() = importer.launchTidepool()
@@ -221,11 +247,6 @@ class ImportViewModel(
     fun stop() = importer.stop()
 
     fun dismiss() = importer.dismiss()
-
-    companion object {
-        /** Years of LibreView history are a few MB; anything far bigger isn't a glucose file. */
-        const val MAX_FILE_BYTES = 64 * 1024 * 1024
-    }
 }
 
 /** The stateful page: the view model, the file picker and LibreView's page in the browser. */
@@ -268,12 +289,15 @@ fun ImportPage(
     val openLibreView = {
         libreView.launch(LibreViewDownloadActivity.Page(ui?.libreViewEmail.orEmpty(), viewModel.libreViewFake))
     }
-    // once per visit (Back from LibreView's page leaves Import history as usual)
+    // once per visit (Back from LibreView's page leaves Import history as usual); a file LibreView's page caught whose
+    // answer never reached this page is imported first (then the page isn't opened again)
     var opened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(ui != null) {
+        if (ui == null) return@LaunchedEffect
+        val waited = viewModel.importWaiting(context)
         if (libreViewPage && !opened && ui?.wearer == true) {
             opened = true
-            openLibreView()
+            if (!waited) openLibreView()
         }
     }
     ui?.let {
@@ -395,6 +419,11 @@ fun ImportContent(
     }
     Reveal(ui.state !is ImportState.Idle) {
         SettingsGroup { CardRow { ImportStatus(ui, actions) } }
+    }
+    // once its card is put away (or the app restarted), the last import's outcome stays here
+    val last = ui.last
+    Reveal(ui.state is ImportState.Idle && last != null) {
+        if (last != null) SettingsGroup(title = stringResource(R.string.in_import_last)) { CardRow { LastImportLines(last) } }
     }
     SettingsGroup(title = stringResource(R.string.in_import_accounts_group)) {
         if (ui.tidepoolSignedIn) {
@@ -683,6 +712,30 @@ private fun RefusalCard(
 
 @Composable
 private fun Title(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+
+/** The last import: how it ended, when, and its counts (as its card said). */
+@Composable
+private fun LastImportLines(last: LastImport) {
+    val fmt = remember { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.systemDefault()) }
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val title =
+            when (last.outcome) {
+                LastImport.Outcome.Done -> doneTitle(last.importSource ?: ImportSource.File)
+                LastImport.Outcome.Stopped -> R.string.in_import_stopped
+                LastImport.Outcome.Failed -> R.string.in_import_failed
+            }
+        Title(stringResource(title))
+        Text(
+            fmt.format(Instant.ofEpochSecond(last.at)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TallyLines(last.tally)
+    }
+}
 
 /** The online CareLink import's days, CareLink's first day, and what it is doing or waiting on. */
 @Composable

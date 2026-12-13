@@ -189,7 +189,7 @@ object HistoryCsv {
     private const val HEAD_LINES = 12
 
     /** The column-name row: `Device`, `Serial Number`, `Device Timestamp`, `Record Type`, … in any language (by shape). */
-    private fun isHeader(row: List<String>): Boolean =
+    internal fun isHeader(row: List<String>): Boolean =
         row.size >= 19 && row[3].trim().toIntOrNull() == null && row[3].isNotBlank() &&
             row.getOrNull(4).orEmpty().let { it.contains("mg/dL", ignoreCase = true) || it.contains("mmol", ignoreCase = true) }
 

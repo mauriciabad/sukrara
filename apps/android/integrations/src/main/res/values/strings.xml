@@ -390,6 +390,7 @@
     <string name="in_lv_web_guide">Sign in, then tap Download glucose data. The file comes straight into Sukrara.</string>
     <string name="in_lv_web_guide_as">Sign in as %1$s, then tap Download glucose data. The file comes straight into Sukrara.</string>
     <string name="in_lv_web_taking">Bringing your file in…</string>
+    <string name="in_lv_web_taking_size">%1$s of %2$s</string>
     <string name="in_lv_web_failed">The file didn\'t come through. Tap Download glucose data again.</string>
     <string name="in_lv_web_not_glucose">That isn\'t your glucose data. Tap Download glucose data on Glucose History.</string>
     <string name="in_lv_web_no_page">LibreView didn\'t open. Check the internet and try again.</string>
@@ -446,6 +447,7 @@
     <string name="in_import_stopped">Import stopped</string>
     <string name="in_import_stopped_body">What was added stays. Importing again adds only what is missing.</string>
     <string name="in_import_failed">Couldn\'t import</string>
+    <string name="in_import_last">Last import</string>
     <string name="in_import_stop">Stop</string>
     <string name="in_import_ok">OK</string>
     <string name="in_import_added">Added %1$s and %2$s</string>

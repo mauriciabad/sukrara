@@ -540,6 +540,67 @@ outcome=caught chars=816668`. The outcomes: `caught`, `not-glucose`, `unread <re
 `unread TypeError`, and *Open in your browser* with *Open with Sukrara* still brings the file in. Turnstile in a
 WebView is the owner's to see on the real site.
 
+## A whole history at once (#299, 2026-12-13)
+
+*The owner's second real try (after c32c91297): `outcome=caught chars=34269561`. "when the download started the ui was
+laggy and froze for some seconds, and when ended didnt show any success banner/tooltip/screen". Logcat: `Choreographer:
+Skipped 454 frames` (about 7.5 s) at the catch. Then the page closed onto home, not onto Import history's card.*
+
+**What went wrong.** LibreView's file holds the account's whole history (34 MB, years), not 90 days. Every step held
+it whole:
+- **On the main thread**: each 1 M-character part was decoded as JSON, then joined into a 34 M-character
+  `StringBuilder` (68 MB as UTF-16) and copied by `toString()`. That is the freeze.
+- **In the cache**: the text was written to the cache, then read back whole by Import history.
+- **In THE reader**: `HistoryCsv.parse` split every row of those years into cells, about 380,000 rows × 19 strings. That
+  is hundreds of MB on a heap that has about 256–512 MB.
+
+**Likely cause of the landing on home**: the process ran out of memory during the import, and Android started Sukrara
+again on home. Every entry point already lands on Import history (its route opens the page, and the page's answer
+comes back to it), and the emulator walk below shows that. Not confirmed: no `FATAL`/`OutOfMemoryError` line was
+seen.
+
+**How to tell whether that import stored anything** (no values needed):
+- Settings › Advanced › Log. The importer writes `integrations import file (libreview, 1): N readings, M entries,
+  K here` only when it finished storing. An `import: …` line names an error. No line means it never finished.
+- Home's *Glucose report* (30 days). Coverage near 100 %, and no *Bring back 90 days from LibreView* tip, mean the
+  days are there.
+- Importing again with this build. The card's *… were already here* counts what the first try stored.
+
+**Changed**:
+
+| # | What | How |
+|---|---|---|
+| W1 | Never held whole | `HistoryTrim` takes the file as it streams in. It keeps the first line and the column row, then each row that may fall in the last 90 days (+ 2 days for zones), in the file's order. A date stays if it fits the window under *any* order (DMY / MDY / YMD); a date it can't read stays. THE reader then picks the order and cuts the exact window, as before. Rows are found by line breaks outside quotes, so a multi-line note stays whole. Quote-free rows are split by the separator and their date's three numbers read without a regex. Other layouts pass through whole (CareLink's, at most 64 M characters). On the owner-sized synthetic file (36.4 MB, 11 years): 1.08 M characters kept, 381,808 rows left out |
+| W2 | Off the main thread | The main thread only asks the page for parts and receives its answers. Each part is decoded and cut on `Dispatchers.Default` while the next is asked for (a `Channel`, at most 2 ahead). Whether to stop is decided without decoding (`LibreViewWeb.waiting` / `full`). Limits: 256 M characters in, 5 min |
+| W3 | Progress | The strip says *Bringing your file in…* with a bar and *9.4 MB of 36 MB* (Android's short file sizes); an indeterminate bar while the page reads its own blob |
+| W4 | Chosen files too | *Choose a file* and *Open with Sukrara* read through the same cut (`HistoryTrim.read`: UTF-16 with its mark, else UTF-8), so the browser fallback with the same 34 MB file never holds it either |
+| W5 | Left out, counted | The cut's rows go into the card's *… older than 90 days or from the last 15 minutes left out* (`importTexts(…, leftOut)`) |
+| W6 | Findable afterwards | Import history keeps the last import (typed state file `history-import-last`: source, outcome, end time, counts; never a value). After *OK*, or after the app restarts, a *Last import* section shows the same title, its date and time, and the counts |
+| W7 | A lost answer | If the page caught a file but Import history never got the answer (a recreated screen), Import history imports it when it next opens, within 30 min |
+| W8 | Logcat | A second `Sukrara.LibreViewWeb` line when the import ends: `import outcome=done added=8772 readings=8592 treatments=180 already=43 left-out=384651 skipped=0` (failed: `why=<kind>`); the download line adds `kept=` and `left-out=` |
+
+**Measured on the emulator** (`medium_phone`, debug build, the fake's `web=libreview webyears=11`: 36,428,197 characters):
+- From the file's GET in the page to the catch: about 9 s. The first build of this fix took 15 s, without the
+  pipeline and the fast row split.
+- The import afterwards took 1.3 s.
+- No `Choreographer` skip during the read. The bar moved throughout, and gfxinfo's 99th percentile frame was 105 ms.
+- All three entry points closed onto Import history's card: *Imported LibreView's file · Added 8592 readings and 180
+  treatments · 43 were already here · 384651 older than 90 days… left out*. The entry points: Import history's
+  *LibreView* row, setup's *Bring back 90 days from LibreView* (a fresh LibreLinkUp setup), and home's tip *Bring back*.
+- After *OK*, and after a force stop, *Last import* showed the same.
+- Tests: `HistoryTrimTest` (it keeps exactly what THE reader reads in the window, at any part size, with quotes, the
+  three orders, ISO rows, other layouts, too big, the encodings), `HistoryImporterTest` (left out counted, the last
+  import kept and handed back), `LibreViewDownloadTest` (the hand-over with its count; a lost answer imported when
+  Import history opens; *Last import* after *OK*), `LibreViewWebTest` (the import line, `waiting` / `full`).
+
+**Left out**:
+
+| Left out | Why |
+|---|---|
+| Cutting the rows in the page's script | the date rules would be a second reader, written into Abbott's page; the page only hands its file back |
+| Showing the result on home instead | every entry point already lands on Import history's card (one place for an import's progress and result); *Last import* keeps it findable |
+| A foreground service for the read | the read lasts seconds with the page in front; the import already runs in the app's scope |
+
 ## Open with Sukrara (#299, 2026-12-13)
 
 *The owner chose to add it: the person downloads in their browser, taps* Open *on the download (or opens the file

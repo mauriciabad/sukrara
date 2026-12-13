@@ -62,7 +62,9 @@ import app.mauri.sukrara.integrations.history.FillStatus
 import app.mauri.sukrara.integrations.history.HistoryImporter
 import app.mauri.sukrara.integrations.history.ImportState
 import app.mauri.sukrara.integrations.history.ImportViewModel
+import app.mauri.sukrara.integrations.history.InMemoryLastImport
 import app.mauri.sukrara.integrations.history.InMemoryProgress
+import app.mauri.sukrara.integrations.history.LastImport
 import app.mauri.sukrara.integrations.history.OnlineProgress
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
@@ -168,6 +170,8 @@ class IntegrationsModule(
     careLinkState: StateStore<CareLinkState>,
     /** Where Import history's online CareLink import is (its windows done), so *Continue* asks only for the rest. */
     careLinkImport: StateStore<CareLinkImportProgress> = InMemoryProgress(),
+    /** Import history's last import (typed state file `history-import-last`). */
+    lastImport: StateStore<LastImport> = InMemoryLastImport(),
     /** Whether the CareLink channel reads (MiniMed the source), its country and whose glucose (the app's source file). */
     careLinkConfig: CareLinkConfig,
     /**
@@ -470,6 +474,7 @@ class IntegrationsModule(
             careLink = CareLinkOnline(careLinkAccount, network, clock, dispatchers.io, log, { delay(it) }),
             progress = careLinkImport,
             appVersion = appVersion,
+            last = lastImport,
             leftOut = {
                 careLinkState.data
                     .first()

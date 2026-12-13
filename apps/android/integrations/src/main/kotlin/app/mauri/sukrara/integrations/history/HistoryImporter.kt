@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -167,6 +168,8 @@ class HistoryImporter(
      * a pump is placed only by the readings stored, never by the phone's zone.
      */
     private val leftOut: suspend () -> Instant? = { null },
+    /** The last import's outcome (typed state file `history-import-last`): Import history shows it after its card. */
+    private val last: StateStore<LastImport> = InMemoryLastImport(),
 ) {
     private val mutableState = MutableStateFlow<ImportState>(ImportState.Idle)
     val state: StateFlow<ImportState> = mutableState.asStateFlow()
@@ -178,6 +181,9 @@ class HistoryImporter(
         this.scope = scope
         scope.launch { restore() }
     }
+
+    /** The last import's outcome, null before any. */
+    val lastImport: Flow<LastImport?> = last.data.map { it.takeIf { l -> l.source.isNotEmpty() } }
 
     /**
      * After the process ended under an online CareLink import: it goes on by itself once (never a crash loop), else its
@@ -204,11 +210,24 @@ class HistoryImporter(
 
     private fun fresh(p: CareLinkImportProgress) = clock.now().epochSecond - p.at < RESUME_WITHIN.seconds
 
-    /** Starts importing the file [read] returns (null: it couldn't be read); ignored while an import runs. */
-    fun launchFile(read: suspend () -> String?) = launch { importFile(read()) }
+    /**
+     * Starts importing the file [read] returns (null: it couldn't be read); ignored while an import runs. [ended] gets
+     * the import's end state (its log line).
+     */
+    fun launchFile(
+        read: suspend () -> FileText?,
+        ended: (ImportState) -> Unit = {},
+    ) = launch(ended) {
+        val file = read()
+        importTexts(listOf(file?.text), file?.leftOut ?: 0)
+    }
 
     /** Starts importing the files [reads] return (several at once: one import, one tally); ignored while one runs. */
-    fun launchFiles(reads: List<suspend () -> String?>) = launch { importTexts(reads.map { it() }) }
+    fun launchFiles(reads: List<suspend () -> FileText?>) =
+        launch {
+            val files = reads.map { it() }
+            importTexts(files.map { it?.text }, files.sumOf { it?.leftOut ?: 0 })
+        }
 
     /** Starts the Tidepool download; ignored while an import runs. */
     fun launchTidepool() = launch { importTidepool() }
@@ -288,7 +307,10 @@ class HistoryImporter(
         scope?.launch { progress.update { if (it.open) it.copy(dismissed = true) else it } }
     }
 
-    private fun launch(block: suspend () -> Unit) {
+    private fun launch(
+        ended: (ImportState) -> Unit = {},
+        block: suspend () -> Unit,
+    ) {
         val s = scope ?: return
         if (job?.isActive == true) return
         job =
@@ -302,6 +324,10 @@ class HistoryImporter(
                     log("import: ${e.javaClass.simpleName}")
                     val running = mutableState.value as? ImportState.Running
                     fail(running?.source ?: ImportSource.File, ImportFailure.Network(UserErrors.of(e)), running?.tally ?: ImportTally())
+                } finally {
+                    // its end, kept: the card goes with *OK* or the process, the outcome stays findable
+                    LastImport.of(mutableState.value, clock.now())?.let { l -> withContext(NonCancellable) { last.update { l } } }
+                    ended(mutableState.value)
                 }
             }
     }
@@ -311,9 +337,13 @@ class HistoryImporter(
 
     /**
      * Imports files' texts as one import (null: one couldn't be read): each one LibreView's, a Sukrara export or CareLink's.
-     * One that can't be read refuses them all, before anything is added.
+     * One that can't be read refuses them all, before anything is added. [leftOut]: rows already left out as older than
+     * the history the phone keeps ([HistoryTrim]), counted with the ones the import leaves out.
      */
-    suspend fun importTexts(texts: List<String?>) {
+    suspend fun importTexts(
+        texts: List<String?>,
+        leftOut: Int = 0,
+    ) {
         var source =
             if (texts.isNotEmpty() &&
                 texts.all { it != null && CareLinkCsv.isCareLink(it) }
@@ -361,7 +391,7 @@ class HistoryImporter(
                 tally = store(tally, week, readings, treatments)
                 mutableState.value = ImportState.Running(source, i + 1, weeks.size, tally)
             }
-            tally = tally.copy(outsidePeriod = tally.outsidePeriod + outside(readings, treatments))
+            tally = tally.copy(outsidePeriod = tally.outsidePeriod + outside(readings, treatments) + leftOut)
         }
         log(
             "import file (${source.id}, ${texts.size}): ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here" +
@@ -737,6 +767,45 @@ class HistoryImporter(
 
         /** An open online CareLink import continues within this long; later it starts over. */
         val RESUME_WITHIN: Duration = Duration.ofDays(7)
+    }
+}
+
+/** An import's outcome as Import history keeps it (typed state file `history-import-last`; never a value or a time of one). */
+@Serializable
+data class LastImport(
+    /** [ImportSource.id]; "" = none yet. */
+    val source: String = "",
+    val outcome: Outcome = Outcome.Done,
+    /** When it ended (epoch seconds). */
+    val at: Long = 0,
+    val tally: ImportTally = ImportTally(),
+) {
+    enum class Outcome { Done, Stopped, Failed }
+
+    val importSource: ImportSource? get() = ImportSource.entries.firstOrNull { it.id == source }
+
+    companion object {
+        /** [state]'s outcome when it is one (an import that ended), else null. */
+        fun of(
+            state: ImportState,
+            now: Instant,
+        ): LastImport? =
+            when (state) {
+                is ImportState.Done -> LastImport(state.source.id, Outcome.Done, state.at.epochSecond, state.tally)
+                is ImportState.Stopped -> LastImport(state.source.id, Outcome.Stopped, now.epochSecond, state.tally)
+                is ImportState.Failed -> LastImport(state.source.id, Outcome.Failed, now.epochSecond, state.tally)
+                else -> null
+            }
+    }
+}
+
+/** No file: the last import is forgotten with the process (tests, previews). */
+class InMemoryLastImport : StateStore<LastImport> {
+    private val flow = MutableStateFlow(LastImport())
+    override val data: Flow<LastImport> = flow
+
+    override suspend fun update(transform: (LastImport) -> LastImport) {
+        flow.value = transform(flow.value)
     }
 }
 

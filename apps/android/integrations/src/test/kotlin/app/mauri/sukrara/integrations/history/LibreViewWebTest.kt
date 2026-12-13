@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.history
 
+import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.integrations.history.LibreViewWeb.Outcome
 import app.mauri.sukrara.integrations.history.LibreViewWeb.Poll
 import org.junit.Assert.assertEquals
@@ -10,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.time.Instant
 
 /**
  * LibreView's page in Sukrara (docs/52 "LibreView in Sukrara", "LibreView's real download"): which pages load inside,
@@ -74,13 +76,19 @@ class LibreViewWebTest {
     @Test
     fun `the read back's answers`() {
         assertEquals(Poll.Waiting, LibreViewWeb.poll("""{"s":"wait"}"""))
-        assertEquals(Poll.Part(5, "Gluco"), LibreViewWeb.poll("""{"s":"part","n":5,"t":"Gluco"}"""))
+        assertEquals(Poll.Part(5L, "Gluco"), LibreViewWeb.poll("""{"s":"part","n":5,"t":"Gluco"}"""))
         assertEquals(Poll.Failed("TypeError"), LibreViewWeb.poll("""{"s":"error","e":"TypeError"}"""))
         assertEquals(Poll.Failed("gone"), LibreViewWeb.poll("""{"s":"gone"}"""))
         assertEquals(Poll.Failed("no answer"), LibreViewWeb.poll("null"))
         assertEquals(Poll.Failed("no answer"), LibreViewWeb.poll(null))
         assertEquals(Poll.Failed("bad answer"), LibreViewWeb.poll("""{"s":"part","t":"x"}"""))
         assertEquals(Poll.Failed("bad answer"), LibreViewWeb.poll("""{"s":"other"}"""))
+        // told without decoding: still reading, and whether another part may follow
+        assertTrue(LibreViewWeb.waiting("""{"s":"wait"}"""))
+        assertFalse(LibreViewWeb.waiting("""{"s":"gone"}"""))
+        assertFalse(LibreViewWeb.full("""{"s":"error","e":"TypeError"}"""))
+        assertFalse(LibreViewWeb.full("""{"s":"part","n":5,"t":"Gluco"}"""))
+        assertTrue(LibreViewWeb.full("""{"s":"part","n":9999999,"t":"${"a".repeat(LibreViewWeb.PART_CHARS)}"}"""))
     }
 
     @Test
@@ -105,6 +113,19 @@ class LibreViewWebTest {
         for (line in listOf(link, data)) {
             assertFalse(line, line.contains("Signature") || line.contains("Ana") || line.contains("R2x1"))
         }
+    }
+
+    @Test
+    fun `the import's log line says its outcome and counts only`() {
+        val t = ImportTally(readings = 8591, entries = 180, alreadyHere = 12, outsidePeriod = 331_245, skipped = 40)
+        assertEquals(
+            "import outcome=done added=8771 readings=8591 treatments=180 already=12 left-out=331245 skipped=40",
+            LibreViewWeb.importLine(ImportState.Done(ImportSource.LibreView, t, Instant.EPOCH)),
+        )
+        assertEquals(
+            "import outcome=failed why=UnknownDates added=0 readings=0 treatments=0 already=0 left-out=0 skipped=0",
+            LibreViewWeb.importLine(ImportState.Failed(ImportSource.File, ImportFailure.UnknownDates("13/31/2026 08:00"), ImportTally())),
+        )
     }
 
     @Test

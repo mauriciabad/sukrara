@@ -21,8 +21,10 @@ import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
 import app.mauri.sukrara.integrations.tidepool.TpSignIn
 import app.mauri.sukrara.integrations.tidepool.TpState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -158,6 +160,29 @@ class HistoryImporterTest {
             assertEquals(0, again.added)
             assertEquals(5, all().size)
             assertTrue(treatments.all.all { it.importedFrom == ImportSource.LibreView })
+        }
+
+    @Test
+    fun `a file cut before the import - its left-out rows count with the import's, its outcome is kept and handed back`() =
+        runBlocking {
+            val importer = importer().apply { start(CoroutineScope(Dispatchers.Unconfined)) }
+            importer.importFile(resource("libreview-us.csv"))
+            val plain = (importer.state.value as ImportState.Done).tally.outsidePeriod
+            readings.deleteAll()
+            treatments.deleteAll()
+            var ended: ImportState? = null
+            importer.launchFile({ FileText(resource("libreview-us.csv"), leftOut = 331_245) }, ended = { ended = it })
+            val done = importer.state.value as ImportState.Done
+            assertEquals(plain + 331_245, done.tally.outsidePeriod)
+            assertEquals(done, ended)
+            val last = importer.lastImport.first()!!
+            assertEquals(LastImport.Outcome.Done, last.outcome)
+            assertEquals(ImportSource.LibreView, last.importSource)
+            assertEquals(done.tally, last.tally)
+            // *OK* puts the card away; the outcome stays
+            importer.dismiss()
+            assertEquals(ImportState.Idle, importer.state.value)
+            assertEquals(done.tally, importer.lastImport.first()!!.tally)
         }
 
     /**

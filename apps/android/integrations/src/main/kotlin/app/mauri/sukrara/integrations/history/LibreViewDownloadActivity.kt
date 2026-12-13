@@ -10,6 +10,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.text.format.Formatter
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -23,6 +24,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,6 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -58,17 +61,22 @@ import app.mauri.sukrara.designsystem.banner.NoticeAction
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
+import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.integrations.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.time.Instant
 import java.util.UUID
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -92,7 +100,7 @@ class LibreViewDownloadActivity : ComponentActivity() {
         val email = intent.getStringExtra(EXTRA_EMAIL).orEmpty()
         val fake = intent.getStringExtra(EXTRA_FAKE)
         val start = intent.getStringExtra(EXTRA_START)?.takeIf { LibreViewWeb.pageOk(it, fake) } ?: LibreViewWeb.SITE
-        if (savedInstanceState == null) inbox(this).delete()
+        if (savedInstanceState == null) drop(this)
         setContent {
             SukraraTheme {
                 LibreViewPage(
@@ -185,18 +193,58 @@ class LibreViewDownloadActivity : ComponentActivity() {
         private const val EXTRA_FAKE = "fake"
         private const val EXTRA_RESULT = "result"
 
-        /** Where the caught file waits for Import history (this app's cache; deleted once read, and when the page opens). */
+        /**
+         * Where the caught file waits for Import history (this app's cache, already cut to the days the import keeps:
+         * [HistoryTrim]; deleted once read, and when the page opens).
+         */
         fun inbox(context: Context): File = File(context.cacheDir, "libreview-download.csv")
 
-        /** Reads and deletes [inbox]: the caught file's text, null when there is none. */
-        fun take(context: Context): String? {
-            val f = inbox(context)
-            return try {
-                if (f.exists()) f.readText() else null
+        /** How many rows the cut left out (beside [inbox]). */
+        private fun leftOutFile(context: Context): File = File(context.cacheDir, "libreview-download.left")
+
+        /** Leaves the caught file for Import history; false when the cache refused it. */
+        fun keep(
+            context: Context,
+            file: FileText,
+        ): Boolean =
+            runCatching {
+                leftOutFile(context).writeText(file.leftOut.toString())
+                inbox(context).writeText(file.text)
+            }.isSuccess
+
+        /** Whether a caught file waits, left less than [WAITING] ago (its page closed without Import history taking it). */
+        fun waiting(
+            context: Context,
+            now: Long = System.currentTimeMillis(),
+        ): Boolean = inbox(context).let { it.exists() && now - it.lastModified() in 0..WAITING_MS }
+
+        /** Reads and deletes [inbox]: the caught file, null when there is none. */
+        fun take(context: Context): FileText? =
+            try {
+                val f = inbox(context)
+                if (f.exists()) {
+                    FileText(
+                        f.readText(),
+                        leftOutFile(context)
+                            .takeIf { it.exists() }
+                            ?.readText()
+                            ?.trim()
+                            ?.toIntOrNull() ?: 0,
+                    )
+                } else {
+                    null
+                }
             } finally {
-                f.delete()
+                drop(context)
             }
+
+        private fun drop(context: Context) {
+            inbox(context).delete()
+            leftOutFile(context).delete()
         }
+
+        /** A caught file older than this is never imported by itself (the person may have moved on). */
+        private const val WAITING_MS = 30 * 60 * 1000L
 
         /** Cookies, web storage and cache of the page, gone (nothing of LibreView's session is kept). */
         fun clear(view: WebView?) {
@@ -215,12 +263,18 @@ class LibreViewDownloadActivity : ComponentActivity() {
     }
 }
 
+/** How much of the page's file is taken: characters of [total] (0: not known yet). */
+private data class Taken(
+    val read: Long = 0,
+    val total: Long = 0,
+)
+
 /** What the strip above LibreView's page says. */
 private sealed interface Strip {
     /** Sign in, then *Download glucose data*. */
     data object Guide : Strip
 
-    /** The file is being taken. */
+    /** The file is being taken (how far: [Taken]). */
     data object Taking : Strip
 
     /** It didn't come through (no internet, LibreView stopped it): tap *Download glucose data* again. */
@@ -246,6 +300,7 @@ private fun LibreViewPage(
 ) {
     val holder = remember { arrayOfNulls<WebView>(1) }
     var strip by remember { mutableStateOf<Strip>(Strip.Guide) }
+    var taken by remember { mutableStateOf(Taken()) }
     var progress by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -277,33 +332,35 @@ private fun LibreViewPage(
 
             else -> {
                 strip = Strip.Taking
+                taken = Taken()
                 scope.launch {
-                    val read = readBlob(view, url)
-                    val text = read.getOrNull()
+                    // the file streams in and is cut to the days the import keeps as it comes (never held whole)
+                    val trim = HistoryTrim(Instant.now())
+                    val read = readBlob(view, url, trim) { r, t -> taken = Taken(r, t) }
+                    val file =
+                        if (read.isFailure) null else withContext(Dispatchers.Default) { trim.finish()?.let { FileText(it, trim.dropped) } }
+                    val sizes = "chars=${trim.read} kept=${file?.text?.length ?: 0} left-out=${trim.dropped}"
                     strip =
                         when {
-                            text == null -> {
-                                log(LibreViewWeb.Outcome.Unread, read.exceptionOrNull()?.message)
+                            file == null -> {
+                                log(LibreViewWeb.Outcome.Unread, read.exceptionOrNull()?.message ?: "too big")
                                 Strip.Failed
                             }
 
-                            !LibreViewWeb.glucoseFile(text) -> {
-                                log(LibreViewWeb.Outcome.NotGlucose, "chars=${text.length}")
+                            !withContext(Dispatchers.Default) { LibreViewWeb.glucoseFile(file.text) } -> {
+                                log(LibreViewWeb.Outcome.NotGlucose, sizes)
                                 Strip.NotGlucose
                             }
 
                             else -> {
-                                val kept =
-                                    withContext(Dispatchers.IO) {
-                                        runCatching { LibreViewDownloadActivity.inbox(context).writeText(text) }.isSuccess
-                                    }
+                                val kept = withContext(Dispatchers.IO) { LibreViewDownloadActivity.keep(context, file) }
                                 if (kept) {
-                                    log(LibreViewWeb.Outcome.Caught, "chars=${text.length}")
+                                    log(LibreViewWeb.Outcome.Caught, sizes)
                                     haptics.confirm()
                                     caught()
                                     Strip.Taking
                                 } else {
-                                    log(LibreViewWeb.Outcome.NotKept, "chars=${text.length}")
+                                    log(LibreViewWeb.Outcome.NotKept, sizes)
                                     Strip.Failed
                                 }
                             }
@@ -335,7 +392,7 @@ private fun LibreViewPage(
                 // the line steps aside while the keyboard is up (the page's fields need the room, in landscape most)
                 Reveal(!WindowInsets.isImeVisible) {
                     Swap(strip, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) { s ->
-                        StripCard(s, email, browser) {
+                        StripCard(s, taken, email, browser) {
                             strip = Strip.Guide
                             holder[0]?.reload()
                         }
@@ -376,6 +433,7 @@ private fun LibreViewPage(
 @Composable
 private fun StripCard(
     strip: Strip,
+    taken: Taken,
     email: String,
     browser: () -> Unit,
     retry: () -> Unit,
@@ -392,8 +450,25 @@ private fun StripCard(
         }
 
         Strip.Taking -> {
+            // the file's size as it streams in (LibreView's holds the whole history: tens of MB)
             NoticeCard(stringResource(R.string.in_lv_web_taking)) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                val context = LocalContext.current
+                if (taken.total > 0) {
+                    val target = (taken.read.toFloat() / taken.total).coerceIn(0f, 1f)
+                    val shown by animateFloatAsState(target, Motion.defaultSpatial(LocalReducedMotion.current), label = "taken")
+                    LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    Text(
+                        stringResource(
+                            R.string.in_lv_web_taking_size,
+                            Formatter.formatShortFileSize(context, taken.read),
+                            Formatter.formatShortFileSize(context, taken.total),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                } else {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                }
             }
         }
 
@@ -489,53 +564,91 @@ private fun libreViewWebView(
     }
 
 /**
- * The `blob:` file the page made ([LibreViewWeb.pageBlob]) read back from the page: its text, or a failure whose message
- * is the reason for the log (the browser's error name, `gone`, `timeout`). The page reads its own blob asynchronously
- * ([LibreViewWeb.readScript]: LibreView's pages forbid synchronous requests), Sukrara takes the text in parts and removes
- * it from the page. Only after the person's download; nothing is sent anywhere.
+ * The `blob:` file the page made ([LibreViewWeb.pageBlob]) read back from the page into [trim], part by part ([progress]:
+ * characters read of all), or a failure whose message is the reason for the log (the browser's error name, `gone`,
+ * `timeout`, `too big`). The page reads its own blob asynchronously ([LibreViewWeb.readScript]: LibreView's pages forbid
+ * synchronous requests); on the main thread only the page's answers arrive, each part is decoded and cut off it. Only
+ * after the person's download; nothing is sent anywhere.
  */
 private suspend fun readBlob(
     view: WebView,
     url: String,
-): kotlin.Result<String> {
+    trim: HistoryTrim,
+    progress: (Long, Long) -> Unit,
+): kotlin.Result<Unit> {
     val key = "sukraraFile" + UUID.randomUUID().toString().replace("-", "")
     return try {
         view.evaluate(LibreViewWeb.readScript(url, key))
-        withTimeoutOrNull(READ_TIMEOUT_MS) { readParts(view, key) } ?: failed("timeout")
+        withTimeoutOrNull(READ_TIMEOUT_MS) { readParts(view, key, trim, progress) } ?: failed("timeout")
     } finally {
         runCatching { view.evaluateJavascript(LibreViewWeb.dropScript(key), null) }
     }
 }
 
-/** The read's text, part by part as [LibreViewWeb.pollScript] hands it over, once the page has it. */
+/**
+ * The read's parts as [LibreViewWeb.pollScript] hands them over: asked for on the main thread (the page's answers
+ * arrive there), each one decoded and cut into [trim] on another while the next is asked for (at most [AHEAD] waiting).
+ */
 private suspend fun readParts(
     view: WebView,
     key: String,
-): kotlin.Result<String> {
-    val text = StringBuilder()
-    while (true) {
-        when (val p = LibreViewWeb.poll(view.evaluate(LibreViewWeb.pollScript(key, text.length)))) {
-            LibreViewWeb.Poll.Waiting -> {
-                delay(POLL_MS)
+    trim: HistoryTrim,
+    progress: (Long, Long) -> Unit,
+): kotlin.Result<Unit> =
+    coroutineScope {
+        val parts = Channel<String>(AHEAD)
+        val asking =
+            launch {
+                var at = 0L
+                while (true) {
+                    val raw = view.evaluate(LibreViewWeb.pollScript(key, at)) ?: "null"
+                    if (LibreViewWeb.waiting(raw)) {
+                        delay(POLL_MS)
+                        continue
+                    }
+                    parts.send(raw)
+                    // an error, the page's file gone, or its last part: nothing more to ask
+                    if (!LibreViewWeb.full(raw)) break
+                    at += LibreViewWeb.PART_CHARS
+                }
+                parts.close()
             }
+        val result =
+            withContext(Dispatchers.Default) {
+                var read = 0L
+                for (raw in parts) {
+                    when (val p = LibreViewWeb.poll(raw)) {
+                        LibreViewWeb.Poll.Waiting -> {
+                            continue
+                        }
 
-            is LibreViewWeb.Poll.Failed -> {
-                return failed(p.reason)
-            }
+                        is LibreViewWeb.Poll.Failed -> {
+                            return@withContext failed(p.reason)
+                        }
 
-            is LibreViewWeb.Poll.Part -> {
-                text.append(p.text)
-                if (text.length >= p.total) return kotlin.Result.success(text.toString())
-                if (p.text.isEmpty()) return failed("short")
+                        is LibreViewWeb.Poll.Part -> {
+                            trim.add(p.text)
+                            read += p.text.length
+                            progress(read, p.total)
+                            if (trim.tooBig) return@withContext failed("too big")
+                            if (read >= p.total) return@withContext kotlin.Result.success(Unit)
+                            if (p.text.isEmpty()) return@withContext failed("short")
+                        }
+                    }
+                }
+                failed("short")
             }
-        }
+        asking.cancel()
+        result
     }
-}
 
-private fun failed(reason: String): kotlin.Result<String> = kotlin.Result.failure(IllegalStateException(reason))
+/** Parts asked for ahead of the one being cut (each about [LibreViewWeb.PART_CHARS] characters). */
+private const val AHEAD = 2
+
+private fun failed(reason: String): kotlin.Result<Unit> = kotlin.Result.failure(IllegalStateException(reason))
 
 private const val POLL_MS = 100L
-private const val READ_TIMEOUT_MS = 60_000L
+private const val READ_TIMEOUT_MS = 5 * 60_000L
 
 /** [script]'s result on the page (JSON, as `evaluateJavascript` gives it). */
 private suspend fun WebView.evaluate(script: String): String? =

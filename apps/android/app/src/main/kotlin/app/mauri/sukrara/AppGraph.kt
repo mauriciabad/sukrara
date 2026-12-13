@@ -92,6 +92,7 @@ import app.mauri.sukrara.integrations.garmin.WatchQuiet
 import app.mauri.sukrara.integrations.garmin.WatchUndone
 import app.mauri.sukrara.integrations.healthconnect.HcState
 import app.mauri.sukrara.integrations.history.CareLinkImportProgress
+import app.mauri.sukrara.integrations.history.LastImport
 import app.mauri.sukrara.integrations.librelinkup.LluSourceConfig
 import app.mauri.sukrara.integrations.librelinkup.LluSourceSettings
 import app.mauri.sukrara.integrations.librelinkup.LluSourceState
@@ -803,6 +804,8 @@ class AppGraph(
                     CareLinkImportProgress(),
                     whenCorrupt = CareLinkImportProgress(),
                 ),
+            // a lost one only forgets what the last import said (the history it added stays)
+            lastImport = data.typedStore("history-import-last", LastImport.serializer(), LastImport(), whenCorrupt = LastImport()),
             careLinkConfig = careLinkConfig,
             anotherCareLinkPerson = {
                 hubReadings.deleteAll()

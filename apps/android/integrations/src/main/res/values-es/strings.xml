@@ -383,6 +383,7 @@
     <string name="in_lv_web_guide">Inicia sesión y toca Descargar datos de glucosa. El archivo llega directo a Sukrara.</string>
     <string name="in_lv_web_guide_as">Inicia sesión como %1$s y toca Descargar datos de glucosa. El archivo llega directo a Sukrara.</string>
     <string name="in_lv_web_taking">Trayendo tu archivo…</string>
+    <string name="in_lv_web_taking_size">%1$s de %2$s</string>
     <string name="in_lv_web_failed">El archivo no llegó. Toca Descargar datos de glucosa otra vez.</string>
     <string name="in_lv_web_not_glucose">Eso no son tus datos de glucosa. Toca Descargar datos de glucosa en Historial de glucosa.</string>
     <string name="in_lv_web_no_page">LibreView no se abrió. Comprueba la conexión y vuelve a intentarlo.</string>
@@ -438,6 +439,7 @@
     <string name="in_import_stopped">Importación detenida</string>
     <string name="in_import_stopped_body">Lo añadido se queda. Importar otra vez solo añade lo que falta.</string>
     <string name="in_import_failed">No se pudo importar</string>
+    <string name="in_import_last">Última importación</string>
     <string name="in_import_stop">Detener</string>
     <string name="in_import_ok">Vale</string>
     <string name="in_import_added">Añadidas %1$s y %2$s</string>

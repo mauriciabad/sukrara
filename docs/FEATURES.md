@@ -2621,10 +2621,13 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   opens its app); nothing on the page is filled or clicked by Sukrara; the captcha's frame keeps cookies as in
   a browser; the page lays out as in Chrome (wide viewport, pinch zoom). The download the person starts is taken
   instead of saved to Downloads: LibreView's site makes the file itself (a `blob:` of its own page), which the page reads
-  back for Sukrara after the tap (an async read, in parts, at most 64 M characters; LibreView's pages forbid synchronous
-  ones); any other download (a link, another frame's file) is never taken ("Bringing your file in…" with a moving bar).
-  Each download leaves one log line, release builds too (`Sukrara.LibreViewWeb`: scheme, host, type, outcome; never
-  the URL's path, the file or the account). In LibreView's glucose layout (its column row in the first lines) the page closes
+  back for Sukrara after the tap (an async read, in parts; LibreView's pages forbid synchronous ones); any other
+  download (a link, another frame's file) is never taken. LibreView's file holds the account's whole history (34 MB on
+  the owner's): each part is cut to the last 90 days as it arrives, off the main thread (`HistoryTrim`, docs/52 "A
+  whole history at once"), never held whole; the strip says "Bringing your file in…" with a bar and "9.4 MB of 36 MB".
+  Each download leaves one log line, release builds too (`Sukrara.LibreViewWeb`: scheme, host, type, outcome, the
+  characters read and kept and the rows left out; never the URL's path, the file or the account), and its import a
+  second one (its outcome and counts). In LibreView's glucose layout (its column row in the first lines) the page closes
   with a confirm haptic and Import history imports it at once (the file handed over through this app's cache, read
   and deleted); anything else ("That isn't your glucose data. Tap Download glucose data on Glucose History.", a reject
   haptic) or no file ("The file didn't come through. Tap Download glucose data again." with *Open in your browser*)
@@ -2634,7 +2637,9 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   steps on Import history (open LibreView and sign in, "sign in as ana@example.com"; Glucose History › Download glucose
   data; "Tap Open on the download and pick Sukrara, or choose the file here") with *Open LibreView*, *Choose the file*
   and *Cancel*. Setup's and home's *Bring back 90
-  days from LibreView* open the page at once (Import history beneath it). It keeps its place through a rotation or a
+  days from LibreView* open the page at once (Import history beneath it). A file the page caught whose answer never
+  reached Import history (a recreated screen) is imported when Import history next opens (within 30 min). A chosen or
+  opened file is cut the same way as it is read. It keeps its place through a rotation or a
   dark mode switch.
 - **From CareLink online** (docs/52 H2; MiniMed is the source and its CareLink is the person's own account, signed in):
   the *CareLink* row says "Download the last 90 days from lucia_g" (an open import: "Continue: 42 of 91 days done")
@@ -2779,7 +2784,8 @@ or home's *Bring back 90 days from LibreView*) → signing in (LibreView's own s
 page's file couldn't be read back, or a download that isn't the page's own file) / *didn't open* → its line (*Try again*, *Open in your browser*) and the page stays; close (X) or Back on its first page
 → Import history as it was; *Open in your browser* → the browser, then Import history with LibreView's file steps
 (*Open LibreView* / *Choose the file* / *Cancel*). TalkBack reads the page's close and browser buttons by name and its
-line as it changes. *Opened with Sukrara* (another app's *Open*) → Import history on top of what Sukrara had open
+line as it changes. *Last import* (after an import's *OK*, or after the app restarted): its title, date and time and
+counts under *Last import* on Import history, until the next import's card replaces it; nothing to change or leave. *Opened with Sukrara* (another app's *Open*) → Import history on top of what Sukrara had open
 (Back returns there; from Files: home, then Files) → the import's card as below; not allowed (no source yet: over setup; not your glucose; an import
 running) → *Didn't import the file* with the reason + *OK*, and Back. *Picking files* → the system picker, one file or several (its Back imports nothing). *Importing* → the
 progress card with *Stop* (sources disabled meanwhile); leaving the page keeps it running and the Share with apps row
