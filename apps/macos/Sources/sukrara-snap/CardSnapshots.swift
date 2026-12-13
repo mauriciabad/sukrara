@@ -12,7 +12,7 @@
 
     /// `sukrara-snap card <dir>`: every card surface at its registered sizes (contracts/graph/surfaces/surfaces.json),
     /// light and dark, with synthetic data only (a believable seeded day, a just-taken bolus, a sensor mid-life), plus
-    /// the states a person meets: late, stale, no readings, warming up, sensor ended, a low with its badge.
+    /// the states a person meets: late, stale, no readings, warming up, sensor ended, a low with its badge, a new source.
     enum CardSnapshots {
         static let sizes: [(CardSurface, [CGSize])] = [
             (.menubarCard, [CGSize(width: 340, height: 196)]),
@@ -80,6 +80,14 @@
             }
             return [
                 ("live", CardData(readings: day, marks: [bolus, meal], sensor: sensor, alerts: live, now: now)),
+                (
+                    // a new source (MiniMed's 5-minute readings, 40 h: the 7-day metric needs 42 h), no recent
+                    // treatment: No recent treatment's day is the only metric, at full strength
+                    "newsource",
+                    CardData(
+                        readings: day.filter { now - $0.t <= 40 * 3600 && Int($0.t) % 300 == 0 }, sensor: sensor,
+                        now: now)
+                ),
                 ("late", CardData(readings: ending(200, 132, -0.5), sensor: sensor, now: now)),
                 ("stale", CardData(readings: ending(600, 141, 2), sensor: sensor, now: now)),
                 ("noreadings", CardData(readings: ending(3600, 118, 0.2), sensor: sensor, now: now)),

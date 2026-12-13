@@ -7,13 +7,19 @@ import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.ModuleState
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BannerMemory
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
+import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.home.banners.HomeBanners
 import app.mauri.sukrara.feature.home.banners.HomeEnvironment
+import app.mauri.sukrara.feature.home.banners.MainMetric
 import app.mauri.sukrara.feature.home.banners.SETUP_LATER
+import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.RingSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -157,6 +163,51 @@ class BannerSlotTest {
         assertEquals(1, closed.closed)
         assertEquals(BannerKind.ReadMiniMedMobile, pick(env = env, memory = closed.restoreAll()))
         assertNull(pick(env = HomeEnvironment(miniMedMobileUnread = false)))
+    }
+
+    @Test fun `the history tip shows while the main metric lacks readings, above the other tips, until closed or filled`() {
+        val env = HomeEnvironment(historyPlace = HistoryPlace.CareLink, backedUp = false, widgetPlaced = false)
+
+        fun pick(
+            env: HomeEnvironment,
+            short: Boolean = true,
+            alerting: Boolean = false,
+            memory: BannerMemory = BannerMemory(),
+        ) = HomeBanners.pick(AlertReadiness.Ready, env, false, 0, memory, NOW, alerting = alerting, metricShort = short)
+        assertEquals(BannerKind.BringBackHistory, pick(env))
+        // the metric has its data (imported, or two days of readings): gone by itself
+        assertEquals(BannerKind.NotBackedUp, pick(env, short = false))
+        // nothing to bring back from (a sensor read here, someone else's glucose): never
+        assertEquals(BannerKind.NotBackedUp, pick(env.copy(historyPlace = null)))
+        // an alert under way: it waits
+        assertEquals(BannerKind.NotBackedUp, pick(env, alerting = true))
+        // below what fixes something and setup's next step
+        assertEquals(BannerKind.FinishSetup, pick(env.copy(nextSetupStep = "Alerts")))
+        val closed = BannerMemory().dismiss(BannerKind.BringBackHistory, NOW)
+        assertEquals(BannerKind.NotBackedUp, pick(env, memory = closed))
+        assertEquals(1, closed.closed)
+        assertEquals(BannerKind.BringBackHistory, pick(env, memory = closed.restore(BannerKind.BringBackHistory)))
+        assertEquals(BannerKind.BringBackHistory, pick(env, memory = closed.restoreAll()))
+    }
+
+    /**
+     * The main metric is short as the card decides it (the MiniMed report, 2026-12-13: 40 h of 5-minute readings showed
+     * only *No recent treatment*'s ring): time covered, so a 5-minute source counts like a 1-minute one.
+     */
+    @Test fun `the main metric is short under 42 h of a week, at 5 and 1 minute alike`() {
+        fun hours(
+            h: Int,
+            stepS: Long,
+        ) = (h * 3600L / stepS downTo 0).map { i -> Reading(NOW.minusSeconds(i * stepS), 120, null, SourceId.MiniMed) }
+        val week = GraphConfig()
+        assertEquals(true, MainMetric.short(hours(40, 300), week, NOW))
+        assertEquals(true, MainMetric.short(hours(40, 60), week, NOW))
+        assertEquals(false, MainMetric.short(hours(43, 300), week, NOW))
+        assertEquals(false, MainMetric.short(hours(43, 60), week, NOW))
+        // a one-day main metric has its data; every metric off: nothing to fill
+        val day = week.copy(slots = listOf(RingSpec(86_400L)) + week.slots.drop(1))
+        assertEquals(false, MainMetric.short(hours(40, 300), day, NOW))
+        assertEquals(false, MainMetric.short(emptyList(), week.copy(slots = week.slots.map { it.copy(on = false) }), NOW))
     }
 
     @Test fun `Undo and Show closed tips bring closed tips back`() {

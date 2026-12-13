@@ -72,6 +72,11 @@
     <string name="banner_minimed_title">Read MiniMed Mobile here too</string>
     <string name="banner_minimed_text">It\'s on this phone: Sukrara can read its notification, offline and about a minute sooner, and keep CareLink for boluses and meals.</string>
     <string name="banner_minimed_action">Set up</string>
+    <!-- Home tip while the main metric lacks readings: %1$s = where the history is (CareLink, LibreView, Nightscout) [CHAR LIMIT=40] -->
+    <string name="banner_history_title">Bring back 90 days from %1$s</string>
+    <!-- %1$s = the same service [CHAR LIMIT=140] -->
+    <string name="banner_history_text">Your metrics need more days of readings than this phone has. %1$s keeps them.</string>
+    <string name="banner_history_action">Bring back</string>
     <string name="banner_move_title">Read your sensor in Sukrara</string>
     <string name="banner_move_text">Live every minute, works offline, one app instead of two. Any day of the sensor\'s life.</string>
     <string name="banner_move_action">Move to Sukrara</string>

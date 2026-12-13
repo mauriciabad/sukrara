@@ -79,11 +79,14 @@ object DebugFakes {
     }
 
     /**
-     * `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W]`: the synthetic wearer source replaces the sensor (and makes this
+     * `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei every 5]
+     * [--ei hours 40]`: the synthetic wearer source replaces the sensor (and makes this
      * phone the wearer if setup hasn't chosen a role), or goes away again. `cycle` puts "now" at minute M of the curve's
      * 3-hour cycle (135 = its lowest point, 45 mg/dL; 45 = its highest); `endsInMin` makes the sensor end N minutes from now
      * (the sensor-end warning shows from 6 h before); `warmupMin` makes it a new sensor warming up for W more minutes (no
-     * readings, the warm-up countdown on the card and the notification; ready → readings start). The monitoring service restarts with the
+     * readings, the warm-up countdown on the card and the notification; ready → readings start); `every` = minutes between
+     * readings (5: a MiniMed-like source), `hours` = the backfill (40: a new source's first days; default three days). The
+     * monitoring service restarts with the
      * new source; from the background Android may refuse that start (then "Monitoring stopped" shows: open the app).
      */
     private fun synthetic(
@@ -107,6 +110,8 @@ object DebugFakes {
                 shift = shift,
                 endsAt = endsAt,
                 readyAt = readyAt,
+                every = intent.getIntExtra("every", 1).toLong(),
+                hours = intent.getIntExtra("hours", 72).toLong(),
             )
             if (on) graph.source.update { if (it.spec == null) SourceRecord.of(SourceSpec.YourSensor) else it }
             context.stopService(Intent(context, MonitoringService::class.java))

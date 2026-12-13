@@ -47,6 +47,7 @@ import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
+import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
 import app.mauri.sukrara.feature.sensor.SensorUiModule
 import app.mauri.sukrara.feature.settings.AlertPlayback
@@ -1433,6 +1434,26 @@ class AppGraph(
                 }.distinctUntilChanged()
             },
             readMiniMedMobile = { readMiniMedNotification(true) },
+            // your own glucose whose history is kept elsewhere: what setup's *Bring your history back* names
+            historyPlace = {
+                spec
+                    .map { s ->
+                        when {
+                            s?.person != Person.Yours -> null
+                            s.kind == SourceKind.MiniMed -> HistoryPlace.CareLink
+                            s.kind == SourceKind.LibreLinkUp -> HistoryPlace.LibreView
+                            s.kind == SourceKind.Nightscout -> HistoryPlace.Nightscout
+                            else -> null
+                        }
+                    }.distinctUntilChanged()
+            },
+            bringBackHistory = { place ->
+                when (place) {
+                    HistoryPlace.CareLink -> integrations.bringBackCareLink()
+                    HistoryPlace.Nightscout -> integrations.nightscoutSource.pullHistory(clock.now().minus(java.time.Duration.ofDays(90)))
+                    HistoryPlace.LibreView -> Unit
+                }
+            },
             miniMed = {
                 combine(spec, integrations.miniMedSource.page) { s, p ->
                     // the notification's reason while it speaks for the source (your glucose, CareLink not carrying it;

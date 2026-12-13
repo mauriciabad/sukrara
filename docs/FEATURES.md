@@ -1673,7 +1673,7 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 </p>
 
 - The slot shows rapid insulin while its mute runs (carbs logged on top of it show only once that mute is over, or in the inner ring above), else the treatment that mutes the current alert, else the newest rapid insulin (kept 4 h) or carbs (kept 3 min per gram, 30 min–3 h: 15 g → 45 min, 60 g → 3 h); a meal logged at the same minute shows the insulin. Long-acting insulin and notes never show.
-- Without a recent treatment the slot shows *No recent treatment*'s metric (default: time in range over 1 day, dimmed 55 %: the metrics show the week and the month, #282; any kind and period, or off), only where the slot's data covers ≥ 25 % of its window.
+- Without a recent treatment the slot shows *No recent treatment*'s metric (default: time in range over 1 day, dimmed 55 % beside the user's metrics: the metrics show the week and the month, #282; any kind and period, or off), only where the slot's data covers ≥ 25 % of its window. While none of the user's metrics has the data to show (a new source's first days: the 7-day metric needs 42 h, the 30-day one 7.5 days), it is the card's only metric and is drawn at full strength, in the main ring's place (a lone dimmed ring read as switched off; both apps, every card surface: `Slots.arrange`, layout rule `slot-dim`). Coverage is time, each reading standing for the time until the next one (≤ 15 min), so a 5-minute source (MiniMed, CareLink) counts like a 1-minute sensor.
 - Slot priority when room is short: main ring, recent treatment, second ring, fallback, third ring. Slots are sized from the height of the box they sit in (≤ 84 dp) and never squeezed; beside the value they take at most 55 % of the row (the number shrinks to fit the rest) and as many fit as there is room for, small ones too (the PoC's widgets, which the owner asked to keep in #181; the two-slot cap of #71 is gone), in a box of their own (lock screen, notification) as many as fit whole, laurels included (≤ 4). The app panel is the same card (its header is 76 dp tall: 73 dp slots, two beside the value on a phone), so it follows the same rule as the widgets and the Mac.
 - Settings `last` (on / off), `lastPlace` (`NEAR_VALUE` / `END`, kept while off) and `lastElse` (`TIR:86400:1:1`, the last field = on): Android in the graph settings JSON, Mac in UserDefaults keys of the same names and spellings, set in Settings › Metrics (*Last treatment*, *No recent treatment*; docs/39).
 
@@ -2257,6 +2257,32 @@ sensor and the tip goes for good) or close → snackbar *Undo* → *closed* → 
 ([Closed tips](#closed-tips)). Reachable without the tip: Settings › Source › *Where it comes from* → *Sukrara reads
 your sensor*, and *Pair sensor*. TalkBack reads the tip as every banner (title, text, the two buttons).
 
+## Bring-back-your-history tip (Android)
+
+Android, wearer only (`BannerKind.BringBackHistory`, `MainMetric.short`, `HistoryPlace`; tests `BannerSlotTest`, gallery
+`history-tip`). A new source has only its first hours or day (MiniMed's CareLink brings 24 h, LibreLinkUp 12 h), so the
+card's main metric (default the 7-day time in range) is missing for days, while the person's history is already
+elsewhere. While the main metric (the first one on) lacks the readings the card needs (under 25 % of its window, as the
+card counts it) and the source is your glucose from **MiniMed** (CareLink), **LibreLinkUp** (LibreView, where the
+Libre app uploads) or **your Nightscout site**, home shows **Bring back 90 days from CareLink** (LibreView,
+Nightscout) · *Your metrics need more days of readings than this phone has. CareLink keeps them.* with *Bring back*
+and a close button: the same places setup's *Bring your history back* names. A tip above the backup, widget, clinic,
+MiniMed and move tips (it is only worth anything in the first days), below what fixes something, setup's next step,
+the update check and the Garmin tip; it waits while an alert is under way. Never a notification, never for someone
+else's glucose. *Bring back*: CareLink's online import starts (with CareLink signed in; else Import history's CareLink
+steps) and Import history opens on its card; LibreView: Import history opens on LibreView's file steps; Nightscout: the
+source reads back its last 90 days and Settings › Source opens on *Bringing back readings since …*. Mac: none (it has
+no Import history: it follows, its history is what its source sends; Settings › Metrics' *Needs more readings* says why
+a metric isn't on the card).
+
+**States and exits**: *hidden* (the main metric has its data, every metric is off, another source, someone else's
+glucose, an alert under way, or a higher banner) → *shown* → *Bring back* (the import starts or its steps open; the tip
+goes for good, as if closed: Back from Import history or Settings › Source returns home without it) or close → snackbar
+*Undo* → *closed* → Settings › *Show closed tips* brings it back while it still applies ([Closed tips](#closed-tips)).
+It also goes by itself once the main metric has its data (the import done, or two days of readings). Reachable without
+the tip: Settings › Share with apps › *Import history*, Settings › Source (CareLink's and Nightscout's *Bring back 90
+days*). TalkBack reads the tip as every banner (title, text, the two buttons).
+
 ## Share-with-your-clinic banner
 
 Android, wearer only: home's banner place (`BannerKind.ShareWithClinic`, the lowest-priority info banner: never above
@@ -2481,7 +2507,7 @@ text and each button.
 ## Closed tips
 
 Android, both roles (`:feature:home` `banners/HomeBanners.kt` `BannerMemory`, typed state `home-banners`; tests
-`BannerSlotTest`). Home's info tips (*Keep Sukrara up to date*, *Your watch gets no glucose*, *Back up your account*, *Put your glucose on the home screen*, *Share your data
+`BannerSlotTest`). Home's info tips (*Keep Sukrara up to date*, *Your watch gets no glucose*, *Bring back 90 days from CareLink* (LibreView, Nightscout), *Back up your account*, *Put your glucose on the home screen*, *Share your data
 with your clinic*, *Finish setup*'s *Later*) and the Settings overview's *Keep Sukrara up to date* and *Share your data
 with your clinic* banners close into one memory (turning the update check off in About closes its tip too). Every close shows a snackbar *Tip closed. Settings › Show closed tips brings it back.* with *Undo* (es
 *Consejo cerrado…*, *Deshacer*), over home or the settings overview wherever it was closed; *Undo* puts the tip back at
@@ -2571,8 +2597,9 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   failure or the process ending, and *Continue* / *Try again* asks only for the rest (an import left over 7 days starts
   over; after the process ended under it, it goes on by itself once, then its card waits for *Continue*). Signed out
   → *Sign in to CareLink first* (the CareLink page and its *Sign in again*; Back returns). Settings › Source › MiniMed ›
-  CareLink has *Bring back 90 days* (the person's own account), and setup's *Bring back 90 days from CareLink* starts
-  it too; both open Import history on its card.
+  CareLink has *Bring back 90 days* (the person's own account), and setup's *Bring back 90 days from CareLink* and
+  home's tip of the same name ([Bring-back-your-history tip](#bring-back-your-history-tip-android)) start it too; all
+  open Import history on its card.
 - **From CareLink's file** (docs/52 H1; without MiniMed's CareLink signed in, a care partner's account, or when CareLink
   refuses the report API): the *CareLink* row explains the four steps of Medtronic's own export ("1. Open CareLink and sign in. 2. Reports › Custom: from 14 Sep to today.
   3. Data export (CSV), at the bottom. 4. Choose that file here", the date = 90 days ago) with *Open CareLink* (the

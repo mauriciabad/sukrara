@@ -469,6 +469,13 @@ sealed interface HomeAction {
      */
     data object ReadMiniMedMobile : HomeAction
 
+    /**
+     * *Bring back* on home's history tip: the import from [app.mauri.sukrara.feature.home.banners.HistoryPlace] starts
+     * (CareLink, Nightscout) and its page opens (Import history; Settings › Source for Nightscout); LibreView's file opens
+     * Import history on its steps.
+     */
+    data object BringBackHistory : HomeAction
+
     /** *Open MiniMed Mobile* (its status notification hasn't come). */
     data object OpenMiniMed : HomeAction
 

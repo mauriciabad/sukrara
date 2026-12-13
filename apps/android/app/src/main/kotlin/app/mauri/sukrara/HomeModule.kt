@@ -44,6 +44,7 @@ import app.mauri.sukrara.feature.home.banners.BannerMemory
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.feature.home.banners.GarminTip
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
+import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.home.banners.HomeEnvironment
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
 import app.mauri.sukrara.feature.treatments.TreatmentLog
@@ -133,6 +134,10 @@ class HomeModule(
     private val miniMedMobileUnread: () -> Flow<Boolean> = { flowOf(false) },
     /** *Set up* on that tip: the notification is read too (THE switch's way on, [AppGraph.readMiniMedNotification]). */
     private val readMiniMedMobile: suspend () -> Unit = {},
+    /** Where your glucose's history can be brought back from for the source in use (home's history tip), else null. */
+    private val historyPlace: () -> Flow<HistoryPlace?> = { flowOf(null) },
+    /** *Bring back* on that tip: CareLink's import or the Nightscout source's read-back starts (LibreView: nothing to start). */
+    private val bringBackHistory: suspend (HistoryPlace) -> Unit = {},
     /** The screen a MiniMed action opens (its access page, MiniMed Mobile, its notification settings), null = none. */
     private val miniMedIntent: (HomeAction) -> android.content.Intent? = { null },
     /** What CareLink said of the pump's entries (a stopped bolus's programmed dose), by id. */
@@ -237,6 +242,7 @@ class HomeModule(
         }
         scope.launch { miniMed().collect { m -> env.update { it.copy(miniMed = m) } } }
         scope.launch { miniMedMobileUnread().collect { u -> env.update { it.copy(miniMedMobileUnread = u) } } }
+        scope.launch { historyPlace().collect { h -> env.update { it.copy(historyPlace = h) } } }
         // Juggluco missing says so (not "no readings from the sensor"); else what its web server answers
         scope.launch {
             combine(appInstalled, phoneAppLink()) { installed, link -> if (installed) link else PhoneAppProblem.Missing }
@@ -267,6 +273,13 @@ class HomeModule(
     /** *Set up* on home's MiniMed tip: the notification is read too; the caller opens its step. */
     fun readMiniMedMobile() {
         scope.launch { readMiniMedMobile.invoke() }
+    }
+
+    /** *Bring back* on home's history tip: its import starts; returns where (the caller opens its page), null = none. */
+    fun bringBackHistory(): HistoryPlace? {
+        val place = env.value.historyPlace ?: return null
+        scope.launch { bringBackHistory.invoke(place) }
+        return place
     }
 
     /** The screen [action] opens for MiniMed (access, MiniMed Mobile, its notifications), null = none. */

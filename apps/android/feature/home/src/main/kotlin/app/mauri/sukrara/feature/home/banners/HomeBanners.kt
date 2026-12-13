@@ -12,9 +12,14 @@ import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.MoveRules
+import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PhoneAppProblem
+import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.stats.Bands
+import app.mauri.sukrara.graph.stats.GlucoseMetrics
+import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
@@ -98,6 +103,16 @@ enum class BannerKind(val safety: Boolean) {
      * per app, so it comes back only when another of Sukrara's apps turns up on a watch.
      */
     GarminOff(safety = false),
+
+    /**
+     * The card's main metric lacks the readings it needs (a new person's first days: the 7-day metric needs 42 h) while
+     * the source's own history is elsewhere to bring back ([HomeEnvironment.historyPlace]): *Bring back 90 days from
+     * CareLink* (LibreView, Nightscout). *Bring back* starts that import (CareLink, Nightscout) or opens Import history
+     * on its steps (LibreView's file), and the tip goes for good; close (Undo, Settings › *Show closed tips*). It goes by
+     * itself once the metric has its data, and waits while an alert is under way. Above the other tips: it is only
+     * worth anything in the first days.
+     */
+    BringBackHistory(safety = false),
     NotBackedUp(safety = false),
     AddWidget(safety = false),
     ShareWithClinic(safety = false),
@@ -167,6 +182,8 @@ data class HomeEnvironment(
     val sharingUpdate: SharingUpdateTip? = null,
     /** The sensor countdowns a swipe hid (#226): home's *Show countdown* while the one it would show is hidden. */
     val hiddenCountdowns: HiddenCountdowns = HiddenCountdowns(),
+    /** Where the source's own history can be brought back from (your glucose only); null = nowhere this source has. */
+    val historyPlace: HistoryPlace? = null,
 ) {
     /** The Garmin tip while one of the apps found isn't closed ([GarminTip.keys]). */
     fun garminShown(memory: BannerMemory): GarminTip? = garminOff?.takeIf { t -> t.keys.any { !memory.dismissedKey(it) } }
@@ -187,6 +204,20 @@ data class HomeEnvironment(
         /** What a closed blocked-feature banner is remembered under: the feature. */
         fun blockedKey(feature: BlockedFeature): String = "${BannerKind.FeatureBlocked.name}:${feature.name}"
     }
+}
+
+/**
+ * Where your glucose's history is kept for the source in use, what home's [BannerKind.BringBackHistory] brings back from
+ * (setup's *Bring your history back* names the same places): MiniMed's CareLink (its report API, or its file), LibreView
+ * where the Libre app uploads (LibreLinkUp; its file), your own Nightscout site (read back by the source).
+ */
+enum class HistoryPlace(
+    /** The service's name in a sentence (a brand: the same in every language). */
+    val service: String,
+) {
+    CareLink("CareLink"),
+    LibreView("LibreView"),
+    Nightscout("Nightscout"),
 }
 
 /**
@@ -302,6 +333,26 @@ private val KEYED =
         BannerKind.SharingUpdate,
     )
 
+/** The card's main metric as the renderer decides whether to draw it (`GlucoseMetrics.SLOT_MIN_COVERAGE`). */
+object MainMetric {
+    /**
+     * The first metric that is on lacks the readings to show: [history] (oldest first) covers under 25 % of its window
+     * before [now], counted as the card counts it (time, so a 5-minute source counts like a 1-minute one). False when
+     * every metric is off.
+     */
+    fun short(
+        history: List<Reading>,
+        config: GraphConfig,
+        now: Instant,
+    ): Boolean {
+        val spec = config.rings().firstOrNull() ?: return false
+        val to = now.epochSecond
+        val from = to - spec.windowS
+        val points = history.filter { it.t.epochSecond >= from }.map { it.toPoint() }
+        return GlucoseMetrics.of(points, from, to, Bands()).tir.coverage < GlucoseMetrics.SLOT_MIN_COVERAGE
+    }
+}
+
 /** "Later" on Finish setup: it comes back after a day until setup is done. */
 val SETUP_LATER: Duration = Duration.ofHours(24)
 
@@ -317,9 +368,11 @@ object HomeBanners {
         dataProblems: Int,
         memory: BannerMemory,
         now: Instant,
-        /** An alert episode is under way (the move tip waits). */
+        /** An alert episode is under way (the move and history tips wait). */
         alerting: Boolean = false,
         zone: ZoneId = ZoneId.systemDefault(),
+        /** The card's main metric lacks the readings it needs ([MainMetric.short]). */
+        metricShort: Boolean = false,
     ): BannerKind? =
         BannerKind.entries.firstOrNull { kind ->
             val wanted =
@@ -374,6 +427,10 @@ object HomeBanners {
 
                     BannerKind.GarminOff -> {
                         env.garminShown(memory) != null
+                    }
+
+                    BannerKind.BringBackHistory -> {
+                        env.historyPlace != null && metricShort && !alerting
                     }
 
                     BannerKind.NotBackedUp -> {

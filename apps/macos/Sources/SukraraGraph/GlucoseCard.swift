@@ -226,6 +226,12 @@ public enum GlucoseCard {
             rec.add(
                 "slot", CGRect(x: cx[i] - size / 2, y: box.midY - size / 2, width: size, height: size),
                 Slots.describe(item, main: i == main, countdown: i == main ? countdown : nil, unit: st.unit))
+            // a slot drawn under full strength (a second ring, the fallback beside a metric; layout rule `slot-dim`)
+            if case let .metric(_, _, emphasis) = item, emphasis < 1 {
+                rec.add(
+                    "slot.dimmed", CGRect(x: cx[i] - size / 2, y: box.midY - size / 2, width: size, height: size),
+                    Slots.describe(item, main: i == main, countdown: i == main ? countdown : nil, unit: st.unit))
+            }
         }
         rec.add(
             "slots", CGRect(x: cx.last! - size / 2, y: box.minY, width: x - (cx.last! - size / 2), height: box.height),

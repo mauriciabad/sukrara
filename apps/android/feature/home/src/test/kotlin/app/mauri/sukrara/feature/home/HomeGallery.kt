@@ -46,6 +46,7 @@ import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
+import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.RoundedFont
@@ -237,6 +238,10 @@ class HomeGallery {
                     .copy(maintenanceAhead = MaintenanceWindow(NOW.plus(Duration.ofHours(10)), NOW.plus(Duration.ofHours(11)))),
             // #268: LibreLinkUp from the Libre 3 app for days: home's move tip, and the sensor's end offering Sukrara
             "move-tip" to ui(Samples.wearer().copy(spec = libreLinkUp), banner = BannerKind.MoveToSukrara),
+            // the main metric lacks readings (a new MiniMed source): CareLink keeps the last 90 days
+            "history-tip" to
+                ui(Samples.wearer().copy(spec = SourceSpec(Person.Yours, SourceKind.MiniMed)), banner = BannerKind.BringBackHistory)
+                    .copy(historyPlace = HistoryPlace.CareLink),
             "move-sensor-ended" to ui(Samples.wearer(sensor = SensorState.Ended).copy(spec = libreLinkUp), moveOffered = true),
             // docs/45: the Libre app stopped uploading right after Sukrara's LibreView sign-in beside it
             "libreview-libre-app-stopped" to

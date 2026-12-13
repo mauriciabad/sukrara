@@ -14,9 +14,10 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
 - **Emulator**: `medium_phone` (wearer, debug build = synthetic glucose) and `small_phone` (follower); at most two at
   once. DebugReceiver: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a
   app.mauri.sukrara.debug.<NAME> …`, written below as `<NAME> …`. The only commands: `SYNTHETIC --ez on true|false
-  [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W]` (the synthetic sensor: a 3-hour curve from
-  45 to 215 mg/dL; `cycle 135` = its lowest point now, `cycle 45` its highest, `cycle 0` 130 and rising; a sensor that
-  ends in N min; a new one warming up for W min), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
+  [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei every 5] [--ei hours 40]` (the synthetic
+  sensor: a 3-hour curve from 45 to 215 mg/dL; `cycle 135` = its lowest point now, `cycle 45` its highest, `cycle 0` 130
+  and rising; a sensor that ends in N min; a new one warming up for W min; a reading every 5 min like MiniMed's, 40 h of
+  backfill instead of three days: a new source's first days), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
   true]` (made-up alerts through the real notifier, outside the alert rules), `PEN_READ …`, `PEN_TAGS --ez blocked
   true|false` and `PEN_JUGGLUCO --ez installed true|false` (docs/FEATURES.md "Sensor reminders and countdowns",
   "Insulin pens"), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen
@@ -56,6 +57,10 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
 
 - [ ] JVM gallery before/after: marks, mute lines, badge, slots, bands; light and dark; small and large sizes.
 - [ ] Mac `sukrara-snap card <dir>` before/after shows the same decisions (same labels, same badge text, same slot order).
+- [ ] A new source's first days (emulator `SYNTHETIC --ez on true --ei every 5 --ei hours 40`, then reopen the app;
+      Mac `*-newsource-*`): the default 7- and 30-day metrics are missing and *No recent treatment*'s 1-day ring is the
+      only one, in the main ring's place, at full strength (never dimmed); with 43 h the 7-day ring comes and the 1-day
+      one beside it is dimmed.
 - [ ] Units mg/dL and mmol/L both read right (setting in the app).
 - [ ] Scrolling (app panel, Mac dropdown): `screenrecord` a slow drag, a fling, a fling against now (stretch) and a tap
       on *Now*; step the frames: the % column, distribution, y range (eased, no jump), hour labels and treatment marks
@@ -1059,6 +1064,12 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
 - [ ] Fresh install (emulator, wearer): setup's last step *Bring your history back*; *Start empty* goes home and the
       step never comes back; reinstall, *Bring it back* opens Settings › Import and export › Import history and Back
       lands on home.
+- [ ] Home's *Bring back 90 days from CareLink* (emulator: MiniMed CareLink alone against `tools/carelink-probe/fake.py`,
+      its 24 h; Finish setup and the update tip answered): the tip shows while the 7-day metric lacks readings;
+      *Bring back* starts the import and opens Import history on its card; Back after it: the 7-day ring, no tip. Close
+      → *Undo* puts it back; closed → Settings › *Show closed tips* brings it back. LibreLinkUp (yours): *Bring back 90
+      days from LibreView* opens Import history; your Nightscout site: the read-back starts and Settings › Source opens
+      on *Bringing back readings since …*. A sensor read here or someone else's glucose: never.
 - [ ] An update that bumps the database version over an install with history (debug build): the history is empty, no
       crash, and the next launch opens *Bring your history back* on its own; Back counts as *Start empty*.
 - [ ] *Choose a file* with an export from Export data › Everything on this phone (and one from the earlier app's

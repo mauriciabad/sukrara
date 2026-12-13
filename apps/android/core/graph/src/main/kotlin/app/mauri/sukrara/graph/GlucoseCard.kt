@@ -400,6 +400,15 @@ object GlucoseCard {
                 Slots.describe(item, i == main, ring),
                 exact = true,
             )
+            // a slot drawn under full strength (a second ring, the fallback beside a metric; layout rule `slot-dim`)
+            if (item.emphasis < 1f) {
+                rec.add(
+                    "slot.dimmed",
+                    RectF(cx[i] - ringR, cy - ringR, cx[i] + ringR, cy + ringR),
+                    Slots.describe(item, i == main, ring),
+                    exact = true,
+                )
+            }
             // exactly what a ring writes in its centre (contracts/graph/widgets/poc.json `rings`: the number, no "%")
             centre?.let { rec.add("slot.text", info = it) }
         }

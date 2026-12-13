@@ -142,7 +142,7 @@ data class GraphConfig(
         val DEFAULT_SLOTS =
             listOf(RingSpec(7 * 86_400L), RingSpec(30 * 86_400L), RingSpec(14 * 86_400L, kind = SlotKind.GMI, on = false))
 
-        /** The last-treatment slot's fallback: today's time in range (#282), faded like a second slot. */
+        /** The last-treatment slot's fallback: the last day's time in range (#282), faded like a second slot beside a metric. */
         val DEFAULT_LAST_ELSE = RingSpec(86_400L)
     }
 }

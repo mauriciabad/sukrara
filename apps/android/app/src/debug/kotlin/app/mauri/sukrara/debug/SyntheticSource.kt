@@ -25,8 +25,8 @@ import kotlin.math.sin
 
 /**
  * Debug builds only (emulator screenshots and QA): a made-up wearer source, switched on with the DebugFakes command
- * `SYNTHETIC`. One reading a minute on a 3-hour sine between 45 and 215 mg/dL (very low to high), with a 3-day
- * backfill. Bluetooth off pauses it (Interrupted) like a real sensor; [frozen] stops new readings so the stale states
+ * `SYNTHETIC`. One reading a minute (or every [everyMinutes]: a 5-minute source like MiniMed's) on a 3-hour sine between
+ * 45 and 215 mg/dL (very low to high), with a 3-day backfill (or [backfillHours]: a new source's first days). Bluetooth off pauses it (Interrupted) like a real sensor; [frozen] stops new readings so the stale states
  * can be shot by moving the emulator's clock.
  */
 class SyntheticSource(
@@ -38,6 +38,10 @@ class SyntheticSource(
     private val endsAt: Instant = clock.now() + Duration.ofDays(10),
     /** While set and ahead, the made-up sensor warms up until then: no readings, the warm-up countdown shows. */
     private val readyAt: Instant? = null,
+    /** Minutes between readings (1 = a sensor read here; 5 = MiniMed's notification, CareLink). */
+    private val everyMinutes: Long = 1,
+    /** Hours of readings before now at the start. */
+    private val backfillHours: Long = BACKFILL_MINUTES / 60,
 ) : ReadingSource {
     private val bluetooth = MutableStateFlow(true)
 
@@ -66,10 +70,11 @@ class SyntheticSource(
                 mutableSensor.value = SensorState.Active(endsAt = endsAt, id = id)
             }
             var last = clock.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
-            emit(((if (ready != null) 0L else BACKFILL_MINUTES) downTo 0).map { reading(last - Duration.ofMinutes(it), shiftMinutes) })
+            val back = if (ready != null) 0L else backfillHours * 60
+            emit((back downTo 0 step everyMinutes).map { reading(last - Duration.ofMinutes(it), shiftMinutes) })
             mutableStatus.value = SourceStatus.Live(last)
             while (true) {
-                val next = last + Duration.ofMinutes(1)
+                val next = last + Duration.ofMinutes(everyMinutes)
                 delay(Duration.between(clock.now(), next).toMillis().coerceAtLeast(0))
                 last = next
                 if (bluetooth.value && !frozen()) {
@@ -103,6 +108,8 @@ class SyntheticSource(
         private const val KEY_SHIFT = "syntheticShift"
         private const val KEY_ENDS_AT = "syntheticEndsAt"
         private const val KEY_READY_AT = "syntheticReadyAt"
+        private const val KEY_EVERY = "syntheticEvery"
+        private const val KEY_HOURS = "syntheticHours"
 
         /** The curve's lowest point is this many minutes into its cycle. */
         const val TROUGH_MINUTE = 135
@@ -125,6 +132,12 @@ class SyntheticSource(
         /** The made-up sensor's end, or null = 10 days from when the source starts. */
         fun endsAt(context: Context): Instant? = prefs(context).getLong(KEY_ENDS_AT, 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
 
+        /** Minutes between readings (`every`, default 1). */
+        fun every(context: Context): Long = prefs(context).getLong(KEY_EVERY, 1).coerceIn(1, 15)
+
+        /** Hours of backfill (`hours`, default three days). */
+        fun hours(context: Context): Long = prefs(context).getLong(KEY_HOURS, BACKFILL_MINUTES / 60).coerceIn(0, 90 * 24)
+
         /** The made-up sensor's warm-up end, or null = no warm-up. */
         fun readyAt(context: Context): Instant? = prefs(context).getLong(KEY_READY_AT, 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
 
@@ -141,8 +154,12 @@ class SyntheticSource(
             shift: Long,
             endsAt: Instant?,
             readyAt: Instant? = null,
+            every: Long = 1,
+            hours: Long = BACKFILL_MINUTES / 60,
         ) = prefs(context)
             .edit()
+            .putLong(KEY_EVERY, every)
+            .putLong(KEY_HOURS, hours)
             .putBoolean(KEY_ON, on)
             .putBoolean(KEY_FROZEN, frozen)
             .putLong(KEY_SHIFT, shift)

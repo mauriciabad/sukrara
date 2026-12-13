@@ -56,6 +56,9 @@
     <string name="banner_minimed_title">Lee también MiniMed Mobile</string>
     <string name="banner_minimed_text">Está en este teléfono: Sukrara puede leer su notificación, sin internet y como un minuto antes, y seguir con CareLink para bolos y comidas.</string>
     <string name="banner_minimed_action">Configurar</string>
+    <string name="banner_history_title">Recuperar 90 días de %1$s</string>
+    <string name="banner_history_text">Tus métricas necesitan más días de lecturas de los que tiene este teléfono. %1$s los guarda.</string>
+    <string name="banner_history_action">Recuperar</string>
     <string name="banner_move_title">Lee tu sensor en Sukrara</string>
     <string name="banner_move_text">En directo cada minuto, funciona sin conexión, una app en lugar de dos. Cualquier día de la vida del sensor.</string>
     <string name="banner_move_action">Pasar a Sukrara</string>

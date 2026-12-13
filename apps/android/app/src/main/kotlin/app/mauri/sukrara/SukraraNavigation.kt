@@ -58,6 +58,7 @@ import app.mauri.sukrara.feature.home.HomeScreen
 import app.mauri.sukrara.feature.home.HomeViewModel
 import app.mauri.sukrara.feature.home.PanelPreview
 import app.mauri.sukrara.feature.home.TreatmentHistoryScreen
+import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.sensor.libreview.LibreViewSignInRoute
 import app.mauri.sukrara.feature.sensor.move.KeepHereRoute
 import app.mauri.sukrara.feature.sensor.move.KeepHereViewModel
@@ -1248,6 +1249,15 @@ private fun route(
         HomeAction.ReadMiniMedMobile -> {
             home.readMiniMedMobile()
             backStack.push(SetupStepRoute(SetupStep.Sensor))
+        }
+
+        // the history tip: CareLink's import or the Nightscout read-back starts; its page opens (LibreView: its steps)
+        HomeAction.BringBackHistory -> {
+            when (home.bringBackHistory()) {
+                null -> Unit
+                HistoryPlace.Nightscout -> backStack.push(SourceKey)
+                HistoryPlace.CareLink, HistoryPlace.LibreView -> backStack.push(ImportRoute)
+            }
         }
 
         HomeAction.MiniMedAccess, HomeAction.OpenMiniMed, HomeAction.MiniMedNotifications -> {

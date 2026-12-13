@@ -188,7 +188,9 @@ enum Slots {
 
     /// What to draw, right to left (main first), at most `max` slots. `rings` = the user's slots (index, spec,
     /// metrics; main first) already without the ones lacking data. When room is short: main ring, recent treatment,
-    /// second ring, fallback ring, third ring.
+    /// second ring, fallback ring, third ring. The fallback is dimmed like a second ring beside the user's metrics; while
+    /// none of them has the data to show (a new person's first days) it is the card's only metric, at full strength
+    /// (Slots.arrange in Slots.kt).
     static func arrange(
         _ rings: [(Int, RingSpec, GlucoseMetrics)], place: LastPlace, last: LastTreatment.Info?,
         fallback: (RingSpec, GlucoseMetrics)?, max n: Int
@@ -200,7 +202,7 @@ enum Slots {
             place == .off
             ? nil
             : last.map { .last($0) }
-                ?? fallback.map { (s, m) in .metric(s, m, emphasis: s.faded ? fallbackEmphasis : 1) }
+                ?? fallback.map { (s, m) in .metric(s, m, emphasis: s.faded && !rings.isEmpty ? fallbackEmphasis : 1) }
         var isLast = false
         if case .last = extra { isLast = true }
         var priority: [SlotItem] = []
@@ -249,7 +251,7 @@ enum Slots {
         items.indices.reduce(0) { $0 + extraGap(items, $1, r: r) } + edgeInset(items, r: r)
     }
 
-    /// What a slot shows, for the layout report (Slots.describe in CardStatus.kt, the same words): kind, window, range,
+    /// What a slot shows, for the layout report (Slots.describe in Slots.kt, the same words): kind, window, range,
     /// the number in it, its mark, and whether it is the main one (and carries the sensor countdown ring).
     static func describe(_ item: SlotItem, main: Bool, countdown: Double?, unit: GlucoseUnit) -> String {
         var out: String

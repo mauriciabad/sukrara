@@ -1647,6 +1647,25 @@ private fun banner(
             )
         }
 
+        // the main metric lacks readings and the source's history is elsewhere: *Bring back* starts it (or opens its
+        // steps) and the tip goes for good; close remembers it the same way (Undo)
+        BannerKind.BringBackHistory -> {
+            val place = state.historyPlace ?: return null
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_history,
+                stringResource(R.string.banner_history_title, place.service),
+                stringResource(R.string.banner_history_text, place.service),
+                stringResource(R.string.banner_history_action),
+                {
+                    callbacks.onDismiss(kind)
+                    callbacks.onAction(HomeAction.BringBackHistory)
+                },
+                dismiss,
+                severity,
+            )
+        }
+
         BannerKind.NotBackedUp -> {
             Banner(
                 kind.name,

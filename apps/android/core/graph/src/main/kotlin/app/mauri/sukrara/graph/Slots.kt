@@ -42,7 +42,9 @@ object Slots {
 
     /**
      * What to draw, right to left (main first), at most [max] slots. [rings] = the user's slots (index, spec, metrics)
-     * with data. Priority: main ring, a recent treatment, second ring, the fallback ring, third ring.
+     * with data. Priority: main ring, a recent treatment, second ring, the fallback ring, third ring. The fallback is
+     * dimmed like a second ring beside the user's metrics; while none of them has the data to show (a new person's
+     * first days) it is the card's only metric and is drawn at full strength (a lone dimmed ring read as switched off).
      */
     internal fun arrange(
         rings: List<Triple<Int, RingSpec, GlucoseMetrics>>,
@@ -52,13 +54,14 @@ object Slots {
         max: Int,
         unit: GlucoseUnit,
     ): List<SlotItem> {
+        val alone = rings.isEmpty()
         val metric =
             rings.map { (i, s, m) -> i to SlotItem.Metric(s, m, if (s.faded) RING_EMPHASIS[i.coerceIn(0, 2)] else 1f, unit) }
         val extra: SlotItem? =
             when {
                 place == LastPlace.OFF -> null
                 last != null -> SlotItem.Last(last)
-                else -> fallback?.let { (s, m) -> SlotItem.Metric(s, m, if (s.faded) FALLBACK_EMPHASIS else 1f, unit) }
+                else -> fallback?.let { (s, m) -> SlotItem.Metric(s, m, if (s.faded && !alone) FALLBACK_EMPHASIS else 1f, unit) }
             }
         val priority =
             buildList {
