@@ -4,7 +4,7 @@
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- CareLink Connect's app icon (Medtronic; two people on navy over Medtronic's wordmark), CareLink's own, for when
      CareLink Connect isn't installed (otherwise designsystem's AppIcons loads the app's own). ds_ic_app_carelink_art is
-     the square icon its App Store listing (apps.apple.com/es/app/id1467892577, the same picture as Google Play's)
+     the square icon its App Store listing (apps.apple.com/gb/app/id1467892577, the same picture as Google Play's)
      publishes, unchanged, scaled to 288 px; it fills the 72 dp visible area of the 108 dp adaptive canvas. Medtronic's
      terms allow its marks only with its written permission; the owner chose to show it anyway (2026-12-13), only on the
      rows that name CareLink: remove this file and the art if Medtronic asks (docs/10-showcase.md "Service and app

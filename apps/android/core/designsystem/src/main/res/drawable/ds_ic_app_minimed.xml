@@ -4,7 +4,7 @@
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- MiniMed Mobile's app icon (Medtronic; the gradient pump on light grey), for when MiniMed Mobile isn't installed
      (otherwise designsystem's AppIcons loads the app's own). ds_ic_app_minimed_art is the square icon its App Store
-     listing (apps.apple.com/es/app/id1464664725, the same picture as Google Play's) publishes, unchanged, scaled to
+     listing (apps.apple.com/gb/app/id1464664725, the same picture as Google Play's) publishes, unchanged, scaled to
      288 px; it fills the 72 dp visible area of the 108 dp adaptive canvas, over its own grey. Medtronic's terms allow its
      marks only with its written permission; the owner chose to show it anyway (2026-12-13), only on the rows that name
      MiniMed Mobile: remove this file and the art if Medtronic asks (docs/10-showcase.md "Service and app icons"). -->
