@@ -1782,9 +1782,14 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   `card-stepped-*` / `glyphs-stepped`, `sukrara-snap` card states `stepped-*` and shell `menubar-stepped`). On the home card the
   arrows grow in and shrink away one by one with the turning arrow's spring (none with reduced motion). Android:
   Settings › Readings › *Arrow style*, a radio group under *Trend arrow*; Mac: Settings › Readings › *Arrow style*.
-  Each choice shows its live preview, the renderer's mark stepping through a rise and a fall in step with the others
-  (1.1 and 2.4 mg/dL/min among the rates, so the turning arrow and the one in steps differ; still, rising fast, with
-  Reduce Motion), and the page's own card preview follows the choice. Footer: only the look.
+  Each choice shows its live preview, the renderer's mark following one rate that sweeps continuously, the three in
+  step: steady → rising very fast (3.6 mg/dL/min) → steady → falling very fast → steady every 8 s, a sine so it eases
+  into each turn (Android `ArrowSweep`, Mac `ArrowSweep`). Sukrara's arrow turns smoothly with it; *Arrow in steps*
+  snaps and *Stacked arrows* change count where the card would, the band taken by `TrendRate.bands` (0.2 hysteresis,
+  2-min hold for the doubled arrow) at readings 24 s apart, the sweep standing for 96 min. Only the canvas redraws each
+  frame; it stops off screen (Android: when the page leaves or the app stops; Mac: when the window can't be seen).
+  Reduce Motion: still at 2.4 mg/dL/min rising (between the steps' ↗ and ↑, two stacked arrows). The page's own card
+  preview follows the choice. Footer: only the look.
   Garmin apps keep the turning arrow (their own renderers; not part of this setting yet).
 
 **States and exits**: *Balanced* (default), *Quick*, *Smooth* or *From the sensor*: chosen on the Trend arrow page on

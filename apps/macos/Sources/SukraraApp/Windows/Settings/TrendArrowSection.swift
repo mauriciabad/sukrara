@@ -149,12 +149,14 @@ struct TrendPreview: View {
 
 /// THE trend mark of `rate` and `band` in `arrows`' style as the card draws it (`GlucoseCard.trendImage`), `size`
 /// points square, in the text's colour: Sukrara's arrow turns to the new angle with a short spring (in steps: to the
-/// band's angle), the stacked arrows grow in and out; Reduce Motion: drawn still.
+/// band's angle; `follows`: a rate that already moves continuously, drawn as it is), the stacked arrows grow in and
+/// out; Reduce Motion: drawn still.
 struct ArrowMark: View {
     let rate: Double
     let band: Int
     let arrows: ArrowStyle
     let size: CGFloat
+    var follows = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -164,7 +166,9 @@ struct ArrowMark: View {
             if let cg = GlucoseCard.trendImage(rate: 0, band: band, arrows: .turning, size: size, color: .black) {
                 Image(decorative: cg, scale: 2).renderingMode(.template)
                     .rotationEffect(.degrees(deg))
-                    .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: deg)
+                    .animation(
+                        reduceMotion || (follows && arrows == .turning) ? nil : .spring(duration: 0.3, bounce: 0),
+                        value: deg)
             }
         case .stacked:
             ZStack {
@@ -183,8 +187,8 @@ struct ArrowMark: View {
 
 /// Settings › Readings › Arrow style (#295, schema `graph.arrowStyle`, mirrored): Sukrara's arrow turning with the
 /// trend's rate, stacked arrows (0–3 by the band, none when steady, MiniMed's look) or the arrow in 45° steps (the
-/// band's angle, the Libre's look). Each choice shows its live
-/// preview, THE renderer's mark stepping through a rise and a fall in step with the others (`ArrowStylePreview`);
+/// band's angle, the Libre's look). Each choice shows its live preview, THE renderer's mark following one rate that
+/// sweeps continuously through a rise and a fall, in step with the others (`ArrowStylePreview`, `ArrowSweep`);
 /// outside Custom read-only with where it comes from, like the trend.
 struct ArrowStyleSection: View {
     @Bindable var model: SettingsModel
@@ -237,33 +241,64 @@ struct ArrowStyleSection: View {
     }
 }
 
-/// A style's live preview: the mark stepping through a rise and a fall, one step every 1.2 s, every preview in step
-/// (the clock picks the step); Reduce Motion: still, rising fast.
+/// The style previews' sweep: one rate moving continuously, `peak · sin(2π · phase)` over `period` (a sine, so it eases
+/// into each turn): steady → rising very fast → steady → falling very fast → steady. Its band is what the card would show
+/// for it (`TrendRate.bands`: the 0.2 hysteresis and the 2-min hold for ±3) at `readings` readings `readingS` apart per
+/// sweep (it stands for 96 min of readings), so *Arrow in steps* and *Stacked arrows* change exactly where the card
+/// would while Sukrara's arrow turns smoothly. Reduce Motion: still at `still` (rising fast, between the steps' ↗ and
+/// ↑). Android's ArrowSweep.
+enum ArrowSweep {
+    static let period: TimeInterval = 8
+    static let peak = 3.6
+    static let still = 2.4
+    static let readings = 240
+    static let readingS: TimeInterval = 24
+
+    /// The sweep's phase at `date` (cycles, 0 ..< 1): from the clock, so every preview is in step.
+    static func phase(_ date: Date) -> Double {
+        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+    }
+
+    /// The rate at `phase` (cycles; only its fraction counts), mg/dL/min.
+    static func rate(_ phase: Double) -> Double { peak * sin(2 * .pi * phase) }
+
+    /// The card's band at each reading of one sweep (the second of two, so the hysteresis carries over its start).
+    static let bands: [Int] = {
+        let n = 2 * readings
+        let ts = (0..<n).map { TimeInterval($0) * readingS }
+        let rates = (0..<n).map { Optional(rate(Double($0) / Double(readings))) }
+        return TrendRate.bands(ts: ts, rates: rates).suffix(readings).map { $0 ?? 0 }
+    }()
+
+    /// The band at `phase`: the newest reading's.
+    static func band(_ phase: Double) -> Int {
+        bands[max(0, min(readings - 1, Int((phase - phase.rounded(.down)) * Double(readings))))]
+    }
+}
+
+/// A style's live preview: the mark following the `ArrowSweep`, every preview in step (the clock picks the phase), each
+/// frame drawn by THE renderer; paused while its window can't be seen; Reduce Motion: still, rising fast.
 struct ArrowStylePreview: View {
     let arrows: ArrowStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// The rates it steps through (mg/dL/min): each band up and back, each band down and back (steady, which stacked
-    /// arrows draw as nothing, is left out so every preview always shows its arrows; 1.1 and 2.4 sit between the steps,
-    /// so the turning arrow and the one in steps differ). Android's ArrowStylePicker PREVIEW_RATES.
-    static let rates: [Double] = [2.4, 3.4, 2.4, 1.1, -1.1, -2.4, -3.4, -2.4, -1.1, 1.1]
-    static let step: TimeInterval = 1.2
+    @State private var visible = true
 
     var body: some View {
         Group {
             if reduceMotion {
-                mark(2.4)
+                ArrowMark(
+                    rate: ArrowSweep.still, band: TrendRate.plainBand(ArrowSweep.still), arrows: arrows, size: 22)
             } else {
-                TimelineView(.periodic(from: .now, by: Self.step)) { t in
-                    mark(Self.rates[Int(t.date.timeIntervalSinceReferenceDate / Self.step) % Self.rates.count])
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !visible)) { t in
+                    let phase = ArrowSweep.phase(t.date)
+                    ArrowMark(
+                        rate: ArrowSweep.rate(phase), band: ArrowSweep.band(phase), arrows: arrows, size: 22,
+                        follows: true)
                 }
             }
         }
         .frame(width: 26, height: 26)
+        .background(WindowVisibility { visible = $0 })
         .accessibilityHidden(true)
-    }
-
-    private func mark(_ rate: Double) -> some View {
-        ArrowMark(rate: rate, band: TrendRate.plainBand(rate), arrows: arrows, size: 22)
     }
 }
