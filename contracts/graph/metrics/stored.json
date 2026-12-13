@@ -1,0 +1,31 @@
+{
+  "_about": "Which readings a metric beside the value counts (the owner, 2026-12-13: a ring or GMI set over more than 31 days counts the stored 90 days, like the glucose report): the whole stored history, not only the `held` days the card itself holds (31: home's chart, the Mac's panel, the widgets and the notification). Android: MetricsCache(history, now, older), `older` = the stored days before `held` (GlucoseHistory.older, read with the stored days); Mac: SlotNumbers.of(chart, all:), `all` = the source's 90 days when they reach before the chart's. Each slot is counted again with every new reading, the older days only for a window that reaches them. `readings`: runs of [from, to, every, mg/dL], seconds relative to the fixtures' now (1 800 000 000); `window`: the metric's period (s). `expect`: `inRange` (the ring's whole number, ShareText.whole), `coverage` (the share of the window with data, ±0.001) and `mean` (mg/dL, rounded).",
+  "held": 2678400,
+  "cases": [
+    {
+      "name": "a 90-day ring counts the 59 stored days before the 31 the card holds",
+      "window": 7776000, "readings": [[-7776000, -2678400, 300, 250], [-2678400, 0, 300, 120]],
+      "expect": {"inRange": "34", "coverage": 1.0, "mean": 205}
+    },
+    {
+      "name": "a 60-day GMI reaches 29 of them",
+      "window": 5184000, "readings": [[-7776000, -2678400, 300, 250], [-2678400, 0, 300, 120]],
+      "expect": {"inRange": "52", "coverage": 1.0, "mean": 183}
+    },
+    {
+      "name": "a 30-day ring counts the card's own days only",
+      "window": 2592000, "readings": [[-7776000, -2678400, 300, 250], [-2678400, 0, 300, 120]],
+      "expect": {"inRange": "100", "coverage": 1.0, "mean": 120}
+    },
+    {
+      "name": "40 stored days in a 90-day ring: their share of the window",
+      "window": 7776000, "readings": [[-3456000, 0, 300, 120]],
+      "expect": {"inRange": "100", "coverage": 0.444, "mean": 120}
+    },
+    {
+      "name": "the 1-minute readings of 90 days (about 130,000)",
+      "window": 7776000, "readings": [[-7776000, -2678400, 60, 250], [-2678400, 0, 60, 120]],
+      "expect": {"inRange": "34", "coverage": 1.0, "mean": 205}
+    }
+  ]
+}

@@ -182,18 +182,23 @@ struct Notice<Actions: View>: View {
         case warning
         /// Something failed (settings that couldn't be read, a follow that didn't work).
         case error
+        /// A note on what is shown, not a fault (a report over too little data): the warning's symbol in the text's own
+        /// colour, never an accent, so it is only as loud as the words beside it (the report sets their size and colour).
+        case note
 
         var symbol: String {
             switch self {
-            case .warning: "exclamationmark.triangle.fill"
+            case .warning, .note: "exclamationmark.triangle.fill"
             case .error: "exclamationmark.octagon.fill"
             }
         }
 
-        var color: Color {
+        /// The symbol's colour; nil = the text's.
+        var color: Color? {
             switch self {
             case .warning: .orange
             case .error: .red
+            case .note: nil
             }
         }
     }
@@ -213,7 +218,11 @@ struct Notice<Actions: View>: View {
                     }
                 }
             } icon: {
-                Image(systemName: tone.symbol).foregroundStyle(tone.color)
+                if let color = tone.color {
+                    Image(systemName: tone.symbol).foregroundStyle(color)
+                } else {
+                    Image(systemName: tone.symbol)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             actions()

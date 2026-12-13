@@ -531,6 +531,7 @@ class AppGraph(
                 },
             sourceChanges = sourceChanges,
             historyChanges = onceUnlocked { flow { emitAll(integrations.historyAdded) } },
+            rawReadings = hubReadings,
         )
     }
 
@@ -1387,7 +1388,7 @@ class AppGraph(
             glucose = monitor.hub.state,
             graphConfig = graphConfig,
             storedHistory = monitor.storedHistory,
-            storedReadings = { from, to -> hubReadings.range(from, to) },
+            olderHistory = monitor.olderHistory,
             readinessSource = alerts.readiness,
             alertControls = alerts.controls,
             resume = { scope.launch { startMonitoring(StartReason.Resume) } },
@@ -1587,6 +1588,7 @@ class AppGraph(
             freshnessTicks = monitor.freshnessTicks,
             store = data.typedStore("widgets", WidgetPlacements.serializer(), WidgetPlacements(), whenCorrupt = WidgetPlacements()),
             lockLook = SurfaceSettings.lockLook(data.settings),
+            olderHistory = monitor.olderHistory,
         )
     }
 

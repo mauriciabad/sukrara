@@ -9493,6 +9493,54 @@
         }
       }
     },
+    "Too little data" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too little data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pocos datos"
+          }
+        }
+      }
+    },
+    "Only %@ of the period has sensor data, so these numbers may not show how glucose usually goes. Goals aren't marked until it is a quarter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only %@ of the period has sensor data, so these numbers may not show how glucose usually goes. Goals aren't marked until it is a quarter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el %@ del periodo tiene datos del sensor, así que estos números pueden no mostrar cómo va la glucosa normalmente. Los objetivos no se marcan hasta que sea una cuarta parte."
+          }
+        }
+      }
+    },
+    "Goal %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goal %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetivo %@"
+          }
+        }
+      }
+    },
     "%@ ago" : {
       "localizations" : {
         "en" : {

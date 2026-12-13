@@ -24,6 +24,7 @@ import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.RoundedFont
 import app.mauri.sukrara.graph.notificationCardStyle
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.MetricsCache
 import app.mauri.sukrara.graph.stats.toPoint
 import java.time.Instant
@@ -39,6 +40,8 @@ data class CardFrame(
     val config: GraphConfig,
     val dark: Boolean,
     val stored: List<Reading> = emptyList(),
+    /** The stored days before [stored] (up to 90): a metric set over more than 31 days counts them. */
+    val older: List<GlucosePoint> = emptyList(),
 ) {
     /** The stored days as points, mapped once per frame (they change hourly; the live window is joined per call). */
     private val storedPoints by lazy { stored.map { it.toPoint() } }
@@ -47,7 +50,7 @@ data class CardFrame(
     fun slots(now: Instant): MetricsCache {
         val start = state.recent.firstOrNull()?.t
         val older = if (start == null) storedPoints else storedPoints.filter { it.t < start.epochSecond }
-        return MetricsCache(older + state.recent.map { it.toPoint() }, now.epochSecond)
+        return MetricsCache(older + state.recent.map { it.toPoint() }, now.epochSecond, this.older)
     }
 }
 

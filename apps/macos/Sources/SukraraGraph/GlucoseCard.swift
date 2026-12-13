@@ -933,17 +933,28 @@ public struct SlotNumbers: Sendable, Equatable, Codable {
     var counted: Int
 
     /// The numbers for every window a card with any of `configs` can show (its metrics, also those turned off, and the
-    /// last-treatment slot's metric), over `history` up to `now`.
-    public static func of(_ history: [GraphReading], now: TimeInterval, configs: [GraphConfig]) -> SlotNumbers {
+    /// last-treatment slot's metric), over `history` up to `now`. A window that reaches before `history` counts `all`
+    /// instead: the whole stored history (90 days) when the card holds less (the panel's 31; contracts/graph/metrics/
+    /// stored.json), made only for such a window. `counted` stays `history`'s: the panel drawing it takes them as they are.
+    public static func of(
+        _ history: [GraphReading], now: TimeInterval, configs: [GraphConfig], all: (() -> [GraphReading])? = nil
+    ) -> SlotNumbers {
         var entries: [Entry] = []
+        var longer: [GraphReading]?
+        let first = history.first?.t ?? .infinity
         for config in configs {
             let bands = config.bands.sane()
             let windows = config.slots.map(\.window) + [config.lastElse.window]
             for window in windows where !entries.contains(where: { $0.window == window && $0.bands == bands }) {
+                var readings = history
+                if let all, now - window < first {
+                    if longer == nil { longer = all() }
+                    readings = longer ?? history
+                }
                 entries.append(
                     Entry(
                         window: window, bands: bands,
-                        metrics: GlucoseMetrics.of(history, from: now - window, to: now, bands: bands)))
+                        metrics: GlucoseMetrics.of(readings, from: now - window, to: now, bands: bands)))
             }
         }
         return SlotNumbers(entries: entries, at: now, counted: history.count)

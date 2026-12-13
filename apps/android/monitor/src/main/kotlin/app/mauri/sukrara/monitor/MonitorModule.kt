@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.monitor.hub.GlucoseHistory
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -72,21 +74,31 @@ class MonitorModule(
     val sourceChanges: Flow<Unit> = emptyFlow(),
     /** Import history added readings: the stored days are read again at once (not at the next hourly reload). */
     historyChanges: Flow<Unit> = emptyFlow(),
+    /** [readings] without their trends: the stored days older than home's 31, only counted (metrics, the report). */
+    rawReadings: ReadingsRepository = readings,
 ) {
     val hubImpl = GlucoseHubImpl(scope, dispatchers, clock, readings, record, spec)
 
     /** What every other module reads. */
     val hub: GlucoseHub get() = hubImpl
 
-    private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges)
+    private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges, rawReadings)
+
+    /** One read of the stored days, shared by [storedHistory] and [olderHistory]. */
+    private val storedReads = glucoseHistory.reads.shareIn(scope, SharingStarted.WhileSubscribed(HISTORY_STOP_MS), replay = 1)
 
     /**
      * The last 31 days before the live window (home's scroll and zoom, the multi-day slots), re-read hourly: a surface
      * that follows the hub joins them with `GlucoseState.recent` itself (`ReadingHistory.join`), so a new reading
      * redraws it once, not twice.
      */
-    val storedHistory: Flow<List<Reading>> =
-        glucoseHistory.stored.shareIn(scope, SharingStarted.WhileSubscribed(HISTORY_STOP_MS), replay = 1)
+    val storedHistory: Flow<List<Reading>> = storedReads.map { it.readings }.distinctUntilChanged()
+
+    /**
+     * The stored days before [storedHistory] up to the 90 the phone keeps, as points (re-read with it): a metric beside
+     * the value set over more than 31 days and the 90-day report count them (`MetricsCache`'s `older`).
+     */
+    val olderHistory: Flow<List<GlucosePoint>> = storedReads.map { it.older }.distinctUntilChanged()
 
     val notification = LiveNotification(context, { hubImpl.state.value })
 
@@ -121,7 +133,7 @@ class MonitorModule(
      * as one value that changes when any of them does. The stored days start empty so a slow read never holds the post.
      */
     val notificationInputs: Flow<NotificationInputs> =
-        notificationInputsOf(settings, treatments, graphConfig, sharing, storedHistory) {
+        notificationInputsOf(settings, treatments, graphConfig, sharing, storedHistory, olderHistory) {
             android.util.Log.w("Sukrara.monitor", "notification inputs failed: ${it.javaClass.simpleName}")
         }
 

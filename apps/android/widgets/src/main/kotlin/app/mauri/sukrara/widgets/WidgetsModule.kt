@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 /**
@@ -43,6 +45,8 @@ class WidgetsModule(
     freshnessTicks: Flow<Unit>,
     store: StateStore<WidgetPlacements>,
     lockLook: Flow<LockLook>,
+    /** The stored days before [storedHistory] (up to 90), as points: a metric over more than 31 days counts them. */
+    olderHistory: Flow<List<GlucosePoint>> = flowOf(emptyList()),
 ) {
     val settings = WidgetSettingsStore(store)
 
@@ -71,6 +75,7 @@ class WidgetsModule(
             redraw = ::redrawPlaced,
             nextRedraw = redrawAlarm::set,
             lockLook = lockLook,
+            older = olderHistory,
         )
 
     fun start() {

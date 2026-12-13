@@ -1097,13 +1097,18 @@ public final class AppModel {
     /// readings show it: right after setup a 5-minute value isn't struck at 5 min.
     var sourceStartEvery: TimeInterval? { (sourceKind ?? .sukrara).startEverySeconds.map(TimeInterval.init) }
 
-    /// Counts every slot's numbers over the whole history once (the card surfaces only look them up).
+    /// Counts every slot's numbers once per new reading (the card surfaces only look them up): over the chart's 31
+    /// days, a window longer than they reach over the whole stored history (90 days; the readings made only then).
     private func refreshSlots() {
-        let all = monitoring ? panelReadings : []
+        let chart = monitoring ? panelReadings : []
+        let reachesOlder = history.first.map { $0.t < now.addingTimeInterval(-ChartView.maxSpan) } ?? false
         let new =
-            all.isEmpty
+            chart.isEmpty
             ? nil
-            : SlotNumbers.of(all, now: now.timeIntervalSince1970, configs: [graph, widgetGraph])
+            : SlotNumbers.of(
+                chart, now: now.timeIntervalSince1970, configs: [graph, widgetGraph],
+                all: reachesOlder
+                    ? { Self.graph(self.allReadings, delay: self.sourceDelay, start: self.sourceStartEvery) } : nil)
         if new != slots { slots = new }
     }
 

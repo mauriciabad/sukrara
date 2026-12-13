@@ -37,9 +37,8 @@ weeks, words that say what each number is and its goal.
 | 11 | Android and Mac named things apart (*Next to the value* / *After the other slots* vs *Next to the number* / *At the right end*; *Average* vs *Average glucose*) | One set of words |
 | 12 | The footer said everything applies to the widgets (a widget can differ); nothing said why a 30-day metric is missing on a new phone | Footer: shown once a quarter of the period has data; a widget can show fewer |
 
-Found, not fixed: both apps keep 90 days of readings (the Mac since the 90-day report, 2026-12-13), but the metrics
-beside the value count the 31 days home and the panel hold, so a metric over more than 31 days counts those 31 on
-both.
+Fixed 2026-12-13 (the owner): both apps keep 90 days of readings and a metric over more than the 31 days home and the
+panel hold counts the stored days before them too (contracts/graph/metrics/stored.json).
 
 ## Choices
 

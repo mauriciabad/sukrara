@@ -19,6 +19,7 @@ import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseMetrics
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.serialization.Serializable
 import java.time.Duration
@@ -336,19 +337,21 @@ private val KEYED =
 /** The card's main metric as the renderer decides whether to draw it (`GlucoseMetrics.SLOT_MIN_COVERAGE`). */
 object MainMetric {
     /**
-     * The first metric that is on lacks the readings to show: [history] (oldest first) covers under 25 % of its window
-     * before [now], counted as the card counts it (time, so a 5-minute source counts like a 1-minute one). False when
-     * every metric is off.
+     * The first metric that is on lacks the readings to show: [history] (oldest first) and the [older] stored days
+     * before it cover under 25 % of its window before [now], counted as the card counts it (time, so a 5-minute source
+     * counts like a 1-minute one). False when every metric is off.
      */
     fun short(
         history: List<Reading>,
         config: GraphConfig,
         now: Instant,
+        older: List<GlucosePoint> = emptyList(),
     ): Boolean {
         val spec = config.rings().firstOrNull() ?: return false
         val to = now.epochSecond
         val from = to - spec.windowS
-        val points = history.filter { it.t.epochSecond >= from }.map { it.toPoint() }
+        val start = history.firstOrNull()?.t?.epochSecond ?: Long.MAX_VALUE
+        val points = older.filter { it.t in from until start } + history.filter { it.t.epochSecond >= from }.map { it.toPoint() }
         return GlucoseMetrics.of(points, from, to, Bands()).tir.coverage < GlucoseMetrics.SLOT_MIN_COVERAGE
     }
 }

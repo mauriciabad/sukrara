@@ -185,14 +185,7 @@ struct ReportView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 120)
             } else {
-                if report.lowCoverage {
-                    Notice(
-                        L10n.t(
-                            "Only \(report.coverage + "\u{00A0}%") of the period has sensor data; a report needs \("70\u{00A0}%")."
-                        )
-                    )
-                    .font(.caption)
-                }
+                CoverageNoteView(note: report.note, coverage: report.coverage)
                 ranges(report)
                 Divider()
                 metric(L10n.t("Average glucose"), report.average)
@@ -244,7 +237,7 @@ struct ReportView: View {
                 .font(row.strong ? .body.bold().monospacedDigit() : .callout.monospacedDigit())
                 .frame(width: 54, alignment: .trailing)
             Spacer(minLength: 0)
-            if let goal = row.goal, let met = row.met { GoalChip(text: goal, met: met) }
+            if let goal = row.goal { GoalChip(text: goal, met: row.met) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -273,19 +266,60 @@ struct ReportView: View {
     }
 }
 
-/// A goal: green with ✓ when met, orange when missed (VoiceOver says which).
+/// A goal: green with ✓ when met, orange when missed (VoiceOver says which); with no verdict (too little data) the
+/// goal alone, in the secondary text's colour.
 private struct GoalChip: View {
     let text: String
-    let met: Bool
+    let met: Bool?
+
+    private var color: Color {
+        switch met {
+        case true?: .green
+        case false?: .orange
+        case nil: .secondary
+        }
+    }
 
     var body: some View {
-        Text((met ? "✓ " : "") + text)
+        Text((met == true ? "✓ " : "") + text)
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .foregroundStyle(met ? Color.green : Color.orange)
-            .background(RoundedRectangle(cornerRadius: 4).fill((met ? Color.green : Color.orange).opacity(0.15)))
-            .accessibilityLabel(met ? L10n.t("Goal \(text): met") : L10n.t("Goal \(text): missed"))
+            .foregroundStyle(color)
+            .background(RoundedRectangle(cornerRadius: 4).fill(color.opacity(0.15)))
+            .accessibilityLabel(
+                met.map { $0 ? L10n.t("Goal \(text): met") : L10n.t("Goal \(text): missed") } ?? L10n.t("Goal \(text)"))
+    }
+}
+
+/// The coverage note, louder the less of the period has data (contracts/graph/report `notes`): quiet, a small
+/// secondary line; clear, the text's own colour and size; strong, a heading (*Too little data*) with why. Always the
+/// shared `Notice` in its `note` tone: the mark takes the text's colour, never an accent.
+private struct CoverageNoteView: View {
+    let note: GlucoseReport.CoverageNote
+    let coverage: String
+
+    var body: some View {
+        switch note {
+        case .none:
+            EmptyView()
+        case .quiet:
+            Notice(text, tone: .note).font(.caption).foregroundStyle(.secondary)
+        case .clear:
+            Notice(text, tone: .note).font(.callout)
+        case .strong:
+            Notice(
+                L10n.t("Too little data"),
+                text: L10n.t(
+                    "Only \(coverage + "\u{00A0}%") of the period has sensor data, so these numbers may not show how glucose usually goes. Goals aren't marked until it is a quarter."
+                ), tone: .note
+            )
+            .font(.headline)
+        }
+    }
+
+    private var text: String {
+        L10n.t("Only \(coverage + "\u{00A0}%") of the period has sensor data; a report needs \("70\u{00A0}%").")
     }
 }
 

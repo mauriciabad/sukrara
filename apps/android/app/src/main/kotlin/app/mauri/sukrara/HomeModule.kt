@@ -49,6 +49,7 @@ import app.mauri.sukrara.feature.home.banners.HomeEnvironment
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
 import app.mauri.sukrara.feature.treatments.TreatmentLog
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.share.owner.OwnerShareState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -77,8 +78,7 @@ class HomeModule(
     override val glucose: StateFlow<GlucoseState>,
     override val graphConfig: Flow<GraphConfig>,
     override val storedHistory: Flow<List<Reading>>,
-    /** The stored readings in a range, without trends (the glucose report's 90 days). */
-    private val storedReadings: suspend (Instant, Instant) -> List<Reading> = { _, _ -> emptyList() },
+    override val olderHistory: Flow<List<GlucosePoint>>,
     private val readinessSource: AlertReadinessSource,
     /** The alert runtime's actions (Mute alerts, a side's Unmute…), run on [scope]. */
     private val alertControls: AlertControls,
@@ -334,11 +334,6 @@ class HomeModule(
             }
         }
     }
-
-    override suspend fun readings(
-        from: Instant,
-        to: Instant,
-    ): List<Reading> = storedReadings(from, to)
 
     override fun resumeMonitoring() = resume()
 

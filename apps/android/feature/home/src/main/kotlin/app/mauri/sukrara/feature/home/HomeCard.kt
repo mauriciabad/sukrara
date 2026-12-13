@@ -154,6 +154,7 @@ internal fun panelModel(
     now: Instant,
     words: CardWords,
     sensor: SensorInfo? = glucose.sensor.cardSensor(now, SensorRenew.of(glucose.spec)),
+    older: List<GlucosePoint> = emptyList(),
 ): CardModel =
     CardModel(
         readings = points,
@@ -163,8 +164,8 @@ internal fun panelModel(
         status = glucose.alerts.status,
         muteRule = muteRuleOf(glucose.alerts),
         sensor = sensor,
-        // each slot's window counted once per reading, not per scrolled frame
-        metricsOf = MetricsCache(points, now.epochSecond),
+        // each slot's window counted once per reading, not per scrolled frame (a window past the 31 days with the older)
+        metricsOf = MetricsCache(points, now.epochSecond, older),
         pause = glucose.cardPause(),
     )
 
@@ -197,6 +198,8 @@ fun PanelCard(
     pillWords: String? = null,
     onPill: (PillAction) -> Unit = {},
     height: Dp = CARD_HEIGHT,
+    /** The stored days before [history] (up to 90): a metric set over more than 31 days counts them. */
+    older: List<GlucosePoint> = emptyList(),
 ) {
     val resources = LocalContext.current.resources
     val words = remember(resources) { CardWords.of(resources) }
@@ -209,8 +212,8 @@ fun PanelCard(
     val quiet = glucose.alerts.treatmentQuiet
     val sensor = glucose.sensor.cardSensor(now, SensorRenew.of(glucose.spec))
     val model =
-        remember(points, treatments, nowS, words, status, quiet, sensor) {
-            panelModel(glucose, points, treatments, now, words, sensor)
+        remember(points, treatments, nowS, words, status, quiet, sensor, older) {
+            panelModel(glucose, points, treatments, now, words, sensor, older)
         }
     val style = remember(config) { config.appPanelStyle() }
     val description = remember(model, style) { A11y.card(model, style, CardSurface.APP_PANEL) }

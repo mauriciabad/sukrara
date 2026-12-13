@@ -44,6 +44,7 @@ import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseMetrics
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.Report
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.protocol.event.Avatar
@@ -91,13 +92,10 @@ interface HomeDeps {
     val storedHistory: Flow<List<Reading>> get() = flowOf(emptyList())
 
     /**
-     * The stored readings in [from, to), oldest first, without trends: the glucose report's 90 days read the part home's
-     * 31 don't hold. Empty when the history can't be read (before the first unlock).
+     * The stored days before [storedHistory] up to the 90 the phone keeps, as points (re-read with it): a metric beside
+     * the value set over more than 31 days and the 90-day report count them.
      */
-    suspend fun readings(
-        from: Instant,
-        to: Instant,
-    ): List<Reading> = emptyList()
+    val olderHistory: Flow<List<GlucosePoint>> get() = flowOf(emptyList())
 
     /** The alert checklist; null = not known on this build yet (no warning is claimed either way). */
     val readiness: StateFlow<AlertReadiness?>
@@ -268,6 +266,8 @@ data class HomeUiState(
     val treatments: List<Treatment>,
     /** Every reading home can scroll to (31 days), oldest first: the stored days joined with the live window. */
     val history: List<Reading> = glucose.recent,
+    /** The stored days before [history] (up to 90): a metric or the report over more than 31 days counts them. */
+    val older: List<GlucosePoint> = emptyList(),
     /** The treatments the chart can scroll to (31 days), newest first. */
     val chartTreatments: List<Treatment> = treatments,
     /** A just-deleted treatment the snackbar offers to bring back. */
@@ -369,7 +369,9 @@ class HomeViewModel(
 
     val state: StateFlow<HomeUiState> =
         combine(
-            combine(deps.glucose, deps.storedHistory) { g, stored -> Live(g, ReadingHistory.join(stored, g.recent)) },
+            combine(deps.glucose, deps.storedHistory, deps.olderHistory) { g, stored, older ->
+                Live(g, ReadingHistory.join(stored, g.recent), older)
+            },
             minutes,
             deps.readiness,
             combine(combine(deps.environment, deps.untestedSensor, ::Pair), deps.profile, uploadMarks, ::Triple),
@@ -381,7 +383,7 @@ class HomeViewModel(
                 deps.graphConfig,
                 ::Extras,
             ),
-        ) { (glucose, history), tick, readiness, (envUntested, profile, marks), (memory, recent, undone, problems, config) ->
+        ) { (glucose, history, older), tick, readiness, (envUntested, profile, marks), (memory, recent, undone, problems, config) ->
             val (env, untested) = envUntested
             val (pendingUndo, inClinic) = undone
             val now = maxOf(tick, deps.clock.now())
@@ -408,7 +410,7 @@ class HomeViewModel(
                         memory,
                         now,
                         alerting = glucose.alerts.firingKinds.isNotEmpty(),
-                        metricShort = env.historyPlace != null && MainMetric.short(history, config, now),
+                        metricShort = env.historyPlace != null && MainMetric.short(history, config, now, older),
                     ),
                 firstProblem = readiness?.firstProblem,
                 readiness = readiness,
@@ -426,6 +428,7 @@ class HomeViewModel(
                 dataProblems = problems,
                 treatments = listed,
                 history = history,
+                older = older,
                 chartTreatments = chart,
                 undo = pendingUndo,
                 config = config,
@@ -450,36 +453,16 @@ class HomeViewModel(
     }
 
     /**
-     * The stored readings a report longer than home's 31 days adds before them (up to 90 days), read again with home's
-     * stored days (hourly, after an import); nothing while a shorter period is chosen.
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val reportOlder: Flow<List<Reading>> =
-        reportDays
-            .map { Duration.ofDays(it.toLong()) > CHART_WINDOW }
-            .distinctUntilChanged()
-            .flatMapLatest { longer ->
-                if (!longer) {
-                    flowOf(emptyList())
-                } else {
-                    deps.storedHistory.mapLatest { stored ->
-                        val now = deps.clock.now()
-                        val from = now - Duration.ofDays(Report.LONGEST.toLong()) - Duration.ofSeconds(Report.STEP_S)
-                        withContext(compute) { deps.readings(from, stored.firstOrNull()?.t ?: now) }
-                    }
-                }
-            }
-
-    /**
      * The glucose report card: the chosen period at once, its numbers counted off the main thread (90 days of 1-minute
-     * readings are about 130,000) once per 5-minute step, period, range change or re-read of the stored days.
+     * readings are about 130,000) once per 5-minute step, period, range change or re-read of the stored days (90 days:
+     * home's history with the [HomeUiState.older] days before it).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val report: StateFlow<HomeReport> =
         combine(
             reportDays,
-            combine(reportDays, reportOlder, deps.storedHistory, state) { days, older, stored, s ->
-                ReportInput(days, s.now.epochSecond, s.config.bands, older, stored, s.history)
+            combine(reportDays, deps.storedHistory, state) { days, stored, s ->
+                ReportInput(days, s.now.epochSecond, s.config.bands, s.older, stored, s.history)
             }.distinctUntilChanged { a, b ->
                 a.days == b.days && Report.end(a.nowS) == Report.end(b.nowS) && a.bands == b.bands &&
                     a.older === b.older && a.stored === b.stored && a.history.firstOrNull()?.t == b.history.firstOrNull()?.t
@@ -493,22 +476,24 @@ class HomeViewModel(
         val days: Int,
         val nowS: Long,
         val bands: Bands,
-        val older: List<Reading>,
+        val older: List<GlucosePoint>,
         val stored: List<Reading>,
         val history: List<Reading>,
     ) {
         fun count(): GlucoseMetrics {
-            val all = ReadingHistory.join(older, history)
             // only the period's readings become points (a 1-day report over 31 days maps a day)
             val from = Instant.ofEpochSecond(Report.end(nowS) - days * 86_400L)
             var lo = 0
-            var hi = all.size
+            var hi = history.size
             while (lo < hi) {
                 val m = (lo + hi) ushr 1
-                if (all[m].t.isBefore(from)) lo = m + 1 else hi = m
+                if (history[m].t.isBefore(from)) lo = m + 1 else hi = m
             }
-            val points = all.subList(lo, all.size).map { it.toPoint() }
-            return Report.metrics(points, nowS, days, bands)
+            val recent = history.subList(lo, history.size).map { it.toPoint() }
+            // the stored days before home's history, when the period reaches them (90 days)
+            val start = history.firstOrNull()?.t?.epochSecond ?: Long.MAX_VALUE
+            val before = if (lo > 0) emptyList() else older.filter { it.t >= from.epochSecond && it.t < start }
+            return Report.metrics(before + recent, nowS, days, bands)
         }
     }
 
@@ -708,6 +693,7 @@ class HomeViewModel(
     private data class Live(
         val glucose: GlucoseState,
         val history: List<Reading>,
+        val older: List<GlucosePoint>,
     )
 
     private data class Recent(

@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.monitor.notify.SharingLine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
@@ -39,6 +41,7 @@ internal fun notificationInputsOf(
     graphConfig: Flow<GraphConfig>,
     sharing: Flow<SharingLine?>,
     storedHistory: Flow<List<Reading>>,
+    olderHistory: Flow<List<GlucosePoint>> = flowOf(emptyList()),
     log: (Throwable) -> Unit,
 ): Flow<NotificationInputs> =
     combine(
@@ -62,6 +65,7 @@ internal fun notificationInputsOf(
         // the `lock` store is credential-encrypted: before the first unlock it throws (nothing marked meanwhile)
         .combine(SurfaceSettings.lockHide(settings).orWhileFailing(false, log)) { inputs, hide -> inputs.copy(lockHide = hide) }
         .combine(storedHistory.onStart { emit(emptyList()) }) { inputs, stored -> inputs.copy(stored = stored) }
+        .combine(olderHistory.onStart { emit(emptyList()) }) { inputs, older -> inputs.copy(older = older) }
         .distinctUntilChanged()
         // a failing store must never stop the foreground notification: it goes on as the card, then reads again
         .orWhileFailing(FALLBACK, log)
@@ -102,6 +106,8 @@ data class NotificationInputs(
     val sharing: SharingLine? = null,
     /** The stored days before the live window (the multi-day slots count them). */
     val stored: List<Reading> = emptyList(),
+    /** The stored days before [stored] (up to 90): a metric set over more than 31 days counts them. */
+    val older: List<GlucosePoint> = emptyList(),
     /** The value shows on the lock screen ([SurfaceSettings.LockScreen]). */
     val lockScreen: Boolean = true,
     /** The card in the range colour ([SurfaceSettings.Colorize]). */

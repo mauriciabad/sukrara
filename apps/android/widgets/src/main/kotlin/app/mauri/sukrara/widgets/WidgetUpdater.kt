@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.nextCardChangeAt
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.MetricsCache
 import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.coroutines.CoroutineScope
@@ -46,10 +47,12 @@ data class WidgetFrame(
     val stored: List<Reading> = emptyList(),
     /** The lock-screen widget's look (Settings › Lock screen). */
     val lock: LockLook = LockLook(),
+    /** The stored days before [stored] (up to 90): a metric set over more than 31 days counts them. */
+    val older: List<GlucosePoint> = emptyList(),
 ) {
     /** The slots' numbers over the stored days and the live window: counted once per frame, for every widget and size. */
     val slots: MetricsCache by lazy {
-        MetricsCache(ReadingHistory.join(stored, glucose.recent).map { it.toPoint() }, now.epochSecond)
+        MetricsCache(ReadingHistory.join(stored, glucose.recent).map { it.toPoint() }, now.epochSecond, older)
     }
 }
 
@@ -61,6 +64,7 @@ data class WidgetInputs(
     val placements: WidgetPlacements,
     val stored: List<Reading> = emptyList(),
     val lock: LockLook = LockLook(),
+    val older: List<GlucosePoint> = emptyList(),
 )
 
 /**
@@ -90,6 +94,7 @@ class WidgetUpdater(
     private val redraw: suspend () -> Unit,
     private val nextRedraw: (Instant?) -> Unit = {},
     private val lockLook: Flow<LockLook> = flowOf(LockLook()),
+    private val older: Flow<List<GlucosePoint>> = flowOf(emptyList()),
 ) {
     private val latestInputs = MutableStateFlow<WidgetInputs?>(null)
     private val drawnFrame = MutableStateFlow<WidgetFrame?>(null)
@@ -106,8 +111,8 @@ class WidgetUpdater(
         job =
             scope.launch {
                 val inputs =
-                    combine(glucose, treatments, config, placements, combine(stored, lockLook, ::Pair)) { g, t, c, p, (s, l) ->
-                        WidgetInputs(g, t, c, p, s, l)
+                    combine(glucose, treatments, config, placements, combine(stored, lockLook, older, ::Triple)) { g, t, c, p, (s, l, o) ->
+                        WidgetInputs(g, t, c, p, s, l, o)
                     }
                 combine(inputs, freshnessTicks.onStart { emit(Unit) }, screenOn) { i, _, on -> i to on }
                     .collect { (i, on) -> onChange(i, on) }
@@ -134,7 +139,17 @@ class WidgetUpdater(
         if (key == drawnKey || !screenOn) return@withLock
         drawnKey = key
         drawnFrame.value =
-            WidgetFrame(inputs.glucose, inputs.treatments, inputs.config, inputs.placements, now, night, inputs.stored, inputs.lock)
+            WidgetFrame(
+                inputs.glucose,
+                inputs.treatments,
+                inputs.config,
+                inputs.placements,
+                now,
+                night,
+                inputs.stored,
+                inputs.lock,
+                inputs.older,
+            )
         redraw()
         // the picture's own next step (freshness, the warm-up's minutes, the sensor's end), whoever else is alive by then
         nextRedraw(inputs.glucose.nextCardChangeAt(now.epochSecond)?.let(Instant::ofEpochSecond))
@@ -147,7 +162,7 @@ class WidgetUpdater(
     suspend fun current(): WidgetFrame {
         drawnFrame.value?.let { return it }
         val i = latestInputs.filterNotNull().first()
-        return WidgetFrame(i.glucose, i.treatments, i.config, i.placements, clock.now(), dark(), i.stored, i.lock)
+        return WidgetFrame(i.glucose, i.treatments, i.config, i.placements, clock.now(), dark(), i.stored, i.lock, i.older)
     }
 
     /**

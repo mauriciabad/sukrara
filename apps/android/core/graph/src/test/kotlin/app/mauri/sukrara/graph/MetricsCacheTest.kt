@@ -44,6 +44,18 @@ class MetricsCacheTest {
         assertTrue(MetricsCache(history(5), now)(RingSpec(30 * day), b).tir.coverage < GlucoseCard.MIN_COVERAGE)
     }
 
+    /** A window past the card's own history counts the older stored days; a shorter one doesn't touch them. */
+    @Test fun aLongWindowCountsTheOlderStoredDays() {
+        val all = history(90)
+        val (older, held) = all.partition { it.t < now - 31 * day }
+        val cache = MetricsCache(held, now, older)
+        assertEquals(1.0 / 90, cache(RingSpec(90 * day), b).tir.inRange, 0.001)
+        assertEquals(1.0, cache(RingSpec(90 * day), b).tir.coverage, 0.001)
+        assertEquals(1.0 / 30, cache(RingSpec(30 * day), b).tir.inRange, 0.001)
+        // the same as counting the whole history at once
+        assertEquals(MetricsCache(all, now)(RingSpec(60 * day), b), cache(RingSpec(60 * day), b))
+    }
+
     @Test fun eachWindowIsCountedOnce() {
         val cache = MetricsCache(history(8), now)
         assertSame(cache(RingSpec(7 * day), b), cache(RingSpec(7 * day, kind = SlotKind.GMI), b))

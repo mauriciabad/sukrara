@@ -7,6 +7,8 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
+import app.mauri.sukrara.graph.stats.GlucosePoint
+import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +22,8 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * The stored history the person can browse and the multi-day slots count: the last [DAYS] of readings, oldest first.
+ * The stored history the person can browse and the multi-day slots count: the last [DAYS] of readings, oldest first,
+ * and the [older] days before them up to [KEEP] (what a metric or the report over more than [DAYS] counts).
  *
  * The hub's live window stays small ([GlucoseHubImpl.WINDOW]); this adds the older part and keeps it: [stored] reads the
  * readings older than [SPLIT] from storage at most once per [RELOAD] of wall-clock time (one query of a few thousand
@@ -33,13 +36,22 @@ class GlucoseHistory(
     private val recent: Flow<List<Reading>>,
     /** Stored history changed under it (Import history added readings): re-read at once. */
     private val changes: Flow<Unit> = emptyFlow(),
+    /** The same readings without their trends (the [older] days: only counted, never drawn). */
+    private val raw: ReadingsRepository = readings,
 ) {
+    /** One read of the stored days: the last [DAYS] before the live window, and the [older] days before them as points. */
+    data class Stored(
+        val readings: List<Reading>,
+        val older: List<GlucosePoint>,
+    )
+
     /**
-     * The stored readings of the last [DAYS] before the live window. Checked on every live update and every [RELOAD] of
-     * uptime, re-read once [RELOAD] of wall-clock time has passed (a sleeping phone's uptime runs slower than the clock:
-     * timing by `delay` alone would let the live window move past the stored part's end).
+     * The stored readings: [Stored.readings] of the last [DAYS] before the live window, [Stored.older] before them up to
+     * [KEEP]. Checked on every live update and every [RELOAD] of uptime, re-read once [RELOAD] of wall-clock time has
+     * passed (a sleeping phone's uptime runs slower than the clock: timing by `delay` alone would let the live window
+     * move past the stored part's end).
      */
-    val stored: Flow<List<Reading>> =
+    val reads: Flow<Stored> =
         flow {
             var readAt: Instant? = null
             merge(recent.map { false }, ticks().map { false }, changes.map { true }).collect { changed ->
@@ -51,6 +63,12 @@ class GlucoseHistory(
                 }
             }
         }.distinctUntilChanged()
+
+    /** [Stored.readings] of [reads]. */
+    val stored: Flow<List<Reading>> = reads.map { it.readings }.distinctUntilChanged()
+
+    /** [Stored.older] of [reads]: the stored days before [DAYS], as points. */
+    val older: Flow<List<GlucosePoint>> = reads.map { it.older }.distinctUntilChanged()
 
     /** The last [DAYS] of readings, oldest first; a new list for every new reading. */
     val days: Flow<List<Reading>> = combine(stored, recent.distinctUntilChanged(), ReadingHistory::join)
@@ -64,18 +82,24 @@ class GlucoseHistory(
         }
 
     /** A failed read draws the live window only (the slots then lack the older days) until the next reload. */
-    private suspend fun read(now: Instant): List<Reading> =
+    private suspend fun read(now: Instant): Stored =
         try {
-            readings.range(now - DAYS, now - SPLIT)
+            Stored(
+                readings.range(now - DAYS, now - SPLIT),
+                raw.range(now - KEEP - Duration.ofHours(1), now - DAYS).map { it.toPoint() },
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptyList()
+            Stored(emptyList(), emptyList())
         }
 
     companion object {
         /** How far back home scrolls (31 d: the longest zoom and the 30-day slot). */
         val DAYS: Duration = Duration.ofDays(31)
+
+        /** The history the phone keeps (`DataModule` retention): the report's and a metric's longest period. */
+        val KEEP: Duration = Duration.ofDays(90)
 
         /**
          * Where the stored part ends: inside the hub's live window by more than [RELOAD], so the two overlap until the

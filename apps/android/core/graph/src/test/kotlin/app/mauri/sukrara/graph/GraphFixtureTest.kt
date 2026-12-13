@@ -17,9 +17,11 @@ import app.mauri.sukrara.graph.Fixtures.long
 import app.mauri.sukrara.graph.Fixtures.str
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.Bands
+import app.mauri.sukrara.graph.stats.CoverageNote
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.GlucoseStats
 import app.mauri.sukrara.graph.stats.Goal
+import app.mauri.sukrara.graph.stats.MetricsCache
 import app.mauri.sukrara.graph.stats.Report
 import app.mauri.sukrara.graph.stats.ShareText
 import app.mauri.sukrara.graph.stats.TimeInRange
@@ -77,6 +79,9 @@ class GraphFixtureTest {
         assertEquals(file["opens"].long()!!.toInt(), Report.OPENS)
         assertEquals(file["stepS"].long(), Report.STEP_S)
         assertEquals(file["minCoverage"].double()!!, Goal.MIN_COVERAGE, 0.0)
+        val notes = file["notes"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(notes.map { it["note"].str() }, CoverageNote.entries.map { it.name.lowercase() })
+        notes.forEach { n -> assertEquals(n["from"].double()!!, CoverageNote.valueOf(n["note"].str()!!.uppercase()).from, 0.0) }
         val base = 1_800_000_000L
         for (c in cases("report/report.json")) {
             val points =
@@ -92,7 +97,29 @@ class GraphFixtureTest {
             if (m.empty) continue
             assertEquals(name(c), want["coverage"].str(), ShareText.coverage(m.tir.coverage, Locale.US))
             assertEquals(name(c), want["lowCoverage"].bool(), Report.lowCoverage(m))
+            assertEquals(name(c), want["note"].str(), Report.note(m).name.lowercase())
             assertEquals(name(c), want["inRange"].str(), ShareText.of(m.tir.inRange, Goal.IN_RANGE, Locale.US))
+            assertEquals(name(c), want["mean"].long(), Math.round(m.mean))
+        }
+    }
+
+    /** A metric beside the value counts the stored days before the card's own (contracts/graph/metrics/stored.json). */
+    @Test
+    fun storedMetrics() {
+        val file = Fixtures.read("metrics/stored.json")
+        val base = 1_800_000_000L
+        val held = file["held"].long()!!
+        for (c in cases("metrics/stored.json")) {
+            val points =
+                c["readings"]!!.jsonArray.flatMap { run ->
+                    val (from, to, every, mg) = run.jsonArray.map { it.long()!! }
+                    (from until to step every).map { GlucosePoint(base + it, mg.toInt(), null) }
+                }
+            val (older, history) = points.partition { it.t < base - held }
+            val m = MetricsCache(history, base, older)(RingSpec(c["window"].long()!!), Bands())
+            val want = c["expect"]!!.jsonObject
+            assertEquals(name(c), want["inRange"].str(), ShareText.whole(m.tir.inRange))
+            assertEquals(name(c), want["coverage"].double()!!, m.tir.coverage, 0.001)
             assertEquals(name(c), want["mean"].long(), Math.round(m.mean))
         }
     }

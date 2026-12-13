@@ -707,6 +707,7 @@ private fun GlucoseSection(
                 PanelCard(
                     glucose = state.glucose,
                     history = state.history,
+                    older = state.older,
                     treatments = state.chartTreatments,
                     now = state.now,
                     config = state.config,

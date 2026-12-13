@@ -623,6 +623,12 @@ over nothing:
       with the largest font), *90d* counts the quarter (the numbers fade for a moment while it counts, never a frozen
       frame: scroll home meanwhile), 40 days in 90 show *Readings cover only 44 % of this period…*; TalkBack reads
       *90 days*. Back to *14d*: the 14 days' numbers. Rotate: the period stays; leave home and come back: 14 days again.
+- [ ] The coverage note at each loudness (emulator: `SYNTHETIC --ez on true --ei history 14|40|58|81` after *Clear
+      storage*; Mac: `report-90-cover14|40|58|81-*.png`): 81 of 90 days no note; 58 (64 %) the quiet grey line; 40
+      (44 %) the same words in the text's colour with the mark; 14 (16 %) *Too little data* as a heading and the goals
+      grey without a check. Dark mode readable; TalkBack / VoiceOver read the note once, then each goal without *met*
+      on the strongest. A 90-day ring (Settings › Metrics, main metric 90 days) shows the quarter's share, not the
+      month's, on home, a widget and the notification (Mac: menu bar, panel, widget).
 - [ ] Mac Glucose Report (`sukrara-snap windows <dir>` → `report-90-*.png`, `report-90-month-*.png`; or a Nightscout
       site with *Bring Back 90 Days*): *90 days* in the segmented control (Spanish *90 días* fits), the period is
       remembered across launches, a month of data in 90 days shows the 70 % notice, *Export CSV…* on 90 days starts on

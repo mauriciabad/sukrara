@@ -43,11 +43,33 @@ public struct GlucoseReport: Equatable, Sendable {
         public var share: Double
     }
 
-    /// A summary number with its goal: average glucose, GMI, CV.
+    /// A summary number with its goal: average glucose, GMI, CV; `met` nil = no verdict (too little data).
     public struct Metric: Equatable, Sendable {
         public var value: String
         public var goal: String
-        public var met: Bool
+        public var met: Bool?
+    }
+
+    /// How loudly the report says its period lacks data, by the share of it with data (contracts/graph/report
+    /// `notes`, the reasons there): none from 70 % (the consensus), quiet from 50 %, clear from 25 %, strong under a
+    /// quarter (a metric beside the value isn't even drawn then: the goals get no verdict). Android's `CoverageNote`.
+    public enum CoverageNote: String, Sendable, CaseIterable {
+        case none, quiet, clear, strong
+
+        /// The share of the period with data from which this note applies.
+        public var from: Double {
+            switch self {
+            case .none: Goal.minCoverage
+            case .quiet: 0.5
+            case .clear: 0.25
+            case .strong: 0
+            }
+        }
+
+        static func of(_ m: GlucoseMetrics) -> CoverageNote {
+            if m.empty { return .none }
+            return allCases.first { m.tir.coverage >= $0.from } ?? .strong
+        }
     }
 
     public var days: Int
@@ -55,8 +77,10 @@ public struct GlucoseReport: Equatable, Sendable {
     public var empty: Bool
     /// "86": the share of the window with sensor data, as a percentage's number.
     public var coverage: String
+    /// How loudly the report says the window lacks data (`CoverageNote`).
+    public var note: CoverageNote
     /// Less than 70 % of the window has data: the numbers aren't representative.
-    public var lowCoverage: Bool
+    public var lowCoverage: Bool { note != .none }
     public var rows: [Row]
     public var bar: [BarPiece]
     public var average: Metric
@@ -83,10 +107,13 @@ public struct GlucoseReport: Equatable, Sendable {
             default: ""
             }
         }
+        let note = CoverageNote.of(m)
+        // under a quarter of the window the goals get no verdict (no check, no colour): too little to judge
+        let judged = note != .strong
         func row(_ kind: Row.Kind, _ range: String, _ share: Double, _ goal: Goal?, strong: Bool = false) -> Row {
             Row(
                 kind: kind, range: range, share: ShareText.of(share, goal, locale: locale), goal: goal?.text,
-                met: goal.flatMap { $0.metShare(share) }, strong: strong)
+                met: judged ? goal.flatMap { $0.metShare(share) } : nil, strong: strong)
         }
         let rows = [
             row(.veryHigh, span(.veryHigh), t.veryHigh, .veryHigh),
@@ -102,15 +129,19 @@ public struct GlucoseReport: Equatable, Sendable {
         let mean = Int(m.mean.rounded())
         return GlucoseReport(
             days: days, empty: m.empty, coverage: ShareText.coverage(t.coverage, locale: locale),
-            lowCoverage: !m.empty && t.coverage < Goal.minCoverage, rows: rows,
+            note: note, rows: rows,
             bar: order.map { BarPiece(band: $0, share: t.share($0)) }.filter { $0.share > 0 },
             average: Metric(
                 value: "\(u(mean)) \(unit.symbol)",
-                goal: unit == .mgdl ? Goal.average.text : "< \(u(154)) \(unit.symbol)", met: Goal.average.met(m)),
+                goal: unit == .mgdl ? Goal.average.text : "< \(u(154)) \(unit.symbol)",
+                met: judged ? Goal.average.met(m) : nil),
             gmi: Metric(
                 value: String(format: "%.1f %%  ·  %d mmol/mol", locale: locale, m.gmi, Int(m.gmiMmolMol.rounded())),
-                goal: Goal.gmi.text + " · < 53", met: Goal.gmi.met(m)),
-            cv: Metric(value: String(format: "%.1f %%", locale: locale, m.cv), goal: Goal.cv.text, met: Goal.cv.met(m)))
+                goal: Goal.gmi.text + " · < 53", met: judged ? Goal.gmi.met(m) : nil),
+            cv: Metric(
+                value: String(format: "%.1f %%", locale: locale, m.cv), goal: Goal.cv.text,
+                met: judged ? Goal.cv.met(m) : nil
+            ))
     }
 
     /// A band's colour on the card's palette (the bar).

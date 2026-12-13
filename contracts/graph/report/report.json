@@ -1,48 +1,79 @@
 {
-  "_about": "THE glucose report's period rules (Android ReportCard over core:graph Report, Mac GlucoseReport; README 'Glucose report'). The periods are the settings schema's option list 'reportPeriod' (1, 7, 14, 30, 90 days); `opens` is the period a report starts on (Android's card; the Mac's window until it remembers one, report.days). A period ends at now rounded down to `stepS` (the report is counted again every 5 minutes) and covers the `days` before. `now` (default 0): the clock, seconds after the fixtures' now (1 800 000 000, on a 5-minute step). `readings`: runs of [from, to, every, mg/dL], seconds relative to the fixtures' now, a reading every `every` s from `from` while before `to`. `expect`: `empty` (no reading in the period), or `coverage` (the share of the period with data, ShareText.coverage), `lowCoverage` (under `minCoverage`: the report says the numbers don't count yet), `inRange` (ShareText against its goal) and `mean` (mg/dL, rounded).",
+  "_about": "THE glucose report's period rules (Android ReportCard over core:graph Report, Mac GlucoseReport; README 'Glucose report'). The periods are the settings schema's option list 'reportPeriod' (1, 7, 14, 30, 90 days); `opens` is the period a report starts on (Android's card; the Mac's window until it remembers one, report.days). A period ends at now rounded down to `stepS` (the report is counted again every 5 minutes) and covers the `days` before. `now` (default 0): the clock, seconds after the fixtures' now (1 800 000 000, on a 5-minute step). `readings`: runs of [from, to, every, mg/dL], seconds relative to the fixtures' now, a reading every `every` s from `from` while before `to`. `expect`: `empty` (no reading in the period), or `coverage` (the share of the period with data, ShareText.coverage), `lowCoverage` (under `minCoverage`: the report says the numbers don't count yet), `note` (how loudly it says so, `notes`), `inRange` (ShareText against its goal) and `mean` (mg/dL, rounded). `notes`: the coverage note by the share of the period with data, the first whose `from` it reaches (the owner, 2026-12-13: \"that note is not noticeable enough when the % is very low. when almost high it is fine to be discrete\"): `none` from 70 % (the consensus asks 70 % of the period, Battelino 2019 / 2023: no note, the coverage in the footer); `quiet` from 50 % (a small grey line, as before: the numbers are close to what a doctor counts; Clarity counts a day as one with data from 50 % of its readings, and the studies of shorter samples behind the 70 % rule looked at 45–95 % use, Akturk 2025); `clear` from 25 % (the note in the text's own colour and size with its mark, above the numbers: under half the period, outside what the studies looked at); `strong` under 25 % (a heading, *Too little data*, and the goals without a verdict, no check and no colour: under a quarter of its period a metric isn't even drawn beside the value, GlucoseCard.MIN_COVERAGE, so the report says its numbers can't be judged). Marks take the text's colour, never an accent.",
   "opens": 14,
   "stepS": 300,
   "minCoverage": 0.7,
+  "notes": [{"note": "none", "from": 0.7}, {"note": "quiet", "from": 0.5}, {"note": "clear", "from": 0.25}, {"note": "strong", "from": 0}],
   "cases": [
     {
       "name": "90 days of readings fill the 90-day report",
       "days": 90, "readings": [[-7776000, 0, 300, 120]],
-      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "100", "mean": 120}
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "note": "none", "inRange": "100", "mean": 120}
     },
     {
       "name": "31 stored days in a 90-day report: about a third, the numbers don't count yet",
       "days": 90, "readings": [[-2678400, 0, 300, 120]],
-      "expect": {"empty": false, "coverage": "34", "lowCoverage": true, "inRange": "100", "mean": 120}
+      "expect": {"empty": false, "coverage": "34", "lowCoverage": true, "note": "clear", "inRange": "100", "mean": 120}
     },
     {
       "name": "64 of 90 days: enough",
       "days": 90, "readings": [[-5529600, 0, 300, 120]],
-      "expect": {"empty": false, "coverage": "71", "lowCoverage": false, "inRange": "100", "mean": 120}
+      "expect": {"empty": false, "coverage": "71", "lowCoverage": false, "note": "none", "inRange": "100", "mean": 120}
     },
     {
       "name": "62 of 90 days: under 70 %",
       "days": 90, "readings": [[-5356800, 0, 300, 120]],
-      "expect": {"empty": false, "coverage": "69", "lowCoverage": true, "inRange": "100", "mean": 120}
+      "expect": {"empty": false, "coverage": "69", "lowCoverage": true, "note": "quiet", "inRange": "100", "mean": 120}
     },
     {
       "name": "readings older than 90 days aren't counted",
       "days": 90, "readings": [[-8640000, -7776000, 300, 300], [-7776000, 0, 300, 120]],
-      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "100", "mean": 120}
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "note": "none", "inRange": "100", "mean": 120}
     },
     {
       "name": "a day of a 90-day history counts that day only",
       "days": 1, "readings": [[-7776000, -86400, 300, 250], [-86400, 0, 300, 120]],
-      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "100", "mean": 120}
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "note": "none", "inRange": "100", "mean": 120}
     },
     {
       "name": "14 days of a 90-day history: 13 days high, the last in range",
       "days": 14, "readings": [[-7776000, -86400, 300, 250], [-86400, 0, 300, 120]],
-      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "7.1", "mean": 241}
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "note": "none", "inRange": "7.1", "mean": 241}
     },
     {
       "name": "the 1-minute readings of 90 days (about 130,000)",
       "days": 90, "readings": [[-7776000, 0, 60, 150]],
-      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "inRange": "100", "mean": 150}
+      "expect": {"empty": false, "coverage": "100", "lowCoverage": false, "note": "none", "inRange": "100", "mean": 150}
+    },
+    {
+      "name": "14 of 90 days (16 %): too little data, the strongest note",
+      "days": 90, "readings": [[-1209600, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "16", "lowCoverage": true, "note": "strong", "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "40 of 90 days (44 %): the note stands out",
+      "days": 90, "readings": [[-3456000, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "44", "lowCoverage": true, "note": "clear", "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "58 of 90 days (64 %): close to enough, the quiet note",
+      "days": 90, "readings": [[-5011200, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "64", "lowCoverage": true, "note": "quiet", "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "81 of 90 days (90 %): no note",
+      "days": 90, "readings": [[-6998400, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "90", "lowCoverage": false, "note": "none", "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "7 of 14 days, exactly half: the quiet note",
+      "days": 14, "readings": [[-604800, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "50", "lowCoverage": true, "note": "quiet", "inRange": "100", "mean": 120}
+    },
+    {
+      "name": "3.5 of 14 days, exactly a quarter: the clear note, not yet the strongest",
+      "days": 14, "readings": [[-302400, 0, 300, 120]],
+      "expect": {"empty": false, "coverage": "25", "lowCoverage": true, "note": "clear", "inRange": "100", "mean": 120}
     },
     {
       "name": "nothing in the last 90 days",

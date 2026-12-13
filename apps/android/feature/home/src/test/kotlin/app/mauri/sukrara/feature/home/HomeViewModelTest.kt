@@ -24,6 +24,8 @@ import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
 import app.mauri.sukrara.feature.home.banners.HomeBanners
 import app.mauri.sukrara.feature.home.banners.HomeEnvironment
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.stats.GlucosePoint
+import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,19 +66,11 @@ class HomeViewModelTest {
             dataProblems.value -= problem
         }
 
-        /** Home's stored days, and every stored reading the report may read further back ([readings]). */
+        /** Home's stored days, and the stored days before them ([olderHistory]). */
         val stored = MutableStateFlow<List<Reading>>(emptyList())
         override val storedHistory get() = stored
-        var all: List<Reading> = emptyList()
-        val asked = mutableListOf<Pair<Instant, Instant>>()
-
-        override suspend fun readings(
-            from: Instant,
-            to: Instant,
-        ): List<Reading> {
-            asked += from to to
-            return all.filter { !it.t.isBefore(from) && it.t.isBefore(to) }
-        }
+        val older = MutableStateFlow<List<GlucosePoint>>(emptyList())
+        override val olderHistory get() = older
 
         override fun resumeMonitoring() = Unit
 
@@ -204,7 +198,7 @@ class HomeViewModelTest {
             assertEquals(listOf("answer a Suggested", "answer b Same(entry=null)"), deps.writes)
         }
 
-    @Test fun `the report counts its period off the main thread, and 90 days read the stored days before home's month`() =
+    @Test fun `the report counts its period off the main thread, and 90 days count the stored days before home's month`() =
         runTest(dispatcher) {
             val deps = Deps()
             val now = Samples.NOW
@@ -217,7 +211,7 @@ class HomeViewModelTest {
                 Reading(now - Duration.ofDays(fromDays) + Duration.ofMinutes(5 * it), mg, null, SourceId.Libre3)
             }
             // a quarter: two months high, then the month home holds in range
-            deps.all = every5(90, 31, 250) + every5(31, 0, 120)
+            deps.older.value = every5(90, 31, 250).map { it.toPoint() }
             deps.stored.value = every5(31, 0, 120)
             deps.glucose.value = deps.glucose.value.copy(recent = emptyList())
             val vm = HomeViewModel(deps, compute = dispatcher)
@@ -229,23 +223,18 @@ class HomeViewModelTest {
                 vm.report.value.metrics!!
                     .tir.inRange > 0.99,
             )
-            assertTrue("14 days read nothing older", deps.asked.isEmpty())
 
             vm.reportDays(90)
             runCurrent()
             val quarter = vm.report.value
             assertEquals(90, quarter.counted)
             assertEquals(59.0 / 90, quarter.metrics!!.tir.above, 0.01)
-            // read once, up to where home's stored days start
             assertEquals(
-                listOf(
-                    deps.stored.value
-                        .first()
-                        .t,
-                ),
-                deps.asked.map { it.second },
+                1.0,
+                quarter.metrics!!
+                    .tir.coverage,
+                0.01,
             )
-            assertTrue(deps.asked.single().first <= now - Duration.ofDays(90))
 
             vm.reportDays(5)
             runCurrent()

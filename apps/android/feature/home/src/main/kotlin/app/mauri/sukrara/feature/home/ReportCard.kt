@@ -61,10 +61,12 @@ import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.Bands
+import app.mauri.sukrara.graph.stats.CoverageNote
 import app.mauri.sukrara.graph.stats.GlucoseMetrics
 import app.mauri.sukrara.graph.stats.Goal
 import app.mauri.sukrara.graph.stats.Report
 import app.mauri.sukrara.graph.stats.ShareText
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * The report card: the period chosen ([days], at once) and the numbers last counted ([metrics] over [counted] days, off
@@ -155,27 +157,24 @@ private fun ReportNumbers(
             )
             return@Column
         }
-        if (Report.lowCoverage(metrics)) {
-            Text(
-                stringResource(R.string.report_low_coverage, ShareText.coverage(metrics.tir.coverage)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Ranges(metrics, bands, palette, tone)
+        val note = Report.note(metrics)
+        CoverageNoteText(note, ShareText.coverage(metrics.tir.coverage))
+        // under a quarter of the period the goals get no verdict (no check, no colour): too little to judge
+        val judged = note != CoverageNote.STRONG
+        Ranges(metrics, bands, palette, tone, judged)
         HorizontalDivider()
         MetricRow(
             stringResource(R.string.report_average),
             glucose(Math.round(metrics.mean).toInt()),
             listOf(if (unit == GlucoseUnit.MGDL) Goal.AVERAGE.text else "< ${glucose(Goal.AVERAGE_MGDL)}"),
-            Goal.AVERAGE.met(metrics),
+            Goal.AVERAGE.met(metrics).takeIf { judged },
             tone,
         )
         MetricRow(
             stringResource(R.string.report_gmi),
             String.format(locale, "%.1f %% · %d mmol/mol", metrics.gmi, Math.round(metrics.gmiMmolMol)),
             listOf(Goal.GMI.text, "< 53 mmol/mol"),
-            Goal.GMI.met(metrics),
+            Goal.GMI.met(metrics).takeIf { judged },
             tone,
             caption = stringResource(R.string.report_gmi_caption),
         )
@@ -183,7 +182,7 @@ private fun ReportNumbers(
             stringResource(R.string.report_cv),
             String.format(locale, "%.1f %%", metrics.cv),
             listOf(Goal.CV.text),
-            Goal.CV.met(metrics),
+            Goal.CV.met(metrics).takeIf { judged },
             tone,
         )
         Text(
@@ -191,6 +190,47 @@ private fun ReportNumbers(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.outline,
         )
+    }
+}
+
+/**
+ * The coverage note, louder the less of the period has data (contracts/graph/report `notes`): [CoverageNote.QUIET] a
+ * small grey line, [CoverageNote.CLEAR] the text's own colour and size with its mark, [CoverageNote.STRONG] a heading
+ * over it. The mark takes the text's colour (never an accent); TalkBack reads heading and text as one.
+ */
+@Composable
+private fun CoverageNoteText(
+    note: CoverageNote,
+    coverage: String,
+) {
+    if (note == CoverageNote.NONE) return
+    if (note == CoverageNote.QUIET) {
+        Text(
+            stringResource(R.string.report_low_coverage, coverage),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    val ink = MaterialTheme.colorScheme.onSurface
+    val strong = note == CoverageNote.STRONG
+    val title = stringResource(R.string.report_too_little_title)
+    val text =
+        if (strong) stringResource(R.string.report_too_little, coverage) else stringResource(R.string.report_low_coverage, coverage)
+    Row(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = if (strong) "$title. $text" else text },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            painterResource(DsR.drawable.ds_ic_warning),
+            contentDescription = null,
+            tint = ink,
+            modifier = Modifier.padding(top = 2.dp).size(if (strong) 20.dp else 18.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (strong) Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = ink)
+        }
     }
 }
 
@@ -228,6 +268,7 @@ private fun Ranges(
     b: Bands,
     palette: GraphPalette,
     tone: GoalTone,
+    judged: Boolean,
 ) {
     val reduced = LocalReducedMotion.current
     val order = listOf(Band.VERY_HIGH, Band.HIGH, Band.TARGET, Band.TIGHT, Band.LOW, Band.VERY_LOW)
@@ -265,8 +306,15 @@ private fun Ranges(
             }
         val sym = unit.symbol
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            RangeRow(stringResource(R.string.report_very_high), "${span(Band.VERY_HIGH)} $sym", m.tir.veryHigh, Goal.VERY_HIGH, tone)
-            RangeRow(stringResource(R.string.report_high), "${span(Band.HIGH)} $sym", m.tir.high, null, tone)
+            RangeRow(
+                stringResource(R.string.report_very_high),
+                "${span(Band.VERY_HIGH)} $sym",
+                m.tir.veryHigh,
+                Goal.VERY_HIGH,
+                tone,
+                judged = judged,
+            )
+            RangeRow(stringResource(R.string.report_high), "${span(Band.HIGH)} $sym", m.tir.high, null, tone, judged = judged)
             RangeRow(
                 stringResource(R.string.report_above),
                 stringResource(R.string.report_above_detail),
@@ -274,6 +322,7 @@ private fun Ranges(
                 Goal.ABOVE,
                 tone,
                 strong = true,
+                judged = judged,
             )
             HorizontalDivider()
             RangeRow(
@@ -283,6 +332,7 @@ private fun Ranges(
                 Goal.IN_RANGE,
                 tone,
                 strong = true,
+                judged = judged,
             )
             RangeRow(
                 stringResource(R.string.report_very_good),
@@ -290,10 +340,18 @@ private fun Ranges(
                 m.tir.tight,
                 null,
                 tone,
+                judged = judged,
             )
             HorizontalDivider()
-            RangeRow(stringResource(R.string.report_low), "${span(Band.LOW)} $sym", m.tir.low, null, tone)
-            RangeRow(stringResource(R.string.report_very_low), "${span(Band.VERY_LOW)} $sym", m.tir.veryLow, Goal.VERY_LOW, tone)
+            RangeRow(stringResource(R.string.report_low), "${span(Band.LOW)} $sym", m.tir.low, null, tone, judged = judged)
+            RangeRow(
+                stringResource(R.string.report_very_low),
+                "${span(Band.VERY_LOW)} $sym",
+                m.tir.veryLow,
+                Goal.VERY_LOW,
+                tone,
+                judged = judged,
+            )
             RangeRow(
                 stringResource(R.string.report_below),
                 stringResource(R.string.report_below_detail),
@@ -301,6 +359,7 @@ private fun Ranges(
                 Goal.BELOW,
                 tone,
                 strong = true,
+                judged = judged,
             )
         }
     }
@@ -318,9 +377,10 @@ private fun RangeRow(
     goal: Goal?,
     tone: GoalTone,
     strong: Boolean = false,
+    judged: Boolean = true,
 ) {
     val number = "${ShareText.of(share, goal)} %"
-    val met = goal?.metShare(share)
+    val met = goal?.metShare(share)?.takeIf { judged }
     val goalText = goal?.let { stringResource(R.string.report_goal, it.text) }
     val spoken = listOfNotNull(name, detail, number, goalText, met?.let { goalWords(it) }).joinToString(", ")
     Row(
@@ -331,7 +391,7 @@ private fun RangeRow(
         Column(Modifier.weight(1f)) {
             Text(name, fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (goalText != null && met != null) GoalChip(goalText, met, tone, Modifier.padding(top = 2.dp))
+            if (goalText != null) GoalChip(goalText, met, tone, Modifier.padding(top = 2.dp))
         }
         Text(
             number,
@@ -350,12 +410,12 @@ private fun MetricRow(
     name: String,
     value: String,
     goals: List<String>,
-    met: Boolean,
+    met: Boolean?,
     tone: GoalTone,
     caption: String? = null,
 ) {
     val goalTexts = goals.map { stringResource(R.string.report_goal, it) }
-    val spoken = (listOfNotNull(name, value) + goalTexts + goalWords(met)).joinToString(", ")
+    val spoken = (listOfNotNull(name, value) + goalTexts + listOfNotNull(met?.let { goalWords(it) })).joinToString(", ")
     Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // the gap keeps a two-line caption (GMI) off the value
@@ -372,16 +432,22 @@ private fun MetricRow(
 @Composable
 private fun GoalChip(
     text: String,
-    met: Boolean,
+    met: Boolean?,
     tone: GoalTone,
     modifier: Modifier = Modifier,
 ) {
-    val c = if (met) tone.good else tone.bad
+    // no verdict (too little data): the goal alone, in the secondary text's colour
+    val c =
+        when (met) {
+            true -> tone.good
+            false -> tone.bad
+            null -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
     Row(
         modifier.background(c.copy(alpha = 0.16f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (met) {
+        if (met == true) {
             Icon(
                 painterResource(R.drawable.home_ic_check),
                 contentDescription = null,

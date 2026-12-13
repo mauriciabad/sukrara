@@ -34,5 +34,28 @@ object Report {
     }
 
     /** Readings cover less of the period than a report needs (70 %): the numbers don't count yet, the report says so. */
-    fun lowCoverage(m: GlucoseMetrics): Boolean = !m.empty && m.tir.coverage < Goal.MIN_COVERAGE
+    fun lowCoverage(m: GlucoseMetrics): Boolean = note(m) != CoverageNote.NONE
+
+    /** How loudly the report says its period lacks data: the lower the coverage, the more it stands out. */
+    fun note(m: GlucoseMetrics): CoverageNote =
+        when {
+            m.empty || m.tir.coverage >= Goal.MIN_COVERAGE -> CoverageNote.NONE
+            m.tir.coverage >= CoverageNote.QUIET.from -> CoverageNote.QUIET
+            m.tir.coverage >= CoverageNote.CLEAR.from -> CoverageNote.CLEAR
+            else -> CoverageNote.STRONG
+        }
+}
+
+/**
+ * The report's coverage note by the share of its period with data (contracts/graph/report/report.json `notes`, the
+ * reasons there): none from 70 % (the consensus), [QUIET] from 50 %, [CLEAR] from 25 %, [STRONG] under a quarter (a
+ * metric beside the value isn't even drawn then: the goals get no verdict).
+ */
+enum class CoverageNote(
+    val from: Double,
+) {
+    NONE(Goal.MIN_COVERAGE),
+    QUIET(0.5),
+    CLEAR(0.25),
+    STRONG(0.0),
 }

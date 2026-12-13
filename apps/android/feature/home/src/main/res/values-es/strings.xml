@@ -287,6 +287,8 @@
         <item quantity="other">No hay lecturas de los últimos %1$d días.</item>
     </plurals>
     <string name="report_low_coverage">Las lecturas cubren solo el %1$s %% de este periodo. Los médicos necesitan al menos un 70 %% para que estos números cuenten.</string>
+    <string name="report_too_little_title">Pocos datos</string>
+    <string name="report_too_little">Las lecturas cubren solo el %1$s %% de este periodo, así que estos números pueden no mostrar cómo va tu glucosa normalmente. Los objetivos no se marcan hasta que las lecturas cubran una cuarta parte.</string>
     <string name="report_very_high">Muy alta</string>
     <string name="report_high">Alta</string>
     <string name="report_above">Por encima del rango</string>

@@ -43,7 +43,7 @@ func cardContext(_ size: CGSize) -> CGContext {
 /// Every fixture set has cases (a moved or emptied folder would let the parameterized tests pass with none).
 @Test(arguments: [
     "freshness/freshness.json", "clock", "sensor", "place/place.json", "mark", "share", "status.json", "labels",
-    "range/range.json", "range/bands.json", "report",
+    "range/range.json", "range/bands.json", "report", "metrics",
 ])
 func fixtureSetHasCases(_ set: String) {
     #expect(!GraphFixtures.cases(set).isEmpty, "\(set) under \(GraphFixtures.dir.path)")
@@ -451,6 +451,11 @@ func fixtureSetHasCases(_ set: String) {
         #expect(GlucoseReport.defaultDays == file.number("opens").map { Int($0) })
         #expect(GlucoseReport.step == file.number("stepS"))
         #expect(Goal.minCoverage == file.number("minCoverage"))
+        let notes = (file["notes"] as? [[String: Any]] ?? []).map(JSON.init)
+        #expect(notes.map { $0.string("note") } == GlucoseReport.CoverageNote.allCases.map(\.rawValue))
+        for n in notes {
+            #expect(GlucoseReport.CoverageNote(rawValue: n.string("note") ?? "")?.from == n.number("from"))
+        }
     }
 
     @Test(arguments: GraphFixtures.cases("report"))
@@ -469,8 +474,38 @@ func fixtureSetHasCases(_ set: String) {
         guard !report.empty else { return }
         #expect(report.coverage == e.string("coverage"))
         #expect(report.lowCoverage == e.bool("lowCoverage"))
+        #expect(report.note.rawValue == e.string("note"))
+        // under a quarter the goals get no verdict
+        #expect(report.rows.allSatisfy { $0.met == nil } == (report.note == .strong))
         #expect(report.rows.first { $0.kind == .target }?.share == e.string("inRange"))
         #expect(report.average.value == "\(Int(e.number("mean") ?? 0)) mg/dL")
+    }
+}
+
+/// contracts/graph/metrics/stored.json: a metric beside the value counts the stored days before the panel's own
+/// (Android `GraphFixtureTest.storedMetrics`).
+@Suite struct StoredMetricsFixtureTests {
+    @Test(arguments: GraphFixtures.cases("metrics"))
+    func window(_ c: JSON) {
+        let held = GraphFixtures.object("metrics/stored.json").number("held") ?? 0
+        var all: [GraphReading] = []
+        for run in c["readings"] as? [[NSNumber]] ?? [] {
+            let r = run.map(\.doubleValue)
+            all += stride(from: r[0], to: r[1], by: r[2]).map { GraphReading(t: now + $0, v: r[3]) }
+        }
+        let chart = all.filter { $0.t >= now - held }
+        let window = c.number("window") ?? 0
+        var config = GraphConfig()
+        config.slots = [RingSpec(window: window)]
+        let bands = config.bands.sane()
+        let slots = SlotNumbers.of(chart, now: now, configs: [config], all: { all })
+        let m = try? #require(slots.metrics(window, bands))
+        let e = c.expect
+        #expect(m.map { ShareText.whole($0.tir.inRange) } == e.string("inRange"))
+        #expect(abs((m?.tir.coverage ?? -1) - (e.number("coverage") ?? 0)) < 0.001)
+        #expect(m.map { Int($0.mean.rounded()) } == e.number("mean").map { Int($0) })
+        // the panel drawing the chart's readings takes them as they are
+        #expect(slots.counted == chart.count)
     }
 }
 

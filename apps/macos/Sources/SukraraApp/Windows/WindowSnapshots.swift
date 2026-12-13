@@ -522,12 +522,15 @@
                         TreatmentsView(model: TreatmentsModel(rows: [], canWrite: false, actions: nil), add: {}).frame(
                             width: 460, height: 300))
                 ))
-            // the report over a synthetic fortnight, a thin week (low coverage), nothing, a quarter, and the 90 days
-            // of a month (low coverage)
+            // the report over a synthetic fortnight, a thin week (low coverage), nothing, a quarter, the 90 days of a
+            // month (low coverage) and the coverage note's levels
             let plan = LaunchPlan(mode: .normal, services: .none, data: .isolated(root: URL(fileURLWithPath: "/tmp")))
             for (name, readingDays, period) in [
                 ("report", 14, 14), ("report-low-coverage", 3, 7), ("report-empty", 0, 14), ("report-90", 90, 90),
                 ("report-90-month", 31, 90),
+                // the coverage note at each loudness: 14, 40, 58 and 81 of 90 days (16 / 44 / 64 / 90 %)
+                ("report-90-cover14", 14, 90), ("report-90-cover40", 40, 90), ("report-90-cover58", 58, 90),
+                ("report-90-cover81", 81, 90),
             ] {
                 let app = AppModel(plan: plan)
                 let now = Date().timeIntervalSince1970

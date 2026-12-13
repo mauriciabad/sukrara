@@ -110,6 +110,16 @@ against its goal) and `mean` (mg/dL, rounded). Covers 90 days full, a 31-day sto
 days on either side of 70 %, readings older than the period, shorter periods inside a 90-day history, 129,600
 one-minute readings, nothing in the period and the 5-minute step.
 
+The coverage note's loudness (`notes`): none from 70 %, `quiet` from 50 %, `clear` from 25 %, `strong` under 25 %
+(the reasons are in the file's `_about`); each case's `note`.
+
+## Metrics over the stored history (`metrics/stored.json`)
+
+Which readings a metric beside the value counts: the whole stored history (90 days), also the days before the 31 the
+card holds (Android `MetricsCache(history, now, older)`, `GraphFixtureTest.storedMetrics`; Mac `SlotNumbers.of(chart,
+all:)`, `StoredMetricsFixtureTests`). A case: `window`, `readings` (as in the report's), `expect` `inRange` (the
+ring's whole number), `coverage`, `mean`; `held` splits the readings into the card's own and the older ones.
+
 ## Time-in-range marks (`mark/*.json`)
 
 The ring's crown / laurel and the % column's crown (docs/FEATURES.md, "Time-in-range marks"). Run by

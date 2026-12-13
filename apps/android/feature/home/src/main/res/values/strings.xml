@@ -318,6 +318,8 @@
         <item quantity="other">No readings in the last %1$d days.</item>
     </plurals>
     <string name="report_low_coverage">Readings cover only %1$s %% of this period. Doctors need at least 70 %% for these numbers to count.</string>
+    <string name="report_too_little_title">Too little data</string>
+    <string name="report_too_little">Readings cover only %1$s %% of this period, so these numbers may not show how your glucose usually goes. Goals aren\'t marked until readings cover a quarter of it.</string>
     <string name="report_very_high">Very high</string>
     <string name="report_high">High</string>
     <string name="report_above">Above range</string>

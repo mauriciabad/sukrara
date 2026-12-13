@@ -131,6 +131,12 @@ class HistoryGallery {
                 Triple("1d", 1, Report.metrics(points, NOW.epochSecond, 1, bands)),
                 Triple("90d", 90, Report.metrics(quarter, NOW.epochSecond, 90, bands)),
                 Triple("90d-month", 90, Report.metrics(points, NOW.epochSecond, 90, bands)),
+                // the coverage note at each loudness: 14, 40, 58 and 81 of 90 days (16 / 44 / 64 / 90 %)
+                *listOf(14, 40, 58, 81)
+                    .map { d ->
+                        val kept = quarter.filter { it.t >= NOW.epochSecond - d * 86_400L }
+                        Triple("90d-cover$d", 90, Report.metrics(kept, NOW.epochSecond, 90, bands))
+                    }.toTypedArray(),
                 Triple("low-coverage", 7, Report.metrics(sparse, NOW.epochSecond, 7, bands)),
                 Triple("empty", 1, Report.metrics(emptyList(), NOW.epochSecond, 1, bands)),
             )
