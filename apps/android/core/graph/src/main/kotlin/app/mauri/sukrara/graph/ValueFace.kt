@@ -466,17 +466,20 @@ internal class ValueFace(
         if (face.trend == TrendMark.ARROW && rate != null && band != null) {
             cv.save()
             cv.translate(x + arrowSize / 2, cy)
-            cv.rotate(motion?.arrowDeg ?: TrendAngle.deg(rate))
-            ValueGlyphs.arrow(
+            ValueGlyphs.mark(
                 cv,
-                arrowSize * ValueGlyphs.ARROW_IN_BOX,
+                rate,
+                band,
+                rec.style.arrows,
+                arrowSize,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     this.color = color
                 },
-                TrendAngle.isDouble(band),
+                deg = motion?.arrowDeg,
+                stack = motion?.stack,
             )
             cv.restore()
-            rec.add("value.trend", markBox, if (TrendAngle.isDouble(band)) "arrow double" else "arrow single")
+            rec.add("value.trend", markBox, TrendAngle.layoutInfo(band, rec.style.arrows))
         } else {
             // no trend (no rate, or struck through): the hollow ring in the arrow's place
             cv.drawCircle(

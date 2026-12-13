@@ -28,6 +28,7 @@ struct ReadingsPane: View {
             }
             rangesSection
             TrendArrowSection(model: model)
+            ArrowStyleSection(model: model)
         }
         .formStyle(.grouped)
     }

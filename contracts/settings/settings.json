@@ -30,7 +30,7 @@
     "settingsFrom": {"values": ["wearer", "custom"], "label": "Followers: Settings from (Their settings / This device's own)"},
     "unit": {"values": ["mgdl", "mmol"], "label": "Glucose unit the values are written in (mg/dL or mmol/L)"},
     "placeOverride": {"values": ["same", "on", "off"], "label": "A place's own value of a switch the app sets for every place (#209, docs/38): Same (as the app; on the Mac, as the menu bar panel), On or Off"},
-    "trend": {"values": ["quick", "balanced", "smooth", "sensor"], "label": "Trend arrow: from the readings, Quick / Balanced / Smooth (weighting 2 / 3 / 5 min), or From the sensor (its own rate); contracts/trend"},
+    "arrowStyle": {"values": ["turning", "stacked"], "label": "Arrow style: Sukrara's turning arrow or stacked arrows (contracts/trend bands.json 'stack')"}, "trend": {"values": ["quick", "balanced", "smooth", "sensor"], "label": "Trend arrow: from the readings, Quick / Balanced / Smooth (weighting 2 / 3 / 5 min), or From the sensor (its own rate); contracts/trend"},
     "markKind": {"values": ["rapid", "long", "carbs", "note"], "label": "Treatments on the graph: the kinds, in label order"},
     "markPart": {"values": ["point", "line", "amount", "time"], "label": "Treatments on the graph: what each kind can show (the marker, the mute line, the amount label, the time label)"},
     "markParts.rapid": {"values": ["point", "line", "amount", "time"], "label": "Rapid insulin: every part"},
@@ -96,6 +96,7 @@
   },
   "settings": [
     {"id": "glucose.trend", "section": "readings", "label": "Trend arrow: where every arrow, spoken trend and the fast alerts take the trend from (contracts/trend, #204)", "type": "enum", "values": ["quick", "balanced", "smooth", "sensor"], "default": "balanced", "mirror": true, "wire": "graph.trend", "android": {"store": "graph", "key": "trend"}, "mac": {"store": "defaults", "key": "trend"}},
+    {"id": "graph.arrowStyle", "section": "readings", "label": "Arrow style: Sukrara's arrow (one arrow turning with the trend's rate, doubled at ±3) or Stacked arrows (MiniMed's look: 0–3 straight arrows by the trend's band, none when steady). Only the look, on every surface that draws the arrow; the trend, its band, the words and the text arrows are the same (#295). Mirrored like the card's other looks: a follower sees the arrows the wearer reads", "type": "enum", "values": ["turning", "stacked"], "default": "turning", "mirror": true, "wire": "graph.arrowStyle", "android": {"store": "graph", "key": "arrowStyle"}, "mac": {"store": "defaults", "key": "arrowStyle"}},
     {"id": "graph.band.veryLow", "section": "readings", "label": "Very low up to", "type": "number", "number": "bandVeryLow", "mirror": true, "wire": "graph.veryLow", "android": {"store": "graph", "key": "bandVeryLow"}, "mac": {"store": "defaults", "key": "bandVeryLow"}},
     {"id": "graph.band.low", "section": "readings", "label": "Low below", "type": "number", "number": "bandLow", "mirror": true, "wire": "graph.low", "android": {"store": "graph", "key": "bandLow"}, "mac": {"store": "defaults", "key": "bandLow"}},
     {"id": "graph.band.tight", "section": "readings", "label": "Very good up to", "type": "number", "number": "bandTight", "mirror": true, "wire": "graph.tight", "android": {"store": "graph", "key": "bandTight"}, "mac": {"store": "defaults", "key": "bandTight"}},

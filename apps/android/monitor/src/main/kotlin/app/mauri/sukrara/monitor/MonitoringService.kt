@@ -197,6 +197,7 @@ class MonitoringService : Service() {
                 sharing = inputs.sharing,
                 bands = inputs.config.bands,
                 unit = inputs.config.unit,
+                arrows = inputs.config.arrows,
                 lockScreen = inputs.lockScreen,
                 lockHide = inputs.lockHide,
             )

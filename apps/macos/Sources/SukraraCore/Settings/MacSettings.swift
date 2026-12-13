@@ -56,6 +56,8 @@ public enum MacSettings {
     public static let unit = SettingSpec(key: SettingsSpec.Keys.unit, defaultValue: GlucoseUnit.mgdl.rawValue)
     /// *Trend arrow* (schema `glucose.trend`, mirrored as `graph.trend`): quick / balanced / smooth / sensor.
     public static let trend = SettingSpec(key: SettingsSpec.Keys.trend, defaultValue: TrendSetting.balanced.rawValue)
+    /// *Arrow style* (schema `graph.arrowStyle`, mirrored): Sukrara's turning arrow or stacked arrows (#295).
+    public static let arrowStyle = SettingSpec(key: SettingsSpec.Keys.arrowStyle, defaultValue: "turning")
     /// *Read Glucose Aloud* from any app with Control-Shift-Command-G (on by default; off when another app needs the keys).
     public static let readAloudShortcut = SettingSpec(key: SettingsSpec.Keys.readAloudShortcut, defaultValue: true)
     /// Let Sukrara through a Focus: alarm-level alerts post Time Sensitive (off by default; #184).

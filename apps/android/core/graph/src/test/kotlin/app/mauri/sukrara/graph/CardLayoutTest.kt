@@ -174,6 +174,7 @@ class CardLayoutTest {
             o["gridHours"].long()?.let { x = x.copy(gridHours = it.toInt()) }
             o["high"].long()?.let { x = x.copy(bands = x.bands.copy(high = it.toInt())) }
             o["unit"].str()?.let { x = x.copy(unit = GlucoseUnit.of(it)) }
+            o["arrows"].str()?.let { x = x.copy(arrows = ArrowStyle.of(it)) }
             when (val m = o["marks"]) {
                 null -> {}
 
@@ -438,7 +439,13 @@ class CardLayoutTest {
     private fun facts(r: Render): Map<String, String> {
         if (r.glyph) {
             // a glyph surface has no card style: only its scene, settings, unit and whether it shows a face
-            return mapOf("scene" to r.scene, "settings" to r.settings, "unit" to r.unit.key, "face" to "${r.faces.isNotEmpty()}") +
+            return mapOf(
+                "scene" to r.scene,
+                "settings" to r.settings,
+                "unit" to r.unit.key,
+                "arrows" to ArrowStyle.TURNING.key,
+                "face" to "${r.faces.isNotEmpty()}",
+            ) +
                 listOf("labels", "side", "hours", "sensorTime", "badge", "ground", "rangeSaid", "rings", "chart", "pctWide", "part", "box")
                     .associateWith { "-" } +
                 mapOf("value" to "glyph", "graph" to "false", "lane2" to "false", "sensorShown" to "false")
@@ -451,6 +458,7 @@ class CardLayoutTest {
             "scene" to r.scene,
             "settings" to r.settings,
             "unit" to st.unit.key,
+            "arrows" to st.arrows.key,
             "face" to "${st.value || (st.graph != null && chart == null && r.layouts.any { it.part == CardPart.ALL })}",
             "value" to "${st.value}",
             "graph" to "${st.graph != null}",
@@ -514,12 +522,9 @@ class CardLayoutTest {
                 val band = f.band
                 listOf(
                     "value.number" to (f.text.orEmpty() + if (f.strike) " struck" else ""),
+                    // a glyph surface draws the face's mark in the person's style; the matrix renders them in the default
                     "value.trend" to
-                        when {
-                            f.trend != TrendMark.ARROW || band == null -> "ring"
-                            TrendAngle.isDouble(band) -> "arrow double"
-                            else -> "arrow single"
-                        },
+                        if (f.trend != TrendMark.ARROW || band == null) "ring" else TrendAngle.layoutInfo(band, ArrowStyle.TURNING),
                 )
             }
 

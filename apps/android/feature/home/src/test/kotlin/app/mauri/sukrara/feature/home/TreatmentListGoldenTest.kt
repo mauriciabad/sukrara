@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.testing.trended
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
+import app.mauri.sukrara.graph.ArrowStyle
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -136,6 +137,7 @@ class TreatmentListGoldenTest {
                             row,
                             NOW,
                             GlucoseUnit.MGDL,
+                            ArrowStyle.TURNING,
                             onOpen = {},
                             onDelete = {},
                             onOpenUpload = {},

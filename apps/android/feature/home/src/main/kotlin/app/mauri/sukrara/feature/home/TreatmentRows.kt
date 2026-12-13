@@ -77,6 +77,7 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.rows.SwipeToDelete
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.Freshness
@@ -151,6 +152,7 @@ internal fun TreatmentRow(
     row: TreatmentRowModel,
     now: Instant,
     unit: GlucoseUnit,
+    arrows: ArrowStyle,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     onOpenUpload: () -> Unit,
@@ -171,7 +173,7 @@ internal fun TreatmentRow(
         }
     Column(modifier) {
         SwipeToDelete(onDelete = onDelete, enabled = changeable) { action ->
-            RowContent(row, label, now, unit, showAgo, justUploaded, onOpenUpload, open.then(action))
+            RowContent(row, label, now, unit, arrows, showAgo, justUploaded, onOpenUpload, open.then(action))
         }
         DeliveryLine(row.delivery, label, onRetry)
     }
@@ -183,6 +185,7 @@ private fun RowContent(
     label: String,
     now: Instant,
     unit: GlucoseUnit,
+    arrows: ArrowStyle,
     showAgo: Boolean,
     justUploaded: Boolean,
     onOpenUpload: () -> Unit,
@@ -237,7 +240,7 @@ private fun RowContent(
         }
         // the mark before the glucose, so the values line up at the end whichever rows have a mark
         UploadMarkButton(row.mark.shown(justUploaded), onOpenUpload)
-        row.glucose?.let { GlucoseThen(it, unit, words) }
+        row.glucose?.let { GlucoseThen(it, unit, arrows, words) }
     }
 }
 
@@ -250,13 +253,14 @@ private fun RowContent(
 private fun GlucoseThen(
     r: Reading,
     unit: GlucoseUnit,
+    arrows: ArrowStyle,
     words: CardWords,
 ) {
     val value = Freshness.valueText(r.mgdl, unit, words.locale)
     val unitWords = stringResource(if (unit == GlucoseUnit.MMOL) GraphR.string.a11y_unit_mmol else GraphR.string.a11y_unit_mgdl)
     val spoken = stringResource(R.string.home_treatment_glucose_then, "$value $unitWords, ${words.trend(r.trend?.band)}")
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    val arrow = remember(r.rate, r.trend?.band) { ValueGlyphs.trendIcon(r.rate, r.trend?.band, ARROW_PX).asImageBitmap() }
+    val arrow = remember(r.rate, r.trend?.band, arrows) { ValueGlyphs.trendIcon(r.rate, r.trend?.band, arrows, ARROW_PX).asImageBitmap() }
     Row(
         Modifier.padding(start = 4.dp, end = 12.dp).clearAndSetSemantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,

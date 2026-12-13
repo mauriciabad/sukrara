@@ -137,6 +137,12 @@
     <string name="st_special_none">None</string>
     <string name="st_special_until_turned_off">Until you turn it off</string>
     <string name="st_ranges_title">Ranges</string>
+    <string name="st_arrow_style">Arrow style</string>
+    <string name="st_arrow_style_turning">Sukrara\'s arrow</string>
+    <string name="st_arrow_style_turning_summary">One arrow that turns with the trend.</string>
+    <string name="st_arrow_style_stacked">Stacked arrows</string>
+    <string name="st_arrow_style_stacked_summary">0 to 3 straight arrows by speed, as on MiniMed pumps.</string>
+    <string name="st_arrow_style_footer">Only the look: the trend, its words and the alerts stay the same.</string>
     <string name="st_trend_title">Trend arrow</string>
     <string name="st_trend_summary">Where every arrow, spoken trend and the fast alerts take the trend from</string>
     <string name="st_places_keywords">per place, notification, widgets, own, different, same as the app</string>

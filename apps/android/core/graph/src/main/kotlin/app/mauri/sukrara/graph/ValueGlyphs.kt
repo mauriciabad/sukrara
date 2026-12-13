@@ -9,7 +9,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.Typeface
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -57,44 +59,129 @@ object ValueGlyphs {
         if (double) cv.drawPath(head(-.34f), fill)
     }
 
-    private fun trend(
+    /**
+     * The stacked arrows' geometry in units of their box's height (contracts/trend `bands.json` `stack`; the Mac's
+     * GlucoseCard.stack*): each arrow's length, head width and length, the head's notch (of its length), the shaft's
+     * width, the pitch between arrows in a square box and at most in a wider one. Three fit a square box.
+     */
+    const val STACK_LENGTH = 0.92f
+    const val STACK_HEAD_WIDTH = 0.30f
+    const val STACK_HEAD_LENGTH = 0.36f
+    const val STACK_NOTCH = 0.72f
+    const val STACK_SHAFT = 0.10f
+    const val STACK_PITCH = 0.35f
+    const val STACK_PITCH_MAX = 0.42f
+
+    /** The pitch between stacked arrows in a [w] × [h] box: as far apart as three fit, at most [STACK_PITCH_MAX]. */
+    fun stackPitch(
+        w: Float,
+        h: Float,
+    ): Float = min(STACK_PITCH_MAX * h, max(0f, (w - STACK_HEAD_WIDTH * h) / 2))
+
+    /**
+     * Up to three straight arrows side by side, centred at the origin in a [w] × [h] box (y-down): [count] of them
+     * (signed: + up, − down; a fraction grows the last one, for motion), none at 0.
+     */
+    fun stacked(
+        cv: Canvas,
+        count: Float,
+        w: Float,
+        h: Float,
+        p: Paint,
+    ) {
+        val n = min(3f, abs(count))
+        if (n <= 0.01f) return
+        val pitch = stackPitch(w, h)
+        val span = (max(n, 1f) - 1) * pitch
+        val l = STACK_LENGTH * h
+        val hw = STACK_HEAD_WIDTH * h / 2
+        val hl = STACK_HEAD_LENGTH * h
+        val sw = STACK_SHAFT * h / 2
+        val tip = -l / 2
+        val notch = tip + hl * STACK_NOTCH
+        val base = tip + hl
+        val fill = Paint(p).apply { style = Paint.Style.FILL }
+        val path =
+            Path().apply {
+                moveTo(0f, tip)
+                lineTo(hw, base)
+                lineTo(sw, notch)
+                lineTo(sw, l / 2)
+                lineTo(-sw, l / 2)
+                lineTo(-sw, notch)
+                lineTo(-hw, base)
+                close()
+            }
+        for (i in 0 until ceil(n).toInt()) {
+            val k = min(1f, n - i)
+            cv.save()
+            cv.translate(-span / 2 + i * pitch, 0f)
+            cv.scale(k, if (count < 0) -k else k)
+            cv.drawPath(path, fill)
+            cv.restore()
+        }
+    }
+
+    /**
+     * THE drawn trend, centred at the origin in a [box] square (the card's mark box): in [arrows] Sukrara's arrow turned
+     * to [TrendAngle.deg] of [rate] (or [deg] while it turns) and doubled with [band] ±3, or the band's stacked arrows
+     * ([stack]: the signed count while it changes); the "no trend" ring when [rate] or [band] is null. [w] = a wider box
+     * the stacked arrows may spread in (a status icon's strip); the turning arrow is [length] long.
+     */
+    fun mark(
         cv: Canvas,
         rate: Double?,
         band: Int?,
-        size: Int,
+        arrows: ArrowStyle,
+        box: Float,
         p: Paint,
+        w: Float = box,
+        length: Float = box * ARROW_IN_BOX,
+        deg: Float? = null,
+        stack: Float? = null,
     ) {
         if (rate == null || band == null) {
             cv.drawCircle(
-                size / 2f,
-                size / 2f,
-                TrendMark.ringRadius(size.toFloat()),
+                0f,
+                0f,
+                TrendMark.ringRadius(box),
                 Paint(p).apply {
                     style = Paint.Style.STROKE
-                    strokeWidth = TrendMark.ringStroke(size.toFloat())
+                    strokeWidth = TrendMark.ringStroke(box)
                 },
             )
             return
         }
-        cv.save()
-        cv.translate(size / 2f, size / 2f)
-        cv.rotate(TrendAngle.deg(rate))
-        arrow(cv, size * 1.02f, p, TrendAngle.isDouble(band))
-        cv.restore()
+        when (arrows) {
+            ArrowStyle.TURNING -> {
+                cv.save()
+                cv.rotate(deg ?: TrendAngle.deg(rate))
+                arrow(cv, length, p, TrendAngle.isDouble(band))
+                cv.restore()
+            }
+
+            ArrowStyle.STACKED -> {
+                stacked(cv, stack ?: TrendAngle.stack(band).toFloat(), w, box, p)
+            }
+        }
     }
 
     /**
-     * The trend alone in a [size] px square: [rate] turns it, [band] doubles it (both only when the look's trend is the
-     * arrow); an alpha mask without [color].
+     * The trend alone in a [size] px square in [arrows]' style: [rate] turns it, [band] doubles or stacks it (both only
+     * when the look's trend is the arrow), three stacked arrows fit the square; an alpha mask without [color].
      */
     fun trendIcon(
         rate: Double?,
         band: Int?,
+        arrows: ArrowStyle,
         size: Int = 96,
         color: Int? = null,
     ): Bitmap =
         Bitmap.createBitmap(size, size, if (color == null) Bitmap.Config.ALPHA_8 else Bitmap.Config.ARGB_8888).also {
-            trend(Canvas(it), rate, band, size, Paint(Paint.ANTI_ALIAS_FLAG).apply { if (color != null) this.color = color })
+            val cv = Canvas(it)
+            cv.translate(size / 2f, size / 2f)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { if (color != null) this.color = color }
+            mark(cv, rate, band, arrows, size.toFloat(), p, length = size * 1.02f)
         }
 
     /** The number paint in the card's rounded face at [px]. */
@@ -123,11 +210,13 @@ object ValueGlyphs {
     }
 
     /**
-     * Alpha-mask small icon: the number fills the width, the arrow (or ring) underneath; struck at half strength.
-     * [trend] false: the number alone, centred (*Notification icon › Value*).
+     * Alpha-mask small icon: the number fills the width, the arrow (or ring) underneath in [arrows]' style (three
+     * stacked arrows spread along the strip under the number); struck at half strength. [trend] false: the number
+     * alone, centred (*Notification icon › Value*).
      */
     fun icon(
         look: GlucoseLook,
+        arrows: ArrowStyle,
         size: Int = 96,
         trend: Boolean = true,
     ): Bitmap {
@@ -159,23 +248,8 @@ object ValueGlyphs {
         val arrowBox = size - numberH - size * 0.04f
         cv.save()
         cv.translate(size / 2f, size - arrowBox / 2)
-        val rate = look.rate
-        val band = look.band
-        if (look.trend == TrendMark.ARROW && rate != null && band != null) {
-            cv.rotate(TrendAngle.deg(rate))
-            arrow(cv, arrowBox * 1.15f, p, TrendAngle.isDouble(band))
-        } else {
-            cv.drawCircle(
-                0f,
-                0f,
-                TrendMark.ringRadius(arrowBox),
-                Paint(p).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth =
-                        TrendMark.ringStroke(arrowBox)
-                },
-            )
-        }
+        val shows = look.trend == TrendMark.ARROW
+        mark(cv, look.rate.takeIf { shows }, look.band.takeIf { shows }, arrows, arrowBox, p, w = size * 0.9f, length = arrowBox * 1.15f)
         cv.restore()
         if (look.strike) cv.restore()
         return bmp

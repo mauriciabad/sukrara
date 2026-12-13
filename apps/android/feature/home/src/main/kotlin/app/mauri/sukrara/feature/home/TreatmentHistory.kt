@@ -161,6 +161,7 @@ fun TreatmentHistoryContent(
                         row,
                         state.now,
                         state.config.unit,
+                        state.config.arrows,
                         onOpen = {
                             if (row.fromPen) callbacks.pen.open(t) else callbacks.onAction(HomeAction.EditTreatment(t.id))
                         },

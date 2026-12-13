@@ -109,6 +109,28 @@ object TrendAngle {
     fun isDouble(band: Int) = abs(band) == 3
 
     /**
+     * The stacked arrows of a band ([ArrowStyle.STACKED], contracts/trend `bands.json` `stack`): how many (0–3), signed
+     * up (+) or down (−).
+     */
+    fun stack(band: Int): Int = band.coerceIn(-3, 3)
+
+    /** What the layout report writes for the drawn mark of [band] in [style] ("arrow single", "stacked 2 up"). */
+    fun layoutInfo(
+        band: Int,
+        style: ArrowStyle,
+    ): String =
+        when (style) {
+            ArrowStyle.TURNING -> {
+                if (isDouble(band)) "arrow double" else "arrow single"
+            }
+
+            ArrowStyle.STACKED -> {
+                val n = stack(band)
+                if (n == 0) "stacked 0" else "stacked ${abs(n)} ${if (n > 0) "up" else "down"}"
+            }
+        }
+
+    /**
      * THE text arrow for a band, for places that can only write text (notification title, alert text), as the Mac menu
      * bar writes them.
      */
@@ -129,6 +151,29 @@ object TrendAngle {
     private val DEGREES = listOf(90f, 90f, 45f, 0f, -45f, -90f, -90f)
     private val SYMBOLS = listOf("⇊", "↓", "↘", "→", "↗", "↑", "⇈")
     private val NIGHTSCOUT = listOf("DoubleDown", "SingleDown", "FortyFiveDown", "Flat", "FortyFiveUp", "SingleUp", "DoubleUp")
+}
+
+/**
+ * How the drawn trend arrow looks (schema `graph.arrowStyle`, #295): only the look, on every surface that draws the
+ * arrow ([ValueGlyphs.trend]); the trend, its band, the words and the text arrows ([TrendAngle.symbol]) are the same.
+ */
+enum class ArrowStyle(
+    val key: String,
+) {
+    /** Sukrara's arrow (the default): one arrow turning with the rate ([TrendAngle.deg]), doubled at ±3. */
+    TURNING("turning"),
+
+    /**
+     * Stacked arrows (MiniMed's look): as many straight arrows as the band ([TrendAngle.stack]: 0–3), up when rising,
+     * down when falling, nothing when steady.
+     */
+    STACKED("stacked"),
+    ;
+
+    companion object {
+        /** A stored value; anything else reads as the default. */
+        fun of(key: String?): ArrowStyle = entries.firstOrNull { it.key == key } ?: TURNING
+    }
 }
 
 /**

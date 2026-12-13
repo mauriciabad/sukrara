@@ -168,9 +168,10 @@ enum MenubarPicture {
 
     private static func markImage(_ title: MenubarTitle, ink: CGColor, scale: CGFloat) -> CGImage? {
         switch title.mark {
-        case .arrow(let rate, let band):
-            GlucoseCard.trendImage(rate: rate, band: band, size: arrowSize, scale: scale, color: ink)
-        case .ring: GlucoseCard.trendImage(rate: nil, band: nil, size: arrowSize, scale: scale, color: ink)
+        case .arrow(let rate, let band, let arrows):
+            GlucoseCard.trendImage(rate: rate, band: band, arrows: arrows, size: arrowSize, scale: scale, color: ink)
+        case .ring:
+            GlucoseCard.trendImage(rate: nil, band: nil, arrows: .turning, size: arrowSize, scale: scale, color: ink)
         case .symbol, .none: nil
         }
     }

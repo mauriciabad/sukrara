@@ -48,6 +48,7 @@ final class WindowCoordinator {
         // the rows' glucose then: the readings the card shows (each with its own trend) and the card's unit
         treatments.readings = { [weak model] in model?.allReadings ?? [] }
         treatments.unit = { [weak model] in model?.unit ?? .mgdl }
+        treatments.arrows = { [weak model] in model?.graph.arrows ?? .turning }
         report = ReportModel(store: store, app: model)
         setup.requestNotifications = requestNotifications
         setup.loginItem = model.loginItem

@@ -324,8 +324,15 @@ ARROWS = [
 ]
 
 
+# Arrow style 'stacked' (#295, schema graph.arrowStyle): the band's straight arrows side by side, the geometry in units
+# of the mark box's height (Android ValueGlyphs.STACK_*, the Mac's GlucoseCard.stack*): three fit a square box.
+STACK = {"length": 0.92, "headWidth": 0.30, "headLength": 0.36, "notch": 0.72, "shaft": 0.10, "pitch": 0.35,
+         "pitchMax": 0.42}
+
+
 def band_doc():
-    arrows = [{"band": b, "text": tx, "double": None if b is None else abs(b) == 3, "words": {"en": en, "es": es},
+    arrows = [{"band": b, "text": tx, "double": None if b is None else abs(b) == 3,
+               "stack": None if b is None else b, "words": {"en": en, "es": es},
                "nightscout": ns} for b, tx, en, es, ns in ARROWS]
     plain = [{"rate": r, "band": plain_band(r)} for r in
              [5.0, 3.0, 2.9, 2.0, 1.99, 1.5, 1.0, 0.99, 0.0, -0.6, -0.99, -1.0, -1.5, -1.99, -2.0, -2.9, -3.0, -5.0]]
@@ -349,7 +356,10 @@ def band_doc():
     seq("doubled at once from a 5-min sensor's second reading", "2 min reach back to the reading 5 min before",
         [-3.5, -3.5, -3.5], step=300)
     seq("a gap restarts", "a step over 12.5 min: no band before, and the hold starts over", [1.1, 0.9, 0.9], step=800)
-    return {"arrows": arrows, "plain": plain, "angles": angles, "sequences": seqs}
+    # the pitch in a box w wide, h tall: as far apart as three fit, at most pitchMax (a status icon's wide strip)
+    fits = [{"w": w, "h": h, "pitch": round(min(STACK["pitchMax"] * h, max(0.0, (w - STACK["headWidth"] * h) / 2)), 6)}
+            for w, h in [(1.0, 1.0), (22.0, 22.0), (15.0, 15.0), (3.0, 1.0), (0.5, 1.0)]]
+    return {"arrows": arrows, "plain": plain, "angles": angles, "stack": STACK, "stackFits": fits, "sequences": seqs}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -506,7 +516,11 @@ def main():
         "THE arrow of a trend (contracts/trend/README.md): 'arrows' = per band (-3 … 3, null = no trend) the text arrow",
         "every text place writes, whether it is drawn doubled, the words TalkBack / VoiceOver say (en, es) and the",
         "Nightscout direction the upload and the local endpoints send; 'plain' = a rate's band with nothing before it;",
-        "'angles' = the drawn arrow's rotation (degrees, y-down: negative = up), continuous; 'sequences' = rates at",
+        "'angles' = the drawn arrow's rotation (degrees, y-down: negative = up), continuous; 'stack' = per band the",
+        "stacked arrows (Arrow style › Stacked arrows, #295: how many, + up / − down, 0 = none) and their geometry in",
+        "units of the mark box's height (each arrow's length, head width and length, notch of the head, shaft; the pitch",
+        "between arrows: in a w × h box min(pitchMax × h, (w − headWidth × h) / 2), 'stackFits': three fit a square at",
+        "0.35); 'sequences' = rates at",
         "readings [epoch s, rate or null] and the band shown at each (hysteresis 0.2; band ±3 only once the rate was",
         "at least 3 for 2 min). Written by python3 tools/trend/cases.py; run by both apps' TrendRate and arrow tests.",
     ], band_doc())

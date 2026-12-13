@@ -81,6 +81,7 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.graph.A11y
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardLayout
 import app.mauri.sukrara.graph.CardModel
 import app.mauri.sukrara.graph.CardMotion
@@ -438,7 +439,7 @@ private fun LiveValue(
 
 /**
  * The panel's value motion (paint only, never layout): a new number rolls in from the previous one (up for a rising
- * value), the arrow turns to the new rate and the value's range colour fades. Reduced motion: drawn still (null).
+ * value), the arrow turns to the new rate (stacked arrows grow in or shrink away) and the value's range colour fades. Reduced motion: drawn still (null).
  * Returned as a function the draw block calls, so the animations' frames redraw the card without recomposing it.
  */
 @Composable
@@ -475,12 +476,18 @@ private fun panelMotion(
     val rate = glucose.latest?.rate
     // the drawn arrow turns with the trend's rate, continuously (contracts/trend), with a short spring between readings
     val angle = animateFloatAsState(rate?.let { TrendAngle.deg(it) } ?: 0f, Motion.arrowTurn(reduced), label = "trend")
+    // the stacked arrows grow in and shrink away one by one as the band changes (through none when it turns over)
+    val band = glucose.latest?.trend?.band
+    val stack = animateFloatAsState(band?.let(TrendAngle::stack)?.toFloat() ?: 0f, Motion.arrowTurn(reduced), label = "stack")
     val latest = glucose.latest
     val target = if (latest == null || look.strike) palette.inkSoft else palette.at(config.bands, latest.mgdl)
     val color = animateColorAsState(Color(target), Motion.defaultEffects(reduced), label = "range")
     if (reduced) return { null }
     val turns = rate != null
-    return { CardMotion(from, roll.value, up, if (turns) angle.value else null, color.value.toArgb()) }
+    val stacks = turns && band != null && config.arrows == ArrowStyle.STACKED
+    return {
+        CardMotion(from, roll.value, up, if (turns) angle.value else null, color.value.toArgb(), if (stacks) stack.value else null)
+    }
 }
 
 /** TalkBack's "double-tap to …" for [action]. */

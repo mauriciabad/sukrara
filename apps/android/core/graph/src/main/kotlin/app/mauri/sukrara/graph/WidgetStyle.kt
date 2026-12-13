@@ -43,11 +43,20 @@ fun widgetCardStyle(
                 sensorTime = sensorTime,
                 bands = config.bands,
                 unit = config.unit,
+                arrows = config.arrows,
             )
         }
 
         CardSurface.WIDGET_GRAPH -> {
-            CardStyle(graph = graph, rings = emptyList(), value = false, sensorTime = sensorTime, bands = config.bands, unit = config.unit)
+            CardStyle(
+                graph = graph,
+                rings = emptyList(),
+                value = false,
+                sensorTime = sensorTime,
+                bands = config.bands,
+                unit = config.unit,
+                arrows = config.arrows,
+            )
         }
 
         CardSurface.WIDGET_COMBINED -> {
@@ -60,6 +69,7 @@ fun widgetCardStyle(
                 sensorTime = sensorTime,
                 bands = config.bands,
                 unit = config.unit,
+                arrows = config.arrows,
             )
         }
 
@@ -95,6 +105,7 @@ fun notificationCardStyle(
         rangeSaid = rangeSaid,
         bands = config.bands,
         unit = config.unit,
+        arrows = config.arrows,
     )
 
 /**
@@ -110,6 +121,7 @@ fun sensorReadyCardStyle(config: GraphConfig): CardStyle =
         sensorTime = config.sensorTime(GraphPlace.APP),
         bands = config.bands,
         unit = config.unit,
+        arrows = config.arrows,
     )
 
 /**

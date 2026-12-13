@@ -205,6 +205,12 @@ public final class SettingsModel {
         set { updateGraph { $0.trend = newValue } }
     }
 
+    /// *Arrow style* (Readings): Sukrara's turning arrow or stacked arrows; mirrored like the trend.
+    public var arrows: ArrowStyle {
+        get { graph.arrows }
+        set { updateGraph { $0.arrows = newValue } }
+    }
+
     /// The newest reading the app shows, with its trend (Readings › Trend arrow's preview); nil = none.
     @ObservationIgnored public var newestReading: () -> Reading? = { nil }
 
@@ -353,6 +359,7 @@ public final class SettingsModel {
         store.set(g.lastWhere.rawValue, for: MacSettings.lastPlace)
         store.set(GraphConfig.slotText(g.lastElse), for: MacSettings.lastElse)
         store.set(g.trend.rawValue, for: MacSettings.trend)
+        store.set(g.arrows.rawValue, for: MacSettings.arrowStyle)
         revision += 1
     }
 

@@ -22,6 +22,7 @@ struct TreatmentRow: View {
     let shown: TreatmentsModel.Shown?
     let glucose: Reading?
     let unit: GlucoseUnit
+    var arrows = ArrowStyle.turning
     let edit: () -> Void
     let delete: () -> Void
     let retry: () -> Void
@@ -86,7 +87,7 @@ struct TreatmentRow: View {
             if canChange && hovering {
                 actions.transition(.opacity)
             }
-            if let glucose { GlucoseThen(reading: glucose, unit: unit) }
+            if let glucose { GlucoseThen(reading: glucose, unit: unit, arrows: arrows) }
         }
         .frame(minHeight: 30)
         .contentShape(Rectangle())
@@ -181,13 +182,15 @@ struct KindLabel: View {
 struct GlucoseThen: View {
     let reading: Reading
     let unit: GlucoseUnit
+    let arrows: ArrowStyle
 
     var body: some View {
         let band = reading.trend?.band
         HStack(spacing: 3) {
             Text(Freshness.valueText(reading.mgdl, unit: unit)).monospacedDigit()
             if let cg = GlucoseCard.trendImage(
-                rate: reading.trend?.rate, band: band, size: 13, scale: 3, color: CGColor(gray: 0, alpha: 1))
+                rate: reading.trend?.rate, band: band, arrows: arrows, size: 13, scale: 3,
+                color: CGColor(gray: 0, alpha: 1))
             {
                 Image(nsImage: Self.template(cg, size: 13)).foregroundStyle(.secondary)
             }

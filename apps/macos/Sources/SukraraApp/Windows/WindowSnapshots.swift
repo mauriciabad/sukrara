@@ -403,8 +403,8 @@
                     ))
             }
             for (name, pane, model, height) in [
-                ("settings-readings", SettingsModel.Pane.readings, own, 1060.0),
-                ("settings-readings-wearer", .readings, fromWearer, 1000),
+                ("settings-readings", SettingsModel.Pane.readings, own, 1300.0),
+                ("settings-readings-wearer", .readings, fromWearer, 1200),
                 ("settings-graph", .graph, own, 1280),
                 ("settings-graph-wearer", .graph, fromWearer, 860),
                 ("settings-metrics", .metrics, own, 1340),

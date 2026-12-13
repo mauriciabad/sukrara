@@ -5,6 +5,8 @@ package app.mauri.sukrara.graph
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.TreatmentKind
@@ -124,6 +126,34 @@ class CardScreenshotTest {
         val es = Locale.forLanguageTag("es-ES")
         Locale.setDefault(es)
         for ((name, model) in scenes(Scenes.words(es))) shoot("es-$name", model, dark = false, large = false)
+    }
+
+    /**
+     * *Arrow style › Stacked arrows* (#295): the card with one, two and three arrows up and down
+     * (`card-stacked-<dir><n>-<theme>`), and the small glyphs that draw them for every band, ↓↓↓ … ↑↑↑: the Live Update
+     * chip / notification icon (63 px) over the status bar icon under its number (66 px), black on white
+     * (`glyphs-stacked`).
+     */
+    @Test
+    fun stackedArrows() {
+        val st = style.copy(arrows = ArrowStyle.STACKED)
+        val w = Scenes.words()
+        val rates = listOf("up1" to 1.4, "up2" to 2.4, "up3" to 3.4, "down1" to -1.2, "down2" to -2.2, "down3" to -3.4)
+        for ((name, rate) in rates) {
+            val model = Scenes.model(Scenes.day(140, rate = rate), w)
+            for (dark in listOf(false, true)) shoot("stacked-$name", model, dark, large = false, st = st)
+        }
+        val n = 63
+        val cell = n + 12
+        val bmp = Bitmap.createBitmap(cell * 7, n * 2 + 3, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp).apply { drawColor(Color.WHITE) }
+        val ink = Paint().apply { color = Color.BLACK }
+        for ((i, band) in (-3..3).withIndex()) {
+            cv.drawBitmap(ValueGlyphs.trendIcon(band * 0.9, band, ArrowStyle.STACKED, n), i * cell + 6f, 0f, ink)
+            val look = Freshness.look(sgv = 140, t = Scenes.NOW - 30, rate = band * 0.9, nowS = Scenes.NOW, band = band)
+            cv.drawBitmap(ValueGlyphs.icon(look, ArrowStyle.STACKED, n + 3), i * cell + 4.5f, n.toFloat(), ink)
+        }
+        bmp.captureRoboImage("build/goldens/glyphs-stacked.png", roborazziOptions = GOLDEN)
     }
 
     /**

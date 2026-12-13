@@ -41,9 +41,12 @@
                                 let name =
                                     "\(surface.rawValue)-\(Int(size.width))x\(Int(size.height))-\(state)-\(unit.rawValue)-"
                                     + "\(dark ? "dark" : "light")\(dimmed ? "-dimmed" : "").png"
+                                // Arrow style › Stacked arrows (#295): the states named so draw them
+                                var config = GraphConfig()
+                                if state.hasPrefix("stacked") { config.arrows = .stacked }
                                 try write(
-                                    surface, size: size, data: data, unit: unit, dark: dark, dimmed: dimmed,
-                                    to: dir.appending(path: name))
+                                    surface, size: size, config: config, data: data, unit: unit, dark: dark,
+                                    dimmed: dimmed, to: dir.appending(path: name))
                                 count += 1
                             }
                         }
@@ -108,6 +111,10 @@
                 ),
                 // out of range without an action pill: the range in words (#26)
                 ("lowquiet", CardData(readings: ending(60, 64, -1.2), sensor: sensor, now: now)),
+                // Arrow style › Stacked arrows (#295): three up, two down, none when steady
+                ("stacked-up3", CardData(readings: ending(60, 176, 3.4), sensor: sensor, now: now)),
+                ("stacked-down2", CardData(readings: ending(60, 96, -2.4), sensor: sensor, now: now)),
+                ("stacked-steady", CardData(readings: ending(60, 120, 0.2), sensor: sensor, now: now)),
                 (
                     "highmuted",
                     CardData(
@@ -118,8 +125,8 @@
         }
 
         private static func write(
-            _ surface: CardSurface, size: CGSize, data: CardData, unit: GlucoseUnit, dark: Bool, dimmed: Bool,
-            to url: URL
+            _ surface: CardSurface, size: CGSize, config: GraphConfig, data: CardData, unit: GlucoseUnit, dark: Bool,
+            dimmed: Bool, to url: URL
         ) throws {
             let widget = [CardSurface.widgetValue, .widgetGraph, .widgetCombined].contains(surface)
             // a widget: its picture as the widget hands it over (the card on its own background, over the margins)
@@ -127,10 +134,10 @@
                 let card =
                     widget
                     ? GlucoseCard.widgetImage(
-                        surface: surface, size: size, config: GraphConfig(), data: data, unit: unit, dark: dark,
+                        surface: surface, size: size, config: config, data: data, unit: unit, dark: dark,
                         tinted: false, scale: 2, overflow: 12)
                     : GlucoseCard.image(
-                        surface: surface, size: size, config: GraphConfig(), data: data, unit: unit, dark: dark,
+                        surface: surface, size: size, config: config, data: data, unit: unit, dark: dark,
                         overflow: 12),
                 let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
             else { throw SnapError.render(url.lastPathComponent) }

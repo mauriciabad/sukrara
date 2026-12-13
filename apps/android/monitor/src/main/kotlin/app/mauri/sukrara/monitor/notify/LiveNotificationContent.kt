@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.RangeState
 import app.mauri.sukrara.graph.TrendMark
@@ -46,6 +47,8 @@ data class NotificationPrefs(
     val bands: Bands = Bands(),
     /** The person's glucose unit: the title's value and unit (`general.unit`). */
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
+    /** How the small icon and the chip draw the trend arrow (`graph.arrowStyle`). */
+    val arrows: ArrowStyle = ArrowStyle.TURNING,
     /** The value shows on the lock screen (`statusbar.lockScreen`, #94); off = private, a public "Monitoring" there. */
     val lockScreen: Boolean = true,
     /**
@@ -83,6 +86,8 @@ data class LiveNotificationContent(
     /** The trend's rate (mg/dL/min) the [Icon.TREND] arrow turns by and its band (doubled at ±3; contracts/trend). */
     val trendRate: Double? = null,
     val trendBand: Int? = null,
+    /** How the small icon draws the arrow ([NotificationPrefs.arrows]). */
+    val arrows: ArrowStyle = ArrowStyle.TURNING,
     /** The reading's time, shown once it's late. */
     val readingAt: Instant?,
     val tap: Target,
@@ -304,6 +309,7 @@ data class LiveNotificationContent(
                 icon = icon,
                 trendRate = look.rate.takeIf { look.trend == TrendMark.ARROW },
                 trendBand = look.band.takeIf { look.trend == TrendMark.ARROW },
+                arrows = prefs.arrows,
                 readingAt = if (look.fresh.showTime) reading.t else null,
                 tap = Target.QuickTreatment(),
                 actions = if (look.ended && state.spec?.owner == true) listOf(REPLACE_SENSOR) else emptyList(),

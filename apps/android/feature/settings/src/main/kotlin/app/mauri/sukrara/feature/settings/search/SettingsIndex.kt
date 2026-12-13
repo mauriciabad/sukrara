@@ -698,6 +698,12 @@ object SettingsIndex {
             )
             rows(
                 readings,
+                R.string.st_arrow_style,
+                R.string.st_arrow_style_turning to R.string.st_arrow_style_turning_summary,
+                R.string.st_arrow_style_stacked to R.string.st_arrow_style_stacked_summary,
+            )
+            rows(
+                readings,
                 R.string.st_ranges_title,
                 R.string.st_band_very_low to null,
                 R.string.st_band_low to null,

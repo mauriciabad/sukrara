@@ -101,6 +101,7 @@ extension CardSurface {
         if let n = overrides.slots { st.maxSlots = Swift.max(0, Swift.min(Slots.maxCount, n)) }
         st.sensor = sensor
         st.pause = pause
+        st.arrows = cfg.arrows
         return st.speaking(words)
     }
 }

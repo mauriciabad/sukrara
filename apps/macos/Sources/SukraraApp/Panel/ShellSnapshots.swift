@@ -179,7 +179,10 @@
             }
 
             // the title alone, as a following Mac draws it for a reading (#8: its inks on every kind of bar)
-            func title(_ readings: [Reading], style: MenubarStyle = MenubarStyle(), unit: GlucoseUnit = .mgdl)
+            func title(
+                _ readings: [Reading], style: MenubarStyle = MenubarStyle(), unit: GlucoseUnit = .mgdl,
+                arrows: ArrowStyle = .turning
+            )
                 -> MenubarTitle
             {
                 let controller = AlertController(
@@ -196,6 +199,7 @@
                 snapshot.link = .following(wearer: "Marta", canWrite: true)
                 snapshot.readings = readings
                 model.apply(snapshot)
+                model.graph.arrows = arrows
                 controller.refreshUI()
                 return model.menubarTitle
             }
@@ -231,6 +235,26 @@
                         }))
             }
             let inks = strips(MenubarStyle())
+            // Arrow style › Stacked arrows (#295): every band, ↓↓↓ … ↑↑↑ (none when steady), the arrow alone and with
+            // the sparkline, on every kind of bar
+            let stackedValues = [
+                leading(84, rate: -3.4), leading(96, rate: -2.4), leading(108, rate: -1.4), leading(120, rate: 0.2),
+                leading(132, rate: 1.4), leading(150, rate: 2.4), leading(176, rate: 3.4),
+            ]
+            func stackedStrips(_ style: MenubarStyle) -> Scene {
+                let titles = stackedValues.map { title($0, style: style, arrows: .stacked) }
+                return Scene(
+                    view: AnyView(
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(MenubarStrip.Ground.allCases, id: \.self) { ground in
+                                HStack(spacing: 0) {
+                                    ForEach(titles.indices, id: \.self) {
+                                        MenubarStrip(title: titles[$0], ground: ground)
+                                    }
+                                }
+                            }
+                        }))
+            }
             // every menu bar style (#258, #219): value text / pill when very low or very high / pill, coloured or in
             // the bar's ink, the arrow or the sparkline
             var styles: [(String, Scene)] = []
@@ -369,6 +393,8 @@
             return nightscout + libreLinkUp + careLink + styles + [
                 // in range, every range's colour and stale on the bar, over a wallpaper and with Reduce Transparency
                 ("menubar-inks", inks),
+                ("menubar-stacked", stackedStrips(MenubarStyle(trend: .arrow))),
+                ("menubar-stacked-spark", stackedStrips(MenubarStyle())),
                 ("panel-following", scene(readings: ending(112, rate: -0.4))),
                 ("panel-low", scene(readings: ending(62, rate: -1.6))),
                 ("panel-high", scene(readings: ending(246, rate: 1.2))),

@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
@@ -132,10 +133,10 @@ class RootStatusBar(
             combine(
                 hub,
                 combine(prefs, lockPrefs, ::Pair),
-                graphConfig.map { it.bands to it.unit },
+                graphConfig.map { Triple(it.bands, it.unit, it.arrows) },
                 access.state,
                 ticks,
-            ) { s, (p, lock), (bands, unit), a, _ -> Input(s, p, bands, a.granted, unit, lock, a.module) }
+            ) { s, (p, lock), (bands, unit, arrows), a, _ -> Input(s, p, bands, a.granted, unit, lock, a.module, arrows) }
                 .conflate()
                 .catch { Log.w(TAG, "inputs failed: ${it.javaClass.simpleName}") }
                 .collect {
@@ -181,6 +182,7 @@ class RootStatusBar(
         val unit: GlucoseUnit,
         val lock: LockPrefs,
         val module: ModuleState,
+        val arrows: ArrowStyle,
     )
 
     private suspend fun apply(input: Input) {
@@ -196,7 +198,7 @@ class RootStatusBar(
         val res = context.resources
 
         fun hook(iconsShown: Boolean) =
-            hookState(input.state, input.prefs, input.bands, input.unit, input.lock).copy(iconsShown = iconsShown).let {
+            hookState(input.state, input.prefs, input.bands, input.unit, input.lock, input.arrows).copy(iconsShown = iconsShown).let {
                 if (it.text) it.copy(spoken = SystemUiWords.text(input.state, it, input.bands, now, res)) else it
             }
 
@@ -213,7 +215,7 @@ class RootStatusBar(
         val tint = IconTint(input.prefs, input.bands)
         val iconsShown =
             if (wantIcons) {
-                val plan = SlotIcons.plan(look(input.state, now), SystemUiWords.icons(input.state, input.bands, now, res))
+                val plan = SlotIcons.plan(look(input.state, now), SystemUiWords.icons(input.state, input.bands, now, res), input.arrows)
                 show(plan, redraw = expected && tint != lastTint)
             } else {
                 stopDaemon()
@@ -393,6 +395,7 @@ class RootStatusBar(
             bands: Bands,
             unit: GlucoseUnit,
             lock: LockPrefs = LockPrefs(on = false, look = LockLook()),
+            arrows: ArrowStyle = ArrowStyle.TURNING,
         ): HookState {
             val latest = s.latest
             val sensor = s.sensor
@@ -412,6 +415,7 @@ class RootStatusBar(
                 unit = unit,
                 lockWidget = lock.on,
                 lockLook = lock.look,
+                arrows = arrows,
             )
         }
     }

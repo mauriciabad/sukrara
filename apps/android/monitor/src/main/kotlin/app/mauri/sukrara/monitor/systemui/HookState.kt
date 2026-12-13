@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LockAppearance
 import app.mauri.sukrara.core.model.LockBackground
 import app.mauri.sukrara.core.model.LockLook
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -47,6 +48,8 @@ data class HookState(
     val lockLook: LockLook = LockLook(),
     /** The age (s) the newest reading turns old at ([GlucosePoint.staleS]: its source's cadence and delay). */
     val staleS: Long? = null,
+    /** How the module and the slot icons draw the trend arrow (`graph.arrowStyle`). */
+    val arrows: ArrowStyle = ArrowStyle.TURNING,
 ) {
     /** The newest reading for the card's decision, or null. */
     fun latest(): GlucosePoint? = if (mgdl > 0) GlucosePoint(atS, mgdl, rate, band ?: rate?.let(TrendAngle::step), staleS) else null
@@ -76,6 +79,7 @@ data class HookState(
             putLong(READY_AT, readyAtS)
             putBoolean(ICONS_SHOWN, iconsShown)
             putString(UNIT, unit.key)
+            putString(ARROWS, arrows.key)
             putStringArray(SPOKEN_KEYS, spoken.keys.toTypedArray())
             putStringArray(SPOKEN, spoken.values.toTypedArray())
             putBoolean(LOCK_WIDGET, lockWidget)
@@ -98,6 +102,7 @@ data class HookState(
         private const val READY_AT = "readyAt"
         private const val ICONS_SHOWN = "iconsShown"
         private const val UNIT = "unit"
+        private const val ARROWS = "arrows"
         private const val SPOKEN_KEYS = "spokenKeys"
         private const val SPOKEN = "spoken"
         private const val LOCK_WIDGET = "lockWidget"
@@ -135,6 +140,7 @@ data class HookState(
                 readyAtS = b.getLong(READY_AT, 0).coerceAtLeast(0),
                 iconsShown = b.getBoolean(ICONS_SHOWN, false),
                 unit = GlucoseUnit.of(b.getString(UNIT)),
+                arrows = ArrowStyle.of(b.getString(ARROWS)),
                 spoken = spoken(b.getStringArray(SPOKEN_KEYS), b.getStringArray(SPOKEN)),
                 lockWidget = b.getBoolean(LOCK_WIDGET, false),
                 lockLook = LockLook(LockBackground.of(b.getString(LOCK_BACKGROUND)), LockAppearance.of(b.getString(LOCK_APPEARANCE))),

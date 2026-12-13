@@ -150,6 +150,7 @@ class FollowerSettingsBridge(
                     GraphSettings.ColumnCrown,
                     GraphSettings.RingMarks,
                     GraphSettings.RingRange,
+                    GraphSettings.Arrows,
                     GraphSettings.Last,
                     GraphSettings.LastPlace,
                     GraphSettings.Slots,

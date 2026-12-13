@@ -55,6 +55,7 @@ import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GlucoseCard
@@ -89,6 +90,8 @@ data class TrendArrowUi(
     val choice: TrendSetting,
     val previews: Map<TrendSetting, TrendPreview>,
     val unit: GlucoseUnit,
+    /** How the previews draw the arrow (*Arrow style*). */
+    val arrows: ArrowStyle = ArrowStyle.TURNING,
 ) {
     val shown: TrendPreview get() = previews.getValue(choice)
 }
@@ -108,8 +111,9 @@ class TrendArrowViewModel(
             TrendReadings.setting(settings),
             recent,
             settings.flow(GraphSettings.GlucoseUnitSetting),
-        ) { choice, readings, unit ->
-            GlucoseUnit.of(unit).let { u -> TrendArrowUi(choice, TrendArrowPreview.of(readings, clock.now(), u), u) }
+            settings.flow(GraphSettings.Arrows),
+        ) { choice, readings, unit, arrows ->
+            GlucoseUnit.of(unit).let { u -> TrendArrowUi(choice, TrendArrowPreview.of(readings, clock.now(), u), u, ArrowStyle.of(arrows)) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun choose(s: TrendSetting) {
@@ -164,7 +168,7 @@ fun TrendArrowContent(
                     onSelect = { onChoose(s) },
                     summary = stringResource(s.summary),
                     enabled = !readOnly,
-                    leading = { ArrowMark(ui.previews.getValue(s).look, 24.dp) },
+                    leading = { ArrowMark(ui.previews.getValue(s).look, ui.arrows, 24.dp) },
                 )
             }
         }
@@ -288,7 +292,7 @@ private fun TrendPreviewCard(ui: TrendArrowUi) {
                     style = MaterialTheme.typography.displaySmall,
                     textDecoration = if (look?.strike == true) TextDecoration.LineThrough else null,
                 )
-                ArrowMark(look, 40.dp)
+                ArrowMark(look, ui.arrows, 40.dp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 lines.forEachIndexed { i, l ->
@@ -304,25 +308,18 @@ private fun TrendPreviewCard(ui: TrendArrowUi) {
 }
 
 /**
- * The face's trend mark at [size]: the card's arrow (doubled at band ±3) turned to the trend's angle with a short
- * spring, or the "no trend" ring. Decorative: the rows and the preview say it in words.
+ * The face's trend mark at [size] in the *Arrow style* ([TrendMarkPicture]: the card's arrow turned to the trend's
+ * angle with a short spring, or its stacked arrows), or the "no trend" ring. Decorative: the rows and the preview say
+ * it in words.
  */
 @Composable
 private fun ArrowMark(
     look: GlucoseLook?,
+    arrows: ArrowStyle,
     size: Dp,
 ) {
     val arrow = look?.takeIf { it.trend == TrendMark.ARROW && it.rate != null && it.band != null }
-    val doubled = arrow?.band?.let(TrendAngle::isDouble) == true
-    val bitmap = remember(arrow == null, doubled) { ValueGlyphs.trendIcon(arrow?.let { 0.0 }, arrow?.let { if (doubled) 3 else 0 }) }
-    val reduced = LocalReducedMotion.current
-    val deg by animateFloatAsState(arrow?.rate?.let(TrendAngle::deg) ?: 0f, Motion.arrowTurn(reduced), label = "trend-preview")
-    Image(
-        bitmap.asImageBitmap(),
-        contentDescription = null,
-        modifier = Modifier.size(size).graphicsLayer { rotationZ = deg },
-        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
-    )
+    TrendMarkPicture(arrow?.rate, arrow?.band, arrows, size)
 }
 
 /** A rate as the preview writes it: signed, in the person's unit ("+1.1 mg/dL/min", "−0.02 mmol/L/min"), the unit never broken at a slash. */

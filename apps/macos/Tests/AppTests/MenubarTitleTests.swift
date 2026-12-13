@@ -149,6 +149,27 @@ import Testing
         #expect(t.tooltip.contains("Alerts muted · 10 min left"))
     }
 
+    /// *Arrow style › Stacked arrows* (#295): the mark carries the style, the text arrow and the words stay the band's,
+    /// and the title keeps its width when steady draws nothing (the menu bar doesn't shift).
+    @Test func stackedArrowsKeepTheTextAndTheWidth() {
+        let now = clock.now.timeIntervalSince1970
+        var config = GraphConfig()
+        config.arrows = .stacked
+        func stacked(_ rate: Double) -> MenubarTitle {
+            let data = CardData(readings: [GraphReading(t: now - 60, v: 112, rate: rate)], now: now)
+            return MenubarTitle.of(
+                look: GlucoseCard.face(data, unit: .mgdl, surface: .menubarTitle), data: data, config: config,
+                spoken: "", alerts: .idle, reason: nil)
+        }
+        let falling = stacked(-2.4)
+        #expect(falling.mark == .arrow(rate: -2.4, band: -2, arrows: .stacked))
+        #expect(falling.text == "112 ↓")
+        let steady = stacked(0.2)
+        #expect(steady.text == "112 →")
+        #expect(MenubarPicture.size(steady) == MenubarPicture.size(falling))
+        #expect(MenubarPicture.size(steady) == MenubarPicture.size(title(minutesAgo: 1)))
+    }
+
     /// The title-state matrix: every state the status item can be in, its value, mark, ink and tooltip.
     @Test func titleStateMatrix() {
         let now = clock.now.timeIntervalSince1970

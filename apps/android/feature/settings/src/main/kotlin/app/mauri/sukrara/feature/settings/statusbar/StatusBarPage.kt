@@ -41,6 +41,7 @@ import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphSettings
 import kotlinx.coroutines.flow.Flow
@@ -72,6 +73,8 @@ data class NotificationPagePrefs(
     val alertsInside: Boolean,
     /** The newest reading as the card shows it, for the icon picker's pictures; null without one. */
     val look: GlucoseLook? = null,
+    /** How the pictures draw the arrow (`graph.arrowStyle`). */
+    val arrows: ArrowStyle = ArrowStyle.TURNING,
 )
 
 /**
@@ -90,10 +93,10 @@ class StatusBarViewModel(
     recent: Flow<List<Reading>> = flowOf(emptyList()),
     private val clock: Clock? = null,
 ) : ViewModel() {
-    private val look: Flow<GlucoseLook?> =
-        combine(recent, settings.flow(GraphSettings.GlucoseUnitSetting)) { readings, unit ->
-            clock?.let { NotificationIconPreview.look(readings, it.now(), GlucoseUnit.of(unit)) }
-        }.onStart { emit(null) }
+    private val look: Flow<Pair<GlucoseLook?, ArrowStyle>> =
+        combine(recent, settings.flow(GraphSettings.GlucoseUnitSetting), settings.flow(GraphSettings.Arrows)) { readings, unit, arrows ->
+            clock?.let { NotificationIconPreview.look(readings, it.now(), GlucoseUnit.of(unit)) } to ArrowStyle.of(arrows)
+        }.onStart { emit(null to ArrowStyle.TURNING) }
 
     val prefs: StateFlow<NotificationPagePrefs?> =
         combine(
@@ -103,7 +106,17 @@ class StatusBarViewModel(
             combine(settings.flow(SurfaceSettings.RootPosition), settings.flow(SurfaceSettings.RootColor), ::Pair),
             combine(settings.flow(SurfaceSettings.SeparateAlerts), look, ::Pair),
         ) { style, icon, (lock, colorize), (position, color), (separate, look) ->
-            NotificationPagePrefs(style, icon, lock, colorize, position, color, alertsInside = !separate, look = look)
+            NotificationPagePrefs(
+                style,
+                icon,
+                lock,
+                colorize,
+                position,
+                color,
+                alertsInside = !separate,
+                look = look.first,
+                arrows = look.second,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val access: StateFlow<SystemAccessState> = systemAccess.state
@@ -284,7 +297,7 @@ fun StatusBarContent(
         // the chosen one's own rows (what the status bar shows)
         if (style == NotificationStyle.Text) RootChoiceRows(prefs, access, busy, problem, actions) { choosing = true }
         val shown = android.shown && style != NotificationStyle.Off
-        if (shown) NotificationIconPicker(style, prefs.icon, prefs.look, access.module.active, actions.setIcon)
+        if (shown) NotificationIconPicker(style, prefs.icon, prefs.look, prefs.arrows, access.module.active, actions.setIcon)
         // the notification's own rows
         SettingsGroup(title = stringResource(R.string.st_statusbar_notification)) {
             if (style == NotificationStyle.Text) {

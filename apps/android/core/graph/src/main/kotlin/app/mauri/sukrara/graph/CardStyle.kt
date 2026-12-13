@@ -189,6 +189,8 @@ data class CardStyle(
      * spoken sentence (contracts/settings/units.json). Also on a card without a chart; no default either.
      */
     val unit: GlucoseUnit,
+    /** How the trend arrow is drawn ([GraphConfig.arrows], `graph.arrowStyle`). */
+    val arrows: ArrowStyle = ArrowStyle.TURNING,
 )
 
 /**
@@ -206,7 +208,8 @@ enum class SensorSpot {
 
 /**
  * The app panel's value animation (paint only, never layout): the previous text [prev] rolling into the new one as
- * [roll] goes 0 → 1 ([up] = a rising value), the arrow at [arrowDeg] and the value in [color] while they ease. Null
+ * [roll] goes 0 → 1 ([up] = a rising value), the arrow at [arrowDeg] (the stacked arrows at [stack]) and the value in
+ * [color] while they ease. Null
  * (or reduced motion) = drawn still.
  */
 data class CardMotion(
@@ -215,4 +218,6 @@ data class CardMotion(
     val up: Boolean,
     val arrowDeg: Float?,
     val color: Int?,
+    /** The stacked arrows' signed count while it changes ([TrendAngle.stack], easing between bands); null = still. */
+    val stack: Float? = null,
 )

@@ -17,12 +17,13 @@ extension GlucoseCard {
     /// The SF Symbol a text place shows instead of a value for no readings for 20 min.
     public static let noReadingsSymbol = GlucoseLook.noReadingsSymbol
 
-    /// The trend mark as a picture for text places that can show one (the menu bar): THE card's arrow at
-    /// `TrendAngle.deg` of `rate`, doubled with `band` ±3, or the "no trend" ring for `rate` nil. `size` points square,
-    /// `scale` pixels per point, drawn in `color`.
-    public static func trendImage(rate: Double?, band: Int?, size: CGFloat, scale: CGFloat = 2, color: CGColor)
-        -> CGImage?
-    {
+    /// The trend mark as a picture for text places that can show one (the menu bar): THE card's arrow in `arrows`'
+    /// style (`drawTrend`: turned to `TrendAngle.deg` of `rate` and doubled with `band` ±3, or the band's stacked
+    /// arrows, none when steady), or the "no trend" ring for `rate` nil. `size` points square (three stacked arrows
+    /// fit it at `stackPitch`), `scale` pixels per point, drawn in `color`.
+    public static func trendImage(
+        rate: Double?, band: Int?, arrows: ArrowStyle, size: CGFloat, scale: CGFloat = 2, color: CGColor
+    ) -> CGImage? {
         let px = max(4, Int(size * scale))
         guard
             let ctx = CGContext(
@@ -35,8 +36,14 @@ extension GlucoseCard {
         ctx.scaleBy(x: scale, y: -scale)
         ctx.translateBy(x: size / 2, y: size / 2)
         if let rate {
-            ctx.rotate(by: CGFloat(TrendAngle.deg(rate)) * .pi / 180)
-            drawArrow(ctx, scale: size, color: color, double: band.map { TrendAngle.isDouble(band: $0) } ?? false)
+            switch arrows {
+            case .turning:
+                ctx.rotate(by: CGFloat(TrendAngle.deg(rate)) * .pi / 180)
+                drawArrow(ctx, scale: size, color: color, double: band.map { TrendAngle.isDouble(band: $0) } ?? false)
+            case .stacked:
+                let n = TrendAngle.stack(band: band ?? TrendRate.plainBand(rate))
+                drawStacked(ctx, count: Double(n), width: size, height: size, color: color)
+            }
         } else {
             let r = TrendMark.ringRadius(size)
             ctx.setStrokeColor(color)

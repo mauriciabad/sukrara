@@ -30,6 +30,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import app.mauri.sukrara.core.data.settings.HookPosition
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.TrendMark
@@ -1016,6 +1017,7 @@ class SystemUiHook : XposedModule() {
                             arrow.also {
                                 it.rate = if (v.mark == HookText.Mark.ARROW) v.rate else null
                                 it.band = if (v.mark == HookText.Mark.ARROW) v.band else null
+                                it.arrows = st.arrows
                                 it.color = v.color
                             }
                         }
@@ -1040,31 +1042,24 @@ class SystemUiHook : XposedModule() {
             }
     }
 
-    /** The card's arrow ([ValueGlyphs.arrow]) or "no trend" ring, as a Drawable. */
+    /**
+     * The card's trend mark ([ValueGlyphs.mark]: the arrow in the *Arrow style*, three stacked arrows fit its square)
+     * or "no trend" ring, as a Drawable.
+     */
     private class ArrowDrawable : Drawable() {
         var rate: Double? = null
         var band: Int? = null
+        var arrows = ArrowStyle.TURNING
         var color = 0
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         override fun draw(cv: Canvas) {
             val b = bounds
             paint.color = color
-            val rate = rate
-            val band = band
+            val w = b.width().toFloat()
             cv.save()
             cv.translate(b.exactCenterX(), b.exactCenterY())
-            if (rate == null || band == null) {
-                val p =
-                    Paint(paint).apply {
-                        style = Paint.Style.STROKE
-                        strokeWidth = TrendMark.ringStroke(b.width().toFloat())
-                    }
-                cv.drawCircle(0f, 0f, TrendMark.ringRadius(b.width().toFloat()), p)
-            } else {
-                cv.rotate(TrendAngle.deg(rate))
-                ValueGlyphs.arrow(cv, b.width().toFloat(), paint, TrendAngle.isDouble(band))
-            }
+            ValueGlyphs.mark(cv, rate, band, arrows, w, paint, length = w)
             cv.restore()
         }
 

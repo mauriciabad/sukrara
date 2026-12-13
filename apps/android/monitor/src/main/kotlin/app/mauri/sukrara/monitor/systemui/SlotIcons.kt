@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.systemui
 
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.TrendMark
@@ -69,7 +70,8 @@ object SlotIcons {
     }
 
     /**
-     * The icons for [look]: fresh or late = the number and the trend arrow (5° steps, a double arrow from ±3); from
+     * The icons for [look]: fresh or late = the number and the trend arrow (its band's, a double arrow from ±3; in
+     * [arrows]' style: the band's stacked arrows, none when steady); from
      * 5 min the number struck through at half strength beside the struck "no trend" ring; from 20 min only the "no
      * readings" icon in the trend slot; an ended sensor the flag. A warming-up sensor shows nothing: there is no number
      * to draw yet (the notification and the card show the countdown). TalkBack says [words] after each icon's mark,
@@ -78,6 +80,7 @@ object SlotIcons {
     fun plan(
         look: GlucoseLook,
         words: Words,
+        arrows: ArrowStyle = ArrowStyle.TURNING,
     ): Plan =
         when (look.state) {
             GlucoseLook.State.ENDED -> {
@@ -105,7 +108,7 @@ object SlotIcons {
                 val band = look.band
                 val trend =
                     when {
-                        look.trend == TrendMark.ARROW && band != null -> trendDrawable(band)
+                        look.trend == TrendMark.ARROW && band != null -> trendDrawable(band, arrows)
                         look.strike -> "sb_t_none_s"
                         else -> "sb_t_none"
                     }
@@ -114,13 +117,24 @@ object SlotIcons {
         }
 
     /**
-     * The arrow for the trend's text [band] (contracts/trend): one pre-drawn drawable per band (system icons can't
-     * rotate freely), so it matches the text arrow and the words; the card turns its own arrow with the rate.
+     * The arrow for the trend's text [band] (contracts/trend) in [arrows]' style: one pre-drawn drawable per band
+     * (system icons can't rotate freely), so it matches the text arrow and the words; the card turns its own arrow with
+     * the rate. Stacked arrows: the band's ones; none when steady (null: the trend slot goes, as the card draws none).
      */
-    fun trendDrawable(band: Int): String = TREND_DRAWABLES[band.coerceIn(-3, 3) + 3]
+    fun trendDrawable(
+        band: Int,
+        arrows: ArrowStyle = ArrowStyle.TURNING,
+    ): String? =
+        when (arrows) {
+            ArrowStyle.TURNING -> TREND_DRAWABLES[band.coerceIn(-3, 3) + 3]
+            ArrowStyle.STACKED -> STACKED_DRAWABLES[band.coerceIn(-3, 3) + 3]
+        }
 
     /** The band's drawable, ⇊ … ⇈ (tools/android/gen-slot-drawables.swift). */
     val TREND_DRAWABLES = listOf("sb_t_down2", "sb_t_down", "sb_t_down45", "sb_t_flat", "sb_t_up45", "sb_t_up", "sb_t_up2")
+
+    /** The band's stacked arrows, ↓↓↓ … ↑↑↑, none when steady (tools/android/gen-slot-drawables.swift). */
+    val STACKED_DRAWABLES = listOf("sb_t_s3_down", "sb_t_s2_down", "sb_t_s1_down", null, "sb_t_s1_up", "sb_t_s2_up", "sb_t_s3_up")
 
     /**
      * The slot daemon's commands for [plan] ([resId] resolves a drawable name), in the order to send them: System UI

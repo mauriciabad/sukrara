@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.trended
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
@@ -127,6 +128,22 @@ class SystemUiTest {
         assertEquals("sb_t_down2", SlotIcons.trendDrawable(-3))
     }
 
+    @Test fun `stacked arrows are the band's count, none when steady (the trend slot goes)`() {
+        val s = ArrowStyle.STACKED
+        assertEquals("sb_t_s1_up", SlotIcons.trendDrawable(1, s))
+        assertEquals("sb_t_s2_up", SlotIcons.trendDrawable(2, s))
+        assertEquals("sb_t_s3_up", SlotIcons.trendDrawable(3, s))
+        assertEquals("sb_t_s1_down", SlotIcons.trendDrawable(-1, s))
+        assertEquals("sb_t_s3_down", SlotIcons.trendDrawable(-3, s))
+        assertEquals(null, SlotIcons.trendDrawable(0, s))
+        val steady = SlotIcons.plan(RootStatusBar.look(state(138, rate = 0.0), nowS), words, s)
+        assertEquals("sb_n138", steady.number)
+        assertEquals(null, steady.trend)
+        assertEquals("sb_t_s2_up", SlotIcons.plan(RootStatusBar.look(state(138, rate = 2.2), nowS), words, s).trend)
+        // struck: the "no trend" ring, as in every style
+        assertEquals("sb_t_none_s", SlotIcons.plan(RootStatusBar.look(state(138, rate = 2.2, ageS = 6 * 60), nowS), words, s).trend)
+    }
+
     @Test fun `every drawable a plan can name exists`() {
         val res = java.io.File("src/main/res/drawable")
         val names = mutableSetOf<String>()
@@ -136,6 +153,7 @@ class SystemUiTest {
         }
         names += listOf("sb_lo", "sb_hi", "sb_slo", "sb_shi", "sb_t_none", "sb_t_none_s", "sb_t_up2", "sb_t_down2")
         names += SlotIcons.TREND_DRAWABLES
+        names += SlotIcons.STACKED_DRAWABLES.filterNotNull()
         names += listOf("monitor_ic_no_readings", "monitor_ic_sensor_ended")
         for (n in names) assertTrue("missing drawable $n", java.io.File(res, "$n.xml").isFile)
     }

@@ -91,6 +91,8 @@ data class GraphConfig(
      * contracts/settings/units.json). Not a `graph.*` setting, but every card surface draws from this config.
      */
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
+    /** *Arrow style* (`graph.arrowStyle`, mirrored, #295): how every surface draws the trend arrow; only the look. */
+    val arrows: ArrowStyle = ArrowStyle.TURNING,
 ) {
     fun sensorTime(p: GraphPlace) = sensorPlace[p] ?: appSensorTime
 
@@ -129,6 +131,7 @@ data class GraphConfig(
             sensorTime = appSensorTime,
             bands = bands,
             unit = unit,
+            arrows = arrows,
         )
 
     companion object {

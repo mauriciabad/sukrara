@@ -341,6 +341,8 @@ struct CardStyle {
     /// The place around the card already says the value's range in words (a title that names the level alert): no
     /// range word under the value (#26 is met there), the status pill stays.
     var rangeSaid = false
+    /// How the trend arrow is drawn (`GraphConfig.arrows`).
+    var arrows: ArrowStyle = .turning
     /// The language the card's words are drawn in (the pill, the slots' periods, the value's place); the chart's are
     /// `graph.words`, set together by `speaking`.
     var words: CardWords = .en
@@ -383,6 +385,8 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     /// The *Trend arrow* setting (`glucose.trend`, mirrored): where every arrow takes the trend from (contracts/trend).
     /// Read by the one place that works the trend out (`AppModel`), not by the renderer.
     public var trend = TrendSetting.balanced
+    /// *Arrow style* (`graph.arrowStyle`, mirrored, #295): Sukrara's turning arrow or stacked arrows; only the look.
+    public var arrows = ArrowStyle.turning
 
     /// Today's time in range: the metrics show the week and the month (#282).
     static let defaultLastElse = RingSpec(window: 86400)

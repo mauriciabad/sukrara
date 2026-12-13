@@ -169,6 +169,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   one of Sukrara's apps but sending is off.
 - A trend arrow you can trust: worked out from your readings (minutes sooner than the sensor's own arrow), turning
   smoothly with how fast glucose moves, and the same on every screen. Quick, Balanced, Smooth, or the sensor's own.
+  Or stacked arrows like a MiniMed pump: one to three straight arrows by speed, none when steady.
 - [Planned]: Android Auto, Home Assistant, Pebble...
 
 ### Data analysis and reports

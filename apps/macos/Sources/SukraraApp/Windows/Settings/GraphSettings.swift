@@ -82,6 +82,7 @@ extension GraphConfig {
         c.lastElse = parseSlot(src.string("graph.lastElse", MacSettings.lastElse)) ?? c.lastElse
         c.countdownHours = n(MacSettings.countdownHours)
         c.trend = TrendSetting(stored: src.string("glucose.trend", MacSettings.trend))
+        c.arrows = ArrowStyle(stored: src.string("graph.arrowStyle", MacSettings.arrowStyle))
         return c
     }
 }

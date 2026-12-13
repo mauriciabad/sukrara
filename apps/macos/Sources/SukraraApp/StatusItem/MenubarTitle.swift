@@ -151,8 +151,9 @@ struct MenubarStyle: Equatable, Sendable {
 struct MenubarTitle: Equatable {
     /// The picture beside (or instead of) the value.
     enum Mark: Equatable {
-        /// THE card arrow at the trend's angle, doubled with its band (`GlucoseCard.trendImage`).
-        case arrow(rate: Double, band: Int)
+        /// THE card arrow in the *Arrow style* (`GlucoseCard.trendImage`): at the trend's angle, doubled with its band,
+        /// or the band's stacked arrows (none when steady; the mark keeps its room so the title doesn't shift).
+        case arrow(rate: Double, band: Int, arrows: ArrowStyle = .turning)
         /// The "no trend" ring (a value without a rate).
         case ring
         /// An SF Symbol instead of a value (no readings for 20 min, the sensor ended), or beside the warm-up's time left.
@@ -238,7 +239,7 @@ struct MenubarTitle: Equatable {
             switch look.trend {
             case .arrow:
                 if let rate = look.rate, let band = look.band {
-                    mark = .arrow(rate: rate, band: band)
+                    mark = .arrow(rate: rate, band: band, arrows: config.arrows)
                 } else {
                     mark = .ring
                 }

@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.feature.settings.R
+import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
@@ -47,24 +48,28 @@ object NotificationIconPreview {
             GlucoseCard.face(it.toPoint(), now.epochSecond, null, CardSurface.NOTIFICATION_ICON_PREVIEW, unit)
         }
 
-    /** [icon] for [look] as the notification's small icon draws it (an alpha mask); null = Sukrara's own icon or none. */
+    /**
+     * [icon] for [look] as the notification's small icon draws it (an alpha mask, the arrow in [arrows]' style); null =
+     * Sukrara's own icon or none.
+     */
     fun bitmap(
         icon: NotificationIcon,
         look: GlucoseLook,
+        arrows: ArrowStyle,
         size: Int = 96,
     ): Bitmap? =
         when (icon) {
             NotificationIcon.ValueTrend -> {
-                ValueGlyphs.icon(look, size)
+                ValueGlyphs.icon(look, arrows, size)
             }
 
             NotificationIcon.Value -> {
-                ValueGlyphs.icon(look, size, trend = false)
+                ValueGlyphs.icon(look, arrows, size, trend = false)
             }
 
             NotificationIcon.Trend -> {
                 val arrow = look.trend == TrendMark.ARROW
-                ValueGlyphs.trendIcon(look.rate.takeIf { arrow }, look.band.takeIf { arrow }, size)
+                ValueGlyphs.trendIcon(look.rate.takeIf { arrow }, look.band.takeIf { arrow }, arrows, size)
             }
 
             NotificationIcon.App, NotificationIcon.None -> {
@@ -83,6 +88,7 @@ internal fun NotificationIconPicker(
     style: NotificationStyle,
     icon: NotificationIcon,
     look: GlucoseLook?,
+    arrows: ArrowStyle,
     moduleActive: Boolean,
     onChoose: (NotificationIcon) -> Unit,
 ) {
@@ -100,7 +106,7 @@ internal fun NotificationIconPicker(
                     } else {
                         null
                     },
-                leading = { IconPicture(option, look) },
+                leading = { IconPicture(option, look, arrows) },
                 tag = if (option == NotificationIcon.None) stringResource(DsR.string.ds_tag_root) else null,
             )
         }
@@ -121,6 +127,7 @@ private fun iconTitle(icon: NotificationIcon): Int =
 private fun IconPicture(
     icon: NotificationIcon,
     look: GlucoseLook?,
+    arrows: ArrowStyle,
 ) {
     val tint = ColorFilter.tint(MaterialTheme.colorScheme.onSurface)
     val modifier = Modifier.size(24.dp)
@@ -130,7 +137,7 @@ private fun IconPicture(
         }
 
         look != null && icon != NotificationIcon.None -> {
-            val bitmap = remember(icon, look) { NotificationIconPreview.bitmap(icon, look) } ?: return
+            val bitmap = remember(icon, look, arrows) { NotificationIconPreview.bitmap(icon, look, arrows) } ?: return
             Image(bitmap.asImageBitmap(), contentDescription = null, modifier = modifier, colorFilter = tint)
         }
     }

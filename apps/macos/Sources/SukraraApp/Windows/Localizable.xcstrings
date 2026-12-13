@@ -15156,6 +15156,102 @@
           }
         }
       }
+    },
+    "Arrow style" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrow style"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estilo de flecha"
+          }
+        }
+      }
+    },
+    "Sukrara's arrow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara's arrow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flecha de Sukrara"
+          }
+        }
+      }
+    },
+    "Stacked arrows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stacked arrows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flechas apiladas"
+          }
+        }
+      }
+    },
+    "One arrow that turns with the trend." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One arrow that turns with the trend."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una flecha que gira con la tendencia."
+          }
+        }
+      }
+    },
+    "0 to 3 straight arrows by speed, as on MiniMed pumps." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 to 3 straight arrows by speed, as on MiniMed pumps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 0 a 3 flechas rectas según la velocidad, como en las bombas MiniMed."
+          }
+        }
+      }
+    },
+    "Only the look: the trend, its words and the alerts stay the same." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the look: the trend, its words and the alerts stay the same."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo cambia el aspecto: la tendencia, sus palabras y las alertas no cambian."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -1957,6 +1957,7 @@ private fun Treatments(
                         row,
                         now,
                         state.config.unit,
+                        state.config.arrows,
                         onOpen = { if (row.fromPen) openPen(t) else onEdit(t) },
                         onDelete = { onDelete(t) },
                         onOpenUpload = openClinicUpload,

@@ -33,6 +33,7 @@ class SettingsPagesTest {
             // Settings › Ranges: the glucose unit, then the six ranges
             "general.unit",
             "glucose.trend",
+            "graph.arrowStyle",
             "graph.band.veryLow",
             "graph.band.low",
             "graph.band.tight",

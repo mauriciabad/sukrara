@@ -4,6 +4,7 @@
 import Foundation
 import Observation
 import SukraraCore
+import SukraraGraph
 
 /// How far an entry this Mac wrote has got (PROTOCOL-v2 "Treatments").
 public enum TreatmentDeliveryState: Sendable, Equatable {
@@ -203,6 +204,8 @@ public final class TreatmentsModel {
     @ObservationIgnored public var readings: () -> [Reading] = { [] }
     /// The unit the card writes values in.
     @ObservationIgnored public var unit: () -> GlucoseUnit = { .mgdl }
+    /// How the card draws the trend arrow (`GraphConfig.arrows`).
+    @ObservationIgnored public var arrows: () -> ArrowStyle = { .turning }
 
     /// How far from an entry's time a reading may be to be its glucose then.
     public static let glucoseThenWindow: TimeInterval = 5 * 60

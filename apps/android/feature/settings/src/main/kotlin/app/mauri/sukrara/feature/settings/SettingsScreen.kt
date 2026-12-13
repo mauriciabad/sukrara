@@ -423,6 +423,7 @@ private fun SettingsPages(
                     onUnit = vm::setUnit,
                     onTrend = { navigate(SettingsRoute.TrendArrow) },
                     onAlerts = { navigate(SettingsRoute.Alerts) },
+                    onArrows = vm::setArrows,
                 ) {
                     SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }, preview = cardPreview)
                 }

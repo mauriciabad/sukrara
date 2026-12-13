@@ -6,7 +6,8 @@
 // SystemUI can only show a resource Icon there (no bitmaps, no text), and on Android 17's Compose
 // status bar it ignores the icon level, so every value gets its own vector: sb_n40 … sb_n400,
 // sb_lo/sb_hi, and one trend arrow per direction band (sb_t_up, sb_t_up45, sb_t_flat, sb_t_down45, sb_t_down, doubled
-// sb_t_up2 / sb_t_down2: the card snaps its arrow to the same bands, contracts/graph/trend).
+// sb_t_up2 / sb_t_down2: the card snaps its arrow to the same bands, contracts/graph/trend), and the stacked arrows
+// sb_t_s1_up … sb_t_s3_down (*Arrow style › Stacked arrows*).
 //
 // Freshness (the user, 2026-10-21; apps/android/core/graph Freshness.kt): every number also gets a struck-through, half-strength variant
 // sb_s40 … sb_s400 / sb_slo / sb_shi (from 5 min; SystemUI tints it, so half alpha reads grey), and the "no trend"
@@ -158,6 +159,25 @@ func ring(_ alpha: String?) -> String {
 }
 write("sb_t_none", ring(nil))
 write("sb_t_none_s", ring(staleAlpha))
+// Stacked arrows (*Arrow style › Stacked arrows*, #295): 1–3 straight arrows per band, up or down (steady: no icon), the
+// renderer's geometry (ValueGlyphs.STACK_*, contracts/trend bands.json 'stack') in the icon's height, at the widest pitch:
+// a slot icon is as wide as it needs. sb_t_s<n>_up / sb_t_s<n>_down.
+let sLen = 0.92 * a, sHead = 0.30 * a, sHeadLen = 0.36 * a, sNotch = 0.72, sShaft = 0.10 * a, sPitch = 0.42 * a
+func stacked(_ n: Int, up: Bool) -> String {
+    let tip = cy - sLen / 2, notch = tip + sHeadLen * sNotch, base = tip + sHeadLen
+    func y(_ v: Double) -> Double { up ? v : 2 * cy - v }
+    let paths = (0..<n).map { i -> String in
+        let x = sHead / 2 + Double(i) * sPitch
+        let pts = [(x, tip), (x + sHead / 2, base), (x + sShaft / 2, notch), (x + sShaft / 2, cy + sLen / 2),
+                   (x - sShaft / 2, cy + sLen / 2), (x - sShaft / 2, notch), (x - sHead / 2, base)]
+        return "M" + pts.map { "\(fmt($0.0)),\(fmt(y($0.1)))" }.joined(separator: "L") + "Z"
+    }
+    return vector(width: Double(n - 1) * sPitch + sHead + outer, paths: paths)
+}
+for n in 1...3 {
+    write("sb_t_s\(n)_up", stacked(n, up: true))
+    write("sb_t_s\(n)_down", stacked(n, up: false))
+}
 
 // Struck through: the number's own paths at half strength plus a bar across the digits' middle.
 let barH = 1.3, barY = (iconH - digitH) / 2 + digitH * 0.52 - barH / 2

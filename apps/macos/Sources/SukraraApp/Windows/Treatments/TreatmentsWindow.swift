@@ -447,7 +447,7 @@ public struct TreatmentsView: View {
             loggedBy: elsewhere ?? Self.loggedBy(row.treatment, mine: model.isMine(row), wearer: model.wearer),
             elsewhere: elsewhere, elsewhereSymbol: model.fromPump[row.id] != nil ? "lock" : "globe",
             canChange: model.canChange(row), shown: model.shown(row), glucose: model.glucoseThen(row),
-            unit: model.unit(),
+            unit: model.unit(), arrows: model.arrows(),
             edit: { editing = row },
             delete: { Task { await model.delete(row) } },
             retry: { Task { await model.retry(row) } }

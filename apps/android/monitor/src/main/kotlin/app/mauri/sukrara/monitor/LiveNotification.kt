@@ -729,17 +729,17 @@ class LiveNotification(
         when {
             content.icon == Icon.TREND -> {
                 android.graphics.drawable.Icon
-                    .createWithBitmap(ValueGlyphs.trendIcon(content.trendRate, content.trendBand))
+                    .createWithBitmap(ValueGlyphs.trendIcon(content.trendRate, content.trendBand, content.arrows))
             }
 
             content.icon == Icon.NUMBER && content.look != null -> {
                 android.graphics.drawable.Icon
-                    .createWithBitmap(ValueGlyphs.icon(content.look))
+                    .createWithBitmap(ValueGlyphs.icon(content.look, content.arrows))
             }
 
             content.icon == Icon.VALUE && content.look != null -> {
                 android.graphics.drawable.Icon
-                    .createWithBitmap(ValueGlyphs.icon(content.look, trend = false))
+                    .createWithBitmap(ValueGlyphs.icon(content.look, content.arrows, trend = false))
             }
 
             else -> {

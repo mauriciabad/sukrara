@@ -32,6 +32,10 @@ object GraphSettings {
     val RingMarks = SchemaSettings.bool("graph.ringMarks", default = GraphConfig().ringMarks)
     val RingRange = SchemaSettings.text("graph.ringRange", GraphConfig().ringRange.name, TirRange.entries.map { it.name }.toSet())
 
+    /** *Arrow style* (schema option `arrowStyle`): Sukrara's turning arrow or stacked arrows ([ArrowStyle]). */
+    val Arrows =
+        SchemaSettings.text("graph.arrowStyle", ArrowStyle.TURNING.key, SettingsSpec.OPTIONS.getValue("arrowStyle").toSet())
+
     /** The last treatment beside the value, and where it sits (schema option `lastPlace`: next to the value or the end). */
     val Last = SchemaSettings.bool("graph.last", default = GraphConfig().lastOn)
     val LastPlace =
@@ -87,7 +91,10 @@ object GraphSettings {
             combine(settings.flow(Side), settings.flow(ColumnCrown), settings.flow(RingMarks)) { side, crown, marks ->
                 Triple(side, crown, marks)
             }
-        val enums = combine(settings.flow(RingRange), settings.flow(LastPlace)) { range, last -> range to last }
+        val enums =
+            combine(settings.flow(RingRange), settings.flow(LastPlace), settings.flow(Arrows)) { range, last, arrows ->
+                Triple(range, last, arrows)
+            }
         val texts = combine(listOf(Slots, RingOrder, Lines, LastElse, Marks).map(settings::flow)) { it.toList() }
         val hours =
             combine(GraphPlace.OWN.map { settings.flow(PlaceHours.getValue(it)) }) { v ->
@@ -133,6 +140,7 @@ object GraphSettings {
                 sensorPlace = sensor.second,
                 marks = MarkShow.parse(t[4]),
                 unit = unit,
+                arrows = ArrowStyle.of(e.third),
             )
         }.distinctUntilChanged()
     }

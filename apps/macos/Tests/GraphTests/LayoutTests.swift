@@ -161,6 +161,7 @@ enum DefaultAlertRules {
         if let v = o["lines"] as? [NSNumber] { c.lines = v.map(\.intValue) }
         if let v = o["gridHours"] as? NSNumber { c.gridHours = v.intValue }
         if let v = o["high"] as? NSNumber { c.bands.high = v.intValue }
+        if let v = o["arrows"] as? String { c.arrows = ArrowStyle(stored: v) }
         if o["marks"] != nil { c.marks = LabelFixtureTests.marksOf(o["marks"]) }
         return c
     }
@@ -383,7 +384,10 @@ enum DefaultAlertRules {
         case .value:
             return [
                 ("value.number", (f.text ?? "") + (f.strike ? " struck" : "")),
-                ("value.trend", f.trend == .arrow ? (abs(f.rate ?? 0) >= 3 ? "arrow double" : "arrow single") : "ring"),
+                (
+                    "value.trend",
+                    f.trend == .arrow ? f.band.map { TrendAngle.layoutInfo(band: $0, .turning) } ?? "ring" : "ring"
+                ),
             ]
         case .warmingUp: return [("value.warmup", f.warmup ?? "")]
         case .ended: return [("value.ended", "")]
@@ -410,6 +414,8 @@ enum DefaultAlertRules {
             ?? "\(!r.faces.isEmpty)"
         return [
             "scene": r.scene, "settings": r.settings, "unit": r.unit.rawValue, "face": face,
+            // a glyph surface draws the face's mark in the person's style; the matrix renders them in the default
+            "arrows": (st?.arrows ?? .turning).rawValue,
             "value": st.map { "\($0.value)" } ?? "glyph",
             "graph": "\(st?.graph != nil)",
             "labels": b(st?.graph?.axisLabels), "side": b(st?.graph?.side),

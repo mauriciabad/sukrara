@@ -37,6 +37,7 @@ class SchemaSearchTest {
     private val rows: Map<String, Pair<Int, SearchTarget>> =
         buildMap {
             put("glucose.trend", R.string.st_trend_balanced to page(SettingsRoute.TrendArrow))
+            put("graph.arrowStyle", R.string.st_arrow_style_stacked to page(SettingsRoute.Readings))
             put("graph.band.veryLow", R.string.st_band_very_low to page(SettingsRoute.Readings))
             put("graph.band.low", R.string.st_band_low to page(SettingsRoute.Readings))
             put("graph.band.tight", R.string.st_band_tight to page(SettingsRoute.Readings))

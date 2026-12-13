@@ -218,6 +218,20 @@ public enum TrendAngle {
     /// The arrow is drawn doubled (⇈ / ⇊): band ±3.
     public static func isDouble(band: Int) -> Bool { abs(band) == 3 }
 
+    /// The stacked arrows of a band (`ArrowStyle.stacked`, contracts/trend `bands.json` `stack`): how many (0–3), signed
+    /// up (+) or down (−).
+    public static func stack(band: Int) -> Int { max(-3, min(3, band)) }
+
+    /// What the layout report writes for the drawn mark of `band` in `style` ("arrow single", "stacked 2 up").
+    static func layoutInfo(band: Int, _ style: ArrowStyle) -> String {
+        switch style {
+        case .turning: return isDouble(band: band) ? "arrow double" : "arrow single"
+        case .stacked:
+            let n = stack(band: band)
+            return n == 0 ? "stacked 0" : "stacked \(abs(n)) \(n > 0 ? "up" : "down")"
+        }
+    }
+
     /// The text arrow of a band.
     public static func symbol(band: Int) -> String { symbols[max(-3, min(3, band)) + 3] }
 
@@ -225,6 +239,19 @@ public enum TrendAngle {
 
     /// `symbol` for a band that may be missing: no trend = the "no trend" ring, as the card draws it.
     public static func text(band: Int?) -> String { band.map { symbol(band: $0) } ?? TrendMark.ring }
+}
+
+/// How the drawn trend arrow looks (schema `graph.arrowStyle`, #295; graph/CardModel.kt ArrowStyle): only the look, on
+/// every surface that draws the arrow. The trend, its band, the words and the text arrows stay the same.
+public enum ArrowStyle: String, CaseIterable, Codable, Sendable {
+    /// Sukrara's arrow (the default): one arrow turning with the rate (`TrendAngle.deg`), doubled at ±3.
+    case turning
+    /// Stacked arrows (MiniMed's look): as many straight arrows as the band (`TrendAngle.stack`: 0–3), up when rising,
+    /// down when falling, nothing when steady.
+    case stacked
+
+    /// A stored value; anything else reads as the default.
+    public init(stored: String) { self = ArrowStyle(rawValue: stored) ?? .turning }
 }
 
 /// `Freshness.look`'s answer (graph/Freshness.kt GlucoseLook): the state; for a value its text, whether it's struck
