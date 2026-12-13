@@ -439,7 +439,8 @@ private fun LiveValue(
 
 /**
  * The panel's value motion (paint only, never layout): a new number rolls in from the previous one (up for a rising
- * value), the arrow turns to the new rate (stacked arrows grow in or shrink away) and the value's range colour fades. Reduced motion: drawn still (null).
+ * value), the arrow turns to the new rate (in steps: to the new band's angle; stacked arrows grow in or shrink away) and
+ * the value's range colour fades. Reduced motion: drawn still (null).
  * Returned as a function the draw block calls, so the animations' frames redraw the card without recomposing it.
  */
 @Composable
@@ -474,10 +475,12 @@ private fun panelMotion(
         }
     }
     val rate = glucose.latest?.rate
-    // the drawn arrow turns with the trend's rate, continuously (contracts/trend), with a short spring between readings
-    val angle = animateFloatAsState(rate?.let { TrendAngle.deg(it) } ?: 0f, Motion.arrowTurn(reduced), label = "trend")
-    // the stacked arrows grow in and shrink away one by one as the band changes (through none when it turns over)
     val band = glucose.latest?.trend?.band
+    // the drawn arrow turns with the trend's rate, continuously (contracts/trend), with a short spring between readings;
+    // in steps it turns only when the band changes, to the band's angle
+    val deg = rate?.let { r -> if (config.arrows == ArrowStyle.STEPPED) band?.let(TrendAngle::bandDeg) else TrendAngle.deg(r) }
+    val angle = animateFloatAsState(deg ?: 0f, Motion.arrowTurn(reduced), label = "trend")
+    // the stacked arrows grow in and shrink away one by one as the band changes (through none when it turns over)
     val stack = animateFloatAsState(band?.let(TrendAngle::stack)?.toFloat() ?: 0f, Motion.arrowTurn(reduced), label = "stack")
     val latest = glucose.latest
     val target = if (latest == null || look.strike) palette.inkSoft else palette.at(config.bands, latest.mgdl)

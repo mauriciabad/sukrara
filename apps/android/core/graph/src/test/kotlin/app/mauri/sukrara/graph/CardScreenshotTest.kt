@@ -157,6 +157,34 @@ class CardScreenshotTest {
     }
 
     /**
+     * *Arrow style › Arrow in steps*: the card's arrow at its band's angle, flat at 0.5 mg/dL/min, 45° at 1.1, straight
+     * at 2.4 and doubled at 3.4 (`card-stepped-<dir><n>-<theme>`), and the small glyphs for every band, ⇊ … ⇈: the Live
+     * Update chip / notification icon (63 px) over the status bar icon under its number (66 px), black on white
+     * (`glyphs-stepped`).
+     */
+    @Test
+    fun steppedArrow() {
+        val st = style.copy(arrows = ArrowStyle.STEPPED)
+        val w = Scenes.words()
+        val rates = listOf("flat" to 0.5, "up1" to 1.1, "up2" to 2.4, "up3" to 3.4, "down1" to -1.2, "down3" to -3.4)
+        for ((name, rate) in rates) {
+            val model = Scenes.model(Scenes.day(140, rate = rate), w)
+            for (dark in listOf(false, true)) shoot("stepped-$name", model, dark, large = false, st = st)
+        }
+        val n = 63
+        val cell = n + 12
+        val bmp = Bitmap.createBitmap(cell * 7, n * 2 + 3, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp).apply { drawColor(Color.WHITE) }
+        val ink = Paint().apply { color = Color.BLACK }
+        for ((i, band) in (-3..3).withIndex()) {
+            cv.drawBitmap(ValueGlyphs.trendIcon(band * 0.7, band, ArrowStyle.STEPPED, n), i * cell + 6f, 0f, ink)
+            val look = Freshness.look(sgv = 140, t = Scenes.NOW - 30, rate = band * 0.7, nowS = Scenes.NOW, band = band)
+            cv.drawBitmap(ValueGlyphs.icon(look, ArrowStyle.STEPPED, n + 3), i * cell + 4.5f, n.toFloat(), ink)
+        }
+        bmp.captureRoboImage("build/goldens/glyphs-stepped.png", roborazziOptions = GOLDEN)
+    }
+
+    /**
      * The app panel as PanelCard draws it: [GraphConfig.appPanelStyle] (the default settings), the header row over the
      * chart at the registry's widest size (`panel-<scene>-<theme>`).
      */

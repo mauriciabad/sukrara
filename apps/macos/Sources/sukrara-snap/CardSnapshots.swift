@@ -41,9 +41,10 @@
                                 let name =
                                     "\(surface.rawValue)-\(Int(size.width))x\(Int(size.height))-\(state)-\(unit.rawValue)-"
                                     + "\(dark ? "dark" : "light")\(dimmed ? "-dimmed" : "").png"
-                                // Arrow style › Stacked arrows (#295): the states named so draw them
+                                // Arrow style › Stacked arrows (#295) / Arrow in steps: the states named so draw them
                                 var config = GraphConfig()
                                 if state.hasPrefix("stacked") { config.arrows = .stacked }
+                                if state.hasPrefix("stepped") { config.arrows = .stepped }
                                 try write(
                                     surface, size: size, config: config, data: data, unit: unit, dark: dark,
                                     dimmed: dimmed, to: dir.appending(path: name))
@@ -115,6 +116,10 @@
                 ("stacked-up3", CardData(readings: ending(60, 176, 3.4), sensor: sensor, now: now)),
                 ("stacked-down2", CardData(readings: ending(60, 96, -2.4), sensor: sensor, now: now)),
                 ("stacked-steady", CardData(readings: ending(60, 120, 0.2), sensor: sensor, now: now)),
+                // Arrow style › Arrow in steps: 45° at 1.1, straight and doubled at -3.4, flat at 0.6
+                ("stepped-up1", CardData(readings: ending(60, 150, 1.1), sensor: sensor, now: now)),
+                ("stepped-down3", CardData(readings: ending(60, 84, -3.4), sensor: sensor, now: now)),
+                ("stepped-steady", CardData(readings: ending(60, 120, 0.6), sensor: sensor, now: now)),
                 (
                     "highmuted",
                     CardData(

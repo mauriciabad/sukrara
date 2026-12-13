@@ -7,19 +7,20 @@
     "stacked arrows (Arrow style › Stacked arrows, #295: how many, + up / − down, 0 = none) and their geometry in",
     "units of the mark box's height (each arrow's length, head width and length, notch of the head, shaft; the pitch",
     "between arrows: in a w × h box min(pitchMax × h, (w − headWidth × h) / 2), 'stackFits': three fit a square at",
-    "0.35); 'sequences' = rates at",
+    "0.35); 'step' = per band the angle of Arrow style › Arrow in steps (degrees, y-down: 0 / ±45 / ±90, doubled",
+    "at ±3 like the turning arrow); 'sequences' = rates at",
     "readings [epoch s, rate or null] and the band shown at each (hysteresis 0.2; band ±3 only once the rate was",
     "at least 3 for 2 min). Written by python3 tools/trend/cases.py; run by both apps' TrendRate and arrow tests."
   ],
   "arrows": [
-    {"band": 3, "text": "⇈", "double": true, "stack": 3, "words": {"en": "rising very fast", "es": "subiendo muy rápido"}, "nightscout": "DoubleUp"},
-    {"band": 2, "text": "↑", "double": false, "stack": 2, "words": {"en": "rising fast", "es": "subiendo rápido"}, "nightscout": "SingleUp"},
-    {"band": 1, "text": "↗", "double": false, "stack": 1, "words": {"en": "rising", "es": "subiendo"}, "nightscout": "FortyFiveUp"},
-    {"band": 0, "text": "→", "double": false, "stack": 0, "words": {"en": "steady", "es": "estable"}, "nightscout": "Flat"},
-    {"band": -1, "text": "↘", "double": false, "stack": -1, "words": {"en": "falling", "es": "bajando"}, "nightscout": "FortyFiveDown"},
-    {"band": -2, "text": "↓", "double": false, "stack": -2, "words": {"en": "falling fast", "es": "bajando rápido"}, "nightscout": "SingleDown"},
-    {"band": -3, "text": "⇊", "double": true, "stack": -3, "words": {"en": "falling very fast", "es": "bajando muy rápido"}, "nightscout": "DoubleDown"},
-    {"band": null, "text": "○", "double": null, "stack": null, "words": {"en": "trend unknown", "es": "tendencia desconocida"}, "nightscout": "NONE"}
+    {"band": 3, "text": "⇈", "double": true, "stack": 3, "step": -90.0, "words": {"en": "rising very fast", "es": "subiendo muy rápido"}, "nightscout": "DoubleUp"},
+    {"band": 2, "text": "↑", "double": false, "stack": 2, "step": -90.0, "words": {"en": "rising fast", "es": "subiendo rápido"}, "nightscout": "SingleUp"},
+    {"band": 1, "text": "↗", "double": false, "stack": 1, "step": -45.0, "words": {"en": "rising", "es": "subiendo"}, "nightscout": "FortyFiveUp"},
+    {"band": 0, "text": "→", "double": false, "stack": 0, "step": 0.0, "words": {"en": "steady", "es": "estable"}, "nightscout": "Flat"},
+    {"band": -1, "text": "↘", "double": false, "stack": -1, "step": 45.0, "words": {"en": "falling", "es": "bajando"}, "nightscout": "FortyFiveDown"},
+    {"band": -2, "text": "↓", "double": false, "stack": -2, "step": 90.0, "words": {"en": "falling fast", "es": "bajando rápido"}, "nightscout": "SingleDown"},
+    {"band": -3, "text": "⇊", "double": true, "stack": -3, "step": 90.0, "words": {"en": "falling very fast", "es": "bajando muy rápido"}, "nightscout": "DoubleDown"},
+    {"band": null, "text": "○", "double": null, "stack": null, "step": null, "words": {"en": "trend unknown", "es": "tendencia desconocida"}, "nightscout": "NONE"}
   ],
   "plain": [
     {"rate": 5.0, "band": 3},

@@ -1749,7 +1749,8 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   beside it. **Doubled** (⇈ / ⇊, "rising / falling very fast") only once the rate was at least 3 at every reading of
   the last 2 min (3 readings of a 1-min sensor), left with the 0.2: on the owner's readings that takes a third of the doubled
   arrows away (11.4 → 7.5 a day, half of those with no fast move behind them), for 2 min more delay. Places that can't
-  turn an arrow draw the band (root status bar icons). *Arrow style › Stacked arrows* draws the band instead (below).
+  turn an arrow draw the band (root status bar icons). *Arrow style › Stacked arrows* and *Arrow in steps* draw the band
+  instead (below).
 - **Every place shows the same arrow**: the card on every surface (app panel, widgets, notification card, lock screen,
   sensor ready; Mac dropdown and widgets), the glucose notification's title, chip and icon, an alert's text, the root
   status bar's icons and System UI text, the quick tile, Read glucose aloud and every screen-reader sentence, the Mac
@@ -1760,22 +1761,30 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
 - **The fast alerts** judge the trend held for 5 min (SPEC §2 *Fast alerts read the trend*; scenarios `rate.txt`).
 - **Arrow style** (#295, schema `graph.arrowStyle`, mirrored from the wearer like the card's other looks, so a follower
   sees the arrows the wearer reads; *This device's own* in Settings from picks its own): *Sukrara's arrow* (the
-  default: one arrow turning with the rate) or *Stacked arrows* (MiniMed's look: as many straight arrows as the band,
+  default: one arrow turning with the rate), *Stacked arrows* (MiniMed's look: as many straight arrows as the band,
   ↑ / ↑↑ / ↑↑↑ rising from 1 / 2 / 3 mg/dL/min, ↓ / ↓↓ / ↓↓↓ falling, nothing when steady; the same bands, hysteresis
-  and 2-min hold for the third). Only the look, for every source and every *Trend arrow* choice: the text arrows,
+  and 2-min hold for the third) or *Arrow in steps* (FreeStyle Libre's look, the owner: "the 45deg increments instead
+  of continuous angle": Sukrara's arrow at its band's angle, → steady, ↗ / ↘ at ±1, ↑ / ↓ at ±2 and ⇈ / ⇊ doubled at
+  ±3; `bands.json` `step`, `TrendAngle.bandDeg`. The Libre app has no level past ↑ / ↓; Sukrara keeps the doubled
+  arrow so "very fast" stays in the picture, as on its turning arrow. It turns only when the band changes, with the
+  turning arrow's spring on the home card and the previews, none with reduced motion; the root status bar's per-band
+  icons are already these angles). Only the look, for every source and every *Trend arrow* choice: the text arrows,
   spoken words, alert titles and Nightscout direction stay the band's. Drawn by the renderer (`ValueGlyphs.mark` /
-  `GlucoseCard.drawTrend`, the geometry in `contracts/trend/bands.json` `stack`) in the turning arrow's own mark box on
+  `GlucoseCard.drawTrend`, the geometry in `contracts/trend/bands.json` `stack` / `step`) in the turning arrow's own mark box on
   every surface, so nothing else moves: the card everywhere (app panel, widgets, notification card, lock screen,
   sensor ready; Mac dropdown and widgets), the glucose notification's small icon and Live Update chip, the System UI
   text's arrow, the root status bar's icon (`sb_t_s1_up` … `sb_t_s3_down`; the trend icon goes away when steady), the
   treatment rows' glucose then, the Mac menu bar and the Trend arrow page's preview. Three arrows fit every box: side by
   side 0.35 of its height apart in a square (the card, chip, menu bar's 15 pt mark, the hook's text arrow), up to 0.42
   apart where the box is wider (the status icon's strip under the number; the root icon is as wide as it needs);
-  `StackedArrowsTest` / `StackedArrowsTests` count three separate shapes at the smallest sizes. On the home card the
+  `StackedArrowsTest` / `StackedArrowsTests` count three separate shapes at the smallest sizes; `SteppedArrowTest` /
+  `SteppedArrowTests` check the arrow in steps is the turning one at the band's angle (layout scene `stepped`, goldens
+  `card-stepped-*` / `glyphs-stepped`, `sukrara-snap` card states `stepped-*` and shell `menubar-stepped`). On the home card the
   arrows grow in and shrink away one by one with the turning arrow's spring (none with reduced motion). Android:
   Settings › Readings › *Arrow style*, a radio group under *Trend arrow*; Mac: Settings › Readings › *Arrow style*.
-  Each choice shows its live preview, the renderer's mark stepping through a rise and a fall in step with the other
-  (still, rising fast, with Reduce Motion), and the page's own card preview follows the choice. Footer: only the look.
+  Each choice shows its live preview, the renderer's mark stepping through a rise and a fall in step with the others
+  (1.1 and 2.4 mg/dL/min among the rates, so the turning arrow and the one in steps differ; still, rising fast, with
+  Reduce Motion), and the page's own card preview follows the choice. Footer: only the look.
   Garmin apps keep the turning arrow (their own renderers; not part of this setting yet).
 
 **States and exits**: *Balanced* (default), *Quick*, *Smooth* or *From the sensor*: chosen on the Trend arrow page on
@@ -1787,7 +1796,7 @@ value): the hollow ring wherever an arrow goes, and the preview says why; it end
 mirroring the wearer* (Settings from: Wearer): the wearer's choice, read-only on the page with the note that opens
 *Settings from* (leave with *Custom*); a wearer's change reaches it with the settings publish (3 s). TalkBack /
 VoiceOver read the preview as one sentence (the value, the trend in words, where it came from) and the choices as radio
-buttons. *Arrow style*: *Sukrara's arrow* (default) or *Stacked arrows*, picked on Settings › Readings on both apps
+buttons. *Arrow style*: *Sukrara's arrow* (default), *Stacked arrows* or *Arrow in steps*, picked on Settings › Readings on both apps
 and changed back there at any time; every surface redraws at once. *Steady* in Stacked arrows: no arrow (the value's
 words still say "steady"); it ends with the next band. A follower mirroring the wearer sees the wearer's style,
 read-only (leave with *Custom*). TalkBack / VoiceOver read each choice as a radio button with its line; the previews are

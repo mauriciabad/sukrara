@@ -35,8 +35,8 @@ import app.mauri.sukrara.graph.ValueGlyphs
 
 /**
  * THE trend mark of [rate] and [band] in [arrows]' style as the card draws it ([ValueGlyphs.mark]), [size] square, in
- * the text's colour: Sukrara's arrow turns to the new angle with a short spring, the stacked arrows grow in and shrink
- * away one by one; the "no trend" ring when [rate] or [band] is null. Reduced motion: drawn still. Decorative.
+ * the text's colour: Sukrara's arrow turns to the new angle with a short spring (in steps: to the band's angle), the
+ * stacked arrows grow in and shrink away one by one; the "no trend" ring when [rate] or [band] is null. Reduced motion: drawn still. Decorative.
  */
 @Composable
 internal fun TrendMarkPicture(
@@ -47,7 +47,8 @@ internal fun TrendMarkPicture(
     modifier: Modifier = Modifier,
 ) {
     val reduced = LocalReducedMotion.current
-    val deg by animateFloatAsState(rate?.let(TrendAngle::deg) ?: 0f, Motion.arrowTurn(reduced), label = "mark-turn")
+    val target = rate?.let { r -> band?.let { TrendAngle.markDeg(r, it, arrows) } ?: TrendAngle.deg(r) }
+    val deg by animateFloatAsState(target ?: 0f, Motion.arrowTurn(reduced), label = "mark-turn")
     val stack by animateFloatAsState(band?.let(TrendAngle::stack)?.toFloat() ?: 0f, Motion.arrowTurn(reduced), label = "mark-stack")
     val ink = MaterialTheme.colorScheme.onSurface.toArgb()
     Canvas(modifier.size(size)) {
@@ -65,15 +66,17 @@ internal fun TrendMarkPicture(
 
 /**
  * The rates the style previews step through (mg/dL/min), one every [PREVIEW_STEP_MS]: rising fast first, each band up
- * and down (steady, which stacked arrows draw as nothing, is left out so every preview always shows its arrows).
+ * and down (steady, which stacked arrows draw as nothing, is left out so every preview always shows its arrows; 1.1 and
+ * 2.4 sit between the steps, so the turning arrow and the one in steps differ). The Mac's ArrowStylePreview.rates.
  */
-private val PREVIEW_RATES = doubleArrayOf(2.4, 3.4, 2.4, 1.4, -1.4, -2.4, -3.4, -2.4, -1.4, 1.4)
+private val PREVIEW_RATES = doubleArrayOf(2.4, 3.4, 2.4, 1.1, -1.1, -2.4, -3.4, -2.4, -1.1, 1.1)
 private const val PREVIEW_STEP_MS = 1200
 
 /**
  * *Arrow style* on Settings › Readings (schema `graph.arrowStyle`, #295): Sukrara's arrow turning with the trend's
- * rate, or stacked arrows (0–3 by the band, none when steady, MiniMed's look). Every choice shows its live preview, the
- * renderer's mark stepping through a rise and a fall in step with the other (reduced motion: still, rising fast);
+ * rate, stacked arrows (0–3 by the band, none when steady, MiniMed's look) or the arrow in 45° steps (the band's
+ * angle, the Libre's look). Every choice shows its live preview, the
+ * renderer's mark stepping through a rise and a fall in step with the others (reduced motion: still, rising fast);
  * [readOnly] = a follower mirroring the wearer's (the page's note says where to change it).
  */
 @Composable
@@ -94,14 +97,17 @@ internal fun ArrowStyleGroup(
     val band = TrendRate.plainBand(rate)
     SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_arrow_style)) {
         for (a in ArrowStyle.entries) {
+            val (title, summary) =
+                when (a) {
+                    ArrowStyle.TURNING -> R.string.st_arrow_style_turning to R.string.st_arrow_style_turning_summary
+                    ArrowStyle.STACKED -> R.string.st_arrow_style_stacked to R.string.st_arrow_style_stacked_summary
+                    ArrowStyle.STEPPED -> R.string.st_arrow_style_stepped to R.string.st_arrow_style_stepped_summary
+                }
             RadioRow(
-                stringResource(if (a == ArrowStyle.TURNING) R.string.st_arrow_style_turning else R.string.st_arrow_style_stacked),
+                stringResource(title),
                 a == arrows,
                 { onChoose(a) },
-                summary =
-                    stringResource(
-                        if (a == ArrowStyle.TURNING) R.string.st_arrow_style_turning_summary else R.string.st_arrow_style_stacked_summary,
-                    ),
+                summary = stringResource(summary),
                 enabled = !readOnly,
                 leading = { TrendMarkPicture(rate, band, a, 28.dp) },
             )

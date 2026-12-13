@@ -235,14 +235,14 @@
                         }))
             }
             let inks = strips(MenubarStyle())
-            // Arrow style › Stacked arrows (#295): every band, ↓↓↓ … ↑↑↑ (none when steady), the arrow alone and with
-            // the sparkline, on every kind of bar
+            // Arrow style › Stacked arrows (#295) and Arrow in steps: every band, ↓↓↓ … ↑↑↑ (none when steady) or
+            // ⇊ … ⇈ at the band's angle, the arrow alone and with the sparkline, on every kind of bar
             let stackedValues = [
                 leading(84, rate: -3.4), leading(96, rate: -2.4), leading(108, rate: -1.4), leading(120, rate: 0.2),
                 leading(132, rate: 1.4), leading(150, rate: 2.4), leading(176, rate: 3.4),
             ]
-            func stackedStrips(_ style: MenubarStyle) -> Scene {
-                let titles = stackedValues.map { title($0, style: style, arrows: .stacked) }
+            func stackedStrips(_ style: MenubarStyle, arrows: ArrowStyle = .stacked) -> Scene {
+                let titles = stackedValues.map { title($0, style: style, arrows: arrows) }
                 return Scene(
                     view: AnyView(
                         VStack(alignment: .leading, spacing: 6) {
@@ -395,6 +395,8 @@
                 ("menubar-inks", inks),
                 ("menubar-stacked", stackedStrips(MenubarStyle(trend: .arrow))),
                 ("menubar-stacked-spark", stackedStrips(MenubarStyle())),
+                ("menubar-stepped", stackedStrips(MenubarStyle(trend: .arrow), arrows: .stepped)),
+                ("menubar-stepped-turning", stackedStrips(MenubarStyle(trend: .arrow), arrows: .turning)),
                 ("panel-following", scene(readings: ending(112, rate: -0.4))),
                 ("panel-low", scene(readings: ending(62, rate: -1.6))),
                 ("panel-high", scene(readings: ending(246, rate: 1.2))),

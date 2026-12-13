@@ -43,7 +43,9 @@ HI has no trend. 5-min sources use the same numbers.
   the drawn angle above; *Stacked arrows* (`stacked`, MiniMed's look) draws the band as straight arrows side by side
   (`bands.json` `stack`: how many, + up / − down, none at 0), each `length` 0.92 of the mark box's height with a
   notched head, `pitch` 0.35 of the height apart in a square box (three fill it) and up to `pitchMax` 0.42 in a wider
-  one (`stackFits`). The text arrows, words and directions don't change.
+  one (`stackFits`). *Arrow in steps* (`stepped`, the Libre's look) draws Sukrara's arrow at its band's angle
+  (`bands.json` `step`: 0 / ±45 / ±90°, doubled at ±3 like the turning arrow, so "very fast" stays in the picture),
+  turning only when the band changes. The text arrows, words and directions don't change.
 - **Fast alerts** (`held`): the rate past the threshold at every reading of the last 5 min, the one nearest zero
   (contracts/alerts/SPEC.md §2 *Fast alerts read the trend*); From the sensor: the sensor's rate as it is.
 
@@ -52,7 +54,7 @@ HI has no trend. 5-min sources use the same numbers.
 | File | Cases | Run by |
 |---|---|---|
 | `rate.json` | readings + sensor rates + the setting → at every reading: rate, from, band, held | Android `TrendRateTest`, Mac `TrendRateTests` |
-| `bands.json` | the arrow per band (text, doubled, stacked, words en / es, Nightscout), plain bands, angles, the stacked arrows' geometry, band sequences | Android `TrendRateTest` + `TrendFixtureTest`, Mac `TrendRateTests` + `TrendFixtureTests` |
+| `bands.json` | the arrow per band (text, doubled, stacked, stepped angle, words en / es, Nightscout), plain bands, angles, the stacked arrows' geometry, band sequences | Android `TrendRateTest` + `TrendFixtureTest`, Mac `TrendRateTests` + `TrendFixtureTests` |
 | `clear.json` | the #193 quiets' clear-move rule (SPEC §2), unchanged | Android `TrendRateTest`, Mac `TrendRateTests` |
 
 Rates compare within 1e-9 (`exp` may differ in the last bit). The cross-surface tests (Android `TrendEverywhereTest`,

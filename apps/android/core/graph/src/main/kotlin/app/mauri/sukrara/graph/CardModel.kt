@@ -103,8 +103,21 @@ object TrendAngle {
     /** The drawn arrow's rotation in degrees, y-down (negative = up): linear in the rate, ±90 from ±3. */
     fun deg(rate: Double): Float = TrendRate.deg(rate).toFloat()
 
-    /** The band's own angle (0, ±45, ±90), for places that can only draw pre-made arrows. */
+    /**
+     * The band's own angle (0, ±45, ±90; contracts/trend `bands.json` `step`), for places that can only draw pre-made
+     * arrows and for [ArrowStyle.STEPPED].
+     */
     fun bandDeg(band: Int): Float = DEGREES[band.coerceIn(-3, 3) + 3]
+
+    /**
+     * The drawn arrow's angle in [style]: [ArrowStyle.STEPPED] its [band]'s ([bandDeg]), else the [rate]'s ([deg]); the
+     * angle a turning mark animates to.
+     */
+    fun markDeg(
+        rate: Double,
+        band: Int,
+        style: ArrowStyle,
+    ): Float = if (style == ArrowStyle.STEPPED) bandDeg(band) else deg(rate)
 
     fun isDouble(band: Int) = abs(band) == 3
 
@@ -114,7 +127,10 @@ object TrendAngle {
      */
     fun stack(band: Int): Int = band.coerceIn(-3, 3)
 
-    /** What the layout report writes for the drawn mark of [band] in [style] ("arrow single", "stacked 2 up"). */
+    /**
+     * What the layout report writes for the drawn mark of [band] in [style] ("arrow single", "stacked 2 up", "stepped
+     * -45", "stepped 90 double").
+     */
     fun layoutInfo(
         band: Int,
         style: ArrowStyle,
@@ -127,6 +143,10 @@ object TrendAngle {
             ArrowStyle.STACKED -> {
                 val n = stack(band)
                 if (n == 0) "stacked 0" else "stacked ${abs(n)} ${if (n > 0) "up" else "down"}"
+            }
+
+            ArrowStyle.STEPPED -> {
+                "stepped ${bandDeg(band).toInt()}" + if (isDouble(band)) " double" else ""
             }
         }
 
@@ -168,6 +188,12 @@ enum class ArrowStyle(
      * down when falling, nothing when steady.
      */
     STACKED("stacked"),
+
+    /**
+     * Arrow in steps (FreeStyle Libre's look): Sukrara's arrow at its band's angle ([TrendAngle.bandDeg]: flat, ±45°,
+     * ±90°), doubled at ±3 like the turning arrow (the Libre has no such level; it keeps "very fast" in the picture).
+     */
+    STEPPED("stepped"),
     ;
 
     companion object {

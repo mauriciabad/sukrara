@@ -701,6 +701,7 @@ object SettingsIndex {
                 R.string.st_arrow_style,
                 R.string.st_arrow_style_turning to R.string.st_arrow_style_turning_summary,
                 R.string.st_arrow_style_stacked to R.string.st_arrow_style_stacked_summary,
+                R.string.st_arrow_style_stepped to R.string.st_arrow_style_stepped_summary,
             )
             rows(
                 readings,

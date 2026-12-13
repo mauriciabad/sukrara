@@ -15221,6 +15221,38 @@
         }
       }
     },
+    "Arrow in steps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrow in steps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flecha por pasos"
+          }
+        }
+      }
+    },
+    "One arrow that turns in 45° steps." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One arrow that turns in 45° steps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una flecha que gira en pasos de 45°."
+          }
+        }
+      }
+    },
     "0 to 3 straight arrows by speed, as on MiniMed pumps." : {
       "localizations" : {
         "en" : {

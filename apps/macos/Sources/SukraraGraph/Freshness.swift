@@ -215,6 +215,14 @@ public enum TrendAngle {
     /// The drawn arrow's rotation in degrees, y-down (negative = up): continuous, ±90 from ±3 mg/dL/min.
     public static func deg(_ rate: Double) -> Double { TrendRate.deg(rate) }
 
+    /// The band's own angle (0, ±45, ±90; contracts/trend `bands.json` `step`), for `ArrowStyle.stepped`.
+    public static func bandDeg(band: Int) -> Double { -Double(max(-2, min(2, band))) * 45 }
+
+    /// The drawn arrow's angle in `style`: `.stepped` its band's (`bandDeg`), else the rate's (`deg`).
+    public static func markDeg(rate: Double, band: Int, _ style: ArrowStyle) -> Double {
+        style == .stepped ? bandDeg(band: band) : deg(rate)
+    }
+
     /// The arrow is drawn doubled (⇈ / ⇊): band ±3.
     public static func isDouble(band: Int) -> Bool { abs(band) == 3 }
 
@@ -222,10 +230,12 @@ public enum TrendAngle {
     /// up (+) or down (−).
     public static func stack(band: Int) -> Int { max(-3, min(3, band)) }
 
-    /// What the layout report writes for the drawn mark of `band` in `style` ("arrow single", "stacked 2 up").
+    /// What the layout report writes for the drawn mark of `band` in `style` ("arrow single", "stacked 2 up", "stepped
+    /// -45", "stepped 90 double").
     static func layoutInfo(band: Int, _ style: ArrowStyle) -> String {
         switch style {
         case .turning: return isDouble(band: band) ? "arrow double" : "arrow single"
+        case .stepped: return "stepped \(Int(bandDeg(band: band)))" + (isDouble(band: band) ? " double" : "")
         case .stacked:
             let n = stack(band: band)
             return n == 0 ? "stacked 0" : "stacked \(abs(n)) \(n > 0 ? "up" : "down")"
@@ -249,6 +259,9 @@ public enum ArrowStyle: String, CaseIterable, Codable, Sendable {
     /// Stacked arrows (MiniMed's look): as many straight arrows as the band (`TrendAngle.stack`: 0–3), up when rising,
     /// down when falling, nothing when steady.
     case stacked
+    /// Arrow in steps (FreeStyle Libre's look): Sukrara's arrow at its band's angle (`TrendAngle.bandDeg`: flat, ±45°,
+    /// ±90°), doubled at ±3 like the turning arrow (the Libre has no such level; it keeps "very fast" in the picture).
+    case stepped
 
     /// A stored value; anything else reads as the default.
     public init(stored: String) { self = ArrowStyle(rawValue: stored) ?? .turning }

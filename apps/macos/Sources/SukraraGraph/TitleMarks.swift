@@ -18,8 +18,8 @@ extension GlucoseCard {
     public static let noReadingsSymbol = GlucoseLook.noReadingsSymbol
 
     /// The trend mark as a picture for text places that can show one (the menu bar): THE card's arrow in `arrows`'
-    /// style (`drawTrend`: turned to `TrendAngle.deg` of `rate` and doubled with `band` ±3, or the band's stacked
-    /// arrows, none when steady), or the "no trend" ring for `rate` nil. `size` points square (three stacked arrows
+    /// style (`drawTrend`: turned to `TrendAngle.markDeg` of `rate` / `band` and doubled with `band` ±3, or the
+    /// band's stacked arrows, none when steady), or the "no trend" ring for `rate` nil. `size` points square (three stacked arrows
     /// fit it at `stackPitch`), `scale` pixels per point, drawn in `color`.
     public static func trendImage(
         rate: Double?, band: Int?, arrows: ArrowStyle, size: CGFloat, scale: CGFloat = 2, color: CGColor
@@ -37,8 +37,9 @@ extension GlucoseCard {
         ctx.translateBy(x: size / 2, y: size / 2)
         if let rate {
             switch arrows {
-            case .turning:
-                ctx.rotate(by: CGFloat(TrendAngle.deg(rate)) * .pi / 180)
+            case .turning, .stepped:
+                let deg = TrendAngle.markDeg(rate: rate, band: band ?? TrendRate.plainBand(rate), arrows)
+                ctx.rotate(by: CGFloat(deg) * .pi / 180)
                 drawArrow(ctx, scale: size, color: color, double: band.map { TrendAngle.isDouble(band: $0) } ?? false)
             case .stacked:
                 let n = TrendAngle.stack(band: band ?? TrendRate.plainBand(rate))

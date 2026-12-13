@@ -124,7 +124,8 @@ object ValueGlyphs {
 
     /**
      * THE drawn trend, centred at the origin in a [box] square (the card's mark box): in [arrows] Sukrara's arrow turned
-     * to [TrendAngle.deg] of [rate] (or [deg] while it turns) and doubled with [band] ±3, or the band's stacked arrows
+     * to [TrendAngle.deg] of [rate] (in steps: to [band]'s angle; or [deg] while it turns) and doubled with [band] ±3, or
+     * the band's stacked arrows
      * ([stack]: the signed count while it changes); the "no trend" ring when [rate] or [band] is null. [w] = a wider box
      * the stacked arrows may spread in (a status icon's strip); the turning arrow is [length] long.
      */
@@ -153,9 +154,9 @@ object ValueGlyphs {
             return
         }
         when (arrows) {
-            ArrowStyle.TURNING -> {
+            ArrowStyle.TURNING, ArrowStyle.STEPPED -> {
                 cv.save()
-                cv.rotate(deg ?: TrendAngle.deg(rate))
+                cv.rotate(deg ?: TrendAngle.markDeg(rate, band, arrows))
                 arrow(cv, length, p, TrendAngle.isDouble(band))
                 cv.restore()
             }

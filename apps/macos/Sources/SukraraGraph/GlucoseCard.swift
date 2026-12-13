@@ -722,14 +722,15 @@ public enum GlucoseCard {
     }
 
     /// THE drawn trend of `rate` and `band` in `style`, centred at the origin in a `box` square (the card's mark box):
-    /// Sukrara's arrow turned to `TrendAngle.deg` (doubled at ±3), or the band's stacked arrows side by side.
+    /// Sukrara's arrow turned to `TrendAngle.deg` (in steps: to the band's angle; doubled at ±3), or the band's stacked
+    /// arrows side by side.
     static func drawTrend(
         _ ctx: CGContext, rate: Double, band: Int, style: ArrowStyle, box: CGFloat, color: CGColor
     ) {
         switch style {
-        case .turning:
+        case .turning, .stepped:
             ctx.saveGState()
-            ctx.rotate(by: CGFloat(TrendAngle.deg(rate)) * .pi / 180)
+            ctx.rotate(by: CGFloat(TrendAngle.markDeg(rate: rate, band: band, style)) * .pi / 180)
             drawArrow(ctx, scale: box * 1.05, color: color, double: TrendAngle.isDouble(band: band))
             ctx.restoreGState()
         case .stacked:

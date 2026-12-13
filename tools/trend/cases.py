@@ -330,9 +330,16 @@ STACK = {"length": 0.92, "headWidth": 0.30, "headLength": 0.36, "notch": 0.72, "
          "pitchMax": 0.42}
 
 
+# Arrow style 'stepped' (the owner: "the 45deg increments instead of continuous angle"): Sukrara's arrow at its band's
+# angle (y-down: negative = up), 0 / ±45 / ±90, the band ±3 at ±90 doubled like the turning arrow.
+def step_deg(b):
+    return -max(-2, min(2, b)) * 45.0 + 0.0
+
+
 def band_doc():
     arrows = [{"band": b, "text": tx, "double": None if b is None else abs(b) == 3,
-               "stack": None if b is None else b, "words": {"en": en, "es": es},
+               "stack": None if b is None else b, "step": None if b is None else step_deg(b),
+               "words": {"en": en, "es": es},
                "nightscout": ns} for b, tx, en, es, ns in ARROWS]
     plain = [{"rate": r, "band": plain_band(r)} for r in
              [5.0, 3.0, 2.9, 2.0, 1.99, 1.5, 1.0, 0.99, 0.0, -0.6, -0.99, -1.0, -1.5, -1.99, -2.0, -2.9, -3.0, -5.0]]
@@ -520,7 +527,8 @@ def main():
         "stacked arrows (Arrow style › Stacked arrows, #295: how many, + up / − down, 0 = none) and their geometry in",
         "units of the mark box's height (each arrow's length, head width and length, notch of the head, shaft; the pitch",
         "between arrows: in a w × h box min(pitchMax × h, (w − headWidth × h) / 2), 'stackFits': three fit a square at",
-        "0.35); 'sequences' = rates at",
+        "0.35); 'step' = per band the angle of Arrow style › Arrow in steps (degrees, y-down: 0 / ±45 / ±90, doubled",
+        "at ±3 like the turning arrow); 'sequences' = rates at",
         "readings [epoch s, rate or null] and the band shown at each (hysteresis 0.2; band ±3 only once the rate was",
         "at least 3 for 2 min). Written by python3 tools/trend/cases.py; run by both apps' TrendRate and arrow tests.",
     ], band_doc())

@@ -3,7 +3,7 @@
  "rules": [
   {"name": "value", "elements": ["value.number", "value.trend", "value.warmup", "value.ended", "value.none", "chart.message"],
    "by": ["scene", "face", "unit", "arrows"], "shared": true,
-   "about": "The value's place says the same on every surface that shows it, also a chart card whose chart is gone (3 h+ / no readings: 'face' is true there too). chart.message (the old plain 'No readings since' a graph-only card drew instead) must never come back. 'arrows' = the Arrow style (#295): the trend in the same mark box, 'arrow single / double' or 'stacked N up / down' (the band's count; 'stacked 0' when steady draws nothing); three stacked arrows fit the box on every surface (contracts/trend bands.json 'stack')."},
+   "about": "The value's place says the same on every surface that shows it, also a chart card whose chart is gone (3 h+ / no readings: 'face' is true there too). chart.message (the old plain 'No readings since' a graph-only card drew instead) must never come back. 'arrows' = the Arrow style (#295): the trend in the same mark box, 'arrow single / double', 'stacked N up / down' (the band's count; 'stacked 0' when steady draws nothing) or 'stepped <deg>' (the band's angle, y-down, ' double' at ±3); three stacked arrows fit the box on every surface (contracts/trend bands.json 'stack')."},
   {"name": "value-color", "elements": ["value.color"], "by": ["scene", "settings", "value"], "shared": true,
    "about": "The value's colour (its band in the user's ranges, grey when struck) is the same on every card: a card without a chart once used the built-in ranges (the value widget stayed orange after high moved 180 → 200, 2026-10-21)."},
   {"name": "sensor", "elements": ["value.sensor", "chart.sensor"],

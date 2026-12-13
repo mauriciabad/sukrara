@@ -119,14 +119,15 @@ object SlotIcons {
     /**
      * The arrow for the trend's text [band] (contracts/trend) in [arrows]' style: one pre-drawn drawable per band
      * (system icons can't rotate freely), so it matches the text arrow and the words; the card turns its own arrow with
-     * the rate. Stacked arrows: the band's ones; none when steady (null: the trend slot goes, as the card draws none).
+     * the rate. In steps the card draws these same angles. Stacked arrows: the band's ones; none when steady (null: the
+     * trend slot goes, as the card draws none).
      */
     fun trendDrawable(
         band: Int,
         arrows: ArrowStyle = ArrowStyle.TURNING,
     ): String? =
         when (arrows) {
-            ArrowStyle.TURNING -> TREND_DRAWABLES[band.coerceIn(-3, 3) + 3]
+            ArrowStyle.TURNING, ArrowStyle.STEPPED -> TREND_DRAWABLES[band.coerceIn(-3, 3) + 3]
             ArrowStyle.STACKED -> STACKED_DRAWABLES[band.coerceIn(-3, 3) + 3]
         }
 

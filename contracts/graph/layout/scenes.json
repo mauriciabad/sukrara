@@ -46,6 +46,7 @@
   {"id": "lines", "lines": [100, 120], "gridHours": 0},
   {"id": "high200", "high": 200},
   {"id": "stacked", "arrows": "stacked", "about": "Arrow style › Stacked arrows (#295, schema graph.arrowStyle): the value's trend drawn as the band's straight arrows (0–3, none when steady) inside the same mark box as the turning arrow, so nothing else moves; 'value.trend stacked 2 up'"},
+  {"id": "stepped", "arrows": "stepped", "about": "Arrow style › Arrow in steps: Sukrara's arrow at its band's angle (contracts/trend bands.json 'step': 0 / ±45 / ±90, doubled at ±3) in the same mark box; 'value.trend stepped -45'"},
   {"id": "mmol", "unit": "mmol", "about": "the glucose unit mmol/L (contracts/settings/units.json): the value and the chart's range labels in mmol/L, one decimal; the lines stay where the mg/dL values are"},
   {"id": "clock12", "hour24": false, "about": "the phone's 12-hour time: every clock time on every surface (card, hour labels, notification, tile, screen-reader words, Mac) is 12-hour"},
   {"id": "clock24", "hour24": true}, {"id": "marks-all", "marks": "all", "about": "every part of every treatment kind (the look before Treatments on the graph)"}, {"id": "marks-mixed", "marks": {"rapid": ["amount", "time"], "carbs": ["point", "line", "amount"], "note": []}, "about": "rapid: labels without its point or mute line; carbs: amount without time (the meal label takes the time from nobody: none); notes hidden"}

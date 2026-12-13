@@ -148,8 +148,8 @@ struct TrendPreview: View {
 }
 
 /// THE trend mark of `rate` and `band` in `arrows`' style as the card draws it (`GlucoseCard.trendImage`), `size`
-/// points square, in the text's colour: Sukrara's arrow turns to the new angle with a short spring, the stacked arrows
-/// grow in and out; Reduce Motion: drawn still.
+/// points square, in the text's colour: Sukrara's arrow turns to the new angle with a short spring (in steps: to the
+/// band's angle), the stacked arrows grow in and out; Reduce Motion: drawn still.
 struct ArrowMark: View {
     let rate: Double
     let band: Int
@@ -159,11 +159,12 @@ struct ArrowMark: View {
 
     var body: some View {
         switch arrows {
-        case .turning:
+        case .turning, .stepped:
+            let deg = TrendAngle.markDeg(rate: rate, band: band, arrows)
             if let cg = GlucoseCard.trendImage(rate: 0, band: band, arrows: .turning, size: size, color: .black) {
                 Image(decorative: cg, scale: 2).renderingMode(.template)
-                    .rotationEffect(.degrees(TrendAngle.deg(rate)))
-                    .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: TrendAngle.deg(rate))
+                    .rotationEffect(.degrees(deg))
+                    .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: deg)
             }
         case .stacked:
             ZStack {
@@ -181,8 +182,9 @@ struct ArrowMark: View {
 }
 
 /// Settings › Readings › Arrow style (#295, schema `graph.arrowStyle`, mirrored): Sukrara's arrow turning with the
-/// trend's rate, or stacked arrows (0–3 by the band, none when steady, MiniMed's look). Each choice shows its live
-/// preview, THE renderer's mark stepping through a rise and a fall in step with the other (`ArrowStylePreview`);
+/// trend's rate, stacked arrows (0–3 by the band, none when steady, MiniMed's look) or the arrow in 45° steps (the
+/// band's angle, the Libre's look). Each choice shows its live
+/// preview, THE renderer's mark stepping through a rise and a fall in step with the others (`ArrowStylePreview`);
 /// outside Custom read-only with where it comes from, like the trend.
 struct ArrowStyleSection: View {
     @Bindable var model: SettingsModel
@@ -222,6 +224,7 @@ struct ArrowStyleSection: View {
         switch a {
         case .turning: L10n.t("Sukrara's arrow")
         case .stacked: L10n.t("Stacked arrows")
+        case .stepped: L10n.t("Arrow in steps")
         }
     }
 
@@ -229,6 +232,7 @@ struct ArrowStyleSection: View {
         switch a {
         case .turning: L10n.t("One arrow that turns with the trend.")
         case .stacked: L10n.t("0 to 3 straight arrows by speed, as on MiniMed pumps.")
+        case .stepped: L10n.t("One arrow that turns in 45° steps.")
         }
     }
 }
@@ -240,8 +244,9 @@ struct ArrowStylePreview: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The rates it steps through (mg/dL/min): each band up and back, each band down and back (steady, which stacked
-    /// arrows draw as nothing, is left out so every preview always shows its arrows).
-    static let rates: [Double] = [2.4, 3.4, 2.4, 1.4, -1.4, -2.4, -3.4, -2.4, -1.4, 1.4]
+    /// arrows draw as nothing, is left out so every preview always shows its arrows; 1.1 and 2.4 sit between the steps,
+    /// so the turning arrow and the one in steps differ). Android's ArrowStylePicker PREVIEW_RATES.
+    static let rates: [Double] = [2.4, 3.4, 2.4, 1.1, -1.1, -2.4, -3.4, -2.4, -1.1, 1.1]
     static let step: TimeInterval = 1.2
 
     var body: some View {
