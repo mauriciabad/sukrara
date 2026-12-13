@@ -212,7 +212,8 @@ class CareLinkFeed(
  * CareLink is the second channel ([careLink]): its health is combined with the notification's ([MiniMedHealth.combine]:
  * the notification speaks while it's live), its grid places the notification's slots ([MiniMedSlots.careLinkPhase]), its
  * readings join the same [readings] (the hub ranks them under the notification's: CareLink fills gaps, D2) and the
- * sensor's end it says is the sensor's life (`maybeEnd`). Someone else's MiniMed ([setTheirs]) is CareLink alone.
+ * sensor's end it says is the sensor's life (`maybeEnd`). Someone else's MiniMed ([setTheirs]) is CareLink alone, and so is
+ * yours with no MiniMed Mobile on this phone once CareLink is signed in.
  */
 class MiniMedSource(
     private val phone: MiniMedPhone,
@@ -599,10 +600,13 @@ class MiniMedSource(
                 refusedInARow = st.refusedInARow,
                 messageKind = kind,
             )
-        val channel = MiniMedHealth.channel(facts)
-        val online = theirs.value
-        // someone else's: CareLink alone (the notification channel isn't in use)
-        val health = MiniMedHealth.combine(channel.takeIf { !online }, careLink.health.first())
+        // no MiniMed Mobile here: that says it all (not whether Sukrara may read notifications)
+        val channel = if (pkg == null) MiniMedChannelState.AppMissing else MiniMedHealth.channel(facts)
+        val c = careLink.health.first()
+        // someone else's, or yours with no MiniMed Mobile here and CareLink signed in: CareLink alone (the notification
+        // channel isn't in use; MiniMed Mobile installed later joins it)
+        val online = theirs.value || (pkg == null && c != null)
+        val health = MiniMedHealth.combine(channel.takeIf { !online }, c)
         val lastReading = st.lastReadingS.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
         val waitingForListener = !online && access && !connected && st.lastPostS == 0L
         val said = careLink.sensor.first()

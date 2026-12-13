@@ -26,7 +26,8 @@ class SourceChangeTextTest {
         from: SourceSpec?,
         paired: Boolean = false,
         following: Boolean = false,
-    ) = sourceChangeText(SourceChange(to, loss = null, replaces = from, paired = paired), following)
+        careLinkOnly: Boolean = false,
+    ) = sourceChangeText(SourceChange(to, loss = null, replaces = from, paired = paired), following, careLinkOnly)
 
     @Test
     fun `someone else's glucose is theirs, not yours`() {
@@ -62,5 +63,16 @@ class SourceChangeTextTest {
             text(SourceSpec.YourSensor, spec(Person.Yours, SourceKind.LibreLinkUp)),
         )
         assertEquals(R.string.sh_setup_source_change_sensor, text(SourceSpec.YourSensor, spec(Person.Yours, SourceKind.PhoneApp)))
+    }
+
+    @Test
+    fun `your MiniMed says where it reads from, MiniMed Mobile here, else CareLink`() {
+        val yours = spec(Person.Yours, SourceKind.MiniMed)
+        assertEquals(R.string.sh_setup_source_change_minimed, text(yours, SourceSpec.YourSensor))
+        assertEquals(R.string.sh_setup_source_change_carelink, text(yours, SourceSpec.YourSensor, careLinkOnly = true))
+        assertEquals(
+            R.string.sh_setup_source_change_minimed_theirs,
+            text(spec(Person.Theirs, SourceKind.MiniMed), null, careLinkOnly = true),
+        )
     }
 }

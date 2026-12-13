@@ -531,7 +531,6 @@
     <string name="in_carelink_title">MiniMed CareLink</string>
     <string name="in_carelink_intro">Sign in with your CareLink login on Medtronic’s page: Sukrara never sees the password.</string>
     <string name="in_carelink_add">Add CareLink</string>
-    <string name="in_carelink_add_text">The last 24 hours, exact times, boluses, meals and sensor life. Needs internet.</string>
     <string name="in_carelink_row">CareLink</string>
     <string name="in_carelink_row_signed_in">Signed in as %1$s</string>
     <string name="in_carelink_signed_in_as">Signed in as %1$s</string>

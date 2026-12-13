@@ -134,8 +134,10 @@ internal fun ColumnScope.SourceStep(
             u.miniMed.installed && SourceKind.MiniMed in kinds -> SourceKind.MiniMed
             else -> SourceKind.Sensor
         }
+    // your MiniMed: MiniMed Mobile with CareLink when it's on this phone, else *MiniMed CareLink* online (CareLink alone)
+    val careLinkOnly = person == Person.Yours && !u.miniMed.installed
     for (group in SourceGroup.entries) {
-        val inGroup = kinds.filter { it.group(person) == group }
+        val inGroup = kinds.filter { pickerGroup(it, person, careLinkOnly) == group }
         if (inGroup.isEmpty()) continue
         SettingsGroup(
             title =
@@ -150,11 +152,11 @@ internal fun ColumnScope.SourceStep(
             for (kind in inGroup) {
                 val spec = SourceSpec(person, kind)
                 ChoiceRow(
-                    title = stringResource(spec.titleRes()),
+                    title = stringResource(spec.titleRes(careLinkOnly)),
                     onClick = { if (!u.busy) actions.reviewSource(spec) },
                     inUse = inUse == kind,
                     summary =
-                        sourceMeans(spec, grouped = true).let { means ->
+                        sourceMeans(spec, grouped = true, careLinkOnly = careLinkOnly).let { means ->
                             if (kind == recommended) stringResource(R.string.sh_setup_source_recommended, means) else means
                         },
                     leading = { SourceIcon(kind) },
@@ -192,10 +194,14 @@ internal fun ColumnScope.SourceStep(
         )
     } else {
         ConfirmDialog(
-            title = stringResource(R.string.sh_setup_source_change_title, stringResource(change.spec.titleRes())),
+            title = stringResource(R.string.sh_setup_source_change_title, stringResource(change.spec.titleRes(careLinkOnly))),
             text =
                 stringResource(
-                    sourceChangeText(change, following = (u.follow as? FollowState.Following)?.status == FollowStatus.Active),
+                    sourceChangeText(
+                        change,
+                        following = (u.follow as? FollowState.Following)?.status == FollowStatus.Active,
+                        careLinkOnly = careLinkOnly,
+                    ),
                 ),
             confirm = stringResource(R.string.sh_setup_source_change_confirm),
             onConfirm = { actions.chooseSource(change.spec) },
@@ -242,6 +248,16 @@ internal fun ColumnScope.JugglucoStep(
     }
 }
 
+/**
+ * The picker's group of [kind] for [person]: its own, except your MiniMed with no MiniMed Mobile on this phone, which
+ * reads CareLink alone (online).
+ */
+internal fun pickerGroup(
+    kind: SourceKind,
+    person: Person,
+    careLinkOnly: Boolean,
+): SourceGroup = if (careLinkOnly && kind == SourceKind.MiniMed) SourceGroup.Online else kind.group(person)
+
 /** Juggluco's package (its launcher opens it so the person can turn its web server on). */
 private const val JUGGLUCO_PACKAGE = "tk.glucodata"
 
@@ -253,6 +269,7 @@ private const val JUGGLUCO_PACKAGE = "tk.glucodata"
 internal fun sourceChangeText(
     change: SourceChange,
     following: Boolean,
+    careLinkOnly: Boolean = false,
 ): Int {
     val theirs = change.spec.person == Person.Theirs
     val fromSensor = change.replaces?.kind == SourceKind.Sensor && change.paired
@@ -283,7 +300,11 @@ internal fun sourceChangeText(
         }
 
         SourceKind.MiniMed -> {
-            if (theirs) R.string.sh_setup_source_change_minimed_theirs else R.string.sh_setup_source_change_minimed
+            when {
+                theirs -> R.string.sh_setup_source_change_minimed_theirs
+                careLinkOnly -> R.string.sh_setup_source_change_carelink
+                else -> R.string.sh_setup_source_change_minimed
+            }
         }
 
         SourceKind.Sukrara -> {

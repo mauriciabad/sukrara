@@ -42,7 +42,6 @@ import app.mauri.sukrara.core.data.carelink.CareLinkRole
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
-import app.mauri.sukrara.designsystem.banner.NoticeAction
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.dialog.Choice
@@ -742,45 +741,27 @@ fun CareLinkPage(
 }
 
 /**
- * Setup's *Add CareLink* under *Read MiniMed Mobile* (docs/51 "Android, setup"): folded, what CareLink adds and *Add
- * CareLink*; open, the two channels as lanes ([MiniMedLanes]: the notification lands first, CareLink waits in the cloud)
- * and the sign-in ([CareLinkFlow]). Signed in (or [open]: MiniMed Mobile isn't on this phone, CareLink is the way): the
- * flow at once.
+ * CareLink in setup's *Read MiniMed Mobile and CareLink* (docs/51 "Android, setup"), under MiniMed Mobile's checklist:
+ * the two channels as lanes ([MiniMedLanes]: the notification lands first, CareLink waits in the cloud) until signed
+ * in, and the sign-in ([CareLinkFlow]) as the step's second action (*Continue* is the main one).
  */
 @Composable
-fun CareLinkAdd(
+fun CareLinkPaired(
     view: CareLinkView,
     signIn: CareLinkSignIn,
     country: String,
     onRegion: (Boolean) -> Unit,
     now: Instant,
     modifier: Modifier = Modifier,
-    open: Boolean = false,
-) {
-    val reduced = LocalReducedMotion.current
-    var opened by rememberSaveable { mutableStateOf(false) }
-    val shown = open || opened || view.username.isNotEmpty() || signIn.busy
-    AnimatedContent(shown, modifier, transitionSpec = { Motion.fadeThrough(reduced) }, label = "carelink-add") { o ->
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (!o) {
-                NoticeCard(
-                    stringResource(R.string.in_carelink_add_text),
-                    title = stringResource(R.string.in_carelink_add),
-                    icon = DsR.drawable.ds_ic_cloud,
-                    action = NoticeAction(stringResource(R.string.in_carelink_sign_in), { opened = true }),
-                )
-            } else {
-                Text(
-                    stringResource(R.string.in_carelink_title),
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (!view.signedIn) {
-                    MiniMedLanes()
-                    Text(stringResource(R.string.in_carelink_intro), style = MaterialTheme.typography.bodyMedium)
-                }
-                CareLinkFlow(view, signIn, country, onRegion, Person.Yours, now, second = true)
-            }
-        }
+) = Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Text(
+        stringResource(R.string.in_carelink_title),
+        Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
+    )
+    if (!view.signedIn) {
+        MiniMedLanes()
+        Text(stringResource(R.string.in_carelink_intro), style = MaterialTheme.typography.bodyMedium)
     }
+    CareLinkFlow(view, signIn, country, onRegion, Person.Yours, now, second = true)
 }

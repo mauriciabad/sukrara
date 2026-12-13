@@ -17,10 +17,10 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.sharing.setup.CareLinkPlace
 import app.mauri.sukrara.integrations.R
-import app.mauri.sukrara.integrations.minimed.CareLinkAdd
 import app.mauri.sukrara.integrations.minimed.CareLinkFlow
 import app.mauri.sukrara.integrations.minimed.CareLinkPage
 import app.mauri.sukrara.integrations.minimed.CareLinkPageActions
+import app.mauri.sukrara.integrations.minimed.CareLinkPaired
 import app.mauri.sukrara.integrations.minimed.CareLinkView
 import app.mauri.sukrara.integrations.minimed.careLinkCountry
 import app.mauri.sukrara.integrations.minimed.careLinkRegion
@@ -75,7 +75,7 @@ private fun rememberNow(graph: AppGraph): Instant {
     return now
 }
 
-/** Setup's CareLink (docs/51): *Add CareLink* under *Read MiniMed Mobile*, or the sign-in alone ([CareLinkPlace.Only]). */
+/** Setup's CareLink (docs/51): under MiniMed Mobile's checklist ([CareLinkPlace.Paired]), or the sign-in alone ([CareLinkPlace.Only]). */
 @Composable
 internal fun CareLinkSetup(
     graph: AppGraph,
@@ -88,8 +88,8 @@ internal fun CareLinkSetup(
     val now = rememberNow(graph)
     val onRegion: (Boolean) -> Unit = { us -> scope.launch { graph.careLinkConfig.setCountry(careLinkRegion(us, f.usPackage)) } }
     when (place) {
-        CareLinkPlace.Add -> {
-            CareLinkAdd(f.view, signIn, f.country, onRegion, now)
+        CareLinkPlace.Paired -> {
+            CareLinkPaired(f.view, signIn, f.country, onRegion, now)
         }
 
         CareLinkPlace.Only -> {

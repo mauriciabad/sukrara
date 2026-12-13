@@ -18,22 +18,26 @@ import app.mauri.sukrara.designsystem.rows.RowIcon
 
 /**
  * THE words and icons of a source (docs/44 "Naming"), the same in setup's picker and Settings › Source: a source is
- * named by what happens (*Sukrara reads your sensor*), a stream by whose phone it is.
+ * named by what happens (*Sukrara reads your sensor*), a stream by whose phone it is. [careLinkOnly]: your MiniMed with
+ * no MiniMed Mobile on this phone reads CareLink alone, and is named so (*MiniMed CareLink*).
  */
 @StringRes
-fun SourceSpec.titleRes(): Int =
+fun SourceSpec.titleRes(careLinkOnly: Boolean = false): Int =
     when (kind) {
         SourceKind.Sensor -> R.string.ds_source_sensor
         SourceKind.PhoneApp -> R.string.ds_source_phone_app
         SourceKind.Nightscout -> R.string.ds_source_nightscout
         SourceKind.LibreLinkUp -> R.string.ds_source_librelinkup
-        SourceKind.MiniMed -> if (person == Person.Yours) R.string.ds_source_minimed else R.string.ds_source_minimed_theirs
+        SourceKind.MiniMed -> if (person == Person.Yours && !careLinkOnly) R.string.ds_source_minimed else R.string.ds_source_carelink
         SourceKind.Sukrara -> if (person == Person.Yours) R.string.ds_source_sukrara_yours else R.string.ds_source_sukrara_theirs
     }
 
-/** What the source brings and how: its delay, what it needs (with whether it works offline: [sourceMeans]). */
+/**
+ * What the source brings and how: its delay, what it needs (with whether it works offline: [sourceMeans]); [careLinkOnly]
+ * as [titleRes].
+ */
 @StringRes
-fun SourceSpec.meansRes(): Int =
+fun SourceSpec.meansRes(careLinkOnly: Boolean = false): Int =
     when (kind) {
         SourceKind.Sensor -> {
             R.string.ds_source_sensor_means
@@ -52,7 +56,7 @@ fun SourceSpec.meansRes(): Int =
         }
 
         SourceKind.MiniMed -> {
-            if (person == Person.Yours) R.string.ds_source_minimed_means else R.string.ds_source_minimed_means_theirs
+            if (person == Person.Yours && !careLinkOnly) R.string.ds_source_minimed_means else R.string.ds_source_carelink_means
         }
 
         SourceKind.Sukrara -> {
@@ -69,17 +73,20 @@ fun SourceSpec.meansRes(): Int =
 /**
  * What [spec] brings, in words: [meansRes], plus what it needs when no group title above it says so ([grouped]:
  * setup's picker groups the sources under *On this phone · works offline* and *From another Sukrara · internet or
- * Bluetooth nearby*, so the rows don't say it twice): *works offline*, *internet or Bluetooth nearby*.
+ * Bluetooth nearby*, so the rows don't say it twice): *works offline*, *internet or Bluetooth nearby*. [careLinkOnly] as
+ * [titleRes] (CareLink alone needs internet).
  */
 @Composable
 fun sourceMeans(
     spec: SourceSpec,
     grouped: Boolean = false,
+    careLinkOnly: Boolean = false,
 ): String {
-    val means = stringResource(spec.meansRes())
+    val means = stringResource(spec.meansRes(careLinkOnly))
+    val online = careLinkOnly && spec.kind == SourceKind.MiniMed
     return when {
         grouped -> means
-        spec.kind.offline(spec.person) -> stringResource(R.string.ds_source_means_offline, means)
+        spec.kind.offline(spec.person) && !online -> stringResource(R.string.ds_source_means_offline, means)
         spec.kind == SourceKind.Sukrara -> stringResource(R.string.ds_source_means_sukrara, means)
         else -> means
     }

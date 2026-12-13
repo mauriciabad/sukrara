@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.minimed
 
+import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
@@ -11,6 +12,7 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
+import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedView
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
@@ -58,9 +60,10 @@ class MiniMedSourceTest {
         var result = MiniMedCheck.Passed
         var checks = 0
         var rebinds = 0
+        var pkg: String? = PKG
         override val connected = MutableStateFlow(true)
 
-        override fun installed() = PKG
+        override fun installed() = pkg
 
         override fun versionCode(pkg: String) = code
 
@@ -128,8 +131,11 @@ class MiniMedSourceTest {
         val got: MutableList<Reading>,
     )
 
-    private fun TestScope.run(phone: Phone = Phone(UnconfinedTestDispatcher(testScheduler))): Run {
-        val source = MiniMedSource(phone, store, clock)
+    private fun TestScope.run(
+        phone: Phone = Phone(UnconfinedTestDispatcher(testScheduler)),
+        careLink: CareLinkFeed = CareLinkFeed(),
+    ): Run {
+        val source = MiniMedSource(phone, store, clock, careLink = careLink)
         source.start(backgroundScope)
         val got = mutableListOf<Reading>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { source.readings.collect { got += it } }
@@ -249,6 +255,38 @@ class MiniMedSourceTest {
             r.source.setSource(false)
             runCurrent()
             assertEquals(false, MiniMedFeed.wanted.value)
+        }
+
+    @Test
+    fun `no MiniMed Mobile here is CareLink alone once signed in, else MiniMed Mobile missing, never notification access`() =
+        runTest {
+            val phone = Phone(UnconfinedTestDispatcher(testScheduler))
+            phone.pkg = null
+            phone.access = false
+            val careLink = MutableStateFlow<OnlineHealth?>(null)
+            val r = run(phone, CareLinkFeed(health = careLink))
+            r.source.setSource(true)
+            r.source.refresh()
+            runCurrent()
+            assertEquals(MiniMedChannelState.AppMissing, r.source.page.value.channel)
+            assertEquals(SourceProblem.PumpAppQuiet, (r.source.status.value as SourceStatus.Interrupted).problem)
+            // signed in to CareLink: its health speaks, no line about the notification
+            careLink.value = OnlineHealth.Live
+            r.source.refresh()
+            runCurrent()
+            assertEquals(MiniMedPath.CareLink, r.source.page.value.health.path)
+            assertEquals(null, r.source.page.value.health.quietNotification)
+            careLink.value = OnlineHealth.SignedOut
+            r.source.refresh()
+            runCurrent()
+            assertEquals(null, r.source.page.value.health.notification)
+            assertEquals(OnlineHealth.SignedOut, r.source.page.value.health.careLink)
+            // MiniMed Mobile installed later: the notification joins (access still to allow)
+            phone.pkg = PKG
+            careLink.value = OnlineHealth.Live
+            r.source.refresh()
+            runCurrent()
+            assertEquals(MiniMedChannelState.AccessNeeded, r.source.page.value.health.quietNotification)
         }
 
     private companion object {

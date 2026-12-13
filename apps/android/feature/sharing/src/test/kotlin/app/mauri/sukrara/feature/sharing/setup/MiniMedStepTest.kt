@@ -14,6 +14,7 @@ import androidx.compose.ui.text.intl.LocaleList
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SourceGroup
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
@@ -39,6 +40,7 @@ class MiniMedStepTest {
     private fun ui(
         step: SetupStep,
         kind: SourceKind = SourceKind.MiniMed,
+        installed: Boolean = true,
     ) = SetupUi(
         step = step,
         index = 5,
@@ -56,7 +58,7 @@ class MiniMedStepTest {
         miniMed =
             MiniMedSetup(
                 access = true,
-                installed = true,
+                installed = installed,
                 version = "1.0",
                 check = MiniMedCheck.Passed,
                 passed = 282,
@@ -102,10 +104,43 @@ class MiniMedStepTest {
     }
 
     @Test
+    fun `MiniMed Mobile here is one setup with CareLink under its checklist`() {
+        val places = mutableListOf<CareLinkPlace>()
+        compose.setContent { SetupContent(ui(SetupStep.Sensor), SetupActions(careLink = { places += it })) }
+        compose.onNodeWithText("Read MiniMed Mobile and CareLink").assertExists()
+        compose.onNodeWithText("Notification access").assertExists()
+        assertEquals(CareLinkPlace.Paired, places.last())
+    }
+
+    @Test
+    fun `no MiniMed Mobile here is CareLink alone, no notification checklist`() {
+        val places = mutableListOf<CareLinkPlace>()
+        compose.setContent { SetupContent(ui(SetupStep.Sensor, installed = false), SetupActions(careLink = { places += it })) }
+        compose.onNodeWithText("MiniMed CareLink").assertExists()
+        compose.onNodeWithText("Sukrara reads your glucose from CareLink", substring = true).assertExists()
+        compose.onNodeWithText("Notification access").assertDoesNotExist()
+        assertEquals(CareLinkPlace.Only, places.last())
+    }
+
+    @Test
+    fun `the picker offers your MiniMed as MiniMed Mobile here, else as MiniMed CareLink online`() {
+        assertEquals(SourceGroup.Offline, pickerGroup(SourceKind.MiniMed, Person.Yours, careLinkOnly = false))
+        assertEquals(SourceGroup.Online, pickerGroup(SourceKind.MiniMed, Person.Yours, careLinkOnly = true))
+        assertEquals(SourceGroup.Online, pickerGroup(SourceKind.MiniMed, Person.Theirs, careLinkOnly = false))
+        assertEquals(SourceGroup.Offline, pickerGroup(SourceKind.Sensor, Person.Yours, careLinkOnly = true))
+    }
+
+    @Test
     fun `the alerts step says the pump and MiniMed Mobile alert first, only for MiniMed`() {
         val line = "Your pump and MiniMed Mobile alert too"
         compose.setContent { SetupContent(ui(SetupStep.Alerts), SetupActions()) }
         compose.onNodeWithText(line, substring = true).assertExists()
+    }
+
+    @Test
+    fun `through CareLink alone the alerts step says about 2 min`() {
+        compose.setContent { SetupContent(ui(SetupStep.Alerts, installed = false), SetupActions()) }
+        compose.onNodeWithText("Sukrara's alerts come about 2 min after theirs", substring = true).assertExists()
     }
 
     @Test

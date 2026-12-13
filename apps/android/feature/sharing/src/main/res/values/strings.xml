@@ -121,6 +121,7 @@
     <!-- Setup alerts step: explanation -->
     <string name="sh_setup_alerts_body">Nothing is saved until you confirm.</string>
     <!-- the alerts step with MiniMed as the source (docs/51 D6) -->
+    <string name="sh_setup_alerts_carelink">The pump and MiniMed Mobile alert too. Sukrara\'s alerts come about 2 min after theirs.</string>
     <string name="sh_setup_alerts_minimed">Your pump and MiniMed Mobile alert too. Sukrara\'s alerts come about 1 min after theirs.</string>
     <!-- Error: thresholds out of order -->
     <string name="sh_setup_alerts_order">Keep the order: very low below low, low below high, high below very high, very high below extremely high.</string>
@@ -706,6 +707,7 @@
     <string name="sh_setup_source_change_nightscout">Sukrara reads your Nightscout site instead: glucose a few minutes late, and treatments both ways. The history on this phone stays.</string>
     <string name="sh_setup_source_change_llu">Sukrara reads your glucose from LibreLinkUp, about 30 s late: the Libre app keeps the sensor and its alarms. The history on this phone stays.</string>
     <string name="sh_setup_source_change_minimed">Sukrara reads your glucose from MiniMed Mobile\'s notification, about 1 min late: your pump keeps the sensor and its alarms. The history on this phone stays.</string>
+    <string name="sh_setup_source_change_carelink">Sukrara reads your glucose from CareLink, about 2 min late: your pump keeps the sensor and its alarms. The history on this phone stays.</string>
     <string name="sh_setup_source_change_minimed_theirs">Sukrara reads their glucose from CareLink, about 2 min late. The history on this phone stays.</string>
     <string name="sh_setup_source_change_nightscout_theirs">Sukrara reads their Nightscout site instead: glucose a few minutes late, and treatments both ways. The history on this phone stays.</string>
     <string name="sh_setup_source_change_llu_theirs">Sukrara reads their glucose from LibreLinkUp, about 30 s late: their Libre app keeps the sensor and its alarms. The history on this phone stays.</string>
@@ -813,11 +815,11 @@
     <!-- A follow left offline: the wearer isn't told yet (the Mac's words); %1$s = their name -->
     <string name="sh_link_untold">%1$s hasn’t been told yet that you stopped following. Sukrara tells them once this phone is online.</string>
     <string name="sh_link_untold_unnamed">The person you followed hasn’t been told yet that you stopped. Sukrara tells them once this phone is online.</string>
-    <string name="sh_setup_minimed_title">Read MiniMed Mobile</string>
+    <string name="sh_setup_minimed_title">Read MiniMed Mobile and CareLink</string>
     <string name="sh_setup_carelink_title">MiniMed CareLink</string>
+    <string name="sh_setup_carelink_body_yours">Sukrara reads your glucose from CareLink, where MiniMed Mobile uploads it: about 2 minutes late, the last 24 hours, with the boluses and meals given on the pump. Your pump keeps the sensor and its alarms.</string>
     <string name="sh_setup_carelink_body">Sukrara reads their glucose from CareLink, where MiniMed Mobile uploads it: about 2 minutes late, the last 24 hours, with the boluses and meals given on the pump.</string>
-    <string name="sh_setup_minimed_body">Sukrara reads the glucose MiniMed Mobile shows in its notification, here on this phone. Your pump keeps the sensor and its alarms.</string>
-    <string name="sh_setup_minimed_missing">MiniMed Mobile isn\'t on this phone. Install it, or pick another source.</string>
+    <string name="sh_setup_minimed_body">Sukrara reads the glucose MiniMed Mobile shows in its notification, here on this phone, and CareLink adds the last 24 hours, boluses and meals. Your pump keeps the sensor and its alarms.</string>
     <string name="sh_setup_minimed_access">Notification access</string>
     <string name="sh_setup_minimed_access_why">Sukrara reads only MiniMed Mobile\'s notification.</string>
     <string name="sh_setup_minimed_restricted">Greyed out? Android blocks it for apps installed from a file: App info › ⋮ › Allow restricted settings.</string>

@@ -268,9 +268,9 @@
     <string name="ds_source_librelinkup_means">La app Libre comparte aquí tu glucosa · unos 30 s tarde · no llega nada mientras LibreView de Abbott no funciona, mantenimiento incluido · puede dejar de funcionar cualquier día</string>
     <string name="ds_source_librelinkup_means_theirs">Su app Libre la comparte con tu cuenta de LibreLinkUp · unos 30 s tarde · no llega nada mientras LibreView de Abbott no funciona, mantenimiento incluido · puede dejar de funcionar cualquier día</string>
     <string name="ds_source_minimed">MiniMed Mobile</string>
-    <string name="ds_source_minimed_theirs">MiniMed CareLink</string>
-    <string name="ds_source_minimed_means">Cada 5 min desde su notificación</string>
-    <string name="ds_source_minimed_means_theirs">Glucosa, bolos y comidas · unos 2 min tarde · no llega nada mientras CareLink no funcione</string>
+    <string name="ds_source_carelink">MiniMed CareLink</string>
+    <string name="ds_source_minimed_means">Cada 5 min desde su notificación · CareLink añade bolos y comidas</string>
+    <string name="ds_source_carelink_means">Glucosa, bolos y comidas · unos 2 min tarde · no llega nada mientras CareLink no funcione</string>
     <string name="ds_source_short_minimed">MiniMed</string>
     <string name="ds_online_llu_no_new">Nada nuevo de LibreLinkUp: su última lectura fue %1$s. Abre la app Libre: puede que haya dejado de subir.</string>
     <string name="ds_online_llu_no_glucose">LibreLinkUp aún no tiene glucosa. La app Libre la envía cuando su sensor funciona.</string>

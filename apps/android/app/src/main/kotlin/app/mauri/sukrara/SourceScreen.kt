@@ -138,6 +138,7 @@ internal fun SourceScreen(
                 latest = glucose.latest?.t,
                 saved = saved,
                 untold = untold,
+                careLinkOnly = spec?.kind == SourceKind.MiniMed && spec.person == Person.Yours && miniMedPage.pkg == null,
             ),
             sensor,
             now,
@@ -169,9 +170,11 @@ internal fun SourceScreen(
             SensorSettingsActions(setJugglucoSecret = sensorVm::setJugglucoSecret),
             siteRows = {
                 val scope = rememberCoroutineScope()
-                // someone else's MiniMed: CareLink is the source's only channel, its rows here
-                if (spec?.kind == SourceKind.MiniMed && spec.person == Person.Theirs) {
-                    CareLinkRows(graph, openSensor)
+                // someone else's MiniMed, or yours with no MiniMed Mobile here: CareLink is the source's only channel,
+                // its rows here
+                if (spec?.kind == SourceKind.MiniMed && (spec.person == Person.Theirs || miniMedPage.pkg == null)) {
+                    // your own account brings back 90 days (a care partner's doesn't)
+                    CareLinkRows(graph, openSensor, openImport = openImport.takeIf { spec.person == Person.Yours })
                     return@SourcePageContent
                 }
                 if (spec?.kind == SourceKind.MiniMed) {

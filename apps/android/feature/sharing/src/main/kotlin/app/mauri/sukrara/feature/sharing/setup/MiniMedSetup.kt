@@ -46,11 +46,11 @@ data class MiniMedSetup(
 }
 
 /**
- * Where setup shows CareLink's sign-in (`:integrations`' rows, joined by the app): [Add] = *Add CareLink* under *Read
- * MiniMed Mobile* (your glucose: the notification's second channel, folded until asked); [Only] = CareLink is the way
- * (someone else's glucose, or MiniMed Mobile isn't on this phone).
+ * Where setup shows CareLink's sign-in (`:integrations`' rows, joined by the app): [Paired] = under MiniMed Mobile's
+ * checklist, the same setup (your glucose: the notification's second channel, its lanes and the sign-in); [Only] =
+ * CareLink is the way (someone else's glucose, or MiniMed Mobile isn't on this phone).
  */
-enum class CareLinkPlace { Add, Only }
+enum class CareLinkPlace { Paired, Only }
 
 /** A screen *Read MiniMed Mobile* opens. */
 enum class MiniMedScreen {

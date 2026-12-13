@@ -37,13 +37,15 @@ import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * *Read MiniMed Mobile* (docs/51 "Android, setup"): how the glucose travels (the pump → MiniMed Mobile → Sukrara, on
- * the phone), then a checklist that ticks by itself: notification access (*Allow* opens Sukrara's own access page; the
- * restricted-settings help only for an install no store made, after a return without access), MiniMed's version
- * checked on the phone (a ring filling as the checks run, the count beside it; failed: the error mark, *Send report*,
- * *Check for updates*), MiniMed's next reading. Developer options on: a warning with *Turn off*. MiniMed's unit
- * differs: *Show mmol/L in Sukrara too?* once. *Continue* once access is on and the check passed (a reading isn't
- * needed: the last line says why it's still waiting); *Later* keeps it on home's *Finish setup*.
+ * *Read MiniMed Mobile and CareLink* (docs/51 "Android, setup"): the two are one setup, the way MiniMed is used. How the
+ * glucose travels (the pump → MiniMed Mobile → Sukrara, on the phone), then a checklist that ticks by itself:
+ * notification access (*Allow* opens Sukrara's own access page; the restricted-settings help only for an install no
+ * store made, after a return without access), MiniMed's version checked on the phone (a ring filling as the checks run,
+ * the count beside it; failed: the error mark, *Send report*, *Check for updates*), MiniMed's next reading. Developer
+ * options on: a warning with *Turn off*. MiniMed's unit differs: *Show mmol/L in Sukrara too?* once. Then CareLink's
+ * sign-in in the same step ([CareLinkPlace.Paired]). *Continue* once access is on and the check passed, or CareLink
+ * reads (a reading isn't needed: the last line says why it's still waiting); *Later* keeps it on home's *Finish setup*.
+ * Someone else's MiniMed, or yours with no MiniMed Mobile on this phone: CareLink alone ([MiniMedCareLinkStep]).
  */
 @Composable
 internal fun ColumnScope.MiniMedStep(
@@ -51,9 +53,10 @@ internal fun ColumnScope.MiniMedStep(
     actions: SetupActions,
 ) {
     val m = u.miniMed
-    // someone else's MiniMed: CareLink alone (their MiniMed Mobile is on their phone)
-    if ((u.connecting ?: u.facts.spec ?: u.facts.running)?.person == Person.Theirs) {
-        MiniMedCareLinkStep(m, actions)
+    // someone else's MiniMed (their MiniMed Mobile is on their phone), or no MiniMed Mobile here: CareLink alone
+    val theirs = (u.connecting ?: u.facts.spec ?: u.facts.running)?.person == Person.Theirs
+    if (theirs || !m.installed) {
+        MiniMedCareLinkStep(m, theirs, actions)
         return
     }
     // the listener stays bound while the step shows (MiniMed may not be the source yet); access may change outside
@@ -68,17 +71,6 @@ internal fun ColumnScope.MiniMedStep(
     var askedAccess by rememberSaveable { mutableStateOf(false) }
     StepHeader(stringResource(R.string.sh_setup_minimed_title), stringResource(R.string.sh_setup_minimed_body), Service.MiniMed)
     MiniMedPath()
-    if (!m.installed) {
-        // MiniMed Mobile on another phone (an iPhone): CareLink is the way
-        NoticeCard(stringResource(R.string.sh_setup_minimed_missing), tone = NoticeTone.Warning)
-        actions.careLink(CareLinkPlace.Only)
-        StepButtons(
-            stringResource(R.string.sh_setup_continue).takeIf { m.careLinkConnected },
-            actions.completeConnect,
-            secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) }),
-        )
-        return
-    }
     StepRow(
         stringResource(R.string.sh_setup_minimed_access),
         stringResource(R.string.sh_setup_minimed_access_why),
@@ -141,8 +133,8 @@ internal fun ColumnScope.MiniMedStep(
                 ),
         )
     }
-    // the second channel: the last 24 hours, exact times, boluses, meals and the sensor's end (needs internet)
-    actions.careLink(CareLinkPlace.Add)
+    // the second channel, part of the same setup: the last 24 hours, exact times, boluses, meals and the sensor's end
+    actions.careLink(CareLinkPlace.Paired)
     StepButtons(
         stringResource(R.string.sh_setup_continue),
         actions.completeConnect,
@@ -202,15 +194,22 @@ private fun CheckRow(
 }
 
 /**
- * Someone else's MiniMed (docs/51 J5): CareLink alone, with a care partner account just for Sukrara (they accept it in
- * MiniMed Mobile). *Continue* once it reads someone; *Later* keeps it on home's *Finish setup*.
+ * *MiniMed CareLink*: CareLink alone. Someone else's MiniMed (docs/51 J5), with a care partner account just for Sukrara
+ * (they accept it in MiniMed Mobile); or yours with MiniMed Mobile on another phone (J2: an iPhone), your own login.
+ * *Continue* once it reads someone; *Later* keeps it on home's *Finish setup*. MiniMed Mobile installed here later: the
+ * step becomes the paired one.
  */
 @Composable
 private fun ColumnScope.MiniMedCareLinkStep(
     m: MiniMedSetup,
+    theirs: Boolean,
     actions: SetupActions,
 ) {
-    StepHeader(stringResource(R.string.sh_setup_carelink_title), stringResource(R.string.sh_setup_carelink_body), Service.MiniMed)
+    StepHeader(
+        stringResource(R.string.sh_setup_carelink_title),
+        stringResource(if (theirs) R.string.sh_setup_carelink_body else R.string.sh_setup_carelink_body_yours),
+        Service.MiniMed,
+    )
     actions.careLink(CareLinkPlace.Only)
     StepButtons(
         stringResource(R.string.sh_setup_continue).takeIf { m.careLinkConnected },

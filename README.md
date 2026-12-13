@@ -77,9 +77,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Can read a MiniMed 780G pump's glucose while the pump keeps its sensor and its alarms. On the phone, from MiniMed
   Mobile's notification: offline, every 5 minutes, about a minute after the pump, the pump's arrow kept with each
   reading (*Trend arrow › From the sensor* shows it); Sukrara checks each MiniMed Mobile version on the phone before it
-  shows a value from it, and says plainly when it can't read one. Add CareLink for the last 24 hours, exact times,
-  the sensor's end and the boluses and meals given on the pump (read-only, never the automatic doses). On a Mac without
-  Sukrara on the phone, or to follow someone's 780G with a care partner account: CareLink alone. If your phone runs
+  shows a value from it, and says plainly when it can't read one. CareLink, set up together with it, adds the last 24
+  hours, exact times, the sensor's end and the boluses and meals given on the pump (read-only, never the automatic
+  doses). With MiniMed Mobile on an iPhone, on a Mac without Sukrara on the phone, or to follow someone's 780G with a
+  care partner account: CareLink alone. If your phone runs
   Sukrara, your Mac follows the phone instead (a second CareLink sign-in with the same login ends the first). The
   sign-in is Medtronic's own page: Sukrara never sees the password, and it never uploads anything to CareLink.
 - Everything stays on your phone by default.

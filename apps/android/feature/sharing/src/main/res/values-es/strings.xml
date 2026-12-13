@@ -68,6 +68,7 @@
     <string name="sh_setup_sensor_open">Configurar sensor</string>
     <string name="sh_setup_alerts_title">Revisa tus alertas</string>
     <string name="sh_setup_alerts_body">No se guarda nada hasta que confirmes.</string>
+    <string name="sh_setup_alerts_carelink">La bomba y MiniMed Mobile también avisan. Las alertas de Sukrara llegan como 2 min después.</string>
     <string name="sh_setup_alerts_minimed">Tu bomba y MiniMed Mobile también avisan. Las alertas de Sukrara llegan como 1 min después.</string>
     <string name="sh_setup_alerts_order">Mantén el orden: muy bajo por debajo de bajo, bajo por debajo de alto, alto por debajo de muy alto, muy alto por debajo de extremadamente alto.</string>
     <string name="sh_setup_alerts_confirm">Confirmar umbrales</string>
@@ -558,6 +559,7 @@
     <string name="sh_setup_source_change_nightscout">Sukrara lee tu sitio de Nightscout en su lugar: la glucosa con unos minutos de retraso y los tratamientos en ambos sentidos. El historial del móvil se queda.</string>
     <string name="sh_setup_source_change_llu">Sukrara lee tu glucosa de LibreLinkUp, unos 30 s tarde: la app Libre se queda el sensor y sus alarmas. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_minimed">Sukrara lee tu glucosa de la notificación de MiniMed Mobile, con 1 min de retraso aprox.: tu bomba se queda el sensor y sus alarmas. El historial de este móvil se queda.</string>
+    <string name="sh_setup_source_change_carelink">Sukrara lee tu glucosa de CareLink, con unos 2 min de retraso: tu bomba se queda el sensor y sus alarmas. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_minimed_theirs">Sukrara lee su glucosa de CareLink, con unos 2 min de retraso. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_nightscout_theirs">Sukrara lee su sitio de Nightscout en su lugar: la glucosa con unos minutos de retraso y los tratamientos en ambos sentidos. El historial del móvil se queda.</string>
     <string name="sh_setup_source_change_llu_theirs">Sukrara lee su glucosa de LibreLinkUp, unos 30 s tarde: su app Libre se queda el sensor y sus alarmas. El historial de este móvil se queda.</string>
@@ -652,11 +654,11 @@
     <string name="sh_following_reconnect">Reconectar</string>
     <string name="sh_link_untold">%1$s aún no sabe que has dejado de seguirle. Sukrara se lo dirá en cuanto este móvil tenga internet.</string>
     <string name="sh_link_untold_unnamed">La persona a la que seguías aún no sabe que lo has dejado. Sukrara se lo dirá en cuanto este móvil tenga internet.</string>
-    <string name="sh_setup_minimed_title">Leer MiniMed Mobile</string>
+    <string name="sh_setup_minimed_title">Leer MiniMed Mobile y CareLink</string>
     <string name="sh_setup_carelink_title">MiniMed CareLink</string>
+    <string name="sh_setup_carelink_body_yours">Sukrara lee tu glucosa de CareLink, donde la sube MiniMed Mobile: unos 2 minutos tarde, las últimas 24 horas, con los bolos y comidas puestos en la bomba. Tu bomba se queda el sensor y sus alarmas.</string>
     <string name="sh_setup_carelink_body">Sukrara lee su glucosa de CareLink, donde la sube MiniMed Mobile: unos 2 minutos tarde, las últimas 24 horas, con los bolos y comidas puestos en la bomba.</string>
-    <string name="sh_setup_minimed_body">Sukrara lee la glucosa que MiniMed Mobile muestra en su notificación, aquí en este teléfono. Tu bomba se queda el sensor y sus alarmas.</string>
-    <string name="sh_setup_minimed_missing">MiniMed Mobile no está en este teléfono. Instálala o elige otra fuente.</string>
+    <string name="sh_setup_minimed_body">Sukrara lee la glucosa que MiniMed Mobile muestra en su notificación, aquí en este teléfono, y CareLink añade las últimas 24 horas, los bolos y las comidas. Tu bomba se queda el sensor y sus alarmas.</string>
     <string name="sh_setup_minimed_access">Acceso a notificaciones</string>
     <string name="sh_setup_minimed_access_why">Sukrara solo lee la notificación de MiniMed Mobile.</string>
     <string name="sh_setup_minimed_restricted">¿Aparece en gris? Android lo bloquea en apps instaladas desde un archivo: Información de la app › ⋮ › Permitir ajustes restringidos.</string>

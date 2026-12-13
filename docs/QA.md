@@ -1509,7 +1509,7 @@ On an emulator with [`tools/minimed-fake`](../tools/minimed-fake/README.md) (its
 debug build after `MINIMED --es package app.mauri.sukrara.fake.minimed`; then on a phone with MiniMed Mobile, without
 adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire).
 
-- [ ] Setup from scratch: Yours → *MiniMed Mobile* → *Read MiniMed Mobile*: the drop runs the path (still with
+- [ ] Setup from scratch: Yours → *MiniMed Mobile* → *Read MiniMed Mobile and CareLink*: the drop runs the path (still with
       Remove animations); *Allow* opens Sukrara's own access page; back, the line ticks (confirm haptic); the check's
       ring fills with the count, then *Checked with MiniMed Mobile 1.0 · N checks*; a fake post ticks *Reading
       received*; *Continue*. TalkBack reads each line with *Done* / *To do* / *Working*.
@@ -1547,12 +1547,20 @@ http://127.0.0.1:8767`; `--ez webview true` walks the WebView fallback, an API 3
 Tab), together with `tools/minimed-fake` for your glucose; a poll comes every 5 min (Airplane mode off and on asks at
 once).
 
-- [ ] Your glucose: *Read MiniMed Mobile* ends with *Add CareLink*; it opens the two lanes (the drops on one clock,
-      still with Remove animations) and the sign-in: *Region*, the one-login note, *Sign in to CareLink* →
+- [ ] Your glucose: *Read MiniMed Mobile and CareLink* has *MiniMed CareLink* under the checklist at once (no fold):
+      the two lanes (the drops on one clock, still with Remove animations) and the sign-in as the second button: *Region*, the one-login note, *Sign in to CareLink* →
       *Signing in…* → the fake's page (any username; `wrong` refused on the page; the page's *Cancel* or ✕: nothing
       saved, no message) → *Signed in as …* → *Reading received · 288 readings from the last 24 hours* (confirm haptic,
       TalkBack hears it); *Continue* works with access off once CareLink reads. With the fake's notification live the
       chart has no doubled points; Settings › Source › *CareLink* says *Signed in as …*.
+- [ ] Your glucose without MiniMed Mobile (the fake uninstalled, `MINIMED --es package off`): the picker has no
+      *MiniMed Mobile* under *On this phone*; *MiniMed CareLink* sits under *Online · needs internet* with CareLink's
+      line; picked from another source → *Switch to MiniMed CareLink?* (*…from CareLink, about 2 min late…*) → the step
+      *MiniMed CareLink*, the sign-in alone (no notification checklist, no lanes) → *Continue*. Home: the value, no
+      *Sukrara can't read notifications*. Settings › Source: *Where it comes from* says *MiniMed CareLink*, the page is
+      CareLink's (as someone else's). Not signed in (*Later*): home says *MiniMed Mobile isn't on this phone*. The fake
+      installed again (and `MINIMED --es package app.mauri.sukrara.fake.minimed`): the row is back under *On this phone*,
+      Settings shows the paired rows with *Notification access · Off*, the step the checklist.
 - [ ] Someone else's: *Someone else's* → *MiniMed CareLink* (under *Online · needs internet*) → the sign-in alone;
       `/_fake?role=carepartner` → *Whose glucose?* (two people) → a tap → *Reading Leo Example's glucose*; *Continue*;
       home shows the value and the pump's entries. Settings › Source is the CareLink page itself.

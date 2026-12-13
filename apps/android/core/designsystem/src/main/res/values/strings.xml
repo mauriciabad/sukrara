@@ -274,9 +274,9 @@
     <string name="ds_source_librelinkup_means">The Libre app shares your glucose here · about 30 s late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
     <string name="ds_source_librelinkup_means_theirs">Their Libre app shares with your LibreLinkUp account · about 30 s late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
     <string name="ds_source_minimed">MiniMed Mobile</string>
-    <string name="ds_source_minimed_theirs">MiniMed CareLink</string>
-    <string name="ds_source_minimed_means">Every 5 min from its notification</string>
-    <string name="ds_source_minimed_means_theirs">Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down</string>
+    <string name="ds_source_carelink">MiniMed CareLink</string>
+    <string name="ds_source_minimed_means">Every 5 min from its notification · CareLink adds boluses and meals</string>
+    <string name="ds_source_carelink_means">Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down</string>
     <string name="ds_source_short_minimed">MiniMed</string>
     <string name="ds_online_llu_no_new">Nothing new from LibreLinkUp: its last reading was %1$s. Open the Libre app: it may have stopped uploading.</string>
     <string name="ds_online_llu_no_glucose">LibreLinkUp has no glucose yet. The Libre app sends it once its sensor runs.</string>

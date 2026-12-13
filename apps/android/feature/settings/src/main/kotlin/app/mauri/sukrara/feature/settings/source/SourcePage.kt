@@ -56,6 +56,8 @@ data class SourcePageState(
     val saved: AlsoSaved = AlsoSaved(),
     /** A follow this phone left whose wearer isn't told yet (their name, "" = unknown; null = none: PROTOCOL-v2 "Leave"). */
     val untold: String? = null,
+    /** Your MiniMed with no MiniMed Mobile on this phone: CareLink alone, named *MiniMed CareLink*. */
+    val careLinkOnly: Boolean = false,
 )
 
 /**
@@ -144,7 +146,7 @@ fun SourcePageContent(
             stringResource(R.string.st_source_from),
             actions.changeSource,
             summary =
-                spec?.let { "${stringResource(it.titleRes())}\n${sourceMeans(it)}" }
+                spec?.let { "${stringResource(it.titleRes(state.careLinkOnly))}\n${sourceMeans(it, careLinkOnly = state.careLinkOnly)}" }
                     ?: stringResource(R.string.st_source_not_chosen),
             leading = spec?.let { s -> { SourceIcon(s.kind) } },
             icon = DsR.drawable.ds_ic_water_drop.takeIf { spec == null },

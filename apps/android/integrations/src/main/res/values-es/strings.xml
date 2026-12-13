@@ -523,7 +523,6 @@
     <string name="in_carelink_title">MiniMed CareLink</string>
     <string name="in_carelink_intro">Entra con tu usuario de CareLink en la página de Medtronic: Sukrara nunca ve la contraseña.</string>
     <string name="in_carelink_add">Añadir CareLink</string>
-    <string name="in_carelink_add_text">Las últimas 24 horas, horas exactas, bolos, comidas y vida del sensor. Necesita internet.</string>
     <string name="in_carelink_row">CareLink</string>
     <string name="in_carelink_row_signed_in">Sesión iniciada como %1$s</string>
     <string name="in_carelink_signed_in_as">Sesión iniciada como %1$s</string>

@@ -367,6 +367,21 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
 - Not in M3: the chart's ▼ / ● marks carry no pump mark (the card is the renderer's: a change for every app), README and
   website tiles (the round's end).
 
+**After the field test, one setup** (owner, 2026-12-13: the two are "meant to be used together";
+his phone has no MiniMed Mobile and he found no CareLink in the picker):
+
+- *Read MiniMed Mobile and CareLink*: CareLink's lanes and sign-in sit under the checklist at once (`CareLinkPaired`,
+  `CareLinkPlace.Paired`); the folded *Add CareLink* card is gone. *Continue* still needs only one channel reading.
+- Your MiniMed with **no MiniMed Mobile on this phone** (J2) is *MiniMed CareLink* under *Online · needs internet* in the
+  picker (`pickerGroup`; `titleRes` / `meansRes` / `sourceMeans` take `careLinkOnly`), its step the sign-in alone with
+  the wearer's words, Settings › Source CareLink's rows. The same `SourceKind.MiniMed` (no new kind, no settings
+  change): the place follows MiniMed Mobile being installed, so installing it later turns the setup into the paired one.
+- `MiniMedSource`: no MiniMed Mobile here and CareLink signed in → CareLink alone (the notification channel out, as
+  someone else's); not signed in → `appMissing` (before, the order of health.json `notification` said *Sukrara can't
+  read notifications* first, which isn't the problem then).
+- Discarded: a second picker row (*MiniMed CareLink* beside *MiniMed Mobile* when both could apply): two rows for one
+  source, both *In use*; CareLink alone with MiniMed Mobile installed reads less and later than the pair.
+
 ### Android
 
 #### Files
