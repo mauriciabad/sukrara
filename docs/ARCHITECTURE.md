@@ -30,6 +30,51 @@ Each app has its own version, CHANGELOG and releases (`contracts/apps/apps.json`
   Android database is replaced by an empty one on any version change (below). History comes back through *Import
   history* (LibreView, Tidepool or a file, deduplicated), never through a migration or a legacy reader.
 
+### A history with no time limit
+
+Readings and treatments are never deleted for their age (#302; the owner, 2026-12-14: "I thought it kept data
+indefinitely"), on the wearer's phone, a follower's phone and the Mac, with no setting; only Android's sharing ledger
+(seen gift wraps, rejects, the sent outbox: 14 days) is pruned. So nothing reads the whole history to show something:
+every view reads its own period by time (Room's primary key on `t`, the Mac's file per month): the card 24 h, home 31
+days, the report 90 days, a follower's backfill an hour or a day, the history fill 90 days of hours. The widgets, the
+notification and the alerts draw from the hub's state in memory. The export counts in storage and writes a week at a
+time (Android `Exporter.PART`). What reads everything does so only on a person's request: a person change's *what goes*
+(`ReadingsRepository.span()`), the source inferred when no answer is stored, Advanced's relay count, the export's *All
+time*, the pen engine's insulin entries (at a pen read or answer), *Keep the history* and CareLink's pump switch (every
+treatment).
+
+Measured with three synthetic years of 1-minute readings against 90 days. **Android**: emulator `medium_phone`
+(Android 16, arm64), a debug build (a release build is faster), `SYNTHETIC --ei history 1095` then `HISTORY_BENCH
+--ei treatmentsPerDay 10 --ei days 1095` (debug commands); best of 3 runs, cold starts the median of 5.
+
+| Android | 90 days | 3 years (1,572,480 readings, 10,950 treatments) |
+|---|---|---|
+| `sukrara.db` | 8.3 MB | 100.7 MB (about 33 MB a year) |
+| Cold start to the first frame (`am start -W`) | 2.2 s | 2.0 s |
+| The hub's 24 h window, with trends | 28 ms | 18 ms |
+| Home's 31 stored days, with trends (hourly) | 415 ms | 427 ms |
+| Report: read 90 days · count 1 / 7 / 14 / 30 / 90 days | 176 ms · 6 / 8 / 9 / 13 / 28 ms | 183 ms · 6 / 8 / 10 / 15 / 34 ms |
+| History fill's scan (90 days by the hour) | 28 ms | 29 ms |
+| A follower's backfill: an hour · a day | 5 · 18 ms | 7 · 19 ms |
+| Export 30 days: count · write (0.7 MB) | 6 ms · 0.19 s | 6 ms · 0.20 s |
+| Export *All time*: count · write | 15 ms · 0.54 s (2.1 MB) | 198 ms · 6.8 s (26 MB, heap under 42 MB) |
+| A person change's *what goes* | 23 ms | 199 ms |
+| Counts by source (Advanced, the inferred source) | 5–7 ms | 61–91 ms |
+| Every insulin entry (pens) · every treatment | 3 · 5 ms | 36 · 52 ms |
+
+**Mac**: a release build (`swiftc -O -wmo` over `SukraraCore` / `SukraraGraph`), real files on the Mac, 1,576,800
+readings.
+
+| Mac (3 years) | |
+|---|---|
+| On disk | 31.0 MB (about 10 MB a year): `readings.csv` 2.9 MB + 33 month files |
+| Launch: the first `load(since: now − 90 d)` | 18.5 ms cold (the single 90-day file before: 130 ms), 1.5 ms warm |
+| A new reading (append) | 0.13 ms (at most 0.95 ms) |
+| A day of backfill into a month 2 years ago · into the last day | 30 ms · 72 ms |
+| Export *All time*: read everything · write | 0.30 s (about 114 MB in memory) · 1.4 s (24 MB) |
+| `SlotNumbers.of` over 90 days · `GlucoseReport.of` 1 / 7 / 14 / 30 / 90 days | 4.5 ms · 3.0 / 0.8 / 1.0 / 1.6 / 5.3 ms |
+| Three years merged at once (an unshelve) | 0.75 s |
+
 ## Android (`apps/android`)
 
 ### Services, alerts and notifications
@@ -338,8 +383,14 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   countdown's minutes in its last hour) and sensor warm-up / end, each drawing the same snapshot with `now` = the
   entry's date; the policy is `.after(last entry)`, `.never` when there is nothing to age.
 
-- **Stores** (`SukraraCore/Stores`): `readings.csv` (`t_ms,mgdl,rate`, appended, atomic rewrite for backfill,
-  31 days, first reading per `t` kept), `treatments.json` (`TreatmentLog` v1: entry + creator + delivery),
+- **Stores** (`SukraraCore/Stores`): readings with no time limit (`ReadingsFileStore`, one per source folder):
+  `readings.csv` (`t_ms,mgdl,rate`, oldest first, the open part: the last 90–121 days, read once at launch and kept in
+  memory, appended) and `readings-months/YYYY-MM.csv` (the same format, one per UTC month sealed once it ended more than
+  `hotWindow` = 90 days ago: a view's load reads none, an older `since` reads the months it reaches). A backfill
+  rewrites only the months it touches; sealing writes the month file, then `readings.csv`, each atomic (a crash between
+  leaves a reading twice: the first per `t` is kept, and the next seal repairs it). Damage is quarantined per file. A
+  single `readings.csv` from before the months is an open part with months to seal: its first load seals them (no
+  migration code). Also `treatments.json` (`TreatmentLog` v1: entry + creator + delivery),
   `sensor.json`, `wearer-settings.json`. An unreadable file is copied to `<name>.corrupt-<unix s>` and reported as a
   `StoreIssue` (never silent "no data"). `KeychainStore.secrets` picks the keychain from the build's entitlements:
   the data-protection keychain in group `QWUV9H4A3G.app.mauri.sukrara` when a provisioning profile granted it
@@ -357,7 +408,7 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   executor is the CB queue (delegate callbacks enter with `assumeIsolated`).
 - **Juggluco on this network** (`SukraraShare/Lan`): `JugglucoApi` (pure: URLs, `sha1hex` secret, entries / SSE
   parsing, `LanAddress` home ranges, `LanInterface.hosts` sweep list) and the `JugglucoLanSource` actor (find → history
-  → live, backoff, its own 31-day `ReadingsFileStore` under `juggluco/`) behind `LanSourcing`; every request goes
+  → live, backoff, its own `ReadingsFileStore` under `juggluco/`) behind `LanSourcing`; every request goes
   through `LanHTTP` (`URLSessionLanHTTP`; tests `FakeLanHTTP`). `ServicesPlan.lan` creates it idle; `AppModel` turns
   it on from the setting while not following and feeds its readings to the card and the alerts.
 - **MiniMed CareLink** (docs/51 M4; `SukraraCore/CareLink` pure: discovery, the PKCE sign-in URL and redirect,
@@ -454,7 +505,11 @@ read (new app id, no migration). Nothing is in cloud backup or device transfer (
 | Before the first unlock | **device-protected** storage (`/data/user_de/…`, the same paths): what the wearer's monitoring needs then (`DeviceProtected`: the settings stores, typed state and the `sensor` secret above), `files/recent-readings.json` (this phone's own readings of the last 3 h, rewritten with every reading) and `files/locked-readings.csv` (every reading taken before the unlock, merged into `readings` at the unlock and deleted), `files/locked-boot.json` (the fallback plan: times and the *No data* rule, never a value). Everything else is credential-encrypted: `DataModule` throws `LockedStorageException` for it until the unlock (never "missing"); `DiagLog` holds its lines in memory until then | `DataModule.hubReadings` (`HubReadings` over `RecentReadings`), `DataModule.unlock()`; `LockedBootStore` (`:monitor`), written by `AlertRuntime` |
 | Network | one OkHttp client (15 s connect, 30 s read, 60 s call, UA `Sukrara/<version>`, no body logging); one `SukraraJson` (`ignoreUnknownKeys`, `explicitNulls = false`) | `DataModule.http`, `DataModule.json` |
 
-Retention (`Retention`, applied in `ready()`): readings 90 days, seen wraps / rejects / sent outbox 14 days.
+Retention (`Retention`, applied in `ready()`): only the sharing ledger, seen wraps / rejects / sent outbox 14 days.
+Readings and treatments have no time limit ("A history with no time limit" above): every read is by a range of `t`
+(the primary key `t, source`, a B-tree, so a range costs the same after years) or `at` (indexed), counts for a
+period are SQL (`span(from, to)`), and nothing reads the whole table at a start. Deleted rows are zeroed
+(`secure_delete`, docs/31) and their pages reused; nothing shrinks the file.
 
 **Corruption is never silent.** A file that can't be decoded is copied to `<file>.corrupt-<epochMs>` and reported to
 `DataModule.corruption` (`CorruptionLog`), which `AppGraph.startupState` turns into a visible problem with *Copy

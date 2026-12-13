@@ -98,7 +98,7 @@ class GlucoseHistory(
         /** How far back home scrolls (31 d: the longest zoom and the 30-day slot). */
         val DAYS: Duration = Duration.ofDays(31)
 
-        /** The history the phone keeps (`DataModule` retention): the report's and a metric's longest period. */
+        /** The report's and a metric's longest period: read this far back (the history itself has no time limit, #302). */
         val KEEP: Duration = Duration.ofDays(90)
 
         /**

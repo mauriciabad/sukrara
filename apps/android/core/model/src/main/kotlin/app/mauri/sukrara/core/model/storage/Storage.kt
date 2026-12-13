@@ -133,14 +133,17 @@ interface ReadingsRepository {
 
     suspend fun upsert(readings: List<Reading>)
 
-    /** Retention: deletes readings older than [cutoff]; returns how many. */
-    suspend fun deleteBefore(cutoff: Instant): Int
-
     /** How many readings from [sources] are stored and their first and last time. */
     suspend fun spanOf(sources: Set<SourceId>): StoredSpan
 
-    /** What [deleteAll] would delete: every stored reading's count and first and last time. */
-    suspend fun span(): StoredSpan
+    /**
+     * The readings with `t` in [[from], [to]) (null = no bound): how many, their first and last time, their 5-minute
+     * slots, counted in storage (years of readings are never loaded for it). No bounds = what [deleteAll] would delete.
+     */
+    suspend fun span(
+        from: Instant? = null,
+        to: Instant? = null,
+    ): StoredSpan
 
     /** A person change: deletes every reading (they were the previous person's); returns how many. */
     suspend fun deleteAll(): Int
@@ -240,8 +243,20 @@ interface TreatmentsRepository {
     /** Stores [record] whatever is stored (the wearer's own entry over a writer's copy, a delivery mark). */
     suspend fun replace(record: TreatmentRecord)
 
-    /** The not-deleted entries [deleteAll] would remove: how many and their first and last `at`. */
-    suspend fun span(): StoredSpan
+    /**
+     * The not-deleted entries with `at` in [[from], [to]) (null = no bound): how many and their first and last `at`. No
+     * bounds = what [deleteAll] would remove.
+     */
+    suspend fun span(
+        from: Instant? = null,
+        to: Instant? = null,
+    ): StoredSpan
+
+    /** The not-deleted records with `at` in [from, to), oldest first (the export reads its period a part at a time). */
+    suspend fun records(
+        from: Instant,
+        to: Instant,
+    ): List<TreatmentRecord>
 
     /** Removes every entry (a follower stopped following: the wearer's log goes with it). */
     suspend fun deleteAll()

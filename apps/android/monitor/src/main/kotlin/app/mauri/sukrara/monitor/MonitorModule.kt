@@ -95,7 +95,7 @@ class MonitorModule(
     val storedHistory: Flow<List<Reading>> = storedReads.map { it.readings }.distinctUntilChanged()
 
     /**
-     * The stored days before [storedHistory] up to the 90 the phone keeps, as points (re-read with it): a metric beside
+     * The stored days before [storedHistory] up to 90 days back, as points (re-read with it): a metric beside
      * the value set over more than 31 days and the 90-day report count them (`MetricsCache`'s `older`).
      */
     val olderHistory: Flow<List<GlucosePoint>> = storedReads.map { it.older }.distinctUntilChanged()

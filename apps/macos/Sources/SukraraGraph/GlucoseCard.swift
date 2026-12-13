@@ -934,7 +934,7 @@ public struct SlotNumbers: Sendable, Equatable, Codable {
 
     /// The numbers for every window a card with any of `configs` can show (its metrics, also those turned off, and the
     /// last-treatment slot's metric), over `history` up to `now`. A window that reaches before `history` counts `all`
-    /// instead: the whole stored history (90 days) when the card holds less (the panel's 31; contracts/graph/metrics/
+    /// instead: the stored history's last 90 days when the card holds less (the panel's 31; contracts/graph/metrics/
     /// stored.json), made only for such a window. `counted` stays `history`'s: the panel drawing it takes them as they are.
     public static func of(
         _ history: [GraphReading], now: TimeInterval, configs: [GraphConfig], all: (() -> [GraphReading])? = nil

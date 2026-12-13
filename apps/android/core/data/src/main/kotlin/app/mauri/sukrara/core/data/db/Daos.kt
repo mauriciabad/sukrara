@@ -85,21 +85,23 @@ interface ReadingDao {
         return add.size
     }
 
-    /** Retention. */
-    @Query("DELETE FROM readings WHERE t < :cutoff")
-    suspend fun deleteBefore(cutoff: Long): Int
-
     /** How many readings from [sources], their first and last time. */
     @Query("SELECT COUNT(*) AS count, MIN(t) AS oldest, MAX(t) AS newest FROM readings WHERE source IN (:sources)")
     suspend fun span(sources: List<String>): SpanRow
 
-    /** What a person change would delete: every reading, the first and last time. */
-    @Query("SELECT COUNT(*) AS count, MIN(t) AS oldest, MAX(t) AS newest FROM readings")
-    suspend fun spanAll(): SpanRow
+    /** The readings in [from, to): how many, the first and last time (a person change's loss, the export's preview). */
+    @Query("SELECT COUNT(*) AS count, MIN(t) AS oldest, MAX(t) AS newest FROM readings WHERE t >= :from AND t < :to")
+    suspend fun spanIn(
+        from: Long,
+        to: Long,
+    ): SpanRow
 
-    /** How many 5-minute stretches hold a reading (`GLUCOSE_SLOT_S`, epoch-aligned): the glucose time a person change deletes. */
-    @Query("SELECT COUNT(DISTINCT t / 300000) FROM readings")
-    suspend fun slotsAll(): Int
+    /** How many 5-minute stretches of [from, to) hold a reading (`GLUCOSE_SLOT_S`, epoch-aligned): their glucose time. */
+    @Query("SELECT COUNT(DISTINCT t / 300000) FROM readings WHERE t >= :from AND t < :to")
+    suspend fun slotsIn(
+        from: Long,
+        to: Long,
+    ): Int
 
     /** Per epoch hour of [from, to): the 5-minute stretches holding a reading (the automatic history fill's measure). */
     @Query(
@@ -162,8 +164,18 @@ interface TreatmentDao {
     @Upsert
     suspend fun upsert(treatment: TreatmentEntity)
 
-    @Query("SELECT COUNT(*) AS count, MIN(at) AS oldest, MAX(at) AS newest FROM treatments WHERE deleted = 0")
-    suspend fun span(): SpanRow
+    @Query("SELECT COUNT(*) AS count, MIN(at) AS oldest, MAX(at) AS newest FROM treatments WHERE deleted = 0 AND at >= :from AND at < :to")
+    suspend fun span(
+        from: Long,
+        to: Long,
+    ): SpanRow
+
+    /** The not-deleted entries with `at` in [from, to), oldest first (the export, a part at a time). */
+    @Query("SELECT * FROM treatments WHERE deleted = 0 AND at >= :from AND at < :to ORDER BY at")
+    suspend fun records(
+        from: Long,
+        to: Long,
+    ): List<TreatmentEntity>
 
     @Query("DELETE FROM treatments")
     suspend fun deleteAll()

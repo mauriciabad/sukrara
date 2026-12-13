@@ -9,7 +9,7 @@ import app.mauri.sukrara.graph.RingSpec
  * The slots' report numbers over [history] (oldest first) up to [nowS], each window computed once: a card model
  * built per reading (home) or per widget frame hands this to [app.mauri.sukrara.graph.CardModel.metricsOf], so a redraw
  * (a scrolled frame, another widget or size of the same frame) never counts a month again. A window that reaches
- * before [history] also counts the [older] stored days (oldest first: the phone keeps 90, the card holds 31;
+ * before [history] also counts the [older] stored days (oldest first: up to 90 days back, the card holds 31;
  * contracts/graph/metrics/stored.json), joined once and only for such a window.
  */
 class MetricsCache(

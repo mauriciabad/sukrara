@@ -310,7 +310,7 @@ class TidepoolUploader(
             val who = if (r.owner) "wearer" else "following"
             rs = rs.copy(deviceId = "Sukrara-$who-" + UUID.randomUUID().toString().take(8))
         }
-        // first cycle: what the phone keeps goes up once
+        // first cycle: the last 30 days go up once
         if (rs.from == 0L) rs = rs.copy(from = nowS - TidepoolQueue.WINDOW_S)
         state = state.withRole(r, rs)
         store.update { state }

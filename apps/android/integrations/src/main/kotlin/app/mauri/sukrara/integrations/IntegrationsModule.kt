@@ -188,6 +188,11 @@ class IntegrationsModule(
     sensorLife: (SourceKind) -> Flow<LifeSettings>,
     appVersion: String,
     readings: ReadingsRepository,
+    /**
+     * The same history without the trend worked out (the export writes the sensor's own rate: working out years of
+     * trends would only slow it down).
+     */
+    storedReadings: ReadingsRepository = readings,
     treatments: TreatmentsRepository,
     /** THE import path (Import history), deduplicated. */
     historyImport: HistoryImportStore,
@@ -239,7 +244,7 @@ class IntegrationsModule(
     val openedFile = MutableStateFlow<Uri?>(null)
 
     val exporter =
-        Exporter(readings, treatments, sensor, clock, settings.flow(GraphSettings.GlucoseUnitSetting).map(GlucoseUnit::of))
+        Exporter(storedReadings, treatments, sensor, clock, settings.flow(GraphSettings.GlucoseUnitSetting).map(GlucoseUnit::of))
 
     private val network = AndroidNetworkState(context)
 

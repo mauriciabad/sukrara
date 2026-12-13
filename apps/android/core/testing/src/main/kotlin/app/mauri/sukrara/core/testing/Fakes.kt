@@ -132,20 +132,17 @@ class InMemoryReadingsRepository : ReadingsRepository {
     /** Adds [new] as they are (the import fake, after [HistoryImport.readings] chose them). */
     fun addImported(new: List<Reading>) = readings.update { current -> (current + new).sortedBy { it.t } }
 
-    override suspend fun deleteBefore(cutoff: Instant): Int {
-        val before = readings.value.size
-        readings.update { all -> all.filter { it.t >= cutoff } }
-        return before - readings.value.size
-    }
-
     override suspend fun spanOf(sources: Set<SourceId>): StoredSpan =
         readings.value
             .filter { it.source in sources }
             .map { it.t }
             .let { StoredSpan(it.size, it.minOrNull(), it.maxOrNull()) }
 
-    override suspend fun span(): StoredSpan =
-        readings.value.map { it.t }.let { t ->
+    override suspend fun span(
+        from: Instant?,
+        to: Instant?,
+    ): StoredSpan =
+        readings.value.map { it.t }.filter { (from == null || it >= from) && (to == null || it < to) }.let { t ->
             StoredSpan(t.size, t.minOrNull(), t.maxOrNull(), t.map { Math.floorDiv(it.epochSecond, GLUCOSE_SLOT_S) }.distinct().size)
         }
 
@@ -194,12 +191,23 @@ class InMemoryTreatmentsRepository : TreatmentsRepository {
 
     override suspend fun replace(record: TreatmentRecord) = records.update { it + (record.treatment.id to record) }
 
-    override suspend fun span(): StoredSpan =
+    override suspend fun span(
+        from: Instant?,
+        to: Instant?,
+    ): StoredSpan =
         records.value.values
             .map { it.treatment }
-            .filter { !it.deleted }
+            .filter { !it.deleted && (from == null || it.at >= from) && (to == null || it.at < to) }
             .map { it.at }
             .let { StoredSpan(it.size, it.minOrNull(), it.maxOrNull()) }
+
+    override suspend fun records(
+        from: Instant,
+        to: Instant,
+    ): List<TreatmentRecord> =
+        records.value.values
+            .filter { !it.treatment.deleted && it.treatment.at >= from && it.treatment.at < to }
+            .sortedBy { it.treatment.at }
 
     override suspend fun deleteAll() = records.update { emptyMap() }
 

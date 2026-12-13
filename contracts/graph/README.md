@@ -101,8 +101,8 @@ be on the other side of the goal than the value; a non-zero share that rounds to
 ## Glucose report (`report/report.json`)
 
 THE report's periods and window (Android `Report` in core:graph, run by `GraphFixtureTest.report`; Mac `GlucoseReport`,
-`ReportFixtureTests`). The periods are the settings schema's `reportPeriod` (1, 7, 14, 30, 90 days; 90 = the history
-both apps keep); `opens` the one a report starts on; a period ends at now rounded down to `stepS` (300: counted again
+`ReportFixtureTests`). The periods are the settings schema's `reportPeriod` (1, 7, 14, 30, 90 days; 90 = the longest,
+what the history fill and Import history reach); `opens` the one a report starts on; a period ends at now rounded down to `stepS` (300: counted again
 every 5 minutes) and covers the `days` before it. A case: `name`; `days`; `now` (seconds after the fixtures' now,
 default 0); `readings`: runs of `[from, to, every, mg/dL]` in seconds relative to the fixtures' now. `expect`: `empty`,
 or `coverage` (`ShareText.coverage`), `lowCoverage` (under `minCoverage`, 70 %: the report's note), `inRange` (its share
@@ -115,7 +115,7 @@ The coverage note's loudness (`notes`): none from 70 %, `quiet` from 50 %, `clea
 
 ## Metrics over the stored history (`metrics/stored.json`)
 
-Which readings a metric beside the value counts: the whole stored history (90 days), also the days before the 31 the
+Which readings a metric beside the value counts: the stored history's last 90 days, also the days before the 31 the
 card holds (Android `MetricsCache(history, now, older)`, `GraphFixtureTest.storedMetrics`; Mac `SlotNumbers.of(chart,
 all:)`, `StoredMetricsFixtureTests`). A case: `window`, `readings` (as in the report's), `expect` `inRange` (the
 ring's whole number), `coverage`, `mean`; `held` splits the readings into the card's own and the older ones.

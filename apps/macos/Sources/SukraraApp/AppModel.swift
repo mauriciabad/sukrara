@@ -22,9 +22,10 @@ public final class AppModel {
             panelReadings = Self.graph(chartReadings, delay: sourceDelay, start: sourceStartEvery)
         }
     }
-    /// The source's stored history (up to 90 days, the store's keep), loaded when monitoring starts and again when the
-    /// panel opens: the panel's chart scrolls through its last 31 days, every surface's 7 / 14 / 30-day slots are
-    /// counted over those (`slots`, as on the phone), the Glucose Report and the export read all of it.
+    /// The source's stored history of the last `historySpan` (the store keeps every reading; the views read only this
+    /// much), loaded when monitoring starts and again when the panel opens: the panel's chart scrolls through its last
+    /// 31 days, every surface's slots are counted over it (`slots`), the Glucose Report reads all of it. The export's
+    /// *All time* reads the store itself (`storedReadings`).
     private(set) var history: [Reading] = [] {
         didSet {
             historyVersion += 1
@@ -968,11 +969,11 @@ public final class AppModel {
         let cutoff = clock.now.addingTimeInterval(-86_400)
         let keptDay = continued.lastIndex { $0.t < cutoff }.map { Array(continued[($0 + 1)...]) } ?? continued
         let sorted = LinkRules.continuing(kept: keptDay, current: new.sorted { $0.t < $1.t })
-        // readings leaving the last 24 hours join the history, so the 90 days stay whole while the panel stays shut
+        // readings leaving the last 24 hours join the history, so its span stays whole while the panel stays shut
         if historySource != .none, let first = sorted.first?.t {
             let after = history.last?.t ?? .distantPast
             history += readings.filter { $0.t < first && $0.t > after }
-            let oldest = clock.now.addingTimeInterval(-ReadingsFileStore.retention)
+            let oldest = clock.now.addingTimeInterval(-Self.historySpan)
             if let firstKept = history.firstIndex(where: { $0.t >= oldest }), firstKept > 0 {
                 history.removeFirst(firstKept)
             }
@@ -1098,7 +1099,7 @@ public final class AppModel {
     var sourceStartEvery: TimeInterval? { (sourceKind ?? .sukrara).startEverySeconds.map(TimeInterval.init) }
 
     /// Counts every slot's numbers once per new reading (the card surfaces only look them up): over the chart's 31
-    /// days, a window longer than they reach over the whole stored history (90 days; the readings made only then).
+    /// days, a window longer than they reach over the history's last 90 days (`historySpan`; the readings made only then).
     private func refreshSlots() {
         let chart = monitoring ? panelReadings : []
         let reachesOlder = history.first.map { $0.t < now.addingTimeInterval(-ChartView.maxSpan) } ?? false
@@ -1112,8 +1113,13 @@ public final class AppModel {
         if new != slots { slots = new }
     }
 
-    /// Loads the monitored source's stored history (90 days) with the kept histories it continues: when monitoring
-    /// starts and each time the panel opens. The identity read now continues a kept history left waiting for it.
+    /// How far back `history` reaches: the longest period a view shows (the Glucose Report's 90 days; the slots' and
+    /// the chart's are shorter). The store keeps everything (`ReadingsFileStore`), its open part at least this much.
+    nonisolated static let historySpan = TimeInterval(GlucoseReport.periods.max() ?? 90) * 86_400
+
+    /// Loads the monitored source's stored history (`historySpan`) with the kept histories it continues: when
+    /// monitoring starts and each time the panel opens. The identity read now continues a kept history left waiting
+    /// for it.
     func loadHistory() {
         let source = historySource
         let identity = shownIdentity
@@ -1125,23 +1131,11 @@ public final class AppModel {
             return
         }
         let kept = self.kept
-        let since = clock.now.addingTimeInterval(-ReadingsFileStore.retention)
-        let follower = self.follower
-        let lan = self.lan
-        let nightscout = self.nightscout
-        let libreLinkUp = self.libreLinkUp
-        let careLink = self.careLink
+        let since = clock.now.addingTimeInterval(-Self.historySpan)
+        let read = sourceReader(source)
         Task { [weak self] in
-            let loaded: [Reading] =
-                switch source {
-                case .follow: await follower?.readings(since: since) ?? []
-                case .lan: await lan?.readings(since: since) ?? []
-                case .nightscout: await nightscout?.readings(since: since) ?? []
-                case .libreLinkUp: await libreLinkUp?.readings(since: since) ?? []
-                case .careLink: await careLink?.readings(since: since) ?? []
-                case .none: []
-                }
-            let (before, marks) = await Self.continuation(of: identity, in: kept)
+            let loaded = await read(since)
+            let (before, marks) = await Self.continuation(of: identity, in: kept, since: since)
             guard let self, self.historySource == source, self.historyIdentity == identity else { return }
             if !before.isEmpty { self.keptRevision += 1 }  // a continuation bound: no longer listed apart
             if before != self.continued || marks != self.continuedTreatments {
@@ -1163,20 +1157,69 @@ public final class AppModel {
         }
     }
 
-    /// The kept histories `identity` continues (binding the one a leave left waiting), merged oldest first, and their
-    /// treatments; read off the main thread.
-    @concurrent nonisolated private static func continuation(of identity: String?, in kept: URL?) async -> (
-        [Reading], [Treatment]
-    ) {
+    /// The kept histories `identity` continues (binding the one a leave left waiting), their readings from `since` on
+    /// merged oldest first, and their treatments; read off the main thread.
+    @concurrent nonisolated private static func continuation(of identity: String?, in kept: URL?, since: Date) async
+        -> ([Reading], [Treatment])
+    {
         guard let identity, let kept else { return ([], []) }
         KeptHistory.continueAwaiting(by: identity, in: kept)
         var readings: [Reading] = []
         var treatments: [Treatment] = []
         for info in KeptHistory.continuing(identity, in: kept) {
-            readings = LinkRules.continuing(kept: readings, current: await KeptHistory.readings(info.id, in: kept))
+            let theirs = await KeptHistory.readings(info.id, in: kept, since: since)
+            readings = LinkRules.continuing(kept: readings, current: theirs)
             treatments += await KeptHistory.treatments(info, in: kept)
         }
         return (readings, treatments)
+    }
+
+    /// Reads `source`'s store from a time on (nothing for none).
+    private func sourceReader(_ source: HistorySource) -> @Sendable (Date) async -> [Reading] {
+        let follower = self.follower
+        let lan = self.lan
+        let nightscout = self.nightscout
+        let libreLinkUp = self.libreLinkUp
+        let careLink = self.careLink
+        return { since in
+            switch source {
+            case .follow: await follower?.readings(since: since) ?? []
+            case .lan: await lan?.readings(since: since) ?? []
+            case .nightscout: await nightscout?.readings(since: since) ?? []
+            case .libreLinkUp: await libreLinkUp?.readings(since: since) ?? []
+            case .careLink: await careLink?.readings(since: since) ?? []
+            case .none: []
+            }
+        }
+    }
+
+    /// Every stored reading of the monitored source from `since` on, with the kept histories it continues before them,
+    /// oldest first, read off the main thread (the export's *All time*: years, never held by the app). Without a
+    /// stored history (snapshots, tests), the history and the last 24 hours held.
+    func storedReadings(since: Date) async -> [Reading] {
+        let source = historySource
+        guard source != .none else { return allReadings.filter { $0.t >= since } }
+        let read = sourceReader(source)
+        let identity = historyIdentity
+        let kept = self.kept
+        let live = readings
+        return await Self.stored(read: read, identity: identity, kept: kept, since: since, live: live)
+    }
+
+    @concurrent nonisolated private static func stored(
+        read: @Sendable (Date) async -> [Reading], identity: String?, kept: URL?, since: Date, live: [Reading]
+    ) async -> [Reading] {
+        var before: [Reading] = []
+        if let identity, let kept {
+            for info in KeptHistory.continuing(identity, in: kept) {
+                let theirs = await KeptHistory.readings(info.id, in: kept, since: since)
+                before = LinkRules.continuing(kept: before, current: theirs)
+            }
+        }
+        let stored = LinkRules.continuing(kept: before, current: await read(since))
+        // a reading of the last 24 hours not stored yet (the store writes behind the snapshot) still goes in
+        let after = stored.last?.t ?? .distantPast
+        return stored + live.filter { $0.t > after && $0.t >= since }
     }
 
     /// Whether a freshly loaded month differs from the one shown, compared off the main thread.

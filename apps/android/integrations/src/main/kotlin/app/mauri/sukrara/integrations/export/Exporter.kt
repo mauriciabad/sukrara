@@ -5,11 +5,8 @@ package app.mauri.sukrara.integrations.export
 
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseUnit
-import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
-import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
-import app.mauri.sukrara.core.model.storage.glucoseMinutes
 import app.mauri.sukrara.integrations.CurrentSensor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -31,21 +28,21 @@ sealed interface ExportPeriod {
     }
 }
 
-/** What one export holds, and how many rows the file will have. */
+/**
+ * What one export covers and how much the file will hold, counted in storage: years of history are never loaded at
+ * once ([Exporter.write] reads them a part at a time).
+ */
 data class ExportData(
     val from: Instant,
     val to: Instant,
-    val readings: List<Reading>,
-    val treatments: List<TreatmentRecord>,
-    val sensor: CurrentSensor?,
-) {
     /**
      * The glucose time in the file, in minutes (`glucoseMinutes`: the 5-minute stretches with a reading, the measure the
-     * delete-history dialog uses too), counted once on the loading dispatcher, not on every recomposition.
+     * delete-history dialog uses too).
      */
-    val glucoseMinutes: Long = glucoseMinutes(readings.asSequence().map { it.t }.filter { it >= from && it < to })
-    val treatmentRows: Int = treatments.count { !it.treatment.deleted && it.treatment.at >= from && it.treatment.at < to }
-}
+    val glucoseMinutes: Long,
+    val treatmentRows: Int,
+    val sensor: CurrentSensor?,
+)
 
 /**
  * Settings › Export data: what goes into [GlucoseCsv], only from what is already on this phone (no fetching). The
@@ -63,7 +60,7 @@ class Exporter(
     /** The current sensor, for the period choice ("This sensor" only when one is known). */
     suspend fun currentSensor(): CurrentSensor? = sensor.first()
 
-    /** Reads the stores for [period] (Room: suspends on its own IO dispatcher). */
+    /** Counts [period] in the stores (Room: suspends on its own IO dispatcher). */
     suspend fun load(period: ExportPeriod): ExportData {
         val now = clock.now()
         val to = now.plusSeconds(1)
@@ -72,22 +69,33 @@ class Exporter(
             when (period) {
                 ExportPeriod.Sensor -> s?.start ?: now - Duration.ofDays(14)
                 is ExportPeriod.Days -> now - Duration.ofDays(period.days.toLong())
-                ExportPeriod.All -> Instant.EPOCH
+                ExportPeriod.All -> null
             }
-        val rs = readings.range(from, to)
-        val ts = treatments.changedSince(Instant.EPOCH).filter { it.treatment.at >= from && it.treatment.at < to }
-        val start =
-            if (period == ExportPeriod.All) {
-                listOfNotNull(rs.minOfOrNull { it.t }, ts.filter { !it.treatment.deleted }.minOfOrNull { it.treatment.at }).minOrNull()
-                    ?: now
-            } else {
-                from
-            }
-        return ExportData(start, to, rs, ts, s)
+        val rs = readings.span(from, to)
+        val ts = treatments.span(from, to)
+        val start = from ?: listOfNotNull(rs.first, ts.first).minOrNull() ?: now
+        return ExportData(start, to, rs.glucoseMinutes, ts.count, s)
     }
 
-    suspend fun csv(d: ExportData): String =
-        GlucoseCsv.write(d.readings, d.treatments, d.from, d.to, clock.zone, clock.now(), d.sensor, unit.first())
+    /** Writes the file for [d] to [out], [PART] at a time, oldest first (the same bytes as one [GlucoseCsv.write]). */
+    suspend fun write(
+        d: ExportData,
+        out: Appendable,
+    ) {
+        val file = GlucoseCsv.Stream(out, clock.zone, d.sensor, unit.first())
+        file.head(clock.now())
+        var a = d.from
+        while (a < d.to) {
+            val b = minOf(a + PART, d.to)
+            file.part(readings.range(a, b), treatments.records(a, b), a, b)
+            a = b
+        }
+    }
 
     fun fileName(d: ExportData): String = GlucoseCsv.fileName(d.from, d.to, clock.zone)
+
+    companion object {
+        /** A week of 1-minute readings (~10,000) per read: what the export holds in memory at a time. */
+        val PART: Duration = Duration.ofDays(7)
+    }
 }

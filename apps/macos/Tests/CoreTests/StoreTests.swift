@@ -39,24 +39,114 @@ struct StoreTests {
                 == [110, 130])
     }
 
-    @Test func retentionDropsReadingsOlderThan90Days() async throws {
+    var months: URL { directory.appending(path: ReadingsFileStore.monthsFolder) }
+
+    func month(_ name: String) -> URL { months.appending(path: "\(name).csv") }
+
+    func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+
+    func lines(_ url: URL) throws -> [String] {
+        try String(contentsOf: url, encoding: .utf8).split(separator: "\n").dropFirst().map(String.init)
+    }
+
+    /// Every reading stays (#302): a month that ended more than 90 days ago (now is 2027-01-15 08:00 UTC, so
+    /// September 2026 and before) goes into its own file, the rest stays in `readings.csv`.
+    @Test func everyReadingIsKeptAndOldMonthsAreSealed() async throws {
         let store = ReadingsFileStore(directory: directory, clock: clock)
-        try await store.merge([reading(60 * 24 * 89, 100), reading(60 * 24 * 40, 110), reading(0, 130)])
-        clock.advance(by: 2 * 86_400)
-        let later = ReadingsFileStore(directory: directory, clock: clock)
-        #expect(try await later.load(since: .distantPast).map(\.mgdl) == [110, 130])
-        try await later.merge([reading(60 * 24 * 95, 90)])  // too old to keep
-        #expect(try await later.load(since: .distantPast).count == 2)
-        // a reading between two stored ones is new; one already stored isn't added twice
-        try await later.merge([reading(60 * 24 * 20, 120), reading(60 * 24 * 2, 130)])
-        #expect(try await later.load(since: .distantPast).map(\.mgdl) == [110, 120, 130])
+        let day = 60 * 24
+        try await store.merge([
+            reading(day * 1000, 80), reading(day * 200, 90), reading(day * 120, 100), reading(day * 100, 110),
+            reading(0, 130),
+        ])
+        #expect(try await store.load(since: .distantPast).map(\.mgdl) == [80, 90, 100, 110, 130])
+        #expect(exists(month("2024-04")) && exists(month("2026-06")) && exists(month("2026-09")))
+        #expect(try lines(csv).count == 2, "October on: the open part")
+        let reopened = ReadingsFileStore(directory: directory, clock: clock)
+        #expect(try await reopened.load(since: .distantPast).map(\.mgdl) == [80, 90, 100, 110, 130])
+        #expect(
+            try await reopened.load(since: clock.now.addingTimeInterval(-130 * 86_400)).map(\.mgdl) == [100, 110, 130])
+        // a backfill into a sealed month rewrites only that month; a time it holds keeps its reading
+        try await reopened.merge([reading(day * 121, 95), reading(day * 120, 999)])
+        #expect(try lines(month("2026-09")).count == 2)
+        #expect(try await reopened.load(since: .distantPast).map(\.mgdl) == [80, 90, 95, 100, 110, 130])
+        #expect(await reopened.issue == nil)
+    }
+
+    /// What a view reads (90 days at most) comes from `readings.csv` alone: a damaged month isn't even opened.
+    @Test func aViewsPeriodReadsNoMonthFile() async throws {
+        let store = ReadingsFileStore(directory: directory, clock: clock)
+        try await store.merge([reading(60 * 24 * 200, 90), reading(60 * 24 * 89, 110), reading(0, 130)])
+        try "t_ms,mgdl,rate\ngarbage\n".write(to: month("2026-06"), atomically: true, encoding: .utf8)
+        let reopened = ReadingsFileStore(directory: directory, clock: clock)
+        #expect(try await reopened.load(since: clock.now.addingTimeInterval(-90 * 86_400)).map(\.mgdl) == [110, 130])
+        #expect(await reopened.issue == nil)
+    }
+
+    /// Time passing seals a month that was open: the next write moves it out, nothing is lost.
+    @Test func aMonthIsSealedWhenItEndsMoreThan90DaysAgo() async throws {
+        let store = ReadingsFileStore(directory: directory, clock: clock)
+        try await store.merge([reading(60 * 24 * 80, 100), reading(0, 120)])  // 2026-10-27: open
+        #expect(!exists(months))
+        clock.advance(by: 60 * 86_400)
+        try await store.merge([reading(0, 130)])
+        #expect(exists(month("2026-10")))
+        #expect(try lines(csv).count == 2)
+        #expect(try await store.load(since: .distantPast).map(\.mgdl) == [100, 120, 130])
+    }
+
+    /// A `readings.csv` from before the months (all of it in one file) is the open part with months to seal: the first
+    /// load seals them, no reading lost.
+    @Test func aSingleFileHistoryIsSealedOnLoad() async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let rows = [reading(60 * 24 * 110, 100), reading(60 * 24 * 85, 110), reading(1, 120)]
+            .map { "\(Int64($0.t.timeIntervalSince1970 * 1000)),\($0.mgdl)," }
+        try (["t_ms,mgdl,rate"] + rows).joined(separator: "\n").appending("\n")
+            .write(to: csv, atomically: true, encoding: .utf8)
+        let store = ReadingsFileStore(directory: directory, clock: clock)
+        #expect(try await store.load(since: clock.now.addingTimeInterval(-7 * 86_400)).map(\.mgdl) == [120])
+        #expect(try lines(month("2026-09")).count == 1)
+        #expect(try lines(csv).count == 2)
+        #expect(try await store.load(since: .distantPast).map(\.mgdl) == [100, 110, 120])
+    }
+
+    /// A month's file is UTC's calendar month: the last millisecond of June and the first of July go apart, 29 February
+    /// into February.
+    @Test func monthsAreUTCCalendarMonths() async throws {
+        let store = ReadingsFileStore(directory: directory, clock: clock)
+        let july = Date(timeIntervalSince1970: 1_782_864_000)  // 2026-07-01T00:00:00Z
+        let leap = Date(timeIntervalSince1970: 1_709_164_800)  // 2024-02-29T00:00:00Z
+        try await store.merge([
+            Reading(t: july.addingTimeInterval(-0.001), mgdl: 100), Reading(t: july, mgdl: 110),
+            Reading(t: leap, mgdl: 120),
+        ])
+        #expect(try lines(month("2026-06")) == ["1782863999999,100,"])
+        #expect(try lines(month("2026-07")) == ["1782864000000,110,"])
+        #expect(try lines(month("2024-02")) == ["1709164800000,120,"])
+    }
+
+    /// A damaged month is copied aside and reported; its good lines stay.
+    @Test func aDamagedMonthIsQuarantinedAndKeepsItsGoodLines() async throws {
+        let store = ReadingsFileStore(directory: directory, clock: clock)
+        try await store.merge([reading(60 * 24 * 200, 90), reading(0, 130)])
+        let june = month("2026-06")
+        let good = try lines(june)
+        try (["t_ms,mgdl,rate"] + good + ["garbage"]).joined(separator: "\n").appending("\n")
+            .write(to: june, atomically: true, encoding: .utf8)
+        let reopened = ReadingsFileStore(directory: directory, clock: clock)
+        #expect(try await reopened.load(since: .distantPast).map(\.mgdl) == [90, 130])
+        let issue = try #require(await reopened.issue)
+        #expect(issue.file == "2026-06.csv")
+        #expect(exists(try #require(issue.quarantined)))
+        #expect(try lines(june) == good)
     }
 
     @Test func truncatedLastLineIsDroppedQuietly() async throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try "t_ms,mgdl,rate\n1800000000000,120,\n18000000600".write(to: csv, atomically: true, encoding: .utf8)
+        try "t_ms,mgdl,rate\n1800000000000,120,\n+1800000030000,121,1e-05\n18000000600".write(
+            to: csv, atomically: true, encoding: .utf8)
         let store = ReadingsFileStore(directory: directory, clock: clock)
-        #expect(try await store.load(since: .distantPast).map(\.mgdl) == [120])
+        let read = try await store.load(since: .distantPast)
+        #expect(read.map(\.mgdl) == [120, 121] && read.last?.sensorRate == 1e-05)
         #expect(await store.issue == nil)
     }
 
@@ -74,9 +164,22 @@ struct StoreTests {
 
     @Test func removeAllForgetsEverything() async throws {
         let store = ReadingsFileStore(directory: directory, clock: clock)
-        try await store.merge([reading(0, 130)])
+        try await store.merge([reading(60 * 24 * 200, 90), reading(0, 130)])
         try await store.removeAll()
+        #expect(!exists(months) && !exists(csv))
         #expect(try await ReadingsFileStore(directory: directory, clock: clock).load(since: .distantPast).isEmpty)
+    }
+
+    /// *Keep it*: the store's files move aside whole, months too, and read back from there.
+    @Test func keepingMovesTheMonthsToo() async throws {
+        let store = ReadingsFileStore(directory: directory, clock: clock)
+        try await store.merge([reading(60 * 24 * 200, 90), reading(0, 130)])
+        let kept = directory.appending(path: "kept")
+        let info = KeptHistory.Info(id: KeptHistory.id(.sukrara, "ana"), name: "Ana", keptAt: 1)
+        KeptHistory.keep(from: directory, files: ReadingsFileStore.files, as: info, in: kept)
+        #expect(!exists(months) && !exists(csv))
+        #expect(await KeptHistory.readings(info.id, in: kept).map(\.mgdl) == [90, 130])
+        #expect(await KeptHistory.readings(info.id, in: kept, since: clock.now.addingTimeInterval(-86_400)).count == 1)
     }
 
     @Test func treatmentsRoundTripAndCorruption() async throws {

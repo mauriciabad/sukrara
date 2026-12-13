@@ -7,7 +7,7 @@ import app.mauri.sukrara.settings.SettingsSpec
 
 /**
  * THE glucose report's periods and window (contracts/graph/report/report.json; the Mac's `GlucoseReport` the same): 1,
- * 7, 14, 30 or 90 days (the schema's `reportPeriod`; 90 = the history the phone keeps), opening on [OPENS] like the
+ * 7, 14, 30 or 90 days (the schema's `reportPeriod`; 90 = what Import history brings back), opening on [OPENS] like the
  * clinic's report, each ending at now rounded down to [STEP_S] so it is counted again every 5 minutes, not every frame.
  */
 object Report {

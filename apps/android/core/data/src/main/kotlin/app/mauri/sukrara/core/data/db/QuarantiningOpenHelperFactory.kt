@@ -9,7 +9,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import java.io.File
 
 /**
- * SQLite's default reaction to a damaged database is to delete it (90 days of history and unsent treatments, silently).
+ * SQLite's default reaction to a damaged database is to delete it (the whole history and unsent treatments, silently).
  * This factory first copies the damaged file (and its WAL) aside via [onCorrupt], which reports it, then lets the
  * default handling continue so the app keeps working with a fresh database.
  */

@@ -31,12 +31,13 @@ class DataModuleTest {
     fun close() = data.database.close()
 
     @Test
-    fun `ready prunes old history but keeps recent readings and pending outbox entries`() =
+    fun `ready keeps every reading however old (#302) and the pending outbox entries`() =
         runTest {
             val now = clock.now()
             data.readings.upsert(
                 listOf(
-                    Reading(now - Duration.ofDays(91), 100, null, SourceId.Libre3),
+                    Reading(now - Duration.ofDays(3 * 365), 100, null, SourceId.Libre3),
+                    Reading(now - Duration.ofDays(91), 105, null, SourceId.Libre3),
                     Reading(now - Duration.ofDays(89), 110, null, SourceId.Libre3),
                 ),
             )
@@ -47,7 +48,7 @@ class DataModuleTest {
             data.ready()
 
             assertEquals(
-                listOf(110),
+                listOf(100, 105, 110),
                 data.readings
                     .window(Instant.EPOCH)
                     .first()

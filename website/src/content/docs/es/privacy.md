@@ -5,7 +5,7 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
 GitHub), Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
-Connect IQ o de GitHub) y esta web. Última modificación: 2026-12-13; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+Connect IQ o de GitHub) y esta web. Última modificación: 2026-12-14; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
@@ -19,7 +19,8 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
 
 ## Qué se queda en tu móvil
 
-- **Lecturas de glucosa** de tu sensor (o de la persona a la que sigues): se guardan 90 días.
+- **Lecturas de glucosa** de tu sensor (o de la persona a la que sigues): se guardan sin límite de tiempo, hasta que
+  desinstales Sukrara.
 - **Tratamientos** que añades (unidades de insulina rápida o lenta, hidratos en gramos, una nota corta) y dosis leídas
   de una pluma de insulina (con el número de serie de la pluma): se guardan hasta que los borres o desinstales Sukrara.
 - **Tus ajustes**, tu nombre de perfil y la imagen generada (que solo ven las personas con las que compartes), y el
@@ -83,7 +84,7 @@ actualización de GitHub cuando la instalas; GitHub ve tu dirección IP, no se e
 ## Las personas que te siguen
 
 Reciben lo que compartes: lecturas, alertas, inicio y fin del sensor, tratamientos con notas, los ajustes que
-replican, tu nombre y tu imagen. Su móvil guarda las lecturas 90 días (un Mac, 31 días). Si les permites añadir
+replican, tu nombre y tu imagen. Su móvil o su Mac guarda las lecturas sin límite de tiempo. Si les permites añadir
 entradas, pueden enviarte tratamientos y notas. Quitar a alguien detiene lo que recibe a partir de ese momento; lo que
 ya ha recibido se queda en su dispositivo.
 
@@ -98,8 +99,8 @@ las direcciones privadas de la red de casa, y envía un hash del secreto de la A
 sin cifrar, solo en la red de casa). La versión de GitHub (el dmg o Homebrew) lee la lista de actualizaciones de esta
 web (`sukrara.mauri.app/appcast.xml`) una vez al día y cuando eliges *Buscar actualizaciones…*, y descarga una
 actualización de GitHub; la versión de la App Store no hace ninguna de las dos cosas (la actualiza la App Store).
-Guarda las lecturas 31 días y tus claves en el Llavero del Mac, solo en ese Mac; nada va a iCloud. La cámara lee un
-código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
+Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, solo en ese Mac; nada va a iCloud. La
+cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
 
 ## Sukrara para Garmin
 
@@ -117,7 +118,7 @@ del campo lo desactiva).
 
 ## Cuánto dura cada cosa y cómo borrarla
 
-- **En tu móvil o Mac:** lecturas 90 días (Mac, 31), tratamientos hasta que los borres. Si borras un tratamiento,
+- **En tu móvil o Mac:** lecturas sin límite de tiempo, tratamientos hasta que los borres. Si borras un tratamiento,
   también se borra para tus seguidores y en LibreView, Tidepool y Nightscout. Desinstala la app para borrarlo todo,
   claves incluidas. *Dejar de seguir*, en el dispositivo de un seguidor, borra de ese dispositivo lo que ha recibido de
   ti.

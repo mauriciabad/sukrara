@@ -677,7 +677,7 @@ class FollowerEngine(
 
     private suspend fun wipeData(history: Boolean = true) {
         if (history) {
-            readingsRepo.deleteBefore(Instant.ofEpochSecond(Long.MAX_VALUE / 1000))
+            readingsRepo.deleteAll()
             treatments.deleteAll()
         }
         // the previous wearer's settings too, and a failed write fails like the deletes above: a record that later

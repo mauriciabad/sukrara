@@ -18,6 +18,7 @@
     </plurals>
     <string name="in_export_contents">In the file</string>
     <string name="in_export_counting">Counting…</string>
+    <string name="in_export_writing">Writing the file…</string>
     <plurals name="in_export_treatments">
         <item quantity="one">%d treatment</item>
         <item quantity="other">%d treatments</item>

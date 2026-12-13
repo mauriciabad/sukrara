@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
-import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.designsystem.errors.Trouble
@@ -105,8 +104,7 @@ class IntegrationsGallery {
     private val now = Instant.parse("2026-10-27T14:00:00Z")
     private val site = NsSettings(on = true, url = "https://my-ns.example.org")
     private val configured = NsPageState(site, NsCredentialKind.Token, UploadStatus.Ok(now - Duration.ofMinutes(3), 12))
-    private val readings = (0L until 300L).map { Reading(now - Duration.ofMinutes(it * 5), 120, null, SourceId.Libre3) }
-    private val export = ExportData(now - Duration.ofDays(14), now, readings, emptyList(), null)
+    private val export = ExportData(now - Duration.ofDays(14), now, glucoseMinutes = 300 * 5, treatmentRows = 0, sensor = null)
 
     private val lvFrom = now - Duration.ofDays(2)
 

@@ -45,7 +45,7 @@ public struct FollowerStores: Sendable {
             leaves: LeaveOutboxStore(url: paths.leaveOutboxFile, clock: clock),
             keep: { identity, name in
                 KeptHistory.keep(
-                    from: paths.appSupport, files: [ReadingsFileStore.fileName, TreatmentFileStore.fileName],
+                    from: paths.appSupport, files: ReadingsFileStore.files + [TreatmentFileStore.fileName],
                     as: KeptHistory.Info(id: KeptHistory.id(.sukrara, identity), name: name), in: paths.kept)
             },
             restore: { identity in

@@ -103,16 +103,28 @@ final class ReportModel {
         case 7: .d7
         case 14: .d14
         case 30: .d30
-        case 90: .all  // the history this Mac keeps
+        case 90: .all  // no 90-day export: All time holds the 90 days
         default: .d7
         }
     }
 
+    /// Every stored reading for *All time* (the source's store, years): read when the export panel opens, dropped
+    /// when it closes (`ReportExport`); nil = not read (the history held stands in).
+    @ObservationIgnored private(set) var stored: [Reading]?
+
+    /// Reads `stored` off the main thread (kept only if the panel is still open).
+    func readStored() async {
+        let all = await app.storedReadings(since: .distantPast)
+        if !Task.isCancelled { stored = all }
+    }
+
+    func dropStored() { stored = nil }
+
     /// The time range `period` covers at `now` (epoch s); nil when it has no known range (no sensor).
     func range(_ period: GlucoseCsv.Period, now: Date) -> (from: Int64, to: Int64)? {
+        let first = stored?.first ?? app.history.first ?? app.readings.first
         let oldest = min(
-            (app.history.first ?? app.readings.first).map { Int64($0.t.timeIntervalSince1970) } ?? .max,
-            app.treatments.map(\.t).min() ?? .max)
+            first.map { Int64($0.t.timeIntervalSince1970) } ?? .max, app.treatments.map(\.t).min() ?? .max)
         return period.range(
             now: Int64(now.timeIntervalSince1970), sensor: sensor, oldest: oldest == .max ? nil : oldest)
     }
@@ -123,14 +135,26 @@ final class ReportModel {
         range(period, now: now).map { GlucoseCsv.fileName(from: $0.from, to: $0.to, zone: .current) }
     }
 
-    /// The CSV for `period` at `now`, and its file name; nil when the period has no known range (no sensor).
-    func csv(_ period: GlucoseCsv.Period, now: Date = Date()) -> (name: String, text: String)? {
+    /// The CSV for `period` at `now`, and its file name, written off the main thread (All time: `stored` when read);
+    /// nil when the period has no known range (no sensor).
+    func csv(_ period: GlucoseCsv.Period, now: Date = Date()) async -> (name: String, text: String)? {
         guard let range = range(period, now: now) else { return nil }
         let zone = TimeZone.current
-        let text = GlucoseCsv.write(
-            readings: app.allReadings, treatments: app.treatments, from: range.from, to: range.to, zone: zone,
-            generatedAt: Int64(now.timeIntervalSince1970), sensor: sensor, unit: app.unit)
+        let readings =
+            period == .all
+            ? (stored ?? app.allReadings) : app.readings(since: Date(timeIntervalSince1970: TimeInterval(range.from)))
+        let text = await Self.write(
+            readings, app.treatments, range: range, zone: zone, now: now, sensor: sensor, unit: app.unit)
         return (GlucoseCsv.fileName(from: range.from, to: range.to, zone: zone), text)
+    }
+
+    @concurrent nonisolated private static func write(
+        _ readings: [Reading], _ treatments: [Treatment], range: (from: Int64, to: Int64), zone: TimeZone, now: Date,
+        sensor: GlucoseCsv.Sensor?, unit: GlucoseUnit
+    ) async -> String {
+        GlucoseCsv.write(
+            readings: readings, treatments: treatments, from: range.from, to: range.to, zone: zone,
+            generatedAt: Int64(now.timeIntervalSince1970), sensor: sensor, unit: unit)
     }
 }
 
@@ -344,17 +368,32 @@ enum ReportExport {
         }
         popup.target = follower
         popup.action = #selector(PopupFollower.changed(_:))
+        // All time's first day names the file: the whole store is read while the panel is open
+        let reading = Task {
+            await model.readStored()
+            if periods[popup.indexOfSelectedItem] == .all, let name = model.csvName(.all) {
+                panel.nameFieldStringValue = name
+            }
+        }
         NSApp.activate()
         panel.begin { response in
             _ = follower  // kept alive while the panel is open
-            guard response == .OK, let url = panel.url,
-                let csv = model.csv(periods[popup.indexOfSelectedItem])
-            else { return }
-            do {
-                try Data(csv.text.utf8).write(to: url, options: .atomic)
-            } catch {
-                let alert = NSAlert(error: error)
-                alert.runModal()
+            let period = periods[popup.indexOfSelectedItem]
+            guard response == .OK, let url = panel.url else {
+                reading.cancel()
+                model.dropStored()
+                return
+            }
+            Task {
+                await reading.value
+                defer { model.dropStored() }
+                guard let csv = await model.csv(period) else { return }
+                do {
+                    try Data(csv.text.utf8).write(to: url, options: .atomic)
+                } catch {
+                    let alert = NSAlert(error: error)
+                    alert.runModal()
+                }
             }
         }
     }

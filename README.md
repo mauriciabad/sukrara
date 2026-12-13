@@ -60,7 +60,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Can read your (or someone else's) Nightscout site as the source, on the phone and on a Mac without Sukrara on the
   phone: glucose a few minutes late, treatments both ways (the site's read-only), the sensor's life from its Sensor
   Start (or the start you set when it has none), and never uploaded back to the same site. Your own site's missing days
-  come back by themselves (the phone's 90 days, the Mac's 31), never twice, and a stop sticks.
+  come back by themselves (the last 90 days), never twice, and a stop sticks.
 - Can read LibreLinkUp as the source while the Libre app keeps the sensor (your own glucose, or someone else's with
   your LibreLinkUp account), on the phone and on a Mac without Sukrara on the phone: about 30 seconds late, 12
   hours back, the sensor's life; while the Libre app uploads your glucose to LibreView, Sukrara sends your treatments
@@ -179,6 +179,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 - Glucose report: time in ranges, average glucose, GMI (estimated HbA1c) and glucose variability (CV), over 1, 7,
   14, 30 or 90 days.
+- Your whole history stays: every reading and treatment, with no time limit, on the phone and the Mac (a follower's
+  too), and Sukrara stays as fast after years.
 - Your doctor or clinic still gets your data through LibreView or Tidepool.
 - Bring your last 90 days back from Tidepool, LibreView (you sign in on LibreView's own page inside Sukrara and tap
   its download: the file comes straight in, no Downloads folder or file picker), CareLink (downloaded with the MiniMed

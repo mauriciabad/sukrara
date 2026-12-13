@@ -66,6 +66,7 @@ object DebugFakes {
             PREFIX + "CARELINK" to ::careLink,
             PREFIX + "CARELINK_REPORT" to ::careLinkReport,
             PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
+            PREFIX + "HISTORY_BENCH" to HistoryBench::run,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */
@@ -88,7 +89,8 @@ object DebugFakes {
      * readings, the warm-up countdown on the card and the notification; ready → readings start); `every` = minutes between
      * readings (5: a MiniMed-like source), `hours` = the backfill (40: a new source's first days; default three days),
      * `history` = days of the same curve stored straight into the history before the backfill, as an import would (90:
-     * the glucose report's longest period; through the hub, weeks of readings take minutes). The monitoring service
+     * the glucose report's longest period; 1095: three years, the long-history measure with `HISTORY_BENCH`; through the
+     * hub, weeks of readings take minutes). The monitoring service
      * restarts with the
      * new source; from the background Android may refuse that start (then "Monitoring stopped" shows: open the app).
      */
@@ -108,7 +110,7 @@ object DebugFakes {
             val readyAt = if (warmupMin > 0) graph.clock.now() + java.time.Duration.ofMinutes(warmupMin.toLong()) else null
             val every = intent.getIntExtra("every", 1).toLong().coerceIn(1, 15)
             val hours = intent.getIntExtra("hours", 72).toLong()
-            val historyDays = intent.getIntExtra("history", 0).toLong().coerceIn(0, 90)
+            val historyDays = intent.getIntExtra("history", 0).toLong().coerceIn(0, 4 * 365)
             if (on && historyDays > 0) {
                 // the days before the backfill, in Room batches (the source's own backfill then joins them)
                 val now = graph.clock.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)

@@ -85,7 +85,10 @@ object HistoryImport {
     /** Carbs this close are the same (a file writes whole grams). */
     const val CARB_GRAMS = 0.5
 
-    /** How far back an import reaches: the history the phone keeps (readings are kept 90 days). */
+    /**
+     * How far back an import reaches: the glucose report's longest period. The phone keeps whatever comes in for good
+     * (#302); older rows of a file are left out until the imports reach further.
+     */
     val PERIOD: Duration = Duration.ofDays(90)
 
     /**

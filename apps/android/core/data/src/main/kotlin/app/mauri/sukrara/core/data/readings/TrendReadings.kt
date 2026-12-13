@@ -56,11 +56,12 @@ class TrendReadings(
 
     override suspend fun upsert(readings: List<Reading>) = base.upsert(readings)
 
-    override suspend fun deleteBefore(cutoff: Instant): Int = base.deleteBefore(cutoff)
-
     override suspend fun spanOf(sources: Set<SourceId>): StoredSpan = base.spanOf(sources)
 
-    override suspend fun span(): StoredSpan = base.span()
+    override suspend fun span(
+        from: Instant?,
+        to: Instant?,
+    ): StoredSpan = base.span(from, to)
 
     override suspend fun deleteAll(): Int = base.deleteAll()
 

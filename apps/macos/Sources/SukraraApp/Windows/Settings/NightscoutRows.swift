@@ -357,7 +357,7 @@ struct NightscoutRows: View {
     }
 }
 
-/// The automatic history fill (#299): what it does with the 90 days this Mac keeps, with its one action (*Stop* while
+/// The automatic history fill (#299): what it does with the last 90 days, with its one action (*Stop* while
 /// it runs, *Bring Back 90 Days* otherwise), read by VoiceOver when it changes.
 struct NightscoutHistoryRow: View {
     @Bindable var model: NightscoutModel

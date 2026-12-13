@@ -125,7 +125,7 @@ public protocol LibreLinkUpSourcing: Sendable {
     func retry() async
     /// Whether this Mac has a network (the path monitor).
     func network(online: Bool) async
-    /// Its stored readings since `since`, oldest first (90 days kept).
+    /// Its stored readings since `since`, oldest first (all kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (off).
     func write(_ treatment: Treatment) async -> Bool
@@ -137,7 +137,7 @@ public protocol LibreLinkUpSourcing: Sendable {
 /// sensor's serial and start as its life. The account (email, password, token, region) lives only in the Keychain
 /// (`source.libreLinkUpSecret`); the token is reused until 5 minutes before it expires (each login counts towards
 /// LibreLinkUp's lockout), a token refused early signs in again once, a refused password is never retried by itself,
-/// new terms are never accepted for the person. Readings go into its own 90-day stores (live and graph apart), this
+/// new terms are never accepted for the person. Readings go into its own stores (live and graph apart, all kept), this
 /// Mac's treatment log into `state.json`; one person's at a time, the others kept aside under `kept` (per patient,
 /// `KeptHistory`). HTTPS only, redirects never followed; nothing is ever uploaded.
 public actor LibreLinkUpSource: LibreLinkUpSourcing {

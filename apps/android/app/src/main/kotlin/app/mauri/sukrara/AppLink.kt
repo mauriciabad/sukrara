@@ -124,7 +124,7 @@ class AppLink(
         // 3. the history: kept (the wearer's entries read-only, the fence at the last reading) or gone
         if (keep) {
             keepHistory(treatments)
-            setFence(readings.span().last)
+            setFence(readings.latest().first()?.t)
         } else {
             readings.deleteAll()
             treatments.deleteAll()

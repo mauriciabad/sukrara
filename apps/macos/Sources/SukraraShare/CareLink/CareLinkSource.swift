@@ -141,7 +141,7 @@ public protocol CareLinkSourcing: Sendable {
     /// Try Again (and the network came back): ask now instead of after the wait.
     func retry() async
     func network(online: Bool) async
-    /// Its stored readings since `since`, oldest first (90 days kept).
+    /// Its stored readings since `since`, oldest first (all kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (off).
     func write(_ treatment: Treatment) async -> Bool
@@ -153,7 +153,7 @@ public protocol CareLinkSourcing: Sendable {
 /// sign-in is Medtronic's page in the system browser (`begin` / `finish`, Auth0 with PKCE and the CareLink Connect
 /// app's public client): Sukrara never sees the password. The tokens live only in the Keychain
 /// (`source.careLinkSecret`); every refresh goes through one task, and a rotated refresh token is written there before
-/// the new access token is used (a reused one ends the session). Readings go into its own 90-day store, the logs into
+/// the new access token is used (a reused one ends the session). Readings go into its own store (all kept), the logs into
 /// `state.json`; one person's at a time, the others kept aside (`KeptHistory`). HTTPS to Medtronic's hosts only (from
 /// discovery), redirects never followed; nothing is ever uploaded.
 public actor CareLinkSource: CareLinkSourcing {

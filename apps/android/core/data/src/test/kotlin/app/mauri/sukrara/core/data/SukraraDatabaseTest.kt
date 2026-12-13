@@ -69,6 +69,8 @@ class SukraraDatabaseTest {
             readings.upsert(listOf(reading(0, 100), reading(5, 110, SourceId.Juggluco), reading(10, 200, SourceId.Relay)))
             assertEquals(StoredSpan(3, t0, t0.plusSeconds(600)), readings.span())
             assertEquals(StoredSpan(1, t0.plusSeconds(600), t0.plusSeconds(600)), readings.spanOf(setOf(SourceId.Relay)))
+            // a period of it (the export's preview), counted in the database
+            assertEquals(StoredSpan(2, t0.plusSeconds(300), t0.plusSeconds(600)), readings.span(t0.plusSeconds(60), t0.plusSeconds(601)))
             assertEquals(3, readings.deleteAll())
             assertEquals(StoredSpan.EMPTY, readings.span())
         }
@@ -109,19 +111,10 @@ class SukraraDatabaseTest {
         }
 
     @Test
-    fun `range is half-open and retention deletes older readings`() =
+    fun `range is half-open`() =
         runTest {
             readings.upsert((0L..4L).map { reading(it * 5, 100 + it.toInt()) })
             assertEquals(listOf(101, 102), readings.range(t0.plusSeconds(300), t0.plusSeconds(900)).map { it.mgdl })
-            assertEquals(2, readings.deleteBefore(t0.plusSeconds(600)))
-            assertEquals(
-                102,
-                readings
-                    .window(Instant.EPOCH)
-                    .first()
-                    .first()
-                    .mgdl,
-            )
         }
 
     private fun record(
@@ -214,6 +207,8 @@ class SukraraDatabaseTest {
             assertEquals("a tombstone isn't counted", StoredSpan.EMPTY, treatments.span())
             treatments.upsertIfNewer(record(3, 4.0))
             assertEquals(StoredSpan(1, t0, t0), treatments.span())
+            assertEquals(StoredSpan.EMPTY, treatments.span(t0.plusSeconds(1), null))
+            assertEquals(listOf("tr-1"), treatments.records(t0, t0.plusSeconds(1)).map { it.treatment.id })
         }
 
     @Test

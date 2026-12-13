@@ -5,7 +5,7 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
 GitHub version), Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
-the Connect IQ store or GitHub) and this website. Last changed 2026-12-13; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
+the Connect IQ store or GitHub) and this website. Last changed 2026-12-14; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -19,7 +19,7 @@ Sukrara is made by Maurici Abad (Spain) as free software
 
 ## What stays on your phone
 
-- **Glucose readings** from your sensor (or from the person you follow): kept 90 days.
+- **Glucose readings** from your sensor (or from the person you follow): kept with no time limit, until you uninstall.
 - **Treatments** you add (rapid or long insulin units, carbs in grams, a short note) and doses read from an insulin
   pen (with the pen's serial number): kept until you delete them or uninstall.
 - **Your settings**, your profile name and generated picture (shown only to the people you share with), and the
@@ -82,9 +82,9 @@ install it; GitHub sees your IP address, nothing else is sent.
 ## The people who follow you
 
 They receive what you share: readings, alerts, sensor start and end, treatments with notes, the settings they mirror,
-your name and picture. Their phone keeps readings 90 days (a Mac, 31 days). If you allow them to add entries, they can
-send you treatments and notes. Removing someone stops what they get from then on; what they already received stays
-on their device.
+your name and picture. Their phone or Mac keeps the readings with no time limit. If you allow them to add entries,
+they can send you treatments and notes. Removing someone stops what they get from then on; what they already received
+stays on their device.
 
 ## Sukrara for Mac
 
@@ -96,9 +96,9 @@ encrypted.
 it looks for it on the home network's private addresses, and it sends a hash of Juggluco's API secret if you set one
 (plain http, home network only). The version from GitHub (the dmg or Homebrew) reads the list of updates from this
 website (`sukrara.mauri.app/appcast.xml`) once a day and when you choose *Check for Updates…*, and downloads an update
-from GitHub; the App Store version does neither (the App Store updates it). It keeps readings 31 days and your keys
-in the Mac's Keychain, on that Mac only; nothing goes to iCloud. The camera reads an invite QR code only while the
-scanner is open: nothing is recorded or sent.
+from GitHub; the App Store version does neither (the App Store updates it). It keeps readings with no time limit and
+your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. The camera reads an invite QR code only
+while the scanner is open: nothing is recorded or sent.
 
 ## Sukrara for Garmin
 
@@ -116,7 +116,7 @@ off).
 
 ## How long things last, and how to delete them
 
-- **On your phone or Mac:** readings 90 days (Mac 31), treatments until you delete them. Delete a treatment and it is
+- **On your phone or Mac:** readings with no time limit, treatments until you delete them. Delete a treatment and it is
   also deleted for your followers and in LibreView, Tidepool and Nightscout. Uninstall to delete everything, keys
   included. A follower's *Stop following* deletes what they received from you on that device.
 - **On the relays:** every message carries an expiry, after which relays delete it: live readings and alerts after 1

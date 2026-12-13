@@ -63,6 +63,8 @@ data class ExportUi(
     val data: ExportData? = null,
     /** A follower exports the followed person's data: the page says so. */
     val follower: Boolean = false,
+    /** The file is being written (years of history take seconds): the page says so and the buttons wait. */
+    val writing: Boolean = false,
 )
 
 class ExportViewModel(
@@ -96,11 +98,9 @@ class ExportViewModel(
         uri: Uri,
         d: ExportData,
     ): Result<Unit> =
-        withContext(io) {
-            runCatching {
-                val out = checkNotNull(context.contentResolver.openOutputStream(uri)) { "no output stream" }
-                out.use { it.write(exporter.csv(d).toByteArray()) }
-            }
+        writing {
+            val out = checkNotNull(context.contentResolver.openOutputStream(uri)) { "no output stream" }
+            out.bufferedWriter().use { exporter.write(d, it) }
         }
 
     /**
@@ -112,21 +112,29 @@ class ExportViewModel(
         d: ExportData,
         chooserTitle: String,
     ): Result<Intent> =
-        withContext(io) {
-            runCatching {
-                val dir = exportDir(context).apply { mkdirs() }
-                val file = File(dir, exporter.fileName(d)).apply { writeText(exporter.csv(d)) }
-                val uri = FileProvider.getUriForFile(context, context.packageName + ".export", file)
-                val send =
-                    Intent(Intent.ACTION_SEND)
-                        .setType(GlucoseCsv.MIME)
-                        .putExtra(Intent.EXTRA_STREAM, uri)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                // the chooser passes the grant on with the clip
-                send.clipData = ClipData.newRawUri(file.name, uri)
-                Intent.createChooser(send, chooserTitle)
-            }
+        writing {
+            val dir = exportDir(context).apply { mkdirs() }
+            val file = File(dir, exporter.fileName(d)).apply { bufferedWriter().use { exporter.write(d, it) } }
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".export", file)
+            val send =
+                Intent(Intent.ACTION_SEND)
+                    .setType(GlucoseCsv.MIME)
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // the chooser passes the grant on with the clip
+            send.clipData = ClipData.newRawUri(file.name, uri)
+            Intent.createChooser(send, chooserTitle)
         }
+
+    /** Runs [block] on the IO dispatcher with [ExportUi.writing] shown meanwhile. */
+    private suspend fun <T> writing(block: suspend () -> T): Result<T> {
+        _ui.update { it.copy(writing = true) }
+        return try {
+            withContext(io) { runCatching { block() } }
+        } finally {
+            _ui.update { it.copy(writing = false) }
+        }
+    }
 
     companion object {
         /** Empties the share folder (also at app start): a shared file never lingers in the cache. */
@@ -198,17 +206,21 @@ fun ExportContent(
         InfoRow(
             stringResource(R.string.in_export_contents),
             summary =
-                ui.data?.let { d ->
-                    glucoseTime(d.glucoseMinutes) + " · " +
-                        pluralStringResource(R.plurals.in_export_treatments, d.treatmentRows, d.treatmentRows)
-                } ?: stringResource(R.string.in_export_counting),
+                if (ui.writing) {
+                    stringResource(R.string.in_export_writing)
+                } else {
+                    ui.data?.let { d ->
+                        glucoseTime(d.glucoseMinutes) + " · " +
+                            pluralStringResource(R.plurals.in_export_treatments, d.treatmentRows, d.treatmentRows)
+                    } ?: stringResource(R.string.in_export_counting)
+                },
         )
     }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        val d = ui.data
+        val d = ui.data?.takeIf { !ui.writing }
         Button(onClick = { d?.let(actions.save) }, enabled = d != null) {
             Icon(painterResource(R.drawable.in_ic_file_export), null, Modifier.size(ButtonDefaults.IconSize))
             Text(stringResource(R.string.in_export_save), Modifier.padding(start = ButtonDefaults.IconSpacing))

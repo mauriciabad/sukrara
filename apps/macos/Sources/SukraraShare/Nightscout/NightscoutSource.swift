@@ -90,7 +90,7 @@ public protocol NightscoutSourcing: Sendable {
     func retry() async
     /// Whether this Mac has a network (the path monitor).
     func network(online: Bool) async
-    /// Its stored readings since `since`, oldest first (90 days kept).
+    /// Its stored readings since `since`, oldest first (all kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (read-only from the site, or off).
     func write(_ treatment: Treatment) async -> Bool
@@ -105,8 +105,8 @@ public protocol NightscoutSourcing: Sendable {
 
 /// Reads a Nightscout site (docs/44 step 1): the last 24 hours of glucose at first and after a gap, then what's new,
 /// asking again when the next reading is due (`NightscoutPoll`); with *Treatments both ways* the site's treatments
-/// arrive read-only and this Mac's own go up (`NightscoutTreatments.plan`). Every reading goes into its own 90-day
-/// store, the treatment log into `nightscout/state.json`; another site's are kept aside under `kept` (per site,
+/// arrive read-only and this Mac's own go up (`NightscoutTreatments.plan`). Every reading goes into its own store (all
+/// kept), the treatment log into `nightscout/state.json`; another site's are kept aside under `kept` (per site,
 /// `KeptHistory`) and taken back when it is read again. HTTPS only (loopback http
 /// for a site on this Mac), redirects never followed, the token or secret only ever to the site's own address.
 public actor NightscoutSource: NightscoutSourcing {
@@ -120,8 +120,8 @@ public actor NightscoutSource: NightscoutSourcing {
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "nightscout")
     /// How far back the first read (and a read after a gap) goes: the live window.
     static let backfill: TimeInterval = 86_400
-    /// The days its store keeps: what a read-back and the automatic fill reach.
-    static let keptDays = ReadingsFileStore.retentionDays
+    /// What a read-back and the automatic fill reach: the glucose report's longest period (the phone's the same).
+    static let fillDays = 90
     /// One read-back page.
     static let page = 1000
     /// The JWT is refreshed this long before it expires.
@@ -625,7 +625,7 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     public func bringBack() async {
-        askedFrom = clock.now.addingTimeInterval(-Double(Self.keptDays) * 86_400)
+        askedFrom = clock.now.addingTimeInterval(-Double(Self.fillDays) * 86_400)
         if var s = await cachedOrLoaded() {
             var m = HistoryFill.memory(s.fill, for: s.site)
             m.off = false
@@ -661,16 +661,16 @@ public actor NightscoutSource: NightscoutSourcing {
         } else {
             guard HistoryFill.due(memory, now: now) else { return }
             let held = HistoryFill.slots(
-                await stored(since: now.addingTimeInterval(-Double(Self.keptDays + 1) * 86_400)))
+                await stored(since: now.addingTimeInterval(-Double(Self.fillDays + 1) * 86_400)))
             let days = HistoryFill.missing(
-                now: now, zone: zone, slots: held, settled: memory.settled, days: Self.keptDays, asked: memory.asked)
+                now: now, zone: zone, slots: held, settled: memory.settled, days: Self.fillDays, asked: memory.asked)
             guard let first = days.first, let last = days.last else { return }
             from = HistoryFill.start(first, zone)
             until = min(HistoryFill.start(HistoryFill.shift(last, by: 1, zone), zone), liveFrom)
             var m = memory
             m.triedAt = now.timeIntervalSince1970
             for d in days { m.asked[d] = now.timeIntervalSince1970 }
-            let oldest = HistoryFill.shift(HistoryFill.day(of: now, zone), by: -(Self.keptDays - 1), zone)
+            let oldest = HistoryFill.shift(HistoryFill.day(of: now, zone), by: -(Self.fillDays - 1), zone)
             m.asked = m.asked.filter { $0.key >= oldest }
             s.fill = m
             await save(s)
@@ -720,7 +720,7 @@ public actor NightscoutSource: NightscoutSourcing {
                 d = HistoryFill.shift(d, by: 1, zone)
             }
             let held = HistoryFill.slots(await stored(since: from.addingTimeInterval(-3_600)))
-            m = HistoryFill.settle(m, asked: asked, now: now, zone: zone, slots: held, days: Self.keptDays)
+            m = HistoryFill.settle(m, asked: asked, now: now, zone: zone, slots: held, days: Self.fillDays)
             m.failures = 0
         default:
             m.failures += 1

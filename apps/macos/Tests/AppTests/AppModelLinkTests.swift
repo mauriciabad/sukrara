@@ -295,6 +295,13 @@ actor LinkLeftovers: FollowerService {
         #expect(store.value(MacSettings.jugglucoAddress).isEmpty && also.items.isEmpty)
     }
 
+    /// What the app holds of a history (the longest period a view shows) comes from the store's open part alone, which
+    /// is read at launch and kept in memory (#302).
+    @Test func theViewsReadNoSealedMonth() {
+        #expect(ReadingsFileStore.hotWindow >= AppModel.historySpan)
+        #expect(AppModel.historySpan == 90 * 86_400)
+    }
+
     /// Appendix G findings 5 and 16: Ana's follow left with *Keep it*, then Juggluco read: Juggluco continues it. The
     /// shown history, the rings, the report and the export count over both (Ana's readings where she has one, the fence),
     /// her treatments are marks and export lines but never quiets, and the kept history is no longer listed apart.
@@ -338,6 +345,9 @@ actor LinkLeftovers: FollowerService {
         #expect(model.slots?.counted == hers.count + 1)
         // her carbs: a mark and an export line
         #expect(model.treatments.map(\.id) == ["ana-carbs"] && !model.marks.isEmpty)
+        // the export's All time reads the stores: hers, then the source's
+        let stored = await model.storedReadings(since: .distantPast)
+        #expect(stored.count == hers.count + 1 && stored.first?.mgdl == 100 && stored.last?.mgdl == 123)
         model.deleteKept(other)
         #expect(model.keptNotShown().isEmpty)
         await model.stop()

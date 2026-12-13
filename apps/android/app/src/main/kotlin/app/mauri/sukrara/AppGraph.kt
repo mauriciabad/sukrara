@@ -765,7 +765,7 @@ class AppGraph(
             libreViewState = data.typedStore("libreview-upload", LvState.serializer(), LvState(), whenCorrupt = LvState()),
             // a lost one only loses history the sensor's own backfill may bring back
             libreViewUnsent = data.typedStore("libreview-unsent", LvUnsent.serializer(), LvUnsent(), whenCorrupt = LvUnsent()),
-            // a lost state re-sends what the phone keeps; Tidepool replaces each datum by its origin id (no duplicates)
+            // a lost state re-sends the last 30 days; Tidepool replaces each datum by its origin id (no duplicates)
             tidepoolState = data.typedStore("tidepool-upload", TpState.serializer(), TpState(), whenCorrupt = TpState()),
             // a lost state may send the current reading once more (the throttle and life count start again)
             broadcastState = data.typedStore("broadcasts", BcState.serializer(), BcState(), whenCorrupt = BcState()),
@@ -816,6 +816,7 @@ class AppGraph(
             sensorLife = ::lifeSettings,
             appVersion = appVersion,
             readings = readings,
+            storedReadings = data.readings,
             treatments = data.treatments,
             historyImport = data.historyImport,
             sensor =
@@ -1749,7 +1750,7 @@ class AppGraph(
             }
         PensModule(
             context = app,
-            logChanges = data.treatments.since(Instant.EPOCH),
+            logChanges = data.treatmentChanges,
             // a lost one only shows *Next time, just tap your pen* again (at most 3 times)
             tapHints = data.typedStore("pen-hints", PenTapHint.serializer(), PenTapHint(), whenCorrupt = PenTapHint()),
             log =

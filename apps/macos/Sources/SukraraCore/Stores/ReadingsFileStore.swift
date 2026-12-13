@@ -3,37 +3,57 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// The readings history: `readings.csv` under the App Support folder, 90 days (the phone's too: the glucose report's
-/// longest period, the history fill's days).
+/// A readings history under one folder, every reading kept (no time limit, #302): the open part `readings.csv` and the
+/// sealed months `readings-months/YYYY-MM.csv` (UTC calendar months).
 ///
-/// Format: a header line `t_ms,mgdl,rate`, then one line per reading, oldest first — Unix epoch milliseconds,
-/// mg/dL, mg/dL per minute or empty. CSV rather than JSONL: half the size, appendable, the same columns as the
-/// export. The file is read once; a merge of readings newer than the newest stored appends (the common case: one
-/// reading a minute), anything else rewrites the file atomically. A last line cut short by a crash during an append is
-/// dropped; any other unreadable line moves the file aside (`readings.csv.corrupt-<unix s>`), keeps the good lines
-/// and sets `issue`.
+/// Format of every file: a header line `t_ms,mgdl,rate`, then one line per reading, oldest first — Unix epoch
+/// milliseconds, mg/dL, mg/dL per minute or empty. CSV rather than JSONL: half the size, appendable, the same columns
+/// as the export.
+///
+/// A month is sealed once it ended more than `hotWindow` ago: its readings move from `readings.csv` into the month's
+/// own file, so `readings.csv` holds the last 90–121 days. Only it is read at launch and kept in memory (every view
+/// reads at most `hotWindow`); a `load` from further back reads the month files it reaches, a `merge` of older
+/// readings rewrites only their months. Sealing writes the month file first, then `readings.csv` (each atomic): a
+/// crash in between leaves a reading in both, and loading keeps the first per `t`. A `readings.csv` from before the
+/// months were sealed is the open part with months to seal: the first load seals them.
+///
+/// A merge of readings newer than the newest stored appends to `readings.csv` (the common case: one reading a minute);
+/// anything else rewrites the file it touches atomically. A last line cut short by a crash during an append is
+/// dropped; any other unreadable line copies the file aside (`<file>.corrupt-<unix s>`), keeps the good lines and
+/// sets `issue`.
 public actor ReadingsFileStore: ReadingsStoring {
     public static let fileName = "readings.csv"
-    public static let retention: TimeInterval = 90 * 86_400
-    /// `retention` in whole days.
-    public static let retentionDays = 90
+    public static let monthsFolder = "readings-months"
+    /// Every file and folder a store keeps in its folder (what `KeptHistory.keep` moves).
+    public static let files = [fileName, monthsFolder]
+    /// How far back `readings.csv` reaches at least: a month is sealed once it ended this long ago. Not shorter than
+    /// the longest period a view reads (the glucose report's 90 days), so a view reads no month file.
+    public static let hotWindow: TimeInterval = 90 * 86_400
     static let header = "t_ms,mgdl,rate"
-    /// Retention is applied on load and then at most this often.
-    private static let compactEvery: TimeInterval = 3600
 
     public let url: URL
+    /// `readings-months/`.
+    public let months: URL
     private let clock: any TimeSource
+    /// `readings.csv`'s readings (nil = not read yet).
     private var cache: [Reading]?
-    private var lastCompaction = Date.distantPast
     public private(set) var issue: StoreIssue?
 
     public init(directory: URL, clock: any TimeSource = SystemClock()) {
         url = directory.appending(path: Self.fileName, directoryHint: .notDirectory)
+        months = directory.appending(path: Self.monthsFolder, directoryHint: .isDirectory)
         self.clock = clock
     }
 
     public func load(since: Date) throws -> [Reading] {
-        let all = try readings()
+        let open = try openPart()
+        let reach = Month(since)
+        let sealed = sealedMonths().filter { $0 >= reach }
+        guard !sealed.isEmpty else { return Array(open[Self.firstIndex(in: open) { $0.t >= since }...]) }
+        var all: [Reading] = []
+        for month in sealed { all += monthReadings(month) }
+        all += open
+        all = Self.ordered(all)
         return Array(all[Self.firstIndex(in: all) { $0.t >= since }...])
     }
 
@@ -49,26 +69,28 @@ public actor ReadingsFileStore: ReadingsStoring {
     }
 
     public func merge(_ new: [Reading]) throws {
-        var all = try readings()
-        let cutoff = clock.now.addingTimeInterval(-Self.retention)
+        var open = try openPart()
+        let boundary = Month(clock.now.addingTimeInterval(-Self.hotWindow)).start
         let sorted = new.sorted(by: { $0.t < $1.t })
-        // only the stored readings from the oldest new one on can be the same (90 days are ~130,000 readings; a new
-        // reading a minute checks none)
-        let from = sorted.first.map { first in Self.firstIndex(in: all) { $0.t >= first.t } } ?? all.endIndex
-        var known = Set(all[from...].map(\.t))
-        var added: [Reading] = []
-        for reading in sorted where reading.t >= cutoff && known.insert(reading.t).inserted {
-            added.append(reading)
-        }
+        // a sealed month's readings go into its own file, one rewrite per month touched (a backfill, an import)
+        let split = Self.firstIndex(in: sorted) { $0.t >= boundary }
+        var byMonth: [Month: [Reading]] = [:]
+        for reading in sorted[..<split] { byMonth[Month(reading.t), default: []].append(reading) }
+        for (month, readings) in byMonth.sorted(by: { $0.key < $1.key }) { try add(readings, to: month) }
+        // only the stored readings from the oldest new one on can be the same (a new reading a minute checks none)
+        let newer = sorted[split...]
+        let from = newer.first.map { first in Self.firstIndex(in: open) { $0.t >= first.t } } ?? open.endIndex
+        var known = Set(open[from...].map(\.t))
+        let added = newer.filter { known.insert($0.t).inserted }
         guard !added.isEmpty else { return }
-        let appendable = all.last.map { added[0].t > $0.t } ?? false
-        all.append(contentsOf: added)
-        if appendable, clock.now.timeIntervalSince(lastCompaction) < Self.compactEvery {
-            cache = all
+        let appendable = open.last.map { added[0].t > $0.t } ?? false
+        cache = nil  // the only copy: appending copies no month of readings (a failed write reads the file again)
+        open.append(contentsOf: added)
+        if appendable {
+            cache = open
             try append(added)
         } else {
-            all.sort { $0.t < $1.t }
-            cache = all
+            cache = Self.ordered(open)
             try rewrite()
         }
     }
@@ -76,48 +98,36 @@ public actor ReadingsFileStore: ReadingsStoring {
     public func removeAll() throws {
         cache = []
         try? FileManager.default.removeItem(at: url)
+        try? FileManager.default.removeItem(at: months)
     }
 
-    // MARK: - file
+    // MARK: - the open part
 
-    private func readings() throws -> [Reading] {
-        if let cache { return cache }
-        let loaded = parse()
-        cache = loaded.readings
-        if loaded.needsRewrite { try rewrite() }
-        return loaded.readings
-    }
-
-    private func parse() -> (readings: [Reading], needsRewrite: Bool) {
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return ([], false) }
-        let cutoff = clock.now.addingTimeInterval(-Self.retention)
-        var lines = text.split(separator: "\n", omittingEmptySubsequences: true)
-        if lines.first == Substring(Self.header) { lines.removeFirst() }
-        var out: [Reading] = []
-        var bad = 0
-        var truncatedTail = false
-        var seen = Set<Date>()
-        for (i, line) in lines.enumerated() {
-            guard let reading = Self.decode(line) else {
-                if i == lines.count - 1 && !text.hasSuffix("\n") { truncatedTail = true } else { bad += 1 }
-                continue
-            }
-            if reading.t >= cutoff, seen.insert(reading.t).inserted { out.append(reading) }
+    /// `readings.csv`'s readings, read once; the months that ended more than `hotWindow` ago are sealed first.
+    private func openPart() throws -> [Reading] {
+        var open: [Reading]
+        if let cache {
+            open = cache
+        } else {
+            let loaded = parse(url)
+            open = loaded.readings
+            cache = open
+            if loaded.needsRewrite { try rewrite() }
         }
-        if bad > 0 { issue = StoreFiles.quarantine(url, now: clock.now) }
-        out.sort { $0.t < $1.t }
-        lastCompaction = clock.now
-        let expired = out.count < lines.count - bad - (truncatedTail ? 1 : 0)
-        return (out, bad > 0 || truncatedTail || expired)
+        let boundary = Month(clock.now.addingTimeInterval(-Self.hotWindow)).start
+        guard let first = open.first, first.t < boundary else { return open }
+        let split = Self.firstIndex(in: open) { $0.t >= boundary }
+        var byMonth: [Month: [Reading]] = [:]
+        for reading in open[..<split] { byMonth[Month(reading.t), default: []].append(reading) }
+        for (month, readings) in byMonth.sorted(by: { $0.key < $1.key }) { try add(readings, to: month) }
+        open = Array(open[split...])
+        cache = open
+        try rewrite()
+        return open
     }
 
     private func rewrite() throws {
-        let cutoff = clock.now.addingTimeInterval(-Self.retention)
-        let kept = (cache ?? []).filter { $0.t >= cutoff }
-        cache = kept
-        lastCompaction = clock.now
-        let body = ([Self.header] + kept.map(Self.encode)).joined(separator: "\n") + "\n"
-        try StoreFiles.write(Data(body.utf8), to: url)
+        try Self.write(cache ?? [], to: url)
     }
 
     private func append(_ readings: [Reading]) throws {
@@ -125,6 +135,133 @@ public actor ReadingsFileStore: ReadingsStoring {
         defer { try? handle.close() }
         try handle.seekToEnd()
         try handle.write(contentsOf: Data((readings.map(Self.encode).joined(separator: "\n") + "\n").utf8))
+    }
+
+    // MARK: - sealed months
+
+    /// The months with a file, oldest first.
+    private func sealedMonths() -> [Month] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: months.path)) ?? []
+        return names.compactMap(Month.init(fileName:)).sorted()
+    }
+
+    private func monthURL(_ month: Month) -> URL {
+        months.appending(path: month.fileName, directoryHint: .notDirectory)
+    }
+
+    /// A month file's readings, oldest first (a damaged one is reported and rewritten with its good lines).
+    private func monthReadings(_ month: Month) -> [Reading] {
+        let url = monthURL(month)
+        let loaded = parse(url)
+        if loaded.needsRewrite { try? Self.write(loaded.readings, to: url) }
+        return loaded.readings
+    }
+
+    /// Adds `readings` (all of `month`) to the month's file; a time it holds keeps its reading.
+    private func add(_ readings: [Reading], to month: Month) throws {
+        let stored = monthReadings(month)
+        var known = Set(stored.map(\.t))
+        let added = readings.filter { known.insert($0.t).inserted }
+        guard !added.isEmpty else { return }
+        try Self.write(Self.ordered(stored + added), to: monthURL(month))
+    }
+
+    // MARK: - files
+
+    /// A file's readings, sorted, one per `t` (the first kept), and whether the file needs writing again (a cut-short
+    /// last line, damaged lines, or out of order).
+    private func parse(_ file: URL) -> (readings: [Reading], needsRewrite: Bool) {
+        guard let data = try? Data(contentsOf: file) else { return ([], false) }
+        let lines = Self.lines(data)
+        if lines.bad > 0 { issue = StoreFiles.quarantine(file, now: clock.now) }
+        let inOrder = Self.inOrder(lines.readings)
+        return (
+            inOrder ? lines.readings : Self.ordered(lines.readings), lines.bad > 0 || lines.truncatedTail || !inOrder
+        )
+    }
+
+    /// The readings of a file's bytes (the header skipped, empty lines too), how many lines are damaged, and whether
+    /// the last line is one cut short (no line end after it). Reads the bytes in place: a year is ~525,000 lines.
+    static func lines(_ data: Data) -> (readings: [Reading], bad: Int, truncatedTail: Bool) {
+        data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            let header = Array(Self.header.utf8)
+            var out: [Reading] = []
+            out.reserveCapacity(bytes.count / 20)
+            var bad = 0
+            var truncatedTail = false
+            var first = true
+            var start = 0
+            while start < bytes.count {
+                var end = start
+                while end < bytes.count && bytes[end] != 0x0A { end += 1 }
+                let line = UnsafeRawBufferPointer(rebasing: bytes[start..<end])
+                defer { start = end + 1 }
+                if line.isEmpty { continue }
+                if first {
+                    first = false
+                    if line.elementsEqual(header) { continue }
+                }
+                if let reading = fastDecode(line) ?? decode(Substring(String(decoding: line, as: UTF8.self))) {
+                    out.append(reading)
+                } else if end == bytes.count {
+                    truncatedTail = true
+                } else {
+                    bad += 1
+                }
+            }
+            return (out, bad, truncatedTail)
+        }
+    }
+
+    /// `decode` for the common line (digits, digits, empty or a short rate), without making a string; nil = let
+    /// `decode` judge it.
+    static func fastDecode(_ line: UnsafeRawBufferPointer) -> Reading? {
+        var i = 0
+        func digits(max: Int) -> Int64? {
+            let from = i
+            var value: Int64 = 0
+            while i < line.count, i - from < max, line[i] >= 0x30, line[i] <= 0x39 {
+                value = value * 10 + Int64(line[i] - 0x30)
+                i += 1
+            }
+            return i > from && i - from < max ? value : nil
+        }
+        guard let millis = digits(max: 18), i < line.count, line[i] == 0x2C else { return nil }
+        i += 1
+        guard let mgdl = digits(max: 9), mgdl > 0, i < line.count, line[i] == 0x2C else { return nil }
+        i += 1
+        let rate: Double?
+        if i == line.count {
+            rate = nil
+        } else {
+            guard let value = Double(String(decoding: UnsafeRawBufferPointer(rebasing: line[i...]), as: UTF8.self)),
+                value.isFinite
+            else { return nil }
+            rate = value
+        }
+        return Reading(t: Date(timeIntervalSince1970: Double(millis) / 1000), mgdl: Int(mgdl), sensorRate: rate)
+    }
+
+    /// `readings` by time, one per `t` (the first in the list kept); no copy when already so.
+    static func ordered(_ readings: [Reading]) -> [Reading] {
+        if inOrder(readings) { return readings }
+        var seen = Set<Date>()
+        return readings.enumerated()
+            .sorted { ($0.element.t, $0.offset) < ($1.element.t, $1.offset) }
+            .map(\.element)
+            .filter { seen.insert($0.t).inserted }
+    }
+
+    /// Strictly by time: sorted, one per `t`.
+    static func inOrder(_ readings: [Reading]) -> Bool {
+        zip(readings, readings.dropFirst()).allSatisfy { $0.t < $1.t }
+    }
+
+    static func write(_ readings: [Reading], to file: URL) throws {
+        var body = Self.header + "\n"
+        body.reserveCapacity(readings.count * 24 + body.utf8.count)
+        for reading in readings { body += Self.encode(reading) + "\n" }
+        try StoreFiles.write(Data(body.utf8), to: file)
     }
 
     static func encode(_ reading: Reading) -> String {
@@ -144,5 +281,60 @@ public actor ReadingsFileStore: ReadingsStoring {
             rate = value
         }
         return Reading(t: Date(timeIntervalSince1970: Double(millis) / 1000), mgdl: mgdl, sensorRate: rate)
+    }
+
+    /// A UTC calendar month: `readings-months/<year>-<month>.csv`.
+    struct Month: Hashable, Comparable {
+        /// Months since year 0 (`year * 12 + month - 1`).
+        let index: Int
+
+        init(index: Int) { self.index = index }
+
+        init(_ date: Date) {
+            let days = Int((date.timeIntervalSince1970 / 86_400).rounded(.down))
+            let (year, month, _) = Self.civil(days)
+            index = year * 12 + month - 1
+        }
+
+        init?(fileName: String) {
+            guard fileName.hasSuffix(".csv") else { return nil }
+            let parts = fileName.dropLast(4).split(separator: "-")
+            guard parts.count == 2, parts[0].count == 4, parts[1].count == 2, let year = Int(parts[0]),
+                let month = Int(parts[1]), (1...12).contains(month)
+            else { return nil }
+            index = year * 12 + month - 1
+        }
+
+        var year: Int { index / 12 }
+        var month: Int { index % 12 + 1 }
+        var fileName: String { String(format: "%04d-%02d.csv", year, month) }
+        /// Its first instant.
+        var start: Date { Date(timeIntervalSince1970: Double(Self.days(year, month)) * 86_400) }
+
+        static func < (a: Month, b: Month) -> Bool { a.index < b.index }
+
+        /// Year, month, day of the `days`-th day since 1970-01-01 (H. Hinnant's civil-from-days).
+        static func civil(_ days: Int) -> (Int, Int, Int) {
+            let z = days + 719_468
+            let era = (z >= 0 ? z : z - 146_096) / 146_097
+            let doe = z - era * 146_097
+            let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365
+            let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+            let mp = (5 * doy + 2) / 153
+            let day = doy - (153 * mp + 2) / 5 + 1
+            let month = mp < 10 ? mp + 3 : mp - 9
+            return (yoe + era * 400 + (month <= 2 ? 1 : 0), month, day)
+        }
+
+        /// Days since 1970-01-01 of the first of `month` in `year` (days-from-civil).
+        static func days(_ year: Int, _ month: Int) -> Int {
+            let y = month <= 2 ? year - 1 : year
+            let era = (y >= 0 ? y : y - 399) / 400
+            let yoe = y - era * 400
+            let mp = month > 2 ? month - 3 : month + 9
+            let doy = (153 * mp + 2) / 5
+            let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+            return era * 146_097 + doe - 719_468
+        }
     }
 }

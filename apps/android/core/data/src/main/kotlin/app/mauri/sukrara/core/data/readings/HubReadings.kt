@@ -66,11 +66,12 @@ class HubReadings(
         }
     }
 
-    override suspend fun deleteBefore(cutoff: Instant): Int = if (open.value) room.deleteBefore(cutoff) else 0
-
     override suspend fun spanOf(sources: Set<SourceId>): StoredSpan = if (open.value) room.spanOf(sources) else StoredSpan.EMPTY
 
-    override suspend fun span(): StoredSpan = if (open.value) room.span() else StoredSpan.EMPTY
+    override suspend fun span(
+        from: Instant?,
+        to: Instant?,
+    ): StoredSpan = if (open.value) room.span(from, to) else StoredSpan.EMPTY
 
     override suspend fun deleteAll(): Int =
         mutex.withLock {

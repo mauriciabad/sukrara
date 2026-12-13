@@ -22,7 +22,7 @@
     "_about": "Option lists both platforms offer (the user, 2026-10-21: option lists must not diverge either). Each platform's list is tested against these values in order (SettingsSchemaTest, SettingsSchemaTests); a value one platform can't offer goes in 'only' with the reason.",
     "alertKind": {"values": ["very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast", "no_data"], "label": "The alert kinds (contracts/alerts/SPEC.md §1), in SPEC order: what '{kind}' stands for"},
     "exportPeriod": {"values": ["sensor", "7", "14", "30", "all"], "label": "Export data: this sensor, 7 / 14 / 30 days, all time"},
-    "reportPeriod": {"values": ["1", "7", "14", "30", "90"], "label": "Glucose report: 1 / 7 / 14 / 30 / 90 days (contracts/graph/report/report.json; 90 = the history both apps keep)"},
+    "reportPeriod": {"values": ["1", "7", "14", "30", "90"], "label": "Glucose report: 1 / 7 / 14 / 30 / 90 days (contracts/graph/report/report.json; 90 = the longest, what the history fill and Import history reach)"},
     "slotKind": {"values": ["TIR", "GMI", "AVERAGE", "CV"], "label": "What a metric beside the value shows"},
     "tirRange": {"values": ["IN_RANGE", "TIGHT"], "label": "The number in a time-in-range ring: the share in range or very good"},
     "lastPlace": {"values": ["NEAR_VALUE", "END"], "label": "Where the last treatment sits beside the value"},

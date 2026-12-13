@@ -43,6 +43,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -50,9 +53,11 @@ import okhttp3.OkHttpClient
 import java.io.File
 import java.time.Duration
 
-/** How long history is kept. */
+/**
+ * How long the sharing ledger is kept: protocol bookkeeping only. Readings and treatments are never deleted for their
+ * age (#302: the person's whole history stays, the wearer's and a follower's).
+ */
 data class Retention(
-    val readings: Duration = Duration.ofDays(90),
     /** Longer than a gift wrap to the wearer lives on the relays (7 days), so none is handled twice. */
     val seenWraps: Duration = Duration.ofDays(14),
     val rejects: Duration = Duration.ofDays(14),
@@ -189,6 +194,12 @@ class DataModule(
 
     val treatments: TreatmentsRepository by lazy { RoomTreatmentsRepository(database.treatments()) }
 
+    /**
+     * Emits at once and after every change of the stored treatments, reading none of them: a trigger for whoever reads
+     * its own part of the log (the pen's *Doses read*), where watching the whole log would re-read years of entries.
+     */
+    val treatmentChanges: Flow<Unit> = flow { emitAll(database.invalidationTracker.createFlow("treatments").map { }) }
+
     /** The sharing ledger: whether the wearer's inbox already handled gift wrap [id]. */
     suspend fun wrapSeen(id: String): Boolean = database.seenWraps().contains(id)
 
@@ -279,8 +290,8 @@ class DataModule(
     ): FileStore<T> = FileStore(File(credentialFiles, relativePath), codec, corruption, clock, dispatchers.io)
 
     /**
-     * Re-reports damaged files earlier runs kept and nobody acknowledged, opens the database and applies retention,
-     * off the main thread. Call from `AppGraph.ready()`, once the phone is unlocked.
+     * Re-reports damaged files earlier runs kept and nobody acknowledged, opens the database and prunes the sharing
+     * ledger ([Retention]), off the main thread. Call from `AppGraph.ready()`, once the phone is unlocked.
      */
     suspend fun ready() =
         withContext(dispatchers.io) {
@@ -307,10 +318,9 @@ class DataModule(
         corruption.report(CorruptFile(StoreKind.Database, db.name, kept.firstOrNull(), now, "sqlite corruption"))
     }
 
-    /** Deletes history older than [retention]; pending outbox entries are never deleted. */
+    /** Deletes the sharing ledger's entries older than [retention]; pending outbox entries are never deleted. */
     suspend fun prune() {
         val now = clock.now()
-        database.readings().deleteBefore((now - retention.readings).toEpochMilli())
         // epoch seconds, as the owner engine marks them
         database.seenWraps().deleteBefore((now - retention.seenWraps).epochSecond)
         database.rejects().deleteBefore((now - retention.rejects).toEpochMilli())

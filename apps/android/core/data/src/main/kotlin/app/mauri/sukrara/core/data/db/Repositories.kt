@@ -43,7 +43,14 @@ class RoomReadingsRepository(
     override suspend fun spanOf(sources: Set<SourceId>): StoredSpan =
         if (sources.isEmpty()) StoredSpan.EMPTY else dao.span(sources.map { it.id }).toSpan()
 
-    override suspend fun span(): StoredSpan = dao.spanAll().toSpan().copy(slots = dao.slotsAll())
+    override suspend fun span(
+        from: Instant?,
+        to: Instant?,
+    ): StoredSpan {
+        val a = from?.toEpochMilli() ?: Long.MIN_VALUE
+        val b = to?.toEpochMilli() ?: Long.MAX_VALUE
+        return dao.spanIn(a, b).toSpan().copy(slots = dao.slotsIn(a, b))
+    }
 
     override suspend fun deleteAll(): Int = dao.deleteAll()
 
@@ -56,8 +63,6 @@ class RoomReadingsRepository(
             plan.upsert.map { it.toEntity() } to plan.remove.map { it.toEntity() }
         }
     }
-
-    override suspend fun deleteBefore(cutoff: Instant): Int = dao.deleteBefore(cutoff.toEpochMilli())
 }
 
 class RoomTreatmentsRepository(private val dao: TreatmentDao) : TreatmentsRepository {
@@ -81,7 +86,15 @@ class RoomTreatmentsRepository(private val dao: TreatmentDao) : TreatmentsReposi
 
     override suspend fun replace(record: TreatmentRecord) = dao.upsert(record.toEntity())
 
-    override suspend fun span(): StoredSpan = dao.span().toSpan()
+    override suspend fun span(
+        from: Instant?,
+        to: Instant?,
+    ): StoredSpan = dao.span(from?.toEpochMilli() ?: Long.MIN_VALUE, to?.toEpochMilli() ?: Long.MAX_VALUE).toSpan()
+
+    override suspend fun records(
+        from: Instant,
+        to: Instant,
+    ): List<TreatmentRecord> = dao.records(from.toEpochMilli(), to.toEpochMilli()).map { it.toRecord() }
 
     override suspend fun deleteAll() = dao.deleteAll()
 }

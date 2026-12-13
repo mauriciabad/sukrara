@@ -76,7 +76,7 @@ data class TpState(
  * [TpRoleState] remembers what Tidepool has, so an outage or a backfill is simply "not sent yet".
  */
 object TidepoolQueue {
-    /** How far back the first cycle goes (what the phone keeps). */
+    /** How far back the first cycle goes. */
     const val WINDOW_S = 30 * 86_400L
 
     /** Data per POST. */

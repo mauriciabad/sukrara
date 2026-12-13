@@ -10,7 +10,7 @@ import SukraraCore
 /// Every number and its text comes from here (`GlucoseMetrics`, `ShareText`, `Goal`); the window only lays it out.
 /// The periods and the window: contracts/graph/report/report.json (Android's `Report` the same).
 public struct GlucoseReport: Equatable, Sendable {
-    /// The report's periods (days), the window's segmented control: 90 = the history this Mac keeps.
+    /// The report's periods (days), the window's segmented control (90: the longest, what the app holds in memory).
     public static let periods = [1, 7, 14, 30, 90]
     public static let defaultDays = 14
     /// A period ends at now rounded down to this: the report is counted again every 5 minutes, not every reading.

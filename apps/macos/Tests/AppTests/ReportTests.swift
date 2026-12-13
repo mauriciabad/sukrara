@@ -120,17 +120,20 @@ import Testing
     }
 
     /// Export CSV…: each period writes its own range and file name; the save panel starts on the report's period.
-    @Test func csvPeriods() throws {
+    /// All time reads the source's whole store (here, with no source: the history held).
+    @Test func csvPeriods() async throws {
         let (_, m) = model(readings(days: 20) { _ in 100 })
         m.days = 7
         #expect(m.startPeriod == .d7)
         m.days = 1
         #expect(m.startPeriod == .d7)
         m.days = 90
-        #expect(m.startPeriod == .all, "90 days: all this Mac keeps")
+        #expect(m.startPeriod == .all, "no 90-day export: All time holds the 90 days")
         let now = clock.now
-        let week = try #require(m.csv(.d7, now: now))
-        let all = try #require(m.csv(.all, now: now))
+        await m.readStored()
+        #expect(m.stored?.count == 20 * 288)
+        let week = try #require(await m.csv(.d7, now: now))
+        let all = try #require(await m.csv(.all, now: now))
         let rows = { (text: String) in text.components(separatedBy: "\r\n").filter { $0.hasPrefix("Sukrara,") }.count }
         #expect(rows(week.text) == 7 * 288)
         #expect(rows(all.text) == 20 * 288)
@@ -138,7 +141,9 @@ import Testing
         // the save panel's name for a period comes from its range alone, the same as the written file's
         #expect(m.csvName(.d7, now: now) == week.name && m.csvName(.all, now: now) == all.name)
         #expect(m.csvName(.sensor, now: now) == nil)
-        #expect(m.csv(.sensor, now: now) == nil, "no sensor known: no This sensor range")
+        #expect(await m.csv(.sensor, now: now) == nil, "no sensor known: no This sensor range")
+        m.dropStored()
+        #expect(m.stored == nil)
         #expect(!GlucoseCsv.Period.offered(sensor: m.sensor).contains(.sensor))
     }
 }

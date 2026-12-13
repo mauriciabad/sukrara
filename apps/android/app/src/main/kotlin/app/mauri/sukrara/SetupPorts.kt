@@ -67,7 +67,7 @@ class AppSources(
             setFence(null)
             anotherPerson(was, spec)
         } else if (before != null && before.kind != spec.kind) {
-            setFence(readings.span().last)
+            setFence(readings.latest().first()?.t)
         }
     }
 }

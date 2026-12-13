@@ -142,14 +142,14 @@ public enum KeptHistory {
         return list(in: kept).filter { !shown.contains($0.id) }
     }
 
-    /// The readings of the kept history `id`, oldest first: `readings.csv`, with LibreLinkUp's graph points
-    /// (`graph/readings.csv`) in its gaps.
-    public static func readings(_ id: String, in kept: URL) async -> [Reading] {
+    /// The readings of the kept history `id` measured at or after `since`, oldest first: its readings store, with
+    /// LibreLinkUp's graph points (`graph/`) in its gaps.
+    public static func readings(_ id: String, in kept: URL, since: Date = .distantPast) async -> [Reading] {
         let folder = folder(id, in: kept)
-        let live = (try? await ReadingsFileStore(directory: folder).load(since: .distantPast)) ?? []
+        let live = (try? await ReadingsFileStore(directory: folder).load(since: since)) ?? []
         let graph = folder.appending(path: graphFolder, directoryHint: .isDirectory)
         guard FileManager.default.fileExists(atPath: graph.path) else { return live }
-        let points = (try? await ReadingsFileStore(directory: graph).load(since: .distantPast)) ?? []
+        let points = (try? await ReadingsFileStore(directory: graph).load(since: since)) ?? []
         return LibreLinkUp.merge(live: live, graph: points)
     }
 

@@ -7,7 +7,8 @@ xDrip+, AndroidAPS, Juggluco, GlucoDataHandler, Loop, Trio and Signal · measure
 
 ## Goal
 
-`sukrara.db` (90 days of readings, treatments, the sharing ledger) is a plain SQLite file in the app's private,
+`sukrara.db` (readings, treatments, the sharing ledger; 90 days of readings when this was written, every reading
+with no time limit since #302) is a plain SQLite file in the app's private,
 credential-encrypted storage. Find out whether encrypting it inside the app (SQLCipher with a key sealed by the
 Keystore through `SecureStore`, or something else) protects the person from anything real, what it costs, how it
 fails, and what other health apps do.
@@ -63,7 +64,7 @@ What protects it today:
   backup and device transfer; `adb backup` exports no app data for apps that target Android 12+ and aren't debuggable
   ([Android 12 behaviour changes](https://developer.android.com/about/versions/12/behavior-changes-12)).
 - **Deleted rows are zeroed**: the platform's SQLite runs with `secure_delete` on (measured: `PRAGMA secure_delete` =
-  1), so retention and deletions don't leave old readings in free pages.
+  1), so deletions (a person change, a reading the rank rule replaces) don't leave old readings in free pages.
 
 | Threat | Today | With SQLCipher, key sealed by a Keystore key without user authentication |
 |---|---|---|
@@ -224,7 +225,7 @@ leaves the phone (Juggluco's mirror, AndroidAPS's exports, Sukrara's Nostr gift 
 `SecureStore`) is the one Signal uses, and it does what it can. But on Android 16+ it guards only against someone who
 can read Sukrara's files without being able to run code as Sukrara. Next to FBE, the inactivity reboot and the
 sandbox, that case is narrow. Against it stand a 2 MB library, slower reads and a conversion. Above all, there is a new
-way for 90 days of history and every new reading to become unwritable. Sukrara's storage is built so that damage is
+way for the whole history and every new reading to become unwritable. Sukrara's storage is built so that damage is
 never silent and a busy Keystore deletes nothing (docs/ARCHITECTURE.md "Corruption is never silent"). A database key
 that can't be unsealed would block every reading's write instead.
 
@@ -254,6 +255,16 @@ Revisit when one of these becomes true:
 | A checksum against silent damage (per row, or `cksumvfs`) | not part of #68; 2 wrong readings in 10 single-bit flips is a lab result, real flash rarely does that (section 4) |
 | A history locked while the phone is locked | conflicts with alerts, widgets, followers and uploads reading it while locked; its own design if ever wanted |
 | `PRAGMA secure_delete` | already on in the platform's SQLite |
+
+**A history with no time limit (#302, 2026-12-14).** Readings are no longer deleted after 90 days. What that changes
+here, measured on the emulator with three synthetic years (docs/ARCHITECTURE.md "A history with no time limit"): the
+file grows about 33 MB a year (100.7 MB for 1.57 million readings and 10,950 treatments); every view still reads
+only its period, so the 2.5× of section 3 would stay on the same reads (the report's 90 days, the 31 days home
+scrolls) and never reach the whole file. A conversion would grow with the file (about 0.17 s per 90 days: some 2 s for
+three years), and a key that can't be unsealed would now block years of history instead of 90 days: one more reason
+for the recommendation. Deleted rows stay zeroed (`secure_delete`); their pages are reused, never given back (no
+`VACUUM`): after a person change the file keeps its size, zeroed, until new readings fill it. With no retention,
+deletions are rare (a person change, *Stop following* without keeping the history, the rank rule's replacements).
 
 ## Run it
 
