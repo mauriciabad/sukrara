@@ -15173,34 +15173,34 @@
         }
       }
     },
-    "Sukrara's arrow" : {
+    "Precise angle" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sukrara's arrow"
+            "value" : "Precise angle"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flecha de Sukrara"
+            "value" : "Ángulo preciso"
           }
         }
       }
     },
-    "Stacked arrows" : {
+    "Number of arrows" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stacked arrows"
+            "value" : "Number of arrows"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flechas apiladas"
+            "value" : "Número de flechas"
           }
         }
       }
@@ -15221,34 +15221,34 @@
         }
       }
     },
-    "Arrow in steps" : {
+    "45° steps" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrow in steps"
+            "value" : "45° steps"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flecha por pasos"
+            "value" : "Pasos de 45°"
           }
         }
       }
     },
-    "One arrow that turns in 45° steps." : {
+    "One arrow at 0°, 45° or 90°, as on FreeStyle Libre." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One arrow that turns in 45° steps."
+            "value" : "One arrow at 0°, 45° or 90°, as on FreeStyle Libre."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una flecha que gira en pasos de 45°."
+            "value" : "Una flecha a 0°, 45° o 90°, como en FreeStyle Libre."
           }
         }
       }

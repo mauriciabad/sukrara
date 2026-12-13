@@ -138,12 +138,12 @@
     <string name="st_special_until_turned_off">Hasta que lo desactives</string>
     <string name="st_ranges_title">Rangos</string>
     <string name="st_arrow_style">Estilo de flecha</string>
-    <string name="st_arrow_style_turning">Flecha de Sukrara</string>
+    <string name="st_arrow_style_turning">Ángulo preciso</string>
     <string name="st_arrow_style_turning_summary">Una flecha que gira con la tendencia.</string>
-    <string name="st_arrow_style_stacked">Flechas apiladas</string>
+    <string name="st_arrow_style_stacked">Número de flechas</string>
     <string name="st_arrow_style_stacked_summary">De 0 a 3 flechas rectas según la velocidad, como en las bombas MiniMed.</string>
-    <string name="st_arrow_style_stepped">Flecha por pasos</string>
-    <string name="st_arrow_style_stepped_summary">Una flecha que gira en pasos de 45°.</string>
+    <string name="st_arrow_style_stepped">Pasos de 45°</string>
+    <string name="st_arrow_style_stepped_summary">Una flecha a 0°, 45° o 90°, como en FreeStyle Libre.</string>
     <string name="st_arrow_style_footer">Solo cambia el aspecto: la tendencia, sus palabras y las alertas no cambian.</string>
     <string name="st_trend_title">Flecha de tendencia</string>
     <string name="st_trend_summary">De dónde sacan la tendencia todas las flechas, la tendencia leída en voz alta y las alertas rápidas</string>

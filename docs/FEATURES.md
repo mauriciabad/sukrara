@@ -1771,10 +1771,10 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   owner's rise through the one place and check every one of them: ↗ from the readings, → from the sensor.
 - **The fast alerts** judge the trend held for 5 min (SPEC §2 *Fast alerts read the trend*; scenarios `rate.txt`).
 - **Arrow style** (#295, schema `graph.arrowStyle`, mirrored from the wearer like the card's other looks, so a follower
-  sees the arrows the wearer reads; *This device's own* in Settings from picks its own): *Sukrara's arrow* (the
-  default: one arrow turning with the rate), *Stacked arrows* (MiniMed's look: as many straight arrows as the band,
+  sees the arrows the wearer reads; *This device's own* in Settings from picks its own): *Precise angle* (the
+  default: Sukrara's arrow turning with the rate), *Number of arrows* (MiniMed's look, "trend arrows" counted in its guides: as many straight arrows as the band,
   ↑ / ↑↑ / ↑↑↑ rising from 1 / 2 / 3 mg/dL/min, ↓ / ↓↓ / ↓↓↓ falling, nothing when steady; the same bands, hysteresis
-  and 2-min hold for the third) or *Arrow in steps* (FreeStyle Libre's look, the owner: "the 45deg increments instead
+  and 2-min hold for the third) or *45° steps* (FreeStyle Libre's look, the owner: "the 45deg increments instead
   of continuous angle": Sukrara's arrow at its band's angle, → steady, ↗ / ↘ at ±1, ↑ / ↓ at ±2 and ⇈ / ⇊ doubled at
   ±3; `bands.json` `step`, `TrendAngle.bandDeg`. The Libre app has no level past ↑ / ↓; Sukrara keeps the doubled
   arrow so "very fast" stays in the picture, as on its turning arrow. It turns only when the band changes, with the
@@ -1795,8 +1795,8 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   Settings › Readings › *Arrow style*, a radio group under *Trend arrow*; Mac: Settings › Readings › *Arrow style*.
   Each choice shows its live preview, the renderer's mark following one rate that sweeps continuously, the three in
   step: steady → rising very fast (3.6 mg/dL/min) → steady → falling very fast → steady every 8 s, a sine so it eases
-  into each turn (Android `ArrowSweep`, Mac `ArrowSweep`). Sukrara's arrow turns smoothly with it; *Arrow in steps*
-  snaps and *Stacked arrows* change count where the card would, the band taken by `TrendRate.bands` (0.2 hysteresis,
+  into each turn (Android `ArrowSweep`, Mac `ArrowSweep`). *Precise angle* turns smoothly with it; *45° steps*
+  snaps and *Number of arrows* change count where the card would, the band taken by `TrendRate.bands` (0.2 hysteresis,
   2-min hold for the doubled arrow) at readings 24 s apart, the sweep standing for 96 min. Only the canvas redraws each
   frame; it stops off screen (Android: when the page leaves or the app stops; Mac: when the window can't be seen).
   Reduce Motion: still at 2.4 mg/dL/min rising (between the steps' ↗ and ↑, two stacked arrows). The page's own card
@@ -1812,8 +1812,8 @@ value): the hollow ring wherever an arrow goes, and the preview says why; it end
 mirroring the wearer* (Settings from: Wearer): the wearer's choice, read-only on the page with the note that opens
 *Settings from* (leave with *Custom*); a wearer's change reaches it with the settings publish (3 s). TalkBack /
 VoiceOver read the preview as one sentence (the value, the trend in words, where it came from) and the choices as radio
-buttons. *Arrow style*: *Sukrara's arrow* (default), *Stacked arrows* or *Arrow in steps*, picked on Settings › Readings on both apps
-and changed back there at any time; every surface redraws at once. *Steady* in Stacked arrows: no arrow (the value's
+buttons. *Arrow style*: *Precise angle* (default), *Number of arrows* or *45° steps*, picked on Settings › Readings on both apps
+and changed back there at any time; every surface redraws at once. *Steady* in Number of arrows: no arrow (the value's
 words still say "steady"); it ends with the next band. A follower mirroring the wearer sees the wearer's style,
 read-only (leave with *Custom*). TalkBack / VoiceOver read each choice as a radio button with its line; the previews are
 decorative.

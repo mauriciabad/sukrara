@@ -1,5 +1,5 @@
 • MiniMed 780G: Sukrara reads MiniMed Mobile's notification on this phone, offline, with the pump's own arrow. Together with CareLink: the last 24 h and the pump's boluses and meals.
 • Bring back 90 days from CareLink, online or from its CSV export.
-• Arrow style: Sukrara's arrow, stacked arrows or 45° steps.
+• Arrow style: precise angle, number of arrows or 45° steps.
 • Insulin shown exactly as dosed (1.95u).
 • Values on 5-minute sensors no longer turn old early; whole-number rings; status bar fixes.

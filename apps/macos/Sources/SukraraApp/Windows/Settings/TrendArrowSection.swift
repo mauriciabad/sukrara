@@ -226,9 +226,9 @@ struct ArrowStyleSection: View {
 
     static func name(_ a: ArrowStyle) -> String {
         switch a {
-        case .turning: L10n.t("Sukrara's arrow")
-        case .stacked: L10n.t("Stacked arrows")
-        case .stepped: L10n.t("Arrow in steps")
+        case .turning: L10n.t("Precise angle")
+        case .stacked: L10n.t("Number of arrows")
+        case .stepped: L10n.t("45° steps")
         }
     }
 
@@ -236,7 +236,7 @@ struct ArrowStyleSection: View {
         switch a {
         case .turning: L10n.t("One arrow that turns with the trend.")
         case .stacked: L10n.t("0 to 3 straight arrows by speed, as on MiniMed pumps.")
-        case .stepped: L10n.t("One arrow that turns in 45° steps.")
+        case .stepped: L10n.t("One arrow at 0°, 45° or 90°, as on FreeStyle Libre.")
         }
     }
 }
