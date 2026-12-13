@@ -292,34 +292,31 @@ private struct GoalChip: View {
     }
 }
 
-/// The coverage note, louder the less of the period has data (contracts/graph/report `notes`): quiet, a small
-/// secondary line; clear, the text's own colour and size; strong, a heading (*Too little data*) with why. Always the
+/// The coverage note, louder the less of the period has data (contracts/graph/report `notes`), one short line each (the
+/// owner, 2026-12-13: "the warnings have too much text!"): quiet, small and secondary; clear, the text's own colour and
+/// size; strong, *Too little data* on the notice surface ("the too little data should have a background color"). The
 /// shared `Notice` in its `note` tone: the mark takes the text's colour, never an accent.
 private struct CoverageNoteView: View {
     let note: GlucoseReport.CoverageNote
     let coverage: String
 
     var body: some View {
+        let share = coverage + "\u{00A0}%"
         switch note {
         case .none:
             EmptyView()
         case .quiet:
-            Notice(text, tone: .note).font(.caption).foregroundStyle(.secondary)
+            Notice(L10n.t("Readings cover \(share) of this period"), tone: .note).font(.caption).foregroundStyle(
+                .secondary)
         case .clear:
-            Notice(text, tone: .note).font(.callout)
+            Notice(L10n.t("Only \(share) of this period has readings"), tone: .note).font(.callout)
         case .strong:
             Notice(
-                L10n.t("Too little data"),
-                text: L10n.t(
-                    "Only \(coverage + "\u{00A0}%") of the period has sensor data, so these numbers may not show how glucose usually goes. Goals aren't marked until it is a quarter."
-                ), tone: .note
+                L10n.t("Too little data"), text: L10n.t("\(share) has readings · goals not marked"), tone: .note,
+                boxed: true
             )
             .font(.headline)
         }
-    }
-
-    private var text: String {
-        L10n.t("Only \(coverage + "\u{00A0}%") of the period has sensor data; a report needs \("70\u{00A0}%").")
     }
 }
 

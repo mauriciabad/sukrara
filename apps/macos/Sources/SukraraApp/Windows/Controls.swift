@@ -206,9 +206,24 @@ struct Notice<Actions: View>: View {
     let title: String
     var text: String? = nil
     var tone: Tone = .warning
+    /// On the notice surface (the panel module's, as `UpdateNotice`): a notice that has to stand out where it sits.
+    var boxed = false
     @ViewBuilder var actions: () -> Actions
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        if boxed {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background { PanelView.module(scheme: scheme, increased: contrast == .increased) }
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
@@ -232,8 +247,8 @@ struct Notice<Actions: View>: View {
 }
 
 extension Notice where Actions == EmptyView {
-    init(_ title: String, text: String? = nil, tone: Tone = .warning) {
-        self.init(title: title, text: text, tone: tone) { EmptyView() }
+    init(_ title: String, text: String? = nil, tone: Tone = .warning, boxed: Bool = false) {
+        self.init(title: title, text: text, tone: tone, boxed: boxed) { EmptyView() }
     }
 }
 

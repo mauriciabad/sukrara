@@ -4,12 +4,16 @@
 package app.mauri.sukrara.designsystem
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.banner.NOTICE_DISMISS_TAG
 import app.mauri.sukrara.designsystem.banner.NoticeAction
@@ -40,7 +44,8 @@ class NoticeCardTest {
         var closed = 0
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
-                Column {
+                // every tone, more than a screen holds: scrolled to each before its close is pressed
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     for (tone in NoticeTone.entries) {
                         NoticeCard(
                             "Your clinic sees nothing since 11:00.",
@@ -56,6 +61,7 @@ class NoticeCardTest {
         val closes = compose.onAllNodesWithTag(NOTICE_DISMISS_TAG)
         val target = with(compose.density) { 48.dp.toPx() }
         for (i in NoticeTone.entries.indices) {
+            closes[i].performScrollTo()
             // the 40 dp button's touch target reaches 48 dp (Material's minimum interactive size)
             val touch = closes[i].fetchSemanticsNode().touchBoundsInRoot
             assertTrue("close target ${touch.width} × ${touch.height} px", touch.width >= target - 1 && touch.height >= target - 1)

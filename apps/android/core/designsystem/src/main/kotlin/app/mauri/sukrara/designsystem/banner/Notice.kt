@@ -64,6 +64,12 @@ enum class NoticeTone(
     /** Something the person has to fix, nothing has failed yet (a blocked feature, an upload behind): icon and buttons in the error colour. */
     Warning(R.drawable.ds_ic_warning),
 
+    /**
+     * A note on what is shown, not a fault (a report over too little data): the warning's mark in the text's own
+     * colour, never an accent; the neutral container.
+     */
+    Note(R.drawable.ds_ic_warning),
+
     /** Alerts or readings may not work, data or the identity is at risk: the error container, a filled action. */
     Error(R.drawable.ds_ic_error),
 }
@@ -135,6 +141,7 @@ fun NoticeCard(
             NoticeTone.Info -> colors.primary
             NoticeTone.Warning -> colors.error
             NoticeTone.Error -> colors.onErrorContainer
+            NoticeTone.Note -> content
         }
     val buttons = action != null || secondary.isNotEmpty()
     // the first line stops short of the close button (its 48 dp target reaches 4 dp from the corner)

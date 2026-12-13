@@ -31,6 +31,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,6 +55,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.designsystem.banner.LocalNoticeContainer
+import app.mauri.sukrara.designsystem.banner.NoticeCard
+import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
@@ -194,42 +198,49 @@ private fun ReportNumbers(
 }
 
 /**
- * The coverage note, louder the less of the period has data (contracts/graph/report `notes`): [CoverageNote.QUIET] a
- * small grey line, [CoverageNote.CLEAR] the text's own colour and size with its mark, [CoverageNote.STRONG] a heading
- * over it. The mark takes the text's colour (never an accent); TalkBack reads heading and text as one.
+ * The coverage note, louder the less of the period has data (contracts/graph/report `notes`), one short line each (the
+ * owner, 2026-12-13: "the warnings have too much text!"): [CoverageNote.QUIET] small and grey, [CoverageNote.CLEAR]
+ * in the text's own colour and size with its mark, [CoverageNote.STRONG] *Too little data* as the app's notice on its
+ * own background ("the too little data should have a background color"). Marks take the text's colour.
  */
 @Composable
 private fun CoverageNoteText(
     note: CoverageNote,
     coverage: String,
 ) {
-    if (note == CoverageNote.NONE) return
-    if (note == CoverageNote.QUIET) {
-        Text(
-            stringResource(R.string.report_low_coverage, coverage),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        return
-    }
-    val ink = MaterialTheme.colorScheme.onSurface
-    val strong = note == CoverageNote.STRONG
-    val title = stringResource(R.string.report_too_little_title)
-    val text =
-        if (strong) stringResource(R.string.report_too_little, coverage) else stringResource(R.string.report_low_coverage, coverage)
-    Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = if (strong) "$title. $text" else text },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            painterResource(DsR.drawable.ds_ic_warning),
-            contentDescription = null,
-            tint = ink,
-            modifier = Modifier.padding(top = 2.dp).size(if (strong) 20.dp else 18.dp),
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (strong) Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = ink)
+    when (note) {
+        CoverageNote.NONE -> {
+            Unit
+        }
+
+        CoverageNote.QUIET -> {
+            Text(
+                stringResource(R.string.report_low_coverage, coverage),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        CoverageNote.CLEAR -> {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painterResource(DsR.drawable.ds_ic_warning),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                )
+                Text(stringResource(R.string.report_low_coverage_clear, coverage), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+
+        CoverageNote.STRONG -> {
+            // on the card the notice stands on the page's surface, one step off it (as on a settings page)
+            CompositionLocalProvider(LocalNoticeContainer provides MaterialTheme.colorScheme.surface) {
+                NoticeCard(
+                    text = stringResource(R.string.report_too_little, coverage),
+                    title = stringResource(R.string.report_too_little_title),
+                    tone = NoticeTone.Note,
+                )
+            }
         }
     }
 }
