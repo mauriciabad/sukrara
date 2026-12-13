@@ -666,6 +666,18 @@ class TestFlightTest(unittest.TestCase):
 
 
 class GarminTest(unittest.TestCase):
+    def test_skip_leaves_out_only_store_steps(self):
+        a = release.parser().parse_args(["android", "mac", "--skip", "play", "--skip", "appstore"])
+        self.assertEqual(a.skip, ["play", "appstore"])
+        self.assertEqual(release.parser().parse_args(["android"]).skip, [])
+        for step in ("preconditions", "version", "gate", "github", "summary"):
+            with self.assertRaises(SystemExit):
+                release.parser().parse_args(["android", "--skip", step])
+        self.assertTrue(set(release.SKIPPABLE) < set(release.STEPS))
+        note = release.skipped_note("play", {"android": "0.21.0", "mac": "0.20.0"})
+        self.assertIn("--skip play", note)
+        self.assertIn("release.py android mac --from play", note)
+
     def test_apps_from_the_registry(self):
         apps = release.garmin_apps(REGISTRY)
         self.assertEqual([(a["app"], a["file"], a["kind"]) for a in apps.values()],

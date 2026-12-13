@@ -6,7 +6,7 @@
 docs/DEVELOPMENT.md › Release):
 
     tools/release/release.py                              every app: its version, its change files, its next version
-    tools/release/release.py <app>[=<version>] … [--dry-run] [--from <step>]
+    tools/release/release.py <app>[=<version>] … [--dry-run] [--from <step>] [--skip <store step>]
 
 <app> is an id of contracts/apps/apps.json (android, mac, aura, garmin-app, garmin-field, face-sdk). Each app's next
 version comes from the change files naming it (changes/*.md: the highest kind, fix → patch, feature → minor);
@@ -65,6 +65,9 @@ failure with what's done and what's left (resume with --from <step>; every step 
 --from STEP    starts at STEP, gate or later, at the release commit or a later one (next after other apps' releases):
                the versions are the apps' current ones, and what each app is built from (apps.json 'paths' minus
                'exclude', and 'build') must be its release commit's
+--skip STEP    leaves out a store step (garmin, sparkle, homebrew, play, testflight, appstore; repeatable), e.g. play
+               while a Play review or appeal is pending: the summary says so, and `--from STEP` at the release commit
+               runs it later (the steps after it are safe to run again)
 """
 import argparse
 import datetime
@@ -96,6 +99,7 @@ FEED_URL = "https://sukrara.mauri.app/appcast.xml"
 STEPS = ["preconditions", "version", "gate", "github", "garmin", "sparkle", "homebrew", "play", "testflight",
          "appstore", "summary"]
 RESUMABLE = STEPS[2:]  # the version step consumes the change files: a new release starts at preconditions
+SKIPPABLE = ["garmin", "sparkle", "homebrew", "play", "testflight", "appstore"]  # the stores; never the gate or GitHub
 PLAY_LANGS = ["en-US", "es-ES"]
 PLAY_TRACKS = ["internal", "production"]
 PLAY_NOTES = "apps/android/fastlane/metadata/android/%s/changelogs/%d.txt"
@@ -1154,12 +1158,24 @@ def overview(rel_apps, current, changes):
     return out
 
 
-def main(argv):
+def parser():
     p = argparse.ArgumentParser(description="Releases the apps that changed, each with its own version (docs/48).")
     p.add_argument("apps", nargs="*", help="app ids of contracts/apps/apps.json, each optionally =<version>")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--from", dest="start", choices=["preconditions"] + RESUMABLE, default=STEPS[0])
-    a = p.parse_args(argv)
+    p.add_argument("--skip", action="append", default=[], choices=SKIPPABLE,
+                   help="a store step to leave out (repeatable), e.g. play while a Play review or appeal is pending")
+    return p
+
+
+def skipped_note(step, releases):
+    """The summary's line for a store step left out with --skip: how to run it later."""
+    return "%s: skipped (--skip %s); later, at the release commit: tools/release/release.py %s --from %s" % (
+        step, step, " ".join(releases), step)
+
+
+def main(argv):
+    a = parser().parse_args(argv)
     with open(os.path.join(ROOT, versions.REGISTRY), encoding="utf-8") as f:
         registry = versions.load_apps(f.read())
     current = {}
@@ -1204,6 +1220,10 @@ def main(argv):
     done = STEPS[:STEPS.index(a.start)]
     for step in steps:
         print("\n== %s%s" % (step, " (dry run)" if a.dry_run else ""), flush=True)
+        if step in a.skip:
+            print("  skipped (--skip %s)" % step)
+            rel.notes_state.append(skipped_note(step, releases))
+            continue
         try:
             getattr(rel, STEP_METHODS[step])()
         except (Stop, ValueError, OSError, stores.ApiError, RuntimeError) as e:
