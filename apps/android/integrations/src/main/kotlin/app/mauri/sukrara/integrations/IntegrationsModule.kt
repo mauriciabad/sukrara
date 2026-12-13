@@ -57,6 +57,7 @@ import app.mauri.sukrara.integrations.healthconnect.PlatformHealth
 import app.mauri.sukrara.integrations.history.CareLinkAccess
 import app.mauri.sukrara.integrations.history.CareLinkImportProgress
 import app.mauri.sukrara.integrations.history.CareLinkOnline
+import app.mauri.sukrara.integrations.history.FillStatus
 import app.mauri.sukrara.integrations.history.HistoryImporter
 import app.mauri.sukrara.integrations.history.ImportState
 import app.mauri.sukrara.integrations.history.ImportViewModel
@@ -105,8 +106,10 @@ import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
@@ -470,11 +473,37 @@ class IntegrationsModule(
     private var appScope: CoroutineScope? = null
 
     /**
-     * *Bring back 90 days from CareLink* (setup's step, the CareLink page): starts the online import when the row would
-     * (MiniMed's own CareLink signed in); otherwise Import history's CareLink row says what is needed.
+     * *Bring back 90 days from CareLink* (the CareLink page, home's tip, Import history): starts the online import when
+     * the row would (MiniMed's own CareLink signed in); otherwise Import history's CareLink row says what is needed.
      */
     fun bringBackCareLink() {
         appScope?.launch { if (careLinkAccess.first() is CareLinkAccess.Online) history.launchCareLink() }
+    }
+
+    /** CareLink's newest reading (epoch s): a new one is a read that worked (the session alive, its 24 h stored). */
+    private val careLinkNewest: Flow<Long> = careLinkState.data.map { it.newestS }.distinctUntilChanged()
+
+    /** Your own CareLink signed in for the report API (the automatic fill's account), else null. */
+    private val careLinkOwn: Flow<String?> =
+        combine(wearer, careLinkAccess) { w, a -> (a as? CareLinkAccess.Online)?.username?.takeIf { w } }.distinctUntilChanged()
+
+    /** The automatic fill's state: the CareLink page's row, home's tip (only when it can't fill by itself). */
+    val careLinkFill: Flow<FillStatus> = history.fillStatus(careLinkOwn.map { it != null })
+
+    /**
+     * The automatic fill (#299): after each CareLink read that worked in this run (the first one at setup, after a
+     * reinstall or a gap), a short wait so its readings are stored (the pump clock's anchor), then the days missing
+     * from the last 90 come back by themselves ([HistoryImporter.fillCareLink]: due, missing, never twice).
+     */
+    private fun fillCareLinkHistory(scope: CoroutineScope) {
+        scope.launch {
+            combine(careLinkOwn, careLinkNewest.drop(1)) { account, _ -> account }
+                .collectLatest { account ->
+                    if (account == null) return@collectLatest
+                    delay(FILL_AFTER_READ_MS)
+                    history.fillCareLink(account)
+                }
+        }
     }
 
     /** An import ended (done, stopped or failed) having added something: home's stored days are read again. */
@@ -544,6 +573,7 @@ class IntegrationsModule(
         broadcasts.start(scope)
         healthConnect.start(scope)
         history.start(scope)
+        fillCareLinkHistory(scope)
         appScope = scope
         aura.start(scope)
     }
@@ -624,3 +654,6 @@ internal fun clinicSet(
         libreView == null || tidepool == null -> null
         else -> false
     }
+
+/** After a CareLink read, how long the automatic fill waits for its readings to be stored (the pump clock's anchor). */
+private const val FILL_AFTER_READ_MS = 20_000L

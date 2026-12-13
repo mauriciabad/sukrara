@@ -191,4 +191,16 @@ interface HistoryImportStore {
         from: Instant,
         to: Instant,
     ): List<Reading>
+
+    /**
+     * Per epoch hour of [from, to): how many [GLUCOSE_SLOT_S] stretches hold a reading, any source (hours without one
+     * are left out). What the automatic history fill measures a day's missing readings by (docs/52 "Automatic").
+     */
+    suspend fun slotsPerHour(
+        from: Instant,
+        to: Instant,
+    ): Map<Long, Int> =
+        storedReadings(from, to)
+            .groupBy { it.t.epochSecond / 3600 }
+            .mapValues { (_, rs) -> rs.map { it.t.epochSecond / GLUCOSE_SLOT_S }.distinct().size }
 }

@@ -400,6 +400,11 @@
     <string name="in_import_err_too_slow">CareLink took too long to prepare your history. What was added stays: import again.</string>
     <string name="in_carelink_history">Bring back 90 days</string>
     <string name="in_carelink_history_summary">Readings, boluses and meals of the last 90 days from CareLink, never twice</string>
+    <string name="in_carelink_history_fills">Missing days come back by themselves</string>
+    <string name="in_carelink_history_running">Coming back now</string>
+    <string name="in_carelink_history_stopped">Stopped: tap to continue</string>
+    <string name="in_carelink_history_retrying">CareLink didn\'t finish: it tries again later</string>
+    <string name="in_import_open">open Import history</string>
     <string name="in_import_running_carelink">Importing from CareLink…</string>
     <string name="in_import_done_carelink">Imported from CareLink</string>
     <plurals name="in_import_pump_events">

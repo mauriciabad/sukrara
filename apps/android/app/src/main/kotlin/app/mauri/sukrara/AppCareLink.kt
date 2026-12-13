@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.sharing.setup.CareLinkPlace
 import app.mauri.sukrara.integrations.R
+import app.mauri.sukrara.integrations.history.FillStatus
 import app.mauri.sukrara.integrations.minimed.CareLinkFlow
 import app.mauri.sukrara.integrations.minimed.CareLinkPage
 import app.mauri.sukrara.integrations.minimed.CareLinkPageActions
@@ -113,6 +114,7 @@ internal fun CareLinkRows(
     val signIn = rememberCareLinkSignIn(graph.integrations.careLinkChannel, graph.integrations.careLinkWebView)
     val scope = rememberCoroutineScope()
     val now = rememberNow(graph)
+    val fill by graph.integrations.careLinkFill.collectAsStateWithLifecycle(FillStatus.None)
     CareLinkPage(
         f.view,
         signIn,
@@ -124,6 +126,7 @@ internal fun CareLinkRows(
         CareLinkPageActions(
             setTreatments = { on -> scope.launch { graph.careLinkConfig.setTreatments(on) } },
             openSensor = openSensor,
+            // the person's ask (ignored while one runs, the automatic fill's included), then Import history where it shows
             bringBack =
                 openImport?.let { open ->
                     {
@@ -131,6 +134,7 @@ internal fun CareLinkRows(
                         open()
                     }
                 },
+            fill = fill,
         ),
         standalone = standalone,
     )

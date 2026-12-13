@@ -5,6 +5,7 @@ package app.mauri.sukrara
 
 import android.content.Context
 import android.content.Intent
+import app.mauri.sukrara.core.data.carelink.CareLinkRole
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
@@ -46,9 +47,9 @@ class AppMiniMedSetup(
             source.page,
             settings.flow(GraphSettings.GlucoseUnitSetting),
             source.unitAsked,
-            careLink.view.map { it.connected }.distinctUntilChanged(),
+            careLink.view.map { it.connected to (it.connected && it.role == CareLinkRole.Patient) }.distinctUntilChanged(),
             careLinkOnly,
-        ) { p, unit, asked, careLinkConnected, only ->
+        ) { p, unit, asked, (careLinkConnected, own), only ->
             MiniMedSetup(
                 access = p.access,
                 restricted = p.restricted,
@@ -70,6 +71,7 @@ class AppMiniMedSetup(
                 sukraraUnit = GlucoseUnit.of(unit),
                 unitAsked = asked,
                 careLinkConnected = careLinkConnected,
+                careLinkHistory = own,
                 careLinkOnly = only,
             )
         }.distinctUntilChanged()

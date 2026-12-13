@@ -1523,8 +1523,9 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   reading* says them), *Account* (*Change
   account*: the sign-in, *Keep this account*), *Region*, *Person* (a care partner's pick), *Boluses and meals from the
   pump* (`source.careLinkTreatments`, on), *Bring back 90 days* (your own account: Import history's online CareLink
-  import starts and its page opens: [Import history](#import-history)), *Sign out of CareLink* (confirmed: the session
-  revoked, the readings stay).
+  import starts and its page opens: [Import history](#import-history); its summary is the automatic fill's state:
+  *Missing days come back by themselves*, *Coming back now*, *Stopped: tap to continue*, *CareLink didn't finish: it
+  tries again later*), *Sign out of CareLink* (confirmed: the session revoked, the readings stay).
   Another source in use: *Also saved on this phone › Sign out of CareLink*.
 - **The pump's boluses and meals** (D4): manual boluses and meals as read-only entries (`via` `carelink`), never the
   automatic doses: the pump mark and *from your pump · read-only* in the row, no edit, no swipe; a bolus stopped short
@@ -2263,20 +2264,23 @@ Android, wearer only (`BannerKind.BringBackHistory`, `MainMetric.short`, `Histor
 `history-tip`). A new source has only its first hours or day (MiniMed's CareLink brings 24 h, LibreLinkUp 12 h), so the
 card's main metric (default the 7-day time in range) is missing for days, while the person's history is already
 elsewhere. While the main metric (the first one on) lacks the readings the card needs (under 25 % of its window, as the
-card counts it) and the source is your glucose from **MiniMed** (CareLink), **LibreLinkUp** (LibreView, where the
-Libre app uploads) or **your Nightscout site**, home shows **Bring back 90 days from CareLink** (LibreView,
+card counts it) and the source is your glucose from **MiniMed** (CareLink, only while its automatic fill can't bring
+the days by itself: stopped by the person, retrying after a failure, signed out or refused: [Import
+history](#import-history) "CareLink by itself"), **LibreLinkUp** (LibreView, where the Libre app uploads: it has no
+online way in, docs/52 "LibreView") or **your Nightscout site**, home shows **Bring back 90 days from CareLink** (LibreView,
 Nightscout) · *Your metrics need more days of readings than this phone has. CareLink keeps them.* with *Bring back*
 and a close button: the same places setup's *Bring your history back* names. A tip above the backup, widget, clinic,
 MiniMed and move tips (it is only worth anything in the first days), below what fixes something, setup's next step,
 the update check and the Garmin tip; it waits while an alert is under way. Never a notification, never for someone
 else's glucose. *Bring back*: CareLink's online import starts (with CareLink signed in; else Import history's CareLink
-steps) and Import history opens on its card; LibreView: Import history opens on LibreView's file steps; Nightscout: the
+steps) and Import history opens on its card; LibreView: Import history opens with LibreView's download steps showing
+(*sign in as* the app's LibreView account, *from* 90 days ago, *Open LibreView*, *Choose the file*); Nightscout: the
 source reads back its last 90 days and Settings › Source opens on *Bringing back readings since …*. Mac: none (it has
 no Import history: it follows, its history is what its source sends; Settings › Metrics' *Needs more readings* says why
 a metric isn't on the card).
 
 **States and exits**: *hidden* (the main metric has its data, every metric is off, another source, someone else's
-glucose, an alert under way, or a higher banner) → *shown* → *Bring back* (the import starts or its steps open; the tip
+glucose, CareLink filling by itself, an alert under way, or a higher banner) → *shown* → *Bring back* (the import starts or its steps open; the tip
 goes for good, as if closed: Back from Import history or Settings › Source returns home without it) or close → snackbar
 *Undo* → *closed* → Settings › *Show closed tips* brings it back while it still applies ([Closed tips](#closed-tips)).
 It also goes by itself once the main metric has its data (the import done, or two days of readings). Reachable without
@@ -2600,6 +2604,19 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   CareLink has *Bring back 90 days* (the person's own account), and setup's *Bring back 90 days from CareLink* and
   home's tip of the same name ([Bring-back-your-history tip](#bring-back-your-history-tip-android)) start it too; all
   open Import history on its card.
+- **CareLink by itself** (#299, docs/52 "Automatic"; `HistoryFill`, `HistoryImporter.fillCareLink`): while MiniMed is
+  your source and its CareLink is your own login, signed in, the days of the last 90 that miss readings come back with
+  nobody asking: 20 s after each CareLink read that worked (at setup, after a reinstall, after a gap longer than
+  CareLink's live 24 hours, after an update emptied the database), only those days. A day misses readings when its part
+  older than 24 hours holds under 80 % of its 5-minute stretches (a sensor's warm-up doesn't count); a day CareLink was
+  asked for at least 2 hours after it ended is never asked again while the phone still holds what it held then (CareLink
+  had nothing more). The same import, card, *Stop* and row as a person's own; never a sign-in (the source's session),
+  one window at a time. *Stop* sticks: nothing starts by itself until the person brings their history back by hand
+  (*Continue*, *Bring back 90 days*, home's tip). A failure that may pass (CareLink down or too slow, no network, the
+  app ending under it) tries again by itself after 1 hour, 4 hours, then once a day; two starts by itself are at least
+  30 minutes apart; another CareLink login starts over. Never for a care partner's account or someone else's
+  glucose. Settings › Source › MiniMed › CareLink's *Bring back 90 days* says what it does: *Missing days come back by
+  themselves*, *Coming back now*, *Stopped: tap to continue*, *CareLink didn't finish: it tries again later*.
 - **From CareLink's file** (docs/52 H1; without MiniMed's CareLink signed in, a care partner's account, or when CareLink
   refuses the report API): the *CareLink* row explains the four steps of Medtronic's own export ("1. Open CareLink and sign in. 2. Reports › Custom: from 14 Sep to today.
   3. Data export (CSV), at the bottom. 4. Choose that file here", the date = 90 days ago) with *Open CareLink* (the
@@ -2624,9 +2641,10 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   readings: the same measurement lines up exactly), else the phone's zone at its newest row. Several files at once
   (the picker's multiple choice) are one import and one tally; one file that isn't a glucose file refuses them all,
   before anything is added. The file is read in memory; the log says counts only. Setup's *Bring your history back*
-  for MiniMed says where the rest is ("Your last 24 hours came with CareLink. For more, bring back 90 days from
-  CareLink…", or with the notification only "MiniMed Mobile's notification brings what comes from now on…") with
-  *Bring back 90 days from CareLink* (Import history).
+  for MiniMed with your own CareLink signed in is *Your history is coming back* ("Your last 90 days come back from
+  CareLink by themselves…", *Continue* only: nothing to choose); otherwise it says where the rest is ("Your last 24
+  hours came with CareLink. For more…", or with the notification only "MiniMed Mobile's notification brings what comes
+  from now on…") with *Bring back 90 days from CareLink* (Import history).
 - **From a file** (*Choose a file*, the system picker): a file in LibreView's "Glucose Data" layout (contracts/export):
   Sukrara's own export, the earlier app's *Export data* (All time) or LibreView's file, read by column position (so its
   translated headers work), the unit from the glucose column's header (mmol/L with `.` or `,`), the time from Sukrara's
@@ -2675,7 +2693,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   or locking the phone doesn't stop it. At the end: *Imported from …* with what was added, what was already here, what
   was older than 90 days or from the last 15 minutes, what Sukrara doesn't keep (a confirm haptic), and *OK*.
 - **Bring your history back** (setup's last step, wearer): "Sukrara starts with an empty history…"; *Bring it back*
-  records the step and opens Import history; *Start empty* skips it. Offered once: either answer is final and it
+  records the step and opens Import history; *Start empty* skips it. MiniMed with your own CareLink signed in: *Your
+  history is coming back* with *Continue* only (it comes back by itself, above). Offered once: either answer is final and it
   isn't on the Finish-setup card. A wearer who finished setup before the step existed, or whose database an update
   replaced (empty), gets that one step on its own at the next launch (once per launch until answered; Back counts as
   *Start empty*).
@@ -2687,14 +2706,18 @@ returns). *Picking files* → the system picker, one file or several (its Back i
 progress card with *Stop* (sources disabled meanwhile); leaving the page keeps it running and the Share with apps row
 says *Importing…*. *Stopped* → "What was added stays. Importing again adds only what is missing." + *OK* (online
 CareLink: the days done, "Continue asks CareLink only for the days left." + *Continue* / *OK*; after *OK* the row
-still says "Continue: N of M days done"; after the process ended under it, the same card). *Imported* → the counts +
+still says "Continue: N of M days done"; after the process ended under it, the same card). *Filling by itself*
+(CareLink, your own) → the same card with *Stop*; *Stopped* by the person sticks (the CareLink page's row says
+*Stopped: tap to continue*, home's tip while the metrics lack readings; *Continue*, the row or the tip lift it);
+*Retrying* after a failure (the row: *CareLink didn't finish: it tries again later*; the tip; *Bring back 90 days* or
+the tip try now); signed out or refused → the row's *Sign in to CareLink first* / the file's steps, and the tip. *Imported* → the counts +
 *OK* (back to the sources; importing again adds only what is missing). *Couldn't import* → the reason (not a glucose
 file, couldn't open it, not signed in to Tidepool: *Sign in to Tidepool*, network: the plain-words reason) + *OK*;
 online CareLink: signed out → *Sign in again* (the CareLink page; Back returns to Import history), refused → *Open
 CareLink* / *Choose the file*, not answering / too slow / network → *Try again* (the days left) + *OK*; CareLink signed
 out before it starts → the row's *Sign in to CareLink first* (the CareLink page); dates it can't read → the first such date and what to do, *Choose another file* (the picker),
-*Report the problem* (the browser; Back returns) or *OK*. Setup's step → *Bring it back* (MiniMed: *Bring back 90 days from CareLink*, which starts the online import when
-MiniMed's CareLink is signed in) / *Start empty* / Back (= *Start empty*). The CareLink page's *Bring back 90 days* →
+*Report the problem* (the browser; Back returns) or *OK*. Setup's step → *Bring it back* (MiniMed: *Bring back 90 days from CareLink*) / *Start empty* / Back (= *Start empty*);
+MiniMed with your own CareLink signed in: *Continue* / Back (the days come back by themselves either way). The CareLink page's *Bring back 90 days* →
 Import history with the import running (Back returns to the CareLink page). A follower → the
 note only. Every state shows on the page and in the Share with apps row, reachable with TalkBack and without a
 notification. Back leaves the page.

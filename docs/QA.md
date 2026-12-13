@@ -1067,8 +1067,9 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
 - [ ] Home's *Bring back 90 days from CareLink* (emulator: MiniMed CareLink alone against `tools/carelink-probe/fake.py`,
       its 24 h; Finish setup and the update tip answered): the tip shows while the 7-day metric lacks readings;
       *Bring back* starts the import and opens Import history on its card; Back after it: the 7-day ring, no tip. Close
-      → *Undo* puts it back; closed → Settings › *Show closed tips* brings it back. LibreLinkUp (yours): *Bring back 90
-      days from LibreView* opens Import history; your Nightscout site: the read-back starts and Settings › Source opens
+      → *Undo* puts it back; closed → Settings › *Show closed tips* brings it back. With CareLink's automatic fill working
+      it never shows: only after a *Stop*, a failure (knob `reports=down`) or a sign-out. LibreLinkUp (yours): *Bring
+      back 90 days from LibreView* opens Import history with LibreView's download steps showing; your Nightscout site: the read-back starts and Settings › Source opens
       on *Bringing back readings since …*. A sensor read here or someone else's glucose: never.
 - [ ] An update that bumps the database version over an install with history (debug build): the history is empty, no
       crash, and the next launch opens *Bring your history back* on its own; Back counts as *Start empty*.
@@ -1113,6 +1114,16 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       no CareLink → the file's steps; signed out → *Sign in to CareLink first* (the CareLink page). Settings › Source ›
       MiniMed › CareLink › *Bring back 90 days* opens Import history with it running; setup's *Bring back 90 days from
       CareLink* (CareLink signed in) too.
+- [ ] CareLink by itself (#299; the same fake, a fresh install or `pm clear`, the debug `CARELINK` sent before launch):
+      set up MiniMed CareLink with your own login: about 20 s after *Reading received* the fake logs `patient/users/me`
+      and the report calls with nobody asking (knob `history=40`: only CareLink's days); setup's last step says *Your
+      history is coming back* with *Continue* only; home shows the 7- and 30-day metrics and no *Bring back* tip; the
+      CareLink page's row says *Missing days come back by themselves*; Import history shows *Imported from CareLink*.
+      Knob `status=slow`: Import history shows *Importing from CareLink…* with its days; *Stop* → the row says *Stopped:
+      tap to continue*, no report call by itself after the next reads (5 min); tapping it continues the days left.
+      `reports=down` before the sign-in: the import fails, the row says *CareLink didn't finish: it tries again later*,
+      home's tip shows (no alert ringing); `reports=ok` then the tip's *Bring back* imports. A care partner's account
+      or someone else's glucose: nothing by itself. The diagnostic log says `import carelink: by itself, N days`.
 - [ ] TalkBack: the progress card reads the added counts as they change; *Stop*, *Continue*, *Try again* and *OK* are
       buttons. Largest font, dark theme, Spanish.
 

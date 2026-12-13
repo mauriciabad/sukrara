@@ -13,6 +13,12 @@ import androidx.room.Upsert
 import app.mauri.sukrara.core.model.supersedes
 import kotlinx.coroutines.flow.Flow
 
+/** An epoch hour and how many 5-minute stretches in it hold a reading. */
+data class HourSlots(
+    val hour: Long,
+    val slots: Int,
+)
+
 /** A count with the first and last time in epoch ms (null when the count is 0). */
 data class SpanRow(
     val count: Int,
@@ -94,6 +100,16 @@ interface ReadingDao {
     /** How many 5-minute stretches hold a reading (`GLUCOSE_SLOT_S`, epoch-aligned): the glucose time a person change deletes. */
     @Query("SELECT COUNT(DISTINCT t / 300000) FROM readings")
     suspend fun slotsAll(): Int
+
+    /** Per epoch hour of [from, to): the 5-minute stretches holding a reading (the automatic history fill's measure). */
+    @Query(
+        "SELECT t / 3600000 AS hour, COUNT(DISTINCT t / 300000) AS slots FROM readings " +
+            "WHERE t >= :from AND t < :to GROUP BY t / 3600000",
+    )
+    suspend fun slotsPerHour(
+        from: Long,
+        to: Long,
+    ): List<HourSlots>
 
     /** A person change: the previous person's readings go. */
     @Query("DELETE FROM readings")

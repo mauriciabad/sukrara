@@ -40,6 +40,8 @@ data class MiniMedSetup(
     val unitAsked: Boolean = false,
     /** CareLink is signed in and reads someone (a care partner's pick made): the source can read through it. */
     val careLinkConnected: Boolean = false,
+    /** CareLink is the person's own login, signed in: their last 90 days come back from it by themselves (#299). */
+    val careLinkHistory: Boolean = false,
     /**
      * Your MiniMed is read from CareLink alone (*MiniMed CareLink*, schema `source.careLinkOnly`): the person's pick in
      * the picker, not what is installed.

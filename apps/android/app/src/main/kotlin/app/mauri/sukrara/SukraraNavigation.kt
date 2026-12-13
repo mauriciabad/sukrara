@@ -196,6 +196,10 @@ data object ExportRoute : NavKey
 @Serializable
 data object ImportRoute : NavKey
 
+/** Import history on LibreView's download steps (home's *Bring back 90 days from LibreView*: LibreView has no online way). */
+@Serializable
+data object ImportLibreViewRoute : NavKey
+
 /** Export data on everything this phone keeps: setup's *Export CSV first* before a role change deletes it. */
 @Serializable
 data object ExportAllRoute : NavKey
@@ -882,14 +886,17 @@ fun SukraraNavigation(
                             role?.let { r -> DataLinks(DataPage.Apps, r.spec?.owner == true) { openData(it, backStack) } }
                         }
                     }
-                    entry<ImportRoute> {
-                        SettingsPage(stringResource(IntegrationsR.string.in_import_title), { backStack.pop(ImportRoute) }) {
-                            ImportPage(
-                                viewModel(factory = graph.integrations.importViewModels),
-                                openTidepool = { backStack.push(TidepoolRoute) },
-                                // the MiniMed source's own CareLink page: its *Sign in again* (Back returns here)
-                                openCareLinkSource = { backStack.push(CareLinkKey) },
-                            )
+                    for (key in listOf(ImportRoute, ImportLibreViewRoute)) {
+                        entry(key) {
+                            SettingsPage(stringResource(IntegrationsR.string.in_import_title), { backStack.pop(key) }) {
+                                ImportPage(
+                                    viewModel(factory = graph.integrations.importViewModels),
+                                    openTidepool = { backStack.push(TidepoolRoute) },
+                                    // the MiniMed source's own CareLink page: its *Sign in again* (Back returns here)
+                                    openCareLinkSource = { backStack.push(CareLinkKey) },
+                                    libreViewSteps = key == ImportLibreViewRoute,
+                                )
+                            }
                         }
                     }
                     entry<BroadcastsRoute> {
@@ -1256,7 +1263,8 @@ private fun route(
             when (home.bringBackHistory()) {
                 null -> Unit
                 HistoryPlace.Nightscout -> backStack.push(SourceKey)
-                HistoryPlace.CareLink, HistoryPlace.LibreView -> backStack.push(ImportRoute)
+                HistoryPlace.CareLink -> backStack.push(ImportRoute)
+                HistoryPlace.LibreView -> backStack.push(ImportLibreViewRoute)
             }
         }
 

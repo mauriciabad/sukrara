@@ -92,8 +92,16 @@ data class CareLinkImportProgress(
     /** *OK* on its card: the card stays away, the row still offers *Continue*. */
     val dismissed: Boolean = false,
     val refusedIn: String = "",
+    /** The days asked for (ISO), before CareLink's own range clipped them: settled once done ([HistoryFill.settle]). */
+    val askedFirst: String = "",
+    val askedLast: String = "",
+    /** The automatic fill's memory (#299): kept when an import ends. */
+    val fill: FillMemory = FillMemory(),
 ) {
     val open: Boolean get() = first.isNotEmpty()
+
+    /** No import open: what outlives one (the refusal, the automatic fill's memory). */
+    fun closed(): CareLinkImportProgress = CareLinkImportProgress(refusedIn = refusedIn, fill = fill)
 
     fun windows(): List<ReportWindow> =
         if (open) CareLinkReports.windows(LocalDate.parse(first), LocalDate.parse(last)) else emptyList()

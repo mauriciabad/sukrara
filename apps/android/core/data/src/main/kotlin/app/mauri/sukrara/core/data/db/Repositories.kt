@@ -118,6 +118,11 @@ class RoomHistoryImport(
         from: Instant,
         to: Instant,
     ): List<Reading> = readings.range(from.toEpochMilli(), to.toEpochMilli()).map { it.toReading() }
+
+    override suspend fun slotsPerHour(
+        from: Instant,
+        to: Instant,
+    ): Map<Long, Int> = readings.slotsPerHour(from.toEpochMilli(), to.toEpochMilli()).associate { it.hour to it.slots }
 }
 
 internal fun SpanRow.toSpan() = StoredSpan(count, oldest?.let(Instant::ofEpochMilli), newest?.let(Instant::ofEpochMilli))

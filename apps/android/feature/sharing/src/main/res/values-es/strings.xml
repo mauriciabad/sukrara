@@ -599,6 +599,8 @@
     <string name="sh_setup_history_minimed_carelink_body">Tus últimas 24 horas llegaron con CareLink. Para más, recupera 90 días de CareLink, donde sube MiniMed Mobile.</string>
     <string name="sh_setup_history_minimed_body">La notificación de MiniMed Mobile trae lo que llegue a partir de ahora. Recupera los últimos 90 días de CareLink, donde sube MiniMed Mobile.</string>
     <string name="sh_setup_history_minimed_open">Recuperar 90 días de CareLink</string>
+    <string name="sh_setup_history_coming_title">Tu historial está volviendo</string>
+    <string name="sh_setup_history_minimed_coming">Tus últimos 90 días vuelven solos desde CareLink, donde sube MiniMed Mobile. Aparecen en tu gráfico e informes en unos minutos.</string>
     <string name="sh_setup_site_title">Conecta Nightscout</string>
     <string name="sh_setup_site_body">Sukrara lee tu sitio en cuanto le llega cada lectura, y los tratamientos van en ambos sentidos.</string>
     <string name="sh_setup_site_body_theirs">Sukrara lee su sitio en cuanto le llega cada lectura, y los tratamientos van en ambos sentidos.</string>

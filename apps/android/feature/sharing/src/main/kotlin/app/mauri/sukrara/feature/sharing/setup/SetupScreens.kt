@@ -243,6 +243,8 @@ data class SetupActions(
     val clearSiteResult: () -> Unit = {},
     /** *Bring back 90 days from Nightscout* on the history step. */
     val pullSiteHistory: () -> Unit = {},
+    /** *Continue* on the history step while CareLink brings the 90 days back by itself (#299). */
+    val historyComing: () -> Unit = {},
     /** LibreLinkUp's step: *Sign in*, *Sign in as …* (LibreView's account), *Try again*, whose glucose. */
     val connectLlu: (email: String, password: String) -> Unit = { _, _ -> },
     val connectLluLibreView: () -> Unit = {},
@@ -344,6 +346,7 @@ private fun SetupViewModel.actions(
             connectSite = ::connectSite,
             clearSiteResult = ::clearSiteResult,
             pullSiteHistory = ::pullSiteHistory,
+            historyComing = ::historyComing,
             connectLlu = ::connectLlu,
             connectLluLibreView = ::connectLluLibreView,
             recheckLlu = ::recheckLlu,
@@ -860,6 +863,12 @@ private fun ColumnScope.HistoryStep(
     }
     // MiniMed: CareLink (where MiniMed Mobile uploads) has the last 90 days, as its Data export (docs/52)
     if ((u.facts.spec ?: u.facts.running)?.kind == SourceKind.MiniMed) {
+        // your own CareLink signed in: they come back by themselves (#299), nothing to choose
+        if (u.miniMed.careLinkHistory) {
+            StepHeader(stringResource(R.string.sh_setup_history_coming_title), stringResource(R.string.sh_setup_history_minimed_coming))
+            StepButtons(stringResource(R.string.sh_setup_continue), actions.historyComing)
+            return
+        }
         val body =
             if (u.miniMed.careLinkConnected) R.string.sh_setup_history_minimed_carelink_body else R.string.sh_setup_history_minimed_body
         StepHeader(stringResource(R.string.sh_setup_history_title), stringResource(body))

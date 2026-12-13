@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,6 +34,7 @@ import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 /** What one import did, counted as it goes. */
 @Serializable
@@ -172,7 +175,8 @@ class HistoryImporter(
 
     /**
      * After the process ended under an online CareLink import: it goes on by itself once (never a crash loop), else its
-     * card says where it stopped with *Continue* (unless *OK* put it away: the row still offers *Continue*).
+     * card says where it stopped with *Continue* (unless *OK* put it away: the row still offers *Continue*), and the
+     * automatic fill counts a failed try (its back-off).
      */
     private suspend fun restore() {
         val p = progress.data.first()
@@ -180,10 +184,15 @@ class HistoryImporter(
         if (p.running && p.resumes < 1 && careLink != null) {
             progress.update { it.copy(resumes = it.resumes + 1) }
             log("import carelink: going on after the app restarted")
-            launchCareLink()
-        } else if (!p.dismissed && mutableState.value == ImportState.Idle) {
-            progress.update { it.copy(running = false) }
-            mutableState.value = ImportState.Stopped(ImportSource.CareLink, p.tally, p.progress())
+            launch { importCareLink() }
+        } else {
+            val now = clock.now().epochSecond
+            progress.update {
+                if (it.running) it.copy(running = false, fill = it.fill.copy(failures = it.fill.failures + 1, triedAt = now)) else it
+            }
+            if (!p.dismissed && mutableState.value == ImportState.Idle) {
+                mutableState.value = ImportState.Stopped(ImportSource.CareLink, p.tally, p.progress())
+            }
         }
     }
 
@@ -198,8 +207,49 @@ class HistoryImporter(
     /** Starts the Tidepool download; ignored while an import runs. */
     fun launchTidepool() = launch { importTidepool() }
 
-    /** Starts (or continues) the online CareLink import; ignored while an import runs. */
-    fun launchCareLink() = launch { importCareLink() }
+    /**
+     * Starts (or continues) the online CareLink import, the person's ask (*Continue*, *Bring back 90 days*, setup, home's
+     * tip): a stop of theirs is lifted and the back-off forgotten, so missing days come back by themselves again after
+     * it. Ignored while an import runs.
+     */
+    fun launchCareLink() =
+        launch {
+            progress.update { it.copy(fill = it.fill.copy(off = false, failures = 0)) }
+            importCareLink()
+        }
+
+    /**
+     * The automatic fill (#299, [HistoryFill]): called after a CareLink read that worked, with the person's own
+     * [account] (MiniMed their source, their own login). Starts an import when it is due (not stopped by the person, the
+     * back-off over) and days of the last 90 miss readings, for those days only (an open import goes on where it
+     * stopped instead); otherwise nothing. Ignored while an import runs.
+     */
+    suspend fun fillCareLink(account: String) {
+        if (careLink == null || job?.isActive == true) return
+        val p = progress.data.first()
+        val memory = HistoryFill.memoryFor(p.fill, account)
+        if (memory != p.fill) progress.update { it.copy(fill = memory) }
+        val now = clock.now()
+        if (!HistoryFill.due(memory, now)) return
+        val want =
+            if (p.unfinished && fresh(p)) {
+                null
+            } else {
+                val slots = store.slotsPerHour(now - HistoryImport.PERIOD - Duration.ofDays(1), now)
+                val days = HistoryFill.missing(now, clock.zone, slots, memory.settled, PERIOD_DAYS)
+                if (days.isEmpty()) return
+                days.first() to days.last()
+            }
+        progress.update { it.copy(fill = it.fill.copy(triedAt = now.epochSecond)) }
+        log("import carelink: by itself, ${want?.let { "${it.second.toEpochDay() - it.first.toEpochDay() + 1} days" } ?: "the rest"}")
+        launch { importCareLink(want) }
+    }
+
+    /** The automatic fill's state ([FillStatus]); [online]: the CareLink row downloads ([CareLinkAccess.Online]). */
+    fun fillStatus(online: Flow<Boolean>): Flow<FillStatus> =
+        combine(online, state, progress.data) { o, s, p ->
+            FillStatus.of(o, s is ImportState.Running && s.source == ImportSource.CareLink && s.online != null, p.fill)
+        }.distinctUntilChanged()
 
     /** *Stop*: cancels the running import (what it stored stays). */
     fun stop() {
@@ -378,11 +428,11 @@ class HistoryImporter(
      * forgotten. A window keeps only what is older than what the newer windows stored (they share an edge day, so the
      * pump's clock is anchored by readings already here).
      */
-    suspend fun importCareLink() {
+    suspend fun importCareLink(want: Pair<LocalDate, LocalDate>? = null) {
         val source = ImportSource.CareLink
         val online = careLink ?: return
         var p = progress.data.first()
-        if (!p.unfinished || !fresh(p)) p = CareLinkImportProgress(refusedIn = p.refusedIn)
+        if (!p.unfinished || !fresh(p)) p = p.closed()
         var tally = p.tally
 
         fun show(
@@ -404,12 +454,15 @@ class HistoryImporter(
                 if (!p.open) {
                     val today = clock.now().atZone(clock.zone).toLocalDate()
                     val periodFirst = today.minusDays(PERIOD_DAYS - 1L)
+                    // the automatic fill asks for its missing days only, the person for the whole period
+                    val (askFirst, askLast) = want ?: (periodFirst to today)
                     val (since, until) = online.range()
-                    val first = maxOf(periodFirst, since ?: periodFirst)
-                    val last = minOf(today, until ?: today)
+                    val first = maxOf(askFirst, since ?: askFirst)
+                    val last = minOf(askLast, until ?: askLast)
+                    val asked = p.copy(askedFirst = askFirst.toString(), askedLast = askLast.toString())
                     if (first > last) {
                         log("import carelink: nothing in the period")
-                        p = CareLinkImportProgress(refusedIn = p.refusedIn)
+                        p = asked
                         throw NothingThere()
                     }
                     p =
@@ -418,6 +471,9 @@ class HistoryImporter(
                             last.toString(),
                             since?.takeIf { it > periodFirst }?.toString().orEmpty(),
                             refusedIn = p.refusedIn,
+                            askedFirst = asked.askedFirst,
+                            askedLast = asked.askedLast,
+                            fill = p.fill,
                         )
                 }
                 p = p.copy(running = true, dismissed = false, at = clock.now().epochSecond)
@@ -467,19 +523,43 @@ class HistoryImporter(
                     val oldest =
                         (history.readings.map { it.t.epochSecond } + history.treatments.map { it.treatment.at.epochSecond }).minOrNull()
                     val boundary = listOfNotNull(before, oldest).minOrNull() ?: 0L
-                    p = p.copy(done = i + 1, boundary = boundary, tally = tally, at = now.epochSecond)
+                    p =
+                        p.copy(
+                            done = i + 1,
+                            boundary = boundary,
+                            tally = tally,
+                            at = now.epochSecond,
+                            fill = settled(p.fill, w.first, w.last),
+                        )
                     progress.update { p }
                     show(i + 1, windows.size, p.progress())
                 }
             }
-            // done: forgotten (a new import asks for the whole period again)
-            progress.update { CareLinkImportProgress(refusedIn = it.refusedIn) }
+            // done: forgotten (a new import asks for the whole period again); every day asked is settled
+            val fill = settled(p.fill, p.askedFirst, p.askedLast).copy(failures = 0)
+            progress.update { it.closed().copy(fill = fill) }
         } catch (e: NothingThere) {
             mutableState.value = ImportState.Done(source, tally, clock.now(), OnlineProgress(0, 0, none = true))
-            progress.update { CareLinkImportProgress(refusedIn = it.refusedIn) }
+            val fill = settled(p.fill, p.askedFirst, p.askedLast).copy(failures = 0)
+            progress.update { it.closed().copy(fill = fill) }
         } catch (e: CareLinkStop) {
-            if (e.why == ImportFailure.Refused) progress.update { it.copy(refusedIn = appVersion) }
+            val now = clock.now().epochSecond
+            progress.update {
+                when (e.why) {
+                    ImportFailure.Refused -> it.copy(refusedIn = appVersion)
+
+                    // the session's own state says it (the source's *Sign in again*): no try counted
+                    ImportFailure.SignedOut -> it
+
+                    // may pass by itself: the automatic fill tries again after its back-off
+                    else -> it.copy(fill = it.fill.copy(failures = it.fill.failures + 1, triedAt = now))
+                }
+            }
             fail(source, e.why, tally, p.progress())
+        } catch (e: CancellationException) {
+            // *Stop*: it sticks, nothing starts by itself until the person brings their history back by hand
+            withContext(NonCancellable) { progress.update { it.copy(fill = it.fill.copy(off = true)) } }
+            throw e
         } finally {
             online.waiting = {}
             // ended here (stopped, failed, done): not running; only the process ending leaves `running` set
@@ -490,6 +570,27 @@ class HistoryImporter(
 
     /** CareLink has nothing in the period. */
     private class NothingThere : Exception()
+
+    /** [fill] with the days [first]..[last] (ISO; "" = none) settled as the phone holds them now ([HistoryFill.settle]). */
+    private suspend fun settled(
+        fill: FillMemory,
+        first: String,
+        last: String,
+    ): FillMemory =
+        if (first.isEmpty() || last.isEmpty()) fill else settled(fill, LocalDate.parse(first), LocalDate.parse(last))
+
+    private suspend fun settled(
+        fill: FillMemory,
+        first: LocalDate,
+        last: LocalDate,
+    ): FillMemory {
+        val now = clock.now()
+        val zone = clock.zone
+        val from = first.atStartOfDay(zone).toInstant() - Duration.ofHours(1)
+        val to = last.plusDays(1).atStartOfDay(zone).toInstant() + Duration.ofHours(1)
+        val days = generateSequence(first) { it.plusDays(1) }.takeWhile { it <= last }.toList()
+        return HistoryFill.settle(fill, days, now, zone, store.slotsPerHour(from, to), PERIOD_DAYS)
+    }
 
     /** A report of days without data: nothing, or CareLink's header block without a section. */
     private fun emptyReport(text: String): Boolean {

@@ -905,6 +905,9 @@ class SetupViewModel(
         }
     }
 
+    /** *Continue* on the history step while CareLink brings the 90 days back by itself (#299): the step is done. */
+    fun historyComing() = record(SetupMachine::completeHistory)
+
     /** *Bring back 90 days from Nightscout* on the history step: the source reads back; the step is done. */
     fun pullSiteHistory() {
         viewModelScope.launch {

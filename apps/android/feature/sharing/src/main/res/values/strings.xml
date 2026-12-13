@@ -747,6 +747,8 @@
     <string name="sh_setup_history_minimed_carelink_body">Your last 24 hours came with CareLink. For more, bring back 90 days from CareLink, where MiniMed Mobile uploads.</string>
     <string name="sh_setup_history_minimed_body">MiniMed Mobile\'s notification brings what comes from now on. Bring back the last 90 days from CareLink, where MiniMed Mobile uploads.</string>
     <string name="sh_setup_history_minimed_open">Bring back 90 days from CareLink</string>
+    <string name="sh_setup_history_coming_title">Your history is coming back</string>
+    <string name="sh_setup_history_minimed_coming">Your last 90 days come back from CareLink by themselves, where MiniMed Mobile uploads. They show on your graph and reports in a few minutes.</string>
     <string name="sh_setup_site_title">Connect Nightscout</string>
     <string name="sh_setup_site_body">Sukrara reads your site as soon as each reading reaches it, and treatments go both ways.</string>
     <string name="sh_setup_site_body_theirs">Sukrara reads their site as soon as each reading reaches it, and treatments go both ways.</string>

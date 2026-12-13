@@ -395,6 +395,11 @@
     <string name="in_import_err_too_slow">CareLink ha tardado demasiado en preparar tu historial. Lo añadido se queda: importa otra vez.</string>
     <string name="in_carelink_history">Recuperar 90 días</string>
     <string name="in_carelink_history_summary">Lecturas, bolos y comidas de los últimos 90 días de CareLink, nunca dos veces</string>
+    <string name="in_carelink_history_fills">Los días que faltan vuelven solos</string>
+    <string name="in_carelink_history_running">Volviendo ahora</string>
+    <string name="in_carelink_history_stopped">Detenido: toca para continuar</string>
+    <string name="in_carelink_history_retrying">CareLink no terminó: lo intenta de nuevo más tarde</string>
+    <string name="in_import_open">abrir Importar historial</string>
     <string name="in_import_running_carelink">Importando de CareLink…</string>
     <string name="in_import_done_carelink">Importado de CareLink</string>
     <plurals name="in_import_pump_events">

@@ -312,6 +312,73 @@ fewer, from CareLink's first day), each ~10–20 s; no refusal or wait in the di
 say counts only); the live channel keeps working during and after; no doubles on the graph or in the
 treatments list; *Download* again adds 0.
 
+## Automatic (#299, 2026-12-13)
+
+*The owner: "can't the import history from carelink be automated? we have the login credentials", then "it simply
+happens automatically when data is missing or needed"; "same for libreview".*
+
+**What Lucía sees now**: she signs in to CareLink in setup; *Reading received · 288 readings*; about 20 s later her
+last 90 days start coming (CareLink's own days only), while she answers the alerts step. Setup's last step says *Your
+history is coming back* (*Continue*). Home has her 7- and 30-day metrics a minute or two later, no tip. A reinstall, or
+the phone off over a weekend while MiniMed Mobile kept uploading on another device, refills the same way: only the
+missing days. CareLink in maintenance: it tries again in an hour; meanwhile home's *Bring back 90 days from CareLink*
+is there if her metrics lack days. She taps *Stop* (on mobile data abroad): nothing starts by itself again until she
+taps *Continue* (Import history, the CareLink page's row or home's tip).
+
+| # | Question | Chosen | Why |
+|---|---|---|---|
+| A1 | When it starts | 20 s after each CareLink read that worked (the channel's newest reading moved), at most every 30 min by itself | a read proves the session (D3: never a sign-in) and stores the 24 h that anchor the pump clock (D7 (1)); no timer of its own: CareLink reads every 5 min anyway |
+| A2 | What it asks for | the days of the last 90 whose part older than 24 h holds under 80 % of its 5-min stretches, from the oldest to the newest of them, through the online import (14-day windows, newest first, one at a time) | the live channel brings the last 24 h; 80 % lets a sensor's warm-up (≤ 2 h) pass; any source's readings count (a Libre history before the 780G isn't asked again) |
+| A3 | Never twice | a day CareLink was asked for ≥ 2 h after it ended is *settled* with the 5-min stretches the phone then held; asked again only if the phone now holds fewer (the database emptied, another person) | days CareLink has nothing for (no sensor, before its first day) would otherwise be asked at every read |
+| A4 | Failures | CareLink down or slow, no network, the app ending under it: again by itself after 1 h, 4 h, then daily; a refusal (403 / 404) keeps the file's steps until the next version; signed out: the source's own *Sign in again* | no loop, and a passing outage heals without the person |
+| A5 | *Stop* | sticks: nothing by itself until the person brings history back by hand; their *Continue* / *Bring back 90 days* / the tip lifts it | the person's word wins (Complete flows: the way back is the same buttons) |
+| A6 | How it shows | Import history's card (the same as a person's import), the CareLink page's *Bring back 90 days* row (*Missing days come back by themselves* / *Coming back now* / *Stopped: tap to continue* / *CareLink didn't finish: it tries again later*), Share with apps' *Importing…*; nothing on home while it runs | quiet next to glucose and alerts; on home the result is the metrics appearing |
+| A7 | Home's tip, the buttons | the CareLink tip only while the fill can't (stopped, retrying, signed out, refused); the buttons stay as the person's own ask | the fallback the owner asked for |
+| A8 | Setup | MiniMed with your own CareLink: *Your history is coming back* + *Continue* (no *Start empty*) | nothing to choose; *Stop* is the exit |
+| A9 | Whose | your glucose and your own (patient) CareLink only; another CareLink login starts the memory over | a care partner's reports aren't theirs (the H2 rule) |
+
+**In Sukrara (Android, `next`)**: `HistoryFill` (`:integrations` `history/`, pure: missing, settled, due, the back-off,
+`FillStatus`), `FillMemory` in the `carelink-import` state file, `HistoryImporter.fillCareLink` (and `importCareLink`
+for a span; days settled per window and at the end; *Stop* sets `off`; the person's `launchCareLink` clears it),
+`HistoryImportStore.slotsPerHour` (one grouped Room query), `IntegrationsModule`'s trigger and `careLinkFill`, the
+CareLink row's summaries, home's `historyPlace` gated on `FillStatus.needsHand`, setup's `careLinkHistory` step. Tests:
+`HistoryFillTest`, `CareLinkOnlineTest` (first read fills 89 days then asks nothing; a 3-day gap asks one window; a stop
+sticks then *Continue*; a 500 backs off an hour; another login). Emulator walk against `fake.py` (setup, Stop, a
+failure and the tip).
+
+**Discarded, and why**:
+
+| Left out | Why |
+|---|---|
+| Only at the first connection | the owner: whenever data is missing (a reinstall, a gap, a database an update emptied) |
+| A banner or notification while it runs | it steals attention from glucose and alerts for a minute's work; the card and the CareLink row say it |
+| A switch to turn it off | it acts once per gap; *Stop* that sticks is the off, a switch more is clutter |
+| *Start empty* for your own CareLink | nothing to decide; *Stop* in Import history is the exit |
+| Home's graph re-read after each window | home re-reads when the import ends (1–3 min); per window is 7 reloads of 90 days for little |
+| Settling a day by "asked once" | an emptied database would never refill; the held count tells |
+
+**LibreView: no automatic way** (research 2026-12-13). The login Sukrara holds (LibreLinkUp's, and the app API's for the
+upload) reaches no history: LibreLinkUp gives a follower 12 h and gets `ProductMismatch` on the website's routes (45b);
+the app API only uploads ([Juggluco's calls](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/mobile/java/tk/glucodata/Libreview.java#L258-L503)).
+The one full source online is the website's Daily Log (`POST /reports`; libre-desktop asks 90 days in one request
+[12]), behind the website's own login, which asks some accounts (the owner's) for an SMS or email code [13];
+*Download glucose data* is behind reCAPTCHA (a library pays a solving service [14]). Abbott's Patient Terms forbid
+"accessing LibreView through any automated means, such as scripts or web crawlers" [15]; the Daily Log gives
+treatments as hourly sums; Junction, the one commercial reader, no longer takes new patient logins [16]; the Libre
+Data Sharing API is for partners Abbott authorises [17]. So nothing automatic. **Built instead**: home's *Bring back
+90 days from LibreView* opens Import history with LibreView's steps already showing (*sign in as* the account's email,
+*from* 90 days ago, *Open LibreView*, *Choose the file*): one tap fewer, and the person's file keeps every treatment.
+
+**Nightscout: the same pattern, not built this round.** Your own site holds the history and the source already reads it
+back (24 h at the first call and after a gap; *Bring back 90 days* by hand). The fill's rule fits it as is (missing
+days older than its live window, settled days, a stop that sticks), but the read-back is the source's own and the Mac
+has the same *Bring back 90 days*: both apps change together (parity). Recommended as the next step.
+
+**What others do**: xDrip+'s followers backfill a day at most (Nightscout follower, a fresh install's first fetch
+[18]; Dexcom Share's 24-hour backfill [19]); Nightscout's CareLink plugin sends the latest values only [20]; none
+reads CareLink's 90 days. Abbott's apps after a reinstall leave earlier sensors on LibreView [21], while the new
+*Libre* app brings the person's data over from the cloud by itself [22]: the pattern this follows for CareLink.
+
 ## Sources
 
 1. lumose, CareLink CSV parser tests (780G header v15, `Bolus Source`, `;` + decimal comma, mmol/L): [test_carelink_csv.py](https://github.com/lumose-health/lumose/blob/HEAD/apps/api/tests/test_carelink_csv.py)
@@ -325,3 +392,14 @@ treatments list; *Download* again adds 0.
 9. No 780G in Tidepool: [uploader #1427](https://github.com/tidepool-org/uploader/issues/1427); [SiDiary](https://www.sidiary.org/Medtronic-Carelink-Personal-EN-1071.asp)
 10. A clinic's 780G guide (*Data Export (CSV)* at the bottom right): [DC Berne](https://www.dcberne.com/wp-content/uploads/2025/11/TIMES_Instruction_Medtronic.pdf)
 11. Measured: [49](49-minimed.md) (CareLink, E2 in [51](51-minimed-source.md)), the friend's export and the website's requests on 2026-12-13 (not stored), the code: `HistoryImporter`, `HistoryImport`, `CareLinkParse`, `CareLinkAccount`, `CareLinkTreatments`
+12. libre-desktop, the Daily Log for up to 90 days: [LibreViewClient.swift L140–154](https://github.com/sshivaji/libre-desktop/blob/e6f85d2137f2f206d0d40391c28e8bcb5e956a5f/Sources/LibreDesktop/LibreViewClient.swift#L140-L154)
+13. LibreView, 2-factor authentication for patients ("If enabled for you"): [pat.libreview.io (archived 2026-05)](http://web.archive.org/web/20260513093315/https://pat.libreview.io/articles/complete-2FA)
+14. libreview-lib, `/export` through a captcha-solving service: [libreview_api.py L148–162](https://github.com/DenerRodrigues/libreview-lib/blob/d0641f6aa96aa15b20a223283f1be8dacffa8c21/libreview/src/services/libreview_api.py#L148-L162)
+15. LibreView Patient Terms of Use, §5: [pat-TOU 2026-07-06](https://files.libreview.io/files/documents/en-US/pat-TOU_2026-07-06.html)
+16. Junction, Abbott LibreView ("no longer supported for new connections"): [guide](https://docs.junction.com/wearables/guides/abbott-libreview)
+17. FDA K223537 (Libre Data Sharing API: access "will require prior authorization from Abbott Diabetes Care"): [PDF](https://www.accessdata.fda.gov/cdrh_docs/reviews/K223537.pdf)
+18. xDrip+, a fresh install's Nightscout follower fetches a day: [PR #4610](https://github.com/NightscoutFoundation/xDrip/pull/4610)
+19. xDrip+ release notes ("Dex share follow 24-hour backfill"): [ReleaseNotes](https://navid200.github.io/xDrip/docs/ReleaseNotes.html)
+20. Nightscout, the mmconnect plugin (`MMCONNECT_SGV_LIMIT`, deprecated for nightscout-connect): [cgm-remote-monitor README](https://github.com/nightscout/cgm-remote-monitor)
+21. Abbott, a lost or changed phone (earlier sensors stay on LibreView): [freestyle.abbott/en-ca](https://www.freestyle.abbott/en-ca/support/what-happens-if-i-lose-or-change-my-phone.html)
+22. Abbott, moving to the Libre app (data brought over when signing in): [FAQ](https://www.freestyle.abbott/en-us/support/faq/apps/keeping-glucose-data-when-moving-to-the-libre-app.html)

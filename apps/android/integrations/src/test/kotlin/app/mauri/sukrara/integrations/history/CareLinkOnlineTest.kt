@@ -53,6 +53,7 @@ import org.junit.Test
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -166,7 +167,7 @@ class CareLinkOnlineTest {
                             asked += uuid
                             val ws = case["windows"]!!.jsonArray.map { key(it) }
                             val empty = case["empty"]!!.jsonArray.map { it.jsonPrimitive.int }
-                            ok(if (ws.indexOf(uuid) in empty) csvs.getValue("empty") else csvs.getValue(uuid), "application/csv")
+                            ok(if (ws.indexOf(uuid) in empty) csvs.getValue("empty") else csvs[uuid] ?: covering(uuid), "application/csv")
                         }
 
                         else -> {
@@ -209,6 +210,12 @@ class CareLinkOnlineTest {
                 clock.now().epochSecond + 3600,
             ),
         )
+    }
+
+    /** The automatic fill asks for its own days: the contract's window holding the newest of them answers. */
+    private fun covering(uuid: String): String {
+        val last = uuid.substringAfter("..")
+        return csvs.entries.first { (k, _) -> k.contains("..") && k.substringBefore("..") <= last && last <= k.substringAfter("..") }.value
     }
 
     private fun key(w: JsonElement) = w.jsonArray.let { "${it[0].jsonPrimitive.content}..${it[1].jsonPrimitive.content}" }
@@ -440,5 +447,138 @@ class CareLinkOnlineTest {
             assertEquals(0, done.tally.entries)
             assertEquals(allEntries, done.tally.pumpOff)
             assertTrue(treatments.all.isEmpty())
+        }
+
+    // MARK: the automatic fill (#299)
+
+    private suspend fun fill(): FillMemory = progress.data.first().fill
+
+    @Test
+    fun `an empty phone's 90 days come back by themselves at the first read, then nothing is asked again`() =
+        runBlocking {
+            serve(imports.first())
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val importer = importer()
+            importer.start(scope)
+            importer.fillCareLink("wearer_a")
+            val done = withTimeout(20_000) { importer.state.first { it is ImportState.Done } } as ImportState.Done
+            assertTrue(done.tally.readings > 0)
+            // today is the live channel's: its windows end yesterday, newest first, one at a time
+            assertEquals("2026-11-29..2026-12-12", asked.first())
+            assertEquals(7, asked.size)
+            val f = withTimeout(20_000) { progress.data.first { !it.open } }.fill
+            assertEquals("wearer_a", f.account)
+            assertEquals(0, f.failures)
+            // every day asked has ended: settled, so the next reads ask for nothing
+            assertEquals((89L downTo 1L).map { LocalDate.of(2026, 12, 13).minusDays(it).toEpochDay() }.toSet(), f.settled.keys)
+            asked.clear()
+            for (i in 1..3) {
+                clock.advance(Duration.ofMinutes(31))
+                importer.fillCareLink("wearer_a")
+            }
+            assertEquals(f.triedAt, fill().triedAt)
+            assertTrue(asked.isEmpty())
+            scope.cancel()
+        }
+
+    @Test
+    fun `a gap longer than the live 24 hours comes back by itself, only its days`() =
+        runBlocking {
+            serve(imports.first())
+            // the phone held every 5 minutes of the 90 days but 5 to 7 Dec (it was off; MiniMed Mobile kept uploading)
+            val zone = clock.zone
+            val gap = LocalDate.of(2026, 12, 5).atStartOfDay(zone).toInstant()..LocalDate.of(2026, 12, 8).atStartOfDay(zone).toInstant()
+            val from =
+                LocalDate
+                    .of(2026, 12, 13)
+                    .minusDays(90)
+                    .atStartOfDay(zone)
+                    .toInstant()
+            readings.upsert(
+                generateSequence(from) { it + Duration.ofMinutes(5) }
+                    .takeWhile { it < clock.now() }
+                    .filter { it !in gap }
+                    .map { Reading(it, 120, null, SourceId.CareLink) }
+                    .toList(),
+            )
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val importer = importer()
+            importer.start(scope)
+            importer.fillCareLink("wearer_a")
+            withTimeout(20_000) { importer.state.first { it is ImportState.Done } }
+            assertEquals(listOf("2026-12-05..2026-12-07"), asked.toList())
+            assertEquals(
+                setOf(5, 6, 7).map { LocalDate.of(2026, 12, it).toEpochDay() }.toSet(),
+                withTimeout(20_000) { progress.data.first { !it.open } }.fill.settled.keys,
+            )
+            scope.cancel()
+        }
+
+    @Test
+    fun `a stop sticks, nothing starts by itself until the person brings their history back`() =
+        runBlocking {
+            serve(imports.first())
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val importer = importer()
+            importer.start(scope)
+            onPause = { if (asked.size == 2 && it == CareLinkOnline.BETWEEN_MS) importer.stop() }
+            importer.fillCareLink("wearer_a")
+            withTimeout(20_000) { importer.state.first { it is ImportState.Stopped } }
+            assertTrue(withTimeout(20_000) { progress.data.first { !it.running } }.fill.off)
+            onPause = {}
+            asked.clear()
+            val tried = fill().triedAt
+            clock.advance(Duration.ofDays(2))
+            importer.fillCareLink("wearer_a")
+            assertEquals(tried, fill().triedAt)
+            assertTrue(asked.isEmpty())
+            // *Continue* (or *Bring back 90 days*, home's tip): the rest, and it fills by itself again after
+            importer.launchCareLink()
+            withTimeout(20_000) { importer.state.first { it is ImportState.Done } }
+            assertEquals(5, asked.size)
+            assertFalse(withTimeout(20_000) { progress.data.first { !it.open } }.fill.off)
+            scope.cancel()
+        }
+
+    @Test
+    fun `a failure backs off, then it tries again by itself`() =
+        runBlocking {
+            serve(imports.first { it["name"]!!.jsonPrimitive.content.startsWith("500") })
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val importer = importer()
+            importer.start(scope)
+            importer.fillCareLink("wearer_a")
+            val failed = withTimeout(20_000) { importer.state.first { it is ImportState.Failed } } as ImportState.Failed
+            assertEquals(ImportFailure.Unavailable, failed.why)
+            assertEquals(1, withTimeout(20_000) { progress.data.first { it.fill.failures == 1 } }.fill.failures)
+            // within the hour: nothing asked
+            serve(imports.first())
+            asked.clear()
+            val tried = fill().triedAt
+            clock.advance(Duration.ofMinutes(59))
+            importer.fillCareLink("wearer_a")
+            assertEquals(tried, fill().triedAt)
+            clock.advance(Duration.ofMinutes(2))
+            importer.fillCareLink("wearer_a")
+            withTimeout(20_000) { importer.state.first { it is ImportState.Done } }
+            assertTrue(asked.isNotEmpty())
+            assertEquals(0, withTimeout(20_000) { progress.data.first { !it.open } }.fill.failures)
+            scope.cancel()
+        }
+
+    @Test
+    fun `another CareLink login starts its memory over`() =
+        runBlocking {
+            progress.update { it.copy(fill = FillMemory("wearer_a", off = true)) }
+            serve(imports.first())
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val importer = importer()
+            importer.start(scope)
+            importer.fillCareLink("wearer_a")
+            assertEquals(0L, fill().triedAt)
+            importer.fillCareLink("wearer_b")
+            withTimeout(20_000) { importer.state.first { it is ImportState.Done } }
+            assertEquals("wearer_b", fill().account)
+            scope.cancel()
         }
 }

@@ -190,6 +190,8 @@ fun ImportPage(
     modifier: Modifier = Modifier,
     /** Settings › Source › MiniMed › CareLink (its *Sign in again*). */
     openCareLinkSource: () -> Unit = {},
+    /** Opened on LibreView's download steps (home's *Bring back 90 days from LibreView*: no online way in, #299). */
+    libreViewSteps: Boolean = false,
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -215,6 +217,7 @@ fun ImportPage(
                 },
             ),
             modifier,
+            libreViewSteps,
         )
     }
 }
@@ -286,12 +289,14 @@ fun ImportContent(
     ui: ImportUi,
     actions: ImportActions,
     modifier: Modifier = Modifier,
+    /** LibreView's steps open from the start (home's tip); closing them leaves the page as usual. */
+    libreViewSteps: Boolean = false,
 ) = Column(modifier) {
     if (!ui.wearer) {
         SettingsIntro(stringResource(R.string.in_import_follower))
         return@Column
     }
-    var libreView by rememberSaveable { mutableStateOf(false) }
+    var libreView by rememberSaveable { mutableStateOf(libreViewSteps) }
     var careLink by rememberSaveable { mutableStateOf(false) }
     SettingsIntro(stringResource(R.string.in_import_intro))
     Reveal(ui.state !is ImportState.Idle) {

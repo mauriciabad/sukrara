@@ -1434,18 +1434,18 @@ class AppGraph(
                 }.distinctUntilChanged()
             },
             readMiniMedMobile = { readMiniMedNotification(true) },
-            // your own glucose whose history is kept elsewhere: what setup's *Bring your history back* names
+            // your own glucose whose history is kept elsewhere: what setup's *Bring your history back* names; CareLink's
+            // only while its automatic fill can't bring the days by itself (#299: stopped, retrying, signed out, refused)
             historyPlace = {
-                spec
-                    .map { s ->
-                        when {
-                            s?.person != Person.Yours -> null
-                            s.kind == SourceKind.MiniMed -> HistoryPlace.CareLink
-                            s.kind == SourceKind.LibreLinkUp -> HistoryPlace.LibreView
-                            s.kind == SourceKind.Nightscout -> HistoryPlace.Nightscout
-                            else -> null
-                        }
-                    }.distinctUntilChanged()
+                combine(spec, integrations.careLinkFill) { s, fill ->
+                    when {
+                        s?.person != Person.Yours -> null
+                        s.kind == SourceKind.MiniMed -> HistoryPlace.CareLink.takeIf { fill.needsHand }
+                        s.kind == SourceKind.LibreLinkUp -> HistoryPlace.LibreView
+                        s.kind == SourceKind.Nightscout -> HistoryPlace.Nightscout
+                        else -> null
+                    }
+                }.distinctUntilChanged()
             },
             bringBackHistory = { place ->
                 when (place) {

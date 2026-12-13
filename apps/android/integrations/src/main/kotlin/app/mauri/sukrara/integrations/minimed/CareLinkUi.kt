@@ -65,6 +65,7 @@ import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.integrations.R
+import app.mauri.sukrara.integrations.history.FillStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -555,6 +556,8 @@ class CareLinkPageActions(
     val openSensor: () -> Unit = {},
     /** *Bring back 90 days*: Import history's online CareLink import (docs/52 H2); null = not offered (a care partner). */
     val bringBack: (() -> Unit)? = null,
+    /** The automatic fill (#299): what the *Bring back 90 days* row says. */
+    val fill: FillStatus = FillStatus.None,
 )
 
 /**
@@ -694,9 +697,18 @@ fun CareLinkPage(
                 ActionRow(
                     stringResource(R.string.in_carelink_history),
                     bringBack,
-                    summary = stringResource(R.string.in_carelink_history_summary),
+                    summary =
+                        stringResource(
+                            when (actions.fill) {
+                                FillStatus.Fills -> R.string.in_carelink_history_fills
+                                FillStatus.Running -> R.string.in_carelink_history_running
+                                FillStatus.Stopped -> R.string.in_carelink_history_stopped
+                                FillStatus.Retrying -> R.string.in_carelink_history_retrying
+                                FillStatus.None -> R.string.in_carelink_history_summary
+                            },
+                        ),
                     icon = DsR.drawable.ds_ic_history,
-                    onClickLabel = stringResource(R.string.in_import_action),
+                    onClickLabel = stringResource(R.string.in_import_open),
                 )
             }
         }
