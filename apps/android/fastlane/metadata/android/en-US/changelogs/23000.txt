@@ -1,4 +1,4 @@
-• Your history is kept with no time limit, and the glucose report adds 90 days.
+• Your whole history: kept with no time limit, imports bring back years (LibreView, Tidepool, Nightscout, files), and the glucose report adds 90 days.
 • Nightscout: missing days come back by themselves.
 • LibreView: bring your history back from its own site inside Sukrara, or open a downloaded CSV with Sukrara.
 • MiniMed: clear steps past Android's restricted settings; hours missing after a pump clock change come back.
