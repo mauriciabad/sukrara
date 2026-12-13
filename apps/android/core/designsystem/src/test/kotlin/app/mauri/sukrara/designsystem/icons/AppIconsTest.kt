@@ -77,7 +77,8 @@ class AppIconsTest {
 
     /**
      * Every app a service's icon is read from is in this module's `<queries>` (Android hides it otherwise), and MiniMed
-     * Mobile and CareLink each read their own app: no bundled copy of Medtronic's (docs/10 "Service and app icons").
+     * Mobile and CareLink each show their own app's icon, installed or bundled (the owner: "the minimed and carelink
+     * don't show their respective icons").
      */
     @Test
     fun servicePackagesAreQueried() {
@@ -87,6 +88,7 @@ class AppIconsTest {
         }
         assertTrue(Service.MiniMed.packages.all { "minimedmobile" in it })
         assertTrue(Service.CareLink.packages.all { "carepartner" in it })
+        assertTrue(Service.MiniMed.bundled != Service.CareLink.bundled)
     }
 
     @Test

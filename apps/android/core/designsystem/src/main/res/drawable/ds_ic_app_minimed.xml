@@ -2,23 +2,17 @@
 <!-- Sukrara — https://github.com/mauriciabad/sukrara
      Copyright (C) 2026 Maurici Abad
      SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The MiniMed and CareLink rows' stand-in app icon: Sukrara's own pump glyph (ds_ic_dia_pump), dark on a light
-     neutral, used only when MiniMed Mobile / CareLink Connect isn't installed (the installed app's own icon shows when it
-     is). Never Medtronic's mark: its terms allow its logos and trademarks only with its written permission
-     (docs/10-showcase.md "Service and app icons"). 48 dp glyph centred inside the 66 dp safe zone of the 108 dp
-     adaptive canvas. The Mac draws the same tile (ServiceIcons/pump.svg). -->
+<!-- MiniMed Mobile's app icon (Medtronic; the gradient pump on light grey), for when MiniMed Mobile isn't installed
+     (otherwise designsystem's AppIcons loads the app's own). ds_ic_app_minimed_art is the square icon its App Store
+     listing (apps.apple.com/es/app/id1464664725, the same picture as Google Play's) publishes, unchanged, scaled to
+     288 px; it fills the 72 dp visible area of the 108 dp adaptive canvas, over its own grey. Medtronic's terms allow its
+     marks only with its written permission; the owner chose to show it anyway (2026-12-13), only on the rows that name
+     MiniMed Mobile: remove this file and the art if Medtronic asks (docs/10-showcase.md "Service and app icons"). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/white"/>
+    <background>
+        <color android:color="#EFEFEF"/>
+    </background>
     <foreground>
-        <vector android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <group android:scaleX="0.05" android:scaleY="0.05" android:translateX="30" android:translateY="30">
-                <path android:pathData="M240,320 h400 a80,80 0 0,1 80,80 v320 a80,80 0 0,1 -80,80 h-400 a80,80 0 0,1 -80,-80 v-320 a80,80 0 0,1 80,-80 Z"
-                    android:strokeColor="#37474F" android:strokeWidth="80"/>
-                <path android:fillColor="#37474F" android:pathData="M280,440 h240 v160 h-240 Z"/>
-                <path android:fillColor="#37474F" android:pathData="M580,660 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0 Z"/>
-                <path android:pathData="M600,320 V240 a80,80 0 0,1 80,-80 h120" android:strokeColor="#37474F" android:strokeWidth="70"
-                    android:strokeLineCap="round"/>
-            </group>
-        </vector>
+        <inset android:drawable="@drawable/ds_ic_app_minimed_art" android:inset="16.667%"/>
     </foreground>
 </adaptive-icon>

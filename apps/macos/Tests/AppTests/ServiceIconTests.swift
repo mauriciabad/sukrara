@@ -31,7 +31,7 @@ import Testing
     }
 
     /// Android's `SourceIcon`: Juggluco, Nightscout, LibreLinkUp and another Sukrara show their own app icon; MiniMed
-    /// (CareLink alone on the Mac) CareLink's place, Sukrara's pump tile (no copy of Medtronic's mark: docs/10).
+    /// (CareLink alone on the Mac) CareLink's, the CareLink Connect app's.
     @Test func sourcesShowTheirService() {
         #expect(AppService.of(.lanJuggluco) == .juggluco)
         #expect(AppService.of(.nightscout) == .nightscout)

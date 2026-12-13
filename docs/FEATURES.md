@@ -1270,8 +1270,8 @@ when it changes.
 
 docs/51 (#216): a MiniMed 780G's glucose on the Mac through CareLink, Medtronic's cloud MiniMed Mobile uploads to
 (Android's notification channel: its own section). `source.kind` `miniMed`, group *Online · needs internet*: *MiniMed
-CareLink* · *Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down*, Sukrara's pump
-tile (no copy of Medtronic's icons: [App icons](#share-with-apps-on-this-phone-investigation-22)). For someone who doesn't run Sukrara on a phone (J2) or a follower with a **care partner account** (J5); a
+CareLink* · *Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down*, CareLink's own
+icon, the CareLink Connect app's. For someone who doesn't run Sukrara on a phone (J2) or a follower with a **care partner account** (J5); a
 wearer whose phone runs Sukrara follows the phone instead (D8: a new CareLink sign-in with the same login ends the
 older one, so the sign-in says so).
 
@@ -4324,12 +4324,12 @@ digit by digit).
   apps*, *Import history*, *Export data*), so titles line up. Tests: `AppIconsTest`, `ServiceRowsTest`,
   `ServiceIconRowsTest`. LibreLinkUp (the source's *Account* row, its row in *Where it comes from*, the setup step's
   title) shows the LibreLinkUp app's own icon (installed: `<queries>` `org.nativescript.LibreLinkUp`; else Sukrara's
-  copy), not LibreView's: LibreLinkUp is the account the person signs in with. MiniMed's rows show the app each reads,
-  installed only (Medtronic allows its marks only with its written permission, so no copy): *MiniMed Mobile + CareLink*,
-  the MiniMed *Status* row, setup's *Read MiniMed Mobile* and its path art MiniMed Mobile's (`<queries>`
-  `com.medtronic.diabetes.minimedmobile.eu` / `.us`); *MiniMed CareLink* (yours or someone else's), CareLink's
-  *Account*, Import history's *CareLink* and setup's CareLink step CareLink Connect's (`com.medtronic.diabetes.carepartner`
-  / `.us`); without the app, Sukrara's pump tile (`Service.MiniMed`, `Service.CareLink`). Setup's connect steps (Juggluco,
+  copy), not LibreView's: LibreLinkUp is the account the person signs in with. MiniMed's rows show the app each reads
+  (`Service.MiniMed`, `Service.CareLink`): *MiniMed Mobile + CareLink*, the MiniMed *Status* row, setup's *Read MiniMed
+  Mobile* and its path art MiniMed Mobile's (installed: `<queries>` `com.medtronic.diabetes.minimedmobile.eu` / `.us`;
+  else Sukrara's copy); *MiniMed CareLink* (yours or someone else's), CareLink's *Account*, Import history's *CareLink*
+  and setup's CareLink step CareLink Connect's (installed: `com.medtronic.diabetes.carepartner` / `.us`; else Sukrara's
+  copy). Setup's connect steps (Juggluco,
   Nightscout, LibreLinkUp, and *Follow someone* for another Sukrara) put the service's icon before the title
   (`StepHeader`, `ConnectStepIconTest`). Another Sukrara (*Where it comes from*'s *Their Sukrara* / *Sukrara on your
   phone*, setup's and Settings › Source's) is Sukrara's own launcher icon, read from this app (`Service.Sukrara`, no
@@ -4337,7 +4337,7 @@ digit by digit).
   or the app's status glyph (the status-bar icon, the notification icon picker, the widget's face).
 - **Service icons on the Mac** (`SukraraApp` `Windows/ServiceIcon.swift`: `AppService`, `ServiceIcon`, `ServiceLabel`,
   `SourceIcon`; the art in `Resources/ServiceIcons`): Juggluco, Nightscout and LibreLinkUp with the same marks as
-  Android, MiniMed CareLink with Android's pump tile (the Mac has no CareLink app to read an icon from), masked as macOS draws app icons (the icon grid's rounded square, continuous corners, the soft shadow), the
+  Android, MiniMed CareLink with CareLink Connect's, masked as macOS draws app icons (the icon grid's rounded square, continuous corners, the soft shadow), the
   same in light and dark, growing with the text size: 32 pt on *Where it comes from*'s rows (setup and Settings ›
   Source) and before setup's connect step titles, 20 pt on Settings › Source's *Site address*, *Account* / *Email* and
   Juggluco's *Address* rows (their neighbours a symbol so titles line up). Another Sukrara (*Their Sukrara* /
