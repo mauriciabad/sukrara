@@ -382,6 +382,7 @@
     <string name="in_lv_web_browser">Abrir en tu navegador</string>
     <string name="in_lv_web_guide">Inicia sesión y toca Descargar datos de glucosa. El archivo llega directo a Sukrara.</string>
     <string name="in_lv_web_guide_as">Inicia sesión como %1$s y toca Descargar datos de glucosa. El archivo llega directo a Sukrara.</string>
+    <string name="in_lv_web_preparing">LibreView está preparando tu archivo…</string>
     <string name="in_lv_web_taking">Trayendo tu archivo…</string>
     <string name="in_lv_web_taking_size">%1$s de %2$s</string>
     <string name="in_lv_web_failed">El archivo no llegó. Toca Descargar datos de glucosa otra vez.</string>

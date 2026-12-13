@@ -17,6 +17,7 @@ import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -274,6 +275,9 @@ private sealed interface Strip {
     /** Sign in, then *Download glucose data*. */
     data object Guide : Strip
 
+    /** LibreView builds the export the page asked for (its server, then the page's own fetch): until the download. */
+    data object Preparing : Strip
+
     /** The file is being taken (how far: [Taken]). */
     data object Taking : Strip
 
@@ -311,6 +315,11 @@ private fun LibreViewPage(
     }
     LaunchedEffect(strip) {
         if (strip == Strip.Failed || strip == Strip.NotGlucose) haptics.reject()
+        // no download after the export: back to the guide line (the person may tap Download glucose data again)
+        if (strip == Strip.Preparing) {
+            delay(PREPARING_MS)
+            strip = Strip.Guide
+        }
     }
     val take: (String, String?) -> Unit = { url, mime ->
         val view = holder[0]
@@ -419,6 +428,7 @@ private fun LibreViewPage(
                     fake,
                     onProgress = { progress = it },
                     onNoPage = { strip = Strip.NoPage },
+                    onExport = { if (strip != Strip.Taking) strip = Strip.Preparing },
                     onDownload = take,
                 ).also {
                     holder[0] = it
@@ -447,6 +457,12 @@ private fun StripCard(
                     stringResource(R.string.in_lv_web_guide_as, email)
                 },
             )
+        }
+
+        Strip.Preparing -> {
+            NoticeCard(stringResource(R.string.in_lv_web_preparing)) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
         }
 
         Strip.Taking -> {
@@ -502,6 +518,7 @@ private fun libreViewWebView(
     fake: String?,
     onProgress: (Int) -> Unit,
     onNoPage: () -> Unit,
+    onExport: () -> Unit,
     onDownload: (String, String?) -> Unit,
 ): WebView =
     WebView(context).apply {
@@ -557,6 +574,16 @@ private fun libreViewWebView(
                     error: WebResourceError,
                 ) {
                     if (request.isForMainFrame) onNoPage()
+                }
+
+                // only looked at, never answered (null: the request goes on unchanged): the page asked LibreView for
+                // its export, so the person waits on LibreView until the download
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): WebResourceResponse? {
+                    if (LibreViewWeb.exportRequest(request.url.toString(), request.method, fake)) view.post { onExport() }
+                    return null
                 }
             }
         setDownloadListener { url, _, _, mime, _ -> onDownload(url, mime) }
@@ -648,6 +675,9 @@ private const val AHEAD = 2
 private fun failed(reason: String): kotlin.Result<Unit> = kotlin.Result.failure(IllegalStateException(reason))
 
 private const val POLL_MS = 100L
+
+/** How long *LibreView is preparing your file…* waits for the download before the guide line is back. */
+private const val PREPARING_MS = 2 * 60_000L
 private const val READ_TIMEOUT_MS = 5 * 60_000L
 
 /** [script]'s result on the page (JSON, as `evaluateJavascript` gives it). */

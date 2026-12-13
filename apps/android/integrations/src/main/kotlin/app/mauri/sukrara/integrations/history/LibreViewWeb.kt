@@ -51,6 +51,33 @@ object LibreViewWeb {
     }
 
     /**
+     * Whether a request the page makes is its export (LibreView's `POST {api}/export`, docs/52 "LibreView's real
+     * download"): from then until the download, LibreView builds the file. Only looked at: the request goes on
+     * unchanged. LibreView's hosts (`*.libreview.io`, `*.libreview.com`) over https, or a debug build's [fake].
+     */
+    fun exportRequest(
+        url: String,
+        method: String?,
+        fake: String? = null,
+    ): Boolean {
+        if (!method.equals("POST", ignoreCase = true)) return false
+        val u = parse(url) ?: return false
+        if (!u.rawPath
+                .orEmpty()
+                .trimEnd('/')
+                .endsWith("/export", ignoreCase = true)
+        ) {
+            return false
+        }
+        if (fake != null && u.origin() == fake) return true
+        val host = u.host.lowercase(Locale.ROOT)
+        return u.scheme.equals("https", ignoreCase = true) &&
+            LIBREVIEW_HOSTS.any { host == it || host.endsWith(".$it") }
+    }
+
+    private val LIBREVIEW_HOSTS = listOf("libreview.io", "libreview.com")
+
+    /**
      * Whether a download is a file the page itself made: a `blob:` URL of the page's own origin ([page]: the WebView's
      * current URL), the page one that loads here ([pageOk]). How LibreView's *Download glucose data* hands its file over;
      * anything else (an https link, a `data:` link, another frame's blob) isn't LibreView's file and is never taken.

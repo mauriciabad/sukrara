@@ -1102,7 +1102,8 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       `sync-xhr=()`); `adb logcat -s Sukrara.LibreViewWeb` shows one line per download (`scheme=blob host=127.0.0.1
       type=text/csv outcome=caught chars=…`, never a path or the file). Knobs: `web=revoked` (the URL revoked at once)
       says "The file didn't come through…" with *Open in your browser* (`outcome=unread TypeError`); `web=pdf` says
-      "That isn't your glucose data…"; `webyears=11` (a whole history, 36 MB like the owner's 34 MB): the strip
+      "That isn't your glucose data…"; `websteps=20`: "LibreView is preparing your file…" for
+      about 8 s after *Download*, then the bar; `webyears=11` (a whole history, 36 MB like the owner's 34 MB): the strip
       counts "… MB of 36 MB" with no freeze (no `Choreographer: Skipped` line while it reads), the log says
       `kept=` / `left-out=`, then `import outcome=done …`, and the card says "… older than 90 days … left out"; walk it
       from Import history's row, setup's *Bring back 90 days from LibreView* (a fresh LibreLinkUp setup on the fake)

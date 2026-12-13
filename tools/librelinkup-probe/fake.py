@@ -51,6 +51,8 @@ synchronous XHR). The knob:
   webfile    synthetic (90 days of the SYNTHETIC curve every 15 min in LibreView's English layout, a dose and a meal a
              day) | a path to a file of the repo's fixtures (e.g. apps/android/integrations/src/test/resources/history/
              libreview-eu-mmol.csv)
+  websteps   how many of the export job's progress steps the hub sends before the file's URL (default 3, 0.4 s each;
+             LibreView takes seconds: 20 shows Sukrara's "LibreView is preparing your file…" for about 8 s)
   webyears   how many years the synthetic file holds (default 0: 90 days). LibreView's file holds the account's whole
              history: 11 makes ~36 MB, bigger than the owner's real one (34 MB, 2026-12-13)
 A debug build opens it with `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/` (`adb reverse` as above).
@@ -116,6 +118,7 @@ STATE = {
     "web": "libreview",
     "webfile": "synthetic",
     "webyears": 0,
+    "websteps": 3,
 }
 TOKENS: dict[str, int] = {}  # token -> expires (epoch s)
 
@@ -345,9 +348,9 @@ class Handler(BaseHTTPRequestHandler):
             extra = {"Permissions-Policy": LIBREVIEW_PERMISSIONS}
         elif path == "/web/hub":
             # the export job's channel: two progress steps, then the file's URL (LibreView's `client:update`)
-            step = int((q.get("step") or ["1"])[0])
-            done = {"url": "/web/file.pdf" if mode == "pdf" else "/web/file.csv"} if step >= 3 else {}
-            return self.send(200, {"currentStep": min(step, 3), "totalSteps": 3, **done})
+            step, steps = int((q.get("step") or ["1"])[0]), max(1, int(STATE["websteps"] or 3))
+            done = {"url": "/web/file.pdf" if mode == "pdf" else "/web/file.csv"} if step >= steps else {}
+            return self.send(200, {"currentStep": min(step, steps), "totalSteps": steps, **done})
         elif path == "/web/file.csv":
             raw, kind = web_csv(), "text/csv"
         elif path == "/web/file.pdf":
@@ -429,7 +432,7 @@ class Handler(BaseHTTPRequestHandler):
                 LV["token"] = {"libre3": None, "librelink": None}
             elif k == "lvother":
                 LV["active"]["librelink"] = "older-install" if int(v) else None
-            elif k in ("lag", "pt", "ttl", "retryafter", "dtid", "lvmerge", "maintenance", "until", "ahead", "webyears"):
+            elif k in ("lag", "pt", "ttl", "retryafter", "dtid", "lvmerge", "maintenance", "until", "ahead", "webyears", "websteps"):
                 STATE[k] = int(v) if v not in ("", "none") else None
             elif k in STATE:
                 STATE[k] = v

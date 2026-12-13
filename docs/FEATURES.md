@@ -2635,6 +2635,9 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   download (a link, another frame's file) is never taken. LibreView's file holds the account's whole history (34 MB on
   the owner's): each part is cut to the last 90 days as it arrives, off the main thread (`HistoryTrim`, docs/52 "A
   whole history at once"), never held whole; the strip says "Bringing your file in…" with a bar and "9.4 MB of 36 MB".
+  Before that, from the page's export request (LibreView's export call, only looked at: it goes on unchanged)
+  until the download, the strip says "LibreView is preparing your file…" with a moving bar (LibreView's server builds
+  the file and the page fetches it: seconds); no download within 2 min puts the guide line back.
   Each download leaves one log line, release builds too (`Sukrara.LibreViewWeb`: scheme, host, type, outcome, the
   characters read and kept and the rows left out; never the URL's path, the file or the account), and its import a
   second one (its outcome and counts). In LibreView's glucose layout (its column row in the first lines) the page closes
@@ -2790,7 +2793,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
 page, the CareLink steps dialog: *Open CareLink* (the browser, Back returns) / *Choose the file* / *Cancel*); Tidepool
 signed out → *Sign in to Tidepool first* (the Tidepool page, Back returns). *LibreView's page* (from the row, setup's
 or home's *Bring back 90 days from LibreView*) → signing in (LibreView's own steps; Back goes back a page, then closes)
-→ *Bringing your file in…* → the page closes onto the import's card; *not glucose data* / *didn't come through* (the
+→ *LibreView is preparing your file…* (from the page's export request; back to the guide line after 2 min without a
+download; close (X) as always) → *Bringing your file in…* → the page closes onto the import's card; *not glucose data* / *didn't come through* (the
 page's file couldn't be read back, or a download that isn't the page's own file) / *didn't open* → its line (*Try again*, *Open in your browser*) and the page stays; close (X) or Back on its first page
 → Import history as it was; *Open in your browser* → the browser, then Import history with LibreView's file steps
 (*Open LibreView* / *Choose the file* / *Cancel*). TalkBack reads the page's close and browser buttons by name and its

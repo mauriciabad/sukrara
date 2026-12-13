@@ -62,6 +62,24 @@ class LibreViewWebTest {
     }
 
     @Test
+    fun `the page's export request is told apart, only LibreView's POST`() {
+        assertTrue(LibreViewWeb.exportRequest("https://api-eu.libreview.io/export", "POST"))
+        assertTrue(LibreViewWeb.exportRequest("https://api.libreview.io/export/", "post"))
+        assertTrue(LibreViewWeb.exportRequest("https://www.libreview.com/api/export?x=1", "POST"))
+        assertTrue(LibreViewWeb.exportRequest("$fake/web/export", "POST", fake))
+        // its preflight, a GET, another path, another host, cleartext, the fake without being the fake
+        assertFalse(LibreViewWeb.exportRequest("https://api-eu.libreview.io/export", "OPTIONS"))
+        assertFalse(LibreViewWeb.exportRequest("https://api-eu.libreview.io/export", "GET"))
+        assertFalse(LibreViewWeb.exportRequest("https://api-eu.libreview.io/exports", "POST"))
+        assertFalse(LibreViewWeb.exportRequest("https://api-eu.libreview.io/glucoseHistory", "POST"))
+        assertFalse(LibreViewWeb.exportRequest("https://libreview.io.example.com/export", "POST"))
+        assertFalse(LibreViewWeb.exportRequest("https://example.com/export", "POST"))
+        assertFalse(LibreViewWeb.exportRequest("http://api.libreview.io/export", "POST"))
+        assertFalse(LibreViewWeb.exportRequest("$fake/web/export", "POST"))
+        assertFalse(LibreViewWeb.exportRequest("https://api.libreview.io/export", null))
+    }
+
+    @Test
     fun `the read back quotes the URL and the key, asynchronously, and asks for parts`() {
         val read = LibreViewWeb.readScript("blob:https://www.libreview.com/a'b\"c", "sukraraFile1")
         assertTrue(read, read.contains("fetch(\"blob:https://www.libreview.com/a'b\\\"c\")"))

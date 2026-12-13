@@ -389,6 +389,7 @@
     <string name="in_lv_web_browser">Open in your browser</string>
     <string name="in_lv_web_guide">Sign in, then tap Download glucose data. The file comes straight into Sukrara.</string>
     <string name="in_lv_web_guide_as">Sign in as %1$s, then tap Download glucose data. The file comes straight into Sukrara.</string>
+    <string name="in_lv_web_preparing">LibreView is preparing your file…</string>
     <string name="in_lv_web_taking">Bringing your file in…</string>
     <string name="in_lv_web_taking_size">%1$s of %2$s</string>
     <string name="in_lv_web_failed">The file didn\'t come through. Tap Download glucose data again.</string>

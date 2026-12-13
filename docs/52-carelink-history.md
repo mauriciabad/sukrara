@@ -593,6 +593,18 @@ seen.
   import kept and handed back), `LibreViewDownloadTest` (the hand-over with its count; a lost answer imported when
   Import history opens; *Last import* after *OK*), `LibreViewWebTest` (the import line, `waiting` / `full`).
 
+**Confirmed on the owner's phone** (2026-12-14): `outcome=caught chars=34271522 kept=3261692 left-out=316935`, then
+`import outcome=done added=8008 readings=7933 treatments=75 already=17746`. There was no freeze and the bar showed. The
+owner's nit: a few seconds pass after LibreView's dialog closes before the bar appears. In that time LibreView's server
+builds the export and the page fetches it into itself, and Sukrara sees nothing until the download. Now, from the
+page's export request until the download, the strip says *LibreView is preparing your file…* with a moving bar.
+- **Seen, not changed.** `WebViewClient.shouldInterceptRequest` looks at each request and answers none (null), so the
+  request goes ahead unchanged. A `POST` whose path ends in `/export` on LibreView's hosts (`*.libreview.io`,
+  `*.libreview.com`, https) or the debug fake counts (`LibreViewWeb.exportRequest`). Its preflight and every other
+  request don't. No script, and nothing on the page changes.
+- **Leaving it.** With no download within 2 min, the guide line is back. Close (X) as always.
+- **The fake.** `websteps` sets how many hub steps the fake sends: 20 shows the line for about 8 s on the emulator.
+
 **Left out**:
 
 | Left out | Why |
