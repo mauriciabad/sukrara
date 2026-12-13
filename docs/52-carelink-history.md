@@ -71,7 +71,7 @@ with 400 / 403 for months [3]. A website sign-in did **not** sign the phone's Su
 | D1 | Which paths? | file · online · both | **Both: the file first (H1), online after X1 / X2 (H2)** | the file has no API risk and is what Medtronic offers every user; online saves her four steps but depends on an undocumented endpoint and a token we don't know is accepted |
 | D2 | Online: which token? | **A** the MiniMed source's CareLink Connect session · **B** the website's client, a one-off sign-in · **C** none (file only) | **A if X1 passes; else B with the owner's OK (X2); else C** | A needs no new sign-in. B is a second Medtronic client: its id is public in the website's code, not in a published config ([49](49-minimed.md#carelink) "Identity" asks the owner). C is LibreView's answer |
 | D3 | The one-session rule | sign in for the import · borrow the source's | **Borrow**: the import calls with `CareLinkAccount.session()` (its single-flight refresh, write-before-use), like Tidepool's `withAccount`. MiniMed without CareLink: the import's sign-in **is** *Add CareLink* (kept for the source). Another source: a one-off sign-in, revoked when the import ends. The note says what a sign-in ends | a second CareLink Connect sign-in ends the phone's session at once (E2, measured 2026-12-13); a refused call doesn't end anything, only a sign-in or a reused refresh token does |
-| D4 | Period | 90 d · CareLink's whole history · the site's presets | **90 days** (`HistoryImport.PERIOD`), from `max(now − 90 d, availability start)`; online in **14-day windows** (7 requests, the site's own preset, ~450 KB each) until X5 says more fits | the phone keeps 90 days; older readings would be deleted again; years stay in CareLink |
+| D4 | Period | 90 d · CareLink's whole history · the site's presets | **90 days** (`HistoryImport.RECENT`; since #302 for CareLink only: a file and Tidepool bring everything, "Everything everywhere" below), from `max(now − 90 d, availability start)`; online in **14-day windows** (7 requests, the site's own preset, ~450 KB each) until X5 says more fits | the phone keeps 90 days; older readings would be deleted again; years stay in CareLink |
 | D5 | What's imported | everything · glucose · glucose + manual treatments | **Sensor glucose; manual boluses (delivered amount); the wizard's carbs; event markers per X3**. Not: automatic insulin (the aggregated section, `CLOSED_LOOP_AUTO_*`, any unknown `Bolus Source`), basal, suspends, rewinds, primes, meter BGs, alerts, ISIG, settings: counted as *what Sukrara doesn't keep* | D4 of [51](51-minimed-source.md#decisions): a logged rapid dose mutes highs for 60 min. An allow-list of manual sources, so an unknown one is left out, never guessed |
 | D6 | How imported pump entries look | editable imported entries · read-only pump entries | **Read-only pump entries** (`via` `carelink` → *From your pump · read-only*) that are also **imported** (`importedFrom` `carelink`: never uploaded) | the same bolus looks the same whether the live channel or the import brought it; imported history never goes up anywhere |
 | D7 | Time zone of pump-local times | the phone's zone · CareLink's anchor · the file's clock changes | **Anchor per device section**: (1) the offset (whole minutes) that lines the file's last day up with stored CareLink / notification readings, (2) else the live channel's current offset, (3) else the phone's zone at the export's end; then walk back through `New Device Time` rows (each moves the offset by its change: DST, travel, a reset clock) | the 780G's clock is set by hand; the zone name lies ([49](49-minimed.md#carelink)); identical times make the live and imported copies one |
@@ -216,7 +216,7 @@ The steps use the site's own labels (Spanish measured; English *Reports* / *Data
 | Automatic insulin (microboluses, auto corrections, daily totals) | D4 of 51 (it would mute highs all day); the insulin lane is #286 |
 | Basal, suspends, rewinds, primes, alerts, settings, ISIG | Sukrara has no record for them; pump status is #287, pump alerts #288 |
 | Meter BGs | as LibreView's finger-sticks: no record yet |
-| More than 90 days | the phone keeps 90; CareLink and the clinic keep the rest |
+| More than 90 days online | CareLink's report API keeps 90 days (the row and tip say so); a CareLink file brings everything in it since #302 |
 | The programmed dose of a stopped bolus (*2.1 of 4u*) on imported entries | no field (D7 of 51: no database change); the live channel keeps it 7 days |
 | The Mac | no Import history there; the issue reuses `contracts/history` (D11) |
 | Someone else's MiniMed (care partner) | Import history is the wearer's; the reports are the patient's |
@@ -612,6 +612,44 @@ page's export request until the download, the strip says *LibreView is preparing
 | Cutting the rows in the page's script | the date rules would be a second reader, written into Abbott's page; the page only hands its file back |
 | Showing the result on home instead | every entry point already lands on Import history's card (one place for an import's progress and result); *Last import* keeps it findable |
 | A foreground service for the read | the read lasts seconds with the page in front; the import already runs in the app's scope |
+
+## Everything everywhere (#302, 2026-12-14)
+
+*The owner, after the history became kept with no time limit: "Everything everywhere". W1, W4 and W5 above are
+replaced: nothing is cut any more.*
+
+| # | What | How |
+|---|---|---|
+| E1 | The whole file, never held | `HistorySpool` writes the file to this app's cache as it comes (LibreView's page: each part as it arrives, on `Dispatchers.IO`; a chosen or opened file: copied, UTF-16 with its mark or UTF-8). Its first 64 K characters tell LibreView's layout. Limit: 256 M characters. The import deletes it when it ends (`ImportText.delete`) |
+| E2 | Two passes, a record at a time | `HistoryCsv.scan`: the column row in the first 12 records, then each row's date into `FileDates.Vote` (per order: does every date fit, the first that doesn't, steps against the file's direction, dates ahead of now, the newest), the same choice THE reader made over a whole file. A refusal (not glucose data, unknown dates) comes before anything is added. `HistoryCsv.Rows`: the rows into readings and entries, 5,000 records per step on the IO dispatcher. `HistoryCsv.parse` is the same two passes over a string |
+| E3 | Stored as it comes | readings in a bucket per epoch week, stored a week per transaction once 20,000 wait and at the end; entries (a few thousand over years) at the end, a note joined to its dose (`mergeNotes`); *Stop* stores what was read, its entries too. Readings of the last 15 minutes and entries in the future are left out (counted: *… from the last 15 minutes or later left out*) |
+| E4 | Progress | the card's bar runs through both passes (kilo-characters read, twice), the readings count up per step |
+| E5 | CareLink's file | read whole as before (at most its 90 days, 64 M characters), everything in it stored |
+| E6 | Tidepool | 4 weeks per request, newest first, back until 13 requests in a row hold nothing (a year: the account's start) or 2005; each stored as it comes; the notes of all of it at the end. The card: a moving bar and *Back to 22 Sep 2025* |
+| E7 | Nightscout (both apps) | *Bring back your history*: everything the site has, newest first, a page of 1000 at most every second (`PAGE_PAUSE`, Mac `pagePause`) until a short page; the row says *Bringing back readings: back to …*. The automatic fill keeps its 90-day look-back: it never asks for older days by itself, and only the last 90 days settle (its memory never lists years) |
+| E8 | CareLink online | unchanged, 90 days: its report API keeps 90 days. The row says *Download the last 90 days from …: all CareLink keeps*, home's tip stays *Bring back 90 days from CareLink* |
+
+**Measured on the emulator** (`medium_phone`, Android 16, a debug build; a LibreView-shaped file of a Libre 3, a
+historic reading every 5 minutes with scans, doses, meals and notes, opened with Sukrara from Downloads):
+
+| File | Rows | Import | App's Java heap, start → peak | PSS peak |
+|---|---|---|---|---|
+| 3 years, 31.1 MB | 325,375 | 32 s: 314,491 readings, 7,822 entries, 3,062 already here | 29 → 66 MB | 245 MB |
+| The same again | | 28 s: 0 added, 325,375 already here | | |
+| 10 years, 103.8 MB | 1,084,576 | 109 s: 1,050,247 readings, 26,072 entries | 21 → 94 MB | 293 MB |
+
+The spool was gone after each. Scrolling Import history during the second import: frames p50 38 ms, p90 69 ms, p99 121 ms
+(gfxinfo), against 42 / 69 / 105 ms scrolling the same page with no import (an emulator drawing in software): the page
+stays as responsive as it is.
+
+**Left out**:
+
+| Left out | Why |
+|---|---|
+| A foreground service for a long import | it runs in the app's scope like every import; a process the system ends keeps what was stored, and importing again adds only the rest |
+| Storing entries as they come | a note row joins its dose by device and minute, anywhere in the file; the entries are a few thousand, held until the end (and on *Stop*) |
+| The automatic fill reaching back further | the owner: "should not re-ask years on every run"; years come back by the person's ask, once |
+| Asking Tidepool for its oldest datum first | its data API has no such query; a year of empty requests is a few dozen requests |
 
 ## Open with Sukrara (#299, 2026-12-13)
 

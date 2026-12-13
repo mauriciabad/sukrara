@@ -364,8 +364,8 @@
     <string name="in_lv_interval">Upload every</string>
     <!-- Import history (Settings › Share with apps › Import history, setup's Bring your history back) -->
     <string name="in_import_title">Import history</string>
-    <string name="in_import_row_summary">The last 90 days from Tidepool, LibreView, CareLink or a file</string>
-    <string name="in_import_intro">Sukrara starts with an empty history. Bring back the last 90 days from where it already is: Tidepool, LibreView, CareLink or a file. Nothing is added twice: what is on this phone wins, and importing again only adds what is missing.</string>
+    <string name="in_import_row_summary">Everything from Tidepool, LibreView or a file; CareLink keeps 90 days</string>
+    <string name="in_import_intro">Sukrara starts with an empty history. Bring it back from where it already is: everything Tidepool, LibreView or a file has, and CareLink\'s last 90 days. Nothing is added twice: what is on this phone wins, and importing again only adds what is missing.</string>
     <string name="in_import_follower">Your history is the person you follow\'s: it comes from their phone, so there is nothing to import here.</string>
     <!-- Import history before setup is answered (no source yet) -->
     <string name="in_import_setup_first">Set up Sukrara first: it imports history only for your own glucose.</string>
@@ -375,8 +375,8 @@
     <string name="in_import_opened_again">Then open the file with Sukrara again.</string>
     <string name="in_import_opened_busy">Sukrara is already importing. When it ends, open the file with Sukrara again.</string>
     <string name="in_import_accounts_group">From your accounts</string>
-    <string name="in_import_tidepool_summary">Download the last 90 days from %1$s</string>
-    <string name="in_import_tidepool_summary_plain">Download the last 90 days from your Tidepool account</string>
+    <string name="in_import_tidepool_summary">Download everything from %1$s</string>
+    <string name="in_import_tidepool_summary_plain">Download everything from your Tidepool account</string>
     <string name="in_import_tidepool_sign_in">Sign in to Tidepool first</string>
     <string name="in_import_tidepool_sign_in_action">Sign in to Tidepool</string>
     <string name="in_import_libreview_summary">Sign in and tap Download glucose data: the file comes straight here</string>
@@ -401,7 +401,7 @@
     <!-- %1$s = the first day of the last 90 days, e.g. "14 Sep" -->
     <string name="in_import_carelink_steps">1. Open CareLink and sign in.\n2. Reports › Custom: from %1$s to today.\n3. Data export (CSV), at the bottom.\n4. Tap Open on the download and pick Sukrara, or choose the file here (several at once if CareLink splits the days).</string>
     <string name="in_import_carelink_open">Open CareLink</string>
-    <string name="in_import_carelink_online">Download the last 90 days from %1$s</string>
+    <string name="in_import_carelink_online">Download the last 90 days from %1$s: all CareLink keeps</string>
     <string name="in_import_carelink_sign_in">Sign in to CareLink first</string>
     <string name="in_import_carelink_continue">Continue: %1$d of %2$d days done</string>
     <string name="in_import_days">%1$d of %2$d days</string>
@@ -418,7 +418,7 @@
     <string name="in_import_err_unavailable">CareLink isn\'t answering (it may be under maintenance). What was added stays: import again later.</string>
     <string name="in_import_err_too_slow">CareLink took too long to prepare your history. What was added stays: import again.</string>
     <string name="in_carelink_history">Bring back 90 days</string>
-    <string name="in_carelink_history_summary">Readings, boluses and meals of the last 90 days from CareLink, never twice</string>
+    <string name="in_carelink_history_summary">Readings, boluses and meals of the last 90 days, all CareLink keeps, never twice</string>
     <string name="in_history_fills">Missing days come back by themselves</string>
     <string name="in_history_running">Coming back now</string>
     <string name="in_history_stopped">Stopped: tap to continue</string>
@@ -439,7 +439,9 @@
     <string name="in_import_file_summary">A Sukrara export (Export data with All time in the earlier app, or Everything on this phone), LibreView\'s file or CareLink\'s. Several at once</string>
     <!-- TalkBack: what a tap on an import row does ("double tap to import") -->
     <string name="in_import_action">import</string>
-    <string name="in_import_footer">Imported history shows on the graph and in reports, is kept 90 days and reaches your followers like the rest. It never goes to LibreView, Tidepool, Nightscout or Health Connect: they have it already or got it from the same place, and a second copy would count twice. Readings of the last 15 minutes are left to your sensor.</string>
+    <string name="in_import_footer">Imported history shows on the graph and in reports, stays with no time limit and reaches your followers like the rest. It never goes to LibreView, Tidepool, Nightscout or Health Connect: they have it already or got it from the same place, and a second copy would count twice. Readings of the last 15 minutes are left to your sensor.</string>
+    <!-- Tidepool import: how far back it got, %1$s = a day with its year, e.g. "3 Mar 2025" -->
+    <string name="in_import_reached">Back to %1$s</string>
     <string name="in_import_running_tidepool">Importing from Tidepool…</string>
     <string name="in_import_running_libreview">Importing LibreView\'s file…</string>
     <string name="in_import_running_file">Importing the file…</string>
@@ -465,9 +467,9 @@
         <item quantity="one">%d was already here</item>
         <item quantity="other">%d were already here</item>
     </plurals>
-    <plurals name="in_import_outside">
-        <item quantity="one">%d older than 90 days or from the last 15 minutes left out</item>
-        <item quantity="other">%d older than 90 days or from the last 15 minutes left out</item>
+    <plurals name="in_import_too_new">
+        <item quantity="one">%d from the last 15 minutes or later left out</item>
+        <item quantity="other">%d from the last 15 minutes or later left out</item>
     </plurals>
     <plurals name="in_import_skipped">
         <item quantity="one">%d row Sukrara doesn\'t keep left out (finger-sticks, ketones)</item>
@@ -513,9 +515,9 @@
     <string name="in_nss_treatments_off">Only glucose comes from the site</string>
     <string name="in_nss_open">Open Nightscout</string>
     <string name="in_nss_open_summary">Your site in the browser</string>
-    <string name="in_nss_history">Bring back 90 days</string>
-    <string name="in_nss_history_summary">Readings of the last 90 days from your site, never twice</string>
-    <string name="in_nss_history_pulling">Bringing back readings since %1$s · tap to stop</string>
+    <string name="in_nss_history">Bring back your history</string>
+    <string name="in_nss_history_summary">Every reading your site has, never twice</string>
+    <string name="in_nss_history_pulling">Bringing back readings: back to %1$s · tap to stop</string>
     <string name="in_nss_history_retrying">Your site didn\'t answer: it tries again later</string>
     <string name="in_history_stop_action">stop</string>
     <string name="in_tp_from_llu">Glucose from LibreLinkUp</string>

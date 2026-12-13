@@ -33,50 +33,50 @@
         }
       }
     },
-    "Bring Back 90 Days" : {
+    "Bring Back Your History" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bring Back 90 Days"
+            "value" : "Bring Back Your History"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recuperar 90 días"
+            "value" : "Recuperar tu historial"
           }
         }
       }
     },
-    "Read the site's readings of the last 90 days again, never twice" : {
+    "Read every reading your site has again, never twice" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Read the site's readings of the last 90 days again, never twice"
+            "value" : "Read every reading your site has again, never twice"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuelve a leer las lecturas del sitio de los últimos 90 días, nunca dos veces"
+            "value" : "Volver a leer todas las lecturas de tu sitio, nunca dos veces"
           }
         }
       }
     },
-    "Bringing back readings since %@…" : {
+    "Bringing back readings: back to %@…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bringing back readings since %@…"
+            "value" : "Bringing back readings: back to %@…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recuperando lecturas desde %@…"
+            "value" : "Recuperando lecturas, hasta el %@…"
           }
         }
       }
@@ -129,18 +129,18 @@
         }
       }
     },
-    "Readings of the last 90 days from your site, never twice" : {
+    "Every reading your site has, never twice" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readings of the last 90 days from your site, never twice"
+            "value" : "Every reading your site has, never twice"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las lecturas de los últimos 90 días de tu sitio, nunca dos veces"
+            "value" : "Todas las lecturas que tiene tu sitio, nunca dos veces"
           }
         }
       }

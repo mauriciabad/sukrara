@@ -271,7 +271,7 @@ internal fun SourceScreen(
                             },
                             pullHistory = {
                                 scope.launch {
-                                    graph.integrations.nightscoutSource.pullHistory(graph.clock.now().minus(java.time.Duration.ofDays(90)))
+                                    graph.integrations.nightscoutSource.pullHistory()
                                 }
                             },
                             stopPull = graph.integrations.nightscoutSource::stopPull,

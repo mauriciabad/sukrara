@@ -249,6 +249,6 @@ class HistoryImportTest {
         assertEquals(a, HistoryImport.treatmentId(ImportSource.File, "rapid|1792067696|2.5|"))
         assertTrue(a != HistoryImport.treatmentId(ImportSource.LibreView, "rapid|1792067696|2.5|"))
         assertTrue(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").matches(a))
-        assertTrue(Duration.ofDays(90) == HistoryImport.PERIOD)
+        assertTrue(Duration.ofDays(90) == HistoryImport.RECENT)
     }
 }

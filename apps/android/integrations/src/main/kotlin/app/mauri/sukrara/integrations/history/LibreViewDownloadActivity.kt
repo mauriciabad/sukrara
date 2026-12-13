@@ -195,23 +195,19 @@ class LibreViewDownloadActivity : ComponentActivity() {
         private const val EXTRA_RESULT = "result"
 
         /**
-         * Where the caught file waits for Import history (this app's cache, already cut to the days the import keeps:
-         * [HistoryTrim]; deleted once read, and when the page opens).
+         * Where the caught file waits for Import history (this app's cache, the whole file as LibreView gave it, #302;
+         * moved to the import's own when Import history takes it, deleted when the page opens).
          */
         fun inbox(context: Context): File = File(context.cacheDir, "libreview-download.csv")
 
-        /** How many rows the cut left out (beside [inbox]). */
-        private fun leftOutFile(context: Context): File = File(context.cacheDir, "libreview-download.left")
+        /** Where the page's file is written as it comes ([HistorySpool]), until it is whole and LibreView's glucose data. */
+        fun part(context: Context): File = File(context.cacheDir, "libreview-download.part")
 
         /** Leaves the caught file for Import history; false when the cache refused it. */
         fun keep(
             context: Context,
-            file: FileText,
-        ): Boolean =
-            runCatching {
-                leftOutFile(context).writeText(file.leftOut.toString())
-                inbox(context).writeText(file.text)
-            }.isSuccess
+            file: ImportText.Spooled,
+        ): Boolean = file.file.renameTo(inbox(context))
 
         /** Whether a caught file waits, left less than [WAITING] ago (its page closed without Import history taking it). */
         fun waiting(
@@ -219,29 +215,17 @@ class LibreViewDownloadActivity : ComponentActivity() {
             now: Long = System.currentTimeMillis(),
         ): Boolean = inbox(context).let { it.exists() && now - it.lastModified() in 0..WAITING_MS }
 
-        /** Reads and deletes [inbox]: the caught file, null when there is none. */
-        fun take(context: Context): FileText? =
-            try {
-                val f = inbox(context)
-                if (f.exists()) {
-                    FileText(
-                        f.readText(),
-                        leftOutFile(context)
-                            .takeIf { it.exists() }
-                            ?.readText()
-                            ?.trim()
-                            ?.toIntOrNull() ?: 0,
-                    )
-                } else {
-                    null
-                }
-            } finally {
-                drop(context)
-            }
+        /** Takes [inbox] for the import (moved out of the page's way; the import deletes it): null when there is none. */
+        fun take(context: Context): ImportText.Spooled? {
+            val f = inbox(context)
+            if (!f.exists()) return null
+            val to = File(HistorySpool.dir(context), "libreview.csv").also { it.parentFile?.mkdirs() }
+            return if (f.renameTo(to)) ImportText.Spooled(to) else null.also { drop(context) }
+        }
 
         private fun drop(context: Context) {
             inbox(context).delete()
-            leftOutFile(context).delete()
+            part(context).delete()
         }
 
         /** A caught file older than this is never imported by itself (the person may have moved on). */
@@ -343,12 +327,11 @@ private fun LibreViewPage(
                 strip = Strip.Taking
                 taken = Taken()
                 scope.launch {
-                    // the file streams in and is cut to the days the import keeps as it comes (never held whole)
-                    val trim = HistoryTrim(Instant.now())
-                    val read = readBlob(view, url, trim) { r, t -> taken = Taken(r, t) }
-                    val file =
-                        if (read.isFailure) null else withContext(Dispatchers.Default) { trim.finish()?.let { FileText(it, trim.dropped) } }
-                    val sizes = "chars=${trim.read} kept=${file?.text?.length ?: 0} left-out=${trim.dropped}"
+                    // the whole file streams to this app's cache as it comes (#302: never held whole)
+                    val spool = withContext(Dispatchers.IO) { HistorySpool(LibreViewDownloadActivity.part(context)) }
+                    val read = readBlob(view, url, spool) { r, t -> taken = Taken(r, t) }
+                    val file = withContext(Dispatchers.IO) { if (read.isFailure) null.also { spool.abandon() } else spool.finish() }
+                    val sizes = "chars=${spool.chars}"
                     strip =
                         when {
                             file == null -> {
@@ -356,7 +339,8 @@ private fun LibreViewPage(
                                 Strip.Failed
                             }
 
-                            !withContext(Dispatchers.Default) { LibreViewWeb.glucoseFile(file.text) } -> {
+                            !withContext(Dispatchers.Default) { LibreViewWeb.glucoseFile(spool.start) } -> {
+                                withContext(Dispatchers.IO) { file.delete() }
                                 log(LibreViewWeb.Outcome.NotGlucose, sizes)
                                 Strip.NotGlucose
                             }
@@ -591,22 +575,22 @@ private fun libreViewWebView(
     }
 
 /**
- * The `blob:` file the page made ([LibreViewWeb.pageBlob]) read back from the page into [trim], part by part ([progress]:
+ * The `blob:` file the page made ([LibreViewWeb.pageBlob]) read back from the page into [spool], part by part ([progress]:
  * characters read of all), or a failure whose message is the reason for the log (the browser's error name, `gone`,
  * `timeout`, `too big`). The page reads its own blob asynchronously ([LibreViewWeb.readScript]: LibreView's pages forbid
- * synchronous requests); on the main thread only the page's answers arrive, each part is decoded and cut off it. Only
+ * synchronous requests); on the main thread only the page's answers arrive, each part is decoded and written off it. Only
  * after the person's download; nothing is sent anywhere.
  */
 private suspend fun readBlob(
     view: WebView,
     url: String,
-    trim: HistoryTrim,
+    spool: HistorySpool,
     progress: (Long, Long) -> Unit,
 ): kotlin.Result<Unit> {
     val key = "sukraraFile" + UUID.randomUUID().toString().replace("-", "")
     return try {
         view.evaluate(LibreViewWeb.readScript(url, key))
-        withTimeoutOrNull(READ_TIMEOUT_MS) { readParts(view, key, trim, progress) } ?: failed("timeout")
+        withTimeoutOrNull(READ_TIMEOUT_MS) { readParts(view, key, spool, progress) } ?: failed("timeout")
     } finally {
         runCatching { view.evaluateJavascript(LibreViewWeb.dropScript(key), null) }
     }
@@ -614,12 +598,12 @@ private suspend fun readBlob(
 
 /**
  * The read's parts as [LibreViewWeb.pollScript] hands them over: asked for on the main thread (the page's answers
- * arrive there), each one decoded and cut into [trim] on another while the next is asked for (at most [AHEAD] waiting).
+ * arrive there), each one decoded and written to [spool] on another while the next is asked for (at most [AHEAD] waiting).
  */
 private suspend fun readParts(
     view: WebView,
     key: String,
-    trim: HistoryTrim,
+    spool: HistorySpool,
     progress: (Long, Long) -> Unit,
 ): kotlin.Result<Unit> =
     coroutineScope {
@@ -641,7 +625,7 @@ private suspend fun readParts(
                 parts.close()
             }
         val result =
-            withContext(Dispatchers.Default) {
+            withContext(Dispatchers.IO) {
                 var read = 0L
                 for (raw in parts) {
                     when (val p = LibreViewWeb.poll(raw)) {
@@ -654,10 +638,10 @@ private suspend fun readParts(
                         }
 
                         is LibreViewWeb.Poll.Part -> {
-                            trim.add(p.text)
+                            spool.add(p.text)
                             read += p.text.length
                             progress(read, p.total)
-                            if (trim.tooBig) return@withContext failed("too big")
+                            if (spool.tooBig) return@withContext failed("too big")
                             if (read >= p.total) return@withContext kotlin.Result.success(Unit)
                             if (p.text.isEmpty()) return@withContext failed("short")
                         }
@@ -669,7 +653,7 @@ private suspend fun readParts(
         result
     }
 
-/** Parts asked for ahead of the one being cut (each about [LibreViewWeb.PART_CHARS] characters). */
+/** Parts asked for ahead of the one being written (each about [LibreViewWeb.PART_CHARS] characters). */
 private const val AHEAD = 2
 
 private fun failed(reason: String): kotlin.Result<Unit> = kotlin.Result.failure(IllegalStateException(reason))

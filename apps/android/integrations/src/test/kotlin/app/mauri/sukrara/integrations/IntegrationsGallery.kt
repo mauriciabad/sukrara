@@ -268,7 +268,27 @@ class IntegrationsGallery {
                 },
             "import-running" to {
                 ImportContent(
-                    ImportUi(true, ImportState.Running(ImportSource.Tidepool, 5, 14, ImportTally(readings = 1440, entries = 37)), true),
+                    ImportUi(
+                        true,
+                        ImportState.Running(
+                            ImportSource.Tidepool,
+                            5,
+                            0,
+                            ImportTally(readings = 1440, entries = 37),
+                            reached = now - Duration.ofDays(400),
+                        ),
+                        true,
+                    ),
+                    ImportActions(),
+                )
+            },
+            "import-running-file" to {
+                ImportContent(
+                    ImportUi(
+                        true,
+                        ImportState.Running(ImportSource.LibreView, 41_000, 60_800, ImportTally(readings = 143_095, entries = 3120)),
+                        true,
+                    ),
                     ImportActions(),
                 )
             },
@@ -278,7 +298,7 @@ class IntegrationsGallery {
                         true,
                         ImportState.Done(
                             ImportSource.LibreView,
-                            ImportTally(8640, 212, alreadyHere = 310, outsidePeriod = 1200, skipped = 4),
+                            ImportTally(8640, 212, alreadyHere = 310, tooNew = 3, skipped = 4),
                             now,
                         ),
                         false,

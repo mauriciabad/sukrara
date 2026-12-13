@@ -11,6 +11,8 @@ import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import java.io.Reader
+import java.io.StringReader
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -74,42 +76,175 @@ object HistoryCsv {
         ) : Result
     }
 
-    /** Reads [text]. [now] (when known) settles a file whose dates fit both day first and month first: see [FileDates]. */
+    /** Reads [text] whole ([scan], then [Rows]). [now] (when known) settles a file whose dates fit both day first and month first: see [FileDates]. */
     fun parse(
         text: String,
         zone: ZoneId,
         now: Instant? = null,
     ): Result {
-        val body = text.removePrefix("\uFEFF")
-        val (rows, headerAt) =
-            SEPARATORS
-                .asSequence()
-                .map { sep -> rows(body, sep).let { r -> r to r.indexOfFirst { isHeader(it) } } }
-                .firstOrNull { it.second >= 0 }
-                ?: return Result.Refused(FileProblem.NotGlucoseData)
-        val header = rows[headerAt]
-        val mmol = header.getOrNull(4).orEmpty().contains("mmol", ignoreCase = true)
-        val ours = header.getOrNull(19).orEmpty().startsWith("Time (ISO") || rows.take(headerAt).any { "Sukrara" in it }
-        val source = if (ours) ImportSource.File else ImportSource.LibreView
-        val data = rows.drop(headerAt + 1).filter { it.size >= 14 && it[3].trim().toIntOrNull() != null }
-        val times = localTimes(data, zone, now) ?: return Result.Refused(FileProblem.UnknownDates(firstUnread(data, now, zone)))
+        val layout =
+            when (val s = scan(StringReader(text), zone, now)) {
+                is Scan.Refused -> return Result.Refused(s.why)
+                is Scan.Ok -> s.layout
+            }
+        val part = Part()
+        Rows(StringReader(text), layout, zone).next(Int.MAX_VALUE, part)
+        return Result.Ok(FileHistory(layout.source, part.readings, mergeNotes(part.treatments, part.places), part.skipped))
+    }
 
+    /** What the first pass ([scan]) found: how to read the rows ([Rows]). */
+    internal data class Layout(
+        val separator: Char,
+        val mmol: Boolean,
+        val source: ImportSource,
+        /** The order of the file's local dates; null when it has none (every row has its ISO time). */
+        val order: FileDates.Order?,
+        val oldestFirst: Boolean,
+        /** Records before the data: the lines above the column row, and the column row. */
+        val head: Int,
+    )
+
+    internal sealed interface Scan {
+        data class Ok(
+            val layout: Layout,
+        ) : Scan
+
+        data class Refused(
+            val why: FileProblem,
+        ) : Scan
+    }
+
+    /**
+     * The first pass over a file (#302: LibreView's holds years, read a record at a time, never whole): its column row in
+     * the first [HEAD_LINES] records (else [FileProblem.NotGlucoseData]), the unit and whose file it is from the column
+     * row, and the one order all its local dates fit ([FileDates.Vote]: else [FileProblem.UnknownDates] with the first
+     * one that doesn't). [progress] gets the characters read so far, now and then.
+     */
+    internal fun scan(
+        reader: Reader,
+        zone: ZoneId,
+        now: Instant?,
+        progress: (Long) -> Unit = {},
+    ): Scan {
+        val records = Records(reader)
+        val before = ArrayList<String>()
+        var sep: Char? = null
+        var header: List<String>? = null
+        while (header == null) {
+            val record = records.next() ?: return Scan.Refused(FileProblem.NotGlucoseData)
+            for (s in SEPARATORS) {
+                val row = cells(record, s)
+                if (isHeader(row)) {
+                    sep = s
+                    header = row
+                    break
+                }
+            }
+            if (header == null) {
+                before += record
+                if (before.size >= HEAD_LINES) return Scan.Refused(FileProblem.NotGlucoseData)
+            }
+        }
+        val separator = sep!!
+        val mmol = header.getOrNull(4).orEmpty().contains("mmol", ignoreCase = true)
+        val ours = header.getOrNull(19).orEmpty().startsWith("Time (ISO") || before.any { "Sukrara" in cells(it, separator) }
+        val vote = FileDates.Vote(now?.atZone(zone)?.toLocalDateTime())
+        var dated = 0
+        var count = 0
+        while (true) {
+            val record = records.next() ?: break
+            if (++count % PROGRESS_EVERY == 0) progress(records.chars)
+            val row = cells(record, separator)
+            if (!data(row) || iso(row) != null || row[2].isBlank()) continue
+            val parts = FileDates.split(row[2]) ?: return Scan.Refused(FileProblem.UnknownDates(row[2].trim()))
+            vote.add(parts, row[2])
+            dated++
+        }
+        progress(records.chars)
+        val order =
+            if (dated == 0) {
+                null
+            } else {
+                vote.order() ?: return Scan.Refused(FileProblem.UnknownDates(vote.misfit().orEmpty()))
+            }
+        val source = if (ours) ImportSource.File else ImportSource.LibreView
+        return Scan.Ok(Layout(separator, mmol, source, order, order?.let(vote::oldestFirst) ?: true, before.size + 1))
+    }
+
+    /** What [Rows.next] read: readings, entries (each with its device and minute, for [mergeNotes]) and rows skipped. */
+    internal class Part {
         val readings = ArrayList<Reading>()
         val treatments = ArrayList<TreatmentRecord>()
-        // each entry's device (name + serial) and minute: a note row joins a dose of the same device and minute
         val places = ArrayList<String>()
         var skipped = 0
-        for ((i, row) in data.withIndex()) {
-            val at = iso(row) ?: times[i]
-            if (at == null) {
-                skipped++
-                continue
+    }
+
+    /**
+     * The second pass: a file's rows as readings and entries, in the file's order, [Layout] as [scan] found it. Time:
+     * Sukrara's ISO column when it has one, else `Device Timestamp` in [zone] read in the file's order; per device (its
+     * serial), the hour a clock change repeats follows that device's own direction.
+     */
+    internal class Rows(
+        reader: Reader,
+        private val layout: Layout,
+        private val zone: ZoneId,
+    ) {
+        private val records = Records(reader)
+        private val previous = HashMap<String, Instant>()
+        private var started = false
+
+        /** Characters read so far. */
+        val chars: Long get() = records.chars
+
+        /** Reads up to [max] records into [into]; false once the file has ended. */
+        fun next(
+            max: Int,
+            into: Part,
+        ): Boolean {
+            if (!started) {
+                repeat(layout.head) { records.next() }
+                started = true
             }
+            var n = 0
+            while (n < max) {
+                val record = records.next() ?: return false
+                n++
+                val row = cells(record, layout.separator)
+                if (!data(row)) continue
+                row(row, into)
+            }
+            return true
+        }
+
+        private fun time(row: List<String>): Instant? {
+            iso(row)?.let { return it }
+            if (row[2].isBlank()) return null
+            val local = FileDates.split(row[2])?.let { p -> layout.order?.let { FileDates.local(p, it) } } ?: return null
+            return FileDates.instant(local, zone, previous[row[1]], layout.oldestFirst).also { previous[row[1]] = it }
+        }
+
+        private fun row(
+            row: List<String>,
+            into: Part,
+        ) {
+            val source = layout.source
+            val at = time(row)
+            if (at == null) {
+                into.skipped++
+                return
+            }
+            val treatments = into.treatments
             val before = treatments.size
             when (row[3].trim().toInt()) {
                 0, 1 -> {
-                    val mgdl = glucose(row[if (row[3].trim() == "0") 4 else 5], mmol)
-                    if (mgdl == null) skipped++ else readings += Reading(at, mgdl, row.getOrNull(20)?.let(::number), source.readings)
+                    val mgdl = glucose(row[if (row[3].trim() == "0") 4 else 5], layout.mmol)
+                    if (mgdl ==
+                        null
+                    ) {
+                        into.skipped++
+                    } else {
+                        into.readings += Reading(at, mgdl, row.getOrNull(20)?.let(::number), source.readings)
+                    }
                 }
 
                 4 -> {
@@ -122,26 +257,85 @@ object HistoryCsv {
                             rapid?.takeIf { it > 0 }?.let { entry(source, TreatmentKind.RapidInsulin, it, at, row) },
                             long?.takeIf { it > 0 }?.let { entry(source, TreatmentKind.LongInsulin, it, at, row) },
                         )
-                    if (made.isEmpty()) skipped++ else treatments += made
+                    if (made.isEmpty()) into.skipped++ else treatments += made
                 }
 
                 5 -> {
                     val grams = number(row[9])?.takeIf { it > 0 }
-                    if (grams == null) skipped++ else treatments += entry(source, TreatmentKind.Carbs, grams, at, row)
+                    if (grams == null) into.skipped++ else treatments += entry(source, TreatmentKind.Carbs, grams, at, row)
                 }
 
                 6 -> {
-                    if (note(row).isBlank()) skipped++ else treatments += entry(source, TreatmentKind.Note, 0.0, at, row)
+                    if (note(row).isBlank()) into.skipped++ else treatments += entry(source, TreatmentKind.Note, 0.0, at, row)
                 }
 
                 else -> {
-                    skipped++
+                    into.skipped++
                 }
             }
-            repeat(treatments.size - before) { places += "${row[0].trim()}|${row[1].trim()}|${at.epochSecond / 60}" }
+            repeat(treatments.size - before) { into.places += "${row[0].trim()}|${row[1].trim()}|${at.epochSecond / 60}" }
         }
-        return Result.Ok(FileHistory(source, readings, mergeNotes(treatments, places), skipped))
     }
+
+    /**
+     * A file's CSV records one at a time (RFC 4180: a record ends at a line break outside quotes, so a quoted note may
+     * hold one), never the whole text; a byte-order mark before the first is dropped.
+     */
+    internal class Records(
+        private val reader: Reader,
+    ) {
+        private val buf = CharArray(64 * 1024)
+        private var len = 0
+        private var pos = 0
+        private var first = true
+
+        /** Characters read so far. */
+        var chars: Long = 0
+            private set
+
+        /** The next record with its line break (the last one maybe without), or null at the end. */
+        fun next(): String? {
+            val record = StringBuilder()
+            var quoted = false
+            while (true) {
+                if (pos >= len) {
+                    len = reader.read(buf).coerceAtLeast(0)
+                    pos = 0
+                    if (len == 0) break
+                }
+                val c = buf[pos++]
+                chars++
+                if (first) {
+                    first = false
+                    if (c == '\uFEFF') continue
+                }
+                record.append(c)
+                if (c == '"') {
+                    quoted = !quoted
+                } else if (c == '\n' && !quoted) {
+                    return record.toString()
+                }
+            }
+            return if (record.isEmpty()) null else record.toString()
+        }
+    }
+
+    /** A record's cells: split by [sep] when it holds no quote (most rows: fast), else as [rows] reads it. */
+    private fun cells(
+        record: String,
+        sep: Char,
+    ): List<String> =
+        if (record.indexOf('"') < 0) {
+            record.trimEnd('\r', '\n').split(sep)
+        } else {
+            rows(record, sep).firstOrNull().orEmpty()
+        }
+
+    /** A data row: enough cells and a record type. */
+    private fun data(row: List<String>): Boolean = row.size >= 14 && row[3].trim().toIntOrNull() != null
+
+    /** Records [scan] reads between two calls of its progress. */
+    private const val PROGRESS_EVERY = 2_000
 
     /**
      * A note row on the same minute as a dose of the same device becomes that dose's note (#228): the Libre app sends a
@@ -201,46 +395,6 @@ object HistoryCsv {
                 null
             }
         }
-
-    /**
-     * Each row's instant from its `Device Timestamp` (null: an ISO row, or no time), all in the one layout the file
-     * fits; null when some time can't be read in it.
-     */
-    private fun localTimes(
-        data: List<List<String>>,
-        zone: ZoneId,
-        now: Instant?,
-    ): List<Instant?>? {
-        val parts = data.map { row -> if (iso(row) != null || row[2].isBlank()) null else (FileDates.split(row[2]) ?: return null) }
-        val cells = parts.filterNotNull()
-        if (cells.isEmpty()) return parts.map { null }
-        val order = FileDates.orderFor(cells, now?.atZone(zone)?.toLocalDateTime()) ?: return null
-        val local = parts.map { p -> p?.let { FileDates.local(it, order) } }
-        val oldestFirst = FileDates.oldestFirst(local.filterNotNull())
-        // per device (its serial): the clock change's repeated hour follows that device's own order
-        val previous = HashMap<String, Instant>()
-        return local.mapIndexed { i, t ->
-            t?.let { FileDates.instant(it, zone, previous[data[i][1]], oldestFirst).also { at -> previous[data[i][1]] = at } }
-        }
-    }
-
-    /** The first time the file's best-fitting layout can't read (what the error shows). */
-    private fun firstUnread(
-        data: List<List<String>>,
-        now: Instant?,
-        zone: ZoneId,
-    ): String {
-        val cells = data.filter { iso(it) == null && it[2].isNotBlank() }.map { it[2] }
-        cells.firstOrNull { FileDates.split(it) == null }?.let { return it.trim() }
-        val parts = cells.map { FileDates.split(it)!! }
-        val best = FileDates.Order.entries.maxBy { FileDates.fits(parts, it) }
-        return cells
-            .zip(parts)
-            .firstOrNull { FileDates.local(it.second, best) == null }
-            ?.first
-            ?.trim()
-            ?: cells.firstOrNull()?.trim().orEmpty()
-    }
 
     /** A glucose cell: a number (mg/dL, or mmol/L with `.` or `,`), or LO / HI; null when it's empty or not a value. */
     private fun glucose(

@@ -182,14 +182,16 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Your whole history stays: every reading and treatment, with no time limit, on the phone and the Mac (a follower's
   too), and Sukrara stays as fast after years.
 - Your doctor or clinic still gets your data through LibreView or Tidepool.
-- Bring your last 90 days back from Tidepool, LibreView (you sign in on LibreView's own page inside Sukrara and tap
-  its download: the file comes straight in, no Downloads folder or file picker), CareLink (downloaded with the MiniMed
-  source's CareLink sign-in, or its export file: glucose, manual boluses and meals, never automatic doses) or a file
-  (Settings › Share with apps › Import history). A CSV you open with Sukrara (*Open* on your browser's download, *Open
-  with* in Files) is imported at once. With your own CareLink signed in or your own Nightscout site, missing
-  days come back by themselves: at setup, after a reinstall or a gap, never twice (a stop sticks). In a new source's
-  first days, while the metrics lack readings, home offers it once: *Bring back 90 days from CareLink* or *from
-  Nightscout* (when it couldn't fill by itself), LibreView.
+- Bring your history back: everything Tidepool, LibreView (you sign in on LibreView's own page inside Sukrara and tap
+  its download: the whole file comes straight in, no Downloads folder or file picker) or a file holds, years of it,
+  with progress and *Stop*; CareLink's last 90 days, all it keeps (downloaded with the MiniMed source's CareLink
+  sign-in, or its export file: glucose, manual boluses and meals, never automatic doses) (Settings › Share with apps ›
+  Import history). A CSV you open with Sukrara (*Open* on your browser's download, *Open with* in Files) is imported at
+  once. Your own Nightscout site's *Bring back your history* reads everything the site has. With your own CareLink
+  signed in or your own Nightscout site, missing days of the last 90 come back by themselves: at setup, after a
+  reinstall or a gap, never twice (a stop sticks). In a new source's first days, while the metrics lack readings, home
+  offers it once: *Bring back 90 days from CareLink* or *Bring back your history from Nightscout* (when it couldn't
+  fill by itself), from LibreView.
 - Import/export your history and settings (Settings › Import and export).
 - Gamification: cool visual effects from 90% time in range. (More TBD)
 - The home screen widget shows a lot of useful data, cleanly:

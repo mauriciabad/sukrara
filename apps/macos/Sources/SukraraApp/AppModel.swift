@@ -557,7 +557,7 @@ public final class AppModel {
     func apply(nightscout snapshot: NightscoutSnapshot) {
         let wasMonitoring = monitoring
         // a history read-back just ended (#299): the 90 days are read again for the metrics, the graph and the report
-        let readBack = nightscoutSnapshot.bringingBackSince != nil && snapshot.bringingBackSince == nil
+        let readBack = nightscoutSnapshot.bringingBackTo != nil && snapshot.bringingBackTo == nil
         nightscoutSnapshot = snapshot
         monitoringChanged(from: wasMonitoring)
         onNightscout?(snapshot)
@@ -772,7 +772,7 @@ public final class AppModel {
         toNightscout { await $0.retry() }
     }
 
-    /// *Bring Back 90 Days* on the Nightscout source (the person's ask; #299).
+    /// *Bring Back Your History* on the Nightscout source (the person's ask: everything the site has; #299, #302).
     func bringBackNightscout() {
         guard nightscoutSent != nil else { return }
         toNightscout { await $0.bringBack() }

@@ -122,23 +122,7 @@ internal object FileDates {
     fun orderFor(
         cells: List<Parts>,
         now: LocalDateTime?,
-    ): Order? {
-        val fitting =
-            Order.entries.mapNotNull { o ->
-                val times = cells.map { local(it, o) ?: return@mapNotNull null }
-                o to times
-            }
-        if (fitting.size <= 1) return fitting.singleOrNull()?.first
-        return fitting
-            .minWith(
-                compareBy<Pair<Order, List<LocalDateTime>>>(
-                    { disorder(it.second) },
-                    { future(it.second, now) },
-                    { distance(it.second, now) },
-                    { it.first.ordinal },
-                ),
-            ).first
-    }
+    ): Order? = Vote(now).apply { cells.forEach { add(it, "") } }.order()
 
     /** How many cells [order] reads (the best order's misfits are what the error shows). */
     fun fits(
@@ -146,32 +130,85 @@ internal object FileDates {
         order: Order,
     ): Int = cells.count { local(it, order) != null }
 
-    /** Steps against the file's direction: a file in time order (oldest or newest first) has few, a day / month swap many. */
-    private fun disorder(times: List<LocalDateTime>): Int {
-        val steps = times.zipWithNext()
-        val back = steps.count { (a, b) -> b.isBefore(a) }
-        val forward = steps.count { (a, b) -> b.isAfter(a) }
-        return minOf(back, forward)
-    }
+    /**
+     * [orderFor] counted a cell at a time ([add], in the file's order), so a file of years is never held to choose its
+     * order (#302): per order, whether every cell fits, the first one that doesn't, the steps against the file's
+     * direction (a day / month swap scatters the rows), the cells more than a day ahead of [now] and the newest one.
+     */
+    class Vote(
+        private val now: LocalDateTime?,
+    ) {
+        private val tallies = Order.entries.map { Tally(it) }
 
-    /** Cells more than a day ahead of [now] (a time zone apart is fine). */
-    private fun future(
-        times: List<LocalDateTime>,
-        now: LocalDateTime?,
-    ): Int = if (now == null) 0 else times.count { it.isAfter(now.plusDays(1)) }
+        private class Tally(
+            val order: Order,
+        ) {
+            var fits = 0
+            var misfit: String? = null
+            var previous: LocalDateTime? = null
+            var back = 0
+            var forward = 0
+            var steps = 0
+            var future = 0
+            var newest: LocalDateTime? = null
+        }
 
-    /** How far the newest cell is from [now], in minutes. */
-    private fun distance(
-        times: List<LocalDateTime>,
-        now: LocalDateTime?,
-    ): Long {
-        if (now == null) return 0
-        val newest = times.max()
-        return kotlin.math.abs(
-            java.time.Duration
-                .between(newest, now)
-                .toMinutes(),
-        )
+        /** Counts [p] (its [cell] as written: the error's example when it is the first one an order can't read). */
+        fun add(
+            p: Parts,
+            cell: String,
+        ) {
+            for (t in tallies) {
+                val at = local(p, t.order)
+                if (at == null) {
+                    if (t.misfit == null) t.misfit = cell.trim()
+                    continue
+                }
+                t.fits++
+                t.previous?.let { before ->
+                    t.steps++
+                    if (at.isBefore(before)) {
+                        t.back++
+                    } else if (at.isAfter(before)) {
+                        t.forward++
+                    }
+                }
+                t.previous = at
+                if (now != null && at.isAfter(now.plusDays(1))) t.future++
+                if (t.newest?.let { at.isAfter(it) } != false) t.newest = at
+            }
+        }
+
+        /** The order every cell counted fits (see the class), or null when none does. */
+        fun order(): Order? {
+            val fitting = tallies.filter { it.misfit == null }
+            if (fitting.size <= 1) return fitting.singleOrNull()?.order
+            return fitting
+                .minWith(
+                    compareBy<Tally>(
+                        { minOf(it.back, it.forward) },
+                        { it.future },
+                        { t ->
+                            if (now == null) {
+                                0
+                            } else {
+                                kotlin.math.abs(
+                                    java.time.Duration
+                                        .between(t.newest, now)
+                                        .toMinutes(),
+                                )
+                            }
+                        },
+                        { it.order.ordinal },
+                    ),
+                ).order
+        }
+
+        /** Whether [order]'s times run oldest first (most steps forward). */
+        fun oldestFirst(order: Order): Boolean = tallies.first { it.order == order }.let { it.steps - it.back >= it.back }
+
+        /** The first cell the best-fitting order can't read (what the error shows); null when one reads them all. */
+        fun misfit(): String? = if (order() != null) null else tallies.maxBy { it.fits }.misfit
     }
 
     /**
@@ -193,12 +230,6 @@ internal object FileDates {
         } else {
             if (later <= previous) later else earlier
         }
-    }
-
-    /** Whether the times run oldest first (most steps forward). */
-    fun oldestFirst(times: List<LocalDateTime>): Boolean {
-        val steps = times.zipWithNext()
-        return steps.count { (a, b) -> !b.isBefore(a) } >= steps.count { (a, b) -> b.isBefore(a) }
     }
 
     /** The cell's layout without its numbers (digits → `0`): for the log and a problem report, never a reading's time. */

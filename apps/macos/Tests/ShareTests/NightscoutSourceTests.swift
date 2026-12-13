@@ -41,6 +41,8 @@ import Testing
         /// Entries answer every 5 minutes of the asked range (`$gte` to `$lt` or `nowMs`), newest first, `count` at most.
         let ranged = Mutex(false)
         let nowMs = Mutex(0.0)
+        /// The site's first reading (ms): ranged entries stop there.
+        let oldestMs = Mutex(0.0)
         /// The status a read-back page (an upper `$lt`) gets, and how long it takes.
         let pullStatus = Mutex(200)
         let pullDelay = Mutex(0.0)
@@ -51,7 +53,8 @@ import Testing
             let lt = Double(r.query("find[date][$lt]") ?? "") ?? (nowMs.withLock { $0 } + 1)
             var t = floor((lt - 1) / 300_000) * 300_000
             var out: [[String: Any]] = []
-            while t >= gte && out.count < count {
+            let first = max(gte, oldestMs.withLock { $0 })
+            while t >= first && out.count < count {
                 out.append(["type": "sgv", "sgv": 120, "date": t, "device": "xDrip-DexcomG7"])
                 t -= 300_000
             }
@@ -126,6 +129,12 @@ import Testing
         let http: FakeNightscoutHTTP
         let store: InMemoryReadingsStore
         let dir: URL
+        /// Each pause between two read-back pages (s), taken at once.
+        let pauses: Pauses
+    }
+
+    final class Pauses: Sendable {
+        let taken = Mutex<[Double]>([])
     }
 
     func rig(_ site: Site, offline: Bool = false, kept: Bool = false) -> Rig {
@@ -134,11 +143,13 @@ import Testing
         }
         let dir = FileManager.default.temporaryDirectory.appending(path: "ns-test-\(UUID().uuidString)")
         let store = InMemoryReadingsStore()
+        let pauses = Pauses()
         let source = NightscoutSource(
             http: http, store: store, state: JSONFileStore(url: dir.appending(path: "state.json")),
             kept: kept ? dir.appending(path: "kept") : nil, clock: clock,
-            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
-        return Rig(source: source, http: http, store: store, dir: dir)
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) },
+            pause: { s in pauses.taken.withLock { $0.append(s) } })
+        return Rig(source: source, http: http, store: store, dir: dir, pauses: pauses)
     }
 
     /// The first snapshot that satisfies `ok` (nil after 5 s).
@@ -376,9 +387,11 @@ import Testing
 
     // MARK: the automatic history fill (#299)
 
-    func ranged(_ site: Site) -> Site {
+    /// A site with a reading every 5 minutes from `days` ago to now.
+    func ranged(_ site: Site, days: Double = 120) -> Site {
         site.ranged.withLock { $0 = true }
         site.nowMs.withLock { $0 = clock.now.timeIntervalSince1970 * 1000 }
+        site.oldestMs.withLock { $0 = (clock.now.timeIntervalSince1970 - days * 86_400) * 1000 }
         return site
     }
 
@@ -392,7 +405,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: r.dir) }
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
         let s = try #require(await wait(r.source) { $0.fill == .fills && !pulls(r).isEmpty })
-        #expect(s.bringingBackSince == nil)
+        #expect(s.bringingBackTo == nil)
         // the 89 days before the live day are in the store, from the site's own read-back
         let old = try await r.store.load(since: clock.now.addingTimeInterval(-90 * 86_400))
         #expect(old.filter { $0.t < clock.now.addingTimeInterval(-86_400) }.count > 88 * 288)
@@ -419,7 +432,7 @@ import Testing
         _ = try #require(await wait(r.source) { $0.fill == .running })
         await r.source.stopBringingBack()
         let stopped = try #require(await wait(r.source) { $0.fill == .stopped })
-        #expect(stopped.bringingBackSince == nil)
+        #expect(stopped.bringingBackTo == nil)
         let asked = pulls(r).count
         #expect(asked <= 2)
         // a day later: the reads go on, nothing comes back by itself
@@ -430,7 +443,7 @@ import Testing
         _ = await wait(r.source) { $0.lastAnswer == clock.now }
         try await Task.sleep(for: .milliseconds(300))
         #expect(pulls(r).count == asked)
-        // *Bring Back 90 Days*: it reads back, and fills by itself again after
+        // *Bring Back Your History*: it reads back, and fills by itself again after
         await r.source.bringBack()
         _ = try #require(await wait(r.source) { $0.fill == .fills && pulls(r).count > asked })
         await r.source.set(nil)
@@ -452,6 +465,61 @@ import Testing
         _ = await wait(r.source) { $0.lastAnswer == clock.now }
         try await Task.sleep(for: .milliseconds(300))
         #expect(pulls(r).count == asked)
+        await r.source.set(nil)
+    }
+
+    /// #302: the person's ask reads back everything the site has, a page at a time with a pause between, past the 90
+    /// days the fill looks after, until the site's first reading; only those 90 days settle.
+    @Test func bringingBackYourHistoryReadsEverythingTheSiteHas() async throws {
+        let site = ranged(Site(), days: 400)
+        let r = rig(site)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        _ = try #require(await wait(r.source) { $0.fill == .fills && !pulls(r).isEmpty })
+        let filled = pulls(r).count
+        // the fill alone stayed inside its 90 days
+        let byItself = try await r.store.load(since: .distantPast)
+        #expect(try #require(byItself.first).t > clock.now.addingTimeInterval(-91 * 86_400))
+        r.pauses.taken.withLock { $0 = [] }
+        await r.source.bringBack()
+        _ = try #require(await wait(r.source) { $0.fill == .fills && pulls(r).count > filled })
+        let asked = Array(pulls(r).dropFirst(filled))
+        // from the epoch, newest page first, until the site's first reading (a short page)
+        #expect(asked.allSatisfy { $0.query("find[date][$gte]") == "0" })
+        #expect(asked.count == Int((399.0 * 288 / 1000).rounded(.up)))
+        // a pause between pages, none before the first
+        #expect(r.pauses.taken.withLock { $0 } == Array(repeating: NightscoutSource.pagePause, count: asked.count - 1))
+        let all = try await r.store.load(since: .distantPast)
+        #expect(try #require(all.first).t < clock.now.addingTimeInterval(-399 * 86_400))
+        #expect(all.count >= 399 * 288)
+        // only the days the fill looks after are remembered
+        let state = try JSONDecoder().decode(
+            NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
+        let oldest = HistoryFill.shift(
+            HistoryFill.day(of: clock.now, .current), by: -(NightscoutSource.fillDays - 1), .current)
+        #expect(state.fill?.settled.keys.allSatisfy { $0 >= oldest } == true)
+        #expect((state.fill?.settled.count ?? 0) <= NightscoutSource.fillDays)
+        await r.source.set(nil)
+    }
+
+    /// *Stop* in the middle of a long read-back: what came stays, the row said how far back it had got, and it sticks.
+    @Test func aStoppedReadBackKeepsWhatCame() async throws {
+        let site = ranged(Site(), days: 400)
+        let r = rig(site)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        _ = try #require(await wait(r.source) { $0.fill == .fills && !pulls(r).isEmpty })
+        site.pullDelay.withLock { $0 = 0.05 }
+        await r.source.bringBack()
+        let far = clock.now.addingTimeInterval(-150 * 86_400)
+        let going = try #require(await wait(r.source) { ($0.bringingBackTo ?? .distantFuture) < far })
+        #expect(going.fill == .running)
+        await r.source.stopBringingBack()
+        let stopped = try #require(await wait(r.source) { $0.fill == .stopped })
+        #expect(stopped.bringingBackTo == nil)
+        let kept = try await r.store.load(since: .distantPast)
+        #expect(try #require(kept.first).t < far)
+        #expect(try #require(kept.first).t > clock.now.addingTimeInterval(-399 * 86_400))
         await r.source.set(nil)
     }
 }

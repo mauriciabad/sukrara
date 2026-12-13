@@ -30,7 +30,7 @@ import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.history.FillStatus
-import app.mauri.sukrara.integrations.ui.since
+import app.mauri.sukrara.integrations.ui.dayWithYear
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -143,7 +143,7 @@ fun NightscoutSourceRows(
                 if (pulling != null) actions.stopPull else actions.pullHistory,
                 summary =
                     if (pulling != null) {
-                        stringResource(R.string.in_nss_history_pulling, since(pulling, now))
+                        stringResource(R.string.in_nss_history_pulling, dayWithYear(pulling))
                     } else {
                         stringResource(
                             when (view.fill) {

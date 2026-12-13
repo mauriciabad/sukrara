@@ -143,6 +143,7 @@ import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.designsystem.state.StateKind
 import app.mauri.sukrara.designsystem.state.StateScreen
 import app.mauri.sukrara.feature.home.banners.BannerKind
+import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.graph.A11y
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
@@ -1662,7 +1663,11 @@ private fun banner(
             Banner(
                 kind.name,
                 DsR.drawable.ds_ic_history,
-                stringResource(R.string.banner_history_title, place.service),
+                if (place == HistoryPlace.CareLink) {
+                    stringResource(R.string.banner_history_title_carelink)
+                } else {
+                    stringResource(R.string.banner_history_title, place.service)
+                },
                 stringResource(R.string.banner_history_text, place.service),
                 stringResource(R.string.banner_history_action),
                 {

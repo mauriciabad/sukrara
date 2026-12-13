@@ -44,8 +44,8 @@ data class ImportTally(
     val entries: Int = 0,
     /** Readings and entries that were here already (or the same one twice in what was read). */
     val alreadyHere: Int = 0,
-    /** Older than the history the phone keeps ([HistoryImport.PERIOD]), or newer than [HistoryImport.NEWEST_AGE]. */
-    val outsidePeriod: Int = 0,
+    /** Newer than [HistoryImport.NEWEST_AGE] (the sensor's), in the future, or (CareLink online) older than its 90 days. */
+    val tooNew: Int = 0,
     /** Rows that are nothing Sukrara keeps (finger-sticks, ketones, food in servings). */
     val skipped: Int = 0,
     /** CareLink's: automatic doses and pump events (basal, suspends, alerts, sensor errors…), which Sukrara doesn't keep. */
@@ -96,12 +96,17 @@ sealed interface ImportState {
 
     data class Running(
         val source: ImportSource,
-        /** Weeks of history done of [steps] (a file: weeks of it). */
+        /**
+         * Done of [steps]: a file's kilo-characters read (twice: its dates first), CareLink's windows; [steps] 0 = not
+         * known ahead (Tidepool: [reached] says how far back it got).
+         */
         val step: Int,
         val steps: Int,
         val tally: ImportTally,
         /** CareLink online: the days, CareLink's first day, the window asked for and what it waits on. */
         val online: OnlineProgress? = null,
+        /** Tidepool: the oldest day asked for so far (it reaches back until a year of nothing). */
+        val reached: Instant? = null,
     ) : ImportState
 
     data class Done(
@@ -131,18 +136,20 @@ sealed interface ImportState {
 }
 
 /**
- * Import history (Settings › Share with apps › Import history, and setup's *Bring your history back*): the last
- * [HistoryImport.PERIOD] from Tidepool's data API, LibreView's file, CareLink's export ([CareLinkCsv]: several files at
- * once, each pump placed on its own clock) or a Sukrara export, through THE import path ([HistoryImportStore]), one week
- * at a time. CareLink's boluses and meals are left out (counted) while *Boluses and meals from the pump* is off
+ * Import history (Settings › Share with apps › Import history, and setup's *Bring your history back*): everything
+ * Tidepool's data API, LibreView's file, CareLink's export ([CareLinkCsv]: several files at once, each pump placed on
+ * its own clock) or a Sukrara export holds (#302), through THE import path ([HistoryImportStore]), one week per
+ * transaction. A file is read a record at a time from its spool ([ImportText]), twice for LibreView's layout (its dates
+ * first, [HistoryCsv.scan]): years of history never sit in memory. CareLink's boluses and meals are left out (counted) while *Boluses and meals from the pump* is off
  * ([pumpEntries]). Online, CareLink's report API ([careLink], the MiniMed source's session; docs/52 H2) hands the same
  * path one CSV per 14-day window, newest first, each window's place kept ([progress]) so *Continue* asks only for the
  * windows left, after *Stop*, a failure or the process ending. One import at a time; it runs in the app's scope, so
  * leaving the page doesn't stop it, *Stop* does. Readings newer than [HistoryImport.NEWEST_AGE] are left to the sensor.
  *
- * Tidepool: one request per week of data and one for the notes, a pause of [pauseMs] between requests; a 429 / 503
- * waits for Tidepool's `Retry-After` (else [busyWaitS], at most [MAX_WAIT_S]) and tries the same request again, up to
- * [RETRIES] times.
+ * Tidepool: one request per [TIDEPOOL_WINDOW] of data, newest first, back until [TIDEPOOL_EMPTY] of them in a row hold
+ * nothing (a year: the account's start) or [TIDEPOOL_FLOOR], then one for the notes; a pause of [pauseMs] between
+ * requests; a 429 / 503 waits for Tidepool's `Retry-After` (else [busyWaitS], at most [MAX_WAIT_S]) and tries the same
+ * request again, up to [RETRIES] times.
  */
 class HistoryImporter(
     private val store: HistoryImportStore,
@@ -215,19 +222,12 @@ class HistoryImporter(
      * the import's end state (its log line).
      */
     fun launchFile(
-        read: suspend () -> FileText?,
+        read: suspend () -> ImportText?,
         ended: (ImportState) -> Unit = {},
-    ) = launch(ended) {
-        val file = read()
-        importTexts(listOf(file?.text), file?.leftOut ?: 0)
-    }
+    ) = launch(ended) { importFiles(listOf(read())) }
 
     /** Starts importing the files [reads] return (several at once: one import, one tally); ignored while one runs. */
-    fun launchFiles(reads: List<suspend () -> FileText?>) =
-        launch {
-            val files = reads.map { it() }
-            importTexts(files.map { it?.text }, files.sumOf { it?.leftOut ?: 0 })
-        }
+    fun launchFiles(reads: List<suspend () -> ImportText?>) = launch { importFiles(reads.map { it() }) }
 
     /** Starts the Tidepool download; ignored while an import runs. */
     fun launchTidepool() = launch { importTidepool() }
@@ -260,7 +260,7 @@ class HistoryImporter(
             if (p.unfinished && fresh(p)) {
                 null
             } else {
-                val slots = store.slotsPerHour(now - HistoryImport.PERIOD - Duration.ofDays(1), now)
+                val slots = store.slotsPerHour(now - HistoryImport.RECENT - Duration.ofDays(1), now)
                 val left = leftOut()
                 val days = HistoryFill.missing(now, clock.zone, slots, memory.settled, PERIOD_DAYS, left, memory.asked)
                 if (days.isEmpty()) return
@@ -335,68 +335,203 @@ class HistoryImporter(
     /** Imports a file's text (null: unreadable). */
     suspend fun importFile(text: String?) = importTexts(listOf(text))
 
-    /**
-     * Imports files' texts as one import (null: one couldn't be read): each one LibreView's, a Sukrara export or CareLink's.
-     * One that can't be read refuses them all, before anything is added. [leftOut]: rows already left out as older than
-     * the history the phone keeps ([HistoryTrim]), counted with the ones the import leaves out.
-     */
-    suspend fun importTexts(
-        texts: List<String?>,
-        leftOut: Int = 0,
-    ) {
-        var source =
-            if (texts.isNotEmpty() &&
-                texts.all { it != null && CareLinkCsv.isCareLink(it) }
-            ) {
-                ImportSource.CareLink
-            } else {
-                ImportSource.File
-            }
-        mutableState.value = ImportState.Running(source, 0, 1, ImportTally())
-        if (texts.isEmpty() || texts.any { it == null }) return fail(source, ImportFailure.Unreadable, ImportTally())
-        val histories = ArrayList<FileHistory>()
-        for (text in texts) {
-            when (val read = read(text!!)) {
-                is Read.Refused -> {
-                    // the layout only (digits as 0): never a reading's time in the log
-                    when (val why = read.why) {
-                        is ImportFailure.UnknownDates -> log("import file: dates not read, like \"${FileDates.shape(why.example)}\"")
-                        else -> log("import file: not a glucose file")
-                    }
-                    return fail(read.source, read.why, ImportTally())
-                }
+    /** [importFiles] of texts in memory (null: one couldn't be read). */
+    suspend fun importTexts(texts: List<String?>) = importFiles(texts.map { it?.let(ImportText::Text) })
 
-                is Read.Ok -> {
-                    histories += read.history
+    /**
+     * Imports files as one import (null: one couldn't be read): each one LibreView's, a Sukrara export or CareLink's,
+     * everything in it (#302). One that can't be read refuses them all, before anything is added: CareLink's (at most
+     * its 90 days) is read whole, LibreView's layout a record at a time, a first pass for its dates ([HistoryCsv.scan])
+     * and a second for its rows ([HistoryCsv.Rows]), its readings stored a week per transaction as they come, its
+     * entries at the end (a note joins its dose: [HistoryCsv.mergeNotes]; on *Stop*, the ones read so far). The files
+     * are deleted at the end ([ImportText.delete]).
+     */
+    suspend fun importFiles(files: List<ImportText?>) {
+        try {
+            importAll(files)
+        } finally {
+            files.forEach { it?.delete() }
+        }
+    }
+
+    private suspend fun importAll(files: List<ImportText?>) {
+        val heads = files.map { f -> f?.let { runCatching { withContext(io) { it.head() } }.getOrNull() } }
+        var source =
+            if (heads.isNotEmpty() && heads.all { it != null && CareLinkCsv.isCareLink(it) }) ImportSource.CareLink else ImportSource.File
+        mutableState.value = ImportState.Running(source, 0, 1, ImportTally())
+        if (files.isEmpty() || heads.any { it == null }) return fail(source, ImportFailure.Unreadable, ImportTally())
+        val careLinkAt = heads.map { CareLinkCsv.isCareLink(it!!) }
+        val steps = files.indices.sumOf { i -> files[i]!!.chars * (if (careLinkAt[i]) 1 else 2) }
+        var done = 0L
+
+        fun show(
+            at: Long,
+            tally: ImportTally,
+        ) {
+            mutableState.value = ImportState.Running(source, (at / 1024).toInt(), maxOf(1, (steps / 1024).toInt()), tally)
+        }
+        // the first pass of every file: refused, nothing is added
+        val careLink = ArrayList<FileHistory>()
+        val layouts = ArrayList<Pair<ImportText, HistoryCsv.Layout>>()
+        for ((i, f) in files.withIndex()) {
+            val file = f!!
+            val refused: Read.Refused? =
+                if (careLinkAt[i]) {
+                    if (file.chars > MAX_WHOLE) {
+                        Read.Refused(ImportSource.CareLink, ImportFailure.NotGlucoseData)
+                    } else {
+                        when (val read = read(withContext(io) { file.reader().use { it.readText() } })) {
+                            is Read.Refused -> read
+                            is Read.Ok -> null.also { careLink += read.history }
+                        }
+                    }.also { done += file.chars }
+                } else {
+                    val from = done
+                    val scan =
+                        withContext(io) {
+                            file.reader().use { r -> HistoryCsv.scan(r, clock.zone, clock.now()) { c -> show(from + c, ImportTally()) } }
+                        }
+                    done += file.chars
+                    when (scan) {
+                        is HistoryCsv.Scan.Refused -> Read.Refused(ImportSource.File, failure(scan.why))
+                        is HistoryCsv.Scan.Ok -> null.also { layouts += file to scan.layout }
+                    }
                 }
+            if (refused != null) {
+                // the layout only (digits as 0): never a reading's time in the log
+                when (val why = refused.why) {
+                    is ImportFailure.UnknownDates -> log("import file: dates not read, like \"${FileDates.shape(why.example)}\"")
+                    else -> log("import file: not a glucose file")
+                }
+                return fail(refused.source, refused.why, ImportTally())
             }
         }
-        source = histories.map { it.source }.distinct().singleOrNull() ?: ImportSource.File
-        var readings = histories.flatMap { it.readings }
-        var treatments = histories.flatMap { it.treatments }
+        source = (careLink.map { it.source } + layouts.map { it.second.source }).distinct().singleOrNull() ?: ImportSource.File
+        var treatments = careLink.flatMap { it.treatments }
         var pumpOff = 0
         if (treatments.any { it.fromPump } && !pumpEntries()) {
             pumpOff = treatments.count { it.fromPump }
             treatments = treatments.filterNot { it.fromPump }
         }
-        var tally =
-            ImportTally(
-                skipped = histories.filter { it.source != ImportSource.CareLink }.sumOf { it.skipped },
-                pumpEvents = histories.filter { it.source == ImportSource.CareLink }.sumOf { it.skipped + it.pumpEvents },
-                pumpOff = pumpOff,
+        val sink =
+            Sink(
+                ImportTally(
+                    pumpEvents = careLink.filter { it.source == ImportSource.CareLink }.sumOf { it.skipped + it.pumpEvents },
+                    skipped = careLink.filter { it.source != ImportSource.CareLink }.sumOf { it.skipped },
+                    pumpOff = pumpOff,
+                ),
             )
-        val weeks = weeks()
-        runSteps(source, { tally }) {
-            for ((i, week) in weeks.withIndex()) {
-                tally = store(tally, week, readings, treatments)
-                mutableState.value = ImportState.Running(source, i + 1, weeks.size, tally)
+        sink.entries(treatments)
+        // the entries of the file being read (a note joins its dose, anywhere in it: at its end, or at *Stop*)
+        val read = ArrayList<TreatmentRecord>()
+        val places = ArrayList<String>()
+        runSteps(source, { sink.tally }) {
+            try {
+                for (h in careLink) sink.readings(h.readings)
+                show(done, sink.tally)
+                for ((file, layout) in layouts) {
+                    val from = done
+                    file.reader().use { r ->
+                        val rows = HistoryCsv.Rows(r, layout, clock.zone)
+                        while (true) {
+                            val part = HistoryCsv.Part()
+                            val more = withContext(io) { rows.next(ROWS_AT_ONCE, part) }
+                            read += part.treatments
+                            places += part.places
+                            sink.tally = sink.tally.copy(skipped = sink.tally.skipped + part.skipped)
+                            sink.readings(part.readings)
+                            show(from + rows.chars, sink.tally)
+                            if (!more) break
+                        }
+                    }
+                    done += file.chars
+                    sink.entries(HistoryCsv.mergeNotes(read, places))
+                    read.clear()
+                    places.clear()
+                }
+                sink.flush()
+                sink.storeEntries()
+            } catch (e: CancellationException) {
+                // *Stop*: what was read stays, its entries too
+                withContext(NonCancellable) {
+                    sink.entries(HistoryCsv.mergeNotes(read, places))
+                    sink.flush()
+                    sink.storeEntries()
+                }
+                throw e
             }
-            tally = tally.copy(outsidePeriod = tally.outsidePeriod + outside(readings, treatments) + leftOut)
         }
+        val tally = sink.tally
         log(
-            "import file (${source.id}, ${texts.size}): ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here" +
+            "import file (${source.id}, ${files.size}): ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here" +
                 if (source == ImportSource.CareLink) ", ${tally.pumpEvents} pump events, ${tally.pumpOff} off" else "",
         )
+    }
+
+    /**
+     * Where an import's readings and entries go, in buckets of a week, each stored in one transaction and gone once
+     * stored: readings once [FLUSH_READINGS] wait (years of them never sit in memory) and at [flush], entries at
+     * [storeEntries]. Readings newer than [HistoryImport.NEWEST_AGE] and entries in the future are left out (counted).
+     */
+    private inner class Sink(
+        var tally: ImportTally,
+    ) {
+        private val now = clock.now()
+        private val newest = now - HistoryImport.NEWEST_AGE
+        private val weeks = java.util.TreeMap<Long, ArrayList<Reading>>()
+        private var waiting = 0
+
+        suspend fun readings(rs: List<Reading>) {
+            for (r in rs) {
+                if (r.t > newest) {
+                    tally = tally.copy(tooNew = tally.tooNew + 1)
+                    continue
+                }
+                weeks.getOrPut(week(r.t)) { ArrayList() } += r
+                waiting++
+            }
+            if (waiting >= FLUSH_READINGS) flush()
+        }
+
+        suspend fun flush() {
+            while (true) {
+                val rs = weeks.firstEntry()?.value ?: break
+                val added = store.importReadings(rs)
+                // gone once stored: a *Stop* in between stores only the weeks left
+                weeks.pollFirstEntry()
+                waiting -= rs.size
+                tally = tally.copy(readings = tally.readings + added, alreadyHere = tally.alreadyHere + rs.size - added)
+            }
+        }
+
+        private val entryWeeks = java.util.TreeMap<Long, ArrayList<TreatmentRecord>>()
+
+        fun entries(ts: List<TreatmentRecord>) {
+            for (t in ts) {
+                if (t.treatment.at >= now) {
+                    tally = tally.copy(tooNew = tally.tooNew + 1)
+                } else {
+                    entryWeeks.getOrPut(week(t.treatment.at)) { ArrayList() } += t
+                }
+            }
+        }
+
+        suspend fun storeEntries() {
+            while (true) {
+                val ts = entryWeeks.firstEntry()?.value ?: break
+                val added = store.importTreatments(ts)
+                entryWeeks.pollFirstEntry()
+                tally = tally.copy(entries = tally.entries + added, alreadyHere = tally.alreadyHere + ts.size - added)
+            }
+        }
+
+        /** Stores [ts] now (Tidepool: a window at a time). */
+        suspend fun treatments(ts: List<TreatmentRecord>) {
+            entries(ts)
+            storeEntries()
+        }
+
+        private fun week(t: Instant): Long = Math.floorDiv(t.epochSecond, WEEK.seconds)
     }
 
     private sealed interface Read {
@@ -452,45 +587,59 @@ class HistoryImporter(
             }.toMap()
     }
 
-    /** Downloads the last [HistoryImport.PERIOD] from the signed-in Tidepool account. */
+    /**
+     * Downloads everything the signed-in Tidepool account holds (#302): [TIDEPOOL_WINDOW] at a time, newest first, back
+     * until [TIDEPOOL_EMPTY] windows in a row hold nothing (a year without data: the account's start) or [TIDEPOOL_FLOOR];
+     * then the notes of all of it. Each window is stored as it comes (*Stop* keeps them).
+     */
     suspend fun importTidepool() {
         val source = ImportSource.Tidepool
-        var tally = ImportTally()
-        val weeks = weeks()
-        val steps = weeks.size + 1
-        mutableState.value = ImportState.Running(source, 0, steps, tally)
+        val sink = Sink(ImportTally())
+        val now = clock.now()
+        mutableState.value = ImportState.Running(source, 0, 0, sink.tally, reached = now)
         try {
-            runSteps(source, { tally }) {
+            runSteps(source, { sink.tally }) {
                 val ran =
                     tidepool { client ->
-                        for ((i, week) in weeks.withIndex()) {
-                            if (i > 0) pause(pauseMs)
-                            val data = politely { client.data(week.first, week.second, TidepoolHistory.TYPES) }
-                            tally = store(tally, week, TidepoolHistory.readings(data), TidepoolHistory.treatments(data))
-                            mutableState.value = ImportState.Running(source, i + 1, steps, tally)
+                        var to = now
+                        var oldest = now
+                        var empty = 0
+                        var i = 0
+                        while (empty < TIDEPOOL_EMPTY && to > TIDEPOOL_FLOOR) {
+                            if (i++ > 0) pause(pauseMs)
+                            val from = maxOf(to - TIDEPOOL_WINDOW, TIDEPOOL_FLOOR)
+                            val data = politely { client.data(from, to, TidepoolHistory.TYPES) }
+                            val readings = TidepoolHistory.readings(data)
+                            val treatments = TidepoolHistory.treatments(data)
+                            if (readings.isEmpty() && treatments.isEmpty()) empty++ else empty = 0
+                            if (readings.isNotEmpty() || treatments.isNotEmpty()) oldest = from
+                            sink.readings(readings)
+                            sink.flush()
+                            sink.treatments(treatments)
+                            mutableState.value = ImportState.Running(source, i, 0, sink.tally, reached = from)
+                            to = from
                         }
                         pause(pauseMs)
-                        val (from, to) = weeks.first().first to weeks.last().second
-                        val notes = TidepoolHistory.notes(politely { client.notes(from, to) })
-                        tally = store(tally, from to to, emptyList(), notes)
-                        mutableState.value = ImportState.Running(source, steps, steps, tally)
+                        sink.treatments(TidepoolHistory.notes(politely { client.notes(oldest, now) }))
+                        mutableState.value = ImportState.Running(source, i, 0, sink.tally, reached = oldest)
                     }
                 if (ran == null) throw TpSignedOut()
             }
         } catch (e: TpSignedOut) {
-            fail(source, ImportFailure.SignedOut, tally)
+            fail(source, ImportFailure.SignedOut, sink.tally)
         } catch (e: TpFailure) {
             log("import tidepool: ${e.message}")
-            fail(source, ImportFailure.Network(e.trouble), tally)
+            fail(source, ImportFailure.Network(e.trouble), sink.tally)
         } catch (e: IOException) {
             log("import tidepool: ${e.javaClass.simpleName}")
-            fail(source, ImportFailure.Network(UserErrors.of(e)), tally)
+            fail(source, ImportFailure.Network(UserErrors.of(e)), sink.tally)
         }
+        val tally = sink.tally
         log("import tidepool: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here")
     }
 
     /**
-     * Downloads the last [HistoryImport.PERIOD] from CareLink's report API (docs/52 H2) with the MiniMed source's session:
+     * Downloads the last [HistoryImport.RECENT] from CareLink's report API (docs/52 H2) with the MiniMed source's session:
      * the period from CareLink's own range (`snapshotTimelinesRange`: days it has nothing for are never asked), then
      * 14-day windows newest first, each window's CSV through [read] and [store] as a chosen file is, one at a time with
      * a pause between. An open import continues where it stopped (the windows done stay done); a finished one is
@@ -584,9 +733,9 @@ class HistoryImporter(
                     }
                     val now = clock.now()
                     tally =
-                        store(tally, (now - HistoryImport.PERIOD) to now, readings, treatments).let {
+                        store(tally, (now - HistoryImport.RECENT) to now, readings, treatments).let {
                             it.copy(
-                                outsidePeriod = it.outsidePeriod + outside(readings, treatments),
+                                tooNew = it.tooNew + outside(readings, treatments),
                                 pumpEvents = it.pumpEvents + history.skipped + history.pumpEvents,
                                 pumpOff = it.pumpOff + pumpOff,
                             )
@@ -711,17 +860,10 @@ class HistoryImporter(
         }
     }
 
-    /** The history the phone keeps, as weeks oldest first: [from, to) each, the last one ending now. */
-    private fun weeks(): List<Pair<Instant, Instant>> {
-        val now = clock.now()
-        val from = now - HistoryImport.PERIOD
-        return generateSequence(from) { it + WEEK }
-            .takeWhile { it < now }
-            .map { it to minOf(it + WEEK, now) }
-            .toList()
-    }
-
-    /** Stores the part of [readings] and [treatments] in [week] (readings only up to [HistoryImport.NEWEST_AGE] ago). */
+    /**
+     * Stores the part of a CareLink window's [readings] and [treatments] in [week] (CareLink's 90 days; readings only up
+     * to [HistoryImport.NEWEST_AGE] ago).
+     */
     private suspend fun store(
         tally: ImportTally,
         week: Pair<Instant, Instant>,
@@ -740,19 +882,37 @@ class HistoryImporter(
         )
     }
 
-    /** How many of a file's readings and entries fall outside the period (older, in the future, or too fresh). */
+    /** How many of a CareLink window's readings and entries fall outside its 90 days (older, in the future, or too fresh). */
     private fun outside(
         readings: List<Reading>,
         treatments: List<TreatmentRecord>,
     ): Int {
         val now = clock.now()
-        val from = now - HistoryImport.PERIOD
+        val from = now - HistoryImport.RECENT
         val newest = now - HistoryImport.NEWEST_AGE
         return readings.count { it.t < from || it.t > newest } + treatments.count { it.treatment.at < from || it.treatment.at >= now }
     }
 
     companion object {
         val WEEK: Duration = Duration.ofDays(7)
+
+        /** Readings an import holds before it stores them (a week per transaction): about 70 days of 5-minute ones. */
+        const val FLUSH_READINGS = 20_000
+
+        /** A file's records read between two looks at *Stop* and the progress. */
+        const val ROWS_AT_ONCE = 5_000
+
+        /** CareLink's export is read whole (at most its 90 days): far bigger isn't one (characters). */
+        const val MAX_WHOLE = 64L * 1024 * 1024
+
+        /** Tidepool's data asked for at once. */
+        val TIDEPOOL_WINDOW: Duration = Duration.ofDays(28)
+
+        /** Tidepool windows in a row with nothing (about a year) end the walk back: the account's data starts after them. */
+        const val TIDEPOOL_EMPTY = 13
+
+        /** Never asked for before this (no CGM upload is older). */
+        val TIDEPOOL_FLOOR: Instant = Instant.parse("2005-01-01T00:00:00Z")
 
         /** How far a pump's clock may be from UTC: the stored readings an anchor looks at, either side. */
         val ANCHOR_REACH: Duration = Duration.ofHours(15)
@@ -762,8 +922,8 @@ class HistoryImporter(
         const val RETRIES = 3
         const val MAX_WAIT_S = 120L
 
-        /** The days the online CareLink import asks for (today and the 89 before: [HistoryImport.PERIOD]). */
-        val PERIOD_DAYS = HistoryImport.PERIOD.toDays().toInt()
+        /** The days the online CareLink import asks for (today and the 89 before: [HistoryImport.RECENT]). */
+        val PERIOD_DAYS = HistoryImport.RECENT.toDays().toInt()
 
         /** An open online CareLink import continues within this long; later it starts over. */
         val RESUME_WITHIN: Duration = Duration.ofDays(7)

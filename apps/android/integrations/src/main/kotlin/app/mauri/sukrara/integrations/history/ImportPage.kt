@@ -63,6 +63,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.integrations.R
+import app.mauri.sukrara.integrations.ui.dayWithYear
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +75,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
@@ -92,8 +94,8 @@ data class ImportUi(
     val tidepoolEmail: String = "",
     /** The app's LibreView account (the one to download the file with); "" when signed out. */
     val libreViewEmail: String = "",
-    /** The first day of the history the phone keeps (now − 90 days): the steps' *from* date. */
-    val periodStart: LocalDate = LocalDate.now().minusDays(HistoryImport.PERIOD.toDays()),
+    /** The first day of CareLink's 90 days (now − 90 days): its file steps' *from* date. */
+    val periodStart: LocalDate = LocalDate.now().minusDays(HistoryImport.RECENT.toDays()),
     /** The CareLink row: a download (MiniMed's own CareLink signed in), *Sign in to CareLink first*, or the file's steps. */
     val careLink: CareLinkAccess = CareLinkAccess.File,
     /** An open online CareLink import: how far it got (the row says *Continue*). */
@@ -143,8 +145,6 @@ class ImportViewModel(
     setUp: Flow<Boolean> = flowOf(true),
     /** A CSV opened with Sukrara ([OpenedFile]), until this page takes it ([takeOpened]). */
     private val openedFile: MutableStateFlow<Uri?> = MutableStateFlow(null),
-    /** Now (a chosen file is cut to the days the import keeps as it is read: [HistoryTrim]). */
-    private val now: () -> Instant = Instant::now,
 ) : ViewModel() {
     val ui: StateFlow<ImportUi?> =
         combine(
@@ -162,7 +162,7 @@ class ImportViewModel(
                 signed,
                 email,
                 (lv as String?).orEmpty(),
-                LocalDate.now().minusDays(HistoryImport.PERIOD.toDays()),
+                LocalDate.now().minusDays(HistoryImport.RECENT.toDays()),
                 cl,
                 left,
                 set as Boolean,
@@ -196,8 +196,8 @@ class ImportViewModel(
     }
 
     /**
-     * Reads the chosen files (the system picker's grant) off the main thread, each cut to the days the import keeps as
-     * it is read ([HistoryTrim]: LibreView's file holds years), and imports them as one import.
+     * Copies the chosen files (the system picker's grant) to this app's cache off the main thread, never held whole
+     * ([HistorySpool]: LibreView's file holds years), and imports them as one import (the copies go after it).
      */
     fun importFiles(
         context: Context,
@@ -205,12 +205,16 @@ class ImportViewModel(
     ) {
         if (uris.isEmpty()) return
         val app = context.applicationContext
-        val at = now()
         importer.launchFiles(
-            uris.map { uri ->
+            uris.mapIndexed { i, uri ->
                 suspend {
                     withContext(io) {
-                        runCatching { app.contentResolver.openInputStream(uri)?.use { HistoryTrim.read(it, at) } }.getOrNull()
+                        runCatching {
+                            app.contentResolver
+                                .openInputStream(
+                                    uri,
+                                )?.use { HistorySpool.copy(it, File(HistorySpool.dir(app), "chosen-$i.csv")) }
+                        }.getOrNull()
                     }
                 }
             },
@@ -582,9 +586,17 @@ private fun ImportStatus(
             when (state) {
                 is ImportState.Running -> {
                     Title(stringResource(runningTitle(state.source)))
-                    val target = if (state.steps == 0) 0f else state.step.toFloat() / state.steps
-                    val progress by animateFloatAsState(target, Motion.defaultSpatial(LocalReducedMotion.current), label = "import")
-                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    if (state.steps == 0) {
+                        // how far back isn't known ahead (Tidepool): the day it got back to instead
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        state.reached?.let {
+                            Text(stringResource(R.string.in_import_reached, dayWithYear(it)), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    } else {
+                        val target = state.step.toFloat() / state.steps
+                        val progress by animateFloatAsState(target, Motion.defaultSpatial(LocalReducedMotion.current), label = "import")
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    }
                     state.online?.let { OnlineLines(it) }
                     Text(addedText(state.tally, counting = true), style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = actions.stop) { Text(stringResource(R.string.in_import_stop)) }
@@ -794,7 +806,7 @@ private fun TallyLines(
             online?.since?.let { stringResource(R.string.in_import_carelink_since, fmt.format(it)) },
             addedText(t),
             if (t.alreadyHere > 0) pluralStringResource(R.plurals.in_import_already, t.alreadyHere, t.alreadyHere) else null,
-            if (t.outsidePeriod > 0) pluralStringResource(R.plurals.in_import_outside, t.outsidePeriod, t.outsidePeriod) else null,
+            if (t.tooNew > 0) pluralStringResource(R.plurals.in_import_too_new, t.tooNew, t.tooNew) else null,
             if (t.skipped > 0) pluralStringResource(R.plurals.in_import_skipped, t.skipped, t.skipped) else null,
             if (t.pumpOff > 0) pluralStringResource(R.plurals.in_import_pump_off, t.pumpOff, t.pumpOff) else null,
             if (t.pumpEvents > 0) pluralStringResource(R.plurals.in_import_pump_events, t.pumpEvents, t.pumpEvents) else null,

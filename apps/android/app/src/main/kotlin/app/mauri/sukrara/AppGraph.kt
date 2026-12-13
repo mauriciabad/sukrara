@@ -1459,7 +1459,7 @@ class AppGraph(
             bringBackHistory = { place ->
                 when (place) {
                     HistoryPlace.CareLink -> integrations.bringBackCareLink()
-                    HistoryPlace.Nightscout -> integrations.nightscoutSource.pullHistory(clock.now().minus(java.time.Duration.ofDays(90)))
+                    HistoryPlace.Nightscout -> integrations.nightscoutSource.pullHistory()
                     HistoryPlace.LibreView -> Unit
                 }
             },

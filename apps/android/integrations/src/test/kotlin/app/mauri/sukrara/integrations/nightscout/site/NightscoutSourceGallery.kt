@@ -65,7 +65,7 @@ class NightscoutSourceGallery {
             "offline" to rows(site.copy(health = OnlineHealth.Offline)),
             "read-only" to rows(site.copy(treatments = NsTreatments.ReadOnly)),
             "treatments-off" to rows(site.copy(treatments = NsTreatments.Off)),
-            "pulling" to rows(site.copy(pulling = now.minusSeconds(90L * 86400))),
+            "pulling" to rows(site.copy(pulling = now.minusSeconds(400L * 86400))),
             "theirs" to rows(site, Person.Theirs),
         )
 

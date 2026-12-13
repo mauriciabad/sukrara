@@ -44,17 +44,24 @@ class LibreViewDownloadTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val contract = LibreViewDownloadActivity.Contract()
 
-    @Test fun `the caught file is read once with what its cut left out, then gone`() {
-        assertTrue(LibreViewDownloadActivity.keep(app, FileText("Glucose Data,Generated on\r\n", leftOut = 331_245)))
+    /** The page's file, spooled whole as it came (#302). */
+    private fun spooled(text: String): ImportText.Spooled =
+        HistorySpool(LibreViewDownloadActivity.part(app)).apply { add(text) }.finish()!!
+
+    @Test fun `the caught file is taken once, whole, then gone from the page's place`() {
+        assertTrue(LibreViewDownloadActivity.keep(app, spooled("Glucose Data,Generated on\r\n")))
         assertTrue(LibreViewDownloadActivity.waiting(app))
-        assertEquals(FileText("Glucose Data,Generated on\r\n", 331_245), LibreViewDownloadActivity.take(app))
+        val taken = LibreViewDownloadActivity.take(app)!!
+        assertEquals("Glucose Data,Generated on\r\n", taken.reader().use { it.readText() })
         assertFalse(LibreViewDownloadActivity.inbox(app).exists())
         assertFalse(LibreViewDownloadActivity.waiting(app))
         assertNull(LibreViewDownloadActivity.take(app))
+        taken.delete()
+        assertFalse(taken.file.exists())
         // one left long ago is never imported by itself
-        assertTrue(LibreViewDownloadActivity.keep(app, FileText("x")))
+        assertTrue(LibreViewDownloadActivity.keep(app, spooled("x")))
         assertFalse(LibreViewDownloadActivity.waiting(app, now = System.currentTimeMillis() + 31 * 60_000L))
-        LibreViewDownloadActivity.take(app)
+        LibreViewDownloadActivity.take(app)?.delete()
     }
 
     /**
@@ -63,7 +70,7 @@ class LibreViewDownloadTest {
      */
     @Test fun `a caught file Import history never got is imported when it opens, and its outcome stays`() {
         val file = javaClass.getResource("/history/libreview-us.csv")!!.readText()
-        assertTrue(LibreViewDownloadActivity.keep(app, FileText(file, leftOut = 12)))
+        assertTrue(LibreViewDownloadActivity.keep(app, spooled(file)))
         val importer =
             HistoryImporter(
                 InMemoryHistoryImport(InMemoryReadingsRepository(), InMemoryTreatmentsRepository()),

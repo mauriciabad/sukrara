@@ -135,13 +135,13 @@ class LibreViewWebTest {
 
     @Test
     fun `the import's log line says its outcome and counts only`() {
-        val t = ImportTally(readings = 8591, entries = 180, alreadyHere = 12, outsidePeriod = 331_245, skipped = 40)
+        val t = ImportTally(readings = 8591, entries = 180, alreadyHere = 12, tooNew = 331_245, skipped = 40)
         assertEquals(
-            "import outcome=done added=8771 readings=8591 treatments=180 already=12 left-out=331245 skipped=40",
+            "import outcome=done added=8771 readings=8591 treatments=180 already=12 too-new=331245 skipped=40",
             LibreViewWeb.importLine(ImportState.Done(ImportSource.LibreView, t, Instant.EPOCH)),
         )
         assertEquals(
-            "import outcome=failed why=UnknownDates added=0 readings=0 treatments=0 already=0 left-out=0 skipped=0",
+            "import outcome=failed why=UnknownDates added=0 readings=0 treatments=0 already=0 too-new=0 skipped=0",
             LibreViewWeb.importLine(ImportState.Failed(ImportSource.File, ImportFailure.UnknownDates("13/31/2026 08:00"), ImportTally())),
         )
     }

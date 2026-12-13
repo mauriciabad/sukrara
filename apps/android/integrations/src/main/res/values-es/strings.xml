@@ -360,16 +360,16 @@
     <string name="in_lv_interval">Subir cada</string>
     <!-- Import history (Ajustes › Compartir con apps › Importar historial, y el paso de la configuración) -->
     <string name="in_import_title">Importar historial</string>
-    <string name="in_import_row_summary">Los últimos 90 días desde Tidepool, LibreView, CareLink o un archivo</string>
-    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupera los últimos 90 días de donde ya están: Tidepool, LibreView, CareLink o un archivo. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
+    <string name="in_import_row_summary">Todo desde Tidepool, LibreView o un archivo; CareLink guarda 90 días</string>
+    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: todo lo que tienen Tidepool, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
     <string name="in_import_follower">Tu historial es el de la persona a la que sigues: llega desde su móvil, así que aquí no hay nada que importar.</string>
     <string name="in_import_setup_first">Configura Sukrara primero: solo importa el historial de tu propia glucosa.</string>
     <string name="in_import_opened_title">No se importó el archivo</string>
     <string name="in_import_opened_again">Después vuelve a abrir el archivo con Sukrara.</string>
     <string name="in_import_opened_busy">Sukrara ya está importando. Cuando termine, vuelve a abrir el archivo con Sukrara.</string>
     <string name="in_import_accounts_group">Desde tus cuentas</string>
-    <string name="in_import_tidepool_summary">Descargar los últimos 90 días de %1$s</string>
-    <string name="in_import_tidepool_summary_plain">Descargar los últimos 90 días de tu cuenta de Tidepool</string>
+    <string name="in_import_tidepool_summary">Descargar todo de %1$s</string>
+    <string name="in_import_tidepool_summary_plain">Descargar todo de tu cuenta de Tidepool</string>
     <string name="in_import_tidepool_sign_in">Primero inicia sesión en Tidepool</string>
     <string name="in_import_tidepool_sign_in_action">Iniciar sesión en Tidepool</string>
     <string name="in_import_libreview_summary">Inicia sesión y toca Descargar datos de glucosa: el archivo llega directo aquí</string>
@@ -393,7 +393,7 @@
     <string name="in_import_carelink_steps_title">Historial de CareLink</string>
     <string name="in_import_carelink_steps">1. Abre CareLink e inicia sesión.\n2. Informes › Personalizado: del %1$s a hoy.\n3. Exportación de datos (CSV), abajo.\n4. Toca Abrir en la descarga y elige Sukrara, o elige el archivo aquí (varios a la vez si CareLink reparte los días).</string>
     <string name="in_import_carelink_open">Abrir CareLink</string>
-    <string name="in_import_carelink_online">Descargar los últimos 90 días de %1$s</string>
+    <string name="in_import_carelink_online">Descargar los últimos 90 días de %1$s: todo lo que guarda CareLink</string>
     <string name="in_import_carelink_sign_in">Primero inicia sesión en CareLink</string>
     <string name="in_import_carelink_continue">Continuar: %1$d de %2$d días hechos</string>
     <string name="in_import_days">%1$d de %2$d días</string>
@@ -410,7 +410,7 @@
     <string name="in_import_err_unavailable">CareLink no responde (puede estar en mantenimiento). Lo añadido se queda: importa otra vez más tarde.</string>
     <string name="in_import_err_too_slow">CareLink ha tardado demasiado en preparar tu historial. Lo añadido se queda: importa otra vez.</string>
     <string name="in_carelink_history">Recuperar 90 días</string>
-    <string name="in_carelink_history_summary">Lecturas, bolos y comidas de los últimos 90 días de CareLink, nunca dos veces</string>
+    <string name="in_carelink_history_summary">Lecturas, bolos y comidas de los últimos 90 días, todo lo que guarda CareLink, nunca dos veces</string>
     <string name="in_history_fills">Los días que faltan vuelven solos</string>
     <string name="in_history_running">Volviendo ahora</string>
     <string name="in_history_stopped">Detenido: toca para continuar</string>
@@ -431,7 +431,9 @@
     <string name="in_import_file_summary">Una exportación de Sukrara (Exportar datos con Todo el historial en la app anterior, o Todo lo que hay en este móvil), el archivo de LibreView o el de CareLink. Varios a la vez</string>
     <!-- TalkBack: what a tap on an import row does ("double tap to import") -->
     <string name="in_import_action">importar</string>
-    <string name="in_import_footer">El historial importado se ve en la gráfica y en los informes, se guarda 90 días y llega a quienes te siguen como el resto. Nunca va a LibreView, Tidepool, Nightscout ni Health Connect: ya lo tienen o les llegó del mismo sitio, y una segunda copia contaría doble. Las lecturas de los últimos 15 minutos son cosa de tu sensor.</string>
+    <string name="in_import_footer">El historial importado se ve en la gráfica y en los informes, se guarda sin límite de tiempo y llega a quienes te siguen como el resto. Nunca va a LibreView, Tidepool, Nightscout ni Health Connect: ya lo tienen o les llegó del mismo sitio, y una segunda copia contaría doble. Las lecturas de los últimos 15 minutos son cosa de tu sensor.</string>
+    <!-- Tidepool import: how far back it got, %1$s = a day with its year, e.g. "3 Mar 2025" -->
+    <string name="in_import_reached">Hasta el %1$s</string>
     <string name="in_import_running_tidepool">Importando desde Tidepool…</string>
     <string name="in_import_running_libreview">Importando el archivo de LibreView…</string>
     <string name="in_import_running_file">Importando el archivo…</string>
@@ -457,9 +459,9 @@
         <item quantity="one">%d ya estaba aquí</item>
         <item quantity="other">%d ya estaban aquí</item>
     </plurals>
-    <plurals name="in_import_outside">
-        <item quantity="one">%d de hace más de 90 días o de los últimos 15 minutos se queda fuera</item>
-        <item quantity="other">%d de hace más de 90 días o de los últimos 15 minutos se quedan fuera</item>
+    <plurals name="in_import_too_new">
+        <item quantity="one">%d de los últimos 15 minutos o posterior se queda fuera</item>
+        <item quantity="other">%d de los últimos 15 minutos o posteriores se quedan fuera</item>
     </plurals>
     <plurals name="in_import_skipped">
         <item quantity="one">%d fila que Sukrara no guarda se queda fuera (glucemias capilares, cetonas)</item>
@@ -503,9 +505,9 @@
     <string name="in_nss_treatments_off">Del sitio solo llega la glucosa</string>
     <string name="in_nss_open">Abrir Nightscout</string>
     <string name="in_nss_open_summary">Tu sitio en el navegador</string>
-    <string name="in_nss_history">Recuperar 90 días</string>
-    <string name="in_nss_history_summary">Las lecturas de los últimos 90 días de tu sitio, nunca dos veces</string>
-    <string name="in_nss_history_pulling">Recuperando lecturas desde %1$s · toca para detener</string>
+    <string name="in_nss_history">Recuperar tu historial</string>
+    <string name="in_nss_history_summary">Todas las lecturas que tiene tu sitio, nunca dos veces</string>
+    <string name="in_nss_history_pulling">Recuperando lecturas, hasta el %1$s · toca para detener</string>
     <string name="in_nss_history_retrying">Tu sitio no respondió: lo intenta de nuevo más tarde</string>
     <string name="in_history_stop_action">detener</string>
     <string name="in_tp_from_llu">Glucosa de LibreLinkUp</string>

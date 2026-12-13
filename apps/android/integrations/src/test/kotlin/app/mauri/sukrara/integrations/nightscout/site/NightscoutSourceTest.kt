@@ -68,10 +68,13 @@ class NightscoutSourceTest {
     /** Called on each read-back page. */
     private var onPull: () -> Unit = {}
 
+    /** The site's first reading: a read-back of everything ends there. */
+    private val firstOnSite = now - Duration.ofDays(120)
+
     private fun rangedEntries(path: String): String {
         fun param(k: String) = path.substringAfter("$k=", "").substringBefore('&').toLongOrNull()
         val count = param("count") ?: 10
-        val gte = param("find[date][\$gte]") ?: 0
+        val gte = maxOf(param("find[date][\$gte]") ?: 0, firstOnSite.toEpochMilli())
         val lt = param("find[date][\$lt]") ?: (now.toEpochMilli() + 1)
         val step = 300_000L
         var t = (lt - 1) / step * step
@@ -170,6 +173,7 @@ class NightscoutSourceTest {
         Dispatchers.IO,
         life,
         own = flowOf(own),
+        pagePause = Duration.ZERO,
         slots = { from, to ->
             stored
                 .filter { it.t >= from && it.t < to }
@@ -463,11 +467,29 @@ class NightscoutSourceTest {
             withTimeout(10_000) { while (requests.size == asked) kotlinx.coroutines.delay(50) }
             kotlinx.coroutines.delay(500)
             assertEquals(1, pulls().size)
-            // *Bring back 90 days*: the whole period, and the fill is on again
-            s.pullHistory(clock.now() - Duration.ofDays(90))
+            // *Bring back your history*: everything the site has, and the fill is on again
+            s.pullHistory()
             val after = withTimeout(10_000) { state.data.first { !it.fill.off && it.pullFromS == 0L && it.fill.settled.isNotEmpty() } }
             assertEquals(0, after.fill.failures)
             assertTrue(pulls().size > 1)
+            // #302: back to the site's first reading, past the 90 days; only those 90 days settle
+            assertTrue(pulls().minOf { it.first } <= firstOnSite.toEpochMilli())
+            assertTrue(
+                withTimeout(10_000) {
+                    while (stored.none { it.t <= firstOnSite + Duration.ofDays(1) }) kotlinx.coroutines.delay(50)
+                    true
+                },
+            )
+            val today =
+                clock
+                    .now()
+                    .atZone(clock.zone)
+                    .toLocalDate()
+                    .toEpochDay()
+            assertTrue(
+                after.fill.settled.keys
+                    .all { it > today - 90 },
+            )
             job.cancel()
         }
 

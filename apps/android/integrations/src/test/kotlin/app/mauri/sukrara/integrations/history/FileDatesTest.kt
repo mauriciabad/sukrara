@@ -117,8 +117,9 @@ class FileDatesTest {
         previous = null
         val newestFirst = local.reversed().map { FileDates.instant(it, zone, previous, false).also { at -> previous = at } }
         assertEquals(want.reversed(), newestFirst)
-        assertEquals(true, FileDates.oldestFirst(local))
-        assertEquals(false, FileDates.oldestFirst(local.reversed()))
+        val cells = listOf("02:55", "03:25", "03:55", "03:25", "03:55", "04:10").map { FileDates.split("2026-10-25 $it")!! }
+        assertEquals(true, FileDates.Vote(null).apply { cells.forEach { add(it, "") } }.oldestFirst(Order.YearMonthDay))
+        assertEquals(false, FileDates.Vote(null).apply { cells.reversed().forEach { add(it, "") } }.oldestFirst(Order.YearMonthDay))
     }
 
     @Test

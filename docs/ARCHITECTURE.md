@@ -652,9 +652,12 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
   the account's language and country write, the order every row fits, a clock change's repeated hour kept),
   `CareLinkCsv` (CareLink's *Data export (CSV)*: sections, bolus pairs, the allow-list of manual sources, each pump on
   its own clock; `contracts/history`), `TidepoolHistory` (Tidepool's data model back into readings / entries; `TidepoolClient.data` / `notes` read it,
-  `TidepoolUploader.withAccount` lends the signed-in session under the upload's lock), `HistoryImporter` (the last
-  90 days a week at a time through `DataModule.historyImport`, one job in the app scope, *Stop*, a 429 / 503 waits for
-  `Retry-After`; `ImportState` for the page and the Share with apps row), `ImportPage`. Imported readings / entries
+  `TidepoolUploader.withAccount` lends the signed-in session under the upload's lock), `HistorySpool` / `ImportText` (a
+  chosen or caught file written to the cache as it comes, never held whole), `HistoryImporter` (everything a file or
+  Tidepool holds, #302: a LibreView-layout file in two passes a record at a time, `HistoryCsv.scan` then `Rows`, its
+  readings stored a week per transaction through `DataModule.historyImport` once 20,000 wait; Tidepool 4 weeks a request
+  back to a year of nothing; CareLink online its 90 days; one job in the app scope, *Stop* keeps what was stored, a
+  429 / 503 waits for `Retry-After`; `ImportState` for the page and the Share with apps row), `ImportPage`. Imported readings / entries
   (`SourceId.Imported`, `TreatmentRecord.importedFrom`) are left out of every upload.
 - `minimed/` — the MiniMed source (docs/51), one `ReadingSource` (`MiniMedSource`) over two channels. The notification:
   `MiniMedListener` (a `NotificationListenerService`; MiniMed's packages, Medtronic's pinned certificate, ongoing posts

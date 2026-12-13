@@ -38,6 +38,15 @@ fun since(
     return DateUtils.formatDateTime(LocalContext.current, at.toEpochMilli(), flags)
 }
 
+/** A day with its year, *3 Mar 2025* in the phone's language: how far back a read-back of years got. */
+@Composable
+fun dayWithYear(at: Instant): String =
+    DateUtils.formatDateTime(
+        LocalContext.current,
+        at.toEpochMilli(),
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH,
+    )
+
 /** What [UploadStatus.Behind] adds after "since …": the reason, or that it is tried again by itself. */
 @Composable
 fun behindWhy(status: UploadStatus.Behind): String = stringResource(status.why?.text ?: R.string.in_status_retrying)

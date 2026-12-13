@@ -35,7 +35,8 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   como cualquier otra. Cualquier otra notificación que Android le pase, de MiniMed Mobile o de otra app, se descarta sin
   leerla ni registrarla. Nada sale del móvil por ello.
 - **El historial que importas** (Compartir con apps › Importar historial): un archivo de LibreView o de CareLink que
-  eliges se lee en el móvil y no se guarda, solo sus lecturas y entradas; la cabecera de un archivo de CareLink (tu
+  eliges se lee en el móvil (una copia espera en la caché de Sukrara hasta que acaba su importación) y no se guarda,
+  solo sus lecturas y entradas; la cabecera de un archivo de CareLink (tu
   nombre, fecha de nacimiento y números de serie) no se lee. Descargar tus últimos 90 días de CareLink pide al servicio
   de informes de CareLink con el inicio de sesión de CareLink que ya tienes (tu id de paciente, los días pedidos, la
   hora de tu móvil) y lee la exportación que hace de la misma forma; solo se guarda hasta dónde llegó la importación

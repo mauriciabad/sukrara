@@ -33,6 +33,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -48,6 +49,9 @@ import java.time.ZoneId
  */
 class HistoryImporterTest {
     private val now = Instant.parse("2026-11-14T15:00:00Z")
+
+    /** A reading Tidepool holds 10 months back: the walk back reaches it (less than a year of nothing before it). */
+    private val tenMonthsAgo = Instant.parse("2026-01-05T08:00:00Z")
     private val clock = FakeClock(now, ZoneId.of("America/New_York"))
     private val readings = InMemoryReadingsRepository()
     private val treatments = InMemoryTreatmentsRepository()
@@ -63,7 +67,7 @@ class HistoryImporterTest {
     private fun importer() =
         HistoryImporter(store, { block -> tidepool.withAccount(block) }, clock, Dispatchers.Unconfined, pause = { waits += it })
 
-    private suspend fun all() = readings.range(now - Duration.ofDays(365), now + Duration.ofDays(1))
+    private suspend fun all() = readings.range(now - Duration.ofDays(4 * 365), now + Duration.ofDays(1))
 
     /** One week of Tidepool data: readings in mmol/L, a bolus Sukrara sent itself, food, a calculator's carbs, a finger-stick. */
     private val week =
@@ -102,7 +106,14 @@ class HistoryImporterTest {
                             val start = Instant.parse(url.queryParameter("startDate"))
                             val end = Instant.parse(url.queryParameter("endDate"))
                             val inWeek = Instant.parse("2026-11-10T13:00:00Z").let { it >= start && it < end }
-                            MockResponse().setBody(if (inWeek) week else "[]")
+                            val inOld = tenMonthsAgo.let { it >= start && it < end }
+                            MockResponse().setBody(
+                                when {
+                                    inWeek -> week
+                                    inOld -> """[{"type":"cbg","time":"$tenMonthsAgo","value":5.0,"units":"mmol/L","id":"old"}]"""
+                                    else -> "[]"
+                                },
+                            )
                         }
 
                         path.startsWith("/message/notes/u1?") -> {
@@ -162,18 +173,59 @@ class HistoryImporterTest {
             assertTrue(treatments.all.all { it.importedFrom == ImportSource.LibreView })
         }
 
+    /**
+     * #302: LibreView's whole file comes in, years of it, from its spool (a record at a time, never held whole): every
+     * reading stored a week per transaction, the newest 15 minutes left to the sensor, the spool deleted after, the
+     * outcome kept and handed back.
+     */
     @Test
-    fun `a file cut before the import - its left-out rows count with the import's, its outcome is kept and handed back`() =
+    fun `a spooled file of years - everything in it comes in, the spool goes, its outcome is kept and handed back`() =
         runBlocking {
             val importer = importer().apply { start(CoroutineScope(Dispatchers.Unconfined)) }
-            importer.importFile(resource("libreview-us.csv"))
-            val plain = (importer.state.value as ImportState.Done).tally.outsidePeriod
-            readings.deleteAll()
-            treatments.deleteAll()
+            val zone = clock.zone
+            val fmt =
+                java.time.format.DateTimeFormatter
+                    .ofPattern("MM-dd-yyyy hh:mm a", java.util.Locale.US)
+            val first = now - Duration.ofDays(3 * 365)
+            val text =
+                buildString {
+                    append(resource("libreview-us.csv").lineSequence().take(2).joinToString("\r\n", postfix = "\r\n"))
+                    // a reading an hour for three years, up to now (the last 15 minutes are the sensor's)
+                    var t = first
+                    while (t <= now) {
+                        append(
+                            "FreeStyle Libre 3,00000000-0000-0000-0000-00000000000a,${fmt.format(t.atZone(zone))},0,120,,,,,,,,,,,,,,\r\n",
+                        )
+                        t += Duration.ofHours(1)
+                    }
+                    append(
+                        "FreeStyle Libre 3,00000000-0000-0000-0000-00000000000a,${fmt.format(
+                            first.atZone(zone),
+                        )},5,,,,,,40,,,,lunch,,,,,\r\n",
+                    )
+                }
+            val spool =
+                java.io.File
+                    .createTempFile("history", ".csv")
+                    .also { it.deleteOnExit() }
+            val spooled = HistorySpool.copy(text.byteInputStream(), spool)!!
             var ended: ImportState? = null
-            importer.launchFile({ FileText(resource("libreview-us.csv"), leftOut = 331_245) }, ended = { ended = it })
+            importer.launchFile({ spooled }, ended = { ended = it })
             val done = importer.state.value as ImportState.Done
-            assertEquals(plain + 331_245, done.tally.outsidePeriod)
+            val hours = Duration.between(first, now).toHours().toInt() + 1
+            // the hour a clock change repeats is read twice at the same time (an hourly file): once here
+            assertEquals(hours, done.tally.readings + done.tally.tooNew + done.tally.alreadyHere)
+            assertEquals(3, done.tally.alreadyHere)
+            assertEquals(1, done.tally.entries)
+            assertEquals(done.tally.readings, readings.range(first - Duration.ofDays(1), now).size)
+            assertEquals(
+                40.0,
+                treatments.all
+                    .single()
+                    .treatment.amount,
+                1e-9,
+            )
+            assertFalse("the spool is deleted", spool.exists())
             assertEquals(done, ended)
             val last = importer.lastImport.first()!!
             assertEquals(LastImport.Outcome.Done, last.outcome)
@@ -294,19 +346,28 @@ class HistoryImporterTest {
         }
 
     @Test
-    fun `Tidepool - every week and the notes, mapped back, a rate limit waited out, run twice adds nothing`() =
+    fun `Tidepool - everything back to a year of nothing and the notes, mapped back, a rate limit waited out, run twice adds nothing`() =
         runBlocking {
             assertEquals(TpSignIn.Done, tidepool.signIn("me@example.com", "secret-pw"))
             val importer = importer()
             importer.importTidepool()
             val done = importer.state.value as ImportState.Done
-            // 13 weeks of 90 days, then the notes
-            assertEquals(13, requests.count { it.path!!.startsWith("/data/u1?") } - 1)
+            // newest first, 4 weeks at a time, back past a reading 10 months old until a year of nothing; then the notes
+            val asked =
+                requests
+                    .filter {
+                        it.path!!.startsWith(
+                            "/data/u1?",
+                        )
+                    }.map { Instant.parse(it.requestUrl!!.queryParameter("startDate")) }
+            val windows = (Duration.between(tenMonthsAgo, now).toDays() / 28 + 1).toInt() + HistoryImporter.TIDEPOOL_EMPTY
+            assertEquals(windows, asked.size - 1)
+            assertTrue(asked.last() < tenMonthsAgo - Duration.ofDays(28L * (HistoryImporter.TIDEPOOL_EMPTY - 1)))
             assertEquals(1, requests.count { it.path!!.startsWith("/message/notes/u1?") })
             assertTrue("Tidepool's Retry-After: $waits", 7_000L in waits)
             // readings in mg/dL; the one from 10 minutes ago is left to the sensor; a finger-stick isn't a reading
-            assertEquals(listOf(120, 124), all().map { it.mgdl })
-            assertEquals(2, done.tally.readings)
+            assertEquals(listOf(90, 120, 124), all().map { it.mgdl })
+            assertEquals(3, done.tally.readings)
             val entries = treatments.all.associateBy { it.treatment.kind to it.treatment.note }
             // Sukrara's own entry comes back with its own id
             assertEquals("6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab", entries.getValue(TreatmentKind.RapidInsulin to "").treatment.id)

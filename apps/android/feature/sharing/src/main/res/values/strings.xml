@@ -671,7 +671,7 @@
     <string name="sh_setup_updates_keep">Keep it on</string>
     <string name="sh_setup_updates_turn_off">Turn off</string>
     <string name="sh_setup_history_title">Bring your history back</string>
-    <string name="sh_setup_history_body">Sukrara starts with an empty history. Bring back the last 90 days from Tidepool, LibreView, CareLink or a file you exported from the earlier app, so your graph, reports and last doses are there again.</string>
+    <string name="sh_setup_history_body">Sukrara starts with an empty history. Bring it back from Tidepool, LibreView, CareLink or a file you exported from the earlier app, so your graph, reports and last doses are there again.</string>
     <string name="sh_setup_history_note">Nothing is counted twice: your sensor\'s own readings win, and importing again only adds what is missing. You can also do it later in Settings › Share with apps › Import history.</string>
     <string name="sh_setup_history_open">Bring it back</string>
     <string name="sh_setup_history_skip">Start empty</string>
@@ -742,8 +742,8 @@
     <string name="sh_setup_llu_waiting">Waiting for the first reading from LibreLinkUp…</string>
     <string name="sh_setup_llu_change">Change account</string>
     <string name="sh_setup_llu_try_again">Try again</string>
-    <string name="sh_setup_history_llu_body">Your last 12 hours came with LibreLinkUp. For more, bring back 90 days from LibreView, where the Libre app uploads.</string>
-    <string name="sh_setup_history_llu_open">Bring back 90 days from LibreView</string>
+    <string name="sh_setup_history_llu_body">Your last 12 hours came with LibreLinkUp. For more, bring back your history from LibreView, where the Libre app uploads.</string>
+    <string name="sh_setup_history_llu_open">Bring back your history from LibreView</string>
     <string name="sh_setup_history_minimed_carelink_body">Your last 24 hours came with CareLink. For more, bring back 90 days from CareLink, where MiniMed Mobile uploads.</string>
     <string name="sh_setup_history_minimed_body">MiniMed Mobile\'s notification brings what comes from now on. Bring back the last 90 days from CareLink, where MiniMed Mobile uploads.</string>
     <string name="sh_setup_history_minimed_open">Bring back 90 days from CareLink</string>

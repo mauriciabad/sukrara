@@ -1027,7 +1027,7 @@
     <string name="st_source_open_juggluco_summary">Turn on its web server there (Settings › Web server)</string>
     <string name="st_source_footer">Changing whose glucose deletes the history on this phone (Sukrara asks first). Changing the source keeps it.</string>
     <string name="st_source_import">Import history</string>
-    <string name="st_source_import_summary">Bring back your last 90 days from LibreView, Tidepool, CareLink or a file</string>
+    <string name="st_source_import_summary">Bring back your history from LibreView, Tidepool, CareLink or a file</string>
     <!-- Settings › Sharing when this phone doesn't read your glucose first-hand -->
     <string name="st_sharing_not_here">Sharing with Sukrara followers is for your own glucose, read on this phone. Change it in Source.</string>
     <string name="st_source_ns">Nightscout</string>

@@ -34,7 +34,7 @@ Sukrara is made by Maurici Abad (Spain) as free software
   others. Every other notification Android passes it, of MiniMed Mobile or any other app, is dropped unread and never
   logged. Nothing leaves the phone because of it.
 - **History you import** (Share with apps › Import history): a LibreView or CareLink file you choose is read on the
-  phone and not kept, only its readings and entries are; the header of a CareLink file (your name, date of birth and
+  phone (a copy waits in Sukrara's cache until its import ends) and not kept, only its readings and entries are; the header of a CareLink file (your name, date of birth and
   serial numbers) isn't read. Downloading your last 90 days from CareLink asks CareLink's report service with the
   CareLink sign-in you already have (your patient id, the days asked, the time on your phone) and reads the export it
   makes the same way; only where the import got to (the days done, the counts) is kept until it finishes.

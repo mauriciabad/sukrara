@@ -26,9 +26,9 @@ object LibreViewWeb {
 
     /**
      * LibreView's file holds the account's whole history (34 MB on the owner's, 2026-12-13); anything far bigger isn't
-     * its glucose file (characters; the page holds it, Sukrara keeps only what [HistoryTrim] keeps).
+     * its glucose file (characters; the page holds it, Sukrara writes it to its cache as it comes: [HistorySpool]).
      */
-    const val MAX_CHARS = HistoryTrim.MAX_CHARS
+    const val MAX_CHARS = HistorySpool.MAX_CHARS
 
     /** How much of the file one read back carries (characters): a big file comes in parts, never one huge message. */
     const val PART_CHARS = 1024 * 1024
@@ -238,7 +238,7 @@ object LibreViewWeb {
     fun importLine(state: ImportState): String {
         fun counts(t: ImportTally) =
             "added=${t.added} readings=${t.readings} treatments=${t.entries} already=${t.alreadyHere} " +
-                "left-out=${t.outsidePeriod} skipped=${t.skipped}"
+                "too-new=${t.tooNew} skipped=${t.skipped}"
         return when (state) {
             is ImportState.Done -> "import outcome=done ${counts(state.tally)}"
             is ImportState.Stopped -> "import outcome=stopped ${counts(state.tally)}"

@@ -870,7 +870,7 @@
             func filling(_ status: FillStatus) -> NightscoutSnapshot {
                 var s = snap(.ok, [120, 420])
                 s.fill = status
-                if status == .running { s.bringingBackSince = now.addingTimeInterval(-30 * 86_400) }
+                if status == .running { s.bringingBackTo = now.addingTimeInterval(-400 * 86_400) }
                 return s
             }
             let states: [(String, NightscoutSnapshot)] = [

@@ -86,10 +86,11 @@ object HistoryImport {
     const val CARB_GRAMS = 0.5
 
     /**
-     * How far back an import reaches: the glucose report's longest period. The phone keeps whatever comes in for good
-     * (#302); older rows of a file are left out until the imports reach further.
+     * The last 90 days: what CareLink's report API reaches (it keeps 90 days), and the automatic fill's look-back (#299:
+     * it keeps those days whole and never asks for older ones by itself). A file, Tidepool and the person's Nightscout
+     * read-back bring back everything there is (#302).
      */
-    val PERIOD: Duration = Duration.ofDays(90)
+    val RECENT: Duration = Duration.ofDays(90)
 
     /**
      * Imported readings are at least this old: alerts ignore readings older than 15 minutes (contracts/alerts SPEC), so

@@ -1086,8 +1086,9 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       *Bring back* starts the import and opens Import history on its card; Back after it: the 7-day ring, no tip. Close
       → *Undo* puts it back; closed → Settings › *Show closed tips* brings it back. With CareLink's automatic fill working
       it never shows: only after a *Stop*, a failure (knob `reports=down`) or a sign-out. LibreLinkUp (yours): *Bring
-      back 90 days from LibreView* opens LibreView's page in Sukrara (Import history beneath it); your Nightscout site: the read-back starts and Settings › Source opens
-      on *Bringing back readings since …*. A sensor read here or someone else's glucose: never.
+      back your history from LibreView* opens LibreView's page in Sukrara (Import history beneath it); your Nightscout site:
+      *Bring back your history from Nightscout*: the read-back of everything starts and Settings › Source opens on
+      *Bringing back readings: back to …*, the day moving back page by page. A sensor read here or someone else's glucose: never.
 - [ ] An update that bumps the database version over an install with history (debug build): the history is empty, no
       crash, and the next launch opens *Bring your history back* on its own; Back counts as *Start empty*.
 - [ ] *Choose a file* with an export from Export data › Everything on this phone (and one from the earlier app's
@@ -1111,13 +1112,16 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       says "The file didn't come through…" with *Open in your browser* (`outcome=unread TypeError`); `web=pdf` says
       "That isn't your glucose data…"; `websteps=20`: "LibreView is preparing your file…" for
       about 8 s after *Download*, then the bar; `webyears=11` (a whole history, 36 MB like the owner's 34 MB): the strip
-      counts "… MB of 36 MB" with no freeze (no `Choreographer: Skipped` line while it reads), the log says
-      `kept=` / `left-out=`, then `import outcome=done …`, and the card says "… older than 90 days … left out"; walk it
-      from Import history's row, setup's *Bring back 90 days from LibreView* (a fresh LibreLinkUp setup on the fake)
+      counts "… MB of 36 MB" with no freeze (no `Choreographer: Skipped` line while it reads), the log says `chars=`,
+      then `import outcome=done …`; the card's bar moves through the file twice (its dates, then its rows), the readings
+      count up for about a minute, the page scrolls meanwhile, and all eleven years come in (the graph scrolled back,
+      the report's 90 days full); *Stop* half way: "Import stopped", what was added stays (the entries read so far
+      too), importing again adds the rest; walk it
+      from Import history's row, setup's *Bring back your history from LibreView* (a fresh LibreLinkUp setup on the fake)
       and home's tip: each closes onto Import history's card; *OK*, and a force stop: *Last import* shows the same; airplane mode before opening: "LibreView didn't open…" + *Try again*. Close (X)
       and Back on the first page return to Import history unchanged; *Open in your browser* opens the browser and Import
       history shows the file's steps (*Open LibreView* / *Choose the file* / *Cancel*). Rotate on the sign-in: the page
-      and what was typed stay. Setup's LibreLinkUp step *Bring back 90 days from LibreView* opens the page at once.
+      and what was typed stay. Setup's LibreLinkUp step *Bring back your history from LibreView* opens the page at once.
       `LIBREVIEW_WEB --es page off`: LibreView's public country page renders as in Chrome (signed out only).
 - [ ] The owner's own LibreView download on their phone (release build): the page takes it and imports.
 - [ ] Open with Sukrara (#299; emulator `medium_phone`, wearer): the fake's synthetic file pushed to Downloads (`python3
@@ -1132,8 +1136,9 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       in your browser* steps say "Tap Open on the download and pick Sukrara…"; opening the file puts them away onto the
       card.
 - [ ] Tidepool (a test account with data): *Sign in to Tidepool first* opens the Tidepool page; signed in, the row
-      imports the last 90 days with the progress bar moving week by week; *Stop* half way keeps what was added and a
-      second run completes it with no duplicates; the Tidepool upload (if on) never sends the imported data back.
+      ("Download everything from …") imports everything the account has, newest first: a moving bar and "Back to …"
+      moving back 4 weeks a request, ending a year past the account's oldest data; *Stop* half way keeps what was added
+      and a second run completes it with no duplicates; the Tidepool upload (if on) never sends the imported data back.
 - [ ] The sensor's own backfill after an import (emulator `SYNTHETIC` over imported readings): no two points within 2
       minutes on the graph.
 - [ ] CareLink (docs/52 H1): the *CareLink* row opens the steps dialog with the date 90 days ago; *Open CareLink*
@@ -1441,13 +1446,15 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
 - [ ] Missing days by themselves (#299; a local synthetic site serving 90 days with `find[date][$gte]` / `$lt` / `count`
       honoured, `adb reverse`): a fresh install connects your own site → right after *Reading received* the site logs
       read-back pages (`$lt`) for the 89 days before the live one; setup's last step says *Your history is coming back*
-      (*Continue* only); home shows the 7- and 30-day metrics without a tip; Settings › Source › *Bring back 90 days*
-      says *Missing days come back by themselves*. Slow pages: a tap while *Bringing back readings since … · tap to stop*
-      → *Stopped: tap to continue*, nothing by itself on the next reads; a tap reads the 90 days again. Pages answering
-      500: *Your site didn't answer: it tries again later*, the glucose stays live. Someone else's site: no read-back.
-      Mac (a site on this Mac or the snapshots `settings-source-nightscout-fill-*`): *History* says the same for its 90
-      days, *Stop* / *Bring Back 90 Days*; the panel's metrics and the Glucose Report include the days read back once it
-      ends.
+      (*Continue* only); home shows the 7- and 30-day metrics without a tip; Settings › Source › *Bring back your
+      history* says *Missing days come back by themselves*, and nothing older than 90 days is asked by itself. A tap on
+      it (a site serving 3 years): pages back about one a second, *Bringing back readings: back to …* the day moving back,
+      until the site's first reading; the graph scrolls back years and the site logs no page twice. Slow pages: a tap
+      while it runs → *Stopped: tap to continue*, what came stays, nothing by itself on the next reads; a tap reads
+      everything again (nothing twice). Pages answering 500: *Your site didn't answer: it tries again later*, the
+      glucose stays live. Someone else's site: no read-back by itself. Mac (a site on this Mac or the snapshots
+      `settings-source-nightscout-fill-*`): *History* says the same, *Stop* / *Bring Back Your History* reads everything;
+      the panel's metrics and the Glucose Report include the days read back once it ends.
 - [ ] Sensor start and length (decision 10): a site without a *Sensor Start* → Settings › Sensor says *Start not known*
   with *Set start*; the dialog refuses a time later than now and a start whose length is over; *Save* → warming up /
   running, the reminders follow; a *Sensor Start* posted on the site later replaces it; *Remove* → not known again;

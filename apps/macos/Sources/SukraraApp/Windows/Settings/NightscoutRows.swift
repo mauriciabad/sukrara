@@ -20,7 +20,7 @@ public final class NightscoutModel {
     /// This run may call the internet (false in dev, fixture and snapshot runs).
     @ObservationIgnored var available: () -> Bool = { false }
     @ObservationIgnored var retry: () -> Void = {}
-    /// *Bring Back 90 Days* and *Stop* on the history row (#299).
+    /// *Bring Back Your History* and *Stop* on the history row (#299, #302).
     @ObservationIgnored var bringBack: () -> Void = {}
     @ObservationIgnored var stopBringingBack: () -> Void = {}
     /// The token changed (the Keychain posts nothing): the app re-reads the config.
@@ -357,8 +357,9 @@ struct NightscoutRows: View {
     }
 }
 
-/// The automatic history fill (#299): what it does with the last 90 days, with its one action (*Stop* while
-/// it runs, *Bring Back 90 Days* otherwise), read by VoiceOver when it changes.
+/// The history row (#299, #302): what the automatic fill does with the last 90 days and how far a read-back has got, with
+/// its one action (*Stop* while one runs, *Bring Back Your History* otherwise: everything the site has), read by
+/// VoiceOver when it changes.
 struct NightscoutHistoryRow: View {
     @Bindable var model: NightscoutModel
 
@@ -377,8 +378,8 @@ struct NightscoutHistoryRow: View {
             if snap.fill == .running {
                 Button(L10n.t("Stop"), action: model.stopBringingBack)
             } else {
-                Button(L10n.t("Bring Back 90 Days"), action: model.bringBack)
-                    .help(L10n.t("Read the site's readings of the last 90 days again, never twice"))
+                Button(L10n.t("Bring Back Your History"), action: model.bringBack)
+                    .help(L10n.t("Read every reading your site has again, never twice"))
             }
         }
         .accessibilityElement(children: .combine)
@@ -388,12 +389,12 @@ struct NightscoutHistoryRow: View {
     static func line(_ snap: NightscoutSnapshot) -> String {
         switch snap.fill {
         case .running:
-            let since = snap.bringingBackSince.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? ""
-            return L10n.t("Bringing back readings since \(since)…")
+            let to = snap.bringingBackTo.map { $0.formatted(.dateTime.day().month(.abbreviated).year()) } ?? ""
+            return L10n.t("Bringing back readings: back to \(to)…")
         case .fills: return L10n.t("Missing days come back by themselves")
         case .stopped: return L10n.t("Stopped: missing days wait for you")
         case .retrying: return L10n.t("Your site didn't answer: it tries again later")
-        case .none: return L10n.t("Readings of the last 90 days from your site, never twice")
+        case .none: return L10n.t("Every reading your site has, never twice")
         }
     }
 }
