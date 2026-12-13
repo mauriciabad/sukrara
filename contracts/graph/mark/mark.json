@@ -4,7 +4,7 @@
   {"name": "all in range, enough data: crown", "tir": {"tight": 0.737, "target": 0.263, "coverage": 0.9}, "range": "inRange", "expect": {"mark": "crown", "text": "100", "column": [0, 100, 0], "crown": true, "flower": "rosette"}},
   {"name": "all in range but under 70 % data: no mark", "tir": {"tight": 0.8, "target": 0.2, "coverage": 0.6}, "range": "inRange", "expect": {"mark": "none", "text": "100", "column": [0, 100, 0], "crown": false, "flower": "none"}},
   {"name": "70 % data is enough", "tir": {"tight": 0.5, "target": 0.5, "coverage": 0.7}, "range": "inRange", "expect": {"mark": "crown", "text": "100", "column": [0, 100, 0], "crown": true, "flower": "rosette"}},
-  {"name": "0.4 % low: flowers, 99.6, the column gives the low its 1", "tir": {"low": 0.004, "tight": 0.7, "target": 0.296, "coverage": 1.0}, "range": "inRange", "expect": {"mark": "flowers", "text": "99.6", "column": [1, 99, 0], "crown": false, "flower": "rosette"}},
+  {"name": "0.4 % low: flowers, 99 (100 is only for all of it), the column gives the low its 1", "tir": {"low": 0.004, "tight": 0.7, "target": 0.296, "coverage": 1.0}, "range": "inRange", "expect": {"mark": "flowers", "text": "99", "column": [1, 99, 0], "crown": false, "flower": "rosette"}},
   {"name": "1 % high: flowers", "tir": {"tight": 0.69, "target": 0.3, "high": 0.01, "coverage": 0.95}, "range": "inRange", "expect": {"mark": "flowers", "text": "99", "column": [0, 99, 1], "crown": false, "flower": "rosette"}},
   {"name": "94.6 % shows 95: flowers", "tir": {"low": 0.02, "tight": 0.6, "target": 0.346, "high": 0.034, "coverage": 1.0}, "range": "inRange", "expect": {"mark": "flowers", "text": "95", "column": [2, 95, 3], "crown": false, "flower": "lavender"}},
   {"name": "94.4 % shows 94: laurel", "tir": {"low": 0.02, "tight": 0.6, "target": 0.344, "high": 0.036, "coverage": 1.0}, "range": "inRange", "expect": {"mark": "laurel", "text": "94", "column": [2, 94, 4], "crown": false, "flower": "none"}},
@@ -15,6 +15,8 @@
   {"name": "89.4 % shows 89: no mark", "tir": {"low": 0.02, "tight": 0.594, "target": 0.3, "high": 0.086, "coverage": 1.0}, "range": "inRange", "expect": {"mark": "none", "text": "89", "column": [2, 89, 9], "crown": false, "flower": "none"}},
   {"name": "92 % with 4.6 % below: laurel (lows don't take the mark)", "tir": {"low": 0.046, "tight": 0.6, "target": 0.32, "high": 0.034, "coverage": 1.0}, "range": "inRange", "expect": {"mark": "laurel", "text": "92", "column": [5, 92, 3], "crown": false, "flower": "none"}},
   {"name": "97 % shows 97: daisy", "tir": {"low": 0.01, "tight": 0.7, "target": 0.27, "high": 0.02, "coverage": 1.0}, "range": "inRange", "expect": {"mark": "flowers", "text": "97", "column": [1, 97, 2], "crown": false, "flower": "daisy"}},
+  {"name": "70.3 % in range: whole, 70, never decimals (#297)", "tir": {"low": 0.05, "tight": 0.4, "target": 0.303, "high": 0.247, "coverage": 1.0}, "range": "inRange", "expect": {"mark": "none", "text": "70", "column": [5, 70, 25], "crown": false, "flower": "none"}},
+  {"name": "a trace of very good: 1, 0 is only for none (#297)", "tir": {"tight": 0.003, "target": 0.9, "high": 0.097, "coverage": 1.0}, "range": "tight", "expect": {"mark": "none", "text": "1", "column": [0, 90, 10], "crown": false, "flower": "none"}},
   {"name": "98 % shows 98: cherry", "tir": {"tight": 0.7, "target": 0.28, "high": 0.02, "coverage": 1.0}, "range": "inRange", "expect": {"mark": "flowers", "text": "98", "column": [0, 98, 2], "crown": false, "flower": "cherry"}}
  ]
 }

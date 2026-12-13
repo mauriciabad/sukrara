@@ -132,8 +132,6 @@
     <string name="a11y_slot_gmi">GMI %1$s%% over %2$s</string>
     <string name="a11y_slot_average">Average %1$s over %2$s</string>
     <string name="a11y_slot_cv">Variability %1$s%% over %2$s</string>
-    <string name="a11y_less_than">less than %1$s</string>
-    <string name="a11y_more_than">more than %1$s</string>
     <string name="a11y_last_rapid">%2$s, rapid insulin %1$s</string>
     <string name="a11y_last_long">%2$s, long-acting insulin %1$s</string>
     <string name="a11y_last_carbs">%2$s, carbs %1$s</string>

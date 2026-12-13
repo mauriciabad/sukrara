@@ -420,7 +420,7 @@ func fixtureSetHasCases(_ set: String) {
         let range: TirRange = c.string("range") == "tight" ? .tight : .inRange
         let col = GlucoseGraph.pct3(tir.below, tir.inRange, tir.above)
         #expect(TirMark.of(tir, range).rawValue == e.string("mark"))
-        #expect(ShareText.of(tir.of(range), range == .inRange ? .inRange : nil) == e.string("text"))
+        #expect(TirRing.text(tir, RingSpec(window: 86_400, range: range)) == e.string("text"))
         #expect([col.0, col.1, col.2] == (e["column"] as? [Int] ?? []))
         #expect(TirMark.column(tir) == (e.bool("crown") ?? false))
         #expect((Bloom.of(tir, range)?.rawValue ?? "none") == e.string("flower"))

@@ -162,7 +162,7 @@ class GraphFixtureTest {
             val e = c["expect"]!!.jsonObject
             val spec = RingSpec(86_400, range)
             assertEquals(name(c), e["mark"].str(), TirMark.of(tir, range).name.lowercase())
-            assertEquals(name(c), e["text"].str(), TirRing.text(tir, spec, Locale.US))
+            assertEquals(name(c), e["text"].str(), TirRing.text(tir, spec))
             val (lo, inr, hi) = GlucoseGraph.pct3(tir.below, tir.inRange, tir.above)
             assertEquals(name(c), e["column"]!!.jsonArray.map { it.long()!!.toInt() }, listOf(lo, inr, hi))
             assertEquals(name(c), e["crown"].toString() == "true", TirMark.column(tir))

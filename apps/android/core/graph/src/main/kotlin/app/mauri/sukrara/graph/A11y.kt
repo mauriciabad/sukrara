@@ -241,7 +241,7 @@ object A11y {
                         if (item.spec.kind ==
                             SlotKind.TIR
                         ) {
-                            TirRing.text(item.m.tir, item.spec, w.locale)
+                            TirRing.text(item.m.tir, item.spec)
                         } else {
                             MetricGauge.text(item.spec.kind, item.m, item.unit, w.locale).first
                         }
@@ -255,7 +255,7 @@ object A11y {
         }
 
     /**
-     * A report slot by the number it draws ([text]: "86", "6.7", "<0.1"): "86% in range over 1 day", "GMI 6.7% over 14
+     * A report slot by the number it draws ([text]: "86", "6.7"): "86% in range over 1 day", "GMI 6.7% over 14
      * days", "Average 141 over 1 day" (the unit is said once, by the value), "Variability 37% over 1 day".
      */
     internal fun metric(
@@ -265,12 +265,7 @@ object A11y {
         text: String,
         w: CardWords,
     ): String {
-        val number =
-            when {
-                text.startsWith("<") -> w.string(R.string.a11y_less_than, w.decimal(text.drop(1)))
-                text.startsWith(">") -> w.string(R.string.a11y_more_than, w.decimal(text.drop(1)))
-                else -> w.decimal(text)
-            }
+        val number = w.decimal(text)
         val period = period(windowS, w)
         return sentence(
             w,

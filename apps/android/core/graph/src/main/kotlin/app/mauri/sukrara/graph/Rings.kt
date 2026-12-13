@@ -239,9 +239,8 @@ object TirRing {
                 typeface = RoundedFont.typeface(600)
                 color = ColorUtils.setAlphaComponent(if (spec.range == TirRange.TIGHT) pal.tight else pal.inkSoft, alpha)
             }
-        val v = if (tir.empty) "–" else text(tir, spec, w.locale)
+        val v = if (tir.empty) "–" else text(tir, spec)
         val base = cy + num.textSize * 0.28f
-        if (v.length > 3) num.textSize *= 0.7f // "69.7", "<0.1": the decimals fit inside the ring
         num.textSize = min(num.textSize, num.textSize * (r - sw) * 1.5f / num.measureText(v).coerceAtLeast(1f)) // "100" too
         cv.drawText(v, cx, base, num)
         cv.drawText(w.period(spec.windowS), cx, base + sub.textSize * 1.1f, sub)
@@ -257,12 +256,11 @@ object TirRing {
         spec: RingSpec,
     ) = if (tir.empty || !spec.marks) TirMark.NONE else TirMark.of(tir, spec.range)
 
-    /** The number in the middle: in range against its > 70 % goal, very good on its own. */
+    /** The number in the middle: the share in whole percent ([ShareText.whole]). */
     fun text(
         tir: TimeInRange,
         spec: RingSpec,
-        locale: Locale,
-    ): String = ShareText.of(tir.of(spec.range), if (spec.range == TirRange.IN_RANGE) Goal.IN_RANGE else null, locale)
+    ): String = ShareText.whole(tir.of(spec.range))
 
     private fun gapAfter(
         s: List<Pair<Band, Double>>,

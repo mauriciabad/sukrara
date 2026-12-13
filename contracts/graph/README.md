@@ -90,8 +90,8 @@ Not covered yet: mute-line endpoints.
 
 ## Time shares against a goal (`share/*.json`)
 
-How a time-in-range share is written next to its goal (report card / Mac report rows, the rings' number, the
-coverage note). Run by `GraphFixtureTest.share` (Android, `ShareText` in graph/GlucoseMetrics.kt) and `-graphselftest`
+How a time-in-range share is written next to its goal (report card / Mac report rows, the coverage note; the rings'
+number is whole, `mark/*.json`). Run by `GraphFixtureTest.share` (Android, `ShareText` in graph/GlucoseMetrics.kt) and `-graphselftest`
 (Mac, `ShareText` in SukraraGraph.swift). A case: `name`; `x` (the share, 0..1); `goal` (`veryHigh`, `above`,
 `inRange`, `below`, `veryLow`, `coverage` = at least 70 %, or `null`); `locale`; `expect` (the number without "%").
 Rule: whole percent from 10 %, one decimal under 10 %, and more decimals (up to two) whenever the rounded number would
@@ -107,7 +107,7 @@ The ring's crown / laurel and the % column's crown (docs/FEATURES.md, "Time-in-r
 | key | meaning |
 |---|---|
 | `mark` | `none`, `laurel` (≥ 90 % as shown) or `flowers` (≥ 95 %), by the share alone, or `crown` (nothing outside the range); all only with ≥ 70 % coverage |
-| `text` | the ring's number (ShareText: never `100` unless it is all) |
+| `text` | the ring's number (`ShareText.whole`): whole percent only, `100` only for all of it and `0` only for none (else `99` / `1`; #297) |
 | `column` | `[below, in range, above]` as the % column shows them (largest remainder; in range is 100 only when it is all) |
 | `crown` | whether the column's 100 wears the crown |
 | `flower` | the laurel's flower (`Bloom`): `none`, `lavender` (95), `forget_me_not` (96), `daisy` (97), `cherry` (98), `rosette` (99 and the crowned 100) |

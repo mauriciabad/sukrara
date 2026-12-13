@@ -106,7 +106,6 @@ public struct CardWords: Sendable {
     /// A slot: the number it draws and its window.
     let slotInRange, slotVeryGood, slotGmi, slotAverage,
         slotCv: @Sendable (_ number: String, _ period: String) -> String
-    let lessThan, moreThan: @Sendable (String) -> String
     /// An amount with its unit, singular for exactly one.
     let units, grams: @Sendable (_ number: String, _ one: Bool) -> String
     let lastRapid, lastLong, lastCarbs: @Sendable (_ amount: String, _ age: String) -> String
@@ -154,7 +153,6 @@ public struct CardWords: Sendable {
         slotInRange: { "\($0)% in range over \($1)" }, slotVeryGood: { "\($0)% very good over \($1)" },
         slotGmi: { "GMI \($0)% over \($1)" }, slotAverage: { "Average \($0) over \($1)" },
         slotCv: { "Variability \($0)% over \($1)" },
-        lessThan: { "less than \($0)" }, moreThan: { "more than \($0)" },
         units: { "\($0) \($1 ? "unit" : "units")" }, grams: { "\($0) \($1 ? "gram" : "grams")" },
         lastRapid: { "\($1), rapid insulin \($0)" }, lastLong: { "\($1), long-acting insulin \($0)" },
         lastCarbs: { "\($1), carbs \($0)" }, lastNote: { "\($0), note" },
@@ -204,7 +202,6 @@ public struct CardWords: Sendable {
         slotInRange: { "\($0)% en rango durante \($1)" }, slotVeryGood: { "\($0)% muy bien durante \($1)" },
         slotGmi: { "GMI \($0)% durante \($1)" }, slotAverage: { "Media \($0) durante \($1)" },
         slotCv: { "Variabilidad \($0)% durante \($1)" },
-        lessThan: { "menos de \($0)" }, moreThan: { "más de \($0)" },
         units: { "\($0) \($1 ? "unidad" : "unidades")" }, grams: { "\($0) \($1 ? "gramo" : "gramos")" },
         lastRapid: { "\($1), insulina rápida \($0)" }, lastLong: { "\($1), insulina lenta \($0)" },
         lastCarbs: { "\($1), hidratos \($0)" }, lastNote: { "\($0), nota" },
@@ -447,7 +444,7 @@ enum A11y {
             guard !m.empty else { return nil }
             let text =
                 spec.kind == .tir
-                ? TirRing.text(m.tir, spec, locale: w.locale)
+                ? TirRing.text(m.tir, spec)
                 : MetricGauge.text(spec.kind, m, unit: unit, locale: w.locale).0
             return metric(spec.kind, spec.range, window: spec.window, text: text, words: w)
         case let .last(info):
@@ -455,15 +452,12 @@ enum A11y {
         }
     }
 
-    /// A report slot by the number it draws (`text`: "86", "6.7", "<0.1"): "86% in range over 1 day", "GMI 6.7% over
+    /// A report slot by the number it draws (`text`: "86", "6.7"): "86% in range over 1 day", "GMI 6.7% over
     /// 14 days", "Average 141 over 1 day" (the unit is said once, by the value), "Variability 37% over 1 day".
     static func metric(_ kind: SlotKind, _ range: TirRange, window: TimeInterval, text: String, words w: CardWords)
         -> String
     {
-        let number =
-            text.hasPrefix("<")
-            ? w.lessThan(w.decimal(String(text.dropFirst())))
-            : text.hasPrefix(">") ? w.moreThan(w.decimal(String(text.dropFirst()))) : w.decimal(text)
+        let number = w.decimal(text)
         let s = Int(window)
         let period = s % 86_400 == 0 ? w.days(s / 86_400) : w.hours(s / 3_600)
         let phrase =

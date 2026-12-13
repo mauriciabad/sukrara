@@ -99,7 +99,7 @@ object Slots {
                     append(
                         when {
                             item.m.empty -> "-"
-                            item.spec.kind == SlotKind.TIR -> TirRing.text(item.m.tir, item.spec, java.util.Locale.ROOT)
+                            item.spec.kind == SlotKind.TIR -> TirRing.text(item.m.tir, item.spec)
                             else -> MetricGauge.text(item.spec.kind, item.m, item.unit, java.util.Locale.ROOT).first
                         },
                     )
@@ -138,7 +138,7 @@ object Slots {
                 if (item.m.empty) {
                     null
                 } else if (item.spec.kind == SlotKind.TIR) {
-                    "${TirRing.text(item.m.tir, item.spec, w.locale)}%" to
+                    "${TirRing.text(item.m.tir, item.spec)}%" to
                         "${if (item.spec.range == TirRange.TIGHT) w.tirVeryGood else w.tirInRange} ${w.period(item.spec.windowS)}"
                 } else {
                     MetricGauge.text(item.spec.kind, item.m, item.unit, w.locale).let { (v, u) -> "$v$u" } to

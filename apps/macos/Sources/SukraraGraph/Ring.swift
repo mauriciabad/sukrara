@@ -440,10 +440,9 @@ enum TirRing {
         }
         // the PoC's ring centre (#181): the share's number alone, heavy, no "%" (the owner asked for none)
         let sub = Ink.font(r * 0.34, .semibold, rounded: true)
-        let v = tir.empty ? "–" : text(tir, spec, locale: w.locale)
+        let v = tir.empty ? "–" : text(tir, spec)
         let base = c.y + r * 0.78 * 0.28
-        // "69.7", "<0.1": the decimals fit inside the ring (TirRing.draw on Android)
-        var size = v.count > 3 ? r * 0.78 * 0.7 : r * 0.78
+        var size = r * 0.78
         // "100" too
         size = min(size, size * (r - sw) * 1.5 / max(Ink.width(v, Ink.font(size, numberWeight, rounded: true)), 1))
         Ink.draw(ctx, v, x: c.x, y: base, Ink.font(size, numberWeight, rounded: true), pal.ink.a(emphasis), align: 0.5)
@@ -461,10 +460,8 @@ extension TirRing {
     static func mark(_ tir: TimeInRange, _ spec: RingSpec) -> TirMark {
         tir.empty || !spec.marks ? .none : TirMark.of(tir, spec.range)
     }
-    /// The number in the middle: in range against its > 70 % goal, very good on its own (TirRing.text).
-    static func text(_ tir: TimeInRange, _ spec: RingSpec, locale: Locale) -> String {
-        ShareText.of(tir.of(spec.range), spec.range == .inRange ? .inRange : nil, locale: locale)
-    }
+    /// The number in the middle: the share in whole percent (`ShareText.whole`; TirRing.text).
+    static func text(_ tir: TimeInRange, _ spec: RingSpec) -> String { ShareText.whole(tir.of(spec.range)) }
 }
 
 /// A report number in a slot (MetricGauge in GlucoseCard.kt): the value in the middle, kind + window under it, an arc

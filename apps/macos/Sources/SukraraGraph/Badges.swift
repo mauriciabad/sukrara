@@ -262,7 +262,7 @@ enum Slots {
                 + (m.empty
                     ? "-"
                     : spec.kind == .tir
-                        ? TirRing.text(m.tir, spec, locale: Locale(identifier: "en_US_POSIX"))
+                        ? TirRing.text(m.tir, spec)
                         : MetricGauge.text(spec.kind, m, unit: unit, locale: Locale(identifier: "en_US_POSIX")).0)
             let mk = mark(item)
             if mk != .none { out += " \(mk.rawValue)" }

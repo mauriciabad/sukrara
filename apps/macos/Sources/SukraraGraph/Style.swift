@@ -297,6 +297,12 @@ enum ShareText {
     static func of(_ x: Double, _ goal: Goal? = nil, locale: Locale? = nil) -> String {
         format(x, goal.map { g in { g.metShare($0) ?? true } }, locale)
     }
+    /// A time-in-range ring's number: whole percent only, never decimals (the owner, #297), with 100 only for all of
+    /// it (the crown's number) and 0 only for none, so a share that rounds to either shows 99 or 1. The ring's mark
+    /// rounds the same way (`TirMark`: 94.6 shows 95). contracts/graph/mark.
+    static func whole(_ x: Double) -> String {
+        x <= 0 ? "0" : x >= 1 ? "100" : String(min(99, max(1, Int((x * 100).rounded()))))
+    }
     /// Coverage against the report's 70 % (the "only … % has data" note).
     static func coverage(_ x: Double, locale: Locale? = nil) -> String { format(x, { $0 >= Goal.minCoverage }, locale) }
 }

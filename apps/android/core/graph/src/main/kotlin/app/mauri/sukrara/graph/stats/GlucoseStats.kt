@@ -294,6 +294,18 @@ object ShareText {
         locale: java.util.Locale = java.util.Locale.getDefault(),
     ) = format(x, goal?.let { g -> { v: Double -> g.metShare(v) ?: true } }, locale)
 
+    /**
+     * A time-in-range ring's number: whole percent only, never decimals (the owner, #297), with 100 only for all of it
+     * (the crown's number) and 0 only for none, so a share that rounds to either shows 99 or 1. The ring's mark rounds
+     * the same way ([app.mauri.sukrara.graph.TirMark]: 94.6 shows 95). contracts/graph/mark.
+     */
+    fun whole(x: Double): String =
+        when {
+            x <= 0.0 -> "0"
+            x >= 1.0 -> "100"
+            else -> Math.round(x * 100).coerceIn(1, 99).toString()
+        }
+
     /** Coverage against the report's 70 % (the "only … % has data" note). */
     fun coverage(
         x: Double,
