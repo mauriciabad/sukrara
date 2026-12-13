@@ -331,7 +331,8 @@ fun ImportContent(
         // online with the MiniMed source's own session (docs/52 H2), else its sign-in first, else the file's steps (H1)
         when (val cl = ui.careLink) {
             is CareLinkAccess.Online -> {
-                val left = ui.careLinkLeft
+                // an open import says how far it got; while one runs the row is disabled and says what it does
+                val left = ui.careLinkLeft.takeIf { !ui.running }
                 ActionRow(
                     stringResource(R.string.in_carelink_row),
                     actions.importCareLink,
@@ -499,6 +500,9 @@ private fun ImportStatus(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
+                    state.online?.takeIf { it.days > 0 }?.let {
+                        Text(stringResource(R.string.in_import_days, it.daysDone, it.days), style = MaterialTheme.typography.bodyMedium)
+                    }
                     if (state.tally.added > 0) Text(addedText(state.tally), style = MaterialTheme.typography.bodyMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val why = state.why
