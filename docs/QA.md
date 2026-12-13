@@ -26,7 +26,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   Connect IQ simulator instead of Garmin Connect: Q27), `GARMIN_FAKE --es apps aura,app,field|none|off` (a
   made-up Garmin Connect with one connected watch that has those Sukrara apps: home's Garmin tip, setup's Garmin step,
   the store links, #199), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp,
-  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
+  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
   stage, sensor family or pen model is reached through the app's own flows.
   **These fake commands exist only in the emulator's debug build**: the release app never shows a glucose value, an
   alert, a treatment or a sensor state that isn't real (a release build has no DebugReceiver).
@@ -1069,7 +1069,7 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       *Bring back* starts the import and opens Import history on its card; Back after it: the 7-day ring, no tip. Close
       → *Undo* puts it back; closed → Settings › *Show closed tips* brings it back. With CareLink's automatic fill working
       it never shows: only after a *Stop*, a failure (knob `reports=down`) or a sign-out. LibreLinkUp (yours): *Bring
-      back 90 days from LibreView* opens Import history with LibreView's download steps showing; your Nightscout site: the read-back starts and Settings › Source opens
+      back 90 days from LibreView* opens LibreView's page in Sukrara (Import history beneath it); your Nightscout site: the read-back starts and Settings › Source opens
       on *Bringing back readings since …*. A sensor read here or someone else's glucose: never.
 - [ ] An update that bumps the database version over an install with history (debug build): the history is empty, no
       crash, and the next launch opens *Bring your history back* on its own; Back counts as *Start empty*.
@@ -1082,7 +1082,19 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       right times; the same file with one date changed to `noon` says "Sukrara can't read the dates in this file (the
       first one it couldn't read: …)" with *Choose another file*, *Report the problem* (the issue form shows only
       `00-00-0000 noon`-style layouts, no values) and *OK*; the owner's own LibreView download imports on their phone.
-- [ ] With a LibreView account signed in, the LibreView steps dialog says "sign in as <email>".
+- [ ] LibreView's page (emulator; `python3 tools/librelinkup-probe/fake.py`, `adb reverse tcp:8766 tcp:8766`,
+      `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/`; never a real LibreView account): Import history › *LibreView*
+      opens the page with its line ("Sign in as <email>" with the LibreView upload signed in); the fake's sign-in, code,
+      *Download glucose data*, the stand-in checkbox, *Download*: "Bringing your file in…", the page closes, Import
+      history counts up and ends *Imported LibreView's file* (`webfile=synthetic`: 90 days, a dose and a meal a day);
+      again: "… were already here". Knobs: `web=blobkeep` and `web=data` import the same; `web=blob` (revoked at once)
+      and `web=once` (a one-time link) say "The file didn't come through…" with *Open in your browser*; `web=pdf` says
+      "That isn't your glucose data…"; airplane mode before opening: "LibreView didn't open…" + *Try again*. Close (X)
+      and Back on the first page return to Import history unchanged; *Open in your browser* opens the browser and Import
+      history shows the file's steps (*Open LibreView* / *Choose the file* / *Cancel*). Rotate on the sign-in: the page
+      and what was typed stay. Setup's LibreLinkUp step *Bring back 90 days from LibreView* opens the page at once.
+      `LIBREVIEW_WEB --es page off`: LibreView's public country page renders as in Chrome (signed out only).
+- [ ] The owner's own LibreView download on their phone (release build): the page takes it and imports.
 - [ ] Tidepool (a test account with data): *Sign in to Tidepool first* opens the Tidepool page; signed in, the row
       imports the last 90 days with the progress bar moving week by week; *Stop* half way keeps what was added and a
       second run completes it with no duplicates; the Tidepool upload (if on) never sends the imported data back.

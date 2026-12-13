@@ -196,7 +196,10 @@ data object ExportRoute : NavKey
 @Serializable
 data object ImportRoute : NavKey
 
-/** Import history on LibreView's download steps (home's *Bring back 90 days from LibreView*: LibreView has no online way). */
+/**
+ * Import history with LibreView's page in Sukrara opened at once (home's and setup's *Bring back 90 days from LibreView*:
+ * LibreView has no online way, the person downloads and Sukrara takes the file: docs/52 "LibreView in Sukrara").
+ */
 @Serializable
 data object ImportLibreViewRoute : NavKey
 
@@ -717,6 +720,8 @@ fun SukraraNavigation(
                         )
                     }
                     entry<SetupRoute> {
+                        // LibreLinkUp: *Bring back 90 days from LibreView* opens LibreView's page in Sukrara at once
+                        val load by graph.specLoaded.collectAsStateWithLifecycle(null)
                         SetupScreen(
                             viewModel = viewModel(factory = SetupViewModel.factory(graph.setup)),
                             // the sensor step embeds the new-sensor flow; its Done / Cancel lands back on setup
@@ -730,7 +735,7 @@ fun SukraraNavigation(
                                 // MiniMed with its CareLink signed in: *Bring back 90 days from CareLink* starts it
                                 graph.integrations.bringBackCareLink()
                                 backStack.remove(SetupRoute)
-                                backStack.push(ImportRoute)
+                                backStack.push(historyImportRoute(load))
                             },
                             onUpdateGarmin = { app, newer -> updateGarmin(context, backStack, app, newer) },
                             onUpdateSukrara = {
@@ -740,6 +745,7 @@ fun SukraraNavigation(
                         )
                     }
                     entry<SetupStepRoute> { key ->
+                        val load by graph.specLoaded.collectAsStateWithLifecycle(null)
                         SetupScreen(
                             viewModel =
                                 viewModel(
@@ -759,7 +765,7 @@ fun SukraraNavigation(
                             onOpenHistoryImport = {
                                 graph.integrations.bringBackCareLink()
                                 backStack.pop(key)
-                                backStack.push(ImportRoute)
+                                backStack.push(historyImportRoute(load))
                             },
                             onUpdateGarmin = { app, newer -> updateGarmin(context, backStack, app, newer) },
                             onUpdateSukrara = {
@@ -894,7 +900,7 @@ fun SukraraNavigation(
                                     openTidepool = { backStack.push(TidepoolRoute) },
                                     // the MiniMed source's own CareLink page: its *Sign in again* (Back returns here)
                                     openCareLinkSource = { backStack.push(CareLinkKey) },
-                                    libreViewSteps = key == ImportLibreViewRoute,
+                                    libreViewPage = key == ImportLibreViewRoute,
                                 )
                             }
                         }
@@ -1150,6 +1156,13 @@ private fun updateGarmin(
         )
     }
 }
+
+/**
+ * Where setup's history step goes: LibreLinkUp's *Bring back 90 days from LibreView* opens LibreView's page in Sukrara at
+ * once (its download comes straight back, #299); every other source Import history.
+ */
+private fun historyImportRoute(load: AppGraph.SpecLoad?): NavKey =
+    if (load?.spec?.kind == SourceKind.LibreLinkUp) ImportLibreViewRoute else ImportRoute
 
 /** Adds [key] on top unless it's already there (a double tap opens one page, not two). */
 private fun NavBackStack<NavKey>.push(key: NavKey) {

@@ -365,9 +365,8 @@ The one full source online is the website's Daily Log (`POST /reports`; libre-de
 *Download glucose data* is behind reCAPTCHA (a library pays a solving service [14]). Abbott's Patient Terms forbid
 "accessing LibreView through any automated means, such as scripts or web crawlers" [15]; the Daily Log gives
 treatments as hourly sums; Junction, the one commercial reader, no longer takes new patient logins [16]; the Libre
-Data Sharing API is for partners Abbott authorises [17]. So nothing automatic. **Built instead**: home's *Bring back
-90 days from LibreView* opens Import history with LibreView's steps already showing (*sign in as* the account's email,
-*from* 90 days ago, *Open LibreView*, *Choose the file*): one tap fewer, and the person's file keeps every treatment.
+Data Sharing API is for partners Abbott authorises [17]. So nothing automatic: the person downloads, Sukrara does
+the rest ([LibreView in Sukrara](#libreview-in-sukrara-299-2026-12-13)).
 
 **Nightscout: the same pattern, built on both apps** (the owner: "yes … on both Android and the Mac, in the same
 change"). The rule is shared: `contracts/history/fill.json` (rules, missing / due / settle / status cases), Android's
@@ -396,6 +395,72 @@ then asks nothing; stop; failure). Walked: Android against a throwaway synthetic
 reads CareLink's 90 days. Abbott's apps after a reinstall leave earlier sensors on LibreView [21], while the new
 *Libre* app brings the person's data over from the cloud by itself [22]: the pattern this follows for CareLink.
 
+## LibreView in Sukrara (#299, 2026-12-13)
+
+*The owner: "try it. we may not fully automate it (so we are compliant) but make it as easy as possible to the user
+and automate most of the process".*
+
+**What Ana sees now** (LibreLinkUp, her own Libre 3): setup's last step *Bring back 90 days from LibreView* opens
+LibreView's own site inside Sukrara under one line, *Sign in as ana@example.com, then tap Download glucose data. The
+file comes straight into Sukrara.* Her password manager fills the sign-in; LibreView may send a code; Glucose History
+› *Download glucose data*; the captcha; *Download*. The page closes by itself, *Importing LibreView's file…* counts up,
+*Imported LibreView's file · Added 8,591 readings and 180 treatments*. No Downloads folder, no picker, no second app.
+Home's tip and Import history's *LibreView* row open the same page.
+
+**What stays hers, and why**: her sign-in and the code (LibreView's website login, not the one Sukrara holds [13]),
+the captcha (v2 checkbox with picture prompts [23]; solving it is a service the Terms rule out [14, 15]) and the tap
+that asks for the export (the export is a job LibreView runs for the signed-in person [23]). Sukrara never fills a
+field, clicks, solves, stores the website password or sends her data anywhere new: Abbott's Privacy Notice names this
+export as the person's own way to move their data [26], and GDPR Art. 20 gives that right [27].
+
+**What LibreView's download is** (desk research; signed out only, nothing measured on a real account): the country
+picker (`/chooseCountryLanguage`), email + password, for some accounts a code (`twoFactor-step1/2`) [24]; *Download
+glucose data* on Glucose History; reCAPTCHA v2; `POST {api}/export` with `{type: "glucose", captchaResponse}` and no
+range [25] starts a job whose channel ends in a file URL fetched with no auth (a pre-signed link) [23]; the file
+`Name_glucose_DD-MM-YYYY.csv`, `Glucose Data` header row, columns in the account's language (THE reader, `FileDates`).
+Unverified: the link's host and whether the web app opens it or reads it into a `blob:`; so both are taken.
+
+| # | Question | Chosen | Why |
+|---|---|---|---|
+| L1 | Where the person downloads | LibreView's own https site in a WebView inside Sukrara (`LibreViewDownloadActivity`): close (X), *Open in your browser*, one guide line, a progress bar while a page loads | only a page Sukrara holds can hand the file back: a Custom Tab's or Auth Tab's downloads stay in the browser [28, 29], and another app's file in Downloads is out of reach without the picker [30] |
+| L2 | How the file is taken | `DownloadListener`: an https link is fetched once with that host's own cookies and the page's user agent (redirects to https only, 3 at most, ≤ 64 MB); a `blob:` the page made is read back with one script, after the download started (never before: no script on the page otherwise); a `data:` link is decoded | what a browser does with the same download [31]; the link is asked twice (the WebView's look, then the file) |
+| L3 | Before closing | the text must be in LibreView's glucose layout (its column row, `HistoryCsv.recognized`); else the line says *That isn't your glucose data. Tap Download glucose data on Glucose History.* and the page stays | a PDF report or the wrong button must not cost a new sign-in |
+| L4 | Handing over | the text in this app's cache (`libreview-download.csv`), read and deleted by Import history, which imports it at once through THE import path (never twice) | an Intent can't carry 1–3 MB; the page can rotate or pause without losing the captcha (it handles its configuration changes) |
+| L5 | What is kept | nothing: the WebView's cookies, storage, form data and cache are cleared when the page opens and when it closes | no LibreView session or form outlives the import |
+| L6 | Rendering | Chrome's: wide viewport, pinch zoom, the captcha frame's third-party cookies, `MATCH_PARENT` layout params | LibreView's pages are made for computers [32]; inside `AndroidView` the default wrap-content height made the site's `100vh` 0 px (its card cut to 50 px, measured on the emulator) |
+| L7 | Failures | the download didn't come (network, a one-time link, a revoked `blob:`) → *The file didn't come through. Tap Download glucose data again.* with *Open in your browser*; LibreView didn't load → *Try again*; *Open in your browser* at any time → LibreView in the browser and, back in Import history, the file's steps (*Open LibreView* / *Choose the file* / *Cancel*) | every state has a way out; the browser and the picker always work |
+| L8 | Who | the wearer (Import history's rule); home's tip and setup's step for LibreLinkUp as before; the email in the line is the app's LibreView account (the upload's), none when signed out | a LibreLinkUp login is often another account than the Libre app's |
+
+**In Sukrara (Android, `next`)**: `LibreViewWeb` (pure: which pages load, which downloads are taken, `data:` decoding),
+`LibreViewDownloadActivity` (the page, its strip, the fetch and the blob read, the cache hand-over), `HistoryCsv.recognized`,
+`ImportPage` (the row opens the page; `Caught` imports, `Browser` shows the file's steps), `ImportLibreViewRoute` (home's
+tip, setup's LibreLinkUp step: the page at once), the debug `LIBREVIEW_WEB` command and `tools/librelinkup-probe/fake.py`'s
+`/web/` (a synthetic page with the person's steps; `web=link|blob|blobkeep|data|pdf|once`). Tests: `LibreViewWebTest`,
+`LibreViewDownloadTest`. Emulator walk against the fake (link, blob kept, data: imported, 8,591 readings and 180
+treatments on a fresh install, 0 the second time; revoked blob and one-time link: the failure line; PDF: *That isn't
+your glucose data*; *Open in your browser*: the steps) and LibreView's public country page (signed out) rendering as in
+Chrome.
+
+**Discarded, and why**:
+
+| Left out | Why |
+|---|---|
+| Filling the email (or the password Sukrara holds for the upload) into LibreView's form | a script on Abbott's page (Terms §2 "may not modify", §5 automated means [15]); the person's password manager fills a WebView through Android's autofill [33] |
+| Opening Glucose History by itself after the sign-in | a navigation in the person's session they didn't ask for; LibreView lands there |
+| Keeping blobs alive with a script injected at page start | it changes how Abbott's page behaves; a revoked `blob:` gets the failure line and the browser |
+| A Custom Tab or the Auth Tab (as CareLink's sign-in) | neither hands a downloaded file back [28, 29]; the person's own browser stays as the way out |
+| *Open with Sukrara* for `.csv` (Chrome's *Open* sends `ACTION_VIEW` with the file [34]) | Sukrara in every CSV's chooser and a second import entry point; the page already takes the file. **The next step if the real site's download isn't taken** (owner decision below) |
+| Watching Downloads for a new CSV | not possible without the picker since Android 10 [30] |
+| Tidepool's Abbott connection as the way in | US only, a HIPAA step, backfill depth unknown [35]; Tidepool's row already imports what reaches it |
+| A notification or a banner when the file arrives | the page closes onto Import history's card: the person is already looking |
+
+**What others do**: none takes LibreView's download; each reads a file the person downloaded and chose (or uploaded),
+or follows LibreLinkUp's last hours instead [36]. Tidepool's Abbott connection is the one automatic way, US only [35].
+
+**Still the owner's to check**: their own LibreView download on their phone: the page catches it and imports; if the file isn't taken (a revoked `blob:`, a link the WebView refuses), the decision is *Open with Sukrara* (the
+person downloads in their browser and taps *Open*) over today's *Choose the file*. Google calls reCAPTCHA in a WebView
+"not recommended" [23]: more picture rounds than in Chrome are possible (no Google cookies there).
+
 ## Sources
 
 1. lumose, CareLink CSV parser tests (780G header v15, `Bolus Source`, `;` + decimal comma, mmol/L): [test_carelink_csv.py](https://github.com/lumose-health/lumose/blob/HEAD/apps/api/tests/test_carelink_csv.py)
@@ -420,3 +485,17 @@ reads CareLink's 90 days. Abbott's apps after a reinstall leave earlier sensors 
 20. Nightscout, the mmconnect plugin (`MMCONNECT_SGV_LIMIT`, deprecated for nightscout-connect): [cgm-remote-monitor README](https://github.com/nightscout/cgm-remote-monitor)
 21. Abbott, a lost or changed phone (earlier sensors stay on LibreView): [freestyle.abbott/en-ca](https://www.freestyle.abbott/en-ca/support/what-happens-if-i-lose-or-change-my-phone.html)
 22. Abbott, moving to the Libre app (data brought over when signing in): [FAQ](https://www.freestyle.abbott/en-us/support/faq/apps/keeping-glucose-data-when-moving-to-the-libre-app.html)
+23. libreview-lib, the export job (`POST /export`, the `hub-xx` channel, the file fetched with no auth, `download_file_from_s3`): [libreview_api.py L126–171](https://github.com/DenerRodrigues/libreview-lib/blob/d0641f6aa96aa15b20a223283f1be8dacffa8c21/libreview/src/services/libreview_api.py#L126-L171), [files.py L8–19](https://github.com/DenerRodrigues/libreview-lib/blob/d0641f6aa96aa15b20a223283f1be8dacffa8c21/libreview/src/utils/files.py#L8-L19); reCAPTCHA's supported browsers: [FAQ](https://support.google.com/recaptcha/faq/6080947?hl=en); in a WebView "not currently recommended": [reCAPTCHA Enterprise guidebook](https://services.google.com/fh/files/blogs/recaptcha_enterprise_guidebook.pdf)
+24. libreview-lib, the website's steps (country picker, sign-in, `twoFactor-step1/2`): [web_scraping.py L37–76](https://github.com/DenerRodrigues/libreview-lib/blob/d0641f6aa96aa15b20a223283f1be8dacffa8c21/libreview/src/utils/web_scraping.py#L37-L76); Abbott, *Download glucose data*: [FAQ](https://www.freestyle.abbott/en-us/support/faq/apps/downloading-glucose-data-from-the-freestyle-libre-3-app.html)
+25. YtoTech, the export's body (`type`, `captchaResponse`, no range): [export-data.py L37–44](https://github.com/YtoTech/libreview-data-export/blob/eead4eeb5fe2a9226e486ec561ca316d1b473b49/export-data.py#L37-L44)
+26. LibreView Privacy Notice (2026-07-08), data portability "by using the export function in your LibreView account": [unified-PP](https://files.libreview.io/files/documents/en-US/unified-PP_2026-07-08.html)
+27. GDPR Art. 20, the right to data portability: [gdpr-info.eu](https://gdpr-info.eu/art-20-gdpr/)
+28. Android, the Auth Tab returns only a result code and a URI: [AuthResult](https://developer.android.com/reference/androidx/browser/auth/AuthTabIntent.AuthResult), [guide](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab)
+29. RFC 8252 §8.12 (embedded user agents, for OAuth clients; Sukrara isn't one here, the trust cost is the same): [RFC](https://www.rfc-editor.org/rfc/rfc8252#section-8.12); Play's rule on WebView apps (a site's webview as the *primary purpose*): [Spam policy](https://support.google.com/googleplay/android-developer/answer/9899034)
+30. Android, another app's file in Downloads needs the Storage Access Framework: [shared media](https://developer.android.com/training/data-storage/shared/media), [documents](https://developer.android.com/training/data-storage/shared/documents-files)
+31. Android, `DownloadListener` hands the app the URL: [reference](https://developer.android.com/reference/android/webkit/DownloadListener); third-party cookies off by default in a WebView: [CookieManager](https://developer.android.com/reference/android/webkit/CookieManager)
+32. LibreView's minimum requirements (desktop browsers): [archived 2026-06](http://web.archive.org/web/20260611154343/https://pat.libreview.io/articles/min-requirements)
+33. Android autofill in WebView (Android 8+): [Android Developers blog](https://android-developers.googleblog.com/2017/11/getting-your-android-app-ready-for.html)
+34. Chrome's *Open* on a finished download (`ACTION_VIEW`, the content URI, a read grant): [DownloadIntentUtils L28–45](https://github.com/chromium/chromium/blob/8579b64e6bede96b4df0533ec3fb40f07f176f3f/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/DownloadIntentUtils.java#L28-L45)
+35. Tidepool's Abbott connection (2025-07-28, US only): [blog](https://www.tidepool.org/blog/abbott-freestyle-libre-integration-launched), [support](https://support.tidepool.org/hc/en-us/articles/35556633048340)
+36. What others do with LibreView's file: none takes the download; xDrip+ ([#2118](https://github.com/NightscoutFoundation/xDrip/discussions/2118)), Juggluco uploads only ([help](https://www.juggluco.nl/Jugglucohelp/libreview.html)), GlucoDataHandler follows LibreLinkUp ([README](https://github.com/pachi81/GlucoDataHandler)), nightscout-connect reads LibreLinkUp's ~12 h ([librelinkup.js L28–29](https://github.com/nightscout/nightscout-connect/blob/4dde1ecdcad1fd923e69d458e5e2faa7bc78e4f1/lib/sources/librelinkup.js#L28-L29)), libreview-to-nightscout reads the hand-downloaded file ("requires a CAPTCHA, so it can't be automated": [README](https://github.com/liamzebedee/libreview-to-nightscout/blob/34cad747249fecb084fd41660ed406e8294e5851/README.md)), Glooko takes the CSV's last 90 days by web upload ([support](https://support.glooko.com/hc/en-us/articles/35407885568915))

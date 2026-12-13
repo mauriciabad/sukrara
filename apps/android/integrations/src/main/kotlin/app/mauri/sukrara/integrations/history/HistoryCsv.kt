@@ -172,6 +172,22 @@ object HistoryCsv {
         return out.filterIndexed { i, _ -> i !in gone }
     }
 
+    /**
+     * Whether [text] is in the layout [parse] reads (LibreView's file, a Sukrara export): its column row within the first
+     * lines. Cheap: what LibreView's page in Sukrara checks before it takes a download (docs/52 "LibreView in Sukrara").
+     */
+    fun recognized(text: String): Boolean {
+        val head =
+            text
+                .removePrefix("\uFEFF")
+                .lineSequence()
+                .take(HEAD_LINES)
+                .joinToString("\n")
+        return SEPARATORS.any { sep -> rows(head, sep).any { isHeader(it) } }
+    }
+
+    private const val HEAD_LINES = 12
+
     /** The column-name row: `Device`, `Serial Number`, `Device Timestamp`, `Record Type`, … in any language (by shape). */
     private fun isHeader(row: List<String>): Boolean =
         row.size >= 19 && row[3].trim().toIntOrNull() == null && row[3].isNotBlank() &&

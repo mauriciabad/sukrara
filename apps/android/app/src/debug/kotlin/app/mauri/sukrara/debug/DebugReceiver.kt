@@ -65,6 +65,7 @@ object DebugFakes {
             PREFIX + "MINIMED" to ::miniMed,
             PREFIX + "CARELINK" to ::careLink,
             PREFIX + "CARELINK_REPORT" to ::careLinkReport,
+            PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */
@@ -329,6 +330,43 @@ object DebugFakes {
         context.userUnlocked && context.getSharedPreferences(CARELINK_PREFS, Context.MODE_PRIVATE).getBoolean("webview", false)
 
     private const val CARELINK_PREFS = "debug_carelink"
+
+    /**
+     * `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off`: Import history's LibreView page (docs/52 "LibreView in
+     * Sukrara") opens a local fake of LibreView's download step instead of www.libreview.com
+     * (`tools/librelinkup-probe/fake.py` `/web/`, synthetic files; `adb reverse tcp:8766 tcp:8766` and 127.0.0.1), and that
+     * page's origin may load inside and hand over its download. Saved, then the app process ends: open the app. `off` =
+     * LibreView's site again. Release builds have no such choice.
+     */
+    private fun libreViewPage(
+        context: Context,
+        intent: Intent,
+    ) {
+        val page = intent.getStringExtra("page")?.trim().orEmpty()
+        val prefs = context.getSharedPreferences(LIBREVIEW_WEB_PREFS, Context.MODE_PRIVATE)
+        if (page == "off") {
+            prefs.edit(commit = true) { clear() }
+        } else {
+            // cleartext reaches 10.0.2.2 / loopback only (the debug network security config)
+            val url = page.toHttpUrlOrNull()
+            if (url == null || url.host !in setOf("127.0.0.1", "localhost", "10.0.2.2")) {
+                Log.w(
+                    "SukraraDebug",
+                    "LIBREVIEW_WEB: '$page' isn't off or a loopback page such as http://127.0.0.1:8766/web/; nothing changed",
+                )
+                return
+            }
+            prefs.edit(commit = true) { putString("page", page) }
+        }
+        Log.i("SukraraDebug", "LIBREVIEW_WEB: $page from the next start; ending the app process now")
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    /** The `LIBREVIEW_WEB` command's fake page, or null: LibreView's site. */
+    fun libreViewWeb(context: Context): String? =
+        if (context.userUnlocked) context.getSharedPreferences(LIBREVIEW_WEB_PREFS, Context.MODE_PRIVATE).getString("page", null) else null
+
+    private const val LIBREVIEW_WEB_PREFS = "debug_libreview_web"
 
     /** The `LIBRELINKUP` command's fake (scheme to host:port, BuildVariant), or null: Abbott's hosts. */
     fun libreLinkUpServer(context: Context): Pair<String, String>? {

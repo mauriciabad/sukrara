@@ -867,6 +867,7 @@ class AppGraph(
             miniMedPackage = BuildVariant.miniMedPackage(app),
             careLinkServer = BuildVariant.careLinkServer(app),
             careLinkWebView = BuildVariant.careLinkWebView(app),
+            libreViewWeb = BuildVariant.libreViewWeb(app),
             // a lost one only makes each watch follow the app's settings again
             garminWatches = data.typedStore("watches", GarminWatches.serializer(), GarminWatches(), whenCorrupt = GarminWatches()),
             // the one heads-up an hour before LibreView's maintenance stops LibreLinkUp (docs/45)

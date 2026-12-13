@@ -371,12 +371,21 @@
     <string name="in_import_tidepool_summary_plain">Download the last 90 days from your Tidepool account</string>
     <string name="in_import_tidepool_sign_in">Sign in to Tidepool first</string>
     <string name="in_import_tidepool_sign_in_action">Sign in to Tidepool</string>
-    <string name="in_import_libreview_summary">LibreView gives your history as a file: download it there, then choose it here</string>
+    <string name="in_import_libreview_summary">Sign in and tap Download glucose data: the file comes straight here</string>
     <string name="in_import_libreview_title">History from LibreView</string>
     <string name="in_import_libreview_steps">1. Open LibreView and sign in.\n2. Glucose History › Download glucose data.\n3. Choose that file here.\n\nLibreView has no way for apps to download your history, so this one step is yours.</string>
     <string name="in_import_libreview_steps_as">1. Open LibreView and sign in as %1$s.\n2. Glucose History › Download glucose data.\n3. Choose that file here.\n\nLibreView has no way for apps to download your history, so this one step is yours.</string>
     <string name="in_import_libreview_open">Open LibreView</string>
     <string name="in_import_libreview_choose">Choose the file</string>
+    <!-- LibreView's site in Sukrara (history/LibreViewDownloadActivity, docs/52) -->
+    <string name="in_lv_web_close">Close LibreView</string>
+    <string name="in_lv_web_browser">Open in your browser</string>
+    <string name="in_lv_web_guide">Sign in, then tap Download glucose data. The file comes straight into Sukrara.</string>
+    <string name="in_lv_web_guide_as">Sign in as %1$s, then tap Download glucose data. The file comes straight into Sukrara.</string>
+    <string name="in_lv_web_taking">Bringing your file in…</string>
+    <string name="in_lv_web_failed">The file didn\'t come through. Tap Download glucose data again.</string>
+    <string name="in_lv_web_not_glucose">That isn\'t your glucose data. Tap Download glucose data on Glucose History.</string>
+    <string name="in_lv_web_no_page">LibreView didn\'t open. Check the internet and try again.</string>
     <string name="in_import_carelink_summary">CareLink gives your history as a file: download it there, then choose it here</string>
     <string name="in_import_carelink_steps_title">History from CareLink</string>
     <!-- %1$s = the first day of the last 90 days, e.g. "14 Sep" -->

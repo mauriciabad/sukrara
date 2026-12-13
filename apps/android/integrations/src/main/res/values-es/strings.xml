@@ -367,12 +367,21 @@
     <string name="in_import_tidepool_summary_plain">Descargar los últimos 90 días de tu cuenta de Tidepool</string>
     <string name="in_import_tidepool_sign_in">Primero inicia sesión en Tidepool</string>
     <string name="in_import_tidepool_sign_in_action">Iniciar sesión en Tidepool</string>
-    <string name="in_import_libreview_summary">LibreView da tu historial como archivo: descárgalo allí y elígelo aquí</string>
+    <string name="in_import_libreview_summary">Inicia sesión y toca Descargar datos de glucosa: el archivo llega directo aquí</string>
     <string name="in_import_libreview_title">Historial desde LibreView</string>
     <string name="in_import_libreview_steps">1. Abre LibreView e inicia sesión.\n2. Historial de glucosa › Descargar datos de glucosa.\n3. Elige ese archivo aquí.\n\nLibreView no deja que las apps descarguen tu historial, así que este paso es tuyo.</string>
     <string name="in_import_libreview_steps_as">1. Abre LibreView e inicia sesión como %1$s.\n2. Historial de glucosa › Descargar datos de glucosa.\n3. Elige ese archivo aquí.\n\nLibreView no deja que las apps descarguen tu historial, así que este paso es tuyo.</string>
     <string name="in_import_libreview_open">Abrir LibreView</string>
     <string name="in_import_libreview_choose">Elegir el archivo</string>
+    <!-- LibreView's site in Sukrara (history/LibreViewDownloadActivity, docs/52) -->
+    <string name="in_lv_web_close">Cerrar LibreView</string>
+    <string name="in_lv_web_browser">Abrir en tu navegador</string>
+    <string name="in_lv_web_guide">Inicia sesión y toca Descargar datos de glucosa. El archivo llega directo a Sukrara.</string>
+    <string name="in_lv_web_guide_as">Inicia sesión como %1$s y toca Descargar datos de glucosa. El archivo llega directo a Sukrara.</string>
+    <string name="in_lv_web_taking">Trayendo tu archivo…</string>
+    <string name="in_lv_web_failed">El archivo no llegó. Toca Descargar datos de glucosa otra vez.</string>
+    <string name="in_lv_web_not_glucose">Eso no son tus datos de glucosa. Toca Descargar datos de glucosa en Historial de glucosa.</string>
+    <string name="in_lv_web_no_page">LibreView no se abrió. Comprueba la conexión y vuelve a intentarlo.</string>
     <string name="in_import_carelink_summary">CareLink da tu historial como archivo: descárgalo allí y elígelo aquí</string>
     <string name="in_import_carelink_steps_title">Historial de CareLink</string>
     <string name="in_import_carelink_steps">1. Abre CareLink e inicia sesión.\n2. Informes › Personalizado: del %1$s a hoy.\n3. Exportación de datos (CSV), abajo.\n4. Elige ese archivo aquí (varios a la vez si CareLink reparte los días).</string>

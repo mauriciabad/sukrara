@@ -211,6 +211,8 @@ class IntegrationsModule(
     careLinkServer: Pair<String, String>? = null,
     /** A debug build's choice: CareLink's sign-in in the WebView even where an Auth Tab could open (release: never). */
     val careLinkWebView: Boolean = false,
+    /** A debug build's `LIBREVIEW_WEB` fake page instead of LibreView's site in Import history (release: always null). */
+    val libreViewWeb: String? = null,
     /** A LibreView maintenance window of the LibreLinkUp account's region begins in an hour: the app's heads-up. */
     maintenanceAhead: (MaintenanceWindow) -> Unit = {},
     /** The phone's own treatment entry, for entries from Sukrara on the watch (the treatments module's). */
@@ -629,6 +631,7 @@ class IntegrationsModule(
                         dispatchers.io,
                         careLinkAccess,
                         careLinkLeft,
+                        libreViewWeb,
                     )
                 }
             }

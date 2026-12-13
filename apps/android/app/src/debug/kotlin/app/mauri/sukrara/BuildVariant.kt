@@ -40,6 +40,9 @@ internal object BuildVariant {
     /** The `CARELINK` command's `webview` choice: the sign-in's WebView even where an Auth Tab could open. */
     fun careLinkWebView(context: Context): Boolean = DebugFakes.careLinkWebView(context)
 
+    /** The `LIBREVIEW_WEB` command's local fake page instead of LibreView's site (tools/librelinkup-probe/fake.py `/web/`), or null. */
+    fun libreViewWeb(context: Context): String? = DebugFakes.libreViewWeb(context)
+
     /** The `MINIMED` command's stand-in for MiniMed Mobile (tools/minimed-fake), or null: MiniMed's packages only. */
     fun miniMedPackage(context: Context): String? = DebugFakes.miniMedPackage(context)
 

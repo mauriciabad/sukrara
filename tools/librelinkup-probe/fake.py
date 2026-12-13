@@ -38,6 +38,18 @@ sign-in that gets a token on the official app's identity stops its upload as the
 new readings (`stopped=1`) until `stopped=0` (the person signed the Libre app out and in). `/_fake` lists the sign-ins
 and the uploads per identity.
 
+LibreView's website, imitated for Import history's LibreView page (docs/52 "LibreView in Sukrara"): `/web/` is a plain
+synthetic page (not LibreView's) with the person's steps: sign in (any email, any password), a code step, Glucose
+History's *Download glucose data*, a stand-in checkbox for the captcha, then the download, in the shape the knob says:
+  web        link (an https-like file link needing the page's cookie, as a browser download) | blob (a file the page
+             makes, revoked at once: Sukrara can't read it back) | blobkeep (the same, revoked a minute later, as
+             FileSaver.js does) | data (a data: link) | pdf (a report, not glucose data) | once (a one-time link: the
+             browser's first look gets the file, Sukrara's fetch after it a 403)
+  webfile    synthetic (90 days of the SYNTHETIC curve every 15 min in LibreView's English layout, a dose and a meal a
+             day) | a path to a file of the repo's fixtures (e.g. apps/android/integrations/src/test/resources/history/
+             libreview-eu-mmol.csv)
+A debug build opens it with `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/` (`adb reverse` as above).
+
 Maintenance (docs/45), set the same way:
   maintenance 1 = LibreView down for maintenance: every LibreLinkUp and /lv/ path (the logins too) answers HTTP
              911 {"status": 911} before any sign-in (docs/45); 0 = back
@@ -96,6 +108,9 @@ STATE = {
     "maintenance": 0,
     "until": 35,
     "ahead": None,
+    "web": "link",
+    "webHits": 0,
+    "webfile": "synthetic",
 }
 TOKENS: dict[str, int] = {}  # token -> expires (epoch s)
 
@@ -310,10 +325,39 @@ class Handler(BaseHTTPRequestHandler):
                                                          "user": user, "authTicket": ticket(token)}})
         return self.send(200, {"status": 0, "data": {"user": user, "authTicket": ticket(token), "invitations": None}})
 
+    def web(self, path: str):
+        """The imitated download step (docs/52): the page, its file in the shape `web` says, a PDF report."""
+        mode = STATE["web"]
+        if path in ("/web", "/web/"):
+            raw, kind, extra = WEB_PAGE.replace("__MODE__", mode).encode(), "text/html; charset=utf-8", {}
+        elif path == "/web/export.csv":
+            STATE["webHits"] += 1
+            signed = "fakeSession=signed-in" in (self.headers.get("Cookie") or "")
+            if (mode in ("link", "once") and not signed) or (mode == "once" and STATE["webHits"] > 1):
+                return self.send(403, {})
+            raw, kind = web_csv(), "text/csv"
+            extra = {"Content-Disposition": 'attachment; filename="Sample_Person_glucose_13-12-2026.csv"'}
+        elif path == "/web/report.pdf":
+            raw, kind, extra = b"%PDF-1.4\n% synthetic\n", "application/pdf", {"Content-Disposition": "attachment"}
+        else:
+            return self.send(404, {})
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(raw)))
+        for k, v in extra.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(raw)
+        print(f"{time.strftime('%H:%M:%S')} GET {path} web={mode} -> 200 {len(raw)} bytes", flush=True)
+
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == "/_fake":
             return self.control(parse_qs(url.query))
+        if url.path == "/web" or url.path.startswith("/web/"):
+            if url.path in ("/web", "/web/"):
+                STATE["webHits"] = 0
+            return self.web(url.path)
         if url.path == "/api/v2/summary.json":
             return self.send(200, summary())
         if STATE["maintenance"]:
@@ -382,6 +426,88 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"unknown": k})
         return self.send(200, {**STATE, "newest": stamp(newest()), "tokens": len(TOKENS),
                                "libreview": {k: v for k, v in LV.items() if k != "token"}})
+
+
+WEB_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fake LibreView (synthetic)</title>
+<style>
+body{font:16px system-ui,sans-serif;margin:0;color:#1d2a33;background:#f4f7f9}
+header{background:#0b5f8a;color:#fff;padding:14px 18px;font-weight:600}
+main{padding:18px;max-width:520px;margin:auto}
+section{background:#fff;border-radius:10px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px #0002}
+input{display:block;width:100%;box-sizing:border-box;margin:8px 0 14px;padding:10px;font-size:16px}
+button{background:#0b5f8a;color:#fff;border:0;border-radius:6px;padding:11px 16px;font-size:16px}
+button:disabled{opacity:.4}
+.hidden{display:none}.note{color:#5d6b75;font-size:14px}
+dialog{border:0;border-radius:12px;padding:20px;max-width:320px}
+</style></head><body>
+<header>Fake LibreView &middot; synthetic test page</header>
+<main>
+<section id="signin"><h2>Sign in</h2>
+<label>Email<input id="email" type="email" autocomplete="username"></label>
+<label>Password<input id="password" type="password" autocomplete="current-password"></label>
+<button id="go">Sign in</button></section>
+<section id="code" class="hidden"><h2>Verification code</h2><p class="note">Any 6 digits (the real site may send one).</p>
+<input id="digits" inputmode="numeric"><button id="verify">Verify</button></section>
+<section id="history" class="hidden"><h2>Glucose History</h2><p class="note">Synthetic readings only.</p>
+<button id="download">Download glucose data</button></section>
+<dialog id="robot"><p><label><input id="tick" type="checkbox" style="display:inline;width:auto"> I'm not a robot (stand-in)</label></p>
+<button id="get" disabled>Download</button></dialog>
+</main>
+<script>
+const MODE = "__MODE__";
+const $ = (id) => document.getElementById(id);
+$("go").onclick = () => { document.cookie = "fakeSession=signed-in; path=/"; $("signin").classList.add("hidden"); $("code").classList.remove("hidden"); };
+$("verify").onclick = () => { $("code").classList.add("hidden"); $("history").classList.remove("hidden"); };
+$("download").onclick = () => { $("tick").checked = false; $("get").disabled = true; $("robot").showModal(); };
+$("tick").onchange = () => { $("get").disabled = !$("tick").checked; };
+$("get").onclick = async () => {
+  $("robot").close();
+  const a = document.createElement("a");
+  a.download = "Sample_Person_glucose_13-12-2026.csv";
+  if (MODE === "blob" || MODE === "blobkeep" || MODE === "data") {
+    const text = await (await fetch("/web/export.csv")).text();
+    if (MODE !== "data") {
+      const url = URL.createObjectURL(new Blob([text], {type: "text/csv"}));
+      a.href = url;
+      document.body.appendChild(a); a.click(); a.remove();
+      if (MODE === "blob") URL.revokeObjectURL(url); else setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return;
+    }
+    a.href = "data:text/csv;base64," + btoa(unescape(encodeURIComponent(text)));
+  } else if (MODE === "pdf") {
+    a.href = "/web/report.pdf"; a.download = "report.pdf";
+  } else {
+    a.href = "/web/export.csv";
+  }
+  document.body.appendChild(a); a.click(); a.remove();
+};
+</script></body></html>
+"""
+
+
+def web_csv() -> bytes:
+    """The download: a repo fixture (`webfile` = its path), else 90 synthetic days in LibreView's English layout."""
+    if STATE["webfile"] != "synthetic":
+        with open(STATE["webfile"], "rb") as f:
+            return f.read()
+    now = int(time.time()) // 900 * 900
+    head = ("Device,Serial Number,Device Timestamp,Record Type,Historic Glucose mg/dL,Scan Glucose mg/dL,"
+            "Non-numeric Rapid-Acting Insulin,Rapid-Acting Insulin (units),Non-numeric Food,Carbohydrates (grams),"
+            "Carbohydrates (servings),Non-numeric Long-Acting Insulin,Long-Acting Insulin (units),Notes,"
+            "Strip Glucose mg/dL,Ketone mmol/L,Meal Insulin (units),Correction Insulin (units),User Change Insulin (units)")
+    gen = datetime.fromtimestamp(now, timezone.utc).strftime("%d-%m-%Y %H:%M")
+    rows = [f"Glucose Data,Generated on,{gen} UTC,Generated by,Sample Person", head]
+    dev = "FreeStyle Libre 3,00000000-0000-0000-0000-0000000000f1"
+    empty = "," * 14
+    for t in range(now - 90 * 86400, now - 3600, 900):
+        local = datetime.fromtimestamp(t).strftime("%d-%m-%Y %H:%M")
+        rows.append(f"{dev},{local},0,{curve(t)[0]}{empty}")
+        if t % 86400 == 12 * 3600:
+            rows.append(f"{dev},{local},5,,,,,,45{',' * 9}")
+            rows.append(f"{dev},{local},4,,,,4.5{',' * 11}")
+    return ("\r\n".join(rows) + "\r\n").encode()
 
 
 def main() -> int:

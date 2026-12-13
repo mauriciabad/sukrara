@@ -2289,8 +2289,9 @@ and a close button: the same places setup's *Bring your history back* names. A t
 MiniMed and move tips (it is only worth anything in the first days), below what fixes something, setup's next step,
 the update check and the Garmin tip; it waits while an alert is under way. Never a notification, never for someone
 else's glucose. *Bring back*: CareLink's online import starts (with CareLink signed in; else Import history's CareLink
-steps) and Import history opens on its card; LibreView: Import history opens with LibreView's download steps showing
-(*sign in as* the app's LibreView account, *from* 90 days ago, *Open LibreView*, *Choose the file*); Nightscout: the
+steps) and Import history opens on its card; LibreView: LibreView's page in Sukrara opens at once over Import history
+([Import history](#import-history) "From LibreView": the person signs in and downloads, the file comes straight in and
+is imported; closing it leaves Import history); Nightscout: the
 source reads back its last 90 days and Settings › Source opens on *Bringing back readings since …*. Mac: none (it has
 no Import history: it follows, its history is what its source sends; Settings › Metrics' *Needs more readings* says why
 a metric isn't on the card).
@@ -2590,11 +2591,29 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   acting → long), food and a bolus calculator's carbs (grams) are carbs, a datum's notes are the treatment's note, a
   Tidepool note (not a reply) is a note. A treatment Sukrara sent (`origin.id` `sukrara-tr-<id>`) comes back with its
   own id. Not read: finger-sticks, basal and other pump records (Sukrara has no record for them).
-- **From LibreView**: LibreView has no API that gives an app the account's history (its app API only uploads;
-  `glucoseHistory` gives report summaries, not readings; LibreLinkUp gives a follower 12 hours), and its *Download
-  glucose data* file is behind a captcha. The LibreView row explains the three steps (open LibreView and sign in, as
-  the app's LibreView account's email when there is one: "sign in as ana@example.com"; Glucose History › Download
-  glucose data, choose the file here) with *Open LibreView* (the browser) and *Choose the file*.
+- **From LibreView** (docs/52 "LibreView in Sukrara"; `LibreViewWeb`, `LibreViewDownloadActivity`): LibreView has no
+  way for an app to download the account's history (its app API only uploads; `glucoseHistory` gives report summaries;
+  LibreLinkUp gives a follower 12 hours), its website asks for its own sign-in, sometimes a code, and *Download glucose
+  data* is behind a captcha. So the person does those and Sukrara the rest: the *LibreView* row ("Sign in and tap
+  Download glucose data: the file comes straight here") opens LibreView's own site (`https://www.libreview.com`) on a
+  page inside Sukrara: a close button, *Open in your browser*, a progress bar while a page loads and one line: "Sign in
+  as ana@example.com, then tap Download glucose data. The file comes straight into Sukrara." (the app's LibreView
+  account's email; without one "Sign in, then…"). Https pages load inside (another scheme never, a mail or phone link
+  opens its app); nothing on the page is filled, clicked or scripted by Sukrara; the captcha's frame keeps cookies as in
+  a browser; the page lays out as in Chrome (wide viewport, pinch zoom). The download the person starts is taken
+  instead of saved to Downloads: an https link is fetched once with that host's cookies and the page's user agent
+  (https redirects only, 3 at most, at most 64 MB), a `blob:` the page made is read back, a `data:` link decoded ("Bringing
+  your file in…" with a moving bar). In LibreView's glucose layout (its column row in the first lines) the page closes
+  with a confirm haptic and Import history imports it at once (the file handed over through this app's cache, read
+  and deleted); anything else ("That isn't your glucose data. Tap Download glucose data on Glucose History.", a reject
+  haptic) or no file ("The file didn't come through. Tap Download glucose data again." with *Open in your browser*)
+  keeps the page; LibreView not loading says "LibreView didn't open. Check the internet and try again." with *Try
+  again*. The page's cookies, storage, form data and cache are cleared when it opens and when it closes: no LibreView
+  session or password is kept. *Open in your browser* closes it, opens LibreView in the browser and shows the file's
+  steps on Import history (open LibreView and sign in, "sign in as ana@example.com"; Glucose History › Download glucose
+  data; choose the file here) with *Open LibreView*, *Choose the file* and *Cancel*. Setup's and home's *Bring back 90
+  days from LibreView* open the page at once (Import history beneath it). It keeps its place through a rotation or a
+  dark mode switch.
 - **From CareLink online** (docs/52 H2; MiniMed is the source and its CareLink is the person's own account, signed in):
   the *CareLink* row says "Download the last 90 days from lucia_g" (an open import: "Continue: 42 of 91 days done")
   and downloads CareLink's own *Data export (CSV)* through its report API (`CareLinkOnline`, `CareLinkReports`,
@@ -2709,16 +2728,22 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   or locking the phone doesn't stop it. At the end: *Imported from …* with what was added, what was already here, what
   was older than 90 days or from the last 15 minutes, what Sukrara doesn't keep (a confirm haptic), and *OK*.
 - **Bring your history back** (setup's last step, wearer): "Sukrara starts with an empty history…"; *Bring it back*
-  records the step and opens Import history; *Start empty* skips it. MiniMed with your own CareLink signed in, or your
+  records the step and opens Import history (LibreLinkUp: *Bring back 90 days from LibreView* opens LibreView's page in
+  Sukrara at once, Import history beneath it); *Start empty* skips it. MiniMed with your own CareLink signed in, or your
   own Nightscout site: *Your history is coming back* with *Continue* only (it comes back by itself). Offered once: either answer is final and it
   isn't on the Finish-setup card. A wearer who finished setup before the step existed, or whose database an update
   replaced (empty), gets that one step on its own at the next launch (once per launch until answered; Back counts as
   *Start empty*).
 
-**States and exits**: *no import yet* → a source row (Tidepool when signed in, *Choose a file*, the LibreView steps
-dialog: *Open LibreView* / *Choose the file* / *Cancel*, the CareLink steps dialog: *Open CareLink* (the browser, Back
-returns) / *Choose the file* / *Cancel*); Tidepool signed out → *Sign in to Tidepool first* (the Tidepool page, Back
-returns). *Picking files* → the system picker, one file or several (its Back imports nothing). *Importing* → the
+**States and exits**: *no import yet* → a source row (Tidepool when signed in, *Choose a file*, *LibreView*: its
+page, the CareLink steps dialog: *Open CareLink* (the browser, Back returns) / *Choose the file* / *Cancel*); Tidepool
+signed out → *Sign in to Tidepool first* (the Tidepool page, Back returns). *LibreView's page* (from the row, setup's
+or home's *Bring back 90 days from LibreView*) → signing in (LibreView's own steps; Back goes back a page, then closes)
+→ *Bringing your file in…* → the page closes onto the import's card; *not glucose data* / *didn't come through* /
+*didn't open* → its line (*Try again*, *Open in your browser*) and the page stays; close (X) or Back on its first page
+→ Import history as it was; *Open in your browser* → the browser, then Import history with LibreView's file steps
+(*Open LibreView* / *Choose the file* / *Cancel*). TalkBack reads the page's close and browser buttons by name and its
+line as it changes. *Picking files* → the system picker, one file or several (its Back imports nothing). *Importing* → the
 progress card with *Stop* (sources disabled meanwhile); leaving the page keeps it running and the Share with apps row
 says *Importing…*. *Stopped* → "What was added stays. Importing again adds only what is missing." + *OK* (online
 CareLink: the days done, "Continue asks CareLink only for the days left." + *Continue* / *OK*; after *OK* the row
@@ -3972,7 +3997,7 @@ Wearer only (`sensorend/`; rules in `SensorEndPlan`, tests `SensorEndPlanTest`);
   *Start fresh* or leaving the role forgets it). Tests `SensorEndNotifierTest` (a restart, a swipe through a restart,
   a post killed half way).
 - Settings export / import / reset include the reminders, the first-unlock and evening switches, the night window, both countdown switches, the countdown hours and *Remind again*.
-- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and what `CareLinkCsv` reads from the CSV (counts per device) under `Sukrara.CareLinkProbe`; stores nothing). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). The Mac's: `sukrara-snap card|windows|shell <dir>` (`-es` for Spanish) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
+- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and what `CareLinkCsv` reads from the CSV (counts per device) under `Sukrara.CareLinkProbe`; stores nothing), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens `tools/librelinkup-probe/fake.py`'s synthetic download step instead of www.libreview.com, and that page's origin may hand over its download: [Import history](#import-history) "From LibreView"). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). The Mac's: `sukrara-snap card|windows|shell <dir>` (`-es` for Spanish) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
 
 **States and exits** (wearer; followers get none of these): *Reminder shown* (days before, the evening before a
 night-time end, the last day) → tap opens the app, swipe removes it; the next one replaces it; turning its switch off

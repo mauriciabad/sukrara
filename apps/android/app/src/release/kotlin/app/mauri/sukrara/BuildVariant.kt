@@ -39,6 +39,10 @@ internal object BuildVariant {
     @Suppress("UNUSED_PARAMETER")
     fun careLinkWebView(context: Context): Boolean = false
 
+    /** Import history's LibreView page is always LibreView's own site (https://www.libreview.com). */
+    @Suppress("UNUSED_PARAMETER")
+    fun libreViewWeb(context: Context): String? = null
+
     /** The MiniMed source reads MiniMed Mobile's packages only, signed by Medtronic. */
     @Suppress("UNUSED_PARAMETER")
     fun miniMedPackage(context: Context): String? = null

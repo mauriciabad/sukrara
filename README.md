@@ -179,12 +179,13 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 - Glucose report: time in ranges, average glucose, GMI (estimated HbA1c) and glucose variability (CV).
 - Your doctor or clinic still gets your data through LibreView or Tidepool.
-- Bring your last 90 days back from Tidepool, LibreView, CareLink (downloaded with the MiniMed source's CareLink
-  sign-in, or its export file: glucose, manual boluses and meals, never automatic doses) or a file (Settings › Share
-  with apps › Import history). With your own CareLink signed in or your own Nightscout site, missing days come back by
-  themselves: at setup, after a reinstall or a gap, never twice (a stop sticks). In a new source's first days, while the
-  metrics lack readings, home offers it once: *Bring back 90 days from CareLink* or *from Nightscout* (when it couldn't
-  fill by itself), LibreView.
+- Bring your last 90 days back from Tidepool, LibreView (you sign in on LibreView's own page inside Sukrara and tap
+  its download: the file comes straight in, no Downloads folder or file picker), CareLink (downloaded with the MiniMed
+  source's CareLink sign-in, or its export file: glucose, manual boluses and meals, never automatic doses) or a file
+  (Settings › Share with apps › Import history). With your own CareLink signed in or your own Nightscout site, missing
+  days come back by themselves: at setup, after a reinstall or a gap, never twice (a stop sticks). In a new source's
+  first days, while the metrics lack readings, home offers it once: *Bring back 90 days from CareLink* or *from
+  Nightscout* (when it couldn't fill by itself), LibreView.
 - Import/export your history and settings (Settings › Import and export).
 - Gamification: cool visual effects from 90% time in range. (More TBD)
 - The home screen widget shows a lot of useful data, cleanly:

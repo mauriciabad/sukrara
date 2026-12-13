@@ -102,7 +102,10 @@ class ImportActions(
     val importCareLink: () -> Unit = {},
     /** Settings › Source › MiniMed › CareLink: its *Sign in again*. */
     val openCareLinkSource: () -> Unit = {},
+    /** LibreView's site inside Sukrara ([LibreViewDownloadActivity]): its *Download glucose data* comes straight here. */
     val openLibreView: () -> Unit = {},
+    /** LibreView in the person's own browser (the file's steps, after they chose it on LibreView's page). */
+    val openLibreViewBrowser: () -> Unit = {},
     /** CareLink's site (the region's), where *Reports › Data export (CSV)* is. */
     val openCareLink: () -> Unit = {},
     /** The system picker, several files at once. */
@@ -123,6 +126,8 @@ class ImportViewModel(
     private val io: CoroutineDispatcher,
     careLink: Flow<CareLinkAccess> = flowOf(CareLinkAccess.File),
     careLinkLeft: Flow<OnlineProgress?> = flowOf(null),
+    /** A debug build's `LIBREVIEW_WEB` fake page instead of LibreView's site (release: always null). */
+    val libreViewFake: String? = null,
 ) : ViewModel() {
     val ui: StateFlow<ImportUi?> =
         combine(
@@ -168,6 +173,12 @@ class ImportViewModel(
         )
     }
 
+    /** Imports the file LibreView's page in Sukrara caught ([LibreViewDownloadActivity.inbox]; read and deleted). */
+    fun importCaught(context: Context) {
+        val app = context.applicationContext
+        importer.launchFile { withContext(io) { runCatching { LibreViewDownloadActivity.take(app) }.getOrNull() } }
+    }
+
     fun importTidepool() = importer.launchTidepool()
 
     fun importCareLink() = importer.launchCareLink()
@@ -190,8 +201,8 @@ fun ImportPage(
     modifier: Modifier = Modifier,
     /** Settings › Source › MiniMed › CareLink (its *Sign in again*). */
     openCareLinkSource: () -> Unit = {},
-    /** Opened on LibreView's download steps (home's *Bring back 90 days from LibreView*: no online way in, #299). */
-    libreViewSteps: Boolean = false,
+    /** Opens LibreView's page in Sukrara at once (home's and setup's *Bring back 90 days from LibreView*, #299). */
+    libreViewPage: Boolean = false,
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -199,6 +210,27 @@ fun ImportPage(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             viewModel.importFiles(context, uris)
         }
+    // the file's steps: after the person chose their own browser on LibreView's page
+    var steps by rememberSaveable { mutableStateOf(false) }
+    val libreView =
+        rememberLauncherForActivityResult(LibreViewDownloadActivity.Contract()) { result ->
+            when (result) {
+                LibreViewDownloadActivity.Result.Caught -> viewModel.importCaught(context)
+                LibreViewDownloadActivity.Result.Browser -> steps = true
+                LibreViewDownloadActivity.Result.Closed -> Unit
+            }
+        }
+    val openLibreView = {
+        libreView.launch(LibreViewDownloadActivity.Page(ui?.libreViewEmail.orEmpty(), viewModel.libreViewFake))
+    }
+    // once per visit (Back from LibreView's page leaves Import history as usual)
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(ui != null) {
+        if (libreViewPage && !opened && ui?.wearer == true) {
+            opened = true
+            openLibreView()
+        }
+    }
     ui?.let {
         ImportContent(
             it,
@@ -207,7 +239,8 @@ fun ImportPage(
                 openTidepool = openTidepool,
                 importCareLink = viewModel::importCareLink,
                 openCareLinkSource = openCareLinkSource,
-                openLibreView = { open(context, LIBREVIEW) },
+                openLibreView = openLibreView,
+                openLibreViewBrowser = { open(context, LibreViewWeb.SITE) },
                 openCareLink = { open(context, careLinkSite(Locale.getDefault().country)) },
                 chooseFile = { picker.launch(FILE_TYPES) },
                 stop = viewModel::stop,
@@ -217,13 +250,11 @@ fun ImportPage(
                 },
             ),
             modifier,
-            libreViewSteps,
+            libreViewSteps = steps,
+            closeLibreViewSteps = { steps = false },
         )
     }
 }
-
-/** LibreView's site: *Glucose History › Download glucose data* is there (behind its own sign-in and captcha). */
-const val LIBREVIEW = "https://www.libreview.com"
 
 /** CareLink's sites: *Reports › Data export (CSV)* is there (behind Medtronic's sign-in). */
 const val CARELINK_EU = "https://carelink.minimed.eu"
@@ -289,14 +320,14 @@ fun ImportContent(
     ui: ImportUi,
     actions: ImportActions,
     modifier: Modifier = Modifier,
-    /** LibreView's steps open from the start (home's tip); closing them leaves the page as usual. */
+    /** LibreView's file steps (the person chose their own browser on LibreView's page in Sukrara). */
     libreViewSteps: Boolean = false,
+    closeLibreViewSteps: () -> Unit = {},
 ) = Column(modifier) {
     if (!ui.wearer) {
         SettingsIntro(stringResource(R.string.in_import_follower))
         return@Column
     }
-    var libreView by rememberSaveable { mutableStateOf(libreViewSteps) }
     var careLink by rememberSaveable { mutableStateOf(false) }
     SettingsIntro(stringResource(R.string.in_import_intro))
     Reveal(ui.state !is ImportState.Idle) {
@@ -328,10 +359,11 @@ fun ImportContent(
         }
         ActionRow(
             stringResource(R.string.in_lv_title),
-            { libreView = true },
+            actions.openLibreView,
             summary = stringResource(R.string.in_import_libreview_summary),
             enabled = !ui.running,
             leading = { ServiceIcon(Service.LibreView) },
+            onClickLabel = stringResource(R.string.in_import_libreview_open),
         )
         // online with the MiniMed source's own session (docs/52 H2), else its sign-in first, else the file's steps (H1)
         when (val cl = ui.careLink) {
@@ -384,9 +416,9 @@ fun ImportContent(
         )
     }
     FooterText(stringResource(R.string.in_import_footer))
-    if (libreView) {
+    if (libreViewSteps) {
         AlertDialog(
-            onDismissRequest = { libreView = false },
+            onDismissRequest = closeLibreViewSteps,
             title = { Text(stringResource(R.string.in_import_libreview_title)) },
             text = {
                 Text(
@@ -399,14 +431,14 @@ fun ImportContent(
             },
             confirmButton = {
                 Row {
-                    TextButton(onClick = actions.openLibreView) { Text(stringResource(R.string.in_import_libreview_open)) }
+                    TextButton(onClick = actions.openLibreViewBrowser) { Text(stringResource(R.string.in_import_libreview_open)) }
                     TextButton(onClick = {
-                        libreView = false
+                        closeLibreViewSteps()
                         actions.chooseFile()
                     }) { Text(stringResource(R.string.in_import_libreview_choose)) }
                 }
             },
-            dismissButton = { TextButton(onClick = { libreView = false }) { Text(stringResource(R.string.in_import_cancel)) } },
+            dismissButton = { TextButton(onClick = closeLibreViewSteps) { Text(stringResource(R.string.in_import_cancel)) } },
         )
     }
     if (careLink) {

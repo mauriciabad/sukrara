@@ -76,6 +76,15 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@style/Theme.Sukrara.Window.Overlay" />
+        <!-- LibreView's site in Import history (history/LibreViewDownloadActivity, docs/52 "LibreView in Sukrara"): the
+             person signs in and downloads; their download comes straight to the import. Not exported; it keeps the page
+             (and the captcha the person is on) through a rotation or a dark mode switch -->
+        <activity
+            android:name=".history.LibreViewDownloadActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <!-- Export data: the CSV handed to the share sheet, from cache/export/ only -->
         <provider
             android:name="androidx.core.content.FileProvider"
