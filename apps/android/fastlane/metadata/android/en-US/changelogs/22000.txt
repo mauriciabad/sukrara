@@ -1,0 +1,2 @@
+• Your CareLink history comes back by itself: with MiniMed as your source, the missing days of the last 90 return without a tap, at setup, after a reinstall or a long gap. Stop it in Import history at any time.
+• Bring back 90 days from LibreView opens its download steps directly.
