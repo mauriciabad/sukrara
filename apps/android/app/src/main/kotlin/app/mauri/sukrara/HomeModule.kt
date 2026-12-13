@@ -129,6 +129,10 @@ class HomeModule(
     private val phoneAppInstalled: () -> Boolean = { true },
     /** MiniMed's notification channel while MiniMed is the source (home's reason, docs/51), else null. */
     private val miniMed: () -> Flow<MiniMedHome?> = { flowOf(null) },
+    /** Your MiniMed from CareLink alone while MiniMed Mobile is on this phone (home's *Read MiniMed Mobile here too*). */
+    private val miniMedMobileUnread: () -> Flow<Boolean> = { flowOf(false) },
+    /** *Set up* on that tip: the notification is read too (THE switch's way on, [AppGraph.readMiniMedNotification]). */
+    private val readMiniMedMobile: suspend () -> Unit = {},
     /** The screen a MiniMed action opens (its access page, MiniMed Mobile, its notification settings), null = none. */
     private val miniMedIntent: (HomeAction) -> android.content.Intent? = { null },
     /** What CareLink said of the pump's entries (a stopped bolus's programmed dose), by id. */
@@ -232,6 +236,7 @@ class HomeModule(
             }
         }
         scope.launch { miniMed().collect { m -> env.update { it.copy(miniMed = m) } } }
+        scope.launch { miniMedMobileUnread().collect { u -> env.update { it.copy(miniMedMobileUnread = u) } } }
         // Juggluco missing says so (not "no readings from the sensor"); else what its web server answers
         scope.launch {
             combine(appInstalled, phoneAppLink()) { installed, link -> if (installed) link else PhoneAppProblem.Missing }
@@ -258,6 +263,11 @@ class HomeModule(
         data.corruption.files
             .map { files -> files.map { it.toProblem() } }
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** *Set up* on home's MiniMed tip: the notification is read too; the caller opens its step. */
+    fun readMiniMedMobile() {
+        scope.launch { readMiniMedMobile.invoke() }
+    }
 
     /** The screen [action] opens for MiniMed (access, MiniMed Mobile, its notifications), null = none. */
     fun miniMedScreen(action: HomeAction): android.content.Intent? = miniMedIntent(action)

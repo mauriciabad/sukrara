@@ -1037,6 +1037,8 @@
     <string name="st_source_llu_account">LibreLinkUp account</string>
     <string name="st_source_llu_whose">LibreLinkUp person</string>
     <string name="st_source_carelink">MiniMed CareLink</string>
+    <string name="st_source_minimed">MiniMed Mobile</string>
+    <string name="st_source_minimed_read">Read MiniMed Mobile\'s notification</string>
     <string name="st_source_carelink_account">CareLink account</string>
     <string name="st_source_carelink_region">CareLink region</string>
     <string name="st_source_carelink_whose">CareLink person</string>
@@ -1075,7 +1077,7 @@
     <!-- Settings › Source: what this phone keeps for sources it doesn't read now (docs/44 Appendix G finding 12) [CHAR LIMIT=40] -->
     <string name="st_source_saved_title">Also saved on this phone</string>
     <string name="st_source_saved_access">Notification access</string>
-    <string name="st_source_saved_access_summary">On · Sukrara reads nothing while another source is in use. Turn it off there.</string>
+    <string name="st_source_saved_access_summary">On · Sukrara reads no notification now. Turn it off there.</string>
     <string name="st_source_saved_access_action">Turn off</string>
     <string name="st_source_saved_llu">Sign out of LibreLinkUp</string>
     <string name="st_source_saved_llu_title">Sign out of LibreLinkUp?</string>

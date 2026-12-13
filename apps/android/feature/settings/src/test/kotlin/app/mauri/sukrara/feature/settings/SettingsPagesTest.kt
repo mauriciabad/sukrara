@@ -127,6 +127,8 @@ class SettingsPagesTest {
             "source.careLinkPatient",
             "source.careLinkSecret",
             "source.careLinkTreatments",
+            // Settings › Source › MiniMed Mobile (`:integrations`' MiniMedNotificationSwitch; the picker's two rows)
+            "source.careLinkOnly",
             // Settings › Status bar & notification and Settings › Sensor end
             "statusbar.show",
             "statusbar.colorize",

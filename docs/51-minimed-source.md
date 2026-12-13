@@ -367,20 +367,29 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
 - Not in M3: the chart's ▼ / ● marks carry no pump mark (the card is the renderer's: a change for every app), README and
   website tiles (the round's end).
 
-**After the field test, one setup** (owner, 2026-12-13: the two are "meant to be used together";
-his phone has no MiniMed Mobile and he found no CareLink in the picker):
+**After the field test, one source shown twice** (owner, 2026-12-13: the two are "meant to be used together"; with no
+MiniMed Mobile he found no CareLink in the picker; hiding a row would hide what Sukrara supports; "both sources are
+actually the same, simply displayed as 2 in the source picker"):
 
-- *Read MiniMed Mobile and CareLink*: CareLink's lanes and sign-in sit under the checklist at once (`CareLinkPaired`,
-  `CareLinkPlace.Paired`); the folded *Add CareLink* card is gone. *Continue* still needs only one channel reading.
-- Your MiniMed with **no MiniMed Mobile on this phone** (J2) is *MiniMed CareLink* under *Online · needs internet* in the
-  picker (`pickerGroup`; `titleRes` / `meansRes` / `sourceMeans` take `careLinkOnly`), its step the sign-in alone with
-  the wearer's words, Settings › Source CareLink's rows. The same `SourceKind.MiniMed` (no new kind, no settings
-  change): the place follows MiniMed Mobile being installed, so installing it later turns the setup into the paired one.
-- `MiniMedSource`: no MiniMed Mobile here and CareLink signed in → CareLink alone (the notification channel out, as
-  someone else's); not signed in → `appMissing` (before, the order of health.json `notification` said *Sukrara can't
-  read notifications* first, which isn't the problem then).
-- Discarded: a second picker row (*MiniMed CareLink* beside *MiniMed Mobile* when both could apply): two rows for one
-  source, both *In use*; CareLink alone with MiniMed Mobile installed reads less and later than the pair.
+- One `SourceKind.MiniMed`, one Settings › Source page. For your glucose the picker always lists it twice: *MiniMed
+  Mobile + CareLink* (on this phone; *Recommended* when MiniMed Mobile is installed) and *MiniMed CareLink* (online,
+  CareLink alone). Both are views of one stored setting, `source.careLinkOnly` (Android only; default off, so a stored
+  MiniMed source keeps reading both channels after the update). Picking a row sets it (`SetupViewModel.reviewMiniMed`,
+  stored before the spec); Settings › Source's *Read MiniMed Mobile's notification* turns it on / off
+  (`AppGraph.readMiniMedNotification`, the one path the home tip uses too); *In use* follows.
+- The page: the *MiniMed Mobile* section (the switch; its state, access, check and ways out only while on), *Sensor*,
+  then the *MiniMed CareLink* section inline (the former *CareLink* row's page; that page stays for Import history).
+- *Read MiniMed Mobile and CareLink*: CareLink's lanes and sign-in under the checklist at once (`CareLinkPaired`); the
+  folded *Add CareLink* is gone. MiniMed Mobile missing: *Install it… Use CareLink alone*, the sign-in still below; on
+  return an installed app shows the checklist. CareLink alone: the sign-in alone (`MiniMedCareLinkStep`).
+- `MiniMedSource.setCareLinkOnly` (was `setTheirs`): CareLink alone never reads, binds or asks for the notification.
+  MiniMed Mobile missing reads as `appMissing` before access (health.json's order said *Sukrara can't read
+  notifications* first, not the problem then). Home's MiniMed reason shows only while the source has a notification
+  state.
+- Home tip `BannerKind.ReadMiniMedMobile` (CareLink alone while MiniMed Mobile is installed, the person may have picked
+  the wrong row): *Set up* = the switch on + the checklist; closed like every tip (Undo, *Show closed tips*).
+- Discarded: inferring the way from what is installed (the first build of this round): the choice is the person's; a
+  second source kind or a second settings layout for CareLink alone: one source, one page.
 
 ### Android
 

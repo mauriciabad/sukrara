@@ -505,7 +505,11 @@
     <string name="in_lv_send_again">Enviar de nuevo</string>
     <string name="in_minimed_listener">Glucosa de MiniMed Mobile</string>
     <string name="in_minimed_report_subject">Sukrara no puede leer MiniMed Mobile %1$s</string>
-    <string name="in_minimed_title">MiniMed</string>
+    <string name="in_minimed_read_notification">Leer la notificación de MiniMed Mobile</string>
+    <string name="in_minimed_read_on">Sin internet, como 1 min tarde. Apagado: solo CareLink</string>
+    <string name="in_minimed_read_off">Apagado: solo CareLink. Encendido: sin internet y como un minuto antes</string>
+    <string name="in_minimed_read_missing">Apagado: MiniMed Mobile no está en este teléfono</string>
+    <string name="in_minimed_title">MiniMed Mobile</string>
     <string name="in_minimed_access">Acceso a notificaciones</string>
     <string name="in_minimed_on">Activado</string>
     <string name="in_minimed_off">Desactivado: Sukrara no puede leer MiniMed Mobile</string>

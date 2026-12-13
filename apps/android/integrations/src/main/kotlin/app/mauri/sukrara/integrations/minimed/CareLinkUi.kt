@@ -60,7 +60,6 @@ import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.StepRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
-import app.mauri.sukrara.designsystem.source.MiniMedLanes
 import app.mauri.sukrara.designsystem.source.ReadAnotherPersonDialog
 import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
@@ -272,8 +271,10 @@ fun CareLinkFlow(
     modifier: Modifier = Modifier,
     /** The margin of the flow's text and buttons beside its row groups (a settings page's; setup's step has its own). */
     inset: Dp = 0.dp,
-    /** The sign-in is the second action of the page (setup's *Add CareLink*: *Continue* is the main one). */
+    /** The sign-in is the second action of the page (setup's paired step: *Continue* is the main one). */
     second: Boolean = false,
+    /** The section's title over the sign-in's rows (Settings › Source's *MiniMed CareLink*); null = none. */
+    title: String? = null,
 ) {
     val reduced = LocalReducedMotion.current
     val mode = modeOf(view, signIn.changing)
@@ -291,7 +292,7 @@ fun CareLinkFlow(
                             )
                         }
                     }
-                    CareLinkSignInRows(view, signIn, country, onRegion, person, inset, second)
+                    CareLinkSignInRows(view, signIn, country, onRegion, person, inset, second, title)
                 }
 
                 CareLinkMode.Choose -> {
@@ -341,11 +342,12 @@ private fun CareLinkSignInRows(
     person: Person,
     inset: Dp,
     second: Boolean,
+    title: String?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         var picking by rememberSaveable { mutableStateOf(false) }
         val us = CareLinkParse.isUS(country)
-        SettingsGroup {
+        SettingsGroup(title = title) {
             NavigationRow(
                 stringResource(R.string.in_carelink_region),
                 { picking = true },
@@ -582,7 +584,17 @@ fun CareLinkPage(
     var choosing by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
     if (mode != CareLinkMode.Connected) {
-        CareLinkFlow(view, signIn, country, onRegion, person, now, Modifier.padding(vertical = 8.dp), inset = 16.dp)
+        CareLinkFlow(
+            view,
+            signIn,
+            country,
+            onRegion,
+            person,
+            now,
+            Modifier.padding(vertical = 8.dp),
+            inset = 16.dp,
+            title = if (standalone) null else stringResource(R.string.in_carelink_title),
+        )
     } else {
         SettingsGroup(title = if (standalone) null else stringResource(R.string.in_carelink_title)) {
             val health = view.health ?: OnlineHealth.Connecting
@@ -741,9 +753,9 @@ fun CareLinkPage(
 }
 
 /**
- * CareLink in setup's *Read MiniMed Mobile and CareLink* (docs/51 "Android, setup"), under MiniMed Mobile's checklist:
- * the two channels as lanes ([MiniMedLanes]: the notification lands first, CareLink waits in the cloud) until signed
- * in, and the sign-in ([CareLinkFlow]) as the step's second action (*Continue* is the main one).
+ * CareLink in setup's *Read MiniMed Mobile and CareLink* (docs/51 "Android, setup"), under MiniMed Mobile's checklist
+ * (the step's picture shows both lanes): the sign-in ([CareLinkFlow]) as the step's second action (*Continue* is the
+ * main one).
  */
 @Composable
 fun CareLinkPaired(
@@ -759,9 +771,6 @@ fun CareLinkPaired(
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleMedium,
     )
-    if (!view.signedIn) {
-        MiniMedLanes()
-        Text(stringResource(R.string.in_carelink_intro), style = MaterialTheme.typography.bodyMedium)
-    }
+    if (!view.signedIn) Text(stringResource(R.string.in_carelink_intro), style = MaterialTheme.typography.bodyMedium)
     CareLinkFlow(view, signIn, country, onRegion, Person.Yours, now, second = true)
 }

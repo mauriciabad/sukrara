@@ -1675,6 +1675,20 @@ private fun banner(
             )
         }
 
+        // CareLink alone while MiniMed Mobile is here: *Set up* reads its notification too (the step allows the access)
+        BannerKind.ReadMiniMedMobile -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_notifications,
+                stringResource(R.string.banner_minimed_title),
+                stringResource(R.string.banner_minimed_text),
+                stringResource(R.string.banner_minimed_action),
+                open(HomeAction.ReadMiniMedMobile),
+                dismiss,
+                severity,
+            )
+        }
+
         // #268: the lowest tip; *Move to Sukrara* opens the new-sensor flow, whose takeover gate asks first
         BannerKind.MoveToSukrara -> {
             Banner(

@@ -509,6 +509,15 @@ object SettingsIndex {
                     group = R.string.st_source_carelink,
                 ),
             )
+            // your MiniMed's notification read too, or CareLink alone (the picker's two MiniMed rows)
+            add(
+                SearchEntry(
+                    R.string.st_source_minimed_read,
+                    source,
+                    listOf(R.string.st_source_title),
+                    group = R.string.st_source_minimed,
+                ),
+            )
             // what this phone keeps for a source not in use (Appendix G finding 12)
             add(
                 SearchEntry(

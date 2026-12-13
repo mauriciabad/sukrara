@@ -10,6 +10,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.intl.LocaleList
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertReadiness
@@ -41,6 +43,7 @@ class MiniMedStepTest {
         step: SetupStep,
         kind: SourceKind = SourceKind.MiniMed,
         installed: Boolean = true,
+        careLinkOnly: Boolean = false,
     ) = SetupUi(
         step = step,
         index = 5,
@@ -59,6 +62,7 @@ class MiniMedStepTest {
             MiniMedSetup(
                 access = true,
                 installed = installed,
+                careLinkOnly = careLinkOnly,
                 version = "1.0",
                 check = MiniMedCheck.Passed,
                 passed = 282,
@@ -113,9 +117,9 @@ class MiniMedStepTest {
     }
 
     @Test
-    fun `no MiniMed Mobile here is CareLink alone, no notification checklist`() {
+    fun `MiniMed CareLink picked is CareLink alone, even with MiniMed Mobile here`() {
         val places = mutableListOf<CareLinkPlace>()
-        compose.setContent { SetupContent(ui(SetupStep.Sensor, installed = false), SetupActions(careLink = { places += it })) }
+        compose.setContent { SetupContent(ui(SetupStep.Sensor, careLinkOnly = true), SetupActions(careLink = { places += it })) }
         compose.onNodeWithText("MiniMed CareLink").assertExists()
         compose.onNodeWithText("Sukrara reads your glucose from CareLink", substring = true).assertExists()
         compose.onNodeWithText("Notification access").assertDoesNotExist()
@@ -123,11 +127,24 @@ class MiniMedStepTest {
     }
 
     @Test
-    fun `the picker offers your MiniMed as MiniMed Mobile here, else as MiniMed CareLink online`() {
-        assertEquals(SourceGroup.Offline, pickerGroup(SourceKind.MiniMed, Person.Yours, careLinkOnly = false))
-        assertEquals(SourceGroup.Online, pickerGroup(SourceKind.MiniMed, Person.Yours, careLinkOnly = true))
-        assertEquals(SourceGroup.Online, pickerGroup(SourceKind.MiniMed, Person.Theirs, careLinkOnly = false))
-        assertEquals(SourceGroup.Offline, pickerGroup(SourceKind.Sensor, Person.Yours, careLinkOnly = true))
+    fun `MiniMed Mobile + CareLink without MiniMed Mobile says so, with CareLink alone as the way on`() {
+        val picked = mutableListOf<Boolean>()
+        compose.setContent {
+            SetupContent(ui(SetupStep.Sensor, installed = false), SetupActions(reviewMiniMed = { picked += it }))
+        }
+        compose.onNodeWithText("Read MiniMed Mobile and CareLink").assertExists()
+        compose.onNodeWithText("MiniMed Mobile isn't on this phone", substring = true).assertExists()
+        compose.onNodeWithText("Notification access").assertDoesNotExist()
+        compose.onNodeWithText("Use CareLink alone").performScrollTo().performClick()
+        assertEquals(listOf(true), picked)
+    }
+
+    @Test
+    fun `the picker lists both of your MiniMed's rows, whatever is installed`() {
+        val rows = pickerRows(SourceKind.forPerson(Person.Yours), Person.Yours).filter { it.kind == SourceKind.MiniMed }
+        assertEquals(listOf(false to SourceGroup.Offline, true to SourceGroup.Online), rows.map { it.careLinkOnly to it.group })
+        val theirs = pickerRows(SourceKind.forPerson(Person.Theirs), Person.Theirs).filter { it.kind == SourceKind.MiniMed }
+        assertEquals(listOf(false to SourceGroup.Online), theirs.map { it.careLinkOnly to it.group })
     }
 
     @Test
@@ -139,7 +156,7 @@ class MiniMedStepTest {
 
     @Test
     fun `through CareLink alone the alerts step says about 2 min`() {
-        compose.setContent { SetupContent(ui(SetupStep.Alerts, installed = false), SetupActions()) }
+        compose.setContent { SetupContent(ui(SetupStep.Alerts, careLinkOnly = true), SetupActions()) }
         compose.onNodeWithText("Sukrara's alerts come about 2 min after theirs", substring = true).assertExists()
     }
 

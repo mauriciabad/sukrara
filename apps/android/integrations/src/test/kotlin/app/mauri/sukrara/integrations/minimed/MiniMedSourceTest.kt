@@ -258,7 +258,7 @@ class MiniMedSourceTest {
         }
 
     @Test
-    fun `no MiniMed Mobile here is CareLink alone once signed in, else MiniMed Mobile missing, never notification access`() =
+    fun `MiniMed Mobile + CareLink without MiniMed Mobile says it's missing, never notification access`() =
         runTest {
             val phone = Phone(UnconfinedTestDispatcher(testScheduler))
             phone.pkg = null
@@ -270,23 +270,36 @@ class MiniMedSourceTest {
             runCurrent()
             assertEquals(MiniMedChannelState.AppMissing, r.source.page.value.channel)
             assertEquals(SourceProblem.PumpAppQuiet, (r.source.status.value as SourceStatus.Interrupted).problem)
-            // signed in to CareLink: its health speaks, no line about the notification
+            // CareLink signed in carries the glucose meanwhile; the missing app stays a quiet line
+            careLink.value = OnlineHealth.Live
+            r.source.refresh()
+            runCurrent()
+            assertEquals(MiniMedPath.CareLink, r.source.page.value.health.path)
+            assertEquals(MiniMedChannelState.AppMissing, r.source.page.value.health.quietNotification)
+        }
+
+    @Test
+    fun `CareLink alone never reads nor asks for the notification, even with MiniMed Mobile installed`() =
+        runTest {
+            val phone = Phone(UnconfinedTestDispatcher(testScheduler))
+            phone.access = false
+            val careLink = MutableStateFlow<OnlineHealth?>(OnlineHealth.SignedOut)
+            val r = run(phone, CareLinkFeed(health = careLink))
+            r.source.setCareLinkOnly(true)
+            r.source.refresh()
+            runCurrent()
+            assertEquals(null, r.source.page.value.health.notification)
+            assertEquals(null, r.source.page.value.health.quietNotification)
+            assertEquals(OnlineHealth.SignedOut, r.source.page.value.health.careLink)
             careLink.value = OnlineHealth.Live
             r.source.refresh()
             runCurrent()
             assertEquals(MiniMedPath.CareLink, r.source.page.value.health.path)
             assertEquals(null, r.source.page.value.health.quietNotification)
-            careLink.value = OnlineHealth.SignedOut
-            r.source.refresh()
-            runCurrent()
-            assertEquals(null, r.source.page.value.health.notification)
-            assertEquals(OnlineHealth.SignedOut, r.source.page.value.health.careLink)
-            // MiniMed Mobile installed later: the notification joins (access still to allow)
-            phone.pkg = PKG
-            careLink.value = OnlineHealth.Live
-            r.source.refresh()
-            runCurrent()
-            assertEquals(MiniMedChannelState.AccessNeeded, r.source.page.value.health.quietNotification)
+            // a post of this phone's MiniMed Mobile is never read
+            post(r, 65, value("120 mg/dL"))
+            settle(r)
+            assertTrue(r.got.none { it.source == SourceId.MiniMed })
         }
 
     private companion object {

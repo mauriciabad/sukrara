@@ -1420,10 +1420,13 @@ the app (Settings › Source shows the same state). Invite link on another sourc
 docs/51 M2, M3 (#216): a MiniMed 780G's glucose read on this phone from **MiniMed Mobile's notification**, offline,
 about a minute after the sensor, and from **CareLink**, Medtronic's cloud (its second channel: the last 24 hours, exact
 times, the pump's boluses and meals, the sensor's end; needs internet); the pump keeps the sensor and its alarms.
-`source.kind` `miniMed`: your glucose, MiniMed Mobile and CareLink as one setup (*On this phone · works offline*, *Every
-5 min from its notification · CareLink adds boluses and meals*); with no MiniMed Mobile on this phone (it runs on an
-iPhone), your glucose through CareLink alone (*Online · needs internet*: *MiniMed CareLink*, the row moves there); or
-someone else's through CareLink alone (*Online · needs internet*: *MiniMed CareLink*). Readings `minimed` (ranked *phoneApp*)
+`source.kind` `miniMed`: one source with one settings page; for your glucose the picker lists it twice, always, whatever
+is installed (the page also says what Sukrara reads): *MiniMed Mobile + CareLink* (*On this phone · works offline*,
+*Every 5 min from its notification · CareLink adds boluses and meals*; *Recommended* when MiniMed Mobile is installed)
+and *MiniMed CareLink* (*Online · needs internet*: CareLink alone, e.g. MiniMed Mobile on an iPhone). The two rows are
+two views of one setting, `source.careLinkOnly` (*Read MiniMed Mobile's notification*, off = CareLink alone): picking a
+row sets it, Settings › Source turns it on or off and *In use* follows. Someone else's: CareLink alone (*Online*:
+*MiniMed CareLink*). Readings `minimed` (ranked *phoneApp*)
 and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored reading, D2).
 
 - **Reading the notification** (`:integrations` `minimed/`, `:core:model` `minimed/`, contracts/sources/minimed):
@@ -1452,10 +1455,15 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   the pump keeps its sensor). The permissions step lists no Bluetooth (only reading your sensor needs it). The alerts
   step says *Your pump and MiniMed Mobile alert too. Sukrara's alerts come about 1 min after theirs.* (D6; Sukrara's
   defaults unchanged).
-- **Settings › Source › MiniMed**: *MiniMed Mobile* (the state in words; opens the checklist), *Notification access*
-  (*On* / *Off*), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
-  MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off developer options* while they are on, *Sensor*. Another
-  source in use: *Also saved on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
+- **Settings › Source** (your MiniMed, the same page whichever row was picked): the *MiniMed Mobile* section starts with
+  *Read MiniMed Mobile's notification* (on: *Offline, about 1 min late. Off: CareLink alone*; off: *Off: CareLink alone.
+  On: offline and about a minute sooner*, or *Off: MiniMed Mobile isn't on this phone*; turning it on opens the
+  checklist step when the access or the check is still to do; off leaves CareLink alone at once); while on: *Status*
+  (the state in words; opens the checklist), *Notification access* (*On* / *Off*; hidden while MiniMed Mobile isn't
+  installed), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
+  MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off developer options* while they are on; then
+  *Sensor* and the *MiniMed CareLink* section (below). Another source in use, or the notification not read: *Also saved
+  on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
   isn't the source, and is rebound after a restart or an update (`requestRebind`, then the component toggle). Its system pages (notification access, App info, Developer options, MiniMed's notifications) open in a task of their
   own: Back returns to Sukrara.
 - **Sensor**: the pump reads it: Settings › Sensor says *Your pump reads this sensor. Start a new one with your pump and
@@ -1484,19 +1492,27 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   the notification's lands first) and the sign-in (*Sign in to CareLink*, the step's second button; *Continue* the
   first). *Continue* also once CareLink reads. The notification speaks for the source while it's live; CareLink carries
   it otherwise (home's notification reason then stays away).
-- **Your glucose, no MiniMed Mobile here** (it runs on an iPhone, docs/51 J2): the picker's *MiniMed CareLink* under
-  *Online · needs internet* (*Switch to MiniMed CareLink?* says *Sukrara reads your glucose from CareLink, about 2 min
-  late…*); the step *MiniMed CareLink* is the sign-in alone with your own login, no notification checklist; Settings ›
-  Source shows CareLink's rows (as someone else's) and *Where it comes from* says *MiniMed CareLink*. Signed in, the
-  source is CareLink alone (no notification-access reason anywhere); not signed in, *MiniMed Mobile isn't on this
-  phone*. MiniMed Mobile installed later: the row moves back to *On this phone*, the step and Settings become the
-  paired ones (*Notification access · Off* to allow) and the notification joins.
+- **CareLink alone** (*MiniMed CareLink* picked, or the notification turned off; docs/51 J2): *Switch to MiniMed
+  CareLink?* says *Sukrara reads your glucose from CareLink, about 2 min late…*; the step *MiniMed CareLink* is the
+  sign-in alone with your own login, no notification checklist; *Where it comes from* says *MiniMed CareLink*; the
+  notification is never read nor asked for (no access reason anywhere, the listener unbound), whether or not MiniMed
+  Mobile is installed; the alerts step says *about 2 min after theirs*.
+- **Home's tip *Read MiniMed Mobile here too*** (CareLink alone while MiniMed Mobile is installed: a person who may have
+  picked the wrong row): *It's on this phone: Sukrara can read its notification, offline and about a minute sooner, and
+  keep CareLink for boluses and meals.* *Set up* turns the notification on (the CareLink sign-in kept) and opens the
+  checklist step; close (Undo; Settings › *Show closed tips* brings it back). One of the tips (`BannerKind`), below the
+  ones that fix something; never before glucose or alerts. The way back to it is Settings › Source's switch and the
+  picker's row.
+- **MiniMed Mobile + CareLink without MiniMed Mobile here**: the step keeps the path art and says *MiniMed Mobile isn't
+  on this phone. Install it from your app store: Sukrara finds it when you come back. Or read your glucose from CareLink
+  alone.* with *Use CareLink alone* (the setting off, the step becomes the sign-in alone); CareLink's sign-in stays
+  below it and *Continue* works once CareLink reads. Installed meanwhile: on return the checklist shows. Home says
+  *MiniMed Mobile isn't on this phone* while nothing reads (CareLink signed in carries the glucose).
 - **Someone else's MiniMed** (*Someone else's* → *MiniMed CareLink*): the step *MiniMed CareLink* is the sign-in alone
   (a care partner account just for Sukrara); *Continue* once it reads someone. Monitoring starts once the sign-in is
   saved.
-- **Settings › Source › MiniMed › CareLink** (your glucose: the *CareLink* row, *Signed in as …* or *Add CareLink*; the
-  state in words when it needs you) and, for someone else's or yours with no MiniMed Mobile here, Settings › Source
-  itself: the status with its one exit
+- **The *MiniMed CareLink* section** of Settings › Source (yours and someone else's; its own page, Settings › Source ›
+  MiniMed › CareLink, from Import history): the status with its one exit
   (*Sign in again*, *Try again*, *Pick again*; live / late only on CareLink's own page: Settings › Source's *Last
   reading* says them), *Account* (*Change
   account*: the sign-in, *Keep this account*), *Region*, *Person* (a care partner's pick), *Boluses and meals from the
@@ -1514,9 +1530,12 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
 → back (the line ticks) / greyed out → *Open App info* → *Allow restricted settings* → back; the check runs → passed
 (*Check again*) / failed (*Send report*, *Check for updates*, *Check again*; an update of Sukrara); *Waiting for
 MiniMed's next reading* → *Reading received* → *Continue*; *Later* → home's *Finish setup*; Back → the picker (the
-source stays as picked, *Where it comes from* changes it). Live: nothing to do. No MiniMed Mobile here: Source →
-*MiniMed CareLink* (Online) → the sign-in alone → *Continue* / *Later* / Back; MiniMed Mobile installed later → the
-paired step. CareLink in the step: the lanes and *Sign in to CareLink* → Medtronic's page → back: signed in (several people:
+source stays as picked, *Where it comes from* changes it). Live: nothing to do. MiniMed Mobile not installed → *Install
+it… Use CareLink alone* (→ the sign-in alone) / installed and back → the checklist. Source → *MiniMed CareLink* (Online)
+→ the sign-in alone → *Continue* / *Later* / Back. Switching: the other picker row (from setup or *Where it comes
+from*; nothing is lost, its step next), or Settings › Source › *Read MiniMed Mobile's notification* on (→ the checklist
+when needed) / off (→ CareLink alone at once); *In use* moves with it. CareLink alone with MiniMed Mobile installed →
+home's *Read MiniMed Mobile here too* → *Set up* (→ the checklist) / close (Undo, *Show closed tips*). CareLink in the step: the lanes and *Sign in to CareLink* → Medtronic's page → back: signed in (several people:
 *Whose glucose?* → a tap) → *Reading received* / closed or Back (nothing saved) / refused, no internet, no answer, a
 region CareLink doesn't serve, asked to wait, stopped → the line says so, *Sign in to CareLink* again; *Region* →
 *Outside the US* / *United States*. A sign-in that reads another person than the one this phone holds → *Read …'s
@@ -1524,7 +1543,7 @@ glucose?* → *Read* (that person's readings and logs replace these) / *Cancel* 
 CareLink signed Sukrara out → *CareLink signed Sukrara out…* and the sign-in (*Sign in again*); no one shares with the
 care partner account → *Try again* / *Change account*; the person picked stopped sharing → *Pick again*; no internet,
 no answer, stopped → *Try again*; blank (MiniMed Mobile hasn't uploaded), asked to wait, warm-up → clear by
-themselves. *Sign out of CareLink* (confirmed) → the notification alone (someone else's, or no MiniMed Mobile here: the sign-in). Not posting (no status notification for 6 min, or never) → *Open MiniMed Mobile* / *Its notifications* (home's
+themselves. *Sign out of CareLink* (confirmed) → the notification alone (someone else's, or CareLink alone: the sign-in in place). Not posting (no status notification for 6 min, or never) → *Open MiniMed Mobile* / *Its notifications* (home's
 reason and Settings), clears with a post. Pump out of range (*Pump out of range of the phone · since 02:10*), updating
 / `---`, MiniMed's own message (quoted), warm-up → clear by themselves. Access off or revoked → *Allow* (home, Settings,
 the checklist). Not recognised (two posts refused) / check failed → *Send report*, *Check again*. Developer options on

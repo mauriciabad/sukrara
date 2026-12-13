@@ -817,6 +817,8 @@
     <string name="sh_link_untold_unnamed">The person you followed hasn’t been told yet that you stopped. Sukrara tells them once this phone is online.</string>
     <string name="sh_setup_minimed_title">Read MiniMed Mobile and CareLink</string>
     <string name="sh_setup_carelink_title">MiniMed CareLink</string>
+    <string name="sh_setup_minimed_missing">MiniMed Mobile isn\'t on this phone. Install it from your app store: Sukrara finds it when you come back. Or read your glucose from CareLink alone.</string>
+    <string name="sh_setup_minimed_carelink_alone">Use CareLink alone</string>
     <string name="sh_setup_carelink_body_yours">Sukrara reads your glucose from CareLink, where MiniMed Mobile uploads it: about 2 minutes late, the last 24 hours, with the boluses and meals given on the pump. Your pump keeps the sensor and its alarms.</string>
     <string name="sh_setup_carelink_body">Sukrara reads their glucose from CareLink, where MiniMed Mobile uploads it: about 2 minutes late, the last 24 hours, with the boluses and meals given on the pump.</string>
     <string name="sh_setup_minimed_body">Sukrara reads the glucose MiniMed Mobile shows in its notification, here on this phone, and CareLink adds the last 24 hours, boluses and meals. Your pump keeps the sensor and its alarms.</string>

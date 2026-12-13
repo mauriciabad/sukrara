@@ -37,7 +37,6 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
-import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
@@ -413,6 +412,13 @@ class AppGraph(
 
             override suspend fun set(settings: LluSourceSettings) = source.update { it.copy(libreLinkUpPatient = settings.patient) }
         }
+
+    /**
+     * THE switch between your MiniMed's two ways (schema `source.careLinkOnly`): [on] = MiniMed Mobile's notification is
+     * read too (*MiniMed Mobile + CareLink*), off = CareLink alone (*MiniMed CareLink*). The CareLink sign-in stays
+     * either way. Home's tip, Settings › Source's switch and the picker's two rows all end here.
+     */
+    suspend fun readMiniMedNotification(on: Boolean) = source.update { it.copy(careLinkOnly = !on) }
 
     /** The MiniMed source's CareLink channel reads while MiniMed is the source; its country and whose glucose. */
     val careLinkConfig: CareLinkConfig =
@@ -1004,6 +1010,8 @@ class AppGraph(
                     integrations.miniMedPhone,
                     data.settings,
                     appVersion,
+                    careLinkOnly = source.data.map { it.careLinkOnly }.distinctUntilChanged(),
+                    storeCareLinkOnly = { on -> readMiniMedNotification(!on) },
                 ),
             // what a source change says stays: a sensor's pairing only when one is paired
             sensorPaired = { sensor.pairings.exists() },
@@ -1415,10 +1423,21 @@ class AppGraph(
                     }.distinctUntilChanged()
             },
             phoneAppInstalled = ::jugglucoInstalled,
+            miniMedMobileUnread = {
+                combine(
+                    spec,
+                    source.data.map { it.careLinkOnly },
+                    integrations.miniMedSource.page.map { it.pkg != null },
+                ) { s, only, here ->
+                    s?.kind == SourceKind.MiniMed && s.person == Person.Yours && only && here
+                }.distinctUntilChanged()
+            },
+            readMiniMedMobile = { readMiniMedNotification(true) },
             miniMed = {
                 combine(spec, integrations.miniMedSource.page) { s, p ->
-                    // the notification's reason while it speaks for the source (your glucose, CareLink not carrying it)
-                    p.takeIf { s?.kind == SourceKind.MiniMed && s.person == Person.Yours && it.health.path != MiniMedPath.CareLink }?.let {
+                    // the notification's reason while it speaks for the source (your glucose, CareLink not carrying it;
+                    // never with CareLink alone: then the source has no notification state)
+                    p.takeIf { s?.kind == SourceKind.MiniMed && s.person == Person.Yours && it.health.notification != null }?.let {
                         MiniMedHome(it.channel, it.since, it.lastPost, it.message, it.messageKind, it.versionName, it.messageLang)
                     }
                 }.distinctUntilChanged()
@@ -1807,16 +1826,17 @@ class AppGraph(
                         }
                 }
             }
-            // the listener stays bound while MiniMed is the source (your glucose), and unbinds itself otherwise; someone
-            // else's MiniMed is CareLink alone
+            // the listener stays bound while MiniMed Mobile + CareLink is the source (your glucose), and unbinds itself
+            // otherwise; someone else's MiniMed, and yours picked as *MiniMed CareLink*, are CareLink alone
             step("minimed") {
                 scope.launch {
-                    spec
-                        .map { it?.takeIf { s -> s.kind == SourceKind.MiniMed }?.person }
-                        .distinctUntilChanged()
-                        .collect { p ->
-                            integrations.miniMedSource.setTheirs(p == Person.Theirs)
-                            integrations.miniMedSource.setSource(p == Person.Yours)
+                    combine(spec, source.data.map { it.careLinkOnly }) { s, only ->
+                        s?.takeIf { it.kind == SourceKind.MiniMed }?.person?.let { p -> p to (p == Person.Theirs || only) }
+                    }.distinctUntilChanged()
+                        .collect { pick ->
+                            val alone = pick?.second == true
+                            integrations.miniMedSource.setCareLinkOnly(alone)
+                            integrations.miniMedSource.setSource(pick?.first == Person.Yours && !alone)
                         }
                 }
                 // someone else's MiniMed has something to read once a CareLink sign-in is saved (and nothing once it's gone)

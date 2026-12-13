@@ -30,7 +30,7 @@ import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.rows.StepRow
-import app.mauri.sukrara.designsystem.source.MiniMedPath
+import app.mauri.sukrara.designsystem.source.MiniMedLanes
 import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.graph.ClockText
@@ -45,7 +45,8 @@ import app.mauri.sukrara.core.designsystem.R as DsR
  * options on: a warning with *Turn off*. MiniMed's unit differs: *Show mmol/L in Sukrara too?* once. Then CareLink's
  * sign-in in the same step ([CareLinkPlace.Paired]). *Continue* once access is on and the check passed, or CareLink
  * reads (a reading isn't needed: the last line says why it's still waiting); *Later* keeps it on home's *Finish setup*.
- * Someone else's MiniMed, or yours with no MiniMed Mobile on this phone: CareLink alone ([MiniMedCareLinkStep]).
+ * MiniMed Mobile not on this phone: it says so, with *Use CareLink alone*; installed meanwhile, the checklist shows on
+ * return. Someone else's MiniMed, or yours picked as *MiniMed CareLink*: CareLink alone ([MiniMedCareLinkStep]).
  */
 @Composable
 internal fun ColumnScope.MiniMedStep(
@@ -53,9 +54,9 @@ internal fun ColumnScope.MiniMedStep(
     actions: SetupActions,
 ) {
     val m = u.miniMed
-    // someone else's MiniMed (their MiniMed Mobile is on their phone), or no MiniMed Mobile here: CareLink alone
+    // someone else's MiniMed (their MiniMed Mobile is on their phone), or yours picked as *MiniMed CareLink*: CareLink alone
     val theirs = (u.connecting ?: u.facts.spec ?: u.facts.running)?.person == Person.Theirs
-    if (theirs || !m.installed) {
+    if (theirs || m.careLinkOnly) {
         MiniMedCareLinkStep(m, theirs, actions)
         return
     }
@@ -70,7 +71,23 @@ internal fun ColumnScope.MiniMedStep(
     }
     var askedAccess by rememberSaveable { mutableStateOf(false) }
     StepHeader(stringResource(R.string.sh_setup_minimed_title), stringResource(R.string.sh_setup_minimed_body), Service.MiniMed)
-    MiniMedPath()
+    // both ways in one picture: the notification lands first, CareLink waits in the cloud
+    MiniMedLanes()
+    if (!m.installed) {
+        // nothing to allow or check yet: install it (the step looks again on return), or read CareLink alone
+        NoticeCard(
+            stringResource(R.string.sh_setup_minimed_missing),
+            tone = NoticeTone.Warning,
+            action = NoticeAction(stringResource(R.string.sh_setup_minimed_carelink_alone), { actions.reviewMiniMed(true) }),
+        )
+        actions.careLink(CareLinkPlace.Paired)
+        StepButtons(
+            stringResource(R.string.sh_setup_continue).takeIf { m.careLinkConnected },
+            actions.completeConnect,
+            secondary = listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) }),
+        )
+        return
+    }
     StepRow(
         stringResource(R.string.sh_setup_minimed_access),
         stringResource(R.string.sh_setup_minimed_access_why),
@@ -196,8 +213,8 @@ private fun CheckRow(
 /**
  * *MiniMed CareLink*: CareLink alone. Someone else's MiniMed (docs/51 J5), with a care partner account just for Sukrara
  * (they accept it in MiniMed Mobile); or yours with MiniMed Mobile on another phone (J2: an iPhone), your own login.
- * *Continue* once it reads someone; *Later* keeps it on home's *Finish setup*. MiniMed Mobile installed here later: the
- * step becomes the paired one.
+ * *Continue* once it reads someone; *Later* keeps it on home's *Finish setup*. *MiniMed Mobile + CareLink* in the picker
+ * goes back to the paired step.
  */
 @Composable
 private fun ColumnScope.MiniMedCareLinkStep(

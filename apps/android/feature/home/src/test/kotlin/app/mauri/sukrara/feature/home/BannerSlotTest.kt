@@ -147,6 +147,18 @@ class BannerSlotTest {
         assertEquals(BannerKind.ClinicUploadBehind, pick(env = env.copy(libreAppStopped = null)))
     }
 
+    @Test fun `CareLink alone with MiniMed Mobile here offers its notification until closed, and Show closed tips brings it back`() {
+        val env = HomeEnvironment(miniMedMobileUnread = true)
+        assertEquals(BannerKind.ReadMiniMedMobile, pick(env = env))
+        // below the tips that fix something, above none of them
+        assertEquals(BannerKind.NotBackedUp, pick(env = env.copy(backedUp = false)))
+        val closed = BannerMemory().dismiss(BannerKind.ReadMiniMedMobile, NOW)
+        assertNull(pick(env = env, memory = closed))
+        assertEquals(1, closed.closed)
+        assertEquals(BannerKind.ReadMiniMedMobile, pick(env = env, memory = closed.restoreAll()))
+        assertNull(pick(env = HomeEnvironment(miniMedMobileUnread = false)))
+    }
+
     @Test fun `Undo and Show closed tips bring closed tips back`() {
         val env = HomeEnvironment(backedUp = false, widgetPlaced = false)
         val two = BannerMemory().dismiss(BannerKind.NotBackedUp, NOW).dismiss(BannerKind.AddWidget, NOW)

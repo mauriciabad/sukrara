@@ -1032,6 +1032,8 @@
     <string name="st_source_llu_account">Cuenta de LibreLinkUp</string>
     <string name="st_source_llu_whose">Persona de LibreLinkUp</string>
     <string name="st_source_carelink">MiniMed CareLink</string>
+    <string name="st_source_minimed">MiniMed Mobile</string>
+    <string name="st_source_minimed_read">Leer la notificación de MiniMed Mobile</string>
     <string name="st_source_carelink_account">Cuenta de CareLink</string>
     <string name="st_source_carelink_region">Región de CareLink</string>
     <string name="st_source_carelink_whose">Persona de CareLink</string>
@@ -1070,7 +1072,7 @@
     </plurals>
     <string name="st_source_saved_title">También guardado en este móvil</string>
     <string name="st_source_saved_access">Acceso a notificaciones</string>
-    <string name="st_source_saved_access_summary">Activado · Sukrara no lee nada mientras use otra fuente. Desactívalo ahí.</string>
+    <string name="st_source_saved_access_summary">Activado · Sukrara no lee ninguna notificación ahora. Desactívalo ahí.</string>
     <string name="st_source_saved_access_action">Desactivar</string>
     <string name="st_source_saved_llu">Cerrar sesión en LibreLinkUp</string>
     <string name="st_source_saved_llu_title">¿Cerrar sesión en LibreLinkUp?</string>

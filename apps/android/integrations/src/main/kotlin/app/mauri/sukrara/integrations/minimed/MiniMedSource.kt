@@ -212,8 +212,8 @@ class CareLinkFeed(
  * CareLink is the second channel ([careLink]): its health is combined with the notification's ([MiniMedHealth.combine]:
  * the notification speaks while it's live), its grid places the notification's slots ([MiniMedSlots.careLinkPhase]), its
  * readings join the same [readings] (the hub ranks them under the notification's: CareLink fills gaps, D2) and the
- * sensor's end it says is the sensor's life (`maybeEnd`). Someone else's MiniMed ([setTheirs]) is CareLink alone, and so is
- * yours with no MiniMed Mobile on this phone once CareLink is signed in.
+ * sensor's end it says is the sensor's life (`maybeEnd`). Someone else's MiniMed, and yours picked as *MiniMed CareLink*
+ * ([setCareLinkOnly]), are CareLink alone: the notification is never read, nor asked for.
  */
 class MiniMedSource(
     private val phone: MiniMedPhone,
@@ -292,7 +292,7 @@ class MiniMedSource(
     private var slots = MiniMedSlots()
 
     private val source = MutableStateFlow(false)
-    private val theirs = MutableStateFlow(false)
+    private val careLinkOnly = MutableStateFlow(false)
     private val holds = MutableStateFlow(0)
     private var wantedSince: Instant? = null
     private var rebound = false
@@ -308,9 +308,12 @@ class MiniMedSource(
         source.value = on
     }
 
-    /** Someone else's MiniMed is the source: CareLink alone (the notification is the wearer's phone's). */
-    fun setTheirs(on: Boolean) {
-        theirs.value = on
+    /**
+     * CareLink alone: someone else's MiniMed (the notification is the wearer's phone's), or yours picked as *MiniMed
+     * CareLink* (schema `source.careLinkOnly`).
+     */
+    fun setCareLinkOnly(on: Boolean) {
+        careLinkOnly.value = on
     }
 
     /** A page that reads the channel is open (setup's step, Settings › Source › MiniMed): keeps the listener bound. */
@@ -382,7 +385,7 @@ class MiniMedSource(
         scope.launch { phone.devOptions.collect { events.trySend(Event.Refresh) } }
         scope.launch { careLink.health.collect { events.trySend(Event.Refresh) } }
         scope.launch { careLink.sensor.collect { events.trySend(Event.Refresh) } }
-        scope.launch { theirs.collect { events.trySend(Event.Refresh) } }
+        scope.launch { careLinkOnly.collect { events.trySend(Event.Refresh) } }
         // CareLink's grid places the notification's slots (its time is exact)
         scope.launch { careLink.phase.collect { events.trySend(Event.Phase(it)) } }
         // CareLink's readings join the notification's: the hub ranks them (D2: CareLink only fills gaps)
@@ -456,8 +459,8 @@ class MiniMedSource(
     }
 
     private suspend fun posted(e: Event.Posted) {
-        // someone else's MiniMed: this phone's MiniMed Mobile is another person's pump
-        if (theirs.value) return
+        // CareLink alone: someone else's MiniMed (this phone's MiniMed Mobile is another person's pump), or not picked
+        if (careLinkOnly.value) return
         var st = store.data.first()
         val t = e.snapshot.postTime.epochSecond
         // the listener's connect hands the current post again: one already read is skipped
@@ -602,11 +605,9 @@ class MiniMedSource(
             )
         // no MiniMed Mobile here: that says it all (not whether Sukrara may read notifications)
         val channel = if (pkg == null) MiniMedChannelState.AppMissing else MiniMedHealth.channel(facts)
-        val c = careLink.health.first()
-        // someone else's, or yours with no MiniMed Mobile here and CareLink signed in: CareLink alone (the notification
-        // channel isn't in use; MiniMed Mobile installed later joins it)
-        val online = theirs.value || (pkg == null && c != null)
-        val health = MiniMedHealth.combine(channel.takeIf { !online }, c)
+        // CareLink alone (someone else's, or yours picked so): the notification channel isn't in use
+        val online = careLinkOnly.value
+        val health = MiniMedHealth.combine(channel.takeIf { !online }, careLink.health.first())
         val lastReading = st.lastReadingS.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
         val waitingForListener = !online && access && !connected && st.lastPostS == 0L
         val said = careLink.sensor.first()

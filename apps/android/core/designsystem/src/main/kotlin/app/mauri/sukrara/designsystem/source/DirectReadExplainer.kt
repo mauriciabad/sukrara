@@ -144,60 +144,7 @@ fun DirectReadExplainer(
 }
 
 /**
- * How MiniMed's glucose reaches Sukrara on this phone (docs/51 *Read MiniMed Mobile*): one lane, the pump → MiniMed
- * Mobile (Bluetooth) → Sukrara (its notification, on the phone), a drop running it (Sukrara's icon pops as it lands),
- * then its facts: about 1 min late, no internet needed. The same lane as [DirectReadExplainer]'s; reduced motion: the
- * path still. TalkBack reads the title, the path and the facts as one item.
- */
-@Composable
-fun MiniMedPath(
-    modifier: Modifier = Modifier,
-    /** Screenshots only: the drop held at this point of its cycle (0–1). */
-    dropAt: Float? = null,
-) {
-    val reduced = LocalReducedMotion.current
-    val phase: State<Float>? =
-        if (dropAt != null) {
-            remember(dropAt) { mutableFloatStateOf(dropAt) }
-        } else if (reduced) {
-            null
-        } else {
-            rememberInfiniteTransition(label = "minimed").animateFloat(
-                0f,
-                1f,
-                infiniteRepeatable(tween(MINIMED_CYCLE_MS, easing = LinearEasing)),
-                label = "drop",
-            )
-        }
-    val scheme = MaterialTheme.colorScheme
-    Box(modifier.fillMaxWidth()) {
-        Lane(
-            title = stringResource(R.string.ds_minimed_lane),
-            tag = null,
-            container = scheme.groupCard,
-            content = scheme.onSurface,
-            line = scheme.primary,
-            nodes =
-                listOf(
-                    Node(stringResource(R.string.ds_path_pump)) { GlyphNode(R.drawable.ds_ic_dia_pump) },
-                    Node("MiniMed Mobile") { ServiceIcon(Service.MiniMed) },
-                    sukraraNode(),
-                ),
-            internet = listOf(false, false),
-            pops = 2,
-            drop = phase?.let { p -> { miniMedDrop(p.value) } },
-            landed = phase?.let { p -> { landing(p.value, MINIMED_LANDS) } },
-            facts =
-                listOf(
-                    R.drawable.ds_ic_timer to R.string.ds_minimed_late,
-                    R.drawable.ds_ic_public_off to R.string.ds_minimed_offline,
-                ),
-        )
-    }
-}
-
-/**
- * MiniMed's two channels as lanes (docs/51 *Add CareLink*, the [DirectReadExplainer] pattern): *From the notification*
+ * MiniMed's two channels as lanes (docs/51 *Read MiniMed Mobile and CareLink*, the [DirectReadExplainer] pattern): *From the notification*
  * (the pump → MiniMed Mobile → Sukrara, on the phone: about 1 min late, no internet needed) and *From CareLink* (the
  * pump → MiniMed Mobile → CareLink → Sukrara, the internet hops dashed: about 1.5 min late, 24 h back, boluses and
  * meals). One drop runs each lane on one clock: the notification's lands first, CareLink's waits in the cloud. Reduced
@@ -517,7 +464,6 @@ private val LLU_HOPS = floatArrayOf(0f, 0.25f, 0.5f, 0.75f)
 private val LLU_LANDS = LLU_HOPS.last() + HOP
 
 /** MiniMed's lane: the first hop at once, the second after a wait in MiniMed Mobile. */
-private const val MINIMED_CYCLE_MS = 5_000
 private const val MINIMED_SECOND = 0.3f
 private const val MINIMED_LANDS = MINIMED_SECOND + HOP
 

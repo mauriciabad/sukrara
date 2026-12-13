@@ -463,6 +463,12 @@ sealed interface HomeAction {
     /** Sukrara's notification access page (MiniMed's notification can't be read). */
     data object MiniMedAccess : HomeAction
 
+    /**
+     * *Set up* on home's MiniMed tip: your MiniMed reads MiniMed Mobile's notification too (CareLink kept), then its step
+     * (access, the check).
+     */
+    data object ReadMiniMedMobile : HomeAction
+
     /** *Open MiniMed Mobile* (its status notification hasn't come). */
     data object OpenMiniMed : HomeAction
 

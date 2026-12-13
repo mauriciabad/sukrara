@@ -103,6 +103,14 @@ enum class BannerKind(val safety: Boolean) {
     ShareWithClinic(safety = false),
 
     /**
+     * Your MiniMed read from CareLink alone (*MiniMed CareLink*) while MiniMed Mobile is on this phone
+     * ([HomeEnvironment.miniMedMobileUnread], docs/51): *Set up* reads its notification too (*MiniMed Mobile + CareLink*,
+     * the CareLink sign-in kept; its step allows the access); close (Undo, Settings › *Show closed tips*). The same
+     * choice stays on Settings › Source (*Read MiniMed Mobile's notification*) and in the picker.
+     */
+    ReadMiniMedMobile(safety = false),
+
+    /**
      * #268: your glucose from LibreLinkUp, uploaded by the Libre 3 app, steadily for days ([MoveRules.tipDue]): *Read
      * your sensor in Sukrara*, *Move to Sukrara* (the new-sensor flow's takeover gate; *Cancel* there keeps the tip) or
      * close (Undo, Settings › *Show closed tips*). The lowest tip: it never stands before one that fixes something.
@@ -118,6 +126,8 @@ data class HomeEnvironment(
     val phoneApp: PhoneAppProblem? = null,
     /** MiniMed's notification channel while MiniMed is the source (home's no-data reason, docs/51), null = not it. */
     val miniMed: MiniMedHome? = null,
+    /** Your MiniMed is read from CareLink alone while MiniMed Mobile is on this phone (its notification isn't read). */
+    val miniMedMobileUnread: Boolean = false,
     val backedUp: Boolean? = null,
     val widgetPlaced: Boolean? = null,
     /** The launcher can place the widget from the app; false = the banner says how to add it by hand (no button). */
@@ -376,6 +386,10 @@ object HomeBanners {
 
                     BannerKind.ShareWithClinic -> {
                         env.clinicUploadSet == false
+                    }
+
+                    BannerKind.ReadMiniMedMobile -> {
+                        env.miniMedMobileUnread
                     }
 
                     BannerKind.MoveToSukrara -> {

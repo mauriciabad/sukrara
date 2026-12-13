@@ -273,7 +273,7 @@
     <string name="ds_source_librelinkup">LibreLinkUp</string>
     <string name="ds_source_librelinkup_means">The Libre app shares your glucose here · about 30 s late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
     <string name="ds_source_librelinkup_means_theirs">Their Libre app shares with your LibreLinkUp account · about 30 s late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
-    <string name="ds_source_minimed">MiniMed Mobile</string>
+    <string name="ds_source_minimed">MiniMed Mobile + CareLink</string>
     <string name="ds_source_carelink">MiniMed CareLink</string>
     <string name="ds_source_minimed_means">Every 5 min from its notification · CareLink adds boluses and meals</string>
     <string name="ds_source_carelink_means">Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down</string>

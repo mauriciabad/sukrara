@@ -97,6 +97,8 @@ data class SourceChange(
     val paired: Boolean = false,
     /** The Sukrara link this change leaves (one person, one link); null = none. */
     val link: LinkChange? = null,
+    /** Your MiniMed's row: *MiniMed CareLink* (CareLink alone) rather than *MiniMed Mobile + CareLink*. */
+    val careLinkOnly: Boolean = false,
 )
 
 /**
@@ -175,6 +177,7 @@ data class DirectUi(
 )
 
 private val LLU_YOURS = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+private val MINIMED_YOURS = SourceSpec(Person.Yours, SourceKind.MiniMed)
 
 /** The root step's and the glucose notification step's state. */
 data class RootUi(
@@ -447,6 +450,12 @@ class SetupViewModel(
                         replaces = m.sources.stored.first(),
                         paired = m.sensorPaired(),
                         link = linkChange(spec),
+                        careLinkOnly =
+                            spec == MINIMED_YOURS && (
+                                miniMedPick ?: m.miniMed.state
+                                    .first()
+                                    .careLinkOnly
+                            ),
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -477,9 +486,31 @@ class SetupViewModel(
                             ?.source in replaces.kind.readings
                     )
             when (SetupMachine.pick(spec, replaces, deletes = change.link != null || change.loss != null, running = running)) {
-                SourcePick.Same -> afterSource(spec)
-                SourcePick.Store -> act { storeSource(spec) }
-                SourcePick.Ask -> sourceChange.value = change
+                SourcePick.Same -> {
+                    // your MiniMed's other row: the same source read another way, its step next
+                    val row = miniMedPick?.takeIf { spec == MINIMED_YOURS }
+                    miniMedPick = null
+                    if (row != null && row !=
+                        m.miniMed.state
+                            .first()
+                            .careLinkOnly
+                    ) {
+                        act {
+                            m.miniMed.setCareLinkOnly(row)
+                            afterSource(spec, another = true)
+                        }
+                    } else {
+                        afterSource(spec)
+                    }
+                }
+
+                SourcePick.Store -> {
+                    act { storeSource(spec) }
+                }
+
+                SourcePick.Ask -> {
+                    sourceChange.value = change
+                }
             }
         }
     }
@@ -574,9 +605,27 @@ class SetupViewModel(
         moveBack.value = false
     }
 
+    /**
+     * The MiniMed row picked for your glucose (true = *MiniMed CareLink*, CareLink alone), kept from the tap until the
+     * source is stored or the change cancelled.
+     */
+    private var miniMedPick: Boolean?
+        get() = saved.get<Boolean>(MINIMED_PICK)
+        set(value) {
+            saved[MINIMED_PICK] = value
+        }
+
+    /** A tap on one of your MiniMed's rows: *MiniMed CareLink* ([careLinkOnly]) or *MiniMed Mobile + CareLink*. */
+    fun reviewMiniMed(careLinkOnly: Boolean) {
+        if (busy.value) return
+        miniMedPick = careLinkOnly
+        reviewSource(MINIMED_YOURS)
+    }
+
     /** Cancel on the source confirmation: the source stays as it was and nothing is deleted. */
     fun cancelSource() {
         sourceChange.value = null
+        miniMedPick = null
     }
 
     /**
@@ -633,6 +682,9 @@ class SetupViewModel(
         ) {
             m.resetAlerts()
         }
+        // your MiniMed: the row picked is stored with it (before, so it never reads the other way first)
+        if (spec == MINIMED_YOURS) miniMedPick?.let { m.miniMed.setCareLinkOnly(it) }
+        miniMedPick = null
         m.sources.set(spec)
         person.value = null
         m.startMonitoring()
@@ -1221,6 +1273,7 @@ class SetupViewModel(
         private const val PERSON = "setup.person"
         private const val REVIEWED = "setup.reviewed"
         private const val CONNECTING = "setup.connecting"
+        private const val MINIMED_PICK = "setup.miniMedPick"
 
         private fun idOf(spec: SourceSpec) = "${spec.person.id}/${spec.kind.id}"
 

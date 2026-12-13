@@ -23,6 +23,7 @@ import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.graph.ClockText
@@ -46,16 +47,42 @@ class MiniMedSourceActions(
     val openDevOptions: () -> Unit = {},
     /** Settings › Sensor: the sensor's start (MiniMed doesn't say it), how long it lasts, its end. */
     val openSensor: () -> Unit = {},
-    /** The CareLink page: its sign-in, or how it's going, the account, the switch and *Sign out of CareLink*. */
-    val openCareLink: () -> Unit = {},
+    /** *Read MiniMed Mobile's notification* on or off (off: CareLink alone, *MiniMed CareLink*; the sign-in kept). */
+    val readNotification: (Boolean) -> Unit = {},
 )
 
 /**
- * Settings › Source for MiniMed (docs/51 "Android, Settings › Source › MiniMed"): *MiniMed Mobile* with the channel's
- * state in words (the checklist on its own), *Notification access* (*On* / *Off*, its page), *Checked with* (*Check
- * again*, or what failed with *Send report* and *Check for updates*), the way out of each state (*Open MiniMed Mobile*,
- * *Its notifications*, *Turn off* Developer options), *CareLink* (the second channel: *Signed in as …* with its state, or
- * *Add CareLink*; its page) and the sensor.
+ * *Read MiniMed Mobile's notification* (schema `source.careLinkOnly`, inverted): the same choice as the picker's two
+ * MiniMed rows, where the source's settings are. On = *MiniMed Mobile + CareLink*; off = CareLink alone. Turning it on
+ * leads to the step that allows the access when it's needed (the caller's [onChange]).
+ */
+@Composable
+fun MiniMedNotificationSwitch(
+    on: Boolean,
+    installed: Boolean,
+    onChange: (Boolean) -> Unit,
+) = SwitchRow(
+    stringResource(R.string.in_minimed_read_notification),
+    on,
+    onChange,
+    summary =
+        stringResource(
+            when {
+                on -> R.string.in_minimed_read_on
+                installed -> R.string.in_minimed_read_off
+                else -> R.string.in_minimed_read_missing
+            },
+        ),
+    icon = if (on) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
+)
+
+/**
+ * The MiniMed Mobile section of your MiniMed's Settings › Source (docs/51 "Android, Settings › Source › MiniMed"; the
+ * CareLink section follows it, the same page whichever picker row was picked): *Read MiniMed Mobile's notification*
+ * ([reading]; off = CareLink alone, the picker's *MiniMed CareLink* in use), and while it's on *Status* with the
+ * channel's state in words (the checklist on its own), *Notification access* (*On* / *Off*, its page), *Checked with*
+ * (*Check again*, or what failed with *Send report* and *Check for updates*), the way out of each state (*Open MiniMed
+ * Mobile*, *Its notifications*, *Turn off* Developer options); then the sensor.
  */
 @Composable
 fun MiniMedSourceRows(
@@ -63,11 +90,34 @@ fun MiniMedSourceRows(
     now: Instant,
     actions: MiniMedSourceActions,
     modifier: Modifier = Modifier,
-    careLink: CareLinkView? = null,
+    reading: Boolean = true,
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
     val version = page.versionName.orEmpty()
     SettingsGroup(title = stringResource(R.string.in_minimed_title)) {
+        MiniMedNotificationSwitch(on = reading, installed = page.pkg != null, onChange = actions.readNotification)
+        if (reading) MiniMedChannelRows(page, now, actions, version, reduced)
+    }
+    SettingsGroup {
+        NavigationRow(
+            stringResource(R.string.in_minimed_sensor),
+            actions.openSensor,
+            summary = stringResource(R.string.in_minimed_sensor_summary),
+            icon = SourceKind.Sensor.iconRes(),
+        )
+    }
+}
+
+/** The notification channel's rows while it's read: its state, the access, the check, the ways out. */
+@Composable
+private fun MiniMedChannelRows(
+    page: MiniMedPage,
+    now: Instant,
+    actions: MiniMedSourceActions,
+    version: String,
+    reduced: Boolean,
+) {
+    run {
         val ago =
             page.lastReading?.let {
                 if (now.toEpochMilli() - it.toEpochMilli() < DateUtils.MINUTE_IN_MILLIS) {
@@ -97,7 +147,7 @@ fun MiniMedSourceRows(
         AnimatedContent(page.channel to state, transitionSpec = { Motion.fadeThrough(reduced) }, label = "minimed-state") { (_, text) ->
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 NavigationRow(
-                    "MiniMed Mobile",
+                    stringResource(R.string.in_carelink_status),
                     actions.openChecklist,
                     summary = text,
                     leading = { ServiceIcon(Service.MiniMed) },
@@ -122,13 +172,16 @@ fun MiniMedSourceRows(
                 Unit
             }
         }
-        NavigationRow(
-            stringResource(R.string.in_minimed_access),
-            actions.openAccess,
-            summary = stringResource(if (page.access) R.string.in_minimed_on else R.string.in_minimed_off),
-            icon = if (page.access) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
-            warning = !page.access,
-        )
+        // nothing to allow until MiniMed Mobile is on this phone (its row says so and opens the step's way forward)
+        if (page.pkg != null) {
+            NavigationRow(
+                stringResource(R.string.in_minimed_access),
+                actions.openAccess,
+                summary = stringResource(if (page.access) R.string.in_minimed_on else R.string.in_minimed_off),
+                icon = if (page.access) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
+                warning = !page.access,
+            )
+        }
         if (page.pkg != null) {
             val checking = page.checking
             when {
@@ -188,39 +241,5 @@ fun MiniMedSourceRows(
                 warning = true,
             )
         }
-        careLink?.let { c ->
-            val health = c.health
-            val problem = c.username.isNotEmpty() && (c.signInAgain || (health != null && !health.fine))
-            NavigationRow(
-                stringResource(R.string.in_carelink_row),
-                actions.openCareLink,
-                summary =
-                    when {
-                        c.username.isEmpty() -> {
-                            stringResource(R.string.in_carelink_add)
-                        }
-
-                        problem -> {
-                            careLinkHealthText(
-                                c,
-                                if (c.signInAgain) OnlineHealth.SignedOut else health ?: OnlineHealth.Connecting,
-                                now,
-                            )
-                        }
-
-                        else -> {
-                            stringResource(R.string.in_carelink_row_signed_in, c.username)
-                        }
-                    },
-                icon = if (c.username.isEmpty()) DsR.drawable.ds_ic_add else DsR.drawable.ds_ic_cloud,
-                warning = problem,
-            )
-        }
-        NavigationRow(
-            stringResource(R.string.in_minimed_sensor),
-            actions.openSensor,
-            summary = stringResource(R.string.in_minimed_sensor_summary),
-            icon = SourceKind.Sensor.iconRes(),
-        )
     }
 }

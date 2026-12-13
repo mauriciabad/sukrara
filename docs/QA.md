@@ -1553,14 +1553,22 @@ once).
       saved, no message) → *Signed in as …* → *Reading received · 288 readings from the last 24 hours* (confirm haptic,
       TalkBack hears it); *Continue* works with access off once CareLink reads. With the fake's notification live the
       chart has no doubled points; Settings › Source › *CareLink* says *Signed in as …*.
-- [ ] Your glucose without MiniMed Mobile (the fake uninstalled, `MINIMED --es package off`): the picker has no
-      *MiniMed Mobile* under *On this phone*; *MiniMed CareLink* sits under *Online · needs internet* with CareLink's
-      line; picked from another source → *Switch to MiniMed CareLink?* (*…from CareLink, about 2 min late…*) → the step
-      *MiniMed CareLink*, the sign-in alone (no notification checklist, no lanes) → *Continue*. Home: the value, no
-      *Sukrara can't read notifications*. Settings › Source: *Where it comes from* says *MiniMed CareLink*, the page is
-      CareLink's (as someone else's). Not signed in (*Later*): home says *MiniMed Mobile isn't on this phone*. The fake
-      installed again (and `MINIMED --es package app.mauri.sukrara.fake.minimed`): the row is back under *On this phone*,
-      Settings shows the paired rows with *Notification access · Off*, the step the checklist.
+- [ ] Your MiniMed's two rows, with and without MiniMed Mobile (`MINIMED --es package off` / the fake's package): the
+      picker always lists *MiniMed Mobile + CareLink* (*On this phone*, *Recommended* only with the fake) and *MiniMed
+      CareLink* (*Online*). Each row walked both ways:
+      *MiniMed Mobile + CareLink* with the fake → the checklist; without → *MiniMed Mobile isn't on this phone…* with *Use
+      CareLink alone* (→ the sign-in alone) and CareLink's sign-in below; the fake back + resume → the checklist.
+      *MiniMed CareLink* (with or without the fake) → *Switch to MiniMed CareLink?* (*…from CareLink, about 2 min late…*)
+      → the sign-in alone; home has the value and never *Sukrara can't read notifications*, nor does the glucose
+      notification; the alerts step says *about 2 min*.
+- [ ] One page: Settings › Source is the same for both rows: *MiniMed Mobile* (*Read MiniMed Mobile's notification* on /
+      off, its rows only while on), *Sensor*, then *MiniMed CareLink*. Off → *In use* moves to *MiniMed CareLink* in the
+      picker, *Where it comes from* says so; on → the checklist when the access or check is to do, *In use* back on
+      *MiniMed Mobile + CareLink*. The other picker row from *Where it comes from* does the same. The CareLink sign-in
+      stays through every switch. TalkBack reads the switch with its state.
+- [ ] CareLink alone with the fake installed: home's tip *Read MiniMed Mobile here too* (below fixing tips); *Set up* →
+      the setting on and the checklist; close → gone after restarts, Undo brings it back, Settings › *Show closed tips*
+      too; it never shows without the fake or with the notification read. TalkBack reads its title, text and buttons.
 - [ ] Someone else's: *Someone else's* → *MiniMed CareLink* (under *Online · needs internet*) → the sign-in alone;
       `/_fake?role=carepartner` → *Whose glucose?* (two people) → a tap → *Reading Leo Example's glucose*; *Continue*;
       home shows the value and the pump's entries. Settings › Source is the CareLink page itself.

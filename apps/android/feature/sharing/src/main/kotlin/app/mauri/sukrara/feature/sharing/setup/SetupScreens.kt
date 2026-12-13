@@ -189,6 +189,8 @@ data class SetupActions(
     val choosePerson: (Person) -> Unit = {},
     /** *Continue* on the source step: stored, or its confirmation shows first ([SetupUi.sourceChange]). */
     val reviewSource: (SourceSpec) -> Unit = {},
+    /** One of your MiniMed's rows: *MiniMed CareLink* (true, CareLink alone) or *MiniMed Mobile + CareLink*. */
+    val reviewMiniMed: (Boolean) -> Unit = {},
     /** Cancel on the source's confirmation: nothing changes. */
     val cancelSource: () -> Unit = {},
     /** *Compare with LibreLinkUp* under the picker: *Read your sensor directly?* opens. */
@@ -310,6 +312,7 @@ private fun SetupViewModel.actions(
             continueWelcome = ::continueWelcome,
             choosePerson = ::choosePerson,
             reviewSource = ::reviewSource,
+            reviewMiniMed = ::reviewMiniMed,
             cancelSource = ::cancelSource,
             compareDirect = ::compareDirect,
             readDirectly = ::readDirectly,

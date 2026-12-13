@@ -512,7 +512,11 @@
     <string name="in_lv_send_again">Send again</string>
     <string name="in_minimed_listener">MiniMed Mobile\'s glucose</string>
     <string name="in_minimed_report_subject">Sukrara can\'t read MiniMed Mobile %1$s</string>
-    <string name="in_minimed_title">MiniMed</string>
+    <string name="in_minimed_read_notification">Read MiniMed Mobile\'s notification</string>
+    <string name="in_minimed_read_on">Offline, about 1 min late. Off: CareLink alone</string>
+    <string name="in_minimed_read_off">Off: CareLink alone. On: offline and about a minute sooner</string>
+    <string name="in_minimed_read_missing">Off: MiniMed Mobile isn\'t on this phone</string>
+    <string name="in_minimed_title">MiniMed Mobile</string>
     <string name="in_minimed_access">Notification access</string>
     <string name="in_minimed_on">On</string>
     <string name="in_minimed_off">Off: Sukrara can\'t read MiniMed Mobile</string>

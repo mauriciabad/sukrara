@@ -40,6 +40,11 @@ data class MiniMedSetup(
     val unitAsked: Boolean = false,
     /** CareLink is signed in and reads someone (a care partner's pick made): the source can read through it. */
     val careLinkConnected: Boolean = false,
+    /**
+     * Your MiniMed is read from CareLink alone (*MiniMed CareLink*, schema `source.careLinkOnly`): the person's pick in
+     * the picker, not what is installed.
+     */
+    val careLinkOnly: Boolean = false,
 ) {
     /** The version can be read: its check passed (or passed reduced, the text only). */
     val trusted: Boolean get() = check == MiniMedCheck.Passed || check == MiniMedCheck.Reduced
@@ -94,6 +99,9 @@ interface MiniMedSetupPort {
     /** *Switch* (true: Sukrara shows MiniMed's unit) or *Keep*: asked once. */
     suspend fun answerUnit(switch: Boolean)
 
+    /** Stores which MiniMed row was picked: CareLink alone ([on]) or MiniMed Mobile with CareLink. */
+    suspend fun setCareLinkOnly(on: Boolean)
+
     companion object {
         /** No MiniMed source in this build or test. */
         val None =
@@ -109,6 +117,8 @@ interface MiniMedSetupPort {
                 override fun open(screen: MiniMedScreen) = Unit
 
                 override suspend fun answerUnit(switch: Boolean) = Unit
+
+                override suspend fun setCareLinkOnly(on: Boolean) = Unit
             }
     }
 }

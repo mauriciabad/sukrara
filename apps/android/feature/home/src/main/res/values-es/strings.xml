@@ -53,6 +53,9 @@
     <string name="reason_ended_body_libre">Este sensor ha llegado a su fin. Ponte uno nuevo e inícialo en la app Libre.</string>
     <string name="reason_ended_body_libre_move">Este sensor ha llegado a su fin. Inicia el nuevo en la app Libre, o en Sukrara para leerlo directamente.</string>
     <string name="reason_ended_start_here">Iniciarlo en Sukrara</string>
+    <string name="banner_minimed_title">Lee también MiniMed Mobile</string>
+    <string name="banner_minimed_text">Está en este teléfono: Sukrara puede leer su notificación, sin internet y como un minuto antes, y seguir con CareLink para bolos y comidas.</string>
+    <string name="banner_minimed_action">Configurar</string>
     <string name="banner_move_title">Lee tu sensor en Sukrara</string>
     <string name="banner_move_text">En directo cada minuto, funciona sin conexión, una app en lugar de dos. Cualquier día de la vida del sensor.</string>
     <string name="banner_move_action">Pasar a Sukrara</string>

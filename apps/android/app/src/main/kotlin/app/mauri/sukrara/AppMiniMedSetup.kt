@@ -22,6 +22,7 @@ import app.mauri.sukrara.integrations.minimed.connected
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -36,6 +37,9 @@ class AppMiniMedSetup(
     private val phone: AndroidMiniMedPhone,
     private val settings: SettingsRepository,
     private val appVersion: String,
+    /** The MiniMed row picked (schema `source.careLinkOnly`) and its store. */
+    private val careLinkOnly: Flow<Boolean> = flowOf(false),
+    private val storeCareLinkOnly: suspend (Boolean) -> Unit = {},
 ) : MiniMedSetupPort {
     override val state: Flow<MiniMedSetup> =
         combine(
@@ -43,7 +47,8 @@ class AppMiniMedSetup(
             settings.flow(GraphSettings.GlucoseUnitSetting),
             source.unitAsked,
             careLink.view.map { it.connected }.distinctUntilChanged(),
-        ) { p, unit, asked, careLinkConnected ->
+            careLinkOnly,
+        ) { p, unit, asked, careLinkConnected, only ->
             MiniMedSetup(
                 access = p.access,
                 restricted = p.restricted,
@@ -65,6 +70,7 @@ class AppMiniMedSetup(
                 sukraraUnit = GlucoseUnit.of(unit),
                 unitAsked = asked,
                 careLinkConnected = careLinkConnected,
+                careLinkOnly = only,
             )
         }.distinctUntilChanged()
 
@@ -95,6 +101,8 @@ class AppMiniMedSetup(
             runCatching { context.startActivity(phone.access.list()) }
         }
     }
+
+    override suspend fun setCareLinkOnly(on: Boolean) = storeCareLinkOnly(on)
 
     override suspend fun answerUnit(switch: Boolean) {
         val unit = source.page.value.unit

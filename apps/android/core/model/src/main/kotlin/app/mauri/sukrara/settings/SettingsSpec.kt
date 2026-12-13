@@ -219,6 +219,7 @@ object SettingsSpec {
         SettingInfo("source.careLinkCountry", "string", null, false, null, "state:careLinkCountry", "defaults:careLinkCountry", null, null, null, listOf()),
         SettingInfo("source.careLinkPatient", "string", null, false, null, "state:careLinkPatient", "defaults:careLinkPatient", null, null, null, listOf()),
         SettingInfo("source.careLinkTreatments", "bool", null, false, null, "state:careLinkTreatments", "", null, "android", "The Mac always shows the pump's boluses and meals beside its own log (docs/51 M4, as built)", listOf()),
+        SettingInfo("source.careLinkOnly", "bool", null, false, null, "state:careLinkOnly", "", null, "android", "The Mac reads MiniMed through CareLink alone: MiniMed Mobile's notification is only on a phone", listOf()),
         SettingInfo("source.careLinkSecret", "secret", null, false, null, "secure:careLinkSource", "keychain:careLinkSourceSecret", null, null, null, listOf()),
         SettingInfo("source.miniMedWear", "number", "wear", false, null, "state:miniMedWear", "defaults:miniMedWear", null, null, null, listOf()),
         SettingInfo("source.libreLinkUpWear", "number", "wearLibre", false, null, "state:libreLinkUpWear", "defaults:libreLinkUpWear", null, null, null, listOf()),
@@ -339,6 +340,7 @@ object SettingsSpec {
         const val CARE_LINK_COUNTRY = "careLinkCountry"
         const val CARE_LINK_PATIENT = "careLinkPatient"
         const val CARE_LINK_TREATMENTS = "careLinkTreatments"
+        const val CARE_LINK_ONLY = "careLinkOnly"
         const val CARE_LINK_SOURCE = "careLinkSource"
         const val MINI_MED_WEAR = "miniMedWear"
         const val LIBRE_LINK_UP_WEAR = "libreLinkUpWear"

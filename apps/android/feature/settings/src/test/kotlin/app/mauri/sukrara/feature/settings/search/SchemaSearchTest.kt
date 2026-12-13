@@ -80,6 +80,7 @@ class SchemaSearchTest {
             put("source.careLinkCountry", R.string.st_source_carelink_region to source)
             put("source.careLinkPatient", R.string.st_source_carelink_whose to source)
             put("source.careLinkTreatments", R.string.st_source_carelink_treatments to source)
+            put("source.careLinkOnly", R.string.st_source_minimed_read to source)
             put("source.libreLinkUpWear", R.string.st_sensor_lasts to sensor)
             put("source.nightscoutWear", R.string.st_sensor_lasts to sensor)
             put("source.jugglucoWear", R.string.st_sensor_lasts to sensor)

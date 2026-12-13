@@ -19,7 +19,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * The typed state file `source.json` (schema `source.person`, `source.kind`, `source.nightscoutUrl`,
- * `source.nightscoutTreatments`, `source.libreLinkUpPatient`, `source.careLinkCountry`, `source.careLinkPatient`, `source.careLinkTreatments`): whose glucose this phone shows, where it comes from (by
+ * `source.nightscoutTreatments`, `source.libreLinkUpPatient`, `source.careLinkCountry`, `source.careLinkPatient`, `source.careLinkTreatments`, `source.careLinkOnly`): whose glucose this phone shows, where it comes from (by
  * their contract ids), the Nightscout source's site and treatments switch, and whom LibreLinkUp reads. Empty person / kind = setup has no answer yet; an id this version
  * doesn't know, or a pair no source offers, reads as no answer ([spec]). The site stays when the source changes, so
  * going back to Nightscout needs no new address (its token stays in the secure store); a change of whose glucose clears
@@ -41,6 +41,11 @@ data class SourceRecord(
     val careLinkPatient: String = "",
     /** The pump's manual boluses and meals from CareLink in the log (schema `source.careLinkTreatments`). */
     val careLinkTreatments: Boolean = true,
+    /**
+     * Your MiniMed from CareLink alone (*MiniMed CareLink*), not MiniMed Mobile's notification with CareLink (schema
+     * `source.careLinkOnly`): the person's pick, kept when the source changes.
+     */
+    val careLinkOnly: Boolean = false,
     /**
      * Each source's wear length in minutes (schema `source.libreLinkUpWear`, `source.nightscoutWear`,
      * `source.jugglucoWear`; 0 = the format's default), for sources that don't say it: remembered across sensors and

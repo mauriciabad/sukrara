@@ -134,10 +134,10 @@ internal fun ColumnScope.SourceStep(
             u.miniMed.installed && SourceKind.MiniMed in kinds -> SourceKind.MiniMed
             else -> SourceKind.Sensor
         }
-    // your MiniMed: MiniMed Mobile with CareLink when it's on this phone, else *MiniMed CareLink* online (CareLink alone)
-    val careLinkOnly = person == Person.Yours && !u.miniMed.installed
+    // your MiniMed has two rows, always: *MiniMed Mobile + CareLink* here, *MiniMed CareLink* (CareLink alone) online
+    val rows = pickerRows(kinds, person)
     for (group in SourceGroup.entries) {
-        val inGroup = kinds.filter { pickerGroup(it, person, careLinkOnly) == group }
+        val inGroup = rows.filter { it.group == group }
         if (inGroup.isEmpty()) continue
         SettingsGroup(
             title =
@@ -149,22 +149,38 @@ internal fun ColumnScope.SourceStep(
                     },
                 ),
         ) {
-            for (kind in inGroup) {
+            for (row in inGroup) {
+                val kind = row.kind
                 val spec = SourceSpec(person, kind)
+                val miniMed = person == Person.Yours && kind == SourceKind.MiniMed
                 ChoiceRow(
-                    title = stringResource(spec.titleRes(careLinkOnly)),
-                    onClick = { if (!u.busy) actions.reviewSource(spec) },
-                    inUse = inUse == kind,
+                    title = stringResource(spec.titleRes(row.careLinkOnly)),
+                    onClick = {
+                        if (!u.busy) {
+                            if (miniMed) {
+                                actions.reviewMiniMed(row.careLinkOnly)
+                            } else {
+                                actions.reviewSource(spec)
+                            }
+                        }
+                    },
+                    inUse = inUse == kind && (!miniMed || row.careLinkOnly == u.miniMed.careLinkOnly),
                     summary =
-                        sourceMeans(spec, grouped = true, careLinkOnly = careLinkOnly).let { means ->
-                            if (kind == recommended) stringResource(R.string.sh_setup_source_recommended, means) else means
+                        sourceMeans(spec, grouped = true, careLinkOnly = row.careLinkOnly).let { means ->
+                            if (kind == recommended && !row.careLinkOnly) {
+                                stringResource(R.string.sh_setup_source_recommended, means)
+                            } else {
+                                means
+                            }
                         },
                     leading = { SourceIcon(kind) },
                 )
             }
         }
         // reading your sensor directly vs LibreLinkUp: explained under the direct option, before picking
-        if (person == Person.Yours && u.direct.worth && SourceKind.Sensor in inGroup) CompareDirectButton(actions.compareDirect)
+        if (person == Person.Yours && u.direct.worth && inGroup.any { it.kind == SourceKind.Sensor }) {
+            CompareDirectButton(actions.compareDirect)
+        }
     }
     if (u.direct.asking) DirectReadSheet(u.direct.libreApp, actions.readDirectly, actions.keepLlu, actions.dismissDirect)
     val change = u.sourceChange ?: return
@@ -194,13 +210,13 @@ internal fun ColumnScope.SourceStep(
         )
     } else {
         ConfirmDialog(
-            title = stringResource(R.string.sh_setup_source_change_title, stringResource(change.spec.titleRes(careLinkOnly))),
+            title = stringResource(R.string.sh_setup_source_change_title, stringResource(change.spec.titleRes(change.careLinkOnly))),
             text =
                 stringResource(
                     sourceChangeText(
                         change,
                         following = (u.follow as? FollowState.Following)?.status == FollowStatus.Active,
-                        careLinkOnly = careLinkOnly,
+                        careLinkOnly = change.careLinkOnly,
                     ),
                 ),
             confirm = stringResource(R.string.sh_setup_source_change_confirm),
@@ -248,15 +264,30 @@ internal fun ColumnScope.JugglucoStep(
     }
 }
 
+/** A row of the source picker: [kind], read through CareLink alone ([careLinkOnly]: your MiniMed's online row), in [group]. */
+internal data class PickerRow(
+    val kind: SourceKind,
+    val careLinkOnly: Boolean,
+    val group: SourceGroup,
+)
+
 /**
- * The picker's group of [kind] for [person]: its own, except your MiniMed with no MiniMed Mobile on this phone, which
- * reads CareLink alone (online).
+ * The picker's rows for [person]: one per source in its own group, except your MiniMed, listed twice whatever is
+ * installed (the page also says what Sukrara reads): *MiniMed Mobile + CareLink* on this phone and *MiniMed CareLink*,
+ * CareLink alone, online.
  */
-internal fun pickerGroup(
-    kind: SourceKind,
+internal fun pickerRows(
+    kinds: List<SourceKind>,
     person: Person,
-    careLinkOnly: Boolean,
-): SourceGroup = if (careLinkOnly && kind == SourceKind.MiniMed) SourceGroup.Online else kind.group(person)
+): List<PickerRow> =
+    kinds.flatMap { kind ->
+        val own = PickerRow(kind, careLinkOnly = false, group = kind.group(person))
+        if (person == Person.Yours && kind == SourceKind.MiniMed) {
+            listOf(own, PickerRow(kind, careLinkOnly = true, group = SourceGroup.Online))
+        } else {
+            listOf(own)
+        }
+    }
 
 /** Juggluco's package (its launcher opens it so the person can turn its web server on). */
 private const val JUGGLUCO_PACKAGE = "tk.glucodata"

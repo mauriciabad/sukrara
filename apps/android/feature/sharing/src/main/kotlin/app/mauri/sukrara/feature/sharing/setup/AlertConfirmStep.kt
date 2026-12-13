@@ -28,7 +28,7 @@ internal fun ColumnScope.AlertConfirmStep(
     StepHeader(stringResource(R.string.sh_setup_alerts_title), stringResource(R.string.sh_setup_alerts_body))
     val running = u.facts.running
     if (running?.kind == SourceKind.MiniMed) {
-        val careLinkOnly = running.person == Person.Theirs || !u.miniMed.installed
+        val careLinkOnly = running.person == Person.Theirs || u.miniMed.careLinkOnly
         NoticeCard(stringResource(if (careLinkOnly) R.string.sh_setup_alerts_carelink else R.string.sh_setup_alerts_minimed))
     }
     actions.thresholdRows(u.alerts.settings, actions.editThreshold)

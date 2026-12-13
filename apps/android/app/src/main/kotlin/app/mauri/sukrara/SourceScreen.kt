@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.feature.settings.SettingsPage
@@ -35,7 +36,6 @@ import app.mauri.sukrara.feature.sharing.follower.FollowingViewModel
 import app.mauri.sukrara.feature.sharing.setup.MiniMedScreen
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceActions
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceRows
-import app.mauri.sukrara.integrations.minimed.CareLinkView
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceActions
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceRows
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSourceActions
@@ -62,14 +62,14 @@ internal fun SourceScreen(
     openNewSensor: () -> Unit,
     openImport: () -> Unit,
     openSettingsFrom: () -> Unit,
-    /** Settings › Source › MiniMed › CareLink. */
-    openCareLink: () -> Unit,
     onLeftStream: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val loaded by graph.specLoaded.collectAsStateWithLifecycle(null)
     val stored by remember(graph) { graph.source.data.map { it.spec } }.collectAsStateWithLifecycle(null)
+    // your MiniMed picked as *MiniMed CareLink*: CareLink alone
+    val careLinkOnly by remember(graph) { graph.source.data.map { it.careLinkOnly } }.collectAsStateWithLifecycle(false)
     val glucose by graph.monitor.hub.state
         .collectAsStateWithLifecycle()
     val sensorVm: SensorSettingsViewModel = viewModel(factory = SensorSettingsViewModel.factory(graph.sensorSettings))
@@ -127,7 +127,9 @@ internal fun SourceScreen(
                     savedSite
                         ?.takeIf { spec?.kind != SourceKind.Nightscout }
                         ?.ifEmpty { stringResource(SettingsR.string.st_source_saved_ns) },
-                notificationAccess = miniMedPage.access && spec?.kind != SourceKind.MiniMed,
+                // on while nothing reads MiniMed Mobile's notification (another source, or CareLink alone)
+                notificationAccess =
+                    miniMedPage.access && (spec?.kind != SourceKind.MiniMed || spec.person == Person.Theirs || careLinkOnly),
                 careLink = careLink?.username?.takeIf { it.isNotEmpty() && spec?.kind != SourceKind.MiniMed },
             )
         SourcePageContent(
@@ -138,7 +140,7 @@ internal fun SourceScreen(
                 latest = glucose.latest?.t,
                 saved = saved,
                 untold = untold,
-                careLinkOnly = spec?.kind == SourceKind.MiniMed && spec.person == Person.Yours && miniMedPage.pkg == null,
+                careLinkOnly = spec?.kind == SourceKind.MiniMed && spec.person == Person.Yours && careLinkOnly,
             ),
             sensor,
             now,
@@ -170,13 +172,13 @@ internal fun SourceScreen(
             SensorSettingsActions(setJugglucoSecret = sensorVm::setJugglucoSecret),
             siteRows = {
                 val scope = rememberCoroutineScope()
-                // someone else's MiniMed, or yours with no MiniMed Mobile here: CareLink is the source's only channel,
-                // its rows here
-                if (spec?.kind == SourceKind.MiniMed && (spec.person == Person.Theirs || miniMedPage.pkg == null)) {
-                    // your own account brings back 90 days (a care partner's doesn't)
-                    CareLinkRows(graph, openSensor, openImport = openImport.takeIf { spec.person == Person.Yours })
+                // someone else's MiniMed: CareLink is the source's only channel, its rows here
+                if (spec?.kind == SourceKind.MiniMed && spec.person == Person.Theirs) {
+                    CareLinkRows(graph, openSensor)
                     return@SourcePageContent
                 }
+                // your MiniMed: one page whichever picker row was picked: MiniMed Mobile's section (its notification
+                // read or not: THE setting the two rows show), then CareLink's
                 if (spec?.kind == SourceKind.MiniMed) {
                     // the page reads the channel while it's open (the listener stays bound, access re-read on resume)
                     DisposableEffect(Unit) {
@@ -205,10 +207,19 @@ internal fun SourceScreen(
                                 openNotifications = { open(MiniMedScreen.Notifications) },
                                 openDevOptions = { MiniMedScreens.open(context, phone.devWatch.page()) },
                                 openSensor = openSensor,
-                                openCareLink = openCareLink,
+                                // on: its step next when the access or the check is still to do; off: CareLink alone
+                                readNotification = { on ->
+                                    scope.launch { graph.readMiniMedNotification(on) }
+                                    val ready =
+                                        miniMedPage.access &&
+                                            (miniMedPage.check == MiniMedCheck.Passed || miniMedPage.check == MiniMedCheck.Reduced)
+                                    if (on && !ready) openStep(app.mauri.sukrara.feature.sharing.setup.SetupStep.Sensor)
+                                },
                             ),
-                        careLink = careLink ?: CareLinkView(),
+                        reading = !careLinkOnly,
                     )
+                    // your own account brings back 90 days
+                    CareLinkRows(graph, openSensor, openImport = openImport)
                     return@SourcePageContent
                 }
                 if (spec?.kind == SourceKind.LibreLinkUp) {

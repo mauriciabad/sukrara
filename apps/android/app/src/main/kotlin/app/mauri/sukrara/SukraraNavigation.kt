@@ -1033,7 +1033,6 @@ fun SukraraNavigation(
                             openNewSensor = { backStack.add(NewSensorKey) },
                             openImport = { backStack.push(ImportRoute) },
                             openSettingsFrom = { backStack.push(SettingsKey.of(SettingsRoute.SettingsFrom)) },
-                            openCareLink = { backStack.push(CareLinkKey) },
                             // the source is cleared: setup again, on top of home
                             onLeftStream = {
                                 backStack.retainAll { it == HomeRoute }
@@ -1245,6 +1244,12 @@ private fun route(
 
         // MiniMed's way out: Sukrara's access page, MiniMed Mobile, its notification settings (Settings › Source when
         // MiniMed isn't there)
+        // the notification read too (CareLink kept), then its step: the access to allow, the check
+        HomeAction.ReadMiniMedMobile -> {
+            home.readMiniMedMobile()
+            backStack.push(SetupStepRoute(SetupStep.Sensor))
+        }
+
         HomeAction.MiniMedAccess, HomeAction.OpenMiniMed, HomeAction.MiniMedNotifications -> {
             home.miniMedScreen(action)?.let { open(context, it) } ?: backStack.push(SourceKey)
         }
