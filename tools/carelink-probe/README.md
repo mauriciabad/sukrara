@@ -32,7 +32,7 @@ pass unchanged.
 | `POST /oauth/revoke` | revokes the family |
 | `GET /api/carepartner/v2/users/me` | the role (`PATIENT_OUS` / `CARE_PARTNER_OUS`, US ones for a US sign-in), the typed username |
 | `GET /api/carepartner/v2/links/patients` | a care partner's patients (`wearer_a`, `wearer_e`) |
-| `POST /connect/carepartner/v13/display/message` | 24 h of readings every 5 min (pump-local times, UTC + `tz`), markers, pump; `appVersion` < 3.7 → 403 "Upgrade application" |
+| `POST /connect/carepartner/v13/display/message` | 24 h of readings every 5 min (pump-local times, UTC + `tz`; `lastConduitDateTime` on the phone's clock, `medicalDeviceTime` on the pump's), markers, pump; `appVersion` < 3.7 → 403 "Upgrade application" |
 | `GET /patient/users/me` | the report API's patient id (`id`), docs/52 H2 |
 | `GET /patient/reports/snapshotTimelinesRange` | `{start, end}`: the data starts `history` days back |
 | `POST /patient/reports/generateReport` | `{uuid}` for `startDate`..`endDate` (400 without a patient id or `CSV`) |
@@ -59,7 +59,9 @@ client sees a new one every 5 min.
 | `patients` | `two` (default), `one`, `none`, `pending` |
 | `sensor` | `ok`, `warmup` (an hour without readings, ~15 d left), `ended`, `<days left>` |
 | `ttl` | access token lifetime in s (default 10800) |
-| `tz` | the pump clock's offset in hours (default 1) |
+| `tz` | the pump's clock set by hand to this offset in hours, from now on (what it wrote before keeps its stamps); `--tz` sets it from the start (default 1) |
+| `phone` | the phone's offset in hours (`lastConduitDateTime`: travel before the pump is set), or `pump` (default) |
+| `rewrite` | 1 = every stamp on the pump's clock now (CareLink rewriting them after a change); 0 = as written |
 | `lo` | `1` one reading below 40 and one above 400 in the last hour |
 | `reports` | `ok` (default), `refused` (403), `gone` (404), `down` (500), `page` (a 200 maintenance page): the report API |
 | `status` | `ready` (default: `NOT_READY` once, then `READY`), `slow` (4 times), `failed`, `never` |

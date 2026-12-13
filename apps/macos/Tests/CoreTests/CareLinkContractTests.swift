@@ -183,7 +183,8 @@ import Testing
             let prev = (c["previousSensor"] as? [String: Any]).map {
                 CareLinkSensor(id: $0["id"] as? String ?? "", end: $0["end"] as? Int ?? 0)
             }
-            let got = CareLink.display(c["payload"] as? [String: Any] ?? [:], previous: prev)
+            let got = CareLink.display(
+                c["payload"] as? [String: Any] ?? [:], previous: prev, clocks: Self.clocks(c["clocks"]))
             guard e["outcome"] as? String == "ok" else {
                 #expect(got == nil, "\(name)")
                 continue
@@ -226,6 +227,50 @@ import Testing
     }
 
     static func date(_ v: Any?) -> Date? { double(v).map { Date(timeIntervalSince1970: $0) } }
+
+    static func clocks(_ v: Any?) -> CareLinkClocks {
+        let o = v as? [String: Any] ?? [:]
+        return CareLinkClocks(
+            pins: (o["pins"] as? [String: Any] ?? [:]).compactMapValues { ($0 as? NSNumber)?.intValue },
+            anchors: (o["anchors"] as? [[Any]] ?? []).map {
+                CareLinkAnchor(offset: ($0[0] as? NSNumber)?.intValue ?? 0, last: ($0[1] as? NSNumber)?.intValue ?? 0)
+            })
+    }
+
+    static func entry(_ e: [Any]) -> CareLinkTreatment {
+        CareLinkTreatment(
+            id: e[0] as? String ?? "", t: (e[1] as? NSNumber)?.intValue ?? 0,
+            kind: e[2] as? String == "carbs" ? .carbs : .rapid, amount: double(e[3]) ?? 0, programmed: double(e[4]))
+    }
+
+    @Test func travelAndAClockSetByHandNeverMoveOrDoubleAReadingOrAPumpEntry() throws {
+        for c in try list("clock.json", "cases") {
+            let name = c["name"] as? String ?? ""
+            var kept = Dictionary(
+                uniqueKeysWithValues: (c["kept"] as? [[Any]] ?? []).map(Self.entry).map { ($0.id, $0) })
+            var clocks = CareLinkClocks()
+            var sensor: CareLinkSensor?
+            for (i, step) in (c["steps"] as? [[String: Any]] ?? []).enumerated() {
+                let at = "\(name), step \(i)"
+                let e = try #require(step["expect"] as? [String: Any])
+                let d = try #require(
+                    CareLink.display(step["payload"] as? [String: Any] ?? [:], previous: sensor, clocks: clocks))
+                let r = CareLink.reconcile(kept, d, keepFrom: d.lastUpload - 7 * 86_400)
+                #expect(d.offset == e["offset_s"] as? Int, "\(at)")
+                let want = (e["readings"] as? [[Any]] ?? []).map { "\($0[0]) \($0[1])" }
+                #expect(d.readings.map { "\(Int($0.t.timeIntervalSince1970)) \($0.mgdl)" } == want, "\(at)")
+                #expect(r.fresh.map(\.id).sorted() == e["fresh"] as? [String], "\(at)")
+                #expect(r.gone == e["gone"] as? [String], "\(at)")
+                let keptNow = r.kept.values.sorted {
+                    ($0.t, $0.kind.rawValue, $0.id) < ($1.t, $1.kind.rawValue, $1.id)
+                }
+                #expect(keptNow == (e["kept"] as? [[Any]] ?? []).map(Self.entry), "\(at)")
+                kept = r.kept
+                clocks = d.clocks
+                sensor = d.sensor ?? sensor
+            }
+        }
+    }
 
     @Test func pollAsksWhenTheContractSays() throws {
         let poll = try file("poll.json")

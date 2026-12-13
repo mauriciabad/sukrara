@@ -218,6 +218,53 @@ What `patientData` held:
 ([CareLinkClient#L850](https://github.com/NightscoutFoundation/xDrip/blob/8532095b9333ae9939a95e0d116a198f20392617/app/src/main/java/com/eveningoutpost/dexdrip/cgm/carelinkfollow/client/CareLinkClient.java#L850)),
 never with the zone name.
 
+### Clocks (travel, a pump clock set by hand)
+
+*Added 2026-12-13 after a trip (Cyprus UTC+2 → Italy UTC+1, the pump set back by hand after landing) left one 2.0 u ·
+13 g bolus twice in Sukrara, an hour apart. [51 "Clocks"](51-minimed-source.md#clocks-travel-and-a-pump-clock-set-by-hand) is what Sukrara does about it.*
+
+- **The pump's clock is the only clock in CareLink's times.** The 780G's time is set by hand (Menu › Settings › Device
+  Settings › Time & Date) and never follows the phone; Medtronic asks to update it when travelling
+  ([Updating time and date](https://www.minimed.com/en-us/support/product-support/780g/updating-time-date)). MiniMed
+  Mobile "always shows pump data with the time displayed on the pump", shows *Check pump time* when the phone's time
+  differs, and draws a dashed line where the pump's time was changed
+  ([MiniMed Mobile user guide](https://www.minimed.com/content/dam/documents/en-us/MiniMed-Mobile-App-User-Guide.pdf.coredownload.inline.pdf),
+  Time scale).
+- **Which field is which clock.** `lastConduitDateTime` is the phone's (the conduit's) time at its upload: in a public
+  answer it is within 2 s of the server's time while `medicalDeviceTime` (ms of the pump's local time read as UTC) and
+  `activeInsulin.datetime` are 32 s ahead, the pump's drift
+  ([paul1956/CareLink sample](https://github.com/paul1956/CareLink/blob/c042fa7aac11607ac8e464d12722dfb8204f0934/src/CareLink/SampleUserV2Data.json));
+  `lastMedicalDeviceDataUpdateServerTime` is the server time of that pump status. In 2023 `lastConduitDateTime` still
+  carried a zone offset, which nightscout-connect copies onto every pump time
+  ([cfa9a50](https://github.com/nightscout/nightscout-connect/commit/cfa9a50e4de6447ae9c6f49b50811ecdd1f4bd78),
+  [index.js#L691-L716](https://github.com/nightscout/nightscout-connect/blob/4dde1ecdcad1fd923e69d458e5e2faa7bc78e4f1/lib/sources/minimedcarelink/index.js#L691-L716)).
+  `metadata.clientDateTime` is the pump's time with an offset suffix
+  ([a public answer](https://github.com/CvetomirKuzmanov/carelink-python-client/blob/610aece4b0778943c00e7e23b63f03e41ad29ef7/data-20250823_194941.json):
+  the same milliseconds as `medicalDeviceTime`).
+- **So `server − lastConduitDateTime` is the phone's offset, not the pump's.** It places the pump's stamps right only
+  while both clocks share a zone: after landing, before the pump is set, everything lands an hour off (as 49 above
+  anchored it, and xDrip+ does: a whole-hour shift, < 26 h,
+  [CareLinkClient#L850-L907](https://github.com/NightscoutFoundation/xDrip/blob/e02fd01c1f16fe819a522d83a65e203a1089a41e/app/src/main/java/com/eveningoutpost/dexdrip/cgm/carelinkfollow/client/CareLinkClient.java#L850-L907)). xDrip+'s older code anchored on the pump:
+  `sMedicalDeviceTime` against `lastMedicalDeviceDataUpdateServerTime`
+  ([4655d29](https://github.com/NightscoutFoundation/xDrip/commit/4655d29d5595fd962dc29088fb6a5196025eafd4)). Another
+  bridge reads `clientTimeZoneName` and calls the conduit-against-`currentServerTime` reading a bug (a stale upload
+  skews it: readings in the future)
+  ([carelink-cumulus-bridge server.ts#L127-L194](https://github.com/CarlosJPV/carelink-cumulus-bridge/blob/0180b890ff81feb2f7d186d8bf0de4d10c850375/src/server.ts#L127-L194));
+  NovaLux's map lists the clients' disagreement as open, with DST as the known failure
+  ([10-open-questions](https://github.com/NovaLux12/carelink-api-research/blob/b7fecc9548f62532857a32ec446ebee0d7762446/docs/10-open-questions.md)).
+- **A change of the pump's clock rewrites some stamps.** Her CareLink CSV (the clock set +3601 s on Dec 5): the three
+  readings of the minutes before the change are listed on the new clock, seconds and all, the rows before them on the
+  old one ([52](52-carelink-history.md)). Markers carry `timestamp` **and** `displayTime` (1 s apart on every marker of
+  one public answer, equal in another); xDrip+ reads `displayTime` first
+  ([Marker.java#L54-L63](https://github.com/NightscoutFoundation/xDrip/blob/e02fd01c1f16fe819a522d83a65e203a1089a41e/app/src/main/java/com/eveningoutpost/dexdrip/cgm/carelinkfollow/message/Marker.java#L54-L63)), its readings have a `timeChange` flag
+  ([SensorGlucose.java#L20](https://github.com/NightscoutFoundation/xDrip/blob/e02fd01c1f16fe819a522d83a65e203a1089a41e/app/src/main/java/com/eveningoutpost/dexdrip/cgm/carelinkfollow/message/SensorGlucose.java#L20)), and a full Windows client knows a
+  `TIME_CHANGE` marker whose two times differ by the change
+  ([Form1CollectMarkersHelper.vb#L137-L141](https://github.com/paul1956/CareLink/blob/c042fa7aac11607ac8e464d12722dfb8204f0934/src/CareLink/Helpers/Form1Helpers/Form1CollectMarkersHelper.vb#L137-L141)).
+  Whether display/message rewrites a marker's `timestamp` after a change isn't documented anywhere; her duplicate says
+  it did once: an id made of the stamp's text gave the rewritten bolus a second entry. xDrip+ would have doubled it
+  too (it dedups treatments by exact time and amounts,
+  [CareLinkDataProcessor#L267-L280](https://github.com/NightscoutFoundation/xDrip/blob/e02fd01c1f16fe819a522d83a65e203a1089a41e/app/src/main/java/com/eveningoutpost/dexdrip/cgm/carelinkfollow/CareLinkDataProcessor.java#L267-L280)).
+
 Risks: a planned EU CareLink release on **2026-12-18 17:00–17:45** may need a new sign-in
 ([NovaLux notes](https://github.com/NovaLux12/carelink-api-research/blob/b7fecc9548f62532857a32ec446ebee0d7762446/findings-log/2026-12-04-carelink-maintenance-window-2026-12-18/FINDINGS.md));
 outages in 2026-03 and on 2026-12-02; the server refuses `appVersion` < 3.7 ("Upgrade application",
@@ -258,6 +305,9 @@ within 24 h, same country): their own password, and she can remove them without 
 | 28 §2 table | "the Instinct needs the newer 'Cumulus' CareLink API … xDrip+'s CareLink Follower is unreliable with it" | "Cumulus" is the v13 `display/message` route every 780G account uses; xDrip+ has read Instinct through it since 2026-01-30 ([#4330](https://github.com/NightscoutFoundation/xDrip/pull/4330)). Read live here |
 | 28, 44 | MiniMed Mobile refuses phones with Developer Options on | the blocker exists, but on Android 17 apps read Developer Options and USB debugging as off, so it most likely can't fire there; never seen |
 | [44](44-external-sources.md) sources table | official app's notification: "value + often arrow" | holds for MiniMed too (title character + picture); MiniMed Mobile (780G, Instinct included) is an offline notification source with glucose, arrow, active insulin and pump state |
+| 49 [CareLink](#carelink) | "Anchor them with `lastConduitUpdateServerDateTime` − `lastConduitDateTime`" | that is the phone's offset; the pump's stamps need the pump's own clock (`medicalDeviceTime` / `activeInsulin.datetime` against its server time) whenever the two differ (travel before the pump is set): [Clocks](#clocks-travel-a-pump-clock-set-by-hand) |
+| 49 [CareLink](#carelink) | `clientDateTime` "+02:00" … "on a phone in Spain" | the friend's phone was in Cyprus then (her export shows the pump set +1 h on Dec 5); `clientDateTime` is the pump's time with an offset suffix, not the phone's place |
+| [51](51-minimed-source.md) D4 / `display.json` | treatment id = UUID v5 of `carelink:<type>:<the marker's own timestamp text>`, "a re-read never duplicates it" | CareLink rewrote a marker's stamp after the pump's clock was set: a second id, a second entry an hour away. The id is now the type and the anchored time, and the answer's span mirrors CareLink ([51 "Clocks"](51-minimed-source.md#clocks-travel-and-a-pump-clock-set-by-hand)) |
 
 ## For Sukrara
 

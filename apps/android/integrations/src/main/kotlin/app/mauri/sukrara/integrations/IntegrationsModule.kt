@@ -345,6 +345,7 @@ class IntegrationsModule(
             treatments,
             clock,
             log,
+            gone = careLinkChannel.gone,
         )
 
     val libreView =

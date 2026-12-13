@@ -23,9 +23,9 @@ NOW = 1797106800  # 2026-12-12 20:20:00 UTC
 NS = uuid.UUID(bytes=b"SukraraCareLink!")  # the v5 namespace of CareLink treatment ids
 
 
-def dump(name, obj):
+def dump(name, obj, indent=1):
     with open(os.path.join(HERE, name), "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=1)
+        json.dump(obj, f, ensure_ascii=False, indent=indent)
         f.write("\n")
 
 
@@ -459,43 +459,173 @@ def num(v):
     return None
 
 
-def tid(kind, pump_stamp):
-    return str(uuid.uuid5(NS, f"carelink:{kind}:{pump_stamp}"))
+AHEAD_S = 300  # an answer's reading or entry may be this far past the upload that brought it, never more
+ZONE_STEP_S = 900  # the pump's clock and the phone's differ by whole quarter hours (time zones), plus drift
+ZONE_SLACK_S = 180  # drift and upload delay left once that difference is rounded; more = unclear, no difference
+ZONE_MAX_S = 26 * 3600
+PIN_KEEP_S = 26 * 3600  # CareLink's 24 hours, and some
+SAME_ENTRY_S = 2  # a re-expressed stamp (a clock set to the second, 3601 s) lands within this of its first place
+SLOT_S = 150  # a reading this close to a pinned one (another stamp) would take its 5-min slot: not its place
+SINCE_SLACK_S = 600  # a stamp first seen now was written after the last answer's upload, give or take this
+TWIN_MAX_S = 3 * 3600  # a stamp CareLink rewrote before the anchor shows the new clock: this far off its twin at most
+ANCHORS_MAX = 4
 
 
-def parse(payload, prev_sensor=None):
-    """display/message's answer -> readings, treatments, the sensor, the pump snapshot."""
+def tid(kind, t):
+    """A pump entry's id: UUID v5 of 'carelink:<type>:<its anchored epoch s>' (never its stamp text, which CareLink
+    rewrites after a pump clock change)."""
+    return str(uuid.uuid5(NS, f"carelink:{kind}:{t}"))
+
+
+def r1000(x):
+    return int(math.floor(x * 1000 + 0.5))
+
+
+def zone_diff(p, conduit_offset, server):
+    """How far the pump's clock is from the phone's (s, whole quarter hours): the pump's own clock at its last status
+    (medicalDeviceTime, ms of its local time read as UTC; else activeInsulin.datetime) against the server time that
+    status came in (lastMedicalDeviceDataUpdateServerTime, else the conduit's), minus the phone's offset. 0 when the
+    clocks agree, nothing tells, or the rest isn't small (drift and delay, not a zone)."""
+    pump = None
+    mdt = p.get("medicalDeviceTime")
+    if isinstance(mdt, (int, float)) and not isinstance(mdt, bool) and mdt > 0:
+        pump = mdt / 1000
+    else:
+        pump = naive((p.get("activeInsulin") or {}).get("datetime"))
+    if pump is None:
+        return 0
+    srv = p.get("lastMedicalDeviceDataUpdateServerTime")
+    if not isinstance(srv, (int, float)) or isinstance(srv, bool) or srv <= 0:
+        srv = server
+    raw = srv / 1000 - pump - conduit_offset
+    step = int(math.floor(raw / ZONE_STEP_S + 0.5)) * ZONE_STEP_S
+    if step == 0 or abs(raw - step) > ZONE_SLACK_S or abs(step) > ZONE_MAX_S:
+        return 0
+    return step
+
+
+def parse(payload, prev_sensor=None, clocks=None):
+    """display/message's answer -> readings, treatments, the sensor, the pump snapshot, and the clocks to keep:
+    'pins' (each stamp's key -> the time it was first given) and 'anchors' ([offset, the last upload it held for])."""
+    clocks = clocks or {}
+    pins = clocks.get("pins") or {}
+    anchors = clocks.get("anchors") or []
     p = payload.get("patientData") or {}
     server = p.get("lastConduitUpdateServerDateTime")
     conduit = naive(p.get("lastConduitDateTime"))
     if not server or conduit is None:
         return {"outcome": "noAnchor"}
-    offset = int(math.floor((server / 1000 - conduit) / 60 + 0.5)) * 60
+    conduit_offset = int(math.floor((server / 1000 - conduit) / 60 + 0.5)) * 60
+    zone = zone_diff(p, conduit_offset, server)
+    offset = conduit_offset + zone
+    last_upload = server // 1000
+    limit = last_upload + AHEAD_S
+    # a stamp not seen before: on the clock now, else on an earlier one (written before a clock change, first seen
+    # after it), tried newest first
+    offsets = [offset] + [o for o, _ in reversed(anchors) if o != offset]
+    offsets = [o for i, o in enumerate(offsets) if o not in offsets[:i]]
     last = p.get("lastSG") or {}
     last_t = naive(last.get("timestamp") or last.get("datetime"))
     blank = not last.get("sg") or last_t is None
+    # no reading is newer than lastSG (the pump's newest, on its clock now)
+    newest = limit if blank else min(limit, last_t + offset + SAME_ENTRY_S)
+    since = anchors[-1][1] - SINCE_SLACK_S if anchors else None
+    pinned_sg = []
+    pinned_mk = []
+    for k, v in pins.items():
+        f = k.split("|")
+        (pinned_sg if f[0] == "SG" else pinned_mk).append((f[0], int(f[2]), v))
+
+    def fits(t, top):
+        return t <= top and (since is None or t >= since)
+
+    def place(key, t0, typ, value, pinned, taken, top):
+        """The time for a stamp, and whether to pin it: pinned; or where it lands on a pinned twin (CareLink rewrote
+        its stamp); or the first clock that puts it after the last answer and not on another reading's slot; or the
+        clock now when it is free (an entry older than the last answer: its nearest twin a whole number of quarter
+        hours off, else unpinned, and the answer speaks for no span); None = nowhere (never in the future)."""
+        if key in pins:
+            return pins[key], True
+        cs = [t0 + o for o in offsets]
+        for t in cs:
+            if any(ty == typ and v == value and abs(t - pt) <= SAME_ENTRY_S for ty, v, pt in pinned):
+                return t, True
+
+        def free(t):
+            return not taken or not any(abs(t - pt) < SLOT_S for _, _, pt in pinned)
+        for t in cs:
+            if fits(t, top) and free(t):
+                return t, True
+        t = cs[0]
+        if t > top or not free(t):
+            return None
+        if since is not None and t < since and not taken:
+            # an entry first seen now that says it is older than the last answer: a stamp CareLink rewrote on a clock
+            # this answer's anchor doesn't show yet lands a whole number of quarter hours off its pinned twin
+            twins = sorted((abs(t - pt), pt) for ty, v, pt in pinned if ty == typ and v == value and
+                           0 < abs(t - pt) <= TWIN_MAX_S and
+                           min(abs(t - pt) % ZONE_STEP_S, ZONE_STEP_S - abs(t - pt) % ZONE_STEP_S) <= SAME_ENTRY_S)
+            if twins:
+                return twins[0][1], True
+            return t, False
+        return t, True
+
     rate = TREND.get(p.get("lastSGTrend"))
-    readings = []
+    new_pins = {}
+    window = []
+    late = False
+    cut = clocks.get("ambiguousUntil") or 0
+    placed = []
     for s in p.get("sgs") or []:
-        t = naive(s.get("timestamp") or s.get("datetime"))
+        t0 = naive(s.get("timestamp") or s.get("datetime"))
+        if t0 is None:
+            continue
+        window.append(t0 + offset)
         sg = s.get("sg")
-        if t is None or not isinstance(sg, (int, float)) or sg <= 0:
+        if not isinstance(sg, (int, float)) or isinstance(sg, bool) or sg <= 0:
             continue
         mgdl = int(sg)
-        r = rate if (not blank and t == last_t and 40 <= mgdl <= 400) else None
+        key = f"SG|{t0}|{mgdl}"
+        got = place(key, t0, "SG", mgdl, pinned_sg, True, newest)
+        if got is None:
+            if all(t0 + o > newest for o in offsets):
+                cut = max(cut, limit)  # newer than the newest on every clock known: a clock this answer can't tell
+            continue
+        placed.append((got[0], key, key in pins, t0, mgdl))
+    # one answer on two clocks (set back: an hour twice; forward, when nothing earlier is pinned: an hour missing)
+    # shows as two readings on one slot, or a gap of whole quarter hours: nothing not pinned up to there is placed
+    placed.sort()
+    for (a, ka, _, _, va), (b, kb, _, _, vb) in zip(placed, placed[1:]):
+        if ka != kb and b - a < SLOT_S and not (va == vb and b - a <= SAME_ENTRY_S):
+            # up to the newest reading: the hour twice reaches now, and so does the doubt
+            cut = max(cut, limit if b >= placed[-1][0] - 300 else b)
+        gap = b - a - 300
+        steps = int(math.floor(gap / ZONE_STEP_S + 0.5)) * ZONE_STEP_S
+        if not pinned_sg and steps > 0 and abs(gap - steps) <= SLOT_S:
+            cut = max(cut, a)
+    readings = {}
+    for t, key, was, t0, mgdl in placed:
+        if not was and t <= cut:
+            continue
+        new_pins[key] = t
+        r = rate if (not blank and t0 == last_t and 40 <= mgdl <= 400) else None
         if mgdl < 40:
             mgdl, r = 39, None
         elif mgdl > 400:
             mgdl, r = 401, None
-        readings.append([t + offset, mgdl, r])
-    readings.sort()
-    treatments = []
+        if t not in readings:
+            readings[t] = [t, mgdl, r]
+    readings = [readings[t] for t in sorted(readings)]
+    treatments = {}
+    seen = 0
     for m in p.get("markers") or []:
         kind = m.get("type")
         ps = m.get("timestamp") or m.get("dateTime")
-        t = naive(ps)
-        if t is None:
+        t0 = naive(ps)
+        if t0 is None or not kind:
             continue
+        seen += 1
+        window.append(t0 + offset)
         v = (m.get("data") or {}).get("dataValues") or {}
         if kind == "INSULIN":
             if v.get("activationType") in ("AUTOCORRECTION", "AUTO_BASAL"):
@@ -504,13 +634,40 @@ def parse(payload, prev_sensor=None):
             if units is None or units <= 0:
                 continue
             programmed = num(v.get("programmedFastAmount"))
-            treatments.append({"id": tid("INSULIN", ps), "t": t + offset, "kind": "rapid", "units": units,
-                               "programmed": programmed if programmed != units else None})
+            value = r1000(programmed if programmed is not None else units)
+            entry = {"kind": "rapid", "units": units, "programmed": programmed if programmed != units else None}
         elif kind == "MEAL":
             grams = num(v.get("amount"))
-            if grams is not None and grams > 0:
-                treatments.append({"id": tid("MEAL", ps), "t": t + offset, "kind": "carbs", "grams": grams})
-    treatments.sort(key=lambda x: (x["t"], x["kind"]))
+            if grams is None or grams <= 0:
+                continue
+            value = r1000(grams)
+            entry = {"kind": "carbs", "grams": grams}
+        else:
+            continue
+        key = f"{kind}|{t0}|{value}"
+        got = place(key, t0, kind, value, pinned_mk, False, limit)
+        if got is not None and key not in pins and got[0] <= cut:
+            got = None  # on a span whose clock this answer can't tell
+        if got is None or not got[1]:
+            late = True  # an entry after the upload that brought it, or older than the last answer: doubtful clock
+        if got is None:
+            continue
+        t = got[0]
+        if got[1]:
+            new_pins[key] = t
+        x = {"id": tid(kind, t), "t": t, **entry}
+        had = treatments.get(x["id"])
+        if had is None or (x.get("units") or x.get("grams")) > (had.get("units") or had.get("grams")):
+            treatments[x["id"]] = x  # the same entry twice (an old stamp and a rewritten one): one, the larger
+    treatments = sorted(treatments.values(), key=lambda x: (x["t"], x["kind"]))
+    kept_pins = {k: v for k, v in pins.items() if v >= last_upload - PIN_KEEP_S}
+    kept_pins.update(new_pins)
+    kept_anchors = [a for a in anchors if a[1] >= last_upload - PIN_KEEP_S]
+    if kept_anchors and kept_anchors[-1][0] == offset:
+        kept_anchors[-1] = [offset, max(kept_anchors[-1][1], last_upload)]
+    else:
+        kept_anchors.append([offset, last_upload])
+    kept_anchors = kept_anchors[-ANCHORS_MAX:]
     state = SENSOR.get(p.get("sensorState"), "message") if p.get("sensorState") else None
     left_min = p.get("sensorDurationMinutes")
     left_h = p.get("sensorDurationHours")
@@ -532,8 +689,43 @@ def parse(payload, prev_sensor=None):
         "phoneBattery": p.get("conduitBatteryLevel"),
         "lastAlarm": (p.get("lastAlarm") or {}).get("type") if p.get("lastAlarm") else None,
     }
-    return {"outcome": "ok", "offset_s": offset, "blank": blank, "lastUpload": server // 1000,
-            "readings": readings, "treatments": treatments, "sensor": sensor, "sensorState": state, "pump": pump}
+    # the span this answer speaks for: its pump entries there mirror it (reconcile), never before CareLink's 24 h
+    covers = None
+    start = max(min(window) if window else limit + 1, last_upload - 86400)
+    if not blank and seen and not late and start <= limit:
+        covers = [start, limit]
+    return {"outcome": "ok", "offset_s": offset, "zone_s": zone, "blank": blank, "lastUpload": last_upload,
+            "readings": readings, "treatments": treatments, "covers": covers, "sensor": sensor,
+            "sensorState": state, "pump": pump,
+            "clocks": {"pins": kept_pins, "anchors": kept_anchors, "ambiguousUntil": cut}}
+
+
+def reconcile(kept, got, keep_from):
+    """The pump entries kept (id -> entry) after an answer: each of its entries by its id, or by a kept one of the same
+    kind within SAME_ENTRY_S (that one's id and time stay); a kept entry inside the answer's 'covers' that it no longer
+    lists is gone (CareLink rewrote its stamp, or a copy an older build kept). Entries before keep_from are dropped.
+    -> (kept, fresh = new or changed, gone = ids)."""
+    used = set()
+    out = []
+    for c in got["treatments"]:
+        c = dict(c)
+        if c["id"] not in kept:
+            for k in sorted(kept.values(), key=lambda k: (abs(k["t"] - c["t"]), k["id"])):
+                if k["id"] not in used and k["kind"] == c["kind"] and abs(k["t"] - c["t"]) <= SAME_ENTRY_S:
+                    c["id"], c["t"] = k["id"], k["t"]
+                    break
+        used.add(c["id"])
+        out.append(c)
+    gone = []
+    if got.get("covers"):
+        a, b = got["covers"]
+        gone = sorted(i for i, k in kept.items() if i not in used and a <= k["t"] <= b)
+    nxt = {i: k for i, k in kept.items() if i not in gone and k["t"] >= keep_from}
+    fresh = [c for c in out if c["t"] >= keep_from and kept.get(c["id"]) != c]
+    for c in out:
+        if c["t"] >= keep_from:
+            nxt[c["id"]] = c
+    return nxt, fresh, gone
 
 
 TZ = 3600  # the pump's clock: Spain in winter (UTC+1)
@@ -591,11 +783,15 @@ def meal_texts(g):
 disp = []
 
 
-def Y(name, body, prev=None, check=None):
-    got = parse(body, prev)
+def Y(name, body, prev=None, check=None, pins=None):
+    got = parse(body, prev, {"pins": pins} if pins else None)
     if check:
         check(got)
-    disp.append({"name": name, "previousSensor": prev, "payload": body, "expect": got})
+    case = {"name": name, "previousSensor": prev, "payload": body,
+            "expect": {k: v for k, v in got.items() if k != "clocks"}}
+    if pins:
+        case["clocks"] = {"pins": pins, "anchors": []}
+    disp.append(case)
 
 
 def ok_anchor(g):
@@ -657,30 +853,94 @@ Y("values that aren't amounts: skipped (empty, words, a boolean, zero, an expone
 Y("no anchor (no conduit time): nothing is placed", payload(extra={"lastConduitDateTime": None}),
   check=lambda g: g["outcome"] == "noAnchor")
 
+
+
+# ---- the pump's clock and the phone's (docs/51 "Clocks"): travel, a clock set by hand, stamps CareLink rewrites
+
+def travel(pump_tz, phone_tz, markers=(), extra=None):
+    """payload() with the phone (lastConduitDateTime) on `phone_tz` and the pump (stamps, activeInsulin) on `pump_tz`."""
+    body = payload(markers=[json.loads(json.dumps(m)) for m in markers], extra=extra)
+    pd = body["patientData"]
+    for s in pd["sgs"]:
+        s["timestamp"] = stamp(naive(s["timestamp"]) - TZ + pump_tz)
+    pd["lastSG"]["timestamp"] = stamp(naive(pd["lastSG"]["timestamp"]) - TZ + pump_tz)
+    upload = pd["lastConduitUpdateServerDateTime"] // 1000
+    pd["lastConduitDateTime"] = stamp(upload - 2 + phone_tz) + ".000"
+    pd["activeInsulin"]["datetime"] = stamp(upload - 5 + pump_tz)
+    for m in pd["markers"]:
+        for k in ("timestamp", "displayTime"):
+            m[k] = stamp(naive(m[k]) - TZ + pump_tz)
+    return body
+
+
+BOLUS = [mk("INSULIN", GRID - 1800, insulinType="UNKNOWN", activationType="RECOMMENDED", programmedFastAmount="2.0",
+            deliveredFastAmount="2.0", completed=True),
+         mk("MEAL", GRID - 1800, resources=meal_texts("13"), amount=13.0),
+         mk("AUTO_BASAL_DELIVERY", GRID, bolusAmount="0.075", maxAutoBasalRate="0.7204")]
+
+
+def at_real(g):
+    assert g["readings"][-1][0] == GRID and [x["t"] for x in g["treatments"]] == [GRID - 1800] * 2, g
+
+
+Y("travelling: the phone an hour behind the pump (its clock not changed yet): the pump's own clock (activeInsulin's "
+  "time) places everything", travel(7200, 3600, BOLUS), check=lambda g: g["zone_s"] == -3600 and at_real(g) is None)
+Y("the pump's clock set an hour back by hand before the phone's zone changed: the pump's clock still wins",
+  travel(3600, 7200, BOLUS), check=lambda g: g["zone_s"] == 3600 and at_real(g) is None)
+Y("medicalDeviceTime and its own server time win over activeInsulin's time", travel(7200, 3600, BOLUS, extra={
+    "medicalDeviceTime": (GRID + 84 - 5 + 7200) * 1000 + 55, "lastMedicalDeviceDataUpdateServerTime": (GRID + 84) * 1000 + 412,
+    "activeInsulin": {"amount": 1.25, "datetime": stamp(GRID + 84 + 3600)}}),
+  check=lambda g: g["zone_s"] == -3600)
+Y("the pump's clock 2 min off the phone's: drift, the same zone", travel(3600 + 120, 3600, BOLUS),
+  check=lambda g: g["zone_s"] == 0 and g["offset_s"] == -3600)
+Y("the pump's clock 7 min off a quarter hour: unclear, the phone's offset alone", travel(3600 + 900 + 420, 3600, BOLUS),
+  check=lambda g: g["zone_s"] == 0)
+Y("a bolus stamped after the upload that brought it (a clock nothing explains): dropped, and the answer speaks for no "
+  "span (nothing it lacks is removed)", payload(markers=[
+    mk("INSULIN", GRID + 1200, activationType="MANUAL", programmedFastAmount="1.0", deliveredFastAmount="1.0"),
+    mk("AUTO_BASAL_DELIVERY", GRID, bolusAmount="0.075")]),
+  check=lambda g: g["treatments"] == [] and g["covers"] is None)
+OLD = [dict(m, timestamp=stamp(GRID - 1800 + 7200), displayTime=stamp(GRID - 1800 + 7200)) for m in BOLUS[:2]]
+Y("a bolus listed twice, its stamp seen before a clock change pinned, the rewritten one anchored now: one entry, one id",
+  travel(3600, 3600, BOLUS + OLD),
+  pins={f"INSULIN|{GRID - 1800 + 7200}|2000": GRID - 1800, f"MEAL|{GRID - 1800 + 7200}|13000": GRID - 1800},
+  check=lambda g: [x["t"] for x in g["treatments"]] == [GRID - 1800] * 2)
+
 dump("display.json", {
     "_about": [
         "CareLink's display/message answer -> what Sukrara keeps (docs/49 'What patientData held'). Times in it are the",
-        "pump's local clock with no zone: each is read as if UTC ('naive', '.000' and a 'Z' ignored), then anchored with",
-        "offset = (lastConduitUpdateServerDateTime / 1000 - naive(lastConduitDateTime)) rounded to whole minutes (half",
-        "up), so a poll's upload delay never moves a reading (one source never merges with itself, dedup.json). Never",
-        "the zone name. 'readings' = [t, mg/dL, rate] from 'sgs' (sg 0 or missing = no reading, never 0 mg/dL; < 40 ->",
-        "LO 39, > 400 -> HI 401, no rate), sorted; the rate (mg/dL/min, D3) only on the reading at lastSG's time, from",
-        "'lastSGTrend' ('trends'; unknown = none). 'blank' = lastSG has no sg or no time (MiniMed Mobile can't upload:",
-        "the phone offline, the pump or sensor out of range): health noNewReadings since 'lastUpload' (the server time of",
-        "the conduit's last upload, s); no sensor and no pump snapshot from it (its zeros mean nothing). 'sensor': the time",
-        "left = sensorDurationMinutes, else sensorDurationHours (E5: confirm live), end = lastUpload + it; the id is",
-        "'carelink-<end>' unless 'previousSensor''s end is within 'newSensor_s' (then its id: the same sensor);",
-        "'sensorState' = 'sensorStates' (another value = 'message'). 'treatments' (D4) from 'markers', each one's values",
-        "under data.dataValues (nowhere else), an amount a JSON number or a decimal string ('0.2'; no exponent, no",
-        "spaces; anything else is no amount): INSULIN with deliveredFastAmount > 0 -> rapid ('programmed' when",
-        "programmedFastAmount differs: a stopped bolus; 'completed' not read: a running bolus updates on the next read),",
-        "except activationType AUTOCORRECTION / AUTO_BASAL; MEAL with amount > 0 -> carbs (grams); every other type",
-        "(AUTO_BASAL_DELIVERY, AUTO_MODE_STATUS, LOW_GLUCOSE_SUSPENDED, ...) skipped. id = UUID v5 (namespace bytes",
-        "'SukraraCareLink!') of 'carelink:<type>:<the marker's own timestamp text>', so a re-read never duplicates it.",
-        "'pump' = the pump snapshot kept in the source's state, shown nowhere this round (docs/51 'Room for the pump",
-        "round'): iob (activeInsulin.amount, -1 = none), SmartGuard's shield state, reservoir, batteries, the last alarm's",
-        "type. 'noAnchor' = no conduit time: nothing is placed. Sensor field names: E5; the markers' shape was seen live",
-        "on 2026-12-13 (a 780G, MiniMed Mobile; whether MEAL's amount comes as a number or a string isn't sure: both read)."
+        "pump's local clock with no zone, set by hand: each is read as if UTC ('naive', '.000' and a 'Z' ignored), then",
+        "anchored with offset = the phone's (lastConduitUpdateServerDateTime / 1000 - naive(lastConduitDateTime),",
+        "rounded to whole minutes, half up: a poll's upload delay never moves a reading) + 'zone_s', how far the pump's",
+        "clock is from the phone's: the pump's own clock at its last status (medicalDeviceTime, ms of its local time read",
+        "as UTC; else activeInsulin.datetime) against that status's server time (lastMedicalDeviceDataUpdateServerTime,",
+        "else the conduit's) minus the phone's offset, rounded to whole quarter hours when within 180 s of one (else 0:",
+        "drift, or unclear). Never the zone name. 'clocks' in (docs/51 'Clocks'): 'pins' (a stamp's key 'SG|<naive>|",
+        "<mg/dL>' / '<type>|<naive>|<amount x 1000>' -> the time it was first given: kept), 'anchors' ([offset, the last",
+        "upload it held for]: a new stamp goes on the clock now, else an earlier one if that puts it after the last",
+        "answer, 600 s slack), 'ambiguousUntil' (nothing not pinned is placed up to it). No reading after lastSG, no",
+        "entry more than 300 s after the upload. 'readings' = [t, mg/dL, rate] from 'sgs' (sg 0 or missing = no reading,",
+        "never 0 mg/dL; < 40 -> LO 39, > 400 -> HI 401, no rate), sorted; the rate (mg/dL/min, D3) only on the reading at",
+        "lastSG's time, from 'lastSGTrend' ('trends'; unknown = none). 'blank' = lastSG has no sg or no time (MiniMed",
+        "Mobile can't upload: the phone offline, the pump or sensor out of range): health noNewReadings since",
+        "'lastUpload' (the server time of the conduit's last upload, s); no sensor and no pump snapshot from it (its",
+        "zeros mean nothing). 'sensor': the time left = sensorDurationMinutes, else sensorDurationHours (E5: confirm",
+        "live), end = lastUpload + it; the id is 'carelink-<end>' unless 'previousSensor''s end is within 'newSensor_s'",
+        "(then its id: the same sensor); 'sensorState' = 'sensorStates' (another value = 'message'). 'treatments' (D4)",
+        "from 'markers', each one's values under data.dataValues (nowhere else), an amount a JSON number or a decimal",
+        "string ('0.2'; no exponent, no spaces; anything else is no amount): INSULIN with deliveredFastAmount > 0 ->",
+        "rapid ('programmed' when programmedFastAmount differs: a stopped bolus; 'completed' not read: a running bolus",
+        "updates on the next read), except activationType AUTOCORRECTION / AUTO_BASAL; MEAL with amount > 0 -> carbs",
+        "(grams); every other type (AUTO_BASAL_DELIVERY, AUTO_MODE_STATUS, LOW_GLUCOSE_SUSPENDED, ...) skipped. id =",
+        "UUID v5 (namespace bytes 'SukraraCareLink!') of 'carelink:<type>:<its anchored epoch s>' (never the stamp's",
+        "text: CareLink rewrites stamps after a clock change). 'covers' = the span the answer speaks for (clock.json's",
+        "reconcile: kept entries there it no longer lists go), none when blank, without markers, or an entry's clock is",
+        "doubtful. 'pump' = the pump snapshot kept in the source's state, shown nowhere this round (docs/51 'Room for",
+        "the pump round'): iob (activeInsulin.amount, -1 = none), SmartGuard's shield state, reservoir, batteries, the",
+        "last alarm's type. 'noAnchor' = no conduit time: nothing is placed. Sensor field names: E5; the markers' shape",
+        "was seen live on 2026-12-13 (a 780G, MiniMed Mobile; whether MEAL's amount comes as a number or a string isn't",
+        "sure: both read); medicalDeviceTime and its server time are in public samples (docs/49 'Clocks'), not yet seen",
+        "in her answer."
     ],
     "trends": TREND,
     "sensorStates": SENSOR,
@@ -688,6 +948,163 @@ dump("display.json", {
     "namespace": "SukraraCareLink!",
     "cases": disp,
 })
+
+
+# ================================================================== clock.json
+
+H = 3600
+DAY0 = 1797120000  # 2026-12-13 00:00:00 UTC
+REAL_BOLUS = DAY0 + 7 * H + 7 * 60 + 30  # 07:07:30 UTC: 08:07:30 in Italy, 09:07:30 in Cyprus
+
+
+def clock_at(clocks, t):
+    """The offset (s) of a clock [(from, offset), ...] at real time t."""
+    off = clocks[0][1]
+    for a, o in clocks:
+        if t >= a:
+            off = o
+    return off
+
+
+def grid_value(t):
+    return 90 + (t // 300) * 7 % 80
+
+
+def answer(now, pump, phone, rewritten, events=((REAL_BOLUS, 2.0, 13),), first=DAY0 + 5 * H):
+    """display/message at `now` (the upload's server time): an hour of readings (real 5-min grid at :00/:05, each
+    online 80 s after), the pump's entries, one automatic basal; every stamp on the pump's clock when it was written,
+    or (rewritten) on its clock now; lastConduitDateTime on the phone's clock, activeInsulin's time on the pump's."""
+    pump_now = clock_at(pump, now)
+
+    def st(t):
+        return stamp(t + (pump_now if rewritten else clock_at(pump, t)))
+
+    newest = (now - 80) // 300 * 300
+    sgs = [{"sg": grid_value(t), "timestamp": st(t), "sensorState": "NO_ERROR_MESSAGE", "isBackfill": False}
+           for t in range(newest - 8 * 300, newest + 1, 300) if t >= first]
+    markers = []
+    for (t, units, grams) in events:
+        if t <= now - 80:
+            markers.append({"type": "INSULIN", "timestamp": st(t), "displayTime": st(t),
+                            "data": {"dataValues": {"insulinType": "UNKNOWN", "activationType": "RECOMMENDED",
+                                                    "programmedFastAmount": str(units),
+                                                    "deliveredFastAmount": str(units), "completed": True},
+                                     "resourceValues": {}}, "views": []})
+            markers.append({"type": "MEAL", "timestamp": st(t), "displayTime": st(t),
+                            "data": {"dataValues": {"amount": float(grams)}, "resourceValues": {}}, "views": []})
+    markers.append({"type": "AUTO_BASAL_DELIVERY", "timestamp": st(newest), "displayTime": st(newest),
+                    "data": {"dataValues": {"bolusAmount": "0.075", "maxAutoBasalRate": "0.7204"},
+                             "resourceValues": {}}, "views": []})
+    return {"metadata": {"kind": "SYNTHETIC"}, "patientData": {
+        "lastConduitDateTime": stamp(now - 2 + clock_at(phone, now)) + ".000",
+        "lastConduitUpdateServerDateTime": now * 1000 + 412,
+        "sgs": sgs,
+        "lastSG": {"sg": sgs[-1]["sg"], "timestamp": sgs[-1]["timestamp"]},
+        "lastSGTrend": "NONE",
+        "activeInsulin": {"amount": 1.1, "datetime": stamp(now - 5 + pump_now)},
+        "sensorState": "NO_ERROR_MESSAGE", "sensorDurationHours": 100, "sensorDurationMinutes": 6000,
+        "conduitInRange": True, "conduitMedicalDeviceInRange": True, "conduitSensorInRange": True,
+        "pumpCommunicationState": True, "reservoirRemainingUnits": 120, "pumpBatteryLevelPercent": 80,
+        "conduitBatteryLevel": 70, "therapyAlgorithmState": {"autoModeShieldState": "AUTO_BASAL"}, "lastAlarm": None,
+        "markers": markers}}
+
+
+def entries(kept):
+    return [[k["id"], k["t"], k["kind"], k.get("units") or k.get("grams"), k.get("programmed")]
+            for k in sorted(kept.values(), key=lambda k: (k["t"], k["kind"], k["id"]))]
+
+
+clock_cases = []
+
+
+def T(name, pump, phone, rewritten, polls, kept=None, events=((REAL_BOLUS, 2.0, 13),), may_drop=False):
+    """A timeline: each poll's answer through parse (the pins carried) and reconcile (the kept entries carried). The
+    reference checks the promise: every reading within 2 s of its real time, every real entry exactly once, at its
+    real time (within 2 s), after its first poll."""
+    kept = dict(kept or {})
+    clocks, sensor, steps = None, None, []
+    for now in polls:
+        body = answer(now, pump, phone, rewritten, events)
+        got = parse(body, sensor, clocks)
+        kept, fresh, gone = reconcile(kept, got, got["lastUpload"] - 7 * 86400)
+        clocks, sensor = got["clocks"], got["sensor"] or sensor
+        for t, mgdl, _ in got["readings"]:
+            real = (t + 2) // 300 * 300
+            assert abs(t - real) <= 2 and grid_value(real) == mgdl, (name, now, t, mgdl)
+        for (rt, units, grams) in events:
+            if rt <= now - 80:
+                mine = [k for k in kept.values() if abs(k["t"] - rt) <= SAME_ENTRY_S]
+                assert all(abs(k["t"] - rt) <= SAME_ENTRY_S for k in kept.values()), (name, now, entries(kept))
+                assert sorted(k["kind"] for k in mine) == ["carbs", "rapid"] or (may_drop and not mine), \
+                    (name, now, entries(kept))
+        steps.append({"payload": body, "expect": {
+            "offset_s": got["offset_s"], "readings": [[t, mgdl] for t, mgdl, _ in got["readings"]],
+            "fresh": sorted(c["id"] for c in fresh), "gone": gone, "kept": entries(kept)}})
+    clock_cases.append({"name": name, "kept": entries(dict(kept and {})) if False else None, "steps": steps})
+
+
+POLLS = [DAY0 + 6 * H + 35 * 60 + 15 * 60 * i for i in range(8)]  # 06:35 .. 08:20 UTC, every 15 min
+for rw, how in ((False, "CareLink keeps each stamp on the clock it was written"),
+                (True, "CareLink rewrites every stamp on the pump's clock now")):
+    T(f"her trip: the phone on Italy's time on landing (06:20), the bolus (07:07:30), the pump set an hour back by "
+      f"hand at 07:40 (to the second: 1 s off); {how}",
+      pump=[(0, 2 * H), (DAY0 + 7 * H + 40 * 60, H - 1)], phone=[(0, 2 * H), (DAY0 + 6 * H + 20 * 60, H)],
+      rewritten=rw, polls=POLLS)
+    T(f"the pump set an hour back first (06:45), the bolus (07:07:30), the phone on the new zone later (07:50); {how}",
+      pump=[(0, 2 * H), (DAY0 + 6 * H + 45 * 60, H - 1)], phone=[(0, 2 * H), (DAY0 + 7 * H + 50 * 60, H)],
+      rewritten=rw, polls=POLLS)
+    T(f"the bolus 2 min before the pump is set an hour back (07:05:30, set at 07:07:30), first seen after; {how}",
+      pump=[(0, 2 * H), (REAL_BOLUS, H - 1)], phone=[(0, H)], rewritten=rw, polls=POLLS,
+      events=((REAL_BOLUS - 120, 2.0, 13),))
+    T(f"the bolus 2 min before the pump is set an hour forward, first seen after; {how}",
+      pump=[(0, H), (REAL_BOLUS, 2 * H + 1)], phone=[(0, 2 * H)], rewritten=rw, polls=POLLS,
+      events=((REAL_BOLUS - 120, 2.0, 13),))
+    T(f"no state yet (a new sign-in) after the pump was set back: what can't be told is left out; {how}",
+      pump=[(0, 2 * H), (DAY0 + 7 * H + 40 * 60, H - 1)], phone=[(0, H)], rewritten=rw,
+      polls=[t for t in POLLS if t > DAY0 + 7 * H + 40 * 60], may_drop=True)
+    T(f"flying east (the Dec 5 way): the phone an hour ahead on landing (06:20), the bolus, the pump set forward at "
+      f"07:40 (3601 s, as the CSV's 'New Device Time' showed); {how}",
+      pump=[(0, H), (DAY0 + 7 * H + 40 * 60, 2 * H + 1)], phone=[(0, H), (DAY0 + 6 * H + 20 * 60, 2 * H)],
+      rewritten=rw, polls=POLLS)
+
+
+def old_tid(kind, pump_stamp):
+    return str(uuid.uuid5(NS, f"carelink:{kind}:{pump_stamp}"))
+
+
+# what an older build kept on her phone: the bolus and meal twice, an hour apart, under its stamp-text ids
+STALE = {}
+for kind, typ, amount, t, txt in (("rapid", "INSULIN", 2.0, REAL_BOLUS, REAL_BOLUS + H),
+                                  ("carbs", "MEAL", 13.0, REAL_BOLUS, REAL_BOLUS + H),
+                                  ("rapid", "INSULIN", 2.0, REAL_BOLUS + H, REAL_BOLUS + 2 * H),
+                                  ("carbs", "MEAL", 13.0, REAL_BOLUS + H, REAL_BOLUS + 2 * H)):
+    i = old_tid(typ, stamp(txt))
+    STALE[i] = {"id": i, "t": t, "kind": kind, ("units" if kind == "rapid" else "grams"): amount, "programmed": None}
+    if kind == "carbs":
+        del STALE[i]["programmed"]
+start = entries(STALE)
+T("an older build kept the bolus twice, an hour apart (her phone): the first answer keeps the right one (its id) and "
+  "removes the copy", pump=[(0, H - 1)], phone=[(0, H)], rewritten=True, polls=[DAY0 + 8 * H + 20 * 60], kept=STALE)
+clock_cases[-1]["kept"] = start
+for c in clock_cases:
+    if c["kept"] is None:
+        del c["kept"]
+
+dump("clock.json", {
+    "_about": [
+        "Timelines through display.json's rules: each step's 'payload' goes through the parse with the pins the step",
+        "before kept, then 'reconcile' with the pump entries the step before kept ('kept' at the start: [id, t, kind,",
+        "amount, programmed]; none = empty), keepFrom = lastUpload - 7 days. 'expect' after each step: 'offset_s',",
+        "'readings' ([t, mg/dL] the answer gives), 'fresh' (ids stored new or changed), 'gone' (ids removed),",
+        "'kept'. The pump's clock is set by hand (travel, an hour back or forward, to the second); the phone's follows",
+        "the zone; CareLink keeps each stamp on the clock it was written, or rewrites them on the pump's clock now",
+        "(the CareLink CSV showed both kinds of rows around a clock change; which one display/message does isn't",
+        "known yet, docs/51 'Clocks'). The reference checks every reading lands within 2 s of its real time and every",
+        "bolus and meal at most once, at its real time (exactly once, but where no state existed before the change and",
+        "CareLink keeps the old stamps: then what can't be told is left out), whatever the order of the changes."
+    ],
+    "cases": clock_cases,
+}, indent=None)
 
 
 # ================================================================== poll.json

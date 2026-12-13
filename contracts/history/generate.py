@@ -143,7 +143,9 @@ class Pump:
 
     # Sensor section
 
-    def sg(self, t, mgdl, mmol=None):
+    def sg(self, t, mgdl, mmol=None, written=None):
+        """A reading at true time t; `written` = when the pump wrote its row, if later (a batch after a clock change:
+        the row is on the clock of that moment, as the CareLink CSV of 2026-12-05 showed)."""
         x = self.x
         if x.mmol:
             cell = x.num(float(mmol), 1)
@@ -151,7 +153,8 @@ class Pump:
         else:
             cell = str(mgdl)
             kept = mgdl
-        self.sensor.append((self.at(t), {"Sensor Glucose (mg/dL)": cell}, utc(t)))
+        local = self.at(t) if written is None else self.at(written) - (utc(written) - utc(t))
+        self.sensor.append((local, {"Sensor Glucose (mg/dL)": cell}, utc(t)))
         x.readings.append((utc(t), kept))
 
     def sensor_row(self, t, **cells):
@@ -426,6 +429,26 @@ p.wizard("2026-12-11T12:05:00Z", 50)
 p.bolus("2026-12-11T12:05:00Z", 5.0, source="BOLUS_WIZARD")
 p.write()
 case("a translated header, read by position", x, "Europe/Madrid", {"NG0000010X": 3600})
+
+# 11. A clock change and the readings of the minutes before it written after it, on the new clock (the CSV of
+#     2026-12-05: …10:22:17, then 11:27:18, 11:32:18… across a change at 10:39:52 -> 11:39:53): forward, then back.
+for name, delta, zone, newest in (("forward", 3600, "Asia/Nicosia", 7200), ("back", -3600, "Europe/Madrid", 3600)):
+    x = Export()
+    at = "2026-12-05T09:39:52Z"
+    p = Pump(x, "NG0000011X", Clock(newest, [(at, delta)]))
+    p.new_time(at, delta)
+    t0 = utc("2026-12-05T08:52:17Z")
+    for i in range(24):
+        t = t0 + timedelta(minutes=5 * i)
+        late = utc(at) - timedelta(minutes=16) < t < utc(at)  # the last three before the change, written at 09:42
+        p.sg(t.strftime("%Y-%m-%dT%H:%M:%SZ"), 110 + ((i * i * 7 + i * 3) % 89),
+             written="2026-12-05T09:42:17Z" if late else None)
+    p.bolus("2026-12-05T09:20:00Z", 2.0, source="MANUAL")
+    p.write()
+    case(f"the pump's clock set {name} by hand, the readings just before written after it on the new clock", x,
+         zone, {"NG0000011X": newest},
+         note="rows the new clock wrote for minutes before the change follow its rows without a gap; past them, an "
+              "hour set back shows as the times jumping up again")
 
 # Files that aren't CareLink's export: never read as one.
 NOT_CARELINK = [

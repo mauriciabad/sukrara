@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -23,7 +24,8 @@ import java.time.Instant
 /**
  * The pump's manual boluses and meals from CareLink in THE treatments log (docs/51 D4, contracts/sources/outputs.json
  * `carelink-treatments`): each one as a read-only entry ([TreatmentRecord.fromPump]: *From your pump*, never edited,
- * swiped or sent back), by CareLink's id, so a re-read never doubles it. Automatic doses never come (the channel drops
+ * swiped or sent back), by CareLink's id, so a re-read never doubles it; one CareLink no longer lists (its stamp rewritten
+ * after the pump's clock was set by hand) is removed ([remove], docs/51 "Clocks"). Automatic doses never come (the channel drops
  * them: a logged rapid dose mutes highs for an hour). *Boluses and meals from the pump* off ([on]) hides them (deleted
  * versions, as any delete, so followers drop them too); on again brings back what CareLink still has and every imported
  * pump entry the switch hid (docs/52 D9).
@@ -42,6 +44,8 @@ class CareLinkTreatments(
     private val treatments: TreatmentsRepository,
     private val clock: Clock,
     private val log: (String) -> Unit = {},
+    /** The ids CareLink's answers no longer list (a stamp rewritten after the pump's clock was set, docs/51 "Clocks"). */
+    private val gone: Flow<List<String>> = emptyFlow(),
 ) {
     fun start(scope: CoroutineScope) {
         scope.launch {
@@ -66,6 +70,25 @@ class CareLinkTreatments(
         scope.launch {
             fresh.collect { list -> if (on.first() == true) store(list) }
         }
+        scope.launch {
+            gone.collect { ids -> remove(ids) }
+        }
+    }
+
+    /**
+     * Removes the live pump entries [ids] (a deleted version, as followers get it): CareLink lists them no more, so a
+     * copy an older build kept under a stamp CareLink rewrote goes too. Imported ones stay (their own rules).
+     */
+    suspend fun remove(ids: List<String>) {
+        val now = clock.now()
+        for (id in ids) {
+            val r = treatments.get(id) ?: continue
+            if (!r.fromPump || r.imported || r.treatment.deleted) continue
+            treatments.upsertIfNewer(
+                r.copy(treatment = r.treatment.copy(deleted = true, modifiedAt = maxOf(now, r.treatment.modifiedAt.plusMillis(1)))),
+            )
+        }
+        if (ids.isNotEmpty()) log("carelink: ${ids.size} pump entries CareLink no longer lists")
     }
 
     /** Stores [list]: a new entry, or one whose dose changed (a bolus still running, then stopped), or one hidden. */

@@ -58,6 +58,23 @@ class CareLinkTreatmentsTest {
             assertEquals(false, repo.get("m1")!!.treatment.deleted)
         }
 
+    @Test
+    fun `an entry CareLink no longer lists is removed, an imported one stays (docs 51 Clocks)`() =
+        runTest {
+            val repo = InMemoryTreatmentsRepository()
+            val clock = FakeClock(Instant.parse("2026-01-15T12:00:00Z"))
+            val gone = MutableStateFlow<List<String>>(emptyList())
+            val t = CareLinkTreatments(emptyFlow(), MutableStateFlow(emptyMap()), MutableStateFlow(true), repo, clock, gone = gone)
+            t.start(backgroundScope)
+            t.store(listOf(bolus, meal))
+            repo.upsertIfNewer(imported("imp", TreatmentKind.RapidInsulin, 2.0, Instant.ofEpochSecond(t0)))
+            gone.value = listOf("b1", "imp", "nobody")
+            runCurrent()
+            assertTrue(repo.get("b1")!!.treatment.deleted)
+            assertFalse(repo.get("m1")!!.treatment.deleted)
+            assertFalse(repo.get("imp")!!.treatment.deleted)
+        }
+
     private fun imported(
         id: String,
         kind: TreatmentKind,

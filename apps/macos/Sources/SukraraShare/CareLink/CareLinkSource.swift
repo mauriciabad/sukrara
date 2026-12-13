@@ -696,14 +696,16 @@ public actor CareLinkSource: CareLinkSourcing {
         guard gen == generation else { return Cycle(outcome: .ok) }
         var s = await log()
         let display = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
-            .flatMap { CareLink.display($0, previous: s.sensor) }
+            .flatMap { CareLink.display($0, previous: s.sensor, clocks: s.clocks ?? CareLinkClocks()) }
         if let d = display {
             let batch = d.readings.map(GlucoseRange.normalised)
             if !batch.isEmpty { try? await live.merge(batch) }
             guard gen == generation else { return Cycle(outcome: .ok) }
             if let sensor = d.sensor { s.sensor = sensor }
             if let pump = d.pump { s.pump = pump }
-            for t in d.treatments { s.fromPump[t.id] = t }
+            // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
+            s.fromPump = CareLink.reconcile(s.fromPump, d, keepFrom: .min).kept
+            s.clocks = d.clocks
             if let patient, let n = s.patients.first(where: { $0.username == patient })?.name, !n.isEmpty {
                 s.name = n
             }

@@ -1293,6 +1293,12 @@ older one, so the sign-in says so).
   stopped bolus *2.1 of 4u*, a lock instead of edit / delete) beside this Mac's own log; automatic corrections and
   auto-basal are never imported (they would quiet highs all day). They mark the chart, quiet the alerts as a logged dose
   does and go to the CSV export; nothing is uploaded.
+- **Travel and a pump clock set by hand** (51 "Clocks"): CareLink's times are the pump's clock, which the person sets by
+  hand. They are placed by the pump's own clock (its last status against the server's time), not the phone's zone, so
+  landing in another zone before setting the pump changes nothing; a time once placed stays, whichever clock CareLink
+  later writes it on; a bolus or meal CareLink lists again under a rewritten time stays one entry (the copy goes). No
+  reading lands after the pump's newest and no entry after the upload that brought it; where one answer mixes two
+  clocks it can't tell apart (no earlier answer to go by), those readings and entries are left out, never misplaced.
 - **Sensor**: CareLink says the time left: the end, the start = end − *Lasts* (`source.miniMedWear`, 15 d); *Sensor
   ended* names the pump (*Replace it on your pump*); `WARM_UP` = warming up.
 - **Panel**: the *CareLink* path badge; the no-data reasons below; widgets the same in fewer words.
@@ -1525,6 +1531,13 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   says *2.1 of 4u rapid insulin*; a meal entered with its bolus shares its row (*6.5u · 55g*). The switch off hides them
   (deleted versions: followers drop them too); on again brings back what CareLink still has. Never to LibreView;
   Tidepool only with *Glucose from MiniMed* on.
+- **Travel and a pump clock set by hand** (51 "Clocks"): CareLink's readings and pump entries are placed by the pump's
+  own clock (its last status against the server's time), not the phone's zone: landing in another zone before setting
+  the pump, or setting it first, changes no time. A time once placed stays, whichever clock CareLink later writes it on;
+  a bolus or meal CareLink lists again under a rewritten time stays one entry, and a copy an older version kept is
+  removed (a deleted version: followers drop it too). No reading lands after the pump's newest and no entry after the
+  upload that brought it; where one answer mixes two clocks it can't tell apart (no earlier answer to go by), those
+  are left out, never misplaced (the notification's readings carry the phone's own time and fill in).
 
 **States and exits**: Source → *MiniMed Mobile* → *Read MiniMed Mobile and CareLink*: *Allow* → Sukrara's access page
 → back (the line ticks) / greyed out → *Open App info* → *Allow restricted settings* → back; the check runs → passed
@@ -2578,7 +2591,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   imported (never uploaded); with *Boluses and meals from the pump* off they are left out ("Boluses and meals from the
   pump are off: N left out"). **Times** are the pump's own clock (set by hand): each pump (by serial) is placed on its
   own; its `New Device Time` rows move every row before them onto its newest clock (in the hour a change back writes
-  twice, the row's place in its newest-first section says which pass), then that clock's offset is the whole minutes
+  twice, the row's place in its newest-first section says which pass; readings the new clock wrote for the minutes just
+  before a change, a batch written after it, follow its rows a reading's step apart and stay), then that clock's offset is the whole minutes
   most of its last day's readings agree on with the same value stored within a minute (CareLink's or the notification's
   readings: the same measurement lines up exactly), else the phone's zone at its newest row. Several files at once
   (the picker's multiple choice) are one import and one tally; one file that isn't a glucose file refuses them all,

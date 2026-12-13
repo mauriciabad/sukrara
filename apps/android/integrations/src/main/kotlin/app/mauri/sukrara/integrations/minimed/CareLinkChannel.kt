@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.minimed
 
 import app.mauri.sukrara.core.data.carelink.CareLinkAuth
 import app.mauri.sukrara.core.data.carelink.CareLinkCall
+import app.mauri.sukrara.core.data.carelink.CareLinkClocks
 import app.mauri.sukrara.core.data.carelink.CareLinkFound
 import app.mauri.sukrara.core.data.carelink.CareLinkParse
 import app.mauri.sukrara.core.data.carelink.CareLinkPatient
@@ -91,6 +92,8 @@ data class CareLinkState(
     val sensor: CareLinkSensor? = null,
     val pump: CareLinkPump? = null,
     val fromPump: Map<String, CareLinkTreatment> = emptyMap(),
+    /** Where earlier answers placed each stamp, and their offsets (docs/51 "Clocks": travel, a clock set by hand). */
+    val clocks: CareLinkClocks = CareLinkClocks(),
     /** The newest CareLink reading's anchored time (epoch s, 0 = none). */
     val newestS: Long = 0,
     /** The conduit's last upload (epoch s, 0 = not known). */
@@ -244,6 +247,7 @@ class CareLinkChannel(
     private val kicks = Channel<Unit>(Channel.CONFLATED)
     private val out = Channel<List<Reading>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val treatmentsOut = Channel<List<CareLinkTreatment>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
+    private val goneOut = Channel<List<String>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val waiting = MutableStateFlow(false)
     private val phaseFlow = MutableStateFlow<Int?>(null)
 
@@ -269,6 +273,9 @@ class CareLinkChannel(
 
     /** The pump's manual boluses and meals each answer brought (read-only, D4), for the treatments store. */
     val treatments: Flow<List<CareLinkTreatment>> = treatmentsOut.receiveAsFlow()
+
+    /** The pump entries an answer no longer lists ([CareLinkParse.reconcile]), for the treatments store to remove. */
+    val gone: Flow<List<String>> = goneOut.receiveAsFlow()
 
     /** CareLink's 5-min grid on the phone's clock (seconds into a slot), null = not known: the notification's slots. */
     val phase: StateFlow<Int?> = phaseFlow.asStateFlow()
@@ -470,15 +477,18 @@ class CareLinkChannel(
             return Cycle(null)
         }
         val st = store.data.first()
-        val d = CareLinkParse.display(r.body, st.sensor) ?: return Cycle(CareLinkPoll.Outcome.Ok)
+        val d = CareLinkParse.display(r.body, st.sensor, st.clocks) ?: return Cycle(CareLinkPoll.Outcome.Ok)
         val now = clock.now()
-        // the whole 24 h at the run's first answer, else what's new (a backfill after the blank is newer than the newest)
-        val from = if (first || st.newestS == 0L) Long.MIN_VALUE else st.newestS - OVERLAP_S
+        // the whole 24 h at the run's first answer, else what's new (a backfill after the blank is newer than the newest);
+        // a newest an older build placed in the future (a pump clock ahead of the phone's) holds nothing back
+        val from = if (first || st.newestS == 0L) Long.MIN_VALUE else minOf(st.newestS, d.lastUploadS) - OVERLAP_S
         val batch = d.readings.filter { it.t.epochSecond > from && !it.t.isAfter(now.plus(AHEAD)) }
         if (batch.isNotEmpty()) out.trySend(batch)
         val keepFrom = now.epochSecond - KEEP_PUMP_S
-        val fresh = d.treatments.filter { it.t >= keepFrom && st.fromPump[it.id] != it }
-        if (fresh.isNotEmpty()) treatmentsOut.trySend(fresh)
+        // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
+        val pumpEntries = CareLinkParse.reconcile(st.fromPump, d, keepFrom)
+        if (pumpEntries.fresh.isNotEmpty()) treatmentsOut.trySend(pumpEntries.fresh)
+        if (pumpEntries.gone.isNotEmpty()) goneOut.trySend(pumpEntries.gone)
         val newest = d.readings.maxOfOrNull { it.t.epochSecond }
         newest?.let { phaseFlow.value = Math.floorMod(it, CareLinkPoll.CADENCE_S).toInt() }
         store.update { x ->
@@ -492,8 +502,9 @@ class CareLinkChannel(
                     } ?: x.name,
                 sensor = d.sensor ?: x.sensor,
                 pump = d.pump ?: x.pump,
-                fromPump = (x.fromPump + d.treatments.associateBy { it.id }).filterValues { it.t >= keepFrom },
-                newestS = maxOf(x.newestS, newest ?: 0L),
+                fromPump = pumpEntries.kept,
+                clocks = d.clocks,
+                newestS = maxOf(minOf(x.newestS, d.lastUploadS + CareLinkParse.AHEAD_S), newest ?: 0L),
                 lastUploadS = d.lastUploadS,
                 blank = d.blank,
                 received = if (from == Long.MIN_VALUE) batch.size else x.received,

@@ -56,6 +56,9 @@ object CareLinkCsv {
     /** At least this many of a device's last day's readings must agree on an offset with stored ones. */
     private const val MIN_MATCHES = 3
 
+    /** One reading below the last: the 780G writes one every 5 minutes (and some slack). */
+    private const val READING_STEP_S = 330L
+
     /** A pump's clock is never further than this from UTC. */
     private const val MAX_OFFSET_S = 15 * 3600L
 
@@ -350,7 +353,8 @@ object CareLinkCsv {
      * its new time) moves the rows written before it by the change. A row before a change forward is one older than the
      * old time; after a change back, the hour that was written twice is settled by the row's place in its section
      * (CareLink lists newest first: the later pass comes first, then the times jump up to the earlier pass), and in the
-     * section of the change row itself, by that row's place.
+     * section of the change row itself, by that row's place. Rows the new clock wrote for the minutes before a change
+     * back (a batch written after it) follow its rows a reading's step apart: they stay; past them, the jump up.
      */
     private fun walk(rows: List<Row>) {
         val changes =
@@ -368,6 +372,9 @@ object CareLinkCsv {
             for (section in sections) {
                 var later = true
                 var previous: Long? = null
+                // the row above on the new clock (a reading's step below it is the new clock writing the minutes
+                // before the change, as the CSV of 2026-12-05 showed)
+                var above: Long? = null
                 for (r in section) {
                     if (r === change) {
                         later = false
@@ -379,8 +386,18 @@ object CareLinkCsv {
                             l < old
                         } else {
                             when {
-                                l < new -> {
+                                !later -> {
                                     true
+                                }
+
+                                l < new -> {
+                                    val step = above?.let { it - l }
+                                    if (step != null && step in 0..READING_STEP_S) {
+                                        false
+                                    } else {
+                                        later = false
+                                        true
+                                    }
                                 }
 
                                 l >= old -> {
@@ -388,10 +405,6 @@ object CareLinkCsv {
                                 }
 
                                 // the hour written twice
-                                !later -> {
-                                    true
-                                }
-
                                 previous != null && l > previous -> {
                                     later = false
                                     true
@@ -403,7 +416,7 @@ object CareLinkCsv {
                                 }
                             }
                         }
-                    if (before && delta < 0 && l < new) later = false
+                    if (!before) above = l
                     if (before) r.shift += delta
                 }
             }

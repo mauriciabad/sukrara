@@ -193,9 +193,26 @@ data class CareLinkPump(
     val lastAlarm: String? = null,
 )
 
+/** The pump's clock as earlier answers placed it (display.json `clocks`; kept in the channel's state). */
+@Serializable
+data class CareLinkClocks(
+    /** Each stamp's key (`SG|<naive s>|<mg/dL>`, `<type>|<naive s>|<amount × 1000>`) -> the time it was first given. */
+    val pins: Map<String, Long> = emptyMap(),
+    /** The offsets of recent answers, oldest first, each with the last upload it held for (epoch s). */
+    val anchors: List<CareLinkAnchor> = emptyList(),
+    /** Up to here (epoch s) an answer was on two clocks it couldn't tell apart: nothing not pinned is placed there. */
+    val ambiguousUntilS: Long = 0,
+)
+
+@Serializable
+data class CareLinkAnchor(
+    val offsetS: Long,
+    val lastS: Long,
+)
+
 /** One display/message answer, anchored (display.json). */
 data class CareLinkDisplay(
-    /** Seconds added to the pump's zone-less times (whole minutes). */
+    /** Seconds added to the pump's zone-less times: the phone's offset (whole minutes) and [zoneS]. */
     val offsetS: Long,
     /** MiniMed Mobile can't upload (the phone offline, the pump or sensor out of range): nothing new. */
     val blank: Boolean,
@@ -207,6 +224,20 @@ data class CareLinkDisplay(
     val sensor: CareLinkSensor?,
     val sensorState: CareLinkSensorState?,
     val pump: CareLinkPump?,
+    /** How far the pump's clock is from the phone's (whole quarter hours; travel before the pump is set by hand). */
+    val zoneS: Long = 0,
+    /** The span this answer speaks for (its pump entries there mirror it), null = none ([CareLinkParse.reconcile]). */
+    val covers: LongRange? = null,
+    val clocks: CareLinkClocks = CareLinkClocks(),
+)
+
+/** The pump entries kept after an answer ([CareLinkParse.reconcile]). */
+data class CareLinkReconciled(
+    val kept: Map<String, CareLinkTreatment>,
+    /** New or changed: stored. */
+    val fresh: List<CareLinkTreatment>,
+    /** No longer in CareLink's answer (a rewritten stamp's old copy): removed from the log. */
+    val gone: List<String>,
 )
 
 /**
@@ -227,6 +258,32 @@ object CareLinkParse {
     const val NEW_SENSOR_S = 3600L
 
     private val NAMESPACE = "SukraraCareLink!".toByteArray(Charsets.UTF_8)
+
+    /** An answer's reading or entry may be this far past the upload that brought it, never more. */
+    const val AHEAD_S = 300L
+
+    /** The pump's clock and the phone's differ by whole quarter hours (time zones), plus drift. */
+    const val ZONE_STEP_S = 900L
+
+    /** Drift and upload delay left once that difference is rounded; more = unclear, no difference. */
+    const val ZONE_SLACK_S = 180L
+    const val ZONE_MAX_S = 26 * 3600L
+
+    /** CareLink's 24 hours, and some. */
+    const val PIN_KEEP_S = 26 * 3600L
+
+    /** A rewritten stamp (a clock set to the second: 3601 s) lands within this of its first place. */
+    const val SAME_ENTRY_S = 2L
+
+    /** A reading this close to a pinned one (another stamp) would take its 5-min slot: not its place. */
+    const val SLOT_S = 150L
+
+    /** A stamp first seen now was written after the last answer's upload, give or take this. */
+    const val SINCE_SLACK_S = 600L
+
+    /** A stamp CareLink rewrote before the anchor shows the new clock: this far off its twin at most. */
+    const val TWIN_MAX_S = 3 * 3600L
+    const val ANCHORS_MAX = 4
 
     /** The pump's arrow as mg/dL/min (D3: Medtronic's 1–2 / 2–3 / >3 bands are Sukrara's ±1 / 2 / 3). */
     val TRENDS: Map<String, Double> =
@@ -456,12 +513,15 @@ object CareLinkParse {
         }.getOrNull()
     }
 
-    /** A marker's id: UUID v5 of `carelink:<type>:<its own timestamp text>` (a re-read never duplicates it). */
+    /**
+     * A pump entry's id: UUID v5 of `carelink:<type>:<its anchored epoch s>` (never its stamp text: CareLink rewrites
+     * stamps after the pump's clock is set by hand, docs/51 "Clocks").
+     */
     fun treatmentId(
         type: String,
-        stamp: String,
+        t: Long,
     ): String {
-        val h = MessageDigest.getInstance("SHA-1").digest(NAMESPACE + "carelink:$type:$stamp".toByteArray(Charsets.UTF_8))
+        val h = MessageDigest.getInstance("SHA-1").digest(NAMESPACE + "carelink:$type:$t".toByteArray(Charsets.UTF_8))
         h[6] = ((h[6].toInt() and 0x0f) or 0x50).toByte()
         h[8] = ((h[8].toInt() and 0x3f) or 0x80).toByte()
         var msb = 0L
@@ -475,31 +535,163 @@ object CareLinkParse {
     fun display(
         body: String,
         previous: CareLinkSensor? = null,
-    ): CareLinkDisplay? = parse(body)?.let { display(it, previous) }
+        clocks: CareLinkClocks = CareLinkClocks(),
+    ): CareLinkDisplay? = parse(body)?.let { display(it, previous, clocks) }
+
+    private fun r1000(x: Double): Long = floor(x * 1000 + 0.5).toLong()
+
+    /**
+     * How far the pump's clock is from the phone's (s, whole quarter hours): the pump's own clock at its last status
+     * (`medicalDeviceTime`, ms of its local time read as UTC; else `activeInsulin.datetime`) against the server time that
+     * status came in (`lastMedicalDeviceDataUpdateServerTime`, else the conduit's), minus the phone's offset. 0 when the
+     * clocks agree, nothing tells, or the rest isn't small (drift and delay, not a zone).
+     */
+    private fun zoneDiff(
+        p: JsonObject,
+        conduitOffset: Long,
+        server: Double,
+    ): Long {
+        val pump =
+            p.double("medicalDeviceTime")?.takeIf { it > 0 }?.let { it / 1000 }
+                ?: naive((p["activeInsulin"] as? JsonObject)?.text("datetime"))?.toDouble()
+                ?: return 0
+        val srv = p.double("lastMedicalDeviceDataUpdateServerTime")?.takeIf { it > 0 } ?: server
+        val raw = srv / 1000 - pump - conduitOffset
+        val step = floor(raw / ZONE_STEP_S + 0.5).toLong() * ZONE_STEP_S
+        if (step == 0L || abs(raw - step) > ZONE_SLACK_S || abs(step) > ZONE_MAX_S) return 0
+        return step
+    }
+
+    private class Pinned(
+        val type: String,
+        val value: Long,
+        val t: Long,
+    )
 
     /**
      * One display/message answer ([body] = its whole object) → readings, treatments, sensor, pump; null = no anchor
-     * (nothing is placed). [previous] = the sensor known before (its id stays while the end moves less than an hour).
+     * (nothing is placed). [previous] = the sensor known before (its id stays while the end moves less than an hour);
+     * [clocks] = what earlier answers placed (docs/51 "Clocks"): a stamp seen before keeps its time; a new one goes on the
+     * pump's clock now, else an earlier one (written before a clock change, first seen after it); never in the future.
      */
     fun display(
         body: JsonObject,
         previous: CareLinkSensor? = null,
+        clocks: CareLinkClocks = CareLinkClocks(),
     ): CareLinkDisplay? {
         val p = body["patientData"] as? JsonObject ?: JsonObject(emptyMap())
         val server = p.double("lastConduitUpdateServerDateTime")?.takeIf { it > 0 } ?: return null
         val conduit = naive(p.text("lastConduitDateTime")) ?: return null
-        val offset = floor((server / 1000 - conduit) / 60 + 0.5).toLong() * 60
+        val conduitOffset = floor((server / 1000 - conduit) / 60 + 0.5).toLong() * 60
+        val zone = zoneDiff(p, conduitOffset, server)
+        val offset = conduitOffset + zone
+        val lastUpload = floor(server / 1000).toLong()
+        val limit = lastUpload + AHEAD_S
+        val pins = clocks.pins
+        val offsets = (listOf(offset) + clocks.anchors.asReversed().map { it.offsetS }).distinct()
+        val since = clocks.anchors.lastOrNull()?.let { it.lastS - SINCE_SLACK_S }
+        val pinnedSg = ArrayList<Pinned>()
+        val pinnedMk = ArrayList<Pinned>()
+        for ((k, v) in pins) {
+            val f = k.split("|")
+            val x = Pinned(f[0], f.getOrNull(2)?.toLongOrNull() ?: continue, v)
+            if (f[0] == "SG") pinnedSg += x else pinnedMk += x
+        }
         val last = p["lastSG"] as? JsonObject ?: JsonObject(emptyMap())
         val lastT = naive(last.text("timestamp") ?: last.text("datetime"))
         val blank = (last.double("sg") ?: 0.0) == 0.0 || lastT == null
+        // no reading is newer than lastSG (the pump's newest, on its clock now)
+        val newest = if (blank || lastT == null) limit else minOf(limit, lastT + offset + SAME_ENTRY_S)
+
+        /**
+         * The time for a stamp, and whether to pin it: pinned; or where it lands on a pinned twin (CareLink rewrote its
+         * stamp); or the first clock that puts it after the last answer and not on another reading's slot; or the clock
+         * now when it is free (an entry older than the last answer: its nearest twin a whole number of quarter hours
+         * off, else unpinned, and the answer speaks for no span); null = nowhere (never in the future).
+         */
+        fun place(
+            key: String,
+            t0: Long,
+            type: String,
+            value: Long,
+            pinned: List<Pinned>,
+            taken: Boolean,
+            top: Long,
+        ): Pair<Long, Boolean>? {
+            pins[key]?.let { return it to true }
+            val cs = offsets.map { t0 + it }
+            cs.firstOrNull { t -> pinned.any { it.type == type && it.value == value && abs(t - it.t) <= SAME_ENTRY_S } }?.let {
+                return it to true
+            }
+
+            fun free(t: Long) = !taken || pinned.none { abs(t - it.t) < SLOT_S }
+            cs.firstOrNull { t -> t <= top && (since == null || t >= since) && free(t) }?.let { return it to true }
+            val t = cs[0]
+            if (t > top || !free(t)) return null
+            if (since != null && t < since && !taken) {
+                // an entry first seen now that says it is older than the last answer: a stamp CareLink rewrote on a clock
+                // this answer's anchor doesn't show yet lands a whole number of quarter hours off its pinned twin
+                val twin =
+                    pinned
+                        .filter {
+                            val d = abs(t - it.t)
+                            it.type == type && it.value == value && d in 1..TWIN_MAX_S &&
+                                minOf(d % ZONE_STEP_S, ZONE_STEP_S - d % ZONE_STEP_S) <= SAME_ENTRY_S
+                        }.minWithOrNull(compareBy({ abs(t - it.t) }, { it.t }))
+                return twin?.let { it.t to true } ?: (t to false)
+            }
+            return t to true
+        }
+
+        class Placed(
+            val t: Long,
+            val key: String,
+            val was: Boolean,
+            val t0: Long,
+            val mgdl: Int,
+        )
+
         val rate = p.text("lastSGTrend")?.let { TRENDS[it] }
-        val readings = ArrayList<Reading>()
+        val newPins = HashMap<String, Long>()
+        val window = ArrayList<Long>()
+        var late = false
+        var cut = clocks.ambiguousUntilS
+        val placed = ArrayList<Placed>()
         (p["sgs"] as? JsonArray)?.forEach { e ->
             val s = e as? JsonObject ?: return@forEach
-            val t = naive(s.text("timestamp") ?: s.text("datetime")) ?: return@forEach
+            val t0 = naive(s.text("timestamp") ?: s.text("datetime")) ?: return@forEach
+            window += t0 + offset
             val sg = s.double("sg")?.takeIf { it > 0 } ?: return@forEach
-            var mgdl = sg.toInt()
-            var r = if (!blank && t == lastT && mgdl in GlucoseRange.FLOOR..GlucoseRange.CEILING) rate else null
+            val mgdl = sg.toInt()
+            val key = "SG|$t0|$mgdl"
+            val got = place(key, t0, "SG", mgdl.toLong(), pinnedSg, true, newest)
+            if (got == null) {
+                // newer than the newest on every clock known: a clock this answer can't tell
+                if (offsets.all { t0 + it > newest }) cut = maxOf(cut, limit)
+                return@forEach
+            }
+            placed += Placed(got.first, key, key in pins, t0, mgdl)
+        }
+        // one answer on two clocks (set back: an hour twice; forward, when nothing earlier is pinned: an hour missing)
+        // shows as two readings on one slot, or a gap of whole quarter hours: nothing not pinned up to there is placed
+        placed.sortWith(compareBy({ it.t }, { it.key }))
+        for (i in 1 until placed.size) {
+            val a = placed[i - 1]
+            val b = placed[i]
+            if (a.key != b.key && b.t - a.t < SLOT_S && !(a.mgdl == b.mgdl && b.t - a.t <= SAME_ENTRY_S)) {
+                // up to the newest reading: the hour twice reaches now, and so does the doubt
+                cut = maxOf(cut, if (b.t >= placed.last().t - 300) limit else b.t)
+            }
+            val gap = b.t - a.t - 300
+            val steps = floor(gap.toDouble() / ZONE_STEP_S + 0.5).toLong() * ZONE_STEP_S
+            if (pinnedSg.isEmpty() && steps > 0 && abs(gap - steps) <= SLOT_S) cut = maxOf(cut, a.t)
+        }
+        val readings = LinkedHashMap<Long, Reading>()
+        for (x in placed) {
+            if (!x.was && x.t <= cut) continue
+            newPins[x.key] = x.t
+            var mgdl = x.mgdl
+            var r = if (!blank && x.t0 == lastT && mgdl in GlucoseRange.FLOOR..GlucoseRange.CEILING) rate else null
             if (mgdl < GlucoseRange.FLOOR) {
                 mgdl = GlucoseRange.LO
                 r = null
@@ -507,36 +699,57 @@ object CareLinkParse {
                 mgdl = GlucoseRange.HI
                 r = null
             }
-            readings += Reading(java.time.Instant.ofEpochSecond(t + offset), mgdl, r, SourceId.CareLink)
+            if (x.t !in readings) readings[x.t] = Reading(java.time.Instant.ofEpochSecond(x.t), mgdl, r, SourceId.CareLink)
         }
-        readings.sortBy { it.t }
-        val treatments = ArrayList<CareLinkTreatment>()
+        val treatments = LinkedHashMap<String, CareLinkTreatment>()
+        var seen = 0
         (p["markers"] as? JsonArray)?.forEach { e ->
             val m = e as? JsonObject ?: return@forEach
-            val type = m.text("type") ?: return@forEach
-            val stamp = m.text("timestamp") ?: m.text("dateTime") ?: return@forEach
-            val t = naive(stamp) ?: return@forEach
+            val type = m.text("type")?.ifEmpty { null } ?: return@forEach
+            val t0 = naive(m.text("timestamp") ?: m.text("dateTime")) ?: return@forEach
+            seen++
+            window += t0 + offset
             // v13 nests each marker's values, most of them numeric strings
             val v = ((m["data"] as? JsonObject)?.get("dataValues") as? JsonObject) ?: JsonObject(emptyMap())
+            val value: Long
+            val made: (Long) -> CareLinkTreatment
             if (type == "INSULIN") {
                 // D4: automatic doses are not imported (they would mute highs all day)
                 if ((v.text("activationType") ?: "") in setOf("AUTOCORRECTION", "AUTO_BASAL")) return@forEach
                 val units = v.amount("deliveredFastAmount")?.takeIf { it > 0 } ?: return@forEach
                 val programmed = v.amount("programmedFastAmount")
-                treatments +=
-                    CareLinkTreatment(
-                        treatmentId(type, stamp),
-                        t + offset,
-                        CareLinkTreatment.Kind.Rapid,
-                        units,
-                        programmed.takeIf { it != units },
-                    )
+                value = r1000(programmed ?: units)
+                made = { t ->
+                    CareLinkTreatment(treatmentId(type, t), t, CareLinkTreatment.Kind.Rapid, units, programmed.takeIf { it != units })
+                }
             } else if (type == "MEAL") {
                 val grams = v.amount("amount")?.takeIf { it > 0 } ?: return@forEach
-                treatments += CareLinkTreatment(treatmentId(type, stamp), t + offset, CareLinkTreatment.Kind.Carbs, grams)
+                value = r1000(grams)
+                made = { t -> CareLinkTreatment(treatmentId(type, t), t, CareLinkTreatment.Kind.Carbs, grams) }
+            } else {
+                return@forEach
             }
+            val key = "$type|$t0|$value"
+            // on a span whose clock this answer can't tell: nowhere
+            val got = place(key, t0, type, value, pinnedMk, false, limit)?.takeIf { key in pins || it.first > cut }
+            // an entry after the upload that brought it, or older than the last answer: this answer's clock is doubtful
+            if (got == null || !got.second) late = true
+            if (got == null) return@forEach
+            val t = got.first
+            if (got.second) newPins[key] = t
+            val x = made(t)
+            val had = treatments[x.id]
+            // the same entry twice (an old stamp and a rewritten one): one, the larger
+            if (had == null || x.amount > had.amount) treatments[x.id] = x
         }
-        treatments.sortWith(compareBy({ it.t }, { it.kind.name.lowercase() }))
+        val sortedTreatments = treatments.values.sortedWith(compareBy({ it.t }, { it.kind.name.lowercase() }))
+        val keptPins = pins.filterValues { it >= lastUpload - PIN_KEEP_S } + newPins
+        val anchors = clocks.anchors.filter { it.lastS >= lastUpload - PIN_KEEP_S }.toMutableList()
+        if (anchors.lastOrNull()?.offsetS == offset) {
+            anchors[anchors.size - 1] = CareLinkAnchor(offset, maxOf(anchors.last().lastS, lastUpload))
+        } else {
+            anchors += CareLinkAnchor(offset, lastUpload)
+        }
         val state =
             p.text("sensorState")?.takeIf { it.isNotEmpty() }?.let { s ->
                 if (s in
@@ -547,7 +760,6 @@ object CareLinkParse {
                     CareLinkSensorState.Message
                 }
             }
-        val lastUpload = floor(server / 1000).toLong()
         val leftMin = p.long("sensorDurationMinutes")?.takeIf { it >= 0 }
         val leftH = p.long("sensorDurationHours")?.takeIf { it >= 0 }
         val left = leftMin?.let { it * 60 } ?: leftH?.let { it * 3600 }
@@ -572,7 +784,60 @@ object CareLinkParse {
                     lastAlarm = (p["lastAlarm"] as? JsonObject)?.text("type"),
                 )
             }
-        return CareLinkDisplay(offset, blank, lastUpload, readings, treatments, sensor, state, pump)
+        // the span this answer speaks for: its pump entries there mirror it, never before CareLink's 24 hours
+        val from = maxOf(window.minOrNull() ?: (limit + 1), lastUpload - 86_400)
+        val covers = if (!blank && seen > 0 && !late && from <= limit) from..limit else null
+        return CareLinkDisplay(
+            offset,
+            blank,
+            lastUpload,
+            readings.values.sortedBy { it.t },
+            sortedTreatments,
+            sensor,
+            state,
+            pump,
+            zone,
+            covers,
+            CareLinkClocks(keptPins, anchors.takeLast(ANCHORS_MAX), cut),
+        )
+    }
+
+    /**
+     * The pump entries kept after an answer [d] (display.json `reconcile`, clock.json): each of its entries by its id,
+     * or by a kept one of the same kind within [SAME_ENTRY_S] (that one's id and time stay); a kept entry inside the
+     * answer's [CareLinkDisplay.covers] that it no longer lists is gone (CareLink rewrote its stamp, or a copy an older
+     * build kept). Entries before [keepFromS] are dropped.
+     */
+    fun reconcile(
+        kept: Map<String, CareLinkTreatment>,
+        d: CareLinkDisplay,
+        keepFromS: Long,
+    ): CareLinkReconciled {
+        val used = HashSet<String>()
+        val out = ArrayList<CareLinkTreatment>()
+        for (c0 in d.treatments) {
+            var c = c0
+            if (c.id !in kept) {
+                kept.values
+                    .sortedWith(compareBy({ abs(it.t - c0.t) }, { it.id }))
+                    .firstOrNull { it.id !in used && it.kind == c0.kind && abs(it.t - c0.t) <= SAME_ENTRY_S }
+                    ?.let { c = c0.copy(id = it.id, t = it.t) }
+            }
+            used += c.id
+            out += c
+        }
+        val gone =
+            d.covers
+                ?.let { span ->
+                    kept.values
+                        .filter { it.id !in used && it.t in span }
+                        .map { it.id }
+                        .sorted()
+                }.orEmpty()
+        val fresh = out.filter { it.t >= keepFromS && kept[it.id] != it }
+        val next = kept.filter { (id, k) -> id !in gone && k.t >= keepFromS }.toMutableMap()
+        for (c in out) if (c.t >= keepFromS) next[c.id] = c
+        return CareLinkReconciled(next, fresh, gone)
     }
 
     // MARK: JSON values

@@ -4,8 +4,10 @@
 package app.mauri.sukrara.core.data
 
 import app.mauri.sukrara.core.data.carelink.CareLink
+import app.mauri.sukrara.core.data.carelink.CareLinkAnchor
 import app.mauri.sukrara.core.data.carelink.CareLinkAuth
 import app.mauri.sukrara.core.data.carelink.CareLinkCall
+import app.mauri.sukrara.core.data.carelink.CareLinkClocks
 import app.mauri.sukrara.core.data.carelink.CareLinkFound
 import app.mauri.sukrara.core.data.carelink.CareLinkParse
 import app.mauri.sukrara.core.data.carelink.CareLinkPatient
@@ -342,7 +344,7 @@ class CareLinkContractTest {
             val name = c.str("name")!!
             val e = c.getValue("expect").jsonObject
             val prev = (c["previousSensor"] as? JsonObject)?.let { CareLinkSensor(it.str("id")!!, it.long("end")!!) }
-            val got = CareLinkParse.display(c.getValue("payload").jsonObject, prev)
+            val got = CareLinkParse.display(c.getValue("payload").jsonObject, prev, clocks(c["clocks"] as? JsonObject))
             if (e.str("outcome") == "noAnchor") {
                 assertNull(name, got)
                 continue
@@ -389,6 +391,69 @@ class CareLinkContractTest {
                 got.pump?.let { listOf(it.iob, it.smartGuard, it.reservoir, it.pumpBattery, it.phoneBattery, it.lastAlarm) },
             )
         }
+    }
+
+    private fun clocks(o: JsonObject?) =
+        CareLinkClocks(
+            o
+                ?.get("pins")
+                ?.jsonObject
+                ?.mapValues { it.value.jsonPrimitive.longOrNull!! }
+                .orEmpty(),
+            (o?.get("anchors") as? kotlinx.serialization.json.JsonArray)
+                ?.map {
+                    CareLinkAnchor(it.jsonArray[0].jsonPrimitive.longOrNull!!, it.jsonArray[1].jsonPrimitive.longOrNull!!)
+                }.orEmpty(),
+        )
+
+    private fun entry(e: kotlinx.serialization.json.JsonArray): CareLinkTreatment =
+        CareLinkTreatment(
+            e[0].jsonPrimitive.contentOrNull!!,
+            e[1].jsonPrimitive.longOrNull!!,
+            if (e[2].jsonPrimitive.contentOrNull == "rapid") CareLinkTreatment.Kind.Rapid else CareLinkTreatment.Kind.Carbs,
+            e[3].jsonPrimitive.doubleOrNull!!,
+            e[4].jsonPrimitive.doubleOrNull,
+        )
+
+    @Test
+    fun `travel and a pump clock set by hand never move or double a reading or a pump entry`() {
+        for (c in file("clock.json").list("cases")) {
+            val name = c.str("name")!!
+            var kept = (c["kept"] as? kotlinx.serialization.json.JsonArray)?.map { entry(it.jsonArray) }?.associateBy { it.id }.orEmpty()
+            var clocks = CareLinkClocks()
+            var sensor: CareLinkSensor? = null
+            for ((i, step) in c.list("steps").withIndex()) {
+                val at = "$name, step $i"
+                val e = step.getValue("expect").jsonObject
+                val d = CareLinkParse.display(step.getValue("payload").jsonObject, sensor, clocks)!!
+                val r = CareLinkParse.reconcile(kept, d, d.lastUploadS - CareLinkChannelDays.KEEP_S)
+                assertEquals(at, e.long("offset_s"), d.offsetS)
+                assertEquals(
+                    at,
+                    e
+                        .getValue(
+                            "readings",
+                        ).jsonArray
+                        .map { listOf(it.jsonArray[0].jsonPrimitive.longOrNull, it.jsonArray[1].jsonPrimitive.longOrNull) },
+                    d.readings.map { listOf(it.t.epochSecond, it.mgdl.toLong()) },
+                )
+                assertEquals(at, e.getValue("fresh").jsonArray.map { it.jsonPrimitive.contentOrNull }, r.fresh.map { it.id }.sorted())
+                assertEquals(at, e.getValue("gone").jsonArray.map { it.jsonPrimitive.contentOrNull }, r.gone)
+                assertEquals(
+                    at,
+                    e.getValue("kept").jsonArray.map { entry(it.jsonArray) },
+                    r.kept.values.sortedWith(compareBy({ it.t }, { it.kind.name.lowercase() }, { it.id })),
+                )
+                kept = r.kept
+                clocks = d.clocks
+                sensor = d.sensor ?: sensor
+            }
+        }
+    }
+
+    /** clock.json keeps the pump entries of the last 7 days (the channel's `KEEP_PUMP_DAYS`). */
+    private object CareLinkChannelDays {
+        const val KEEP_S = 7 * 86_400L
     }
 
     @Test

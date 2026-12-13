@@ -19,14 +19,18 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     public var patients: [CareLinkPatient]
     public var sensor: CareLinkSensor?
     public var pump: CareLinkPump?
-    /// The pump's manual boluses and meals by id (a moving 24-hour window: never deleted when it leaves it).
+    /// The pump's manual boluses and meals by id (a moving 24-hour window: never deleted when it leaves it; one an
+    /// answer no longer lists inside its span goes, `CareLink.reconcile`).
     public var fromPump: [String: CareLinkTreatment]
+    /// Where earlier answers placed each stamp, and their offsets (docs/51 "Clocks": travel, a clock set by hand).
+    public var clocks: CareLinkClocks?
     /// This Mac's treatment log, by id, tombstones included.
     public var entries: [String: Treatment]
 
     public init(
         whose: String = "", name: String = "", patients: [CareLinkPatient] = [], sensor: CareLinkSensor? = nil,
-        pump: CareLinkPump? = nil, fromPump: [String: CareLinkTreatment] = [:], entries: [String: Treatment] = [:]
+        pump: CareLinkPump? = nil, fromPump: [String: CareLinkTreatment] = [:], clocks: CareLinkClocks? = nil,
+        entries: [String: Treatment] = [:]
     ) {
         v = Self.formatVersion
         self.whose = whose
@@ -35,6 +39,7 @@ public struct CareLinkState: Codable, Equatable, Sendable {
         self.sensor = sensor
         self.pump = pump
         self.fromPump = fromPump
+        self.clocks = clocks
         self.entries = entries
     }
 

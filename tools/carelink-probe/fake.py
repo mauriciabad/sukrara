@@ -5,7 +5,7 @@
 """A fake CareLink (Medtronic's care partner cloud) for dev runs (docs/51 "Debug-only fakes"): synthetic data only,
 never a real account.
 
-    python3 tools/carelink-probe/fake.py [--port 8767]
+    python3 tools/carelink-probe/fake.py [--port 8767] [--tz 1]
     Mac:     SUKRARA_DEV_CARELINK=http://127.0.0.1:8767 (a dev run of Sukrara for Mac)
     Android: adb -s emulator-5554 reverse tcp:8767 tcp:8767
              adb -s emulator-5554 shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver \\
@@ -33,7 +33,8 @@ the URLs the fake hands out (discovery, SSO config) are the real-looking Medtron
 
 The glucose is a smooth curve (130 ± 70 mg/dL over 3 hours; the second patient an hour behind) on the pump's 5-min
 grid, each reading online ~85 s after its time, so a polling client sees a new one every 5 min. Pump times are local
-with no zone (UTC + `tz`). Every request is logged (time, method, path, answer).
+with no zone (UTC + `tz`), lastConduitDateTime on the phone's clock (`phone`), medicalDeviceTime and activeInsulin's
+time on the pump's. Every request is logged (time, method, path, answer).
 
 Change what it answers while it runs, `curl 'http://127.0.0.1:8767/_fake?key=value&…'` (`/_fake` alone shows the
 state and every token family):
@@ -50,7 +51,10 @@ state and every token family):
   patients  two (default: wearer_a, wearer_e) | one | none | pending (wearer_e's link not accepted yet)
   sensor    ok | warmup (a new sensor: an hour without readings, ~15 d left) | ended (CHANGE_SENSOR) | <days left>
   ttl       seconds a new access token lasts (default 10800)
-  tz        the pump clock's offset from UTC in hours (default 1)
+  tz        the pump's clock set by hand to this offset from UTC in hours (default 1), from now on: what it wrote
+            before keeps its stamps
+  phone     the phone's offset from UTC in hours (travel: lastConduitDateTime), or `pump` (default: the pump's)
+  rewrite   1 = every stamp on the pump's clock now (CareLink rewriting them after a clock change); 0 = as written
   lo        1 = one reading below 40 and one above 400 in the last hour
   reports   ok (default) | refused (403) | gone (404) | down (500) | page (a 200 maintenance page): the report API
   status    ready (default: NOT_READY once, then READY) | slow (NOT_READY 4 times) | failed | never
@@ -90,7 +94,7 @@ NOW0 = int(time.time())
 STATE = {"offline": 0, "offlineAt": None, "backfilled": [], "rotate": "on", "upgrade": 0, "down": 0, "ratelimit": 0,
          "role": "patient", "region": "eu", "patients": "two", "sensorStart": NOW0 - 3 * 86400,
          "sensorEnd": NOW0 - 3 * 86400 + LIFE, "ttl": 10800, "tz": 1.0, "lo": None, "reports": "ok", "status": "ready",
-         "history": 40}
+         "history": 40, "clocks": [(0, 1.0)], "phone": None, "rewrite": 0}
 REPORTS: dict[str, dict] = {}  # uuid -> {first, last, polls}
 CODES: dict[str, dict] = {}  # code -> {challenge, username, audience, redirect, expires}
 FAMILIES: list[dict] = []  # one per sign-in: username, role, region, refresh, old, access {token: expires}, revoked
@@ -148,8 +152,26 @@ def slot(at: float) -> int:
     return g - (g - PHASE) % 300
 
 
+def pump_tz(t: float) -> float:
+    """The pump's clock (hours from UTC) at real time t: set by hand, each `tz` from its moment on."""
+    tz = STATE["clocks"][0][1]
+    for at, h in STATE["clocks"]:
+        if t >= at:
+            tz = h
+    return tz
+
+
+def stamp(t: float, hours: float) -> str:
+    return datetime.fromtimestamp(t + round(hours * 3600), timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+
+
 def local(t: int) -> str:
-    return datetime.fromtimestamp(t + round(STATE["tz"] * 3600), timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    """What the pump wrote for real time t: on its clock then, or (`rewrite` 1) every stamp on its clock now."""
+    return stamp(t, pump_tz(time.time() if STATE["rewrite"] else t))
+
+
+def phone_tz() -> float:
+    return STATE["tz"] if STATE["phone"] is None else STATE["phone"]
 
 
 def marker(kind: str, t: int, values: dict, resources: dict | None = None) -> dict:
@@ -231,13 +253,15 @@ def payload(patient: str) -> dict:
     lr = rate(good, lag) if good is not None else 0
     ok_range = good is not None and 40 <= value(good, lag) <= 400
     pd = {
-        "lastConduitDateTime": local(upload) + ".000",
+        "lastConduitDateTime": stamp(upload - 2, phone_tz()) + ".000",
+        "medicalDeviceTime": (upload - 5 + round(pump_tz(upload) * 3600)) * 1000 + 55,
+        "lastMedicalDeviceDataUpdateServerTime": upload * 1000 + 412,
         "lastConduitUpdateServerDateTime": upload * 1000 + 412,
         "sgs": sgs,
         "lastSG": {"sg": 0} if blank else {"sg": value(good, lag), "timestamp": local(good)},
         "lastSGTrend": trend(lr) if not blank and good == seen and ok_range else "NONE",
         "activeInsulin": {"amount": -1 if offline else iob([t for t in grid if t <= seen], upload),
-                          "datetime": local(upload)},
+                          "datetime": stamp(upload - 5, pump_tz(upload))},
         "sensorState": sensor_state,
         "sensorDurationHours": left // 60,
         "sensorDurationMinutes": left,
@@ -619,8 +643,13 @@ class Handler(BaseHTTPRequestHandler):
                 STATE[k] = v
             elif k in ("upgrade", "down", "ratelimit", "ttl", "history"):
                 STATE[k] = int(v)
-            elif k == "tz":
+            elif k == "tz":  # the pump's clock set by hand now: what it wrote before keeps its stamps
                 STATE[k] = float(v)
+                STATE["clocks"].append((now, float(v)))
+            elif k == "phone":  # the phone's zone (travel); "pump" = the same as the pump's clock
+                STATE[k] = None if v == "pump" else float(v)
+            elif k == "rewrite":
+                STATE[k] = int(v)
             elif (k, v) in {("rotate", "on"), ("rotate", "off"), ("rotate", "reuse"), ("role", "patient"),
                             ("role", "carepartner"), ("region", "eu"), ("region", "us")} or \
                     (k == "patients" and v in LINKS):
@@ -636,7 +665,9 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port", type=int, default=8767)
+    ap.add_argument("--tz", type=float, default=1.0, help="the pump's clock from the start (hours from UTC)")
     args = ap.parse_args()
+    STATE["tz"], STATE["clocks"] = args.tz, [(0, args.tz)]
     httpd = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"fake CareLink on http://127.0.0.1:{args.port} (synthetic; Ctrl-C stops it)", flush=True)
     try:

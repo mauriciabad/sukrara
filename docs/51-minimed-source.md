@@ -264,7 +264,7 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
 | **`contracts/sources/minimed/notification.json`** (new) | **The reader fixture.** A synthetic `vocabulary` (unit words and the high / low phrases in 3 languages, incl. a comma decimal; arrow drawable names) plus cases `{snapshot, expect}`. `snapshot` = `{ongoing, channel, postTime, title, text, views: {sg_value: {shown, text}, sg_trend: {shown, drawable}, sg, updating, reconnecting_to_pump, message, message_icon, message_active_insulin_value, auto_mode_shield, plgm_state}}` (`null` = the layout is missing). `expect` = `{state: VALUE / HIGH / LOW / NO_VALUE / UPDATING / RECONNECTING / MESSAGE / NOT_RECOGNISED, mgdl, unit, arrows, iob, smartGuard, message, via: layout / text}`. Covers the spike's 236-case matrix in shape (languages × units × 7 arrows, high / low in 3 forms, the refusals, the text-only path, a foreign layout, a non-ongoing alert notification ignored) | Android `MiniMedReadTest` (pure JVM). Any future reader uses the same snapshot shape |
 | **`contracts/sources/minimed/slots.json`** (new) | Posts → readings. Inputs: `delay_s` 65 (measured 55–76), `settle_s` 5 (a burst of posts settles to its last), `slot_s` 300, `window` [40, 150] s after a slot, phase learning (median of `(post − 65) mod 300` over the last 6 value changes; reset when one is off by more than 30 s), the phase from CareLink when known. Sequences: the 20:19 double post (old glucose, then the new one 1 s later → one reading); steady glucose re-posted (one per slot, **only once the phase is known**); IOB-only posts mid-cycle ignored; reconnect → updating → `---` → value; an active notification found at connect | `MiniMedSlotsTest` |
 | **`contracts/sources/minimed/health.json`** (new) | The channels' states → the source's state and **which channel speaks** (a `MiniMedPath`: notification / careLink / none, like `LinkPath`). Notification states: `accessNeeded`, `appMissing`, `notPosting`, `pumpOutOfRange`, `noReading(message)`, `notRecognised`, `live`. CareLink: health.json's states. Cases include: access revoked with CareLink live (live through CareLink, plus a problem line); notification live with CareLink signed out (live, plus a quiet line) | `MiniMedHealthTest` + Mac (CareLink half only) |
-| **`contracts/sources/carelink/`** (new) | `discovery.json`: discover answer → region by country (`supportedCountries` → `CP[]`), SSO config, hosts checked against `*.minimed.eu` / `*.minimed.com`; a missing region gives `unsupportedCountry`. `auth.json`: authorize URL (PKCE S256, state, audience, `response_mode=query`), redirect parse (code + state match / `error=` / state mismatch), token answers, refresh (a rotated token stored **before** use; no `refresh_token` in the answer keeps the old one; 403 "Unknown or invalid refresh token" → `signedOut`; 429; 5xx). `calls.json`: `users/me` role → patient / carepartner, `links/patients` → pick (like `connections.json`), `display/message` outcomes (401 → refresh once, then `signedOut`; 403 "Upgrade application" → `retired`; 5xx → `server`). `display.json`: payload → readings with anchored times (`lastConduitUpdateServerDateTime` − `lastConduitDateTime` offset applied to pump-local stamps), `lastSGTrend` → rate, `sg: 0` / `--` = no reading, the **offline-blank payload** → no readings + `noNewReadings` with the conduit's last upload time, sensor life, `sensorState` → warming / ended, markers → treatments (D4, ids uuidV5(`carelink:<type>:<pump stamp>`)), the pump snapshot fields kept. `poll.json`: `headers` (`appVersion` 3.8.0, discovery path version), `cadence_s` 300, a timed margin of 90 s (+10 when late, max 150), `min_s` 120, `slow_s` 900 while the notification is live, `renewBefore_s` 300, backoff [60, 120, 300, 600], `rateLimited_min_s` 600, `retired_s` 3600 | `CareLinkContractTest` (Android `:core:data`), `CareLinkContractTests` (Mac CoreTests) |
+| **`contracts/sources/carelink/`** (new) | `discovery.json`: discover answer → region by country (`supportedCountries` → `CP[]`), SSO config, hosts checked against `*.minimed.eu` / `*.minimed.com`; a missing region gives `unsupportedCountry`. `auth.json`: authorize URL (PKCE S256, state, audience, `response_mode=query`), redirect parse (code + state match / `error=` / state mismatch), token answers, refresh (a rotated token stored **before** use; no `refresh_token` in the answer keeps the old one; 403 "Unknown or invalid refresh token" → `signedOut`; 429; 5xx). `calls.json`: `users/me` role → patient / carepartner, `links/patients` → pick (like `connections.json`), `display/message` outcomes (401 → refresh once, then `signedOut`; 403 "Upgrade application" → `retired`; 5xx → `server`). `display.json`: payload → readings with anchored times (`lastConduitUpdateServerDateTime` − `lastConduitDateTime` offset applied to pump-local stamps), `lastSGTrend` → rate, `sg: 0` / `--` = no reading, the **offline-blank payload** → no readings + `noNewReadings` with the conduit's last upload time, sensor life, `sensorState` → warming / ended, markers → treatments (D4, ids uuidV5(`carelink:<type>:<anchored epoch s>`)), the pump snapshot fields kept; the pump's own clock, pins and `reconcile` over timelines in **`clock.json`** ([Clocks](#clocks-travel-and-a-pump-clock-set-by-hand)). `poll.json`: `headers` (`appVersion` 3.8.0, discovery path version), `cadence_s` 300, a timed margin of 90 s (+10 when late, max 150), `min_s` 120, `slow_s` 900 while the notification is live, `renewBefore_s` 300, backoff [60, 120, 300, 600], `rateLimited_min_s` 600, `retired_s` 3600 | `CareLinkContractTest` (Android `:core:data`), `CareLinkContractTests` (Mac CoreTests) |
 | `contracts/settings/settings.json` | `source.kind` += `miniMed`. `source.careLinkCountry` (string, both), `source.careLinkPatient` (string, both; a care partner's pick), `source.careLinkSecret` (secret: Android `secure/careLinkSource`, Mac `keychain/careLinkSourceSecret`; never exported), `source.miniMedWear` (number `wear`, both), `source.miniMedTrust` (only android, internal: the MiniMed version that passed the self-check; or keep it in the typed state file instead). Then `python3 tools/settings/gen.py` | `SettingsSchemaTest(s)` |
 
 **M1, as built** (where it differs from the table):
@@ -459,6 +459,63 @@ actually the same, simply displayed as 2 in the source picker"):
 - **Scheduler**: the existing online-source pattern (`LibreLinkUpSource`: a loop inside the monitoring service while the hub collects). No WorkManager: it is the same foreground service, and the alerts need it anyway.
 - **Sensor life**: `maybeEnd`.
 - **Pump snapshot**: IOB + time, SmartGuard state, reservoir, batteries, `lastAlarm`. Kept in the typed state only, shown nowhere this round (§7).
+
+#### Clocks (travel and a pump clock set by hand)
+
+*2026-12-13, as built on both apps after a trip left one bolus twice, an hour apart (research and links: [49
+Clocks](49-minimed.md#clocks-travel-a-pump-clock-set-by-hand)).*
+
+**What happened.** Pump and phone on Cyprus time (UTC+2). On landing in Italy the phone went to UTC+1; the pump stayed
+on UTC+2 until she set it back by hand. Sukrara anchored the pump's stamps with `server − lastConduitDateTime`, the
+**phone's** offset, so from landing on every stamp was placed an hour late: the bolus moved to 09:07 (one id, moved),
+the newest readings were in the future (dropped, and they pushed `newestS` ahead, holding CareLink's next readings
+back). Once the pump was set back, CareLink listed the bolus under a **rewritten** stamp (the new clock), anchored
+right at 08:07: a new text, so a new id (`carelink:<type>:<stamp text>`), so a second entry beside the stale one.
+`tools/carelink-probe/fake.py` (`--tz 2`, then `phone=1`, `tz=1`, `rewrite=1`) replayed through the old rules gives
+exactly 08:07 and 09:07, and 63 readings an hour off when the stamps aren't rewritten.
+
+**Added** (`display.json`, `clock.json`; Android `CareLinkParse`, Mac `CareLink`):
+
+- **The pump's own clock anchors its stamps**: the phone's offset (whole minutes, stable) plus `zone_s`, the pump's
+  clock at its last status (`medicalDeviceTime`, else `activeInsulin.datetime`) against that status's server time,
+  rounded to whole quarter hours when within 180 s of one (else 0: drift or unclear, the phone's offset as before).
+- **Pins**: each stamp (reading `SG|<naive>|<mg/dL>`, entry `<type>|<naive>|<amount>`) keeps the time it was first
+  given (26 h, in the channel's state `clocks`). A stamp not seen before goes on the clock now, else on an earlier
+  answer's offset (`anchors`) that puts it after the last answer (written before a change, first seen after); a
+  rewritten stamp that lands on a pinned twin is that twin.
+- **Never in the future**: no reading after lastSG, no entry more than 300 s after the upload; `newestS` can't run
+  ahead of the upload.
+- **Ids by time**: `carelink:<type>:<anchored epoch s>`; two stamps of one bolus are one entry.
+- **The answer mirrors CareLink** (`reconcile`): inside the span an answer covers, a kept pump entry it no longer
+  lists is removed (Android: a deleted version; Mac: out of `fromPump`); an entry within 2 s of a kept one keeps that
+  one's id. This also clears the copy her phone already holds, without a migration (the first answer after the update;
+  while it is inside CareLink's 24 hours). A blank answer, one without markers, or one with an entry it can't place
+  removes nothing.
+- **Doubt, not guesses**: one answer on two clocks it can't tell apart (two readings on one slot; a reading newer than
+  lastSG on every known clock; with nothing pinned, a gap of whole quarter hours) places nothing unpinned up to there
+  (`ambiguousUntil`, kept): left out, never misplaced. The notification's readings carry the phone's own time and fill
+  in.
+- `tools/carelink-probe/fake.py`: `tz` sets the pump's clock from now on, `phone` the phone's zone, `rewrite` every
+  stamp on the clock now, `--tz` the clock from the start; `medicalDeviceTime` and its server time in the answer.
+- CareLink's CSV (52 D7): readings a set-back clock wrote for the minutes before it stay on the new clock.
+
+**Discarded**:
+
+- *`clientTimeZoneName`* (another bridge's anchor): a Windows zone name the account carries, not the pump's clock; 49
+  already said never the zone name.
+- *`displayTime` instead of `timestamp`* (xDrip+'s choice): one public answer has them 1 s apart on every marker,
+  another equal; with pins and ids by time either works, and nothing says which one a change rewrites.
+- *`TIME_CHANGE` markers*: no answer of hers has shown one; their two times would place the old clock exactly. Read
+  them when E5 sees one.
+- *Whole-hour rounding* (xDrip+): half-hour and 45-minute zones exist; quarter hours with a 180 s slack.
+- *Matching a bolus to one an hour away by amount alone*: a real second bolus of the same size an hour later would
+  vanish. Only a stamp first seen after the last answer may land on a twin a whole number of quarter hours away
+  (within 3 h).
+
+**Still open** (needs her phone or her answers): whether her v13 answer carries `medicalDeviceTime` /
+`lastMedicalDeviceDataUpdateServerTime` (else `activeInsulin.datetime` alone, which docs/49 saw), whether it rewrites
+markers' `timestamp` after a change and lists `TIME_CHANGE` markers; a fresh sign-in within 24 hours of a change while
+CareLink keeps the old stamps leaves that span out.
 
 #### Debug-only fakes (emulator, no pump)
 

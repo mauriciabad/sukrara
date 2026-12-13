@@ -264,6 +264,14 @@ one `New Device Time` (+1 h). Anchored by the phone's zone (UTC+1, nothing store
 readings added, 284 "already here" (the file's own readings under 2 min apart: 140 under a minute), 193 entries as
 *From your pump · read-only* at the pump's local times; the report showed the 14 days at once (after the reload fix).
 
+**A clock change, read again (2026-12-13, #216 travel report)**: her export has one `New Device Time` (Dec 5,
+10:39:52 → 11:39:53, +3601 s). Around it the Sensor section runs …10:22:17, then 11:27:18, 11:32:18, 11:37:18,
+11:42:18…: the three readings of the minutes before the change were written after it (one batch), on the new clock,
+seconds and all. D7's walk already keeps them for a change forward (they are past the old time); for a change **back**
+it moved them an hour early (they sit below the new time). Now the rows a reading's step (≤ 330 s) below the new
+clock's rows stay on it, and the old clock starts where the times jump up again
+(`carelink-csv.json` "…set forward / back by hand, the readings just before written after it").
+
 ## As built (H2, the online import, 2026-12-13)
 
 **X1 answered** (the friend's phone, its own CareLink Connect session, no sign-in): `users/me` 200 → `snapshotTimelinesRange`

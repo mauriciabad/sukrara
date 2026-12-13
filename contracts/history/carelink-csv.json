@@ -880,6 +880,244 @@
      "NG0000010X": 3600
     }
    }
+  },
+  {
+   "name": "the pump's clock set forward by hand, the readings just before written after it on the new clock",
+   "note": "rows the new clock wrote for minutes before the change follow its rows without a gap; past them, an hour set back shows as the times jumping up again",
+   "zone": "Asia/Nicosia",
+   "stored": [],
+   "csv": "﻿Last Name;First Name;Patient ID;System ID;Start Date;End Date;Device;MiniMed 780G MMT-1886;Hardware Version;A2.01;Firmware Version;10.00\r\n\"Example\";\"Alex\";\"\";\"\";\"01/12/2026 00:00:00\";\"14/12/2026 23:59:59\";\"Serial Number\";NG0000000X;Software Version;2.10W\r\nPatient DOB;;;;;;CGM;Instinct Go;Sensor Firmware Version;0.0.0.000\r\n\r\n\r\n-------;MiniMed 780G MMT-1886;Pump;NG0000011X;------- \r\nIndex;Date;Time;New Device Time;BG Source;BG Reading (mg/dL);Linked BG Meter ID;Basal Rate (U/h);Temp Basal Amount;Temp Basal Type;Temp Basal Duration (h:mm:ss);Bolus Type;Bolus Volume Selected (U);Bolus Volume Delivered (U);Bolus Duration (h:mm:ss);Prime Type;Prime Volume Delivered (U);Estimated Reservoir Volume after Fill (U);Alert;User Cleared Alerts;Suspend;Rewind;BWZ Estimate (U);BWZ Target High BG (mg/dL);BWZ Target Low BG (mg/dL);BWZ Carb Ratio (g/U);BWZ Insulin Sensitivity (mg/dL/U);BWZ Carb Input (grams);BWZ BG/SG Input (mg/dL);BWZ Correction Estimate (U);BWZ Food Estimate (U);BWZ Active Insulin (U);BWZ Status;System BG Check (mg/dL);Sensor Glucose (mg/dL);ISIG Value;Event Marker;Bolus Number;Bolus Cancellation Reason;BWZ Unabsorbed Insulin Total (U);Final Bolus Estimate;Scroll Step Size;Insulin Action Curve Time;Sensor System BG Check Rejected Reason;Preset Bolus;Bolus Source;BLE Network Device;Device Update Event;Network Device Associated Reason;Network Device Disassociated Reason;Network Device Disconnected Reason;Sensor Exception;Preset Temp Basal Name;Sensor State\r\n1.00000;2026/12/05;10:39:52;2026/12/05 11:39:52;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;\r\n2.00000;2026/12/05;10:20:40;;;;;;;;;Normal;2.000;2.000;;;;;;;;;;;;;;;;;;;;;;;;101;;;;;;;;MANUAL;;;;;;;;\r\n3.00000;2026/12/05;10:20:00;;;;;;;;;Normal;2.000;;;;;;;;;;;;;;;;;;;;;;;;;101;;;;;;;;MANUAL;;;;;;;;\r\n\r\n-------;MiniMed 780G MMT-1886;Sensor;NG0000011X;------- \r\nIndex;Date;Time;New Device Time;BG Source;BG Reading (mg/dL);Linked BG Meter ID;Basal Rate (U/h);Temp Basal Amount;Temp Basal Type;Temp Basal Duration (h:mm:ss);Bolus Type;Bolus Volume Selected (U);Bolus Volume Delivered (U);Bolus Duration (h:mm:ss);Prime Type;Prime Volume Delivered (U);Estimated Reservoir Volume after Fill (U);Alert;User Cleared Alerts;Suspend;Rewind;BWZ Estimate (U);BWZ Target High BG (mg/dL);BWZ Target Low BG (mg/dL);BWZ Carb Ratio (g/U);BWZ Insulin Sensitivity (mg/dL/U);BWZ Carb Input (grams);BWZ BG/SG Input (mg/dL);BWZ Correction Estimate (U);BWZ Food Estimate (U);BWZ Active Insulin (U);BWZ Status;System BG Check (mg/dL);Sensor Glucose (mg/dL);ISIG Value;Event Marker;Bolus Number;Bolus Cancellation Reason;BWZ Unabsorbed Insulin Total (U);Final Bolus Estimate;Scroll Step Size;Insulin Action Curve Time;Sensor System BG Check Rejected Reason;Preset Bolus;Bolus Source;BLE Network Device;Device Update Event;Network Device Associated Reason;Network Device Disassociated Reason;Network Device Disconnected Reason;Sensor Exception;Preset Temp Basal Name;Sensor State\r\n1.00000;2026/12/05;12:47:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;144;;;;;;;;;;;;;;;;;;;\r\n2.00000;2026/12/05;12:42:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;182;;;;;;;;;;;;;;;;;;;\r\n3.00000;2026/12/05;12:37:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;145;;;;;;;;;;;;;;;;;;;\r\n4.00000;2026/12/05;12:32:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;122;;;;;;;;;;;;;;;;;;;\r\n5.00000;2026/12/05;12:27:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;113;;;;;;;;;;;;;;;;;;;\r\n6.00000;2026/12/05;12:22:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;118;;;;;;;;;;;;;;;;;;;\r\n7.00000;2026/12/05;12:17:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;137;;;;;;;;;;;;;;;;;;;\r\n8.00000;2026/12/05;12:12:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;170;;;;;;;;;;;;;;;;;;;\r\n9.00000;2026/12/05;12:07:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;128;;;;;;;;;;;;;;;;;;;\r\n10.00000;2026/12/05;12:02:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;189;;;;;;;;;;;;;;;;;;;\r\n11.00000;2026/12/05;11:57:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;175;;;;;;;;;;;;;;;;;;;\r\n12.00000;2026/12/05;11:52:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;175;;;;;;;;;;;;;;;;;;;\r\n13.00000;2026/12/05;11:47:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;189;;;;;;;;;;;;;;;;;;;\r\n14.00000;2026/12/05;11:42:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;128;;;;;;;;;;;;;;;;;;;\r\n15.00000;2026/12/05;11:37:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;170;;;;;;;;;;;;;;;;;;;\r\n16.00000;2026/12/05;11:32:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;137;;;;;;;;;;;;;;;;;;;\r\n17.00000;2026/12/05;11:27:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;118;;;;;;;;;;;;;;;;;;;\r\n18.00000;2026/12/05;10:22:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;113;;;;;;;;;;;;;;;;;;;\r\n19.00000;2026/12/05;10:17:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;122;;;;;;;;;;;;;;;;;;;\r\n20.00000;2026/12/05;10:12:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;145;;;;;;;;;;;;;;;;;;;\r\n21.00000;2026/12/05;10:07:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;182;;;;;;;;;;;;;;;;;;;\r\n22.00000;2026/12/05;10:02:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;144;;;;;;;;;;;;;;;;;;;\r\n23.00000;2026/12/05;09:57:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;120;;;;;;;;;;;;;;;;;;;\r\n24.00000;2026/12/05;09:52:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;110;;;;;;;;;;;;;;;;;;;\r\n\r\n",
+   "expect": {
+    "readings": [
+     [
+      1796460737,
+      110
+     ],
+     [
+      1796461037,
+      120
+     ],
+     [
+      1796461337,
+      144
+     ],
+     [
+      1796461637,
+      182
+     ],
+     [
+      1796461937,
+      145
+     ],
+     [
+      1796462237,
+      122
+     ],
+     [
+      1796462537,
+      113
+     ],
+     [
+      1796462837,
+      118
+     ],
+     [
+      1796463137,
+      137
+     ],
+     [
+      1796463437,
+      170
+     ],
+     [
+      1796463737,
+      128
+     ],
+     [
+      1796464037,
+      189
+     ],
+     [
+      1796464337,
+      175
+     ],
+     [
+      1796464637,
+      175
+     ],
+     [
+      1796464937,
+      189
+     ],
+     [
+      1796465237,
+      128
+     ],
+     [
+      1796465537,
+      170
+     ],
+     [
+      1796465837,
+      137
+     ],
+     [
+      1796466137,
+      118
+     ],
+     [
+      1796466437,
+      113
+     ],
+     [
+      1796466737,
+      122
+     ],
+     [
+      1796467037,
+      145
+     ],
+     [
+      1796467337,
+      182
+     ],
+     [
+      1796467637,
+      144
+     ]
+    ],
+    "entries": [
+     [
+      "RapidInsulin",
+      2.0,
+      1796462400
+     ]
+    ],
+    "pumpEvents": 1,
+    "skipped": 0,
+    "offsets": {
+     "NG0000011X": 7200
+    }
+   }
+  },
+  {
+   "name": "the pump's clock set back by hand, the readings just before written after it on the new clock",
+   "note": "rows the new clock wrote for minutes before the change follow its rows without a gap; past them, an hour set back shows as the times jumping up again",
+   "zone": "Europe/Madrid",
+   "stored": [],
+   "csv": "﻿Last Name;First Name;Patient ID;System ID;Start Date;End Date;Device;MiniMed 780G MMT-1886;Hardware Version;A2.01;Firmware Version;10.00\r\n\"Example\";\"Alex\";\"\";\"\";\"01/12/2026 00:00:00\";\"14/12/2026 23:59:59\";\"Serial Number\";NG0000000X;Software Version;2.10W\r\nPatient DOB;;;;;;CGM;Instinct Go;Sensor Firmware Version;0.0.0.000\r\n\r\n\r\n-------;MiniMed 780G MMT-1886;Pump;NG0000011X;------- \r\nIndex;Date;Time;New Device Time;BG Source;BG Reading (mg/dL);Linked BG Meter ID;Basal Rate (U/h);Temp Basal Amount;Temp Basal Type;Temp Basal Duration (h:mm:ss);Bolus Type;Bolus Volume Selected (U);Bolus Volume Delivered (U);Bolus Duration (h:mm:ss);Prime Type;Prime Volume Delivered (U);Estimated Reservoir Volume after Fill (U);Alert;User Cleared Alerts;Suspend;Rewind;BWZ Estimate (U);BWZ Target High BG (mg/dL);BWZ Target Low BG (mg/dL);BWZ Carb Ratio (g/U);BWZ Insulin Sensitivity (mg/dL/U);BWZ Carb Input (grams);BWZ BG/SG Input (mg/dL);BWZ Correction Estimate (U);BWZ Food Estimate (U);BWZ Active Insulin (U);BWZ Status;System BG Check (mg/dL);Sensor Glucose (mg/dL);ISIG Value;Event Marker;Bolus Number;Bolus Cancellation Reason;BWZ Unabsorbed Insulin Total (U);Final Bolus Estimate;Scroll Step Size;Insulin Action Curve Time;Sensor System BG Check Rejected Reason;Preset Bolus;Bolus Source;BLE Network Device;Device Update Event;Network Device Associated Reason;Network Device Disassociated Reason;Network Device Disconnected Reason;Sensor Exception;Preset Temp Basal Name;Sensor State\r\n1.00000;2026/12/05;11:39:52;2026/12/05 10:39:52;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;\r\n2.00000;2026/12/05;11:20:40;;;;;;;;;Normal;2.000;2.000;;;;;;;;;;;;;;;;;;;;;;;;101;;;;;;;;MANUAL;;;;;;;;\r\n3.00000;2026/12/05;11:20:00;;;;;;;;;Normal;2.000;;;;;;;;;;;;;;;;;;;;;;;;;101;;;;;;;;MANUAL;;;;;;;;\r\n\r\n-------;MiniMed 780G MMT-1886;Sensor;NG0000011X;------- \r\nIndex;Date;Time;New Device Time;BG Source;BG Reading (mg/dL);Linked BG Meter ID;Basal Rate (U/h);Temp Basal Amount;Temp Basal Type;Temp Basal Duration (h:mm:ss);Bolus Type;Bolus Volume Selected (U);Bolus Volume Delivered (U);Bolus Duration (h:mm:ss);Prime Type;Prime Volume Delivered (U);Estimated Reservoir Volume after Fill (U);Alert;User Cleared Alerts;Suspend;Rewind;BWZ Estimate (U);BWZ Target High BG (mg/dL);BWZ Target Low BG (mg/dL);BWZ Carb Ratio (g/U);BWZ Insulin Sensitivity (mg/dL/U);BWZ Carb Input (grams);BWZ BG/SG Input (mg/dL);BWZ Correction Estimate (U);BWZ Food Estimate (U);BWZ Active Insulin (U);BWZ Status;System BG Check (mg/dL);Sensor Glucose (mg/dL);ISIG Value;Event Marker;Bolus Number;Bolus Cancellation Reason;BWZ Unabsorbed Insulin Total (U);Final Bolus Estimate;Scroll Step Size;Insulin Action Curve Time;Sensor System BG Check Rejected Reason;Preset Bolus;Bolus Source;BLE Network Device;Device Update Event;Network Device Associated Reason;Network Device Disassociated Reason;Network Device Disconnected Reason;Sensor Exception;Preset Temp Basal Name;Sensor State\r\n1.00000;2026/12/05;11:47:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;144;;;;;;;;;;;;;;;;;;;\r\n2.00000;2026/12/05;11:42:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;182;;;;;;;;;;;;;;;;;;;\r\n3.00000;2026/12/05;11:37:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;145;;;;;;;;;;;;;;;;;;;\r\n4.00000;2026/12/05;11:32:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;122;;;;;;;;;;;;;;;;;;;\r\n5.00000;2026/12/05;11:27:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;113;;;;;;;;;;;;;;;;;;;\r\n6.00000;2026/12/05;11:22:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;118;;;;;;;;;;;;;;;;;;;\r\n7.00000;2026/12/05;11:17:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;137;;;;;;;;;;;;;;;;;;;\r\n8.00000;2026/12/05;11:12:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;170;;;;;;;;;;;;;;;;;;;\r\n9.00000;2026/12/05;11:07:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;128;;;;;;;;;;;;;;;;;;;\r\n10.00000;2026/12/05;11:02:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;189;;;;;;;;;;;;;;;;;;;\r\n11.00000;2026/12/05;10:57:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;175;;;;;;;;;;;;;;;;;;;\r\n12.00000;2026/12/05;10:52:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;175;;;;;;;;;;;;;;;;;;;\r\n13.00000;2026/12/05;10:47:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;189;;;;;;;;;;;;;;;;;;;\r\n14.00000;2026/12/05;10:42:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;128;;;;;;;;;;;;;;;;;;;\r\n15.00000;2026/12/05;10:37:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;170;;;;;;;;;;;;;;;;;;;\r\n16.00000;2026/12/05;10:32:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;137;;;;;;;;;;;;;;;;;;;\r\n17.00000;2026/12/05;10:27:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;118;;;;;;;;;;;;;;;;;;;\r\n18.00000;2026/12/05;11:22:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;113;;;;;;;;;;;;;;;;;;;\r\n19.00000;2026/12/05;11:17:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;122;;;;;;;;;;;;;;;;;;;\r\n20.00000;2026/12/05;11:12:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;145;;;;;;;;;;;;;;;;;;;\r\n21.00000;2026/12/05;11:07:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;182;;;;;;;;;;;;;;;;;;;\r\n22.00000;2026/12/05;11:02:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;144;;;;;;;;;;;;;;;;;;;\r\n23.00000;2026/12/05;10:57:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;120;;;;;;;;;;;;;;;;;;;\r\n24.00000;2026/12/05;10:52:17;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;110;;;;;;;;;;;;;;;;;;;\r\n\r\n",
+   "expect": {
+    "readings": [
+     [
+      1796460737,
+      110
+     ],
+     [
+      1796461037,
+      120
+     ],
+     [
+      1796461337,
+      144
+     ],
+     [
+      1796461637,
+      182
+     ],
+     [
+      1796461937,
+      145
+     ],
+     [
+      1796462237,
+      122
+     ],
+     [
+      1796462537,
+      113
+     ],
+     [
+      1796462837,
+      118
+     ],
+     [
+      1796463137,
+      137
+     ],
+     [
+      1796463437,
+      170
+     ],
+     [
+      1796463737,
+      128
+     ],
+     [
+      1796464037,
+      189
+     ],
+     [
+      1796464337,
+      175
+     ],
+     [
+      1796464637,
+      175
+     ],
+     [
+      1796464937,
+      189
+     ],
+     [
+      1796465237,
+      128
+     ],
+     [
+      1796465537,
+      170
+     ],
+     [
+      1796465837,
+      137
+     ],
+     [
+      1796466137,
+      118
+     ],
+     [
+      1796466437,
+      113
+     ],
+     [
+      1796466737,
+      122
+     ],
+     [
+      1796467037,
+      145
+     ],
+     [
+      1796467337,
+      182
+     ],
+     [
+      1796467637,
+      144
+     ]
+    ],
+    "entries": [
+     [
+      "RapidInsulin",
+      2.0,
+      1796462400
+     ]
+    ],
+    "pumpEvents": 1,
+    "skipped": 0,
+    "offsets": {
+     "NG0000011X": 3600
+    }
+   }
   }
  ],
  "notCareLink": [
