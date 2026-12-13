@@ -7,16 +7,18 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
 
 /**
- * Sukrara's notification access (docs/51 "Access", "Rebind after process death or an update"): whether it is
- * granted, the page that grants it, whether Android may block it as a restricted setting (an app not installed by a
- * store: *Allow restricted settings* in App info first), and the rebind the system doesn't do by itself after the
- * process died or Sukrara updated.
+ * Sukrara's notification access (docs/51 "Access", "Restricted settings", "Rebind after process death or an update"):
+ * whether it is granted, the page that grants it, whether Android blocks it as a restricted setting (an install from a
+ * file: *Allow restricted settings* in App info first, [restriction]), and the rebind the system doesn't do by itself
+ * after the process died or Sukrara updated.
  */
 class ListenerAccess(
     private val context: Context,
@@ -40,15 +42,12 @@ class ListenerAccess(
             .addFlags(OWN_TASK)
 
     /**
-     * Android blocks notification access for an app installed from a file until *Allow restricted settings* (Android
-     * 13+): true when no store installed Sukrara (the GitHub build), so the help shows; Play installs never need it.
+     * Whether Android blocks the access as a restricted setting (docs/51 "Restricted settings"), from how Sukrara was
+     * installed: Android's own state (the `android:access_restricted_settings` app-op) is hidden from apps.
      */
-    fun mayBeRestricted(): Boolean {
-        val installer =
-            runCatching {
-                context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
-            }.getOrNull()
-        return installer == null || installer !in STORES
+    fun restriction(): AccessRestriction {
+        val source = runCatching { context.packageManager.getInstallSourceInfo(context.packageName) }.getOrNull()
+        return restrictionOf(source?.packageSource, source?.installingPackageName)
     }
 
     /** Asks the system to bind the listener again (after [NotificationListenerService.requestUnbind], or a lost bind). */
@@ -70,10 +69,29 @@ class ListenerAccess(
         }
     }
 
-    private companion object {
-        val STORES = setOf("com.android.vending", "org.fdroid.fdroid", "com.aurora.store")
+    internal companion object {
+        private val STORES = setOf("com.android.vending", "org.fdroid.fdroid", "com.aurora.store")
 
-        @Volatile var toggled = false
+        @Volatile private var toggled = false
+
+        /**
+         * [AccessRestriction] from the install's [packageSource] and its [installer]: a file install (the system's
+         * package installer, from a browser's download or a file manager) is restricted on Android 13+; a store's never
+         * (Play, or a store that says so: `PACKAGE_SOURCE_STORE`); anything else (adb, an installer app) only where the
+         * phone's maker lists trusted installers, which Sukrara can't see.
+         */
+        fun restrictionOf(
+            packageSource: Int?,
+            installer: String?,
+        ): AccessRestriction =
+            when {
+                packageSource == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE ||
+                    packageSource == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE -> AccessRestriction.Restricted
+
+                packageSource == PackageInstaller.PACKAGE_SOURCE_STORE || installer in STORES -> AccessRestriction.None
+
+                else -> AccessRestriction.Unsure
+            }
     }
 }
 

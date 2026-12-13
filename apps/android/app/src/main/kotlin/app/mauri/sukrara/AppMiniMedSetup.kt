@@ -52,7 +52,7 @@ class AppMiniMedSetup(
         ) { p, unit, asked, (careLinkConnected, own), only ->
             MiniMedSetup(
                 access = p.access,
-                restricted = p.restricted,
+                restriction = p.restriction,
                 installed = p.pkg != null,
                 version = p.versionName,
                 check = p.check?.takeIf { p.checking == null } ?: if (p.checking != null) MiniMedCheck.Checking else null,

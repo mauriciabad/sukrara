@@ -4,6 +4,9 @@
 package app.mauri.sukrara.feature.sharing.setup
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,12 +16,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.lifecycle.Lifecycle
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceGroup
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.share.owner.OwnerShareState
@@ -44,6 +49,8 @@ class MiniMedStepTest {
         kind: SourceKind = SourceKind.MiniMed,
         installed: Boolean = true,
         careLinkOnly: Boolean = false,
+        access: Boolean = true,
+        restriction: AccessRestriction = AccessRestriction.None,
     ) = SetupUi(
         step = step,
         index = 5,
@@ -60,7 +67,8 @@ class MiniMedStepTest {
         canBack = true,
         miniMed =
             MiniMedSetup(
-                access = true,
+                access = access,
+                restriction = restriction,
                 installed = installed,
                 careLinkOnly = careLinkOnly,
                 version = "1.0",
@@ -164,5 +172,73 @@ class MiniMedStepTest {
     fun `no MiniMed line on another source's alerts step`() {
         compose.setContent { SetupContent(ui(SetupStep.Alerts, SourceKind.Nightscout), SetupActions()) }
         compose.onNodeWithText("Your pump and MiniMed Mobile alert too", substring = true).assertDoesNotExist()
+    }
+
+    /** Away to a system page and back (the step pauses and resumes), then the settle before the step moves on. */
+    private fun awayAndBack(ms: Long) {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.mainClock.advanceTimeBy(ms)
+        compose.waitForIdle()
+    }
+
+    private fun stateOf(text: String) = state(text).getOrNull(SemanticsProperties.StateDescription)
+
+    @Test
+    fun `a store's install keeps the one access line`() {
+        compose.setContent { SetupContent(ui(SetupStep.Sensor, access = false), SetupActions()) }
+        compose.onNodeWithText("Try it once").assertDoesNotExist()
+        compose.onNodeWithText("Allow restricted settings").assertDoesNotExist()
+        assertEquals("To do", stateOf("Notification access"))
+    }
+
+    @Test
+    fun `a file install walks the steps past restricted settings, the access page again by itself`() {
+        val opened = mutableListOf<MiniMedScreen>()
+        var u by mutableStateOf(ui(SetupStep.Sensor, access = false, restriction = AccessRestriction.Restricted))
+        compose.setContent { SetupContent(u, SetupActions(miniMedOpen = { opened += it })) }
+        // the refusal first, said before it comes; App info's ⋮ has nothing until then
+        assertEquals("To do", stateOf("Try it once"))
+        assertEquals(LiveRegionMode.Polite, state("Try it once").getOrNull(SemanticsProperties.LiveRegion))
+        compose.onNodeWithText("App was denied access", substring = true).assertExists()
+        compose.onNodeWithText("Open App info").assertDoesNotExist()
+        compose.onNodeWithText("Allow").performScrollTo().performClick()
+        assertEquals(listOf(MiniMedScreen.Access), opened)
+        // back without access: refused, App info next
+        awayAndBack(500)
+        assertEquals("Done", stateOf("Try it once"))
+        compose.onNodeWithText("Open App info").performScrollTo().performClick()
+        assertEquals(MiniMedScreen.AppInfo, opened.last())
+        // back from App info: that step ticks and the access page opens again by itself
+        awayAndBack(1_200)
+        assertEquals("Done", stateOf("Allow restricted settings"))
+        assertEquals(listOf(MiniMedScreen.Access, MiniMedScreen.AppInfo, MiniMedScreen.Access), opened)
+        // still refused there (restricted settings not allowed after all): App info again
+        awayAndBack(500)
+        assertEquals("To do", stateOf("Allow restricted settings"))
+        compose.onNodeWithText("Open App info").assertExists()
+        // granted: every step ticks
+        u = ui(SetupStep.Sensor, access = true, restriction = AccessRestriction.Restricted)
+        compose.waitForIdle()
+        for (line in listOf("Try it once", "Allow restricted settings", "Notification access")) assertEquals(line, "Done", stateOf(line))
+    }
+
+    @Test
+    fun `another installer, the steps after a return without access`() {
+        val opened = mutableListOf<MiniMedScreen>()
+        compose.setContent {
+            SetupContent(
+                ui(SetupStep.Sensor, access = false, restriction = AccessRestriction.Unsure),
+                SetupActions(miniMedOpen = {
+                    opened +=
+                        it
+                }),
+            )
+        }
+        compose.onNodeWithText("Try it once").assertDoesNotExist()
+        compose.onNodeWithText("Allow").performScrollTo().performClick()
+        awayAndBack(500)
+        assertEquals("Done", stateOf("Try it once"))
+        compose.onNodeWithText("Open App info").assertExists()
     }
 }

@@ -543,6 +543,7 @@
     <string name="in_minimed_access">Notification access</string>
     <string name="in_minimed_on">On</string>
     <string name="in_minimed_off">Off: Sukrara can\'t read MiniMed Mobile</string>
+    <string name="in_minimed_off_restricted">Off: Android blocks it for apps installed from a file. Allow restricted settings first</string>
     <string name="in_minimed_notifications">Its notifications</string>
     <!-- Settings › Source › MiniMed while Developer options are on (docs/51 D9): the row opens them -->
     <string name="in_minimed_dev_title">Turn off developer options</string>

@@ -533,6 +533,7 @@
     <string name="in_minimed_access">Acceso a notificaciones</string>
     <string name="in_minimed_on">Activado</string>
     <string name="in_minimed_off">Desactivado: Sukrara no puede leer MiniMed Mobile</string>
+    <string name="in_minimed_off_restricted">Desactivado: Android lo bloquea en apps instaladas desde un archivo. Permite antes los ajustes restringidos</string>
     <string name="in_minimed_notifications">Sus notificaciones</string>
     <string name="in_minimed_dev_title">Desactivar las opciones para desarrolladores</string>
     <string name="in_minimed_dev_summary">Están activadas: MiniMed Mobile no se abrirá tras reiniciar o actualizarse.</string>

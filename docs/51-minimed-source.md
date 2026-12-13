@@ -91,8 +91,7 @@ Alerts → done. The step is a self-ticking checklist (the pattern of the move's
  [MiniMed icon] Read MiniMed Mobile
  (art: pump → phone with MiniMed's notification → Sukrara; a dot travels, Bluetooth only, no cloud)
  ✓ Notification access            Sukrara reads only MiniMed Mobile's notification.     [Allow]
-     Greyed out? Android blocks it for apps installed from a file:
-     App info › ⋮ › Allow restricted settings.                                    [Open App info]
+   (installed from a file: three steps in its place, "Restricted settings" below)
  ◌ MiniMed Mobile 3.4.0 checked   236 checks · glucose, arrow, active insulin
  ◌ Waiting for MiniMed's next reading · every 5 min
  ──────────────────────────────────────────────
@@ -101,9 +100,8 @@ Alerts → done. The step is a self-ticking checklist (the pattern of the move's
 ```
 
 - *Allow* opens the app's own access page (`ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`, API 30+, fallback to the
-  list [8]); the line re-reads on resume. The restricted-settings help shows only on the GitHub build, after a return
-  without access (Google's path: Settings › Apps › the app › More › *Allow restricted settings* [9]); Play installs
-  don't need it. xDrip+ users hit exactly this greyed toggle [7].
+  list [8]); the line re-reads on resume. Installed from a file, Android blocks it: *Restricted settings* below. xDrip+
+  users hit exactly this greyed toggle [7].
 - The check runs as soon as access is on (MiniMed's installed resources, MiniMed never started; docs/49 SelfTest).
 - *MiniMed shows mmol/L. Show mmol/L in Sukrara too?* *Switch* / *Keep* (once, when units differ; Sukrara converts
   either way).
@@ -112,6 +110,41 @@ Alerts → done. The step is a self-ticking checklist (the pattern of the move's
 - **Add CareLink** shows the two channels as lanes (the `DirectReadExplainer` pattern): *From the notification* pump →
   MiniMed → Sukrara, *About 1 min late*, *No internet needed*; *From CareLink* pump → MiniMed → CareLink → Sukrara,
   dashed hops, *About 1.5 min late*, *24 h back, boluses, meals*.
+
+**Restricted settings (#216)**: Android 13+ blocks notification access for an app installed from a file (the GitHub APK
+downloaded in a browser, a file manager): the access page shows the switch greyed, *Controlled by Restricted Setting*,
+and a tap says *App was denied access* · *Close* (PermissionController's Enhanced Confirmation dialog on Android 16+,
+all Sukrara runs on; 13–14 said *Restricted setting*). Only after that refusal does App info's ⋮ offer *Allow restricted
+settings*, confirmed with the screen lock (*Verify it's you*); then the switch works. Play installs never meet it, nor
+did adb debug builds, which is why the field test missed it. Measured on an Android 17 emulator (Files › the APK ›
+Install): `packageSource` 3 (`LOCAL_FILE`), the app-op `ACCESS_RESTRICTED_SETTINGS` *default* → *ignore* after the
+dialog → *allow* after App info. The app can't read that op (`setRestrictRead`, [R2]) nor Enhanced Confirmation's state
+(a `@SystemApi`), only its own `InstallSourceInfo.packageSource` ([R3]). So:
+- `ListenerAccess.restriction()`: `LOCAL_FILE` / `DOWNLOADED_FILE` → *Restricted*; `STORE` or a known store installer
+  → *None*; anything else (adb, Obtainium, an installer the phone's maker may not trust [R4]) → *Unsure*.
+- The checklist (`MiniMedStep` `AccessRows`): *Restricted* puts three self-ticking steps in the access line's place at
+  once, so the refusal is expected, not a scare; *Unsure* only after a return from the access page without access (that
+  refusal counts as the first step done); *None* keeps the one line.
+  1. *Try it once* · *Tap Allow, then Allow notification access. Android blocks apps installed from a file and says
+     “App was denied access”: tap Close and come back.* · **Allow** → ticks on return without access.
+  2. *Allow restricted settings* · *App info › ⋮ (top right) › Allow restricted settings, then your screen lock. Back
+     here, notification access opens again.* · **Open App info** (shown once step 1 is done: before it the menu is
+     empty) → ticks on return, and after a beat (the tick and its haptic seen first) the access page opens by itself.
+  3. *Notification access* · **Allow** → ticks with the access. Back from the access page still without it after step
+     2: step 2 is to do again (the person didn't finish in App info).
+  The steps tick from what the person did (`RestrictedPhase`), never from Android's hidden state; once shown they stay
+  to the end. Android's words are quoted as Android 17 shows them, English and Spain Spanish (*Se ha denegado el acceso
+  a la aplicación*, *Cerrar*, *Información de la aplicación*, *Permitir ajustes restringidos*, *Permitir acceso a las
+  notificaciones*), read from the emulator's Settings and PermissionController resources; *⋮* stays a symbol (OEM menus
+  differ in name, not in look: One UI and HyperOS keep App info › ⋮ [R5]).
+- Settings › Source's *Notification access* row: restricted and off → *Off: Android blocks it for apps installed from
+  a file. Allow restricted settings first*, and the tap opens the checklist (*Unsure*: the plain *Off*, the same
+  tap); home's *Sukrara can't read notifications* · **Allow** opens the checklist the same way. Otherwise both open
+  the access page directly.
+- Not used: `pm install --package-source`, Android's `SHOW_RESTRICTED_SETTING_DIALOG` (13–14: firing it restricts an app
+  that wasn't), ECM's dialog intent (signature permission); Google's help page [9] (it doesn't say the switch must be
+  tried first). Other listener apps (xDrip+, Gadgetbridge, KDE Connect) only point to forum or wiki steps [R6]. Sources
+  [R1]–[R6] under *Engineering* below; the menu appears only after the refusal [R1].
 
 **CareLink sign-in (both apps, J1 add / J2 / J5)**: *Sign in to CareLink*: *Region* row, the line *Use a login no
 other device or app uses: a new sign-in ends the older one.* (J5 adds *A care partner account just for Sukrara: she
@@ -161,7 +194,7 @@ reasons and *CareLink* path badge; the sensor section as LibreLinkUp's. The wear
 | State | Seen on | Words (en) | Exit |
 |---|---|---|---|
 | Access off (never, or revoked) | checklist, Settings, home reason, notification line | *Sukrara can't read notifications* | *Allow* → the access page |
-| Restricted (GitHub build) | checklist | the greyed-out help | *Open App info* → *Allow restricted settings* |
+| Restricted (installed from a file) | checklist (Settings › Source and home's *Allow* lead there) | *Try it once* / *Allow restricted settings* / *Notification access* | *Allow* → *App was denied access* → *Close* → back (ticks) → *Open App info* → ⋮ › *Allow restricted settings* → screen lock → back (ticks; the access page opens again) → the switch → back (ticks) |
 | Listener unbound (after an update / reboot) | — first, then Settings | *Notification access stopped after an update. Turn it off and on.* | rebind by itself (rebind, then the component toggle, as other listeners do [10]); else *Open* |
 | MiniMed not installed | Settings, home | *MiniMed Mobile isn't on this phone.* | *Change source* / CareLink |
 | MiniMed not posting (> 6 min, access on) | home reason, Settings, no-data alert title | *No notification from MiniMed Mobile since 21:04. It may be closed, or its status notification off.* | *Open MiniMed Mobile*, *Its notifications* (MiniMed's app notification page); clears with a post |
@@ -182,7 +215,8 @@ reasons and *CareLink* path badge; the sensor section as LibreLinkUp's. The wear
 | Before the first unlock | existing notice | *Unlock to resume MiniMed* | unlock |
 
 **FEATURES.md "States and exits" draft**: Source → *MiniMed Mobile* (on this phone) → *Read MiniMed Mobile*:
-*Allow* → the access page → back (ticks) / greyed out → *Open App info* → *Allow restricted settings* → back; the check
+*Allow* → the access page → back (ticks) / installed from a file: *Try it once* → *Open App info* → *Allow restricted
+settings* → back (the access page again) → back (ticks); the check
 → passed / failed (*Send report*, *Later*); *Waiting for MiniMed's next reading* → *Reading received* → *Continue*;
 *Later* → home's *Finish setup*; Back → the picker, nothing stored. *Add CareLink* → *Sign in to CareLink* →
 Medtronic's page → signed in → (several) *Whose glucose?* → *Reading …* / closed or Back (nothing saved) / refused →
@@ -223,7 +257,9 @@ movement with fades [13]). No sounds beyond the alerts.
 | Row (online group) | *MiniMed CareLink* · *Glucose, boluses and meals · about 2 min late · nothing arrives while CareLink is down* | *MiniMed CareLink* · *Glucosa, bolos y comidas · unos 2 min tarde · no llega nada mientras CareLink no funcione* |
 | Step title | *Read MiniMed Mobile* | *Leer MiniMed Mobile* |
 | Access | *Notification access* · *Sukrara reads only MiniMed Mobile's notification.* · *Allow* | *Acceso a notificaciones* · *Sukrara solo lee la notificación de MiniMed Mobile.* · *Permitir* |
-| Restricted | *Greyed out? Android blocks it for apps installed from a file: App info › ⋮ › Allow restricted settings.* · *Open App info* | *¿Aparece en gris? Android lo bloquea en apps instaladas desde un archivo: Información de la app › ⋮ › Permitir ajustes restringidos.* · *Abrir información* |
+| Restricted, step 1 | *Try it once* · *Tap Allow, then Allow notification access. Android blocks apps installed from a file and says “App was denied access”: tap Close and come back.* | *Pruébalo una vez* · *Toca Permitir y luego Permitir acceso a las notificaciones. Android bloquea las apps instaladas desde un archivo y dice «Se ha denegado el acceso a la aplicación»: toca Cerrar y vuelve.* |
+| Restricted, step 2 | *Allow restricted settings* · *App info › ⋮ (top right) › Allow restricted settings, then your screen lock. Back here, notification access opens again.* · *Open App info* | *Permitir ajustes restringidos* · *Información de la aplicación › ⋮ (arriba a la derecha) › Permitir ajustes restringidos y luego tu bloqueo de pantalla. Al volver, se abre otra vez el acceso a las notificaciones.* · *Abrir información de la aplicación* |
+| Restricted, Settings | *Off: Android blocks it for apps installed from a file. Allow restricted settings first* | *Desactivado: Android lo bloquea en apps instaladas desde un archivo. Permite antes los ajustes restringidos* |
 | Check | *Checked with MiniMed Mobile 3.4.0* · *Check again* | *Comprobado con MiniMed Mobile 3.4.0* · *Comprobar de nuevo* |
 | Waiting | *Waiting for MiniMed's next reading · every 5 min* | *Esperando la próxima lectura de MiniMed · cada 5 min* |
 | Add CareLink | *Add CareLink* · *The last 24 hours, exact times, boluses, meals and sensor life. Needs internet.* | *Añadir CareLink* · *Las últimas 24 horas, horas exactas, bolos, comidas y vida del sensor. Necesita internet.* |
@@ -415,7 +451,7 @@ actually the same, simply displayed as 2 in the source picker"):
 | | **`minimed/MiniMedVocabularyLoader.kt`** | `createPackageContext` → ids, unit words and phrases in every locale MiniMed carries, arrow masks; cached per `longVersionCode` in `cacheDir` |
 | | **`minimed/MiniMedSelfCheck.kt`** | port of `SelfTestActivity`: MiniMed's real layout filled with its own strings × locales × units × arrows × states + refusals. Runs **before trusting** a new `longVersionCode` (checked on every post; `PACKAGE_REPLACED` / `ADDED` are not delivered to manifest receivers since API 26, so a context-registered receiver lives in the listener). Fail → `notRecognised`; no resource names (layers 1–2 gone) → text-only, "reduced" |
 | | **`minimed/MiniMedFeed.kt`** | the process-wide hand-off from listener to source (a `StateFlow` of posts plus the connected flag); last post kept in the typed state `minimed-source` |
-| | **`minimed/ListenerAccess.kt`** | granted? (`NotificationManager.isNotificationListenerAccessGranted`); `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`; restricted-settings hint when not installed by a store (`getInstallSourceInfo`; Android 13+ blocks notification access for sideloaded APKs until *Allow restricted settings*); rebind watchdog |
+| | **`minimed/ListenerAccess.kt`** | granted? (`NotificationManager.isNotificationListenerAccessGranted`); `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`; App info; `restriction()` from `getInstallSourceInfo().packageSource` ("Restricted settings"); rebind watchdog |
 | | **`minimed/DevOptionsWatch.kt`** | `Settings.Global.DEVELOPMENT_SETTINGS_ENABLED` / `ADB_ENABLED` + `ContentObserver`, read-only (MiniMed's blocker, docs/49) |
 | | **`minimed/CareLinkChannel.kt`** | poll loop (timed like `LluPoll`, `slow_s` while the notification is live), single-flight refresh `Mutex`, write-before-use |
 | | **`minimed/CareLinkAccount.kt`**, **`CareLinkTreatments.kt`** | secure store; markers → `TreatmentRecord` via `carelink` (upsert by id, a moving 24 h window, never deleted when the window leaves) |
@@ -571,7 +607,7 @@ The states are health.json's online states plus `warmingUp`. The phone's notific
 |---|---|---|
 | Reader (pure) | `MiniMedReadTest` over `notification.json`; `MiniMedSlotsTest`; `MiniMedHealthTest` | — |
 | Extractor + vocabulary + self-check | Robolectric `MiniMedExtractorTest` with a synthetic layout in `:integrations/src/debug/res` (no strings: the text is set at runtime); `MiniMedSelfCheckTest` against the same | **New Q33 MiniMed source**: emulator + `tools/minimed-fake` (every language / unit / arrow / state, double post, access revoked → granted, Sukrara update → rebind, the fake "updated" with a renamed id → `notRecognised`); then her phone (below) |
-| Listener lifecycle | Robolectric `ShadowNotificationListenerService` for connect, post, remove and unbind / rebind; `ListenerAccessTest` | Q33: process kill (`am kill`), reboot, revoke in Settings, restricted settings on a sideloaded GitHub APK |
+| Listener lifecycle | Robolectric `ShadowNotificationListenerService` for connect, post, remove and unbind / rebind; `ListenerAccessTest` (install source → restriction), `RestrictedPhaseTest`, `RestrictedStepsTest`, `MiniMedStepTest` (the walk) | Q33: process kill (`am kill`), reboot, revoke in Settings, restricted settings on an APK installed through the package installer |
 | CareLink client | `CareLinkContractTest` (MockWebServer) over `carelink/*.json`; refresh race (two callers, one refresh); lost-response retry | Q33 against `fake.py`: sign-in via Auth Tab **and** WebView (an emulator with Chrome < 137 or no Chrome), offline blank → backfill, signed out, upgrade |
 | Source + hub | `MiniMedSourceTest` (both channels, D2 snapping, no duplicate after backfill), `NonLinkSourceTest` / `AppSourcesTest` / `SourceRecordLifeTest` rows, `GlucoseHubTest` | Q30 (source picker walk) and Q19 (states and exits) with MiniMed |
 | Mac | contract + source + AppModel tests; `SourcesTests` | Q6 panel states; E4 on the App Store build |
@@ -619,7 +655,7 @@ and checks, so each lands complete. Agents in worktrees from `next`, two at a ti
 | Refresh-token reuse revokes the session (a crash between the token answer and the write; two devices; a restored backup) | write-before-use, a single-flight `Mutex`, the secret never exported; E2 measures the reuse interval |
 | The same CareLink login on the phone and the Mac signs each other out; the CareLink Connect app on the same account too | E2 confirms it. The UX says so: the Mac follows the phone through Sukrara, or uses a care partner account |
 | Medtronic refuses an `appVersion` / discovery version, or maintenance (2026-12-18 17:00–17:45) / outages | `retired` → `stopped` ("an update of Sukrara may fix it"), constants in `poll.json`, 5xx → `unreachable`. The notification channel is unaffected |
-| GitHub builds: restricted settings block notification access; OEMs that don't rebind | the restricted-settings hint from the install source, the rebind watchdog, Q33 on a sideloaded build |
+| GitHub builds: restricted settings block notification access; OEMs that don't rebind | the three steps from the install source ("Restricted settings"), the rebind watchdog, Q33 on a file-installed build |
 | A testing session with adb triggers MiniMed's Developer Options blocker on her phone | E1 / M6 without adb; `DevOptionsWatch` warns her |
 | A wrong value from a misread notification | refuse, never guess (range, unit, title cross-check); the self-check; the pinned certificate |
 | Times on the phone's clock vs CareLink's server-anchored grid | snapping uses CareLink's offset mapped to the phone clock; the existing `clockBehind` state covers a wrong clock |
@@ -670,6 +706,7 @@ Engineering:
 - ASWebAuthenticationSession on macOS: [AppAuth-iOS #715](https://github.com/openid/AppAuth-iOS/issues/715) (headerdoc: register the scheme **or** pass it as `callbackURLScheme`), [Apple forum 808304](https://developer.apple.com/forums/thread/808304) (fails silently in a sandboxed app), [Apple forum 679251](https://forums.developer.apple.com/forums/thread/679251)
 - Auth0 rotation: [Configure Refresh Token Rotation](https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-rotation) (leeway off by default), [reuse within the interval](https://support.auth0.com/center/s/article/Failed-token-exchange-when-reusing-an-older-refresh-token-within-leeway-period)
 - Restricted settings: [Android Authority, Android 15](https://www.androidauthority.com/android-15-restricted-settings-sideloading-3481098/), [9to5Google](https://9to5google.com/2024/09/12/android-15-sideloaded-apps-restrictions/)
+- Restricted settings in AOSP and elsewhere (#216, cited in "Restricted settings" above): [R1] the menu only after a refusal: [AppInfoDashboardFragment (17)](https://android.googlesource.com/platform/packages/apps/Settings/+/refs/heads/android17-release/src/com/android/settings/applications/appinfo/AppInfoDashboardFragment.java), [ActionDisabledByAppOpsDialog (14)](https://android.googlesource.com/platform/packages/apps/Settings/+/refs/heads/android14-release/src/com/android/settings/ActionDisabledByAppOpsDialog.java), [EnhancedConfirmationDialogActivity (17)](https://android.googlesource.com/platform/packages/modules/Permission/+/refs/heads/android17-release/PermissionController/src/com/android/permissioncontroller/ecm/EnhancedConfirmationDialogActivity.kt); [R2] the op is read-restricted: [AppOpsManager](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/android/app/AppOpsManager.java), ECM a system API: [system-current.txt](https://android.googlesource.com/platform/packages/modules/Permission/+/refs/heads/android17-release/framework-s/api/system-current.txt); [R3] which installs: [EnhancedConfirmationService (17)](https://android.googlesource.com/platform/packages/modules/Permission/+/refs/heads/android17-release/service/java/com/android/ecm/EnhancedConfirmationService.java), [InstallPackageHelper (13)](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android13-release/services/core/java/com/android/server/pm/InstallPackageHelper.java), [InstallRepository (the package installer's source)](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/packages/PackageInstaller/src/com/android/packageinstaller/v2/model/InstallRepository.kt), [ComputerEngine (`getInstallSourceInfo`)](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/services/core/java/com/android/server/pm/ComputerEngine.java), the strings: [PermissionController en](https://android.googlesource.com/platform/packages/modules/Permission/+/refs/heads/android17-release/PermissionController/res/values/strings.xml) / [es](https://android.googlesource.com/platform/packages/modules/Permission/+/refs/heads/android17-release/PermissionController/res/values-es/strings.xml), [Settings en](https://android.googlesource.com/platform/packages/apps/Settings/+/refs/heads/android17-release/res/values/strings.xml) / [es](https://android.googlesource.com/platform/packages/apps/Settings/+/refs/heads/android17-release/res/values-es/strings.xml); [R4] trusted installers: [enhanced-confirmation.xml](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/data/etc/enhanced-confirmation.xml) (empty in AOSP), [Rubify #4 (adb install restricted on an Android 16 tablet)](https://github.com/V-inn/Rubify/pull/4), [F-Droid's session installer (`PACKAGE_SOURCE_STORE`)](https://github.com/f-droid/fdroidclient/blob/bad280d9b8ae5fabfc20ff9631bc47a25b309bf7/app/src/main/kotlin/org/fdroid/install/SessionInstallManager.kt); [R5] One UI / HyperOS: [CleanBrowsing](https://cleanbrowsing.org/support/mobile/disable-restricted-settings-android), [Samsung Community](https://us.community.samsung.com/t5/Discussions/Restricted-Settings-missing/m-p/3125819), [HyperRear](https://github.com/Nerzouille/HyperRear-Unlocker); [R6] other apps: [xDrip+ #2627](https://github.com/NightscoutFoundation/xDrip/discussions/2627), [AAPS docs](https://androidaps.readthedocs.io/en/latest/CompatibleCgms/DexcomG7.html), [Gadgetbridge wiki](https://codeberg.org/Freeyourgadget/Gadgetbridge/wiki/Notifications), [KDE Connect](https://discuss.kde.org/t/kde-connect-on-android-wont-allow-device-app-notifications-permission/2077), [Kvaesitso](https://kvaesitso.mm20.de/docs/user-guide/troubleshooting/restricted-settings.html), [GlucoDataHandler #329](https://github.com/pachi81/GlucoDataHandler/issues/329)
 - Listener rebind: [listenbrainz-android #772](https://github.com/metabrainz/listenbrainz-android/issues/772) / [#773](https://github.com/metabrainz/listenbrainz-android/pull/773), [kRon PR #21](https://github.com/arontz/kRon/pull/21) (component toggle)
 - Android 17 Advanced Protection only blocks AccessibilityService, not listeners: [Android Authority](https://www.androidauthority.com/android-17-beta-2-advanced-protection-mode-accessibility-apps-3648860/)
 - MiniMed packages `.eu` / `.us`, one signing key: [APKPure eu](https://apkpure.com/minimed%E2%84%A2-mobile/com.medtronic.diabetes.minimedmobile.eu/download), [APKPure us](https://apkpure.com/minimed%E2%84%A2-mobile-us/com.medtronic.diabetes.minimedmobile.us/download/2.9.0) (mirrors; E6 confirms on her phone)

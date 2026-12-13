@@ -1276,8 +1276,6 @@ private fun route(
             openSystemScreen(context, Settings.ACTION_BLUETOOTH_SETTINGS)
         }
 
-        // MiniMed's way out: Sukrara's access page, MiniMed Mobile, its notification settings (Settings › Source when
-        // MiniMed isn't there)
         // the notification read too (CareLink kept), then its step: the access to allow, the check
         HomeAction.ReadMiniMedMobile -> {
             home.readMiniMedMobile()
@@ -1294,8 +1292,11 @@ private fun route(
             }
         }
 
+        // MiniMed's way out: Sukrara's access page, MiniMed Mobile, its notification settings (Settings › Source when
+        // MiniMed isn't there; the checklist when Android may block the access as a restricted setting: its steps)
         HomeAction.MiniMedAccess, HomeAction.OpenMiniMed, HomeAction.MiniMedNotifications -> {
-            home.miniMedScreen(action)?.let { open(context, it) } ?: backStack.push(SourceKey)
+            home.miniMedScreen(action)?.let { open(context, it) }
+                ?: backStack.push(if (action == HomeAction.MiniMedAccess) SetupStepRoute(SetupStep.Sensor) else SourceKey)
         }
 
         HomeAction.OpenDateSettings -> {

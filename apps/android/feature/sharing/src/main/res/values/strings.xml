@@ -824,7 +824,10 @@
     <string name="sh_setup_minimed_body">Sukrara reads the glucose MiniMed Mobile shows in its notification, here on this phone, and CareLink adds the last 24 hours, boluses and meals. Your pump keeps the sensor and its alarms.</string>
     <string name="sh_setup_minimed_access">Notification access</string>
     <string name="sh_setup_minimed_access_why">Sukrara reads only MiniMed Mobile\'s notification.</string>
-    <string name="sh_setup_minimed_restricted">Greyed out? Android blocks it for apps installed from a file: App info › ⋮ › Allow restricted settings.</string>
+    <string name="sh_setup_minimed_try">Try it once</string>
+    <string name="sh_setup_minimed_try_text">Tap Allow, then Allow notification access. Android blocks apps installed from a file and says “App was denied access”: tap Close and come back.</string>
+    <string name="sh_setup_minimed_restricted">Allow restricted settings</string>
+    <string name="sh_setup_minimed_restricted_text">App info › ⋮ (top right) › Allow restricted settings, then your screen lock. Back here, notification access opens again.</string>
     <string name="sh_setup_minimed_app_info">Open App info</string>
     <string name="sh_setup_minimed_check">Check MiniMed Mobile %1$s</string>
     <string name="sh_setup_minimed_check_why">Sukrara checks it reads this version right before it shows a value from it.</string>

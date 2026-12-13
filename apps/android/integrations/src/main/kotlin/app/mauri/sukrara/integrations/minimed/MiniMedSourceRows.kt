@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.designsystem.icons.Service
@@ -35,7 +36,10 @@ import app.mauri.sukrara.core.designsystem.R as DsR
 class MiniMedSourceActions(
     /** *MiniMed Mobile*: setup's *Read MiniMed Mobile* on its own (the checklist). */
     val openChecklist: () -> Unit = {},
-    /** Sukrara's notification access page (*Allow*; turning it off is *Also saved on this phone*'s). */
+    /**
+     * Sukrara's notification access page (*Allow*; turning it off is *Also saved on this phone*'s). Where Android may block
+     * it as a restricted setting, the row opens [openChecklist] instead.
+     */
     val openAccess: () -> Unit = {},
     val checkAgain: () -> Unit = {},
     val sendReport: () -> Unit = {},
@@ -80,7 +84,8 @@ fun MiniMedNotificationSwitch(
  * The MiniMed Mobile section of your MiniMed's Settings › Source (docs/51 "Android, Settings › Source › MiniMed"; the
  * CareLink section follows it, the same page whichever picker row was picked): *Read MiniMed Mobile's notification*
  * ([reading]; off = CareLink alone, the picker's *MiniMed CareLink* in use), and while it's on *Status* with the
- * channel's state in words (the checklist on its own), *Notification access* (*On* / *Off*, its page), *Checked with*
+ * channel's state in words (the checklist on its own), *Notification access* (*On* / *Off*, its page; where Android may
+ * block it as a restricted setting, the checklist with the steps past it), *Checked with*
  * (*Check again*, or what failed with *Send report* and *Check for updates*), the way out of each state (*Open MiniMed
  * Mobile*, *Its notifications*, *Turn off* Developer options); then the sensor.
  */
@@ -172,12 +177,21 @@ private fun MiniMedChannelRows(
                 Unit
             }
         }
-        // nothing to allow until MiniMed Mobile is on this phone (its row says so and opens the step's way forward)
+        // nothing to allow until MiniMed Mobile is on this phone (its row says so and opens the step's way forward);
+        // where Android may block it as a restricted setting, the checklist with the steps past it
         if (page.pkg != null) {
+            val restricted = !page.access && page.restriction != AccessRestriction.None
             NavigationRow(
                 stringResource(R.string.in_minimed_access),
-                actions.openAccess,
-                summary = stringResource(if (page.access) R.string.in_minimed_on else R.string.in_minimed_off),
+                if (restricted) actions.openChecklist else actions.openAccess,
+                summary =
+                    stringResource(
+                        when {
+                            page.access -> R.string.in_minimed_on
+                            page.restriction == AccessRestriction.Restricted -> R.string.in_minimed_off_restricted
+                            else -> R.string.in_minimed_off
+                        },
+                    ),
                 icon = if (page.access) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
                 warning = !page.access,
             )

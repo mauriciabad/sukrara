@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.minimed
 
 import android.content.Context
 import android.content.res.Resources
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +28,7 @@ class AndroidMiniMedPhone(
 
     override fun accessGranted(): Boolean = access.granted()
 
-    override fun mayBeRestricted(): Boolean = access.mayBeRestricted()
+    override fun restriction(): AccessRestriction = access.restriction()
 
     override fun vocabulary(
         pkg: String,

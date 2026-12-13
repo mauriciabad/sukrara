@@ -252,7 +252,8 @@ preparation, TestFlight first), sandboxed and updated by the Mac App Store, so w
 and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](docs/FEATURES.md#mac-app-store-version-mac)).
 
 - **Android** (Android 16+, arm64): from [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara), or download `Sukrara-<version>.apk` on the phone and open it; allow installs from
-  your browser when asked. Updates install over the old version and keep your data. With
+  your browser when asked. Installed this way, Android blocks the notification access MiniMed Mobile needs until you
+  allow restricted settings: setup walks you through it. Updates install over the old version and keep your data. With
   [Obtainium](https://obtainium.imranr.dev/), add `https://github.com/mauriciabad/sukrara`.
 - **Mac** (Apple Silicon, macOS 15+): download `Sukrara-<version>.dmg` and drag **Sukrara** onto **Applications**.
   It's signed with a Developer ID and notarized by Apple, so it opens like any other app. Sukrara lives in the menu

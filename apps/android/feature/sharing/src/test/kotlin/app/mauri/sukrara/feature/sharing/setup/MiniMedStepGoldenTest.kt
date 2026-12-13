@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
@@ -58,40 +59,44 @@ class MiniMedStepGoldenTest {
 
     private val facts = SetupFacts(spec = SourceSpec(Person.Yours, SourceKind.MiniMed), ownSensorLive = false, hasIdentity = true)
 
-    private fun ui(step: SetupStep) =
-        SetupUi(
-            step = step,
-            index = if (step == SetupStep.Alerts) 6 else 5,
-            count = 6,
-            facts = facts,
-            record = SetupRecord(),
-            readiness = AlertReadiness(emptySet()),
-            alerts = AlertThresholds(AlertSettings()),
-            gate = RestoreGate.evaluate(false),
-            share = OwnerShareState.NoIdentity,
-            restore = RestoreUi.Idle,
-            busy = false,
-            single = false,
-            canBack = true,
-            miniMed =
-                MiniMedSetup(
-                    access = true,
-                    installed = true,
-                    version = "1.0",
-                    check = MiniMedCheck.Passed,
-                    passed = 282,
-                    total = 282,
-                    devOptions = true,
-                    channel = MiniMedChannelState.NoReading,
-                    message = "Sensor out of touch",
-                    messageLang = "en",
-                ),
-        )
+    private fun ui(
+        step: SetupStep,
+        restricted: Boolean = false,
+    ) = SetupUi(
+        step = step,
+        index = if (step == SetupStep.Alerts) 6 else 5,
+        count = 6,
+        facts = facts,
+        record = SetupRecord(),
+        readiness = AlertReadiness(emptySet()),
+        alerts = AlertThresholds(AlertSettings()),
+        gate = RestoreGate.evaluate(false),
+        share = OwnerShareState.NoIdentity,
+        restore = RestoreUi.Idle,
+        busy = false,
+        single = false,
+        canBack = true,
+        miniMed =
+            MiniMedSetup(
+                access = !restricted,
+                restriction = if (restricted) AccessRestriction.Restricted else AccessRestriction.None,
+                installed = true,
+                version = "1.0",
+                check = MiniMedCheck.Passed,
+                passed = 282,
+                total = 282,
+                devOptions = true,
+                channel = MiniMedChannelState.NoReading,
+                message = "Sensor out of touch",
+                messageLang = "en",
+            ),
+    )
 
     private fun shot(
         name: String,
         dark: Boolean,
         step: SetupStep,
+        restricted: Boolean = false,
     ) {
         val options =
             RoborazziComposeOptions {
@@ -100,7 +105,7 @@ class MiniMedStepGoldenTest {
             }
         captureRoboImage("build/goldens/$name.png", GOLDEN, options) {
             SukraraTheme(dark = dark, dynamic = false) {
-                CompositionLocalProvider(LocalReducedMotion provides true) { SetupContent(ui(step), SetupActions()) }
+                CompositionLocalProvider(LocalReducedMotion provides true) { SetupContent(ui(step, restricted), SetupActions()) }
             }
         }
     }
@@ -110,6 +115,10 @@ class MiniMedStepGoldenTest {
 
     @Test
     fun stepDark() = shot("minimed-step-dark", dark = true, SetupStep.Sensor)
+
+    /** A file install (#216): the steps past restricted settings in the access line's place. */
+    @Test
+    fun restrictedLight() = shot("minimed-step-restricted-light", dark = false, SetupStep.Sensor, restricted = true)
 
     @Test
     fun alertsLineLight() = shot("minimed-alerts-light", dark = false, SetupStep.Alerts)

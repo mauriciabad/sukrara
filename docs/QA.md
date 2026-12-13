@@ -1570,6 +1570,17 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       Remove animations); *Allow* opens Sukrara's own access page; back, the line ticks (confirm haptic); the check's
       ring fills with the count, then *Checked with MiniMed Mobile 1.0 · N checks*; a fake post ticks *Reading
       received*; *Continue*. TalkBack reads each line with *Done* / *To do* / *Working*.
+- [ ] Restricted settings (#216): uninstall, push the debug APK to `/sdcard/Download`, install it from the Files app
+      (`dumpsys package app.mauri.sukrara` → `packageSource=3`), set a PIN (`locksettings set-pin 1234`). The step shows
+      *Try it once*, *Allow restricted settings*, *Notification access* in place of the one line; *Allow* → the
+      switch → *App was denied access* → *Close* → back: step 1 ticks (haptic) and *Open App info* shows → ⋮ › *Allow
+      restricted settings* → the PIN → back: step 2 ticks, the access page opens by itself → the switch → *Allow* →
+      back: all ticked, the check runs. Back from the reopened page without the switch: step 2 to do again. Access
+      revoked (`cmd notification disallow_listener …`) and the op reset (`cmd appops set app.mauri.sukrara
+      ACCESS_RESTRICTED_SETTINGS default`): Settings › Source › *Notification access* says *Off: Android blocks it…* and
+      opens the steps, home's *Allow* too. Spanish (`setprop persist.sys.locale es-ES` as root, then `stop; start`):
+      the steps quote Android's words (*Se ha denegado el acceso a la aplicación*, *Cerrar*, *Permitir ajustes
+      restringidos*). An `adb install`: the one line until a return without access.
 - [ ] Every fake state reads right on home (once the value hides), Settings › Source and the checklist: value with each
       arrow (0, ±1..3), `high` / `low` (HI / LO), `novalue`, `updating`, `reconnecting` (*Pump out of range of the
       phone · since …*), `message` (MiniMed's words quoted), `warmup` (*Warming up*), the fake's double post (one

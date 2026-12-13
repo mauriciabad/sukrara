@@ -1467,11 +1467,18 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   broadcasts.
 - **Setup** (*Read MiniMed Mobile and CareLink*, in place of the sensor step): the path art (the pump → MiniMed Mobile → Sukrara, a
   drop running it, *About 1 min late*, *No internet needed*), then a checklist that ticks by itself: *Notification
-  access* (*Allow* opens Sukrara's own access page; the restricted-settings help only for an install no store made,
-  after a return without access), *Checked with MiniMed Mobile 3.4.0* (a ring filling as the checks run, the count
+  access* (*Allow* opens Sukrara's own access page), *Checked with MiniMed Mobile 3.4.0* (a ring filling as the checks run, the count
   beside it; *Check again*), *Waiting for MiniMed's next reading · every 5 min* → *Reading received*. Developer options
   on (or USB debugging): a warning with *Turn off* (MiniMed won't open after a restart). MiniMed showing another unit:
-  *MiniMed shows mmol/L. Show mmol/L in Sukrara too?* once. *Continue* once access is on and the check passed. With
+  *MiniMed shows mmol/L. Show mmol/L in Sukrara too?* once. *Continue* once access is on and the check passed.
+  Installed from a file (the GitHub APK through a browser or a file manager; `InstallSourceInfo.packageSource`), Android
+  blocks notification access as a restricted setting (#216, docs/51 "Restricted settings"): three self-ticking steps
+  take the access line's place at once, in Android's own words: *Try it once* (*Allow*, then *Allow notification
+  access*: Android says *App was denied access*, *Close*; ticks on the return without access), *Allow restricted
+  settings* (*Open App info* once step 1 is done: *App info › ⋮ (top right) › Allow restricted settings*, then the
+  screen lock; ticks on return, and after a beat the access page opens by itself), *Notification access* (*Allow*;
+  ticks with the access; back still without it: step 2 to do again). Installed by adb or an app that isn't a store: the
+  same steps only after a return without access (step 1 done). A store's install (Play): the one line. With
   MiniMed Mobile on the phone the source picker marks *MiniMed Mobile* *Recommended* (not *Sukrara reads your sensor*:
   the pump keeps its sensor). The permissions step lists no Bluetooth (only reading your sensor needs it). The alerts
   step says *Your pump and MiniMed Mobile alert too. Sukrara's alerts come about 1 min after theirs.* (D6; Sukrara's
@@ -1481,7 +1488,9 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   On: offline and about a minute sooner*, or *Off: MiniMed Mobile isn't on this phone*; turning it on opens the
   checklist step when the access or the check is still to do; off leaves CareLink alone at once); while on: *Status*
   (the state in words; opens the checklist), *Notification access* (*On* / *Off*; hidden while MiniMed Mobile isn't
-  installed), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
+  installed; off where Android may block it as a restricted setting: *Off: Android blocks it for apps installed from a
+  file. Allow restricted settings first* when installed from a file, and the tap opens the checklist with its steps,
+  as home's *Sukrara can't read notifications* · *Allow* does), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
   MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off developer options* while they are on; then
   *Sensor* and the *MiniMed CareLink* section (below). Another source in use, or the notification not read: *Also saved
   on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
@@ -1559,8 +1568,12 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   reaches those readings it stays empty and is asked again every 2 hours.
 
 **States and exits**: a span left out after a pump clock change → nothing to do: it fills by itself (*Bring back 90
-days* on the CareLink page also asks now; *Stop* there stops it, *Continue* resumes). Source → *MiniMed Mobile* → *Read MiniMed Mobile and CareLink*: *Allow* → Sukrara's access page
-→ back (the line ticks) / greyed out → *Open App info* → *Allow restricted settings* → back; the check runs → passed
+days* on the CareLink page also asks now; *Stop* there stops it, *Continue* resumes). Source → *MiniMed Mobile* → *Read
+MiniMed Mobile and CareLink*: *Allow* → Sukrara's access page → back (the line ticks) / installed from a file (adb or
+another installer: after a return without access) → *Try it once*: *Allow* → *App was denied access* → *Close* → back
+(ticks) → *Open App info* → ⋮ › *Allow restricted settings* → screen lock → back (ticks; the access page opens again) →
+the switch → back (ticks) / back without it → *Open App info* again; Settings › Source's *Notification access* and
+home's *Allow* lead to these steps; the check runs → passed
 (*Check again*) / failed (*Send report*, *Check for updates*, *Check again*; an update of Sukrara); *Waiting for
 MiniMed's next reading* → *Reading received* → *Continue*; *Later* → home's *Finish setup*; Back → the picker (the
 source stays as picked, *Where it comes from* changes it). Live: nothing to do. MiniMed Mobile not installed → *Install

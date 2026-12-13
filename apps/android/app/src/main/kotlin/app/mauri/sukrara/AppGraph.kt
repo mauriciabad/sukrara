@@ -37,6 +37,7 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
@@ -1473,10 +1474,24 @@ class AppGraph(
             miniMedIntent = { action ->
                 val pkg = integrations.miniMedPhone.installed()
                 when (action) {
-                    HomeAction.MiniMedAccess -> integrations.miniMedPhone.access.page()
-                    HomeAction.OpenMiniMed -> pkg?.let { MiniMedApp.open(app, it) }
-                    HomeAction.MiniMedNotifications -> pkg?.let(MiniMedApp::notifications)
-                    else -> null
+                    // restricted settings may block it: the checklist instead (null), where the steps past them are
+                    HomeAction.MiniMedAccess -> {
+                        integrations.miniMedPhone.access
+                            .takeIf { it.restriction() == AccessRestriction.None }
+                            ?.page()
+                    }
+
+                    HomeAction.OpenMiniMed -> {
+                        pkg?.let { MiniMedApp.open(app, it) }
+                    }
+
+                    HomeAction.MiniMedNotifications -> {
+                        pkg?.let(MiniMedApp::notifications)
+                    }
+
+                    else -> {
+                        null
+                    }
                 }
             },
             maintenanceAhead = { integrations.libreLinkUpSource.maintenanceAhead },

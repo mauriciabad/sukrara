@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
@@ -71,7 +72,7 @@ class MiniMedSourceTest {
 
         override fun accessGranted() = access
 
-        override fun mayBeRestricted() = false
+        override fun restriction() = AccessRestriction.None
 
         override fun vocabulary(
             pkg: String,

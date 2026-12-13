@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedFacts
@@ -64,8 +65,8 @@ interface MiniMedPhone {
     /** Sukrara's notification access. */
     fun accessGranted(): Boolean
 
-    /** Android may block the access as a restricted setting (no store installed Sukrara): the help shows. */
-    fun mayBeRestricted(): Boolean
+    /** Android's restricted settings on the access (an install from a file): the steps past them show. */
+    fun restriction(): AccessRestriction
 
     /** MiniMed's words at [versionCode] (on [worker]), null when they can't be loaded. */
     fun vocabulary(
@@ -169,7 +170,7 @@ data class MiniMedChecking(
 data class MiniMedPage(
     val access: Boolean = false,
     val connected: Boolean = false,
-    val restricted: Boolean = false,
+    val restriction: AccessRestriction = AccessRestriction.None,
     val pkg: String? = null,
     val versionName: String? = null,
     val check: MiniMedCheck? = null,
@@ -647,7 +648,7 @@ class MiniMedSource(
             MiniMedPage(
                 access = access,
                 connected = connected,
-                restricted = phone.mayBeRestricted(),
+                restriction = phone.restriction(),
                 pkg = pkg,
                 versionName = pkg?.let(phone::versionName),
                 check = check,
