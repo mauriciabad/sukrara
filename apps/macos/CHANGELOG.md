@@ -4,6 +4,41 @@ Each release of Sukrara for Mac (GitHub tag `mac-v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.20.0 — 2026-12-13
+
+- **Arrow style: the number of arrows like a MiniMed pump, or 45° steps like a FreeStyle Libre**: Settings ›
+  Readings › *Arrow style* offers *Number of arrows* (one, two or three straight arrows up or down by how fast glucose
+  moves, none when steady) and *45° steps* (the arrow flat, at 45° or straight, doubled when very fast) besides
+  *Precise angle* (Sukrara's arrow turning at any angle), for every source. Each style shows a live preview of a rise and a fall; the card, widgets, notification, status bar and menu bar
+  all draw it, and the words and alerts stay the same (#295).
+- **Metrics show the week and the month**: unless you changed them, the main metric beside the value is now time in
+  range over 7 days and the second over 30 days (were 1 and 7 days); without a recent treatment, the last
+  treatment's place shows today's time in range (was 30 days) ([#282](https://github.com/mauriciabad/sukrara/issues/282)).
+- **MiniMed CareLink as a source**: a MiniMed 780G's glucose through CareLink, with the boluses and meals given on the pump (read-only) and the sensor's end. Sign in on Medtronic's own page (Sukrara never sees the password); a care partner account reads the person it follows. If your phone runs Sukrara, follow the phone instead ([docs/51](../../docs/51-minimed-source.md)). Readings and boluses keep their real times when you travel or set the pump's clock by hand, and a bolus is never listed twice.
+- **Your first days: today's metric at full strength, and your history one tap away**: while your metrics don't have
+  enough readings yet (the 7-day one needs 42 h), *No recent treatment*'s 1-day time in range is the card's only metric
+  and is drawn at full strength instead of dimmed. On Android, home also offers *Bring back 90 days from CareLink*
+  (LibreView, Nightscout) once, so your metrics, graph and reports fill in at once.
+- **Insulin amounts exactly as dosed**: a pump's bolus shows every decimal it was given (1.95u, 1.725u, 0.025u;
+  Spanish 1,95u) on the chart, the last-treatment slot, widgets, the notification, the treatments list and the Mac's
+  panel and Treatments window, and TalkBack / VoiceOver say it the same; it was rounded to one decimal (1.95u showed
+  as 2u). The CSV export keeps every decimal too (#216).
+- **LibreLinkUp's delay, said one way**: the source list, the setup and the direct-vs-LibreLinkUp explainer now all say
+  *about 30 s late*, from the measured delay (it used to say 10 seconds, 30 seconds or a minute, depending on the page).
+- **Settings › Source keeps its layout while a new source connects**: picking Nightscout, LibreLinkUp or MiniMed
+  CareLink no longer pulls the window's sections to its edge; the sign-in shows as rows of its own section, like the
+  rest of the window (#216).
+- **Widgets during a warm-up**: the Mac widgets show the sensor's warm-up countdown again instead of staying blank
+  until the first reading.
+- **No more "old" value just before a MiniMed reading**: a value turns old (struck through and grey) once the source's
+  next reading is overdue, never before 5 min. A source that sends every 5 min and about a minute late (MiniMed's
+  notification or CareLink, a Dexcom, a 5-minute Nightscout uploader) no longer shows its value as old for the last
+  minute before each new one, also right after setup; a missed reading still shows as old about a minute after it was due. 1-minute sensors
+  are unchanged (#216).
+- **Time in range in whole numbers**: the rings beside the value (card, widgets, lock screen, notification, Live Update,
+  Mac menu bar dropdown and widgets) show whole percentages only, never decimals like *70,3*; 100 is still only for all
+  of the time in range (#297).
+
 ## 0.19.1 — 2026-12-03
 
 - **Published again**: this release replaces the previous version's GitHub release, which was removed when the repository's history was slimmed ([#254](https://github.com/mauriciabad/sukrara/issues/254)); nothing changed in it.

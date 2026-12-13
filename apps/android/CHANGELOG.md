@@ -4,6 +4,65 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.21.0 — 2026-12-13
+
+- **Arrow style: the number of arrows like a MiniMed pump, or 45° steps like a FreeStyle Libre**: Settings ›
+  Readings › *Arrow style* offers *Number of arrows* (one, two or three straight arrows up or down by how fast glucose
+  moves, none when steady) and *45° steps* (the arrow flat, at 45° or straight, doubled when very fast) besides
+  *Precise angle* (Sukrara's arrow turning at any angle), for every source. Each style shows a live preview of a rise and a fall; the card, widgets, notification, status bar and menu bar
+  all draw it, and the words and alerts stay the same (#295).
+- **CareLink history in one tap**: with MiniMed as the source and its CareLink signed in, *Import history* downloads
+  your last 90 days from CareLink (glucose, manual boluses and the wizard's carbs; never an automatic dose) with the
+  sign-in you already have, two weeks at a time, showing the days done. *Stop* or a lost connection keeps what was
+  added, and *Continue* asks only for the days left. Also *Bring back 90 days* on the CareLink page and in setup.
+- **History from CareLink**: *Import history* (and setup's *Bring your history back* for MiniMed) reads CareLink's
+  *Data export (CSV)*: the sensor's glucose, the pump's manual boluses and the bolus wizard's carbs, as read-only
+  *From your pump* entries; never an automatic dose. Several files at once, each pump on its own clock, never twice
+  with what CareLink already brought.
+- **Metrics show the week and the month**: unless you changed them, the main metric beside the value is now time in
+  range over 7 days and the second over 30 days (were 1 and 7 days); without a recent treatment, the last
+  treatment's place shows today's time in range (was 30 days) ([#282](https://github.com/mauriciabad/sukrara/issues/282)).
+- **MiniMed CareLink**: set up together with MiniMed Mobile's notification, CareLink adds the last 24 hours, exact
+  times, the boluses and meals given on the pump (read-only, never the automatic doses) and the sensor's end. With
+  MiniMed Mobile on an iPhone, *MiniMed CareLink* (under *Online*) reads your glucose from CareLink alone; Settings ›
+  Source turns the notification reading on or off at any time. Or follow
+  someone's MiniMed 780G through CareLink with a care partner account. Sign in on Medtronic's own page: Sukrara never sees the password
+  ([docs/51](../../docs/51-minimed-source.md)). Readings and boluses keep their real times when you travel or set the pump's
+  clock by hand, and a bolus is never listed twice.
+- **MiniMed 780G as a source**: Sukrara reads your glucose from MiniMed Mobile's notification on this phone, offline,
+  about a minute after your pump: pick *MiniMed Mobile* as the source and allow notification access. Sukrara checks each
+  MiniMed Mobile version on your phone before it shows a value from it, and says plainly when it can't read one
+  ([docs/51](../../docs/51-minimed-source.md)).
+- **Your first days: today's metric at full strength, and your history one tap away**: while your metrics don't have
+  enough readings yet (the 7-day one needs 42 h), *No recent treatment*'s 1-day time in range is the card's only metric
+  and is drawn at full strength instead of dimmed. On Android, home also offers *Bring back 90 days from CareLink*
+  (LibreView, Nightscout) once, so your metrics, graph and reports fill in at once.
+- **Imported history shows at once**: after *Import history* adds readings, home's graph and glucose report show them
+  right away (they used to wait up to an hour, or for the app to start again).
+- **Insulin amounts exactly as dosed**: a pump's bolus shows every decimal it was given (1.95u, 1.725u, 0.025u;
+  Spanish 1,95u) on the chart, the last-treatment slot, widgets, the notification, the treatments list and the Mac's
+  panel and Treatments window, and TalkBack / VoiceOver say it the same; it was rounded to one decimal (1.95u showed
+  as 2u). The CSV export keeps every decimal too (#216).
+- **LibreLinkUp's delay, said one way**: the source list, the setup and the direct-vs-LibreLinkUp explainer now all say
+  *about 30 s late*, from the measured delay (it used to say 10 seconds, 30 seconds or a minute, depending on the page).
+- **No Live Update chip you didn't choose after a restart**: with *Status bar text* (or another choice than the chip),
+  the glucose notification no longer turns into the Live Update chip after the phone restarts, until Sukrara was
+  force-stopped ([#280](https://github.com/mauriciabad/sukrara/issues/280)).
+- **No more "old" value just before a MiniMed reading**: a value turns old (struck through and grey) once the source's
+  next reading is overdue, never before 5 min. A source that sends every 5 min and about a minute late (MiniMed's
+  notification or CareLink, a Dexcom, a 5-minute Nightscout uploader) no longer shows its value as old for the last
+  minute before each new one, also right after setup; a missed reading still shows as old about a minute after it was due. 1-minute sensors
+  are unchanged (#216).
+- **Time in range in whole numbers**: the rings beside the value (card, widgets, lock screen, notification, Live Update,
+  Mac menu bar dropdown and widgets) show whole percentages only, never decimals like *70,3*; 100 is still only for all
+  of the time in range (#297).
+- **Back from Android's settings returns to Sukrara**: allowing an alert permission (the battery exemption, notifications,
+  Bluetooth…) no longer leaves you on a Settings page another app had open.
+- **Status bar value readable on every wallpaper**: with root, the value's range colour now follows whether the status
+  bar's icons are white or black (not the light or dark theme), as light tints beside white icons and deep shades beside
+  black ones, so a low stays readable on a coloured wallpaper or app bar
+  ([#284](https://github.com/mauriciabad/sukrara/issues/284)).
+
 ## 0.20.0 — 2026-12-04
 
 - **Quicker messages to the Garmin watch**: Sukrara sends the glucose history packed, a character per reading instead of a number, and the watch app's day of it as many points as its chart can show (every 5 minutes for the last 12 hours, every 10 before): the watch app's message for a full day is a third smaller (3.8 → 2.6 KB) and reaches the watch seconds sooner. Sukrara's Garmin apps need their update with the same watch format (6); until then they keep the current glucose and say to update them, as the Garmin page does ([#255](https://github.com/mauriciabad/sukrara/issues/255)).
