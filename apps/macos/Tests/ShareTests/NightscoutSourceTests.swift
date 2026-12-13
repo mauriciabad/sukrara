@@ -38,6 +38,25 @@ import Testing
         let entriesStatus = Mutex(200)
         /// How many times a JWT was handed out.
         let jwts = Mutex(0)
+        /// Entries answer every 5 minutes of the asked range (`$gte` to `$lt` or `nowMs`), newest first, `count` at most.
+        let ranged = Mutex(false)
+        let nowMs = Mutex(0.0)
+        /// The status a read-back page (an upper `$lt`) gets, and how long it takes.
+        let pullStatus = Mutex(200)
+        let pullDelay = Mutex(0.0)
+
+        func rangedEntries(_ r: FakeNightscoutHTTP.Request) -> Data {
+            let count = Int(r.query("count") ?? "") ?? 10
+            let gte = Double(r.query("find[date][$gte]") ?? "") ?? 0
+            let lt = Double(r.query("find[date][$lt]") ?? "") ?? (nowMs.withLock { $0 } + 1)
+            var t = floor((lt - 1) / 300_000) * 300_000
+            var out: [[String: Any]] = []
+            while t >= gte && out.count < count {
+                out.append(["type": "sgv", "sgv": 120, "date": t, "device": "xDrip-DexcomG7"])
+                t -= 300_000
+            }
+            return json(out)
+        }
 
         func json(_ any: Any) -> Data { (try? JSONSerialization.data(withJSONObject: any)) ?? Data() }
 
@@ -56,6 +75,13 @@ import Testing
                 || r.headers["api-secret"] == NightscoutApi.secretHeaders("long-api-secret")["api-secret"]
             guard signed else { return (401, Data(), [:]) }
             switch (r.method, path) {
+            case ("GET", "/api/v1/entries/sgv.json") where r.query("find[date][$lt]") != nil:
+                Thread.sleep(forTimeInterval: pullDelay.withLock { $0 })
+                let status = pullStatus.withLock { $0 }
+                guard status == 200 else { return (status, Data(), [:]) }
+                return (200, ranged.withLock { $0 } ? rangedEntries(r) : entriesJSON.withLock { $0 }, [:])
+            case ("GET", "/api/v1/entries/sgv.json") where ranged.withLock({ $0 }):
+                return (200, rangedEntries(r), [:])
             case ("GET", "/api/v1/entries/sgv.json"):
                 let status = entriesStatus.withLock { $0 }
                 guard status == 200 else { return (status, Data(), status == 429 ? ["Retry-After": "600"] : [:]) }
@@ -346,5 +372,86 @@ import Testing
         #expect(NightscoutApi.outcome(status: 302) == .server)
         #expect(NightscoutApi.outcome(status: 403) == .refused)
         #expect(NightscoutApi.retryAfter(["retry-after": "120"], now: .now) == 120)
+    }
+
+    // MARK: the automatic history fill (#299)
+
+    func ranged(_ site: Site) -> Site {
+        site.ranged.withLock { $0 = true }
+        site.nowMs.withLock { $0 = clock.now.timeIntervalSince1970 * 1000 }
+        return site
+    }
+
+    func pulls(_ r: Rig) -> [FakeNightscoutHTTP.Request] {
+        r.http.requests.filter { $0.path == "/api/v1/entries/sgv.json" && $0.query("find[date][$lt]") != nil }
+    }
+
+    @Test func aFreshMacFillsItsMissingDaysByItselfThenAsksNothing() async throws {
+        let site = ranged(Site())
+        let r = rig(site)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        let s = try #require(await wait(r.source) { $0.fill == .fills && !pulls(r).isEmpty })
+        #expect(s.bringingBackSince == nil)
+        // the 30 days before the live day are in the store, from the site's own read-back
+        let old = try await r.store.load(since: clock.now.addingTimeInterval(-31 * 86_400))
+        #expect(old.filter { $0.t < clock.now.addingTimeInterval(-86_400) }.count > 8000)
+        let state = try JSONDecoder().decode(
+            NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
+        #expect((state.fill?.settled.count ?? 0) >= 29)
+        // later reads: nothing missing, nothing asked
+        let asked = pulls(r).count
+        clock.advance(by: 3_600)
+        site.nowMs.withLock { $0 = clock.now.timeIntervalSince1970 * 1000 }
+        await r.source.retry()
+        _ = await wait(r.source) { $0.lastAnswer == clock.now }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(pulls(r).count == asked)
+        await r.source.set(nil)
+    }
+
+    @Test func aStopSticksUntilThePersonBringsTheHistoryBack() async throws {
+        let site = ranged(Site())
+        site.pullDelay.withLock { $0 = 0.2 }
+        let r = rig(site)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        _ = try #require(await wait(r.source) { $0.fill == .running })
+        await r.source.stopBringingBack()
+        let stopped = try #require(await wait(r.source) { $0.fill == .stopped })
+        #expect(stopped.bringingBackSince == nil)
+        let asked = pulls(r).count
+        #expect(asked <= 2)
+        // a day later: the reads go on, nothing comes back by itself
+        site.pullDelay.withLock { $0 = 0 }
+        clock.advance(by: 86_400)
+        site.nowMs.withLock { $0 = clock.now.timeIntervalSince1970 * 1000 }
+        await r.source.retry()
+        _ = await wait(r.source) { $0.lastAnswer == clock.now }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(pulls(r).count == asked)
+        // *Bring Back 31 Days*: it reads back, and fills by itself again after
+        await r.source.bringBack()
+        _ = try #require(await wait(r.source) { $0.fill == .fills && pulls(r).count > asked })
+        await r.source.set(nil)
+    }
+
+    @Test func aFailedReadBackBacksOffAndLeavesTheGlucoseAlone() async throws {
+        let site = ranged(Site())
+        site.pullStatus.withLock { $0 = 500 }
+        let r = rig(site)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        let s = try #require(await wait(r.source) { $0.fill == .retrying })
+        #expect(s.outcome == .ok && s.health(at: clock.now) == .live)
+        // within the hour: not again
+        let asked = pulls(r).count
+        clock.advance(by: 40 * 60)
+        site.nowMs.withLock { $0 = clock.now.timeIntervalSince1970 * 1000 }
+        await r.source.retry()
+        _ = await wait(r.source) { $0.lastAnswer == clock.now }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(pulls(r).count == asked)
+        await r.source.set(nil)
     }
 }

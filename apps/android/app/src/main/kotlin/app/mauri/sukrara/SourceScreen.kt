@@ -274,6 +274,7 @@ internal fun SourceScreen(
                                     graph.integrations.nightscoutSource.pullHistory(graph.clock.now().minus(java.time.Duration.ofDays(90)))
                                 }
                             },
+                            stopPull = graph.integrations.nightscoutSource::stopPull,
                         ),
                     )
                 }

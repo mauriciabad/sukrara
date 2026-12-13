@@ -211,6 +211,16 @@
         "android": ["apps/android/core/model/*GlucoseUnit*"],
         "mac": ["apps/macos/Sources/SukraraCore/*GlucoseUnit*"]
       }
+    },
+    {
+      "name": "history-fill",
+      "level": "fail",
+      "why": "THE automatic history fill (#299, contracts/history/fill.json): which days are missing, when a fill starts by itself, which days an ask settles and what the person sees are the same on both apps (Android HistoryFillTest, Mac HistoryFillTests)",
+      "sides": {
+        "cases": ["contracts/history/fill.json"],
+        "android": ["apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/history/HistoryFill.kt"],
+        "mac": ["apps/macos/Sources/SukraraCore/Model/HistoryFill.swift"]
+      }
     }
   ],
   "features": {

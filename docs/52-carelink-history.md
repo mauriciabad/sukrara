@@ -369,10 +369,27 @@ Data Sharing API is for partners Abbott authorises [17]. So nothing automatic. *
 90 days from LibreView* opens Import history with LibreView's steps already showing (*sign in as* the account's email,
 *from* 90 days ago, *Open LibreView*, *Choose the file*): one tap fewer, and the person's file keeps every treatment.
 
-**Nightscout: the same pattern, not built this round.** Your own site holds the history and the source already reads it
-back (24 h at the first call and after a gap; *Bring back 90 days* by hand). The fill's rule fits it as is (missing
-days older than its live window, settled days, a stop that sticks), but the read-back is the source's own and the Mac
-has the same *Bring back 90 days*: both apps change together (parity). Recommended as the next step.
+**Nightscout: the same pattern, built on both apps** (the owner: "yes … on both Android and the Mac, in the same
+change"). The rule is shared: `contracts/history/fill.json` (rules, missing / due / settle / status cases), Android's
+`HistoryFill` and the Mac's `HistoryFill` (SukraraCore) pass it, parity group `history-fill`. The source itself reads
+back (no import: the site's readings rank *online*), after its live read, page by page (1000 entries, newest first,
+`find[date][$lt]`), stoppable between pages; the days it asked settle when it ends; the memory sits in the source's own
+state (`nightscout-source` / the Mac's `nightscout/state.json`), keyed by the site (another site starts over).
+Android: your own site only; *Bring back 90 days* shows the state and stops a running read-back; home's tip only when
+it can't; home re-reads its older days 3 s after a read-back brought readings; setup's *Your history is coming back*
+replaces *Bring back 90 days from Nightscout* / *From a file or Tidepool instead* / *Start empty*. Mac: its 31-day
+store, a *History* row (*Bring Back 31 Days* / *Stop*, the same four states), the panel's history read again when a
+read-back ends. Tests: `NightscoutSourceTest` (a 3-day gap asks one range; someone else's site nothing; a stop sticks
+then *Bring back 90 days*; a 500 backs off, the glucose live), Mac `NightscoutSourceTests` (an empty Mac fills 30 days
+then asks nothing; stop; failure). Walked: Android against a throwaway synthetic site on loopback, Mac snapshots
+`settings-source-nightscout-fill-*`.
+
+| Left out (Nightscout) | Why |
+|---|---|
+| The fill for someone else's site on the Mac | the Mac never asks whose glucose (`source.person` is Android's, the owner's 2026-11-18 decision); its store is per site, so nothing mixes |
+| A separate card or page for the read-back | it takes seconds (90 days ≈ 26 pages); the row says it and stops it |
+| Treatments in the read-back | the source syncs the last 24 h of treatments both ways; older ones are the site's log, not missing readings |
+| *From a file or Tidepool instead* on setup's step | Import history stays in Settings; the step only says what happens |
 
 **What others do**: xDrip+'s followers backfill a day at most (Nightscout follower, a fresh install's first fetch
 [18]; Dexcom Share's 24-hour backfill [19]); Nightscout's CareLink plugin sends the latest values only [20]; none

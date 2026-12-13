@@ -18,8 +18,6 @@ data class SiteConnection(
     val health: OnlineHealth = OnlineHealth.Connecting,
     /** The newest reading the site had, null = none yet. */
     val newest: Instant? = null,
-    /** *Bring back 90 days* is running: from when. */
-    val pulling: Instant? = null,
     /** The site's sensor's warm-up end, said while [health] is [OnlineHealth.WarmingUp]. */
     val readyAt: Instant? = null,
     /**
@@ -62,9 +60,6 @@ interface SiteSourcePort {
         credential: String,
     ): SiteConnectResult
 
-    /** *Bring back 90 days from Nightscout*: the source reads back that far (its readings, ranked as online). */
-    suspend fun pullHistory()
-
     companion object {
         /** No online source in this build or test. */
         val None =
@@ -75,8 +70,6 @@ interface SiteSourcePort {
                     address: String,
                     credential: String,
                 ) = SiteConnectResult.Unreachable
-
-                override suspend fun pullHistory() = Unit
             }
     }
 }

@@ -552,6 +552,8 @@ public final class AppModel {
     /// treatment log the marks, the quiets and the export.
     func apply(nightscout snapshot: NightscoutSnapshot) {
         let wasMonitoring = monitoring
+        // a history read-back just ended (#299): the 31 days are read again for the metrics and the graph
+        let readBack = nightscoutSnapshot.bringingBackSince != nil && snapshot.bringingBackSince == nil
         nightscoutSnapshot = snapshot
         monitoringChanged(from: wasMonitoring)
         onNightscout?(snapshot)
@@ -560,6 +562,7 @@ public final class AppModel {
         applySensor()
         apply(readings: monitoredReadings)
         feedWidget()
+        if readBack { loadHistory() }
     }
 
     /// What the LibreLinkUp source said: its readings feed the card and the alerts while it is the source, this Mac's
@@ -762,6 +765,18 @@ public final class AppModel {
     func retryNightscout() {
         guard nightscoutSent != nil else { return }
         toNightscout { await $0.retry() }
+    }
+
+    /// *Bring Back 31 Days* on the Nightscout source (the person's ask; #299).
+    func bringBackNightscout() {
+        guard nightscoutSent != nil else { return }
+        toNightscout { await $0.bringBack() }
+    }
+
+    /// *Stop* on its running read-back (it sticks).
+    func stopNightscoutBringBack() {
+        guard nightscoutSent != nil else { return }
+        toNightscout { await $0.stopBringingBack() }
     }
 
     /// *Also saved on this Mac*'s *Forget* (Nightscout not the source): the site's readings and log kept apart.

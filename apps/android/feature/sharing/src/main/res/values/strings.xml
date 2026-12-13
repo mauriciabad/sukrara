@@ -771,9 +771,7 @@
     <string name="sh_setup_site_waiting">Waiting for the first reading from your site…</string>
     <string name="sh_setup_site_change">Change site</string>
     <string name="sh_setup_site_keep">Keep this site</string>
-    <string name="sh_setup_history_site_body">Your site keeps your history. Bring back its last 90 days, so your graph, reports and last doses are here.</string>
-    <string name="sh_setup_history_site_open">Bring back 90 days from Nightscout</string>
-    <string name="sh_setup_history_site_other">From a file or Tidepool instead</string>
+    <string name="sh_setup_history_site_coming">Your last 90 days come back from your Nightscout site by themselves. They show on your graph and reports in a few minutes.</string>
     <!-- One person, one link (docs/44 Appendix G): another source picked on a phone that follows a Sukrara [CHAR LIMIT=60] -->
     <string name="sh_link_keep_title">Keep following %1$s?</string>
     <string name="sh_link_keep_title_yours">Keep following your other phone?</string>

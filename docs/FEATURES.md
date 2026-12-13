@@ -1008,12 +1008,25 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   Tidepool's *Glucose and treatments from Nightscout* is off (*your site may send them to Tidepool itself, and twice
   would count double*); Health Connect, Sukrara followers (your glucose) and Sukrara Aura get it; app broadcasts don't
   (they carry a Libre 3's reading). Someone else's site: nothing is shared or uploaded. A Mac on its own uploads nothing.
-- **Bring back 90 days from Nightscout**: setup's *Bring your history back* for your own site (*From a file or Tidepool
-  instead*, *Start empty* stay), and Settings › Source's *Bring back 90 days* (*Bringing back readings since …*); the
-  site's readings, never twice.
+- **Missing days come back by themselves** (#299, both apps; THE rule `HistoryFill`, contracts/history/fill.json):
+  after each read that worked, the days of the history the device keeps (the phone's 90, the Mac's 31) whose part older
+  than the live 24 hours holds under 80 % of its 5-minute stretches are read back from the site, only those days, a
+  page at a time after the live read (glucose never waits on it, and its failure never fails the read). A day read
+  back at least 2 hours after it ended is never asked again while the device still holds what it held then. At setup,
+  after a reinstall, after the phone or Mac was off longer than a day. *Stop* sticks (nothing by itself until the person
+  asks again); a failure tries again by itself after 1 hour, 4 hours, then daily; two starts by itself are 30 minutes
+  apart; another site starts over. Android: your own site only (someone else's never fills by itself); home re-reads
+  its older days when a read-back brought readings. The Mac never asks whose glucose (`source.person` is Android's), so
+  it fills its 31 days for the site it reads; the panel's history is read again when a read-back ends. Setup's *Bring
+  your history back* for your own site is *Your history is coming back* ("Your last 90 days come back from your
+  Nightscout site by themselves…", *Continue* only).
 - **Settings › Source › Nightscout** (Android `NightscoutSourceRows`, Mac `NightscoutRows`): *Site* (the host; opens
   Connect), the status (*Sign in again* / *Try again* where the person can act, else the line), *Treatments both ways*,
-  *Open Nightscout* (the site in the browser, never the token), *Bring back 90 days* (yours). The token is never shown.
+  *Open Nightscout* (the site in the browser, never the token), *Bring back 90 days* (Android, yours: the whole 90
+  days now; its summary is the fill's state: *Missing days come back by themselves*, *Bringing back readings since … ·
+  tap to stop* (a tap stops it), *Stopped: tap to continue*, *Your site didn't answer: it tries again later*), Mac
+  *History* (the same states for its 31 days, with *Bring Back 31 Days*, or *Stop* while it runs). The token is never
+  shown.
 - **The Mac without Sukrara on the phone**: setup's first question *Do you have Sukrara on your phone?* (two cards,
   *Yes* preselected and *Recommended*): *Yes · Follow it* → *Follow someone*; *No · Read it here* → the
   sources (*Juggluco on this network*, *Nightscout*, *LibreLinkUp*) → Connect → alerts. A Mac set up before the
@@ -1029,8 +1042,10 @@ leaves, nothing saved) → refused / not https / not a Nightscout / no answer / 
 site* back). Live / Late: nothing to do. Nothing new / no glucose yet: *Open Nightscout*, the uploader is the place to
 look; clears with the next reading. No internet / asked to wait: clear by themselves. No answer: *Try again* / *Site*.
 Signed out: *Sign in again* (home, Settings › Source; Connect with the address filled). Treatments both ways: on / off
-any time; read-only → a new token or off and on. A site entry: read-only here, changed on the site. Bring back 90 days:
-runs once, its row says so. Upload to the same site: paused with its reason; a different site resumes it. Leaving
+any time; read-only → a new token or off and on. A site entry: read-only here, changed on the site. History:
+*filling by itself* → running (Android: the row, a tap stops; Mac: *Stop*) → filled, *stopped* (sticks; *Bring back 90
+days* / *Bring Back 31 Days* or home's tip continue) or *retrying* (by itself later, or the same buttons now); your
+own site only on Android. Upload to the same site: paused with its reason; a different site resumes it. Leaving
 Nightscout: Settings › Source › *Where it comes from* (the site and token stay for coming back). Mac: *Do you have
 Sukrara on your phone?* → either card → Back → Welcome; Settings › Source changes it later. TalkBack / VoiceOver read
 every field, problem and state; the status lines are live regions.
@@ -2267,7 +2282,8 @@ elsewhere. While the main metric (the first one on) lacks the readings the card 
 card counts it) and the source is your glucose from **MiniMed** (CareLink, only while its automatic fill can't bring
 the days by itself: stopped by the person, retrying after a failure, signed out or refused: [Import
 history](#import-history) "CareLink by itself"), **LibreLinkUp** (LibreView, where the Libre app uploads: it has no
-online way in, docs/52 "LibreView") or **your Nightscout site**, home shows **Bring back 90 days from CareLink** (LibreView,
+online way in, docs/52 "LibreView") or **your Nightscout site** (only while its fill can't: stopped, retrying, not
+signed in: [Nightscout as a source](#nightscout-as-a-source-both-apps)), home shows **Bring back 90 days from CareLink** (LibreView,
 Nightscout) · *Your metrics need more days of readings than this phone has. CareLink keeps them.* with *Bring back*
 and a close button: the same places setup's *Bring your history back* names. A tip above the backup, widget, clinic,
 MiniMed and move tips (it is only worth anything in the first days), below what fixes something, setup's next step,
@@ -2280,7 +2296,7 @@ no Import history: it follows, its history is what its source sends; Settings �
 a metric isn't on the card).
 
 **States and exits**: *hidden* (the main metric has its data, every metric is off, another source, someone else's
-glucose, CareLink filling by itself, an alert under way, or a higher banner) → *shown* → *Bring back* (the import starts or its steps open; the tip
+glucose, CareLink or your site filling by itself, an alert under way, or a higher banner) → *shown* → *Bring back* (the import starts or its steps open; the tip
 goes for good, as if closed: Back from Import history or Settings › Source returns home without it) or close → snackbar
 *Undo* → *closed* → Settings › *Show closed tips* brings it back while it still applies ([Closed tips](#closed-tips)).
 It also goes by itself once the main metric has its data (the import done, or two days of readings). Reachable without
@@ -2693,8 +2709,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   or locking the phone doesn't stop it. At the end: *Imported from …* with what was added, what was already here, what
   was older than 90 days or from the last 15 minutes, what Sukrara doesn't keep (a confirm haptic), and *OK*.
 - **Bring your history back** (setup's last step, wearer): "Sukrara starts with an empty history…"; *Bring it back*
-  records the step and opens Import history; *Start empty* skips it. MiniMed with your own CareLink signed in: *Your
-  history is coming back* with *Continue* only (it comes back by itself, above). Offered once: either answer is final and it
+  records the step and opens Import history; *Start empty* skips it. MiniMed with your own CareLink signed in, or your
+  own Nightscout site: *Your history is coming back* with *Continue* only (it comes back by itself). Offered once: either answer is final and it
   isn't on the Finish-setup card. A wearer who finished setup before the step existed, or whose database an update
   replaced (empty), gets that one step on its own at the next launch (once per launch until answered; Back counts as
   *Start empty*).
@@ -2717,7 +2733,8 @@ online CareLink: signed out → *Sign in again* (the CareLink page; Back returns
 CareLink* / *Choose the file*, not answering / too slow / network → *Try again* (the days left) + *OK*; CareLink signed
 out before it starts → the row's *Sign in to CareLink first* (the CareLink page); dates it can't read → the first such date and what to do, *Choose another file* (the picker),
 *Report the problem* (the browser; Back returns) or *OK*. Setup's step → *Bring it back* (MiniMed: *Bring back 90 days from CareLink*) / *Start empty* / Back (= *Start empty*);
-MiniMed with your own CareLink signed in: *Continue* / Back (the days come back by themselves either way). The CareLink page's *Bring back 90 days* →
+MiniMed with your own CareLink signed in, or your own Nightscout site: *Continue* / Back (the days come back by
+themselves either way). The CareLink page's *Bring back 90 days* →
 Import history with the import running (Back returns to the CareLink page). A follower → the
 note only. Every state shows on the page and in the Share with apps row, reachable with TalkBack and without a
 notification. Back leaves the page.

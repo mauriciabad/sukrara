@@ -19,6 +19,8 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     public var ledger: NightscoutTreatments.Ledger
     /// The sensor the site's newest Sensor Start / Sensor Change started (nil = none known).
     public var sensor: NightscoutSensorLife.Life?
+    /// The automatic history fill's memory (#299; nil = none yet).
+    public var fill: FillMemory?
 
     public init(
         site: String, device: String = NightscoutTreatments.newDevice(), entries: [String: Treatment] = [:],

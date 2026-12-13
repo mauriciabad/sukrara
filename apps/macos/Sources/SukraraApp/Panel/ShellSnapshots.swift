@@ -45,6 +45,8 @@
             func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
             func write(_ treatment: Treatment) -> Bool { false }
             func forget() {}
+            func bringBack() {}
+            func stopBringingBack() {}
         }
 
         /// A LibreLinkUp source that only ever says `snapshot` (nothing is asked of LibreLinkUp).

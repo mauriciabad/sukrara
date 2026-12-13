@@ -14,10 +14,14 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.integrations.history.FillMemory
+import app.mauri.sukrara.integrations.history.FillStatus
+import app.mauri.sukrara.integrations.history.HistoryFill
 import app.mauri.sukrara.integrations.nightscout.NightscoutUploader
 import app.mauri.sukrara.integrations.nightscout.NsApi
 import app.mauri.sukrara.integrations.nightscout.NsAuth
@@ -30,6 +34,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -92,8 +97,12 @@ data class NsSourceState(
     val ledger: NsSyncLedger = NsSyncLedger(),
     /** The site refused a treatment write: the token can only read, Sukrara's treatments stay on the phone. */
     val readOnly: Boolean = false,
-    /** A history pull the person asked for (*Bring back 90 days*), epoch s; 0 = none. */
+    /** A history read-back the person asked for (*Bring back 90 days*, home's tip), from (epoch s); 0 = none. */
     val pullFromS: Long = 0,
+    /** Where that read-back ends (epoch s); 0 = where the live window starts. */
+    val pullToS: Long = 0,
+    /** The automatic fill's memory (#299): the site it is about, settled days, the person's *Stop*, its back-off. */
+    val fill: FillMemory = FillMemory(),
     /** The sensor the site last said started (its *Sensor Start* / *Sensor Change*); empty = none known. */
     val sensorId: String = "",
     val sensorStartS: Long = 0,
@@ -125,8 +134,10 @@ data class NsSourceView(
     /** The newest reading the site had (null = none yet). */
     val newest: Instant? = null,
     val treatments: NsTreatments = NsTreatments.BothWays,
-    /** A history pull is running (*Bring back 90 days*): from when. */
+    /** A history read-back is running (the person's or the automatic fill's): from when. */
     val pulling: Instant? = null,
+    /** The automatic fill (#299): what *Bring back 90 days* says, and whether home's tip may show. */
+    val fill: FillStatus = FillStatus.None,
     /** The site's sensor's warm-up end (its *Sensor Start*), said while [health] is [OnlineHealth.WarmingUp]. */
     val readyAt: Instant? = null,
 )
@@ -171,6 +182,10 @@ class NightscoutSource(
     /** The person's side of the sensor's life: the wear length, the manual start, whose glucose ([NsSensorLife.effective]). */
     private val life: Flow<LifeSettings> = flowOf(LifeSettings()),
     private val log: (String) -> Unit = {},
+    /** Your glucose (the site is yours): only then do missing days come back by themselves (#299). */
+    private val own: Flow<Boolean> = flowOf(false),
+    /** The 5-minute stretches stored per epoch hour of [from, to), any source (THE import path's measure). */
+    private val slots: suspend (Instant, Instant) -> Map<Long, Int> = { _, _ -> emptyMap() },
 ) : ReadingSource {
     private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
     override val status: StateFlow<SourceStatus> = statusFlow.asStateFlow()
@@ -208,7 +223,17 @@ class NightscoutSource(
         val online: Boolean = true,
         val newest: Instant? = null,
         val running: Boolean = false,
+        /** A history read-back is running: from when. */
+        val pulling: Instant? = null,
     )
+
+    /** *Stop* on a running read-back: it ends after the page it is on. */
+    @Volatile private var stopAsked = false
+
+    private val historyReadFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** A history read-back ended having brought readings (stored by now): home reads its older days again. */
+    val historyRead: Flow<Unit> = historyReadFlow
 
     private val kicks = Channel<Unit>(Channel.CONFLATED)
 
@@ -217,13 +242,14 @@ class NightscoutSource(
 
     /** What the pages show: the settings, the saved credential, the last call and the treatments' state. */
     val view: Flow<NsSourceView> =
-        combine(config.data, combine(store.data, life, ::Pair), live, account.saved, ticker()) { s, (st, lf), l, saved, now ->
+        combine(config.data, combine(store.data, life, own, ::Triple), live, account.saved, ticker()) { s, (st, lf, yours), l, saved, now ->
             val site = NightscoutSite.parse(s.url)
             val sensor = effective(st.sensorLife, lf, now)
+            val configured = s.url.isNotEmpty() && saved != NightscoutAccount.Saved.None
             NsSourceView(
                 root = site.root,
                 host = site.host,
-                configured = s.url.isNotEmpty() && saved != NightscoutAccount.Saved.None,
+                configured = configured,
                 credentialUnreadable = saved == NightscoutAccount.Saved.Unreadable,
                 health = health(l, now, sensor),
                 newest = l.newest,
@@ -234,7 +260,8 @@ class NightscoutSource(
                         st.readOnly -> NsTreatments.ReadOnly
                         else -> NsTreatments.BothWays
                     },
-                pulling = st.pullFromS.takeIf { it > 0 }?.let(Instant::ofEpochSecond),
+                pulling = l.pulling,
+                fill = FillStatus.of(yours && configured && saved != NightscoutAccount.Saved.Unreadable, l.pulling != null, st.fill),
             )
         }.distinctUntilChanged()
 
@@ -243,10 +270,18 @@ class NightscoutSource(
         kicks.trySend(Unit)
     }
 
-    /** *Bring back 90 days from Nightscout*: the next call reads back to [from]. */
+    /**
+     * *Bring back 90 days from Nightscout* (the person's ask: the row, home's tip): the next call reads back to [from];
+     * a stop of theirs is lifted and the back-off forgotten, so missing days come back by themselves again after it.
+     */
     suspend fun pullHistory(from: Instant) {
-        store.update { it.copy(pullFromS = from.epochSecond) }
+        store.update { it.copy(pullFromS = from.epochSecond, pullToS = 0, fill = it.fill.copy(off = false, failures = 0)) }
         kick()
+    }
+
+    /** *Stop* on a running read-back: it ends after its current page and sticks ([FillMemory.off]). */
+    fun stopPull() {
+        stopAsked = true
     }
 
     override fun onBluetoothOn() = Unit
@@ -388,18 +423,43 @@ class NightscoutSource(
         val client = NsClient(NsConfig(site.site, auth, NsApi.V1, st.device), http) { clock.now().toEpochMilli() }
         val now = clock.now()
         val known = live.value.newest
-        val pullFrom = st.pullFromS.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
-        val from =
-            listOfNotNull(
-                pullFrom,
-                (known?.minus(OVERLAP) ?: now.minus(BACKFILL)).coerceAtLeast(now.minus(BACKFILL)),
-            ).min()
-        val own = uploadDevice()
+        val from = (known?.minus(OVERLAP) ?: now.minus(BACKFILL)).coerceAtLeast(now.minus(BACKFILL))
+        val ownDevice = uploadDevice()
+        val read = readRange(client, from, null, ownDevice, out)
+        if (read.outcome != CallOutcome.Ok) return Cycle(read.outcome, retryAfterS = read.retryAfterS)
+        // the history read-back after the live read: glucose never waits on it, and it never fails the call
+        bringBack(client, ownDevice, out, now)
+        checkSensor(client, now)
+        if (s.treatments) syncTreatments(client, st, now)
+        return Cycle(CallOutcome.Ok, read.newest ?: known, read.previous)
+    }
+
+    /** What reading a range did: its outcome, the newest two readings (newest first pages), whether *Stop* ended it. */
+    private data class RangeRead(
+        val outcome: CallOutcome,
+        val retryAfterS: Long? = null,
+        val newest: Instant? = null,
+        val previous: Instant? = null,
+        val stopped: Boolean = false,
+        /** Readings handed on. */
+        val read: Int = 0,
+    )
+
+    /** The site's entries in [from, [until]) (null: up to now), newest first, a page at a time, each page to [out]. */
+    private suspend fun readRange(
+        client: NsClient,
+        from: Instant,
+        until: Instant?,
+        ownDevice: String?,
+        out: ProducerScope<List<Reading>>,
+        stoppable: Boolean = false,
+    ): RangeRead {
         var newest: Instant? = null
         var previous: Instant? = null
-        var upper: Long? = null
-        // newest first, a page at a time, back to [from]
+        var upper: Long? = until?.toEpochMilli()
+        var read = 0
         while (true) {
+            if (stoppable && stopAsked) return RangeRead(CallOutcome.Ok, stopped = true, read = read)
             val path =
                 buildString {
                     append("/api/v1/entries/sgv.json?count=$PAGE&find[date][\$gte]=${from.toEpochMilli()}")
@@ -407,16 +467,17 @@ class NightscoutSource(
                 }
             val r = client.read(path)
             val o = outcomeOf(r.code)
-            if (o != CallOutcome.Ok) return Cycle(o, retryAfterS = r.retryAfterS)
+            if (o != CallOutcome.Ok) return RangeRead(o, r.retryAfterS, read = read)
             val page =
                 try {
-                    NsEntries.parse(r.body, own)
+                    NsEntries.parse(r.body, ownDevice)
                 } catch (e: Exception) {
-                    return Cycle(CallOutcome.Server)
+                    return RangeRead(CallOutcome.Server, read = read)
                 }
             val rawCount = runCatching { (Json.parseToJsonElement(r.body) as JsonArray).size }.getOrDefault(0)
             if (page.isNotEmpty()) {
                 out.send(page)
+                read += page.size
                 if (newest == null) {
                     newest = page.last().t
                     previous = page.getOrNull(page.size - 2)?.t
@@ -425,10 +486,77 @@ class NightscoutSource(
             if (rawCount < PAGE || page.isEmpty()) break
             upper = page.first().t.toEpochMilli()
         }
-        if (pullFrom != null) store.update { it.copy(pullFromS = 0) }
-        checkSensor(client, now)
-        if (s.treatments) syncTreatments(client, st, now)
-        return Cycle(CallOutcome.Ok, newest ?: known, previous)
+        return RangeRead(CallOutcome.Ok, newest = newest, previous = previous, read = read)
+    }
+
+    /**
+     * The history read-back (#299): the person's (*Bring back 90 days*, [NsSourceState.pullFromS]), else, for your own
+     * site, the automatic fill's missing days ([HistoryFill]: due, older than the live window, never a settled day).
+     * Its days settle when it ends; *Stop* sticks; a failure counts for the back-off and leaves the live read alone.
+     */
+    private suspend fun bringBack(
+        client: NsClient,
+        ownDevice: String?,
+        out: ProducerScope<List<Reading>>,
+        now: Instant,
+    ) {
+        val st = store.data.first()
+        val memory = HistoryFill.memoryFor(st.fill, st.site)
+        if (memory != st.fill) store.update { it.copy(fill = memory) }
+        val zone = clock.zone
+        val liveFrom = now - BACKFILL
+        val span: Pair<Instant, Instant> =
+            if (st.pullFromS > 0) {
+                Instant.ofEpochSecond(st.pullFromS) to (st.pullToS.takeIf { it > 0 }?.let(Instant::ofEpochSecond) ?: liveFrom)
+            } else {
+                if (!own.first() || !HistoryFill.due(memory, now)) return
+                val days = HistoryFill.missing(now, zone, slots(now - PERIOD - Duration.ofDays(1), now), memory.settled, PERIOD_DAYS)
+                if (days.isEmpty()) return
+                store.update { it.copy(fill = it.fill.copy(triedAt = now.epochSecond)) }
+                days.first().atStartOfDay(zone).toInstant() to
+                    minOf(
+                        days
+                            .last()
+                            .plusDays(1)
+                            .atStartOfDay(zone)
+                            .toInstant(),
+                        liveFrom,
+                    )
+            }
+        val (from, until) = span
+        log("nightscout source: bringing back ${Duration.between(from, until).toHours()} h${if (st.pullFromS > 0) "" else " by itself"}")
+        stopAsked = false
+        live.value = live.value.copy(pulling = from)
+        val r =
+            try {
+                if (from < until) readRange(client, from, until, ownDevice, out, stoppable = true) else RangeRead(CallOutcome.Ok)
+            } finally {
+                live.value = live.value.copy(pulling = null)
+            }
+        val asked =
+            generateSequence(from.atZone(zone).toLocalDate()) { it.plusDays(1) }
+                .takeWhile { it <= until.minusSeconds(1).atZone(zone).toLocalDate() }
+                .toList()
+        val held = slots(from - Duration.ofHours(1), until + Duration.ofDays(1))
+        store.update {
+            val f = it.fill
+            it.copy(
+                pullFromS = 0,
+                pullToS = 0,
+                fill =
+                    when {
+                        r.stopped -> f.copy(off = true)
+                        r.outcome == CallOutcome.Ok -> HistoryFill.settle(f, asked, now, zone, held, PERIOD_DAYS).copy(failures = 0)
+                        else -> f.copy(failures = f.failures + 1, triedAt = now.epochSecond)
+                    },
+            )
+        }
+        if (r.outcome != CallOutcome.Ok) log("nightscout source: bringing back stopped: ${r.outcome}")
+        if (r.read > 0) {
+            // the hub stores what was handed on in its order: a moment, then home reads its older days again
+            kotlinx.coroutines.delay(STORE_SETTLE_MS)
+            historyReadFlow.tryEmit(Unit)
+        }
     }
 
     /**
@@ -458,7 +586,14 @@ class NightscoutSource(
     private suspend fun state(root: String): NsSourceState {
         val st = store.data.first()
         if (st.site == root && st.device.isNotEmpty()) return st
-        val fresh = NsSourceState(site = root, device = uploadDevice() ?: NightscoutUploader.newDevice(), pullFromS = st.pullFromS)
+        val fresh =
+            NsSourceState(
+                site = root,
+                device = uploadDevice() ?: NightscoutUploader.newDevice(),
+                pullFromS = st.pullFromS,
+                pullToS = st.pullToS,
+                fill = HistoryFill.memoryFor(st.fill, root),
+            )
         store.update { fresh }
         return fresh
     }
@@ -544,8 +679,12 @@ class NightscoutSource(
         }
 
     companion object {
-        /** Read back at the first call and after a gap. */
+        /** Read back at the first call and after a gap: the live window. */
         val BACKFILL: Duration = Duration.ofHours(24)
+
+        /** The history the phone keeps, what a read-back and the automatic fill reach. */
+        val PERIOD: Duration = HistoryImport.PERIOD
+        private val PERIOD_DAYS = PERIOD.toDays().toInt()
 
         /** Each call reads a little before the newest reading known (an uploader that fills its own gaps late). */
         private val OVERLAP: Duration = Duration.ofMinutes(30)
@@ -559,6 +698,9 @@ class NightscoutSource(
         /** How often the site's sensor events are asked for (a new sensor shows within this). */
         private val SENSOR_EVERY: Duration = Duration.ofMinutes(30)
         private const val PAGE = 1000
+
+        /** After a read-back, before home reads its older days again (the hub stores the pages in order). */
+        private const val STORE_SETTLE_MS = 3_000L
         private const val TREATMENTS_MAX = 2000
         private const val TICK_MS = 30_000L
 

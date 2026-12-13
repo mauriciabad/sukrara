@@ -4,7 +4,9 @@
 package app.mauri.sukrara.integrations.nightscout.site
 
 import app.mauri.sukrara.core.model.LifeSettings
+import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceProblem
@@ -17,10 +19,12 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.integrations.history.FillStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -37,6 +41,7 @@ import org.junit.Test
 import java.net.URLDecoder
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -53,6 +58,39 @@ class NightscoutSourceTest {
     private var siteTreatments = "[]"
     private var refuseExchange = false
     private var refuseWrites = false
+
+    /** The site answers every 5 minutes of the asked range (`$gte` to `$lt` or now), newest first, `count` at most. */
+    private var ranged = false
+
+    /** A read-back's pages (an upper `$lt`) answer 500. */
+    private var failPulls = false
+
+    /** Called on each read-back page. */
+    private var onPull: () -> Unit = {}
+
+    private fun rangedEntries(path: String): String {
+        fun param(k: String) = path.substringAfter("$k=", "").substringBefore('&').toLongOrNull()
+        val count = param("count") ?: 10
+        val gte = param("find[date][\$gte]") ?: 0
+        val lt = param("find[date][\$lt]") ?: (now.toEpochMilli() + 1)
+        val step = 300_000L
+        var t = (lt - 1) / step * step
+        val out = ArrayList<String>()
+        while (t >= gte && out.size < count) {
+            out += entry(Instant.ofEpochMilli(t), 120)
+            t -= step
+        }
+        return out.joinToString(",", "[", "]")
+    }
+
+    /** Pull requests: entries asked with an upper bound (a read-back), as (from, until) epoch ms. */
+    private fun pulls(): List<Pair<Long, Long>> =
+        requests.mapNotNull { r ->
+            val p = URLDecoder.decode(r.path.orEmpty(), "UTF-8")
+            if (!p.startsWith("/api/v1/entries/sgv.json") || !p.contains("[\$lt]")) return@mapNotNull null
+            p.substringAfter("[\$gte]=").substringBefore('&').toLong() to p.substringAfter("[\$lt]=").substringBefore('&').toLong()
+        }
+
     private val http = OkHttpClient()
     private lateinit var root: String
 
@@ -83,7 +121,12 @@ class NightscoutSourceTest {
                         }
 
                         path.startsWith("/api/v1/entries/sgv.json") -> {
-                            MockResponse().setBody(entries)
+                            val p = URLDecoder.decode(path, "UTF-8")
+                            when {
+                                p.contains("[\$lt]") && failPulls -> MockResponse().setResponseCode(500)
+                                ranged -> MockResponse().setBody(rangedEntries(p))
+                                else -> MockResponse().setBody(entries)
+                            }.also { if (p.contains("[\$lt]")) onPull() }
                         }
 
                         path.startsWith("/api/v1/treatments.json") -> {
@@ -112,8 +155,44 @@ class NightscoutSourceTest {
     /** The person's side of the sensor's life (the app's source file): whose glucose, the wear length, the manual start. */
     private val life = MutableStateFlow(LifeSettings(Person.Yours))
 
-    private fun source(account: NightscoutAccount = account()) =
-        NightscoutSource(config, account, state, treatments, { "Sukrara-aaaaaa" }, NetworkState.Always, http, clock, Dispatchers.IO, life)
+    private fun source(
+        account: NightscoutAccount = account(),
+        own: Boolean = false,
+    ) = NightscoutSource(
+        config,
+        account,
+        state,
+        treatments,
+        { "Sukrara-aaaaaa" },
+        NetworkState.Always,
+        http,
+        clock,
+        Dispatchers.IO,
+        life,
+        own = flowOf(own),
+        slots = { from, to ->
+            stored
+                .filter { it.t >= from && it.t < to }
+                .groupBy { it.t.epochSecond / 3600 }
+                .mapValues { (_, rs) -> rs.map { it.t.epochSecond / 300 }.distinct().size }
+        },
+    )
+
+    /** What the phone holds (the hub's store, as far as the fill measures it). */
+    private val stored = CopyOnWriteArrayList<Reading>()
+
+    /** Every 5 minutes of [from, to) except [gap], held already. */
+    private fun hold(
+        from: Instant,
+        to: Instant,
+        gap: ClosedRange<Instant>? = null,
+    ) {
+        stored +=
+            generateSequence(from) { it + Duration.ofMinutes(5) }
+                .takeWhile { it < to }
+                .filter { gap == null || it !in gap }
+                .map { Reading(it, 110, null, SourceId.Nightscout) }
+    }
 
     private fun entry(
         at: Instant,
@@ -323,6 +402,92 @@ class NightscoutSourceTest {
             val job = launch(Dispatchers.IO) { s.readings.collect { } }
             withTimeout(10_000) { state.data.first { it.readOnly } }
             assertEquals(NsTreatments.ReadOnly, withTimeout(10_000) { s.view.first { it.treatments == NsTreatments.ReadOnly } }.treatments)
+            job.cancel()
+        }
+
+    // MARK: the automatic fill (#299)
+
+    @Test
+    fun `your own site's missing days come back by themselves after the live read, only those days, never twice`() =
+        runBlocking {
+            ranged = true
+            hold(now - Duration.ofDays(91), now, Instant.parse("2026-11-10T00:00:00Z")..Instant.parse("2026-11-12T23:59:00Z"))
+            val s = source(connect(), own = true)
+            val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
+            val f = withTimeout(10_000) { state.data.first { it.fill.settled.isNotEmpty() } }.fill
+            // the live 24 hours first, then the gap's three days: one read-back, its days settled
+            assertEquals(
+                listOf(Instant.parse("2026-11-10T00:00:00Z").toEpochMilli() to Instant.parse("2026-11-13T00:00:00Z").toEpochMilli()),
+                pulls(),
+            )
+            assertEquals(setOf(10, 11, 12).map { LocalDate.of(2026, 11, it).toEpochDay() }.toSet(), f.settled.keys)
+            assertTrue(stored.any { it.t >= Instant.parse("2026-11-11T00:00:00Z") && it.t < Instant.parse("2026-11-12T00:00:00Z") })
+            // later reads: nothing is missing any more
+            val asked = requests.size
+            clock.instant = now + Duration.ofHours(1)
+            s.kick()
+            withTimeout(10_000) { while (requests.size == asked) kotlinx.coroutines.delay(50) }
+            kotlinx.coroutines.delay(500)
+            assertEquals(1, pulls().size)
+            job.cancel()
+        }
+
+    @Test
+    fun `someone else's site never fills by itself`() =
+        runBlocking {
+            ranged = true
+            val s = source(connect(), own = false)
+            val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
+            withTimeout(10_000) { s.view.first { it.health == OnlineHealth.Live } }
+            kotlinx.coroutines.delay(500)
+            assertTrue(pulls().isEmpty())
+            assertEquals(FillStatus.None, s.view.first().fill)
+            job.cancel()
+        }
+
+    @Test
+    fun `a stop sticks until the person brings the history back by hand`() =
+        runBlocking {
+            ranged = true
+            val s = source(connect(), own = true)
+            onPull = { s.stopPull() }
+            val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
+            withTimeout(10_000) { state.data.first { it.fill.off } }
+            assertEquals(1, pulls().size)
+            assertEquals(FillStatus.Stopped, withTimeout(10_000) { s.view.first { it.fill == FillStatus.Stopped } }.fill)
+            // a day later, reads go on and nothing comes back by itself
+            onPull = {}
+            clock.instant = now + Duration.ofDays(1)
+            val asked = requests.size
+            s.kick()
+            withTimeout(10_000) { while (requests.size == asked) kotlinx.coroutines.delay(50) }
+            kotlinx.coroutines.delay(500)
+            assertEquals(1, pulls().size)
+            // *Bring back 90 days*: the whole period, and the fill is on again
+            s.pullHistory(clock.now() - Duration.ofDays(90))
+            val after = withTimeout(10_000) { state.data.first { !it.fill.off && it.pullFromS == 0L && it.fill.settled.isNotEmpty() } }
+            assertEquals(0, after.fill.failures)
+            assertTrue(pulls().size > 1)
+            job.cancel()
+        }
+
+    @Test
+    fun `a failed read-back backs off and leaves the glucose alone`() =
+        runBlocking {
+            ranged = true
+            failPulls = true
+            val s = source(connect(), own = true)
+            val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
+            withTimeout(10_000) { state.data.first { it.fill.failures == 1 } }
+            assertEquals(OnlineHealth.Live, withTimeout(10_000) { s.view.first { it.health == OnlineHealth.Live } }.health)
+            assertEquals(FillStatus.Retrying, s.view.first().fill)
+            // within the hour: not again
+            val asked = requests.size
+            clock.instant = now + Duration.ofMinutes(40)
+            s.kick()
+            withTimeout(10_000) { while (requests.size == asked) kotlinx.coroutines.delay(50) }
+            kotlinx.coroutines.delay(500)
+            assertEquals(1, pulls().size)
             job.cancel()
         }
 }

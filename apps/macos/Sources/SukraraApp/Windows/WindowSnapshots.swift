@@ -857,10 +857,19 @@
                 }
                 out.append(("setup-connect-nightscout-\(name)", AnyView(SetupView(model: m, close: {}))))
             }
-            // Settings › Source: live, late, signed out, nothing new, a token that can only read
+            // Settings › Source: live, late, signed out, nothing new, a token that can only read; the history row's
+            // automatic fill (#299): filling by itself, bringing back, stopped by the person, retrying
+            func filling(_ status: FillStatus) -> NightscoutSnapshot {
+                var s = snap(.ok, [120, 420])
+                s.fill = status
+                if status == .running { s.bringingBackSince = now.addingTimeInterval(-30 * 86_400) }
+                return s
+            }
             let states: [(String, NightscoutSnapshot)] = [
-                ("live", snap(.ok, [120, 420])), ("late", snap(.ok, [600])), ("signedout", snap(.refused, [1500])),
+                ("live", filling(.fills)), ("late", snap(.ok, [600])), ("signedout", snap(.refused, [1500])),
                 ("silent", snap(.ok, [1500])), ("readonly", snap(.ok, [60], readOnly: true)),
+                ("fill-running", filling(.running)), ("fill-stopped", filling(.stopped)),
+                ("fill-retrying", filling(.retrying)),
             ]
             for (name, snapshot) in states {
                 let store = scratch(.nightscout)

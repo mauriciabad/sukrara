@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara
 
-import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.feature.sharing.setup.SiteConnectResult
 import app.mauri.sukrara.feature.sharing.setup.SiteConnection
 import app.mauri.sukrara.feature.sharing.setup.SiteSourcePort
@@ -17,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import java.time.Duration
 
 /**
  * Setup's Connect step on the Nightscout source (`:integrations`): *Connect* proves the address and the token, then
@@ -29,7 +27,6 @@ class AppSiteSource(
     private val account: NightscoutAccount,
     private val source: NightscoutSource,
     private val config: NsSourceConfig,
-    private val clock: Clock,
 ) : SiteSourcePort {
     /** The site read for the person before a change of whose glucose, to confirm ("" = none). In memory only. */
     private val earlier = MutableStateFlow("")
@@ -42,7 +39,6 @@ class AppSiteSource(
                 v.configured,
                 v.health,
                 v.newest,
-                v.pulling,
                 v.readyAt,
                 earlier = e.takeIf { v.root.isEmpty() }.orEmpty(),
             )
@@ -79,12 +75,5 @@ class AppSiteSource(
             NsConnectResult.Unreachable -> SiteConnectResult.Unreachable
             NsConnectResult.Offline -> SiteConnectResult.Offline
         }
-    }
-
-    override suspend fun pullHistory() = source.pullHistory(clock.now().minus(HISTORY))
-
-    private companion object {
-        /** *Bring back 90 days from Nightscout*: as far back as Import history goes. */
-        val HISTORY: Duration = Duration.ofDays(90)
     }
 }

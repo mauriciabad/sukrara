@@ -20,6 +20,7 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -28,6 +29,7 @@ import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.integrations.R
+import app.mauri.sukrara.integrations.history.FillStatus
 import app.mauri.sukrara.integrations.ui.since
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
@@ -41,6 +43,8 @@ class NightscoutSourceActions(
     val setTreatments: (Boolean) -> Unit = {},
     /** *Bring back 90 days from Nightscout*. */
     val pullHistory: () -> Unit = {},
+    /** *Stop* on a running read-back (it sticks: #299). */
+    val stopPull: () -> Unit = {},
 )
 
 /**
@@ -133,14 +137,26 @@ fun NightscoutSourceRows(
     if (person == Person.Yours && view.configured) {
         SettingsGroup {
             val pulling = view.pulling
-            NavigationRow(
+            // the automatic fill's state (#299); a tap is the person's ask, or *Stop* while it runs
+            ActionRow(
                 stringResource(R.string.in_nss_history),
-                actions.pullHistory,
+                if (pulling != null) actions.stopPull else actions.pullHistory,
                 summary =
-                    pulling?.let { stringResource(R.string.in_nss_history_pulling, since(it, now)) }
-                        ?: stringResource(R.string.in_nss_history_summary),
+                    if (pulling != null) {
+                        stringResource(R.string.in_nss_history_pulling, since(pulling, now))
+                    } else {
+                        stringResource(
+                            when (view.fill) {
+                                FillStatus.Fills -> R.string.in_history_fills
+                                FillStatus.Stopped -> R.string.in_history_stopped
+                                FillStatus.Retrying -> R.string.in_nss_history_retrying
+                                FillStatus.Running -> R.string.in_history_running
+                                FillStatus.None -> R.string.in_nss_history_summary
+                            },
+                        )
+                    },
                 icon = DsR.drawable.ds_ic_history,
-                enabled = pulling == null,
+                onClickLabel = stringResource(if (pulling != null) R.string.in_history_stop_action else R.string.in_import_action),
             )
         }
     }

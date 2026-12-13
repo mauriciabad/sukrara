@@ -109,6 +109,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         nightscout.available = { [weak model] in model?.nightscout != nil }
         nightscout.snapshot = { [weak model] in model?.nightscoutSnapshot ?? .off }
         nightscout.retry = { [weak model] in model?.retryNightscout() }
+        nightscout.bringBack = { [weak model] in model?.bringBackNightscout() }
+        nightscout.stopBringingBack = { [weak model] in model?.stopNightscoutBringBack() }
         nightscout.secretChanged = { [weak self] secret in
             self?.nightscoutSecret = secret
             self?.settingsChanged()

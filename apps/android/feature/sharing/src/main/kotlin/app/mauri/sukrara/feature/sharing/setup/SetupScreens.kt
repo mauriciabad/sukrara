@@ -241,9 +241,7 @@ data class SetupActions(
     /** *Connect* on the online source's step (address, token or API secret). */
     val connectSite: (address: String, credential: String) -> Unit = { _, _ -> },
     val clearSiteResult: () -> Unit = {},
-    /** *Bring back 90 days from Nightscout* on the history step. */
-    val pullSiteHistory: () -> Unit = {},
-    /** *Continue* on the history step while CareLink brings the 90 days back by itself (#299). */
+    /** *Continue* on the history step while your CareLink or your own site brings the 90 days back by itself (#299). */
     val historyComing: () -> Unit = {},
     /** LibreLinkUp's step: *Sign in*, *Sign in as …* (LibreView's account), *Try again*, whose glucose. */
     val connectLlu: (email: String, password: String) -> Unit = { _, _ -> },
@@ -345,7 +343,6 @@ private fun SetupViewModel.actions(
             completeConnect = ::completeConnect,
             connectSite = ::connectSite,
             clearSiteResult = ::clearSiteResult,
-            pullSiteHistory = ::pullSiteHistory,
             historyComing = ::historyComing,
             connectLlu = ::connectLlu,
             connectLluLibreView = ::connectLluLibreView,
@@ -880,19 +877,10 @@ private fun ColumnScope.HistoryStep(
         )
         return
     }
-    // a site that keeps the history brings it back in one tap, the other ways stay
+    // your own site keeps the history: it comes back by itself (#299), nothing to choose
     if ((u.facts.spec ?: u.facts.running)?.online == true) {
-        StepHeader(stringResource(R.string.sh_setup_history_title), stringResource(R.string.sh_setup_history_site_body))
-        NoticeCard(stringResource(R.string.sh_setup_history_note))
-        StepButtons(
-            stringResource(R.string.sh_setup_history_site_open),
-            actions.pullSiteHistory,
-            secondary =
-                listOf(
-                    stringResource(R.string.sh_setup_history_site_other) to actions.openHistoryImport,
-                    stringResource(R.string.sh_setup_history_skip) to { actions.skip(SetupStep.History) },
-                ),
-        )
+        StepHeader(stringResource(R.string.sh_setup_history_coming_title), stringResource(R.string.sh_setup_history_site_coming))
+        StepButtons(stringResource(R.string.sh_setup_continue), actions.historyComing)
         return
     }
     StepHeader(stringResource(R.string.sh_setup_history_title), stringResource(R.string.sh_setup_history_body))

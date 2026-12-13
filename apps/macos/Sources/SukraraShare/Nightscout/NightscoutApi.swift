@@ -22,13 +22,14 @@ public enum NightscoutAuth: Sendable, Equatable {
 /// Nightscout's REST API as the source reads and writes it (API v1, every server; the token exchange is v2). Pure:
 /// requests to build and answers to classify; `NightscoutSource` does the I/O.
 public enum NightscoutApi {
-    /// GET `/api/v1/entries/sgv.json` with `find[date][$gte]` (ms) and `count`.
-    public static func entries(_ root: URL, sinceMs: Int64, count: Int) -> URLRequest {
-        request(
-            root, "api/v1/entries/sgv.json",
-            query: [
-                .init(name: "find[date][$gte]", value: String(sinceMs)), .init(name: "count", value: String(count)),
-            ])
+    /// GET `/api/v1/entries/sgv.json` with `find[date][$gte]` (ms), `count` and, for a history read-back, an upper
+    /// `find[date][$lt]` (ms).
+    public static func entries(_ root: URL, sinceMs: Int64, count: Int, untilMs: Int64? = nil) -> URLRequest {
+        var query: [URLQueryItem] = [
+            .init(name: "find[date][$gte]", value: String(sinceMs)), .init(name: "count", value: String(count)),
+        ]
+        if let untilMs { query.append(.init(name: "find[date][$lt]", value: String(untilMs))) }
+        return request(root, "api/v1/entries/sgv.json", query: query)
     }
 
     /// GET `/api/v1/treatments.json` with `find[created_at][$gte]` (ISO, UTC) and at most 1000 documents.

@@ -700,9 +700,9 @@ fun CareLinkPage(
                     summary =
                         stringResource(
                             when (actions.fill) {
-                                FillStatus.Fills -> R.string.in_carelink_history_fills
-                                FillStatus.Running -> R.string.in_carelink_history_running
-                                FillStatus.Stopped -> R.string.in_carelink_history_stopped
+                                FillStatus.Fills -> R.string.in_history_fills
+                                FillStatus.Running -> R.string.in_history_running
+                                FillStatus.Stopped -> R.string.in_history_stopped
                                 FillStatus.Retrying -> R.string.in_carelink_history_retrying
                                 FillStatus.None -> R.string.in_carelink_history_summary
                             },

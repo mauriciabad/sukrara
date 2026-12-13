@@ -117,6 +117,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
@@ -268,6 +269,9 @@ class IntegrationsModule(
             dispatchers.io,
             sensorLife(SourceKind.Nightscout),
             log,
+            // your own site: its missing days come back by themselves (#299)
+            own = wearer,
+            slots = historyImport::slotsPerHour,
         )
 
     /** The LibreLinkUp source's account (apart from THE LibreView account) and *Connect*. */
@@ -506,19 +510,25 @@ class IntegrationsModule(
         }
     }
 
-    /** An import ended (done, stopped or failed) having added something: home's stored days are read again. */
+    /**
+     * An import ended (done, stopped or failed) having added something, or your site's history read-back brought
+     * readings: home's stored days are read again.
+     */
     val historyAdded: Flow<Unit> =
-        history.state
-            .map { s ->
-                when (s) {
-                    is ImportState.Done -> s.tally.added
-                    is ImportState.Stopped -> s.tally.added
-                    is ImportState.Failed -> s.tally.added
-                    else -> 0
-                }
-            }.distinctUntilChanged()
-            .filter { it > 0 }
-            .map { }
+        merge(
+            history.state
+                .map { s ->
+                    when (s) {
+                        is ImportState.Done -> s.tally.added
+                        is ImportState.Stopped -> s.tally.added
+                        is ImportState.Failed -> s.tally.added
+                        else -> 0
+                    }
+                }.distinctUntilChanged()
+                .filter { it > 0 }
+                .map { },
+            nightscoutSource.historyRead,
+        )
 
     val summary: Flow<AppsSummary> =
         combine(

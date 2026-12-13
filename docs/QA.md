@@ -1390,6 +1390,15 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       read-only token says so on Settings › Source. Upload to the same site says *Your source…*; Tidepool shows its
       *Glucose and treatments from Nightscout* switch off.
 - [ ] Sensor life: a *Sensor Start* on the site 30 min ago → warming up; 16 days ago → *Sensor ended*, no no-data alarm.
+- [ ] Missing days by themselves (#299; a local synthetic site serving 90 days with `find[date][$gte]` / `$lt` / `count`
+      honoured, `adb reverse`): a fresh install connects your own site → right after *Reading received* the site logs
+      read-back pages (`$lt`) for the 89 days before the live one; setup's last step says *Your history is coming back*
+      (*Continue* only); home shows the 7- and 30-day metrics without a tip; Settings › Source › *Bring back 90 days*
+      says *Missing days come back by themselves*. Slow pages: a tap while *Bringing back readings since … · tap to stop*
+      → *Stopped: tap to continue*, nothing by itself on the next reads; a tap reads the 90 days again. Pages answering
+      500: *Your site didn't answer: it tries again later*, the glucose stays live. Someone else's site: no read-back.
+      Mac (a site on this Mac or the snapshots `settings-source-nightscout-fill-*`): *History* says the same for its 31
+      days, *Stop* / *Bring Back 31 Days*; the panel's metrics include the days read back once it ends.
 - [ ] Sensor start and length (decision 10): a site without a *Sensor Start* → Settings › Sensor says *Start not known*
   with *Set start*; the dialog refuses a time later than now and a start whose length is over; *Save* → warming up /
   running, the reminders follow; a *Sensor Start* posted on the site later replaces it; *Remove* → not known again;

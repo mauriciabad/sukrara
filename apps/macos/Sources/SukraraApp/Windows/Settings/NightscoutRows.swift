@@ -20,6 +20,9 @@ public final class NightscoutModel {
     /// This run may call the internet (false in dev, fixture and snapshot runs).
     @ObservationIgnored var available: () -> Bool = { false }
     @ObservationIgnored var retry: () -> Void = {}
+    /// *Bring Back 31 Days* and *Stop* on the history row (#299).
+    @ObservationIgnored var bringBack: () -> Void = {}
+    @ObservationIgnored var stopBringingBack: () -> Void = {}
     /// The token changed (the Keychain posts nothing): the app re-reads the config.
     @ObservationIgnored var secretChanged: (String) -> Void = { _ in }
     /// "Now" for the status line (tests and snapshots pin it).
@@ -349,6 +352,48 @@ struct NightscoutRows: View {
                         .help(L10n.t("Open the site in the browser"))
                 }
             }
+        }
+        if !model.site.isEmpty { Section { NightscoutHistoryRow(model: model) } }
+    }
+}
+
+/// The automatic history fill (#299): what it does with the 31 days this Mac keeps, with its one action (*Stop* while
+/// it runs, *Bring Back 31 Days* otherwise), read by VoiceOver when it changes.
+struct NightscoutHistoryRow: View {
+    @Bindable var model: NightscoutModel
+
+    var body: some View {
+        let snap = model.snapshot()
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.t("History"))
+                Text(Self.line(snap))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+            }
+            Spacer()
+            if snap.fill == .running {
+                Button(L10n.t("Stop"), action: model.stopBringingBack)
+            } else {
+                Button(L10n.t("Bring Back 31 Days"), action: model.bringBack)
+                    .help(L10n.t("Read the site's readings of the last 31 days again, never twice"))
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .onChange(of: snap.fill) { _, _ in AccessibilityNotification.Announcement(Self.line(snap)).post() }
+    }
+
+    static func line(_ snap: NightscoutSnapshot) -> String {
+        switch snap.fill {
+        case .running:
+            let since = snap.bringingBackSince.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? ""
+            return L10n.t("Bringing back readings since \(since)…")
+        case .fills: return L10n.t("Missing days come back by themselves")
+        case .stopped: return L10n.t("Stopped: missing days wait for you")
+        case .retrying: return L10n.t("Your site didn't answer: it tries again later")
+        case .none: return L10n.t("Readings of the last 31 days from your site, never twice")
         }
     }
 }

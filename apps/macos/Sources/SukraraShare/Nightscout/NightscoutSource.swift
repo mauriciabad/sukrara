@@ -46,6 +46,10 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     public var lastAnswer: Date?
     /// The sensor the site's newest Sensor Start / Sensor Change started (nil = its life is unknown).
     public var sensor: WearerSensor?
+    /// The automatic history fill (#299): what Settings › Source says of the 31 days.
+    public var fill: FillStatus = .none
+    /// A history read-back is running: from when.
+    public var bringingBackSince: Date?
 
     public init(
         outcome: SourceHealth.Outcome? = nil, online: Bool = true, host: String = "", readings: [Reading] = [],
@@ -92,6 +96,11 @@ public protocol NightscoutSourcing: Sendable {
     func write(_ treatment: Treatment) async -> Bool
     /// Settings › Source's *Forget* while another source is read: the site's readings and log are kept aside.
     func forget() async
+    /// *Bring Back 31 Days* (the person's ask): the next read reads the whole kept history back; a stop of theirs is
+    /// lifted (#299).
+    func bringBack() async
+    /// *Stop* on a running read-back: it ends after its page and sticks.
+    func stopBringingBack() async
 }
 
 /// Reads a Nightscout site (docs/44 step 1): the last 24 hours of glucose at first and after a gap, then what's new,
@@ -109,8 +118,12 @@ public actor NightscoutSource: NightscoutSourcing {
     private let clock: any TimeSource
     private let sleep: @Sendable (Double) async throws -> Void
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "nightscout")
-    /// How far back the first read (and a read after a gap) goes.
+    /// How far back the first read (and a read after a gap) goes: the live window.
     static let backfill: TimeInterval = 86_400
+    /// The days its store keeps: what a read-back and the automatic fill reach.
+    static let keptDays = 31
+    /// One read-back page.
+    static let page = 1000
     /// The JWT is refreshed this long before it expires.
     static let jwtMargin: TimeInterval = 120
 
@@ -132,6 +145,10 @@ public actor NightscoutSource: NightscoutSourcing {
     private var sensorChecked: Date?
     /// How often the newest Sensor Start / Sensor Change is asked for (the 24-hour window is read more often).
     static let sensorEvery: TimeInterval = 1800
+    /// *Bring Back 31 Days* asked: the next read reads back from here.
+    private var askedFrom: Date?
+    /// *Stop* on a running read-back.
+    private var stopAsked = false
 
     public init(
         http: any NightscoutHTTP, store: any ReadingsStoring, state: JSONFileStore<NightscoutState>, kept: URL? = nil,
@@ -315,6 +332,8 @@ public actor NightscoutSource: NightscoutSourcing {
             do {
                 try await pull(root, config: config, gen: gen)
                 failures = 0
+                // the history read-back after the live read: glucose never waits on it, it never fails the read
+                await bringBack(root, config: config, gen: gen)
             } catch let f as Failure {
                 guard !Task.isCancelled, gen == generation else { return }
                 failures += 1
@@ -595,12 +614,127 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     private func fill(_ snap: inout NightscoutSnapshot, _ log: NightscoutState) {
+        snap.fill = FillStatus.of(
+            online: snap.monitoring, running: snap.bringingBackSince != nil,
+            memory: HistoryFill.memory(log.fill, for: log.site))
         snap.sensor = log.sensor?.sensor
         snap.treatments = log.live
         snap.pulled = log.ledger.pulled
         snap.readOnly = readOnly
         snap.unsent = log.unsent
     }
+
+    public func bringBack() async {
+        askedFrom = clock.now.addingTimeInterval(-Double(Self.keptDays) * 86_400)
+        if var s = await cachedOrLoaded() {
+            var m = HistoryFill.memory(s.fill, for: s.site)
+            m.off = false
+            m.failures = 0
+            s.fill = m
+            await save(s)
+        }
+        await retry()
+    }
+
+    public func stopBringingBack() async { stopAsked = true }
+
+    /// The history read-back (#299): the person's (*Bring Back 31 Days*), else the automatic fill's missing days
+    /// (`HistoryFill`: due, older than the live window, never a settled day), newest page first into the store. Its
+    /// days settle when it ends; *Stop* sticks; a failure counts for the back-off and leaves the live read alone.
+    private func bringBack(_ root: URL, config: NightscoutConfig, gen: Int) async {
+        let now = clock.now
+        let zone = TimeZone.current
+        var s = await log(for: config)
+        let memory = HistoryFill.memory(s.fill, for: s.site)
+        let status = FillStatus.of(online: current.monitoring, running: false, memory: memory)
+        if gen == generation, current.fill != status {
+            var snap = current
+            snap.fill = status
+            publish(snap)
+        }
+        let liveFrom = now.addingTimeInterval(-Self.backfill)
+        let from: Date
+        let until: Date
+        if let asked = askedFrom {
+            from = asked
+            until = liveFrom
+        } else {
+            guard HistoryFill.due(memory, now: now) else { return }
+            let held = HistoryFill.slots(
+                await stored(since: now.addingTimeInterval(-Double(Self.keptDays + 1) * 86_400)))
+            let days = HistoryFill.missing(
+                now: now, zone: zone, slots: held, settled: memory.settled, days: Self.keptDays)
+            guard let first = days.first, let last = days.last else { return }
+            from = HistoryFill.start(first, zone)
+            until = min(HistoryFill.start(HistoryFill.shift(last, by: 1, zone), zone), liveFrom)
+            var m = memory
+            m.triedAt = now.timeIntervalSince1970
+            s.fill = m
+            await save(s)
+        }
+        askedFrom = nil
+        stopAsked = false
+        Self.log.info("nightscout: bringing back \(Int(until.timeIntervalSince(from) / 3600), privacy: .public) h")
+        var snap = current
+        snap.bringingBackSince = from
+        snap.fill = .running
+        publish(snap)
+        var outcome = "ok"
+        var upper = Int64(until.timeIntervalSince1970 * 1000)
+        let sinceMs = Int64(from.timeIntervalSince1970 * 1000)
+        while upper > sinceMs {
+            if stopAsked || gen != generation {
+                outcome = "stopped"
+                break
+            }
+            guard
+                let body = try? await call(
+                    NightscoutApi.entries(root, sinceMs: sinceMs, count: Self.page, untilMs: upper), config: config),
+                let json = try? JSONSerialization.jsonObject(with: body), let raw = json as? [Any]
+            else {
+                outcome = "failed"
+                break
+            }
+            let readings = NightscoutEntries.parse(json, device: s.device).compactMap { e -> Reading? in
+                guard e.mgdl >= 1, e.mgdl <= 1000, e.t <= now.timeIntervalSince1970 + 60 else { return nil }
+                return GlucoseRange.normalised(e.reading)
+            }
+            if !readings.isEmpty { try? await store.merge(readings) }
+            guard raw.count >= Self.page, let oldest = readings.map(\.t).min() else { break }
+            upper = Int64(oldest.timeIntervalSince1970 * 1000)
+        }
+        // the log as it is now (a treatment written meanwhile stays)
+        var after = await log(for: config)
+        var m = HistoryFill.memory(after.fill, for: after.site)
+        switch outcome {
+        case "stopped": m.off = true
+        case "ok":
+            var asked: [String] = []
+            var d = HistoryFill.day(of: from, zone)
+            let lastDay = HistoryFill.day(of: until.addingTimeInterval(-1), zone)
+            while d <= lastDay {
+                asked.append(d)
+                d = HistoryFill.shift(d, by: 1, zone)
+            }
+            let held = HistoryFill.slots(await stored(since: from.addingTimeInterval(-3_600)))
+            m = HistoryFill.settle(m, asked: asked, now: now, zone: zone, slots: held, days: Self.keptDays)
+            m.failures = 0
+        default:
+            m.failures += 1
+            m.triedAt = now.timeIntervalSince1970
+            Self.log.info("nightscout: bringing back failed")
+        }
+        after.fill = m
+        await save(after)
+        guard gen == generation else { return }
+        var done = current
+        done.bringingBackSince = nil
+        done.readings = await day()
+        fill(&done, after)
+        publish(done)
+    }
+
+    private func stored(since: Date) async -> [Reading] { (try? await store.load(since: since)) ?? [] }
 
     private func day() async -> [Reading] {
         (try? await store.load(since: clock.now.addingTimeInterval(-86_400))) ?? []

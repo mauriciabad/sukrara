@@ -1167,7 +1167,7 @@ class AppGraph(
 
     /** The Nightscout source's Connect step and *Bring back 90 days* (setup), and the site to confirm after a person change. */
     private val siteSource by lazy {
-        AppSiteSource(integrations.nightscoutAccount, integrations.nightscoutSource, nightscoutSourceConfig, clock)
+        AppSiteSource(integrations.nightscoutAccount, integrations.nightscoutSource, nightscoutSourceConfig)
     }
 
     /** A Sukrara stream: joins, the other phone's stream while the service runs, Stop following. */
@@ -1435,14 +1435,15 @@ class AppGraph(
             },
             readMiniMedMobile = { readMiniMedNotification(true) },
             // your own glucose whose history is kept elsewhere: what setup's *Bring your history back* names; CareLink's
-            // only while its automatic fill can't bring the days by itself (#299: stopped, retrying, signed out, refused)
+            // and your site's only while their automatic fill can't bring the days by itself (#299: stopped, retrying,
+            // signed out, refused)
             historyPlace = {
-                combine(spec, integrations.careLinkFill) { s, fill ->
+                combine(spec, integrations.careLinkFill, integrations.nightscoutSource.view.map { it.fill }) { s, careLink, site ->
                     when {
                         s?.person != Person.Yours -> null
-                        s.kind == SourceKind.MiniMed -> HistoryPlace.CareLink.takeIf { fill.needsHand }
+                        s.kind == SourceKind.MiniMed -> HistoryPlace.CareLink.takeIf { careLink.needsHand }
                         s.kind == SourceKind.LibreLinkUp -> HistoryPlace.LibreView
-                        s.kind == SourceKind.Nightscout -> HistoryPlace.Nightscout
+                        s.kind == SourceKind.Nightscout -> HistoryPlace.Nightscout.takeIf { site.needsHand }
                         else -> null
                     }
                 }.distinctUntilChanged()

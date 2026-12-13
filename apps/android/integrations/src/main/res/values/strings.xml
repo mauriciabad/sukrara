@@ -400,9 +400,9 @@
     <string name="in_import_err_too_slow">CareLink took too long to prepare your history. What was added stays: import again.</string>
     <string name="in_carelink_history">Bring back 90 days</string>
     <string name="in_carelink_history_summary">Readings, boluses and meals of the last 90 days from CareLink, never twice</string>
-    <string name="in_carelink_history_fills">Missing days come back by themselves</string>
-    <string name="in_carelink_history_running">Coming back now</string>
-    <string name="in_carelink_history_stopped">Stopped: tap to continue</string>
+    <string name="in_history_fills">Missing days come back by themselves</string>
+    <string name="in_history_running">Coming back now</string>
+    <string name="in_history_stopped">Stopped: tap to continue</string>
     <string name="in_carelink_history_retrying">CareLink didn\'t finish: it tries again later</string>
     <string name="in_import_open">open Import history</string>
     <string name="in_import_running_carelink">Importing from CareLink…</string>
@@ -495,7 +495,9 @@
     <string name="in_nss_open_summary">Your site in the browser</string>
     <string name="in_nss_history">Bring back 90 days</string>
     <string name="in_nss_history_summary">Readings of the last 90 days from your site, never twice</string>
-    <string name="in_nss_history_pulling">Bringing back readings since %1$s…</string>
+    <string name="in_nss_history_pulling">Bringing back readings since %1$s · tap to stop</string>
+    <string name="in_nss_history_retrying">Your site didn\'t answer: it tries again later</string>
+    <string name="in_history_stop_action">stop</string>
     <string name="in_tp_from_llu">Glucose from LibreLinkUp</string>
     <string name="in_tp_from_llu_on">Sent to Tidepool. If your Tidepool account links LibreView (US), turn this off: it would count twice</string>
     <string name="in_tp_from_llu_off">Off: Tidepool gets your glucose from LibreView itself</string>

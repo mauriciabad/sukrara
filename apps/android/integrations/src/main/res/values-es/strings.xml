@@ -395,9 +395,9 @@
     <string name="in_import_err_too_slow">CareLink ha tardado demasiado en preparar tu historial. Lo añadido se queda: importa otra vez.</string>
     <string name="in_carelink_history">Recuperar 90 días</string>
     <string name="in_carelink_history_summary">Lecturas, bolos y comidas de los últimos 90 días de CareLink, nunca dos veces</string>
-    <string name="in_carelink_history_fills">Los días que faltan vuelven solos</string>
-    <string name="in_carelink_history_running">Volviendo ahora</string>
-    <string name="in_carelink_history_stopped">Detenido: toca para continuar</string>
+    <string name="in_history_fills">Los días que faltan vuelven solos</string>
+    <string name="in_history_running">Volviendo ahora</string>
+    <string name="in_history_stopped">Detenido: toca para continuar</string>
     <string name="in_carelink_history_retrying">CareLink no terminó: lo intenta de nuevo más tarde</string>
     <string name="in_import_open">abrir Importar historial</string>
     <string name="in_import_running_carelink">Importando de CareLink…</string>
@@ -488,7 +488,9 @@
     <string name="in_nss_open_summary">Tu sitio en el navegador</string>
     <string name="in_nss_history">Recuperar 90 días</string>
     <string name="in_nss_history_summary">Las lecturas de los últimos 90 días de tu sitio, nunca dos veces</string>
-    <string name="in_nss_history_pulling">Recuperando lecturas desde %1$s…</string>
+    <string name="in_nss_history_pulling">Recuperando lecturas desde %1$s · toca para detener</string>
+    <string name="in_nss_history_retrying">Tu sitio no respondió: lo intenta de nuevo más tarde</string>
+    <string name="in_history_stop_action">detener</string>
     <string name="in_tp_from_llu">Glucosa de LibreLinkUp</string>
     <string name="in_tp_from_llu_on">Se envía a Tidepool. Si tu cuenta de Tidepool enlaza LibreView (EE. UU.), desactívalo: contaría dos veces</string>
     <string name="in_tp_from_llu_off">Desactivado: Tidepool recibe tu glucosa de LibreView directamente</string>
