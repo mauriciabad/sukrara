@@ -225,7 +225,7 @@ private fun ColumnScope.MiniMedCareLinkStep(
     StepHeader(
         stringResource(R.string.sh_setup_carelink_title),
         stringResource(if (theirs) R.string.sh_setup_carelink_body else R.string.sh_setup_carelink_body_yours),
-        Service.MiniMed,
+        Service.CareLink,
     )
     actions.careLink(CareLinkPlace.Only)
     StepButtons(

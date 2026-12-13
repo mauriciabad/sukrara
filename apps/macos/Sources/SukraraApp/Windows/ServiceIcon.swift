@@ -20,9 +20,10 @@ enum AppService: String, CaseIterable {
     /// Another Sukrara (the phone a follower reads): Sukrara's own app icon, the one the running app has
     /// (`NSApplication.applicationIconImage`: the bundle's `AppIcon.icns`), so it always matches the installed brand.
     case sukrara
-    /// MiniMed (CareLink): MiniMed Mobile's app icon, as its App Store listing shows it (the app that uploads to
-    /// CareLink; docs/51).
-    case miniMed
+    /// MiniMed CareLink (the Mac reads MiniMed through CareLink alone): Sukrara's pump tile, Android's stand-in while
+    /// CareLink Connect isn't installed. Never Medtronic's mark (its terms allow its logos and trademarks only with its
+    /// written permission), and the Mac has no CareLink app whose icon it could show.
+    case careLink
 
     /// The file in `Resources/ServiceIcons` (nil: Sukrara, the app's own icon).
     var file: (name: String, ext: String)? {
@@ -30,7 +31,7 @@ enum AppService: String, CaseIterable {
         case .juggluco: ("juggluco", "png")
         case .nightscout: ("nightscout", "svg")
         case .libreLinkUp: ("librelinkup", "png")
-        case .miniMed: ("minimed", "png")
+        case .careLink: ("pump", "svg")
         case .sukrara: nil
         }
     }
@@ -58,7 +59,7 @@ enum AppService: String, CaseIterable {
         case .lanJuggluco: .juggluco
         case .nightscout: .nightscout
         case .libreLinkUp: .libreLinkUp
-        case .miniMed: .miniMed
+        case .miniMed: .careLink
         }
     }
 }
@@ -158,7 +159,7 @@ struct ServiceLabel: View {
 }
 
 /// A source's icon at the start of its row (Android `SourceIcon`): the app's or service's own icon, Sukrara's own app
-/// icon for another Sukrara.
+/// icon for another Sukrara, Sukrara's pump tile for MiniMed CareLink.
 struct SourceIcon: View {
     let kind: SourceKind
     var size: ServiceIconSize = .twoLines

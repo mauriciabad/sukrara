@@ -5,7 +5,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- the apps whose real icon a row shows when they're installed (icons/AppIcons Service): Juggluco, xDrip+, Health
-         Connect (Google's and AOSP's package) -->
+         Connect (Google's and AOSP's package), LibreLinkUp, MiniMed Mobile and CareLink Connect (outside the US, US) -->
     <queries>
         <package android:name="tk.glucodata" />
         <package android:name="com.eveningoutpost.dexdrip" />
@@ -14,5 +14,7 @@
         <package android:name="org.nativescript.LibreLinkUp" />
         <package android:name="com.medtronic.diabetes.minimedmobile.eu" />
         <package android:name="com.medtronic.diabetes.minimedmobile.us" />
+        <package android:name="com.medtronic.diabetes.carepartner" />
+        <package android:name="com.medtronic.diabetes.carepartner.us" />
     </queries>
 </manifest>

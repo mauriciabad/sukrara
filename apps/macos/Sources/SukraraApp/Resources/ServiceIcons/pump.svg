@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72">
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The MiniMed / CareLink rows' icon: Sukrara's own pump glyph on white, Android's ds_ic_app_minimed (its stand-in
+     while MiniMed Mobile / CareLink Connect isn't installed) cut to the adaptive icon's 72-unit visible area. Never
+     Medtronic's mark: its terms allow its logos and trademarks only with its written permission, and the Mac has no
+     CareLink app whose icon it could show. ServiceIcon masks it as macOS masks app icons. docs/10-showcase.md "Service
+     and app icons". -->
+<rect x="18" y="18" width="72" height="72" fill="#FFFFFF"/>
+<g transform="translate(30 30) scale(0.05)" fill="none" stroke="#37474F">
+<path d="M240,320 h400 a80,80 0 0,1 80,80 v320 a80,80 0 0,1 -80,80 h-400 a80,80 0 0,1 -80,-80 v-320 a80,80 0 0,1 80,-80 Z" stroke-width="80"/>
+<path d="M280,440 h240 v160 h-240 Z" fill="#37474F" stroke="none"/>
+<path d="M580,660 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0 Z" fill="#37474F" stroke="none"/>
+<path d="M600,320 V240 a80,80 0 0,1 80,-80 h120" stroke-width="70" stroke-linecap="round"/>
+</g>
+</svg>

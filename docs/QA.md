@@ -1478,7 +1478,7 @@ in a test run; the owner's one real sign-in is separate).
 `python3 tools/carelink-probe/fake.py`, then a debug dev run with `SUKRARA_DEV=1 SUKRARA_DEV_CARELINK=http://127.0.0.1:8767`
 (never the installed app).
 
-- [ ] Setup (*No · Read it online*) and Settings › Source list *MiniMed CareLink* with MiniMed Mobile's icon in
+- [ ] Setup (*No · Read it online*) and Settings › Source list *MiniMed CareLink* with Sukrara's pump tile in
       *Online · needs internet*; picking it in Settings while another source runs waits under the picker
       (*Nothing changes until this connects*).
 - [ ] *Sign In to CareLink…* opens the fake's page in the browser sheet; any username signs in; password `wrong`

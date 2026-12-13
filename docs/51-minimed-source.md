@@ -239,7 +239,10 @@ movement with fades [13]). No sounds beyond the alerts.
 | Treatment | *From your pump · read-only* | *De tu bomba · solo lectura* |
 | Alerts line | *Your pump and MiniMed Mobile alert too. Sukrara's alerts come about 1 min after theirs.* | *Tu bomba y MiniMed Mobile también avisan. Las alertas de Sukrara llegan como 1 min después.* |
 
-Status icons take the text's colour; the MiniMed / CareLink icons are the apps' own (`SourceIcon`).
+Status icons take the text's colour; the MiniMed / CareLink rows show the installed app's own icon (`SourceIcon`: MiniMed
+Mobile's on *MiniMed Mobile + CareLink*, CareLink Connect's on *MiniMed CareLink* and CareLink's rows), else Sukrara's
+pump tile, as on the Mac: Medtronic's terms allow its marks only with its written permission (docs/10 "Service and app
+icons").
 
 ## Engineering
 
@@ -424,7 +427,7 @@ actually the same, simply displayed as 2 in the source picker"):
 | | `AppMiniMedSource.kt`, `SourceRecord.kt`, `SourceScreen.kt`, `SetupPorts.kt`, `HomeModule.kt` | setup port (as `AppLluSource`), record fields, screens |
 | `:app` `src/debug` | `DebugReceiver.kt`, `BuildVariant.kt` | `MINIMED --es package <pkg>\|off` (the listener also accepts the fake app's package) and `CARELINK --es server http://127.0.0.1:8767\|off` |
 | `:core:graph` | `CardModel.kt` | `SensorRenew.PUMP` |
-| features | `:feature:sharing` setup steps (`SourceSteps`, `SetupMachine`, a MiniMed step), `:feature:settings` (`SourcePage`, `SensorSettings`, `SettingsIndex`), `:feature:home` (`HomeBanners`, `NoDataReason`, `HomeViewModel`), `:core:designsystem` (`SourceTexts`, `OnlineHealthText`, `WearerSourceText`, `AppIcons`: MiniMed's own icon), `:monitor` (`AlertCopy`, `GlucoseHubImpl`), `:share` (`WearerStatus`) | The compiler finds every exhaustive `when` (11 files). UI follows the product agent's design |
+| features | `:feature:sharing` setup steps (`SourceSteps`, `SetupMachine`, a MiniMed step), `:feature:settings` (`SourcePage`, `SensorSettings`, `SettingsIndex`), `:feature:home` (`HomeBanners`, `NoDataReason`, `HomeViewModel`), `:core:designsystem` (`SourceTexts`, `OnlineHealthText`, `WearerSourceText`, `AppIcons`: MiniMed Mobile's and CareLink Connect's installed icons), `:monitor` (`AlertCopy`, `GlucoseHubImpl`), `:share` (`WearerStatus`) | The compiler finds every exhaustive `when` (11 files). UI follows the product agent's design |
 
 #### Notification listener, in detail
 

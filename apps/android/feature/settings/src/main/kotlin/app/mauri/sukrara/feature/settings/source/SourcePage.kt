@@ -17,6 +17,8 @@ import androidx.compose.ui.res.stringResource
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.designsystem.icons.Service
+import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.rows.DangerRow
@@ -148,7 +150,7 @@ fun SourcePageContent(
             summary =
                 spec?.let { "${stringResource(it.titleRes(state.careLinkOnly))}\n${sourceMeans(it, careLinkOnly = state.careLinkOnly)}" }
                     ?: stringResource(R.string.st_source_not_chosen),
-            leading = spec?.let { s -> { SourceIcon(s.kind) } },
+            leading = spec?.let { s -> { SourceIcon(s, careLinkOnly = state.careLinkOnly) } },
             icon = DsR.drawable.ds_ic_water_drop.takeIf { spec == null },
         )
         if (spec != null) {
@@ -216,7 +218,7 @@ fun SourcePageContent(
                         stringResource(R.string.st_sensor_open_juggluco),
                         { context.startActivity(open) },
                         summary = stringResource(R.string.st_source_open_juggluco_summary),
-                        leading = { SourceIcon(SourceKind.PhoneApp) },
+                        leading = { ServiceIcon(Service.Juggluco) },
                     )
                 }
             }

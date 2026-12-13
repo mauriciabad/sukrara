@@ -2,9 +2,11 @@
 <!-- Sukrara — https://github.com/mauriciabad/sukrara
      Copyright (C) 2026 Maurici Abad
      SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- MiniMed's place-holder app icon: Sukrara's own pump glyph (ds_ic_dia_pump), dark on a light neutral, used only when
-     MiniMed Mobile isn't installed (its own icon shows when it is). Never Medtronic's mark. 48 dp glyph centred inside
-     the 66 dp safe zone of the 108 dp adaptive canvas. -->
+<!-- The MiniMed and CareLink rows' stand-in app icon: Sukrara's own pump glyph (ds_ic_dia_pump), dark on a light
+     neutral, used only when MiniMed Mobile / CareLink Connect isn't installed (the installed app's own icon shows when it
+     is). Never Medtronic's mark: its terms allow its logos and trademarks only with its written permission
+     (docs/10-showcase.md "Service and app icons"). 48 dp glyph centred inside the 66 dp safe zone of the 108 dp
+     adaptive canvas. The Mac draws the same tile (ServiceIcons/pump.svg). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@android:color/white"/>
     <foreground>

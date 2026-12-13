@@ -28,9 +28,16 @@ fun SourceSpec.titleRes(careLinkOnly: Boolean = false): Int =
         SourceKind.PhoneApp -> R.string.ds_source_phone_app
         SourceKind.Nightscout -> R.string.ds_source_nightscout
         SourceKind.LibreLinkUp -> R.string.ds_source_librelinkup
-        SourceKind.MiniMed -> if (person == Person.Yours && !careLinkOnly) R.string.ds_source_minimed else R.string.ds_source_carelink
+        SourceKind.MiniMed -> if (readsMiniMedMobile(careLinkOnly)) R.string.ds_source_minimed else R.string.ds_source_carelink
         SourceKind.Sukrara -> if (person == Person.Yours) R.string.ds_source_sukrara_yours else R.string.ds_source_sukrara_theirs
     }
+
+/**
+ * Whether this MiniMed source is *MiniMed Mobile + CareLink* (your MiniMed, MiniMed Mobile's notification read) rather
+ * than *MiniMed CareLink* (CareLink alone: [careLinkOnly], or someone else's). Its title, words and icon follow it.
+ */
+fun SourceSpec.readsMiniMedMobile(careLinkOnly: Boolean = false): Boolean =
+    kind == SourceKind.MiniMed && person == Person.Yours && !careLinkOnly
 
 /**
  * What the source brings and how: its delay, what it needs (with whether it works offline: [sourceMeans]); [careLinkOnly]
@@ -56,7 +63,7 @@ fun SourceSpec.meansRes(careLinkOnly: Boolean = false): Int =
         }
 
         SourceKind.MiniMed -> {
-            if (person == Person.Yours && !careLinkOnly) R.string.ds_source_minimed_means else R.string.ds_source_carelink_means
+            if (readsMiniMedMobile(careLinkOnly)) R.string.ds_source_minimed_means else R.string.ds_source_carelink_means
         }
 
         SourceKind.Sukrara -> {
@@ -130,20 +137,22 @@ fun SourceKind.iconRes(): Int =
     }
 
 /**
- * The source's icon at a row's start: an app or a service shows its own icon, another Sukrara Sukrara's own app icon,
- * the sensor the tinted glyph.
+ * The source's icon at a row's start: an app or a service shows its own icon (MiniMed: MiniMed Mobile's on *MiniMed
+ * Mobile + CareLink*, CareLink's on *MiniMed CareLink*; [careLinkOnly] as [titleRes]), another Sukrara Sukrara's own
+ * app icon, the sensor the tinted glyph.
  */
 @Composable
 fun SourceIcon(
-    kind: SourceKind,
+    spec: SourceSpec,
     modifier: Modifier = Modifier,
+    careLinkOnly: Boolean = false,
 ) {
-    when (kind) {
+    when (spec.kind) {
         SourceKind.PhoneApp -> ServiceIcon(Service.Juggluco, modifier)
         SourceKind.Nightscout -> ServiceIcon(Service.Nightscout, modifier)
         SourceKind.LibreLinkUp -> ServiceIcon(Service.LibreLinkUp, modifier)
         SourceKind.Sukrara -> ServiceIcon(Service.Sukrara, modifier)
-        SourceKind.MiniMed -> ServiceIcon(Service.MiniMed, modifier)
-        SourceKind.Sensor -> RowIcon(kind.iconRes())
+        SourceKind.MiniMed -> ServiceIcon(if (spec.readsMiniMedMobile(careLinkOnly)) Service.MiniMed else Service.CareLink, modifier)
+        SourceKind.Sensor -> RowIcon(spec.kind.iconRes())
     }
 }

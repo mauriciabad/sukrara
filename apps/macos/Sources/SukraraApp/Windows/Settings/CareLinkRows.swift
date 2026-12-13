@@ -518,7 +518,7 @@ struct CareLinkRows: View {
                         Button(L10n.t("Change Account…"), action: model.signInAgain)
                     }
                 } label: {
-                    ServiceLabel(L10n.t("Account"), service: .miniMed)
+                    ServiceLabel(L10n.t("Account"), service: .careLink)
                 }
                 LabeledContent {
                     Text(model.us ? L10n.t("United States") : L10n.t("Outside the US"))

@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -14,7 +17,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.serviceIconTag
@@ -118,6 +124,43 @@ class ServiceIconRowsTest {
         }
         assertRowIcon("Where it comes from", serviceIconTag(Service.Sukrara))
         capture("source-sukrara")
+    }
+
+    /**
+     * The owner: "the minimed and carelink don't show their respective icons": *Where it comes from* shows the app the
+     * MiniMed source reads, MiniMed Mobile's for *MiniMed Mobile + CareLink*, CareLink's for *MiniMed CareLink* (yours
+     * read through CareLink alone, or someone else's).
+     */
+    @Test
+    fun theSourcePageShowsMiniMedMobileOrCareLink() {
+        var spec by mutableStateOf(SourceSpec(Person.Yours, SourceKind.MiniMed))
+        var careLinkOnly by mutableStateOf(false)
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                app.mauri.sukrara.feature.settings.source.SourcePageContent(
+                    app.mauri.sukrara.feature.settings.source
+                        .SourcePageState(spec, answered = true, careLinkOnly = careLinkOnly),
+                    null,
+                    now,
+                    app.mauri.sukrara.feature.settings.source
+                        .SourceActions(),
+                    SensorSettingsActions(),
+                )
+            }
+        }
+
+        fun shows(service: Service) {
+            compose.waitForIdle()
+            assertRowIcon("Where it comes from", serviceIconTag(service))
+            val other = if (service == Service.MiniMed) Service.CareLink else Service.MiniMed
+            compose.onAllNodesWithTag(serviceIconTag(other), useUnmergedTree = true).assertCountEquals(0)
+        }
+        shows(Service.MiniMed)
+        careLinkOnly = true
+        shows(Service.CareLink)
+        careLinkOnly = false
+        spec = SourceSpec(Person.Theirs, SourceKind.MiniMed)
+        shows(Service.CareLink)
     }
 
     @Test

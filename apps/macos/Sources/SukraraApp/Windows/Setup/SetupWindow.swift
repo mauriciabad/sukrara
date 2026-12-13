@@ -179,7 +179,7 @@ public struct SetupView: View {
                             LibreLinkUpConnect(model: model.settings.libreLinkUp)
                         }
                     } else if model.runningKind == .miniMed {
-                        page(.follow, L10n.t("Sign in to CareLink"), service: .miniMed) {
+                        page(.follow, L10n.t("Sign in to CareLink"), service: .careLink) {
                             CareLinkConnect(model: model.settings.careLink)
                         }
                     } else if model.runningKind == .lanJuggluco {

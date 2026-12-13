@@ -33,7 +33,8 @@ import kotlinx.coroutines.withContext
 /**
  * Another app or service that a row or a banner stands for, drawn as an app icon. [packages]: the installed app whose
  * real icon is used when present (the first one found; each is in this module's `<queries>`); [bundled]: Sukrara's copy
- * of the service's own icon, used when the app isn't installed (or the service has no app); null for [Sukrara] itself,
+ * of the service's own icon, used when the app isn't installed (or the service has no app), or Sukrara's own stand-in
+ * where the brand allows no copy (MiniMed, CareLink); null for [Sukrara] itself,
  * which is this app's own launcher icon (never a copy, so it can't drift from the brand). Every bundled icon is an
  * `<adaptive-icon>` (or, for an app whose launcher icon is legacy, that legacy bitmap), so it goes through the same
  * loader as an installed app. Sources and licences: docs/10-showcase.md "Service and app icons".
@@ -57,8 +58,12 @@ enum class Service(
     LibreLinkUp(listOf("org.nativescript.LibreLinkUp"), R.drawable.ds_ic_app_librelinkup),
     Tidepool(emptyList(), R.drawable.ds_ic_app_tidepool),
 
-    // MiniMed Mobile (the MiniMed source reads its notification): its own icon when installed, else Sukrara's pump glyph
+    // MiniMed Mobile (*MiniMed Mobile + CareLink*: the MiniMed source reads its notification) and CareLink (*MiniMed
+    // CareLink*: CareLink alone; the CareLink rows), each its own app's icon when installed (CareLink's: the CareLink
+    // Connect app). Else Sukrara's pump tile, never a copy of Medtronic's: its terms allow its logos and trademarks only
+    // with its written permission (docs/10-showcase.md "Service and app icons").
     MiniMed(listOf("com.medtronic.diabetes.minimedmobile.eu", "com.medtronic.diabetes.minimedmobile.us"), R.drawable.ds_ic_app_minimed),
+    CareLink(listOf("com.medtronic.diabetes.carepartner", "com.medtronic.diabetes.carepartner.us"), R.drawable.ds_ic_app_minimed),
 
     // another Sukrara (the wearer's phone a follower reads): this app's own launcher icon
     Sukrara(emptyList(), null),

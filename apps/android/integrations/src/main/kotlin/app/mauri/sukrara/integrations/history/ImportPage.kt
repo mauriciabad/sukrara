@@ -343,7 +343,7 @@ fun ImportContent(
                             stringResource(R.string.in_import_carelink_online, cl.username)
                         },
                     enabled = !ui.running,
-                    leading = { ServiceIcon(Service.MiniMed) },
+                    leading = { ServiceIcon(Service.CareLink) },
                     onClickLabel = stringResource(R.string.in_import_action),
                 )
             }
@@ -354,7 +354,7 @@ fun ImportContent(
                     actions.openCareLinkSource,
                     summary = stringResource(R.string.in_import_carelink_sign_in),
                     enabled = !ui.running,
-                    leading = { ServiceIcon(Service.MiniMed) },
+                    leading = { ServiceIcon(Service.CareLink) },
                 )
             }
 
@@ -364,7 +364,7 @@ fun ImportContent(
                     { careLink = true },
                     summary = stringResource(R.string.in_import_carelink_summary),
                     enabled = !ui.running,
-                    leading = { ServiceIcon(Service.MiniMed) },
+                    leading = { ServiceIcon(Service.CareLink) },
                 )
             }
         }

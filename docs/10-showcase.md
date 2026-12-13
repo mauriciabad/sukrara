@@ -1215,6 +1215,8 @@ phone* with the xDrip+ server's switch (`bridge/ServerReaders.kt`): the user had
 | LibreView | `ic_app_libreview`: the favicon's sensor + bars on LibreView blue, traced (the site publishes only a 32 px favicon) | Abbott's site terms allow its marks "to identify the product or services of the company"; used only on the row that names LibreView, colours and shapes as the favicon |
 | Garmin (Share with apps › Watches; the xDrip+ server's readers), 2026-11-16 | Garmin Connect's installed icon; without Garmin Connect, Android's default app icon (no bundled copy) | The owner: Garmin Connect's icon rather than a generic watch. Garmin allows its name, logo and trademarks only with written permission ([Connect IQ brand guidelines](https://developer.garmin.com/brand-guidelines/connect-iq/): "You cannot use any elements of Garmin branding in your icon without express permission"; the Connect IQ SDK licence), so Sukrara shows Garmin Connect's icon only as Settings does, from the installed app, and bundles no copy of it or of Garmin's delta |
 | Tidepool | `ic_app_tidepool`: the app icon's "T" mark (white dots, blue corner) on Tidepool navy | the mark's paths from tidepool.org's `Logo_Light.svg`, sized like the [Play Store icon](https://play.google.com/store/apps/details?id=io.tidepool.urchin). [Tidepool's terms](https://developer.tidepool.org/terms-of-use/) say its logos "are not licensed … You must not use such marks without the prior written permission of Tidepool"; the user chose to use it anyway (2026-10-19), and it appears only on the row that names Tidepool |
+| MiniMed Mobile (*MiniMed Mobile + CareLink* in *Where it comes from*; Settings › Source's MiniMed *Status*; setup's *Read MiniMed Mobile* and its path art), 2026-12-13 | MiniMed Mobile's installed icon (`com.medtronic.diabetes.minimedmobile.eu` / `.us`, the packages of its Google Play listings, [outside the US](https://play.google.com/store/apps/details?id=com.medtronic.diabetes.minimedmobile.eu) and [US](https://play.google.com/store/apps/details?id=com.medtronic.diabetes.minimedmobile.us)); without it `ds_ic_app_minimed`, Sukrara's own pump glyph on white (no copy of Medtronic's) | Medtronic's terms allow no use of its marks without its written permission, with no exception for naming its products (Abbott's has one): [minimed.com terms](https://www.minimed.com/en-us/terms-of-use/) (2026-03): "You agree not to display or use the MiniMed logo or trademark in any manner without our prior written permission"; the same sentence for Medtronic's in [medtronic.com's terms](https://www.medtronic.com/en-us/terms-of-use.html) and in [CareLink's terms of use](https://carelink.minimed.eu/media/en/gb/terms_of_use.pdf) ("any Medtronic logos or trademarks"), which every CareLink account accepts. No public brand guide for third parties was found. So, as Garmin's, only the installed app's icon, shown as Settings does |
+| CareLink (*MiniMed CareLink* in *Where it comes from*, yours or someone else's; CareLink's *Account*, Import history's *CareLink*, setup's CareLink sign-in step), 2026-12-13 | CareLink Connect's installed icon (`com.medtronic.diabetes.carepartner` / `.us`: Google Play [outside the US](https://play.google.com/store/apps/details?id=com.medtronic.diabetes.carepartner), [US](https://play.google.com/store/apps/details?id=com.medtronic.diabetes.carepartner.us); its icon is two people over Medtronic's wordmark); without it the same pump tile. The Mac: the pump tile (`ServiceIcons/pump.svg`, the same vector), no CareLink app to read from | as MiniMed Mobile's. CareLink has no mark of its own besides that app's icon: its sites' favicon is MiniMed's "M" |
 
 **Left out.** The Abbott mark on the "Libre 3 directly" source stays the 24 dp monochrome symbol (a sensor, not an
 app); feature rows (Bluetooth, Nostr, GitHub…) keep 24 dp symbols as in AOSP. The Mac app shows no service icons
@@ -1280,11 +1282,10 @@ share mark, no longer the app's. Basis: as LibreView's, Abbott's terms allow its
 services of the company" ([abbott.com terms](https://www.abbott.com/en-us/online-terms-and-conditions)); shown only on
 rows that name LibreLinkUp, unaltered (Abbott's "a" kept).
 
-**MiniMed Mobile's icon (Mac, #216, 2026-12-12).** The MiniMed source (CareLink on the Mac) shows MiniMed Mobile's app
-icon, the app that uploads the pump's glucose to CareLink and that the person knows from their phone: the square art
-its [App Store listing](https://apps.apple.com/gb/app/minimed-mobile/id1464664725) publishes, unchanged, at 256 px
-(`ServiceIcons/minimed.png`). Shown only on rows that name MiniMed or CareLink (the source, its *Account* row, *Also
-saved*), unaltered.
+**MiniMed Mobile's icon (Mac, #216, 2026-12-12; removed 2026-12-13).** The Mac's MiniMed source (CareLink) showed
+MiniMed Mobile's app icon, the square art its [App Store listing](https://apps.apple.com/es/app/minimed-mobile/id1464664725)
+publishes, as `ServiceIcons/minimed.png`. Medtronic's terms allow its marks only with its written permission (below), so
+it went: the Mac shows Sukrara's pump tile there now.
 
 **How macOS shows other apps' icons** (the choice). [HIG › App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons):
 "In iOS, iPadOS, and macOS, icons are square, and the system applies masking to produce rounded corners"; macOS 26
@@ -1321,6 +1322,39 @@ Discarded: LibreView, Tidepool, xDrip+ and Health Connect on the Mac (it has non
 title icon *and* row icons in setup's connect steps (the same icon twice; the columns form's right-aligned labels take
 none: `serviceRowIcons` off there). Test `ServiceIconTests` (every file loads, square, ≥ 128 px; every source's service).
 Screenshots: `sukrara-snap windows` → `settings-source-*`, `setup-source-*`, `setup-connect-*` (light, dark, large text).
+
+#### MiniMed Mobile and CareLink (#216, 2026-12-13)
+
+The owner: "why in glucose source the minimed and carelink dont show their correct respective branded icons? i preffer
+those". Android gave every MiniMed row `Service.MiniMed` (MiniMed Mobile's installed icon, else the pump tile), so the
+*MiniMed CareLink* rows and CareLink's own rows showed MiniMed Mobile's icon or, on a phone without it (the owner's),
+the pump tile; the Mac showed a copy of MiniMed Mobile's App Store icon on every CareLink row.
+
+**Medtronic's terms** (searched 2026-12-13): [minimed.com](https://www.minimed.com/en-us/terms-of-use/) (MiniMed's
+site, updated 2026-03-06), "Links to this website and use of MiniMed marks": "You agree not to display or use the
+MiniMed logo or trademark in any manner without our prior written permission"; [medtronic.com](https://www.medtronic.com/en-us/terms-of-use.html)
+and [global.medtronic.com](https://global.medtronic.com/xg-en/terms-of-use.html), the same for "the Medtronic logo or
+trademark"; [CareLink's own terms](https://carelink.minimed.eu/media/en/gb/terms_of_use.pdf) (2024): "You agree not to
+display or use any Medtronic logos or trademarks in any manner without our prior written permission", and use of its
+trademarks not "clearly allowed" revokes the permission to use the site, i.e. the CareLink account Sukrara signs in
+with. No brand or trademark guide for third parties is public. Unlike Abbott's terms, nothing allows naming the
+product with the mark: bundling is forbidden, as Garmin's is.
+
+**Added.** Android: `Service.CareLink` (CareLink Connect, `com.medtronic.diabetes.carepartner` / `.us`, in
+`<queries>` with allow.json), so each row shows the app it reads: *MiniMed Mobile + CareLink*, the MiniMed status
+row, setup's *Read MiniMed Mobile* and the path art MiniMed Mobile's; *MiniMed CareLink* (yours or someone else's),
+CareLink's *Account*, Import history's *CareLink* and setup's CareLink step CareLink Connect's. `SourceIcon` takes the
+`SourceSpec` and `careLinkOnly` (`readsMiniMedMobile`, the rule the title and words use). Both fall back to the pump
+tile (`ds_ic_app_minimed`, Sukrara's glyph). Mac: `AppService.careLink` (was `.miniMed`), the same tile
+(`ServiceIcons/pump.svg`, the Android vector's visible part). Tests: `ConnectStepIconTest` (the picker's two rows, the
+CareLink step), `ServiceIconRowsTest.theSourcePageShowsMiniMedMobileOrCareLink`, `ServiceRowsTest` (Import's
+CareLink), `AppIconsTest.servicePackagesAreQueried`, `ServiceIconTests`.
+
+**Discarded.** Bundled copies of MiniMed Mobile's (gradient pump, from its store listings) and CareLink Connect's (two
+people over Medtronic's wordmark) icons: the terms above. A phone without the apps (the owner's) and the Mac show the
+tile on both rows; the owner can choose otherwise, as for Tidepool, or Medtronic can give its written permission.
+CareLink's cloud node in the path art stays the cloud glyph (the lane shows where readings pass, and CareLink Connect is
+a care partner's app, not the cloud).
 
 #### Sukrara's own icon for another Sukrara (2026-11-18)
 

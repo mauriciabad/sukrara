@@ -183,7 +183,7 @@ struct AlsoSavedRows: View {
             }
         case .careLink(let username):
             line(username, button: L10n.t("Sign Out…"), item: item) {
-                ServiceLabel("MiniMed CareLink", service: .miniMed)
+                ServiceLabel("MiniMed CareLink", service: .careLink)
             }
         case .nightscout(let host):
             line(host, button: L10n.t("Forget…"), item: item) {

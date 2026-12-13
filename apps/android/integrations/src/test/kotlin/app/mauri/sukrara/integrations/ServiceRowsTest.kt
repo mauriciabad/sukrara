@@ -202,6 +202,8 @@ class ServiceRowsTest {
         show { ImportContent(ImportUi(true, ImportState.Idle, tidepoolSignedIn = false), ImportActions()) }
         assertRowIcon("Tidepool", serviceIconTag(Service.Tidepool))
         assertRowIcon("LibreView", serviceIconTag(Service.LibreView))
+        // CareLink's own (CareLink Connect's when installed), not MiniMed Mobile's
+        assertRowIcon("CareLink", serviceIconTag(Service.CareLink))
     }
 
     /** The LibreLinkUp source's account is LibreLinkUp's: its own app icon, not LibreView's (the clinic's site). */

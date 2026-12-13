@@ -658,7 +658,7 @@ fun CareLinkPage(
                     } else {
                         view.username
                     },
-                leading = { ServiceIcon(Service.MiniMed) },
+                leading = { ServiceIcon(Service.CareLink) },
                 onClickLabel = stringResource(R.string.in_carelink_change),
             )
             InfoRow(

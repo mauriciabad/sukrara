@@ -173,7 +173,7 @@ internal fun ColumnScope.SourceStep(
                                 means
                             }
                         },
-                    leading = { SourceIcon(kind) },
+                    leading = { SourceIcon(spec, careLinkOnly = row.careLinkOnly) },
                 )
             }
         }

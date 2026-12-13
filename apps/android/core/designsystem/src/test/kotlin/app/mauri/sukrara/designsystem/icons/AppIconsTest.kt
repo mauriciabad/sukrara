@@ -75,6 +75,20 @@ class AppIconsTest {
         assertNotNull(AppIcons.forPackageOrDefault(ctx, "com.example.not.installed"))
     }
 
+    /**
+     * Every app a service's icon is read from is in this module's `<queries>` (Android hides it otherwise), and MiniMed
+     * Mobile and CareLink each read their own app: no bundled copy of Medtronic's (docs/10 "Service and app icons").
+     */
+    @Test
+    fun servicePackagesAreQueried() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        for (s in Service.entries) {
+            for (pkg in s.packages) assertTrue("$s: $pkg not in <queries>", "<package android:name=\"$pkg\" />" in manifest)
+        }
+        assertTrue(Service.MiniMed.packages.all { "minimedmobile" in it })
+        assertTrue(Service.CareLink.packages.all { "carepartner" in it })
+    }
+
     @Test
     fun iconsAreDrawnAtTheAppListSize() {
         assertEquals(32.dp, SettingsDimension.appIconItemSize)

@@ -30,13 +30,14 @@ import Testing
         #expect(AppService.sukrara.image === NSApplication.shared.applicationIconImage)
     }
 
-    /// Android's `SourceIcon`: Juggluco, Nightscout, LibreLinkUp and another Sukrara show their own app icon.
+    /// Android's `SourceIcon`: Juggluco, Nightscout, LibreLinkUp and another Sukrara show their own app icon; MiniMed
+    /// (CareLink alone on the Mac) CareLink's place, Sukrara's pump tile (no copy of Medtronic's mark: docs/10).
     @Test func sourcesShowTheirService() {
         #expect(AppService.of(.lanJuggluco) == .juggluco)
         #expect(AppService.of(.nightscout) == .nightscout)
         #expect(AppService.of(.libreLinkUp) == .libreLinkUp)
         #expect(AppService.of(.sukrara) == .sukrara)
-        #expect(AppService.of(.miniMed) == .miniMed)
+        #expect(AppService.of(.miniMed) == .careLink)
         #expect(Set(SourceKind.allCases.map(AppService.of)) == Set(AppService.allCases))
     }
 }
