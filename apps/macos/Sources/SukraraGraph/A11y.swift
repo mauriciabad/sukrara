@@ -480,7 +480,7 @@ enum A11y {
     /// One treatment, its age first as the slot draws it (#206), then its kind and amount ("just now, carbs 45 grams",
     /// "10 min ago, note"); `last` makes it a sentence.
     static func treatment(_ k: String, amount: Double, age: TimeInterval, words w: CardWords) -> String {
-        let number = AmountText.of(amount, locale: w.locale)
+        let number = k == "carbs" ? AmountText.grams(amount) : AmountText.of(amount, locale: w.locale)
         let ago = w.age(age)
         switch k {
         case "rapid": return w.lastRapid(w.units(number, amount == 1), ago)

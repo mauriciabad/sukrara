@@ -266,7 +266,8 @@ object GlucoseGraph {
                 pathEffect = DashPathEffect(floatArrayOf(2 * d, 3 * d), 0f)
             }
         // the sensor badge as drawn (at the chart's text size), with its erased outline, at the start of the hour row:
-        // an hour label the outline would cut into is left out
+        // an hour label or a first-row treatment label the outline would cut into is left out (never a cut "…5u" for
+        // 1.95u, #216)
         val badgeEnd = if (sensor != null && labels) area.left + SensorBadge.width(sensor, SENSOR_DP * t) + BADGE_CUT_DP * d else null
         drawHours(
             cv,
@@ -389,7 +390,7 @@ object GlucoseGraph {
             layout?.labels?.forEach { l ->
                 val labelBottom = if (l.lane == 0) area.bottom - lane1 else area.bottom
                 rec.add(
-                    "chart.label",
+                    if (TreatmentMarks.covered(l, badgeEnd)) "chart.label.covered" else "chart.label",
                     RectF(l.left, labelBottom - TEXT_ROW_DP * t, l.left + l.w, labelBottom),
                     "${l.text} lane${l.lane}",
                     exact = true,
@@ -412,6 +413,7 @@ object GlucoseGraph {
                 muteUntil = muteUntil,
                 show = show,
                 textScale = textScale(fontScale),
+                badgeEnd = badgeEnd,
             )
         }
         if (view != null && view.now > 0f) drawNowPill(cv, view.now, right, top, pal, d, input.words, rec)

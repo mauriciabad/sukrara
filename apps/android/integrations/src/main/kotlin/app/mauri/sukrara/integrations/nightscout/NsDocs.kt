@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.nightscout
 
+import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
@@ -276,5 +277,5 @@ object NsDocs {
         text("created_at")?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
             ?: (number("date") ?: number("mills"))?.let { Instant.ofEpochMilli(it.toLong()) }
 
-    private fun units(a: Double): String = if (a == Math.floor(a)) a.toLong().toString() else String.format(Locale.ROOT, "%.1f", a)
+    private fun units(a: Double): String = AmountText.exact(a)
 }

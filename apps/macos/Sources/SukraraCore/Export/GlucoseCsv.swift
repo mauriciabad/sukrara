@@ -73,10 +73,10 @@ public enum GlucoseCsv {
             switch tr.k {
             case .rapid:
                 f = row(tr.t, "4")
-                f[7] = tenths(tr.a)
+                f[7] = units(tr.a)
             case .long:
                 f = row(tr.t, "4")
-                f[12] = tenths(tr.a)
+                f[12] = units(tr.a)
             case .carbs:
                 f = row(tr.t, "5")
                 f[9] = String(Int64(tr.a.rounded()))
@@ -141,6 +141,13 @@ public enum GlucoseCsv {
     static func tenths(_ x: Double) -> String {
         let n = Int64((abs(x) * 10).rounded())
         return (x < 0 && n > 0 ? "-" : "") + "\(n / 10).\(n % 10)"
+    }
+
+    /// Insulin as dosed (#216, contracts/treatments/amounts.json): to 0.001 u, at least one decimal, `.` whatever the
+    /// locale ("4.0", "1.95", "1.725").
+    static func units(_ x: Double) -> String {
+        let s = AmountText.exact(x)
+        return s.contains(".") ? s : s + ".0"
     }
 
     static func escape(_ s: String) -> String {

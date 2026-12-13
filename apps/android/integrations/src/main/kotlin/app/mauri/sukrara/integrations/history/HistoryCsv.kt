@@ -260,7 +260,7 @@ object HistoryCsv {
         row: List<String>,
     ): TreatmentRecord {
         val note = note(row)
-        val rounded = if (kind == TreatmentKind.Carbs) Math.round(amount).toDouble() else Math.round(amount * 100) / 100.0
+        val rounded = if (kind == TreatmentKind.Carbs) Math.round(amount).toDouble() else Math.round(amount * 1000) / 1000.0
         val origin =
             when (row.getOrNull(21)?.trim()) {
                 "mac" -> TreatmentOrigin.Mac

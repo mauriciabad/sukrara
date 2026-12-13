@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.export
 
+import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.TreatmentKind
@@ -110,8 +111,8 @@ object GlucoseCsv {
             if (tr.deleted || tr.at < from || tr.at >= to) continue
             val f =
                 when (tr.kind) {
-                    TreatmentKind.RapidInsulin -> base(tr.at, "4").also { it[7] = tenths(tr.amount) }
-                    TreatmentKind.LongInsulin -> base(tr.at, "4").also { it[12] = tenths(tr.amount) }
+                    TreatmentKind.RapidInsulin -> base(tr.at, "4").also { it[7] = units(tr.amount) }
+                    TreatmentKind.LongInsulin -> base(tr.at, "4").also { it[12] = units(tr.amount) }
                     TreatmentKind.Carbs -> base(tr.at, "5").also { it[9] = Math.round(tr.amount).toString() }
                     TreatmentKind.Note -> base(tr.at, "6")
                 }
@@ -161,6 +162,9 @@ object GlucoseCsv {
         val n = abs(x * 10).roundToLong()
         return (if (x < 0 && n > 0) "-" else "") + "${n / 10}.${n % 10}"
     }
+
+    /** Insulin as dosed (#216, contracts/treatments/amounts.json): to 0.001 u, at least one decimal ("4.0", "1.725"). */
+    internal fun units(x: Double): String = AmountText.exact(x).let { if ('.' in it) it else "$it.0" }
 
     internal fun escape(s: String): String =
         if (s.any { it == ',' || it == '"' || it == '\r' || it == '\n' }) "\"" + s.replace("\"", "\"\"") + "\"" else s

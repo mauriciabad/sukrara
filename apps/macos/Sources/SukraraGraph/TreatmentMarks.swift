@@ -32,12 +32,13 @@ enum TreatmentMarks {
     /// Text on a filled chip of a kind's colour: near-black on the light dark-theme colours, white on the deep light ones.
     static func onColor(dark: Bool) -> CGColor { GraphPalette.hex(dark ? 0x1C1C1E : 0xFFFFFF) }
 
-    /// "4.5u" (Spanish "4,5u": `locale`'s decimal separator, `AmountText`), "12u", "30g" (lowercase, no space: the
-    /// user, 2026-10-18); nil for notes.
+    /// "4.5u", "1.725u" (Spanish "1,725u": insulin exactly as dosed in `locale`'s decimal separator, `AmountText`),
+    /// "12u", "30g" (whole grams; lowercase, no space: the user, 2026-10-18); nil for notes.
+    /// contracts/treatments/amounts.json.
     static func amount(k: String, a: Double, locale: Locale) -> String? {
         switch k {
         case "rapid", "long": AmountText.units(a, locale: locale)
-        case "carbs": "\(Int(a.rounded()))g"
+        case "carbs": AmountText.grams(a) + "g"
         default: nil
         }
     }
@@ -104,6 +105,14 @@ enum TreatmentMarks {
     /// `shownAmounts` = those whose amount shows and `amounts` their texts; `time` = since `timeOf`, the newest member
     /// whose time shows (nil = none wants it, or left out for room); `lane` 0 (the axis row) or 1 (under it), `left` +
     /// `w` = its modelled box (TextModel).
+    /// Whether the sensor badge (drawn over the start of the first label row, its erased outline ending at `badgeEnd`)
+    /// covers `l`: such a label is left out whole, as an hour label is (#71), so no amount ever shows cut ("5u" of
+    /// "1.95u", #216); the labels are still laid out as if the badge weren't there (layout/rules.json `badge`).
+    static func covered(_ l: Label, badgeEnd: CGFloat?) -> Bool {
+        guard let badgeEnd else { return false }
+        return l.lane == 0 && l.left < badgeEnd
+    }
+
     struct Label {
         var members: [GraphMark]; var shownAmounts: [GraphMark]; var amounts: [String]; var timeOf: GraphMark?
         var time: String?
@@ -208,7 +217,7 @@ enum TreatmentMarks {
         _ ctx: CGContext, _ marks: [GraphMark], x: (TimeInterval) -> CGFloat, left: CGFloat, right: CGFloat,
         bottom: CGFloat, dark: Bool, d: CGFloat, layout: Layout?, base0: CGFloat, base1: CGFloat, sep sepColor: CGColor,
         now: TimeInterval? = nil, muteUntil: ((GraphMark) -> TimeInterval?)? = nil, show: MarkShow = .defaults,
-        textScale: CGFloat = 1
+        textScale: CGFloat = 1, badgeEnd: CGFloat? = nil
     ) {
         let items = marks.filter { order[$0.k] != nil }.map { ($0, x($0.t)) }.filter {
             $0.1 >= left - 1 && $0.1 <= right + 1
@@ -248,7 +257,9 @@ enum TreatmentMarks {
         guard let layout, !layout.labels.isEmpty else { return }
         let bold = Ink.font(labelSize * d * textScale, .bold), medium = Ink.font(labelSize * d * textScale, .medium)
         // pieces (text, font, colour) and the start of the real text, centred in its modelled box
-        let drawn: [(Label, [(String, CTFont, CGColor)], CGFloat)] = layout.labels.map { l in
+        let drawn: [(Label, [(String, CTFont, CGColor)], CGFloat)] = layout.labels.filter {
+            !covered($0, badgeEnd: badgeEnd)
+        }.map { l in
             var pieces: [(String, CTFont, CGColor)] = []
             for (i, (m, text)) in zip(l.shownAmounts.filter(hasAmount), l.amounts).enumerated() {
                 if i > 0 { pieces.append((sep, medium, sepColor.copy(alpha: 0xC0 / 255.0)!)) }

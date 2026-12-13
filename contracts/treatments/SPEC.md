@@ -16,7 +16,7 @@ One JSON object per treatment. The same shape is stored on disk, sent over BLE a
 |---|---|
 | `id` | UUID v4, lowercase, created once by the device that creates the treatment. Never changes. |
 | `k` | `rapid` \| `long` (insulin units) · `carbs` (grams) · `note` (text only). Immutable after creation. |
-| `a` | amount: insulin with 1 decimal, carbs whole grams, `0` for notes |
+| `a` | amount: insulin with 1 decimal when typed, as dosed when read from a pump (to 0.001 u: a MiniMed's 0.025 u steps, `1.725`), carbs whole grams, `0` for notes. Shown to the person exactly as stored (`amounts.json`) |
 | `t` | when it happened, epoch **seconds** (UTC) |
 | `n` | free text (LibreView: a `note`'s text, and an insulin's or carbs' note as its own note record, §3); ≤ 100 UTF-8 bytes |
 | `u` | last modified, epoch **milliseconds** — the version for last-writer-wins |

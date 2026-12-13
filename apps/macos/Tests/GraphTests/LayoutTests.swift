@@ -558,10 +558,13 @@ enum DefaultAlertRules {
         let els = Set(badge["elements"] as? [String] ?? [])
         // an hour label the badge covers is left out but laid out as if drawn: compared as one
         let covered = badge["covered"] as? String ?? "?"
+        // and so is a first-row treatment label (#216): compared as a drawn one
+        let labelCovered = badge["labelCovered"] as? String ?? "?"
+        let asDrawn = [covered: "time.text", labelCovered: "chart.label"]
         func desc(_ r: Render) -> [String] {
             r.layouts.flatMap { l in
-                l.elements.filter { els.contains($0.name) || $0.name == covered }.map { e in
-                    "\(e.name == covered ? "time.text" : e.name) \(e.info)"
+                l.elements.filter { els.contains($0.name) || asDrawn[$0.name] != nil }.map { e in
+                    "\(asDrawn[e.name] ?? e.name) \(e.info)"
                         + (e.box.map { b in
                             " @\(CardLayout.dp(b.minX, l.d)),\(CardLayout.dp(b.minY, l.d)),"
                                 + "\(CardLayout.dp(b.maxX, l.d)),\(CardLayout.dp(b.maxY, l.d))"
@@ -589,7 +592,7 @@ enum DefaultAlertRules {
         }
         if compared == 0 { fail("badge: no render shows the sensor badge (rule untested)") }
         // no hour label is drawn under the badge (#71)
-        var coveredSeen = 0
+        var coveredSeen = 0, labelCoveredSeen = 0
         let cut = GlucoseGraph.badgeCut
         for r in renders {
             for l in r.layouts {
@@ -599,9 +602,16 @@ enum DefaultAlertRules {
                 for t in l.all("time.text") where t.box.map({ $0.minX < erased.maxX }) == true {
                     fail("badge on \(r): the hour label \"\(t.info)\" is drawn under the sensor badge")
                 }
+                labelCoveredSeen += l.all(labelCovered).count
+                for t in l.all("chart.label") where t.info.hasSuffix("lane0") {
+                    if let b = t.box, b.minX < erased.maxX, b.maxY > s.minY, b.minY < s.maxY {
+                        fail("badge on \(r): the treatment label \"\(t.info)\" is drawn under the sensor badge")
+                    }
+                }
             }
         }
         if coveredSeen == 0 { fail("badge: no render has an hour label under the badge (rule untested)") }
+        if labelCoveredSeen == 0 { fail("badge: no render has a treatment label under the badge (rule untested)") }
     }
 
     /// A warming-up sensor's time left is labelled and never at a value's size (rules.json "warmup", #27), in the

@@ -19,7 +19,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * Which parts of each kind's marks the chart draws (settings `graph.marks`): per kind the point, the mute line, the
@@ -153,14 +152,17 @@ object TreatmentMarks {
         dark: Boolean,
     ) = ColorUtils.setAlphaComponent(c, if (dark) 0x3D else 0x2E)
 
-    /** "4.5u" (Spanish "4,5u": [locale]'s decimal separator, [AmountText]), "12u", "30g"; null for notes. */
+    /**
+     * "4.5u", "1.725u" (Spanish "1,725u": insulin exactly as dosed in [locale]'s decimal separator, [AmountText]),
+     * "12u", "30g" (whole grams); null for notes. contracts/treatments/amounts.json.
+     */
     fun amount(
         tr: Treatment,
         locale: Locale,
     ): String? =
         when (tr.k) {
             "rapid", "long" -> AmountText.units(tr.amount, locale)
-            "carbs" -> "${tr.amount.roundToInt()}g"
+            "carbs" -> AmountText.grams(tr.amount) + "g"
             else -> null
         }
 
@@ -417,7 +419,8 @@ object TreatmentMarks {
     /**
      * Draw [list] into the plot [left]..[right] × ..[bottom]: markers in the lane above [bottom], the mute lines
      * ([muteUntil]; [nowS] = the right edge), each where [show] has it, then [layout]'s labels on [base0] / [base1],
-     * each with a 3 dp halo erased (DST_OUT) from what is under it (the caller draws the chart in its own layer).
+     * each with a 3 dp halo erased (DST_OUT) from what is under it (the caller draws the chart in its own layer); a label
+     * the sensor badge covers ([covered] by [badgeEnd]) is left out, its marker stays.
      */
     internal fun draw(
         cv: Canvas,
@@ -436,6 +439,7 @@ object TreatmentMarks {
         muteUntil: ((Treatment) -> Long?)?,
         show: MarkShow,
         textScale: Float = 1f,
+        badgeEnd: Float? = null,
     ) {
         val pal = palette(dark)
         val items = list.filter { !it.deleted && it.k in ORDER }.map { it to x(it.t) }.filter { (_, px) -> px in (left - 1)..(right + 1) }
@@ -477,8 +481,18 @@ object TreatmentMarks {
         }
         for ((tr, px) in back) if (show.has(tr.k, MarkShow.POINT)) marker(cv, tr.k, px, cy, 4.5f * d, color(pal, tr.k))
         if (layout == null || layout.labels.isEmpty()) return
-        drawLabels(cv, layout, pal, d, textScale, base0, base1, sep)
+        drawLabels(cv, layout.labels.filterNot { covered(it, badgeEnd) }, pal, d, textScale, base0, base1, sep)
     }
+
+    /**
+     * Whether the sensor badge (drawn over the start of the first label row, its erased outline ending at [badgeEnd])
+     * covers [l]: such a label is left out whole, as an hour label is (#71), so no amount ever shows cut ("5u" of
+     * "1.95u", #216); the labels are still laid out as if the badge weren't there (layout/rules.json `badge`).
+     */
+    fun covered(
+        l: Label,
+        badgeEnd: Float?,
+    ) = badgeEnd != null && l.lane == 0 && l.left < badgeEnd
 
     private class Piece(
         val s: String,
@@ -488,7 +502,7 @@ object TreatmentMarks {
 
     private fun drawLabels(
         cv: Canvas,
-        layout: Layout,
+        labels: List<Label>,
         pal: Palette,
         d: Float,
         textScale: Float,
@@ -503,7 +517,7 @@ object TreatmentMarks {
             }
         val medium = Paint(bold).apply { typeface = Typeface.create(Typeface.DEFAULT, 500, false) }
         val drawn =
-            layout.labels.map { l ->
+            labels.map { l ->
                 val pieces = ArrayList<Piece>()
                 l.shownAmounts.forEachIndexed { i, tr ->
                     if (i > 0) pieces += Piece(SEP, medium, ColorUtils.setAlphaComponent(sep, 0xC0))

@@ -1,0 +1,19 @@
+{
+ "about": "How every app writes a treatment amount for the person (#216): insulin exactly as dosed, to 0.001 u (a pump's doses: MiniMed 0.025 u steps), trailing zeros dropped, in the language's decimal separator, never rounded to fewer decimals (a stored float's noise goes first: round to 0.001); carbs whole grams. Pens (0.5 / 1 u steps) and typed entries (0.1 u) look as they always did. Run through each app's AmountText and TreatmentMarks.amount: Android AmountTextFixtureTest (:core:graph), Mac AmountTextFixtureTests (GraphTests). A case: k (rapid | long | carbs), a (the stored amount), en / es (TreatmentMarks.amount in that language).",
+ "cases": [
+  {"name": "whole units: no decimals", "k": "rapid", "a": 2, "en": "2u", "es": "2u"},
+  {"name": "a pen's half unit", "k": "rapid", "a": 2.5, "en": "2.5u", "es": "2,5u"},
+  {"name": "a typed tenth", "k": "long", "a": 14.2, "en": "14.2u", "es": "14,2u"},
+  {"name": "a pump bolus in hundredths (the 780G's 1.95, #216)", "k": "rapid", "a": 1.95, "en": "1.95u", "es": "1,95u"},
+  {"name": "a pump bolus in its 0.025 u steps", "k": "rapid", "a": 1.725, "en": "1.725u", "es": "1,725u"},
+  {"name": "a pump's smallest step", "k": "rapid", "a": 0.025, "en": "0.025u", "es": "0,025u"},
+  {"name": "under one unit", "k": "rapid", "a": 0.425, "en": "0.425u", "es": "0,425u"},
+  {"name": "the longest realistic bolus", "k": "rapid", "a": 12.725, "en": "12.725u", "es": "12,725u"},
+  {"name": "a stored float's noise is not a decimal", "k": "rapid", "a": 1.9500000476837158, "en": "1.95u", "es": "1,95u"},
+  {"name": "noise just under a whole unit", "k": "rapid", "a": 2.9999999, "en": "3u", "es": "3u"},
+  {"name": "one tenth", "k": "rapid", "a": 0.1, "en": "0.1u", "es": "0,1u"},
+  {"name": "long-acting from a pen, half units", "k": "long", "a": 22.5, "en": "22.5u", "es": "22,5u"},
+  {"name": "carbs: whole grams", "k": "carbs", "a": 45, "en": "45g", "es": "45g"},
+  {"name": "carbs: a fraction rounds to whole grams", "k": "carbs", "a": 12.5, "en": "13g", "es": "13g"}
+ ]
+}

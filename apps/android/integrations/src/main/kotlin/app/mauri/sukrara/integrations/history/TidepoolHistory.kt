@@ -123,7 +123,7 @@ object TidepoolHistory {
                 ?.joinToString(" ")
                 ?.trim()
                 .orEmpty()
-        val rounded = if (kind == TreatmentKind.Carbs) Math.round(amount * 10) / 10.0 else Math.round(amount * 100) / 100.0
+        val rounded = if (kind == TreatmentKind.Carbs) Math.round(amount * 10) / 10.0 else Math.round(amount * 1000) / 1000.0
         return TreatmentRecord(
             Treatment(id, kind, rounded, at, note, at, false, TreatmentOrigin.Phone),
             importedFrom = ImportSource.Tidepool,

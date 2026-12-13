@@ -11,6 +11,11 @@ def tenths(x):
     n = int(math.floor(abs(x) * 10 + 0.5)) * (1 if x >= 0 else -1)
     return ("-" if n < 0 else "") + f"{abs(n)//10}.{abs(n)%10}"
 
+def units(x):
+    # insulin as dosed (#216, ../treatments/amounts.json): to 0.001 u, at least one decimal ("4.0", "1.95", "1.725")
+    m = int(math.floor(abs(x) * 1000 + 0.5)); f = f"{m%1000:03d}".rstrip("0") or "0"
+    return f"{m//1000}.{f}"
+
 def esc(s):
     return '"' + s.replace('"', '""') + '"' if any(c in s for c in ',"\r\n') else s
 
@@ -52,8 +57,8 @@ def write(c):
         f = [""] * 23
         f[0] = "Sukrara"; f[1] = serial(tr["t"]); f[2] = local(tr["t"], z)
         k = tr["k"]
-        if k == "rapid": f[3] = "4"; f[7] = tenths(tr["a"])
-        elif k == "long": f[3] = "4"; f[12] = tenths(tr["a"])
+        if k == "rapid": f[3] = "4"; f[7] = units(tr["a"])
+        elif k == "long": f[3] = "4"; f[12] = units(tr["a"])
         elif k == "carbs": f[3] = "5"; f[9] = str(int(math.floor(tr["a"] + 0.5)))
         else: f[3] = "6"
         f[13] = note(tr.get("n", "")); f[19] = iso(tr["t"], z); f[21] = tr["o"]
@@ -100,6 +105,14 @@ cases = [
          {"id": "q", "k": "long", "a": 14, "t": T + 1200, "n": "night", "o": "phone", "pr": 0, "pen": "SYNTHETIC-PEN-2",
           "pd": [{"t": T + 1200, "a": 14}]},
          {"id": "r", "k": "rapid", "a": 2, "t": T + 1800, "n": "", "o": "phone"}]},
+    {"name": "a pump's boluses: insulin as dosed, every decimal (1.95, 1.725, 0.025: #216), a stored float's noise dropped",
+     "zone": "Europe/Madrid", "generated": T + 3600, "from": T, "to": T + 3600, "sensor": None,
+     "readings": [],
+     "treatments": [
+         {"id": "s", "k": "rapid", "a": 1.95, "t": T + 600, "n": "", "o": "phone"},
+         {"id": "u", "k": "rapid", "a": 1.725, "t": T + 1200, "n": "", "o": "phone"},
+         {"id": "v", "k": "rapid", "a": 0.025, "t": T + 1800, "n": "", "o": "phone"},
+         {"id": "w", "k": "rapid", "a": 1.9500000476837158, "t": T + 2400, "n": "", "o": "phone"}]},
     {"name": "mmol/L: header and one-decimal values; trend stays mg/dL/min",
      "zone": "Europe/Madrid", "generated": T, "from": T, "to": T + 3600, "mmol": True, "sensor": None,
      "readings": [{"t": T, "sgv": 54, "rate": -2.0}, {"t": T + 300, "sgv": 100}, {"t": T + 600, "sgv": 181}],

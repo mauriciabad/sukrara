@@ -217,10 +217,8 @@ public enum NightscoutTreatments {
 
     public static let app = "Sukrara"
 
-    /// "12", "4.5".
-    static func units(_ a: Double) -> String {
-        a == a.rounded() ? String(Int64(a)) : String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), a)
-    }
+    /// "12", "4.5", "1.725": as dosed (`AmountText.exact`).
+    static func units(_ a: Double) -> String { AmountText.exact(a) }
 
     /// This install's name on a site (`Sukrara-<6 hex>`), made once and kept with the log.
     public static func newDevice() -> String {

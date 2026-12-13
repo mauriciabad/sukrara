@@ -649,12 +649,15 @@ class CardLayoutTest {
         val badgeEls = badge["elements"]!!.jsonArray.map { it.str()!! }.toSet()
         // an hour label the badge covers is left out but laid out as if drawn: compared as one
         val covered = badge["covered"].str()!!
+        // and so is a first-row treatment label (#216): compared as a drawn one
+        val labelCovered = badge["labelCovered"].str()!!
+        val asDrawn = mapOf(covered to "time.text", labelCovered to "chart.label")
 
         fun badgeDesc(r: Render) =
             r.layouts
                 .flatMap { l ->
-                    l.elements.filter { it.name in badgeEls || it.name == covered }.map { e ->
-                        "${if (e.name == covered) "time.text" else e.name} ${e.info}" +
+                    l.elements.filter { it.name in badgeEls || it.name in asDrawn }.map { e ->
+                        "${asDrawn[e.name] ?: e.name} ${e.info}" +
                             (
                                 e.box?.let { b ->
                                     " @${CardLayout.dp(
@@ -687,6 +690,7 @@ class CardLayoutTest {
         if (compared == 0) problems += "badge: no render shows the sensor badge (rule untested)"
         // no hour label is drawn under the badge (#71)
         var coveredSeen = 0
+        var labelCoveredSeen = 0
         val cut = GlucoseGraph.BADGE_CUT_DP
         for (r in renders) {
             for (l in r.layouts) {
@@ -697,9 +701,17 @@ class CardLayoutTest {
                     val b = t.box ?: continue
                     if (b.left < erasedRight) problems += "badge on $r: the hour label '${t.info}' is drawn under the sensor badge"
                 }
+                labelCoveredSeen += l.all(labelCovered).size
+                for (t in l.all("chart.label")) {
+                    val b = t.box ?: continue
+                    if (t.info.endsWith("lane0") && b.left < erasedRight && b.bottom > s.top && b.top < s.bottom) {
+                        problems += "badge on $r: the treatment label '${t.info}' is drawn under the sensor badge"
+                    }
+                }
             }
         }
         if (coveredSeen == 0) problems += "badge: no render has an hour label under the badge (rule untested)"
+        if (labelCoveredSeen == 0) problems += "badge: no render has a treatment label under the badge (rule untested)"
 
         // the distribution's erased outline: the dots plus one constant margin
         val dist = rulesFile["distribution"]!!.jsonObject

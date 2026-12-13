@@ -184,7 +184,8 @@ enum GlucoseGraph {
         ctx.setLineDash(phase: 0, lengths: [2 * d, 3 * d])
         var lastLabelEnd = -CGFloat.infinity
         // the sensor badge as drawn (at the chart's text size), with its erased outline, at the start of the hour row:
-        // an hour label the outline would cut into is left out
+        // an hour label or a first-row treatment label the outline would cut into is left out (never a cut "…5u" for
+        // 1.95u, #216)
         let badgeEnd: CGFloat? =
             labels ? sensor.map { area.minX + SensorBadge.width($0, h: Self.sensorDp * t) + Self.badgeCut * d } : nil
         while hour.timeIntervalSince1970 <= end {
@@ -426,13 +427,14 @@ enum GlucoseGraph {
             for l in layout?.labels ?? [] {
                 let lb = l.lane == 0 ? area.maxY - lane1 : area.maxY
                 rec.add(
-                    "chart.label", CGRect(x: l.left, y: lb - Self.textRow * t, width: l.w, height: Self.textRow * t),
+                    TreatmentMarks.covered(l, badgeEnd: badgeEnd) ? "chart.label.covered" : "chart.label",
+                    CGRect(x: l.left, y: lb - Self.textRow * t, width: l.w, height: Self.textRow * t),
                     "\(l.text) lane\(l.lane)")
             }
             TreatmentMarks.draw(
                 ctx, shownMarks, x: x, left: left, right: right, bottom: bottom, dark: pal.dark, d: d,
                 layout: layout, base0: area.maxY - 2 * d - lane1, base1: area.maxY - 2 * d, sep: pal.inkSoft,
-                now: now, muteUntil: muteUntil, show: show, textScale: ts)
+                now: now, muteUntil: muteUntil, show: show, textScale: ts, badgeEnd: badgeEnd)
         }
         // The "Now" pill of a scrolled chart (the action pill, StatusBadge): top right in the plot, fading in and out
         // with `view.now`; the surface makes its box (chart.now) clickable.

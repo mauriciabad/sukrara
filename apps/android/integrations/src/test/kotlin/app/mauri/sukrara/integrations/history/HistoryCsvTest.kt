@@ -100,7 +100,7 @@ class HistoryCsvTest {
                     } else if (t.kind == TreatmentKind.Note) {
                         0.0
                     } else {
-                        tenths(a)
+                        Math.round(a * 1000) / 1000.0
                     }
                 assertEquals(name, expected, t.amount, 1e-9)
                 assertEquals(

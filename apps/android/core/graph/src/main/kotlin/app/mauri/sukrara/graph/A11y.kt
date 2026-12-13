@@ -317,7 +317,7 @@ object A11y {
         ageS: Long,
         w: CardWords,
     ): String {
-        val number = AmountText.of(amount, w.locale)
+        val number = if (k == "carbs") AmountText.grams(amount) else AmountText.of(amount, w.locale)
         val quantity = if (amount == 1.0) 1 else 2
         val age = ago(ageS, w)
         return when (k) {
