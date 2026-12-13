@@ -57,6 +57,7 @@ import app.mauri.sukrara.integrations.history.ImportFailure
 import app.mauri.sukrara.integrations.history.ImportState
 import app.mauri.sukrara.integrations.history.ImportTally
 import app.mauri.sukrara.integrations.history.ImportUi
+import app.mauri.sukrara.integrations.history.OpenedFile
 import app.mauri.sukrara.integrations.libreview.LibreViewActions
 import app.mauri.sukrara.integrations.libreview.LibreViewContent
 import app.mauri.sukrara.integrations.libreview.LvIdentity
@@ -305,6 +306,24 @@ class IntegrationsGallery {
                 )
             },
             "import-follower" to { ImportContent(ImportUi(false, ImportState.Idle, false), ImportActions()) },
+            // a CSV opened with Sukrara that may not be imported here (OpenedFile, #299)
+            "import-opened-follower" to {
+                ImportContent(ImportUi(false, ImportState.Idle, false), ImportActions(), refusal = OpenedFile.Refusal.NotYours)
+            },
+            "import-opened-setup" to {
+                ImportContent(
+                    ImportUi(false, ImportState.Idle, false, setUp = false),
+                    ImportActions(),
+                    refusal = OpenedFile.Refusal.NotSetUp,
+                )
+            },
+            "import-opened-busy" to {
+                ImportContent(
+                    ImportUi(true, ImportState.Running(ImportSource.CareLink, 3, 7, ImportTally(readings = 4032, entries = 61)), false),
+                    ImportActions(),
+                    refusal = OpenedFile.Refusal.Busy,
+                )
+            },
             "apps-busy-follower" to
                 { AppsContent(AppsUi(false, XdripState.PortBusy, emptyList(), UploadStatus.Off), now, AppsActions()) },
             "nsapi-off" to { NightscoutApiContent(NsApiUi(false, NsApiState.Off), now, NsApiActions()) },

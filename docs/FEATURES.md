@@ -2574,8 +2574,9 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
 - Android, wearer only (`:integrations` `history/`: `HistoryImporter`, `HistoryCsv`, `CareLinkCsv`, `TidepoolHistory`, `ImportPage`;
   the shared rules `HistoryImport` in `:core:model`, stored by `RoomHistoryImport` in one transaction per week).
   Settings → Share with apps → *Files* → *Import history* (its summary says what is running or how the last import
-  ended), and setup's last step *Bring your history back* (below). A follower has nothing to import: their history is
-  the wearer's, shared from the wearer's phone (the page says so; setup doesn't offer it). The Mac follows, so it has
+  ended), setup's last step *Bring your history back* (below), and a CSV opened with Sukrara from another app (below). A follower has nothing to import: their history is
+  the wearer's, shared from the wearer's phone (the page says so; setup doesn't offer it). Before setup the page says
+  "Set up Sukrara first: it imports history only for your own glucose." The Mac follows, so it has
   no import either.
 - **What comes back**: the last 90 days (what the phone keeps), readings up to 15 minutes ago (newer ones are the
   sensor's: an imported reading never alerts, the alert rules ignore readings older than 15 minutes, and never shows as
@@ -2611,7 +2612,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   again*. The page's cookies, storage, form data and cache are cleared when it opens and when it closes: no LibreView
   session or password is kept. *Open in your browser* closes it, opens LibreView in the browser and shows the file's
   steps on Import history (open LibreView and sign in, "sign in as ana@example.com"; Glucose History › Download glucose
-  data; choose the file here) with *Open LibreView*, *Choose the file* and *Cancel*. Setup's and home's *Bring back 90
+  data; "Tap Open on the download and pick Sukrara, or choose the file here") with *Open LibreView*, *Choose the file*
+  and *Cancel*. Setup's and home's *Bring back 90
   days from LibreView* open the page at once (Import history beneath it). It keeps its place through a rotation or a
   dark mode switch.
 - **From CareLink online** (docs/52 H2; MiniMed is the source and its CareLink is the person's own account, signed in):
@@ -2654,7 +2656,7 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   themselves*, *Coming back now*, *Stopped: tap to continue*, *CareLink didn't finish: it tries again later*.
 - **From CareLink's file** (docs/52 H1; without MiniMed's CareLink signed in, a care partner's account, or when CareLink
   refuses the report API): the *CareLink* row explains the four steps of Medtronic's own export ("1. Open CareLink and sign in. 2. Reports › Custom: from 14 Sep to today.
-  3. Data export (CSV), at the bottom. 4. Choose that file here", the date = 90 days ago) with *Open CareLink* (the
+  3. Data export (CSV), at the bottom. 4. Tap Open on the download and pick Sukrara, or choose the file here", the date = 90 days ago) with *Open CareLink* (the
   browser at `carelink.minimed.eu`, `.com` for a US / Puerto Rico phone), *Choose the file* and *Cancel*. The file
   (`CareLinkCsv`, contracts/history/carelink-csv.json): UTF-8 with or without a BOM, `;` or `,` cells, `.` or `,`
   decimals, CRLF or LF; the header block (name, birth date, serials) is never read; each `-------;<device>;Pump|Sensor;
@@ -2701,6 +2703,20 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   can change its dates), or choose a Sukrara export of the earlier app. If it still fails, tap Report the problem…",
   with *Choose another file*, *Report the problem* (a new GitHub issue with the dates' layout only, digits as 0, the
   app and Android versions: never a time or a value) and *OK*; the log says the layout the same way.
+- **Opened with Sukrara** (#299, docs/52 "Open with Sukrara"; `OpenedFile`, MainActivity's CSV filter): a CSV opened
+  with Sukrara from another app (*Open* on Chrome's finished download or in its Downloads, Files' *Open with*, a mail's
+  attachment) opens Import history on top of what Sukrara had open (Back returns there; Files starts Sukrara in its own
+  window, where Back goes home, then to Files) and imports it at once, as *Choose a file* would: the
+  same readers, card, counts and failures (not a glucose file, dates it can't read, couldn't open it). Sukrara is offered
+  only for a CSV's types (`text/csv`, `text/comma-separated-values`: Android's own type for `.csv`, which Chrome makes of
+  a generic download type and Files reports, and four older names), never for every unknown file
+  (`application/octet-stream`), text or spreadsheet. Only another app's `content:` URI (never `file:` or Sukrara's own
+  provider); the intent's action, URI and type only (never an extra); read once, at most 64 MB, and only when it may be
+  imported. Who: Import history's rules, each said on a card *Didn't import the file* with *OK*, the file never read:
+  no source yet → "Set up Sukrara first: it imports history only for your own glucose. Then open the file with Sukrara
+  again." (over setup: Back returns to it); someone else's glucose, or your own from another Sukrara → the follower's
+  note; another import running → "Sukrara is already importing. When it ends, open the file with Sukrara again." above
+  its card. An import that starts puts LibreView's and CareLink's file steps away.
 - **Never twice** (one import path for all three, `HistoryImport`, property-tested): a reading within 2 minutes of a
   stored one (any source) or of one kept earlier in the same import is the same measurement and stays out, so the same
   reading uploaded by two devices, a scan next to a historic reading or a second import adds nothing; the phone's own
@@ -2743,7 +2759,9 @@ or home's *Bring back 90 days from LibreView*) → signing in (LibreView's own s
 *didn't open* → its line (*Try again*, *Open in your browser*) and the page stays; close (X) or Back on its first page
 → Import history as it was; *Open in your browser* → the browser, then Import history with LibreView's file steps
 (*Open LibreView* / *Choose the file* / *Cancel*). TalkBack reads the page's close and browser buttons by name and its
-line as it changes. *Picking files* → the system picker, one file or several (its Back imports nothing). *Importing* → the
+line as it changes. *Opened with Sukrara* (another app's *Open*) → Import history on top of what Sukrara had open
+(Back returns there; from Files: home, then Files) → the import's card as below; not allowed (no source yet: over setup; not your glucose; an import
+running) → *Didn't import the file* with the reason + *OK*, and Back. *Picking files* → the system picker, one file or several (its Back imports nothing). *Importing* → the
 progress card with *Stop* (sources disabled meanwhile); leaving the page keeps it running and the Share with apps row
 says *Importing…*. *Stopped* → "What was added stays. Importing again adds only what is missing." + *OK* (online
 CareLink: the days done, "Continue asks CareLink only for the days left." + *Continue* / *OK*; after *OK* the row

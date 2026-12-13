@@ -1095,6 +1095,17 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       and what was typed stay. Setup's LibreLinkUp step *Bring back 90 days from LibreView* opens the page at once.
       `LIBREVIEW_WEB --es page off`: LibreView's public country page renders as in Chrome (signed out only).
 - [ ] The owner's own LibreView download on their phone (release build): the page takes it and imports.
+- [ ] Open with Sukrara (#299; emulator `medium_phone`, wearer): the fake's synthetic file pushed to Downloads (`python3
+      -c` with `tools/librelinkup-probe/fake.py`'s `web_csv()`, `adb push` to `/sdcard/Download/`) → Files › Downloads ›
+      the file › *Open with* › Sukrara: Import history opens over Files on its card, counts up and ends with the counts;
+      Back returns to Files. Chrome at `http://127.0.0.1:8766/web/` (`adb reverse tcp:8766 tcp:8766`): sign in, code,
+      *Download glucose data*, tick, *Download* → *Open* on Chrome's message → Sukrara (with Sukrara in the background
+      and closed): the same card, "… were already here" the second time. Sukrara is offered for a `.csv` only (not for
+      a `.txt`, `.xlsx` or an unknown file). A random CSV → "This isn't a glucose file…". A follower (`small_phone`) →
+      *Didn't import the file* with the follower's note, nothing imported; during a running import → "Sukrara is already
+      importing…"; before setup (fresh install) → the card over setup, Back returns to setup. LibreView's page's *Open
+      in your browser* steps say "Tap Open on the download and pick Sukrara…"; opening the file puts them away onto the
+      card.
 - [ ] Tidepool (a test account with data): *Sign in to Tidepool first* opens the Tidepool page; signed in, the row
       imports the last 90 days with the progress bar moving week by week; *Stop* half way keeps what was added and a
       second run completes it with no duplicates; the Tidepool upload (if on) never sends the imported data back.

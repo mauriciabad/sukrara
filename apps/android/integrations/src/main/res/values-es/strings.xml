@@ -362,6 +362,10 @@
     <string name="in_import_row_summary">Los últimos 90 días desde Tidepool, LibreView, CareLink o un archivo</string>
     <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupera los últimos 90 días de donde ya están: Tidepool, LibreView, CareLink o un archivo. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
     <string name="in_import_follower">Tu historial es el de la persona a la que sigues: llega desde su móvil, así que aquí no hay nada que importar.</string>
+    <string name="in_import_setup_first">Configura Sukrara primero: solo importa el historial de tu propia glucosa.</string>
+    <string name="in_import_opened_title">No se importó el archivo</string>
+    <string name="in_import_opened_again">Después vuelve a abrir el archivo con Sukrara.</string>
+    <string name="in_import_opened_busy">Sukrara ya está importando. Cuando termine, vuelve a abrir el archivo con Sukrara.</string>
     <string name="in_import_accounts_group">Desde tus cuentas</string>
     <string name="in_import_tidepool_summary">Descargar los últimos 90 días de %1$s</string>
     <string name="in_import_tidepool_summary_plain">Descargar los últimos 90 días de tu cuenta de Tidepool</string>
@@ -369,8 +373,8 @@
     <string name="in_import_tidepool_sign_in_action">Iniciar sesión en Tidepool</string>
     <string name="in_import_libreview_summary">Inicia sesión y toca Descargar datos de glucosa: el archivo llega directo aquí</string>
     <string name="in_import_libreview_title">Historial desde LibreView</string>
-    <string name="in_import_libreview_steps">1. Abre LibreView e inicia sesión.\n2. Historial de glucosa › Descargar datos de glucosa.\n3. Elige ese archivo aquí.\n\nLibreView no deja que las apps descarguen tu historial, así que este paso es tuyo.</string>
-    <string name="in_import_libreview_steps_as">1. Abre LibreView e inicia sesión como %1$s.\n2. Historial de glucosa › Descargar datos de glucosa.\n3. Elige ese archivo aquí.\n\nLibreView no deja que las apps descarguen tu historial, así que este paso es tuyo.</string>
+    <string name="in_import_libreview_steps">1. Abre LibreView e inicia sesión.\n2. Historial de glucosa › Descargar datos de glucosa.\n3. Toca Abrir en la descarga y elige Sukrara, o elige el archivo aquí.\n\nLibreView no deja que las apps descarguen tu historial, así que este paso es tuyo.</string>
+    <string name="in_import_libreview_steps_as">1. Abre LibreView e inicia sesión como %1$s.\n2. Historial de glucosa › Descargar datos de glucosa.\n3. Toca Abrir en la descarga y elige Sukrara, o elige el archivo aquí.\n\nLibreView no deja que las apps descarguen tu historial, así que este paso es tuyo.</string>
     <string name="in_import_libreview_open">Abrir LibreView</string>
     <string name="in_import_libreview_choose">Elegir el archivo</string>
     <!-- LibreView's site in Sukrara (history/LibreViewDownloadActivity, docs/52) -->
@@ -384,7 +388,7 @@
     <string name="in_lv_web_no_page">LibreView no se abrió. Comprueba la conexión y vuelve a intentarlo.</string>
     <string name="in_import_carelink_summary">CareLink da tu historial como archivo: descárgalo allí y elígelo aquí</string>
     <string name="in_import_carelink_steps_title">Historial de CareLink</string>
-    <string name="in_import_carelink_steps">1. Abre CareLink e inicia sesión.\n2. Informes › Personalizado: del %1$s a hoy.\n3. Exportación de datos (CSV), abajo.\n4. Elige ese archivo aquí (varios a la vez si CareLink reparte los días).</string>
+    <string name="in_import_carelink_steps">1. Abre CareLink e inicia sesión.\n2. Informes › Personalizado: del %1$s a hoy.\n3. Exportación de datos (CSV), abajo.\n4. Toca Abrir en la descarga y elige Sukrara, o elige el archivo aquí (varios a la vez si CareLink reparte los días).</string>
     <string name="in_import_carelink_open">Abrir CareLink</string>
     <string name="in_import_carelink_online">Descargar los últimos 90 días de %1$s</string>
     <string name="in_import_carelink_sign_in">Primero inicia sesión en CareLink</string>

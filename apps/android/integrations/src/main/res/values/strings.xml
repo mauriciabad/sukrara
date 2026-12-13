@@ -366,6 +366,13 @@
     <string name="in_import_row_summary">The last 90 days from Tidepool, LibreView, CareLink or a file</string>
     <string name="in_import_intro">Sukrara starts with an empty history. Bring back the last 90 days from where it already is: Tidepool, LibreView, CareLink or a file. Nothing is added twice: what is on this phone wins, and importing again only adds what is missing.</string>
     <string name="in_import_follower">Your history is the person you follow\'s: it comes from their phone, so there is nothing to import here.</string>
+    <!-- Import history before setup is answered (no source yet) -->
+    <string name="in_import_setup_first">Set up Sukrara first: it imports history only for your own glucose.</string>
+    <!-- A CSV opened with Sukrara (Chrome's Open, Files' Open with) that wasn't imported: the card's title (OpenedFile, docs/52) -->
+    <string name="in_import_opened_title">Didn\'t import the file</string>
+    <!-- After in_import_setup_first on that card -->
+    <string name="in_import_opened_again">Then open the file with Sukrara again.</string>
+    <string name="in_import_opened_busy">Sukrara is already importing. When it ends, open the file with Sukrara again.</string>
     <string name="in_import_accounts_group">From your accounts</string>
     <string name="in_import_tidepool_summary">Download the last 90 days from %1$s</string>
     <string name="in_import_tidepool_summary_plain">Download the last 90 days from your Tidepool account</string>
@@ -373,8 +380,8 @@
     <string name="in_import_tidepool_sign_in_action">Sign in to Tidepool</string>
     <string name="in_import_libreview_summary">Sign in and tap Download glucose data: the file comes straight here</string>
     <string name="in_import_libreview_title">History from LibreView</string>
-    <string name="in_import_libreview_steps">1. Open LibreView and sign in.\n2. Glucose History › Download glucose data.\n3. Choose that file here.\n\nLibreView has no way for apps to download your history, so this one step is yours.</string>
-    <string name="in_import_libreview_steps_as">1. Open LibreView and sign in as %1$s.\n2. Glucose History › Download glucose data.\n3. Choose that file here.\n\nLibreView has no way for apps to download your history, so this one step is yours.</string>
+    <string name="in_import_libreview_steps">1. Open LibreView and sign in.\n2. Glucose History › Download glucose data.\n3. Tap Open on the download and pick Sukrara, or choose the file here.\n\nLibreView has no way for apps to download your history, so this one step is yours.</string>
+    <string name="in_import_libreview_steps_as">1. Open LibreView and sign in as %1$s.\n2. Glucose History › Download glucose data.\n3. Tap Open on the download and pick Sukrara, or choose the file here.\n\nLibreView has no way for apps to download your history, so this one step is yours.</string>
     <string name="in_import_libreview_open">Open LibreView</string>
     <string name="in_import_libreview_choose">Choose the file</string>
     <!-- LibreView's site in Sukrara (history/LibreViewDownloadActivity, docs/52) -->
@@ -389,7 +396,7 @@
     <string name="in_import_carelink_summary">CareLink gives your history as a file: download it there, then choose it here</string>
     <string name="in_import_carelink_steps_title">History from CareLink</string>
     <!-- %1$s = the first day of the last 90 days, e.g. "14 Sep" -->
-    <string name="in_import_carelink_steps">1. Open CareLink and sign in.\n2. Reports › Custom: from %1$s to today.\n3. Data export (CSV), at the bottom.\n4. Choose that file here (several at once if CareLink splits the days).</string>
+    <string name="in_import_carelink_steps">1. Open CareLink and sign in.\n2. Reports › Custom: from %1$s to today.\n3. Data export (CSV), at the bottom.\n4. Tap Open on the download and pick Sukrara, or choose the file here (several at once if CareLink splits the days).</string>
     <string name="in_import_carelink_open">Open CareLink</string>
     <string name="in_import_carelink_online">Download the last 90 days from %1$s</string>
     <string name="in_import_carelink_sign_in">Sign in to CareLink first</string>

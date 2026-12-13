@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.integrations.history.OpenedFile
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.sensor.pairing.PairingLoad
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,7 +33,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The one activity: launcher, invite links (`sukrara:` / `https://sukrara.mauri.app/join`), the Garmin watch app's setup
- * link (`https://sukrara.mauri.app/garmin/setup/`).
+ * link (`https://sukrara.mauri.app/garmin/setup/`), a CSV opened with Sukrara (Chrome's *Open*, Files' *Open with*:
+ * [OpenedFile], Import history imports it).
  */
 class MainActivity : ComponentActivity() {
     private var deepLink by mutableStateOf<Uri?>(null)
@@ -49,6 +51,9 @@ class MainActivity : ComponentActivity() {
     /** The update notification asked for Settings › About, until the navigation has opened it. */
     private var openAbout by mutableStateOf(false)
 
+    /** A CSV opened with Sukrara ([OpenedFile]: checked, never its extras), until the navigation has handed it over. */
+    private var openFile by mutableStateOf<Uri?>(null)
+
     /** The 24-hour setting and time zone the screens show times in ([ClockText.signature]), read again on every return. */
     private var clockLook by mutableStateOf(ClockText.signature())
 
@@ -60,6 +65,7 @@ class MainActivity : ComponentActivity() {
             openPen = penPage(intent)
             openHealth = healthRationale(intent)
             openAbout = intent?.action == NavTargets.ACTION_ABOUT_PAGE
+            openFile = OpenedFile.of(this, intent)
             updateSukrara(intent)
         }
         val graph = graph
@@ -80,6 +86,8 @@ class MainActivity : ComponentActivity() {
                         onHealthConnectShow = { openHealth = false },
                         openAbout = openAbout,
                         onAboutShow = { openAbout = false },
+                        openFile = openFile,
+                        onFileShow = { openFile = null },
                     )
                 }
             }
@@ -88,11 +96,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         deepLink = intent.data
         askNewSensor(intent)
         penPage(intent)?.let { openPen = it }
         if (healthRationale(intent)) openHealth = true
         if (intent.action == NavTargets.ACTION_ABOUT_PAGE) openAbout = true
+        OpenedFile.of(this, intent)?.let { openFile = it }
         updateSukrara(intent)
     }
 

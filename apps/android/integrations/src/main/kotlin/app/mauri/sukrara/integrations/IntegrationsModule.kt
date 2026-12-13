@@ -6,6 +6,7 @@ package app.mauri.sukrara.integrations
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.os.BatteryManager
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
@@ -106,6 +107,7 @@ import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -224,6 +226,12 @@ class IntegrationsModule(
 ) {
     /** Your glucose read first-hand here: what uploads and outputs may send (docs/44 keying). */
     val wearer: Flow<Boolean> = role.map { it?.owner == true }
+
+    /** A source is chosen (setup answered). */
+    private val setUp: Flow<Boolean> = role.map { it != null }
+
+    /** A CSV opened with Sukrara (MainActivity, [OpenedFile]), until Import history takes it. */
+    val openedFile = MutableStateFlow<Uri?>(null)
 
     val exporter =
         Exporter(readings, treatments, sensor, clock, settings.flow(GraphSettings.GlucoseUnitSetting).map(GlucoseUnit::of))
@@ -632,6 +640,8 @@ class IntegrationsModule(
                         careLinkAccess,
                         careLinkLeft,
                         libreViewWeb,
+                        setUp,
+                        openedFile,
                     )
                 }
             }

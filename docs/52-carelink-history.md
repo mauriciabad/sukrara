@@ -449,7 +449,7 @@ Chrome.
 | Opening Glucose History by itself after the sign-in | a navigation in the person's session they didn't ask for; LibreView lands there |
 | Keeping blobs alive with a script injected at page start | it changes how Abbott's page behaves; a revoked `blob:` gets the failure line and the browser |
 | A Custom Tab or the Auth Tab (as CareLink's sign-in) | neither hands a downloaded file back [28, 29]; the person's own browser stays as the way out |
-| *Open with Sukrara* for `.csv` (Chrome's *Open* sends `ACTION_VIEW` with the file [34]) | Sukrara in every CSV's chooser and a second import entry point; the page already takes the file. **The next step if the real site's download isn't taken** (owner decision below) |
+| *Open with Sukrara* for `.csv` (Chrome's *Open* sends `ACTION_VIEW` with the file [34]) | Sukrara in every CSV's chooser and a second import entry point; the page already takes the file. **Added since** (the owner's choice: [Open with Sukrara](#open-with-sukrara-299-2026-12-13)) |
 | Watching Downloads for a new CSV | not possible without the picker since Android 10 [30] |
 | Tidepool's Abbott connection as the way in | US only, a HIPAA step, backfill depth unknown [35]; Tidepool's row already imports what reaches it |
 | A notification or a banner when the file arrives | the page closes onto Import history's card: the person is already looking |
@@ -457,9 +457,51 @@ Chrome.
 **What others do**: none takes LibreView's download; each reads a file the person downloaded and chose (or uploaded),
 or follows LibreLinkUp's last hours instead [36]. Tidepool's Abbott connection is the one automatic way, US only [35].
 
-**Still the owner's to check**: their own LibreView download on their phone: the page catches it and imports; if the file isn't taken (a revoked `blob:`, a link the WebView refuses), the decision is *Open with Sukrara* (the
-person downloads in their browser and taps *Open*) over today's *Choose the file*. Google calls reCAPTCHA in a WebView
+**Still the owner's to check**: their own LibreView download on their phone: the page catches it and imports; if the file isn't taken (a revoked `blob:`, a link the WebView refuses),
+*Open in your browser* and *Open with Sukrara* (below) bring it in. Google calls reCAPTCHA in a WebView
 "not recommended" [23]: more picture rounds than in Chrome are possible (no Google cookies there).
+
+## Open with Sukrara (#299, 2026-12-13)
+
+*The owner chose to add it: the person downloads in their browser, taps* Open *on the download (or opens the file
+from Files), picks Sukrara, and the file imports at once through the existing path.*
+
+**What Ana does**: on LibreView's site in Chrome, *Download glucose data*; Chrome says *File downloaded* with *Open*;
+she taps it (Sukrara is the only app for a CSV, or she picks it in Android's chooser); Sukrara opens on Import history,
+*Importing LibreView's file…* counts up, *Imported LibreView's file* with the counts and *OK*. The same from Files'
+*Open with* and from Chrome's Downloads list, and for CareLink's export or a Sukrara export. The steps behind *Open in
+your browser* (LibreView's page) and CareLink's steps now say "Tap Open on the download and pick Sukrara, or choose
+the file here".
+
+| # | Question | Chosen | Why |
+|---|---|---|---|
+| O1 | Which types | `text/csv`, `text/comma-separated-values`, `application/csv`, `application/x-csv`, `text/x-csv`, `text/x-comma-separated-values`, `content:` only | Android maps `.csv` to `text/comma-separated-values` (its own override of Debian's `text/csv`) [37]; Chrome turns a generic server type (`application/octet-stream`, `binary/octet-stream`, `text/plain`…) into the extension's type before *Open* [38], and keeps a specific one as sent. Measured on the emulator (Android 16, Chrome, Files): MediaStore types a pushed `.csv` `text/comma-separated-values`; Files' *Open with* sends that type for `content://com.android.providers.downloads.documents/…`; Chrome's *Open* sends `text/csv` for a `text/csv` download and `text/comma-separated-values` for an `application/octet-stream` one (`content://media/…`, a read grant, `FLAG_ACTIVITY_NEW_TASK`, extras [34]). Sukrara is listed for a `.csv` only: `text/plain`, `application/octet-stream` and `application/vnd.ms-excel` resolve to other apps or none (`cmd package query-activities`) |
+| O2 | Which activity | MainActivity (already exported for invites), its own filter: VIEW + DEFAULT, not BROWSABLE | it opens at once on Import history: no trampoline to finish before a read (a grant re-delegated to our own activity, or a transparent wait while a slow provider answers). Chrome's NEW_TASK lands in Sukrara's task (`onNewIntent` when it is on top); Files starts it in its own task, so Back from Import history goes to Sukrara's home and then Files |
+| O3 | What is trusted | the action, the URI and the type only, never an extra (Chrome adds the originating URL and referrer); a `content:` URI of another app's provider (never `file:`, never Sukrara's own: a confused deputy could import its own export); read once, ≤ 64 MB, then THE readers decide (*This isn't a glucose file*) | an exported activity is a door any app can knock on; the content check is the import's own [39] |
+| O4 | Who | Import history's rules (`OpenedFile.decide`): no source yet → *Didn't import the file* "Set up Sukrara first…" over setup; someone else's glucose or your own from another Sukrara → the follower's note; an import running → "Sukrara is already importing…"; the file is never read then | the same rules as the page; nothing is queued behind a running import (the grant ends with the activity, and a fill by itself may run for minutes) |
+| O5 | Where it shows | Import history pushed on top of what is open (not twice when it is already there), its card, an import that starts puts LibreView's and CareLink's file steps away | the person is looking at it; the dialog that sent them to the browser has done its job |
+
+**In Sukrara (Android, `next`)**: `OpenedFile` (the filter's types, `accepts`, `of`, `decide`), MainActivity's CSV filter
+and `openFile` (onCreate and onNewIntent, `setIntent`), `SukraraNavigation` (Import history on top, over setup when there
+is no source), `IntegrationsModule.openedFile` (the hand-over), `ImportViewModel.takeOpened` / `refusal`, `ImportContent`'s
+*Didn't import the file* card, the steps' copy. Tests: `OpenedFileTest` (types, schemes, own provider, extras ignored, the
+rules; Import history imports a wearer's file at once and never reads a refused one), `ManifestTest` (the filter's types
+equal `OpenedFile.TYPES`, `content:` only, no host or path, no BROWSABLE). Emulator walk: Files' *Open with* (a
+synthetic 90-day LibreView file pushed to Downloads; a random CSV: *This isn't a glucose file*), Chrome's *Open* on the
+fake's `/web/` download (cold, and warm into the open page over the LibreView steps), Chrome's Downloads list with an
+`application/octet-stream` download.
+
+**Discarded, and why**:
+
+| Left out | Why |
+|---|---|
+| `application/octet-stream`, `text/plain`, `application/vnd.ms-excel` in the filter | Sukrara offered for every unknown file, every text file and every spreadsheet; Chrome already turns a generic type into the CSV type [38], and Files types by extension [37] |
+| A path pattern (`.*\.csv`) to take `octet-stream` only for `.csv` names | `content:` URIs rarely carry the name (`content://media/…/123`); it matches by luck |
+| `ACTION_SEND` (the share sheet) | *Open* is what Chrome and Files offer for a downloaded file; a second door with a second set of extras (`EXTRA_STREAM`) for the same file |
+| `file:` URIs | no app may send one since Android 7 (`FileUriExposedException`), and one could name Sukrara's own files |
+| Queuing a file opened during a running import | the grant ends with the activity; a CareLink fill may run for minutes; the card says to open it again |
+| A trampoline activity that hands the file to MainActivity | a grant passed on to our own activity or a transparent wait for slow providers; MainActivity reads it while it holds the grant |
+| Back from Import history straight to Files (when Files started Sukrara in its task) | it would end the activity instead of the back stack's own Back; home (with the imported days) then Files is two steps |
 
 ## Sources
 
@@ -499,3 +541,6 @@ person downloads in their browser and taps *Open*) over today's *Choose the file
 34. Chrome's *Open* on a finished download (`ACTION_VIEW`, the content URI, a read grant): [DownloadIntentUtils L28–45](https://github.com/chromium/chromium/blob/8579b64e6bede96b4df0533ec3fb40f07f176f3f/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/DownloadIntentUtils.java#L28-L45)
 35. Tidepool's Abbott connection (2025-07-28, US only): [blog](https://www.tidepool.org/blog/abbott-freestyle-libre-integration-launched), [support](https://support.tidepool.org/hc/en-us/articles/35556633048340)
 36. What others do with LibreView's file: none takes the download; xDrip+ ([#2118](https://github.com/NightscoutFoundation/xDrip/discussions/2118)), Juggluco uploads only ([help](https://www.juggluco.nl/Jugglucohelp/libreview.html)), GlucoDataHandler follows LibreLinkUp ([README](https://github.com/pachi81/GlucoDataHandler)), nightscout-connect reads LibreLinkUp's ~12 h ([librelinkup.js L28–29](https://github.com/nightscout/nightscout-connect/blob/4dde1ecdcad1fd923e69d458e5e2faa7bc78e4f1/lib/sources/librelinkup.js#L28-L29)), libreview-to-nightscout reads the hand-downloaded file ("requires a CAPTCHA, so it can't be automated": [README](https://github.com/liamzebedee/libreview-to-nightscout/blob/34cad747249fecb084fd41660ed406e8294e5851/README.md)), Glooko takes the CSV's last 90 days by web upload ([support](https://support.glooko.com/hc/en-us/articles/35407885568915))
+37. AOSP, Android's MIME map: `?text/comma-separated-values csv` overrides the extension's type (the `?` rules at the top): [android.mime.types L6–36, L114](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/mime/java-res/android.mime.types)
+38. Chromium, `remapGenericMimeType` (generic types → `MimeTypeMap` by the file's extension): [MimeUtils.java L34–83](https://github.com/chromium/chromium/blob/f1bf0b5f3de16270b7b30687474f307d3d191fff/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/MimeUtils.java#L34-L83); *Open*'s intent (grants, `FLAG_ACTIVITY_NEW_TASK`, originating URL and referrer extras): [DownloadIntentUtils.java L28–60](https://github.com/chromium/chromium/blob/f1bf0b5f3de16270b7b30687474f307d3d191fff/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/DownloadIntentUtils.java#L28-L60)
+39. Android, intent filters and `<data>` (a `content:` URI matches by its MIME type; explicit intents skip filters, so the activity checks again): [data element](https://developer.android.com/guide/topics/manifest/data-element), [intent security](https://developer.android.com/privacy-and-security/risks/intent-redirection)

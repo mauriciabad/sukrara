@@ -34,7 +34,7 @@ class ManifestTest {
     /** Exported without a permission on purpose; each must say why in its manifest. */
     private val openOnPurpose =
         setOf(
-            "app.mauri.sukrara.MainActivity", // launcher and invite links
+            "app.mauri.sukrara.MainActivity", // launcher, invite links and a CSV opened with Sukrara (OpenedFile)
             "app.mauri.sukrara.monitor.AlertSoundProvider", // System UI reads the channel sounds
             // LSPosed hands the app its service here (advisory: it only picks the root page's hint)
             "io.github.libxposed.service.XposedProvider",
@@ -74,6 +74,32 @@ class ManifestTest {
             actions.none { it.attr("name") == app.mauri.sukrara.core.model.NavTargets.ACTION_SENSOR_SETUP },
         )
     }
+
+    /**
+     * Opening a CSV with Sukrara (#299): MainActivity is offered only for another app's content: URI of a CSV type, never
+     * for every unknown file (octet-stream), text or spreadsheet, and no web page can open it (no BROWSABLE).
+     */
+    @Test
+    fun `only CSV files open with Sukrara`() {
+        val filters = named("app.mauri.sukrara.MainActivity").getElementsByTagName("intent-filter")
+        val typed =
+            (0 until filters.length)
+                .map { filters.item(it) as Element }
+                .filter { f -> f.childElements("data").any { it.attr("mimeType").isNotEmpty() } }
+        val filter = typed.single()
+        assertEquals(listOf("android.intent.action.VIEW"), filter.childElements("action").map { it.attr("name") })
+        assertEquals(listOf("android.intent.category.DEFAULT"), filter.childElements("category").map { it.attr("name") })
+        val data = filter.childElements("data")
+        assertEquals(listOf("content"), data.map { it.attr("scheme") }.filter { it.isNotEmpty() })
+        assertEquals(
+            app.mauri.sukrara.integrations.history.OpenedFile.TYPES,
+            data.map { it.attr("mimeType") }.filter { it.isNotEmpty() }.toSet(),
+        )
+        assertTrue(data.none { d -> listOf("host", "path", "pathPrefix", "pathPattern").any { d.attr(it).isNotEmpty() } })
+    }
+
+    private fun Element.childElements(tag: String) =
+        getElementsByTagName(tag).let { list -> (0 until list.length).map { list.item(it) as Element } }
 
     @Test
     fun `only System UI can say hello to the root status bar`() {

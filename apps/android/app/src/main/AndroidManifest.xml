@@ -73,6 +73,21 @@
                 <data android:pathPrefix="/garmin/setup" />
                 <data android:pathPrefix="/es/garmin/setup" />
             </intent-filter>
+            <!-- a CSV opened with Sukrara (#299, docs/52 "Open with Sukrara"): Chrome's Open on a finished download, Files'
+                 Open with, a mail's attachment. Only another app's content: URI of a CSV type (OpenedFile.TYPES, ManifestTest:
+                 never octet-stream, plain text or Excel, which every other file has); read once, imported by Import history
+                 when it is a file the import reads. Not BROWSABLE: no web page opens it -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="application/x-csv" />
+                <data android:mimeType="text/x-csv" />
+                <data android:mimeType="text/x-comma-separated-values" />
+            </intent-filter>
         </activity>
         <!-- The new-sensor flow from Sukrara's own notifications, widgets and sensor taps (NavTargets.SENSOR_SETUP_ACTIVITY):
              not exported, so no other app can open the flow; it signs the request for MainActivity (SensorSetupGate). -->

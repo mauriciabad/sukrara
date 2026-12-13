@@ -64,10 +64,13 @@ import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.integrations.R
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
@@ -91,6 +94,8 @@ data class ImportUi(
     val careLink: CareLinkAccess = CareLinkAccess.File,
     /** An open online CareLink import: how far it got (the row says *Continue*). */
     val careLinkLeft: OnlineProgress? = null,
+    /** A source is chosen (setup answered): before that, Sukrara doesn't know whose glucose it shows. */
+    val setUp: Boolean = true,
 ) {
     val running: Boolean get() = state is ImportState.Running
 }
@@ -128,13 +133,17 @@ class ImportViewModel(
     careLinkLeft: Flow<OnlineProgress?> = flowOf(null),
     /** A debug build's `LIBREVIEW_WEB` fake page instead of LibreView's site (release: always null). */
     val libreViewFake: String? = null,
+    /** A source is chosen ([ImportUi.setUp]). */
+    setUp: Flow<Boolean> = flowOf(true),
+    /** A CSV opened with Sukrara ([OpenedFile]), until this page takes it ([takeOpened]). */
+    private val openedFile: MutableStateFlow<Uri?> = MutableStateFlow(null),
 ) : ViewModel() {
     val ui: StateFlow<ImportUi?> =
         combine(
-            combine(wearer, importer.state, tidepool, libreView) { w, s, tp, lv -> listOf(w, s, tp, lv) },
+            combine(wearer, importer.state, tidepool, libreView, setUp) { w, s, tp, lv, set -> listOf(w, s, tp, lv, set) },
             careLink,
             careLinkLeft,
-        ) { (w, s, tp, lv), cl, left ->
+        ) { (w, s, tp, lv, set), cl, left ->
             @Suppress("UNCHECKED_CAST")
             val account = tp as Pair<Boolean, String>
             val (signed, email) = account
@@ -147,8 +156,34 @@ class ImportViewModel(
                 LocalDate.now().minusDays(HistoryImport.PERIOD.toDays()),
                 cl,
                 left,
+                set as Boolean,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** A file opened with Sukrara that this page hasn't taken yet. */
+    val opened: StateFlow<Uri?> = openedFile.asStateFlow()
+
+    private val mutableRefusal = MutableStateFlow<OpenedFile.Refusal?>(null)
+
+    /** Why the file opened with Sukrara wasn't imported, until *OK*; null: none. */
+    val refusal: StateFlow<OpenedFile.Refusal?> = mutableRefusal.asStateFlow()
+
+    /**
+     * Takes the file opened with Sukrara (once): imports it at once by Import history's rules ([OpenedFile.decide]), or
+     * says why not. Never read when refused. Waits for the page's state ([ui]).
+     */
+    fun takeOpened(context: Context) {
+        val now = ui.value ?: return
+        val uri = openedFile.getAndUpdate { null } ?: return
+        val refused = OpenedFile.decide(now.setUp, now.wearer, now.running)
+        mutableRefusal.value = refused
+        if (refused == null) importFiles(context, listOf(uri))
+    }
+
+    /** *OK* on why the opened file wasn't imported. */
+    fun dismissRefusal() {
+        mutableRefusal.value = null
+    }
 
     /** Reads the chosen files (the system picker's grant) off the main thread and imports them as one import. */
     fun importFiles(
@@ -205,13 +240,23 @@ fun ImportPage(
     libreViewPage: Boolean = false,
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val openedFile by viewModel.opened.collectAsStateWithLifecycle()
+    val refusal by viewModel.refusal.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // a CSV opened with Sukrara (Chrome's Open, Files' Open with): imported at once, or why not, once the page's state is read
+    LaunchedEffect(openedFile, ui != null) {
+        if (openedFile != null && ui != null) viewModel.takeOpened(context)
+    }
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             viewModel.importFiles(context, uris)
         }
-    // the file's steps: after the person chose their own browser on LibreView's page
+    // the file's steps: after the person chose their own browser on LibreView's page; an import that starts (the file
+    // opened with Sukrara from the browser) puts them away
     var steps by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(ui?.running) {
+        if (ui?.running == true) steps = false
+    }
     val libreView =
         rememberLauncherForActivityResult(LibreViewDownloadActivity.Contract()) { result ->
             when (result) {
@@ -252,6 +297,8 @@ fun ImportPage(
             modifier,
             libreViewSteps = steps,
             closeLibreViewSteps = { steps = false },
+            refusal = refusal,
+            dismissRefusal = viewModel::dismissRefusal,
         )
     }
 }
@@ -323,13 +370,29 @@ fun ImportContent(
     /** LibreView's file steps (the person chose their own browser on LibreView's page in Sukrara). */
     libreViewSteps: Boolean = false,
     closeLibreViewSteps: () -> Unit = {},
+    /** Why the file opened with Sukrara wasn't imported ([OpenedFile.decide]), until [dismissRefusal]; null: none. */
+    refusal: OpenedFile.Refusal? = null,
+    dismissRefusal: () -> Unit = {},
 ) = Column(modifier) {
     if (!ui.wearer) {
-        SettingsIntro(stringResource(R.string.in_import_follower))
+        // no import here: a file opened with Sukrara says so in place of the note (the same reason, once)
+        if (refusal != null) {
+            SettingsGroup { CardRow { RefusalCard(refusal, dismissRefusal) } }
+        } else {
+            SettingsIntro(stringResource(if (ui.setUp) R.string.in_import_follower else R.string.in_import_setup_first))
+        }
         return@Column
     }
     var careLink by rememberSaveable { mutableStateOf(false) }
+    // an import that starts (a file opened with Sukrara from the browser) puts the CareLink steps away
+    LaunchedEffect(ui.running) {
+        if (ui.running) careLink = false
+    }
     SettingsIntro(stringResource(R.string.in_import_intro))
+    // a wearer's opened file is refused only while another import runs (its card below)
+    Reveal(refusal == OpenedFile.Refusal.Busy) {
+        SettingsGroup { CardRow { RefusalCard(OpenedFile.Refusal.Busy, dismissRefusal) } }
+    }
     Reveal(ui.state !is ImportState.Idle) {
         SettingsGroup { CardRow { ImportStatus(ui, actions) } }
     }
@@ -585,6 +648,36 @@ private fun ImportStatus(
                 ImportState.Idle -> {}
             }
         }
+    }
+}
+
+/** Why the file opened with Sukrara wasn't imported, what to do, and *OK*. */
+@Composable
+private fun RefusalCard(
+    refusal: OpenedFile.Refusal,
+    dismiss: () -> Unit,
+) {
+    val haptics = rememberHaptics()
+    LaunchedEffect(refusal) { haptics.reject() }
+    Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Title(stringResource(R.string.in_import_opened_title))
+        Text(
+            when (refusal) {
+                OpenedFile.Refusal.NotSetUp -> {
+                    stringResource(R.string.in_import_setup_first) + " " + stringResource(R.string.in_import_opened_again)
+                }
+
+                OpenedFile.Refusal.NotYours -> {
+                    stringResource(R.string.in_import_follower)
+                }
+
+                OpenedFile.Refusal.Busy -> {
+                    stringResource(R.string.in_import_opened_busy)
+                }
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(onClick = dismiss) { Text(stringResource(R.string.in_import_ok)) }
     }
 }
 

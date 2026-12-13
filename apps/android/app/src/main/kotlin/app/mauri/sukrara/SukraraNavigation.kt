@@ -486,6 +486,9 @@ fun SukraraNavigation(
     onHealthConnectShow: () -> Unit = {},
     openAbout: Boolean = false,
     onAboutShow: () -> Unit = {},
+    /** A CSV opened with Sukrara (MainActivity's [OpenedFile]), until it is handed to Import history. */
+    openFile: Uri? = null,
+    onFileShow: () -> Unit = {},
 ) {
     val backStack = rememberNavBackStack(HomeRoute)
     // Health Connect's "why does this app need it" link: the page that says what is written and why
@@ -505,6 +508,16 @@ fun SukraraNavigation(
         val about = SettingsKey("about")
         if (backStack.last() != about) backStack.add(about)
         aboutShown()
+    }
+    // a CSV opened with Sukrara (Chrome's Open, Files' Open with, #299): Import history on top of what is open (Back
+    // returns there), which imports it at once or says why not; before setup, over setup (Back returns to it)
+    val fileShown by rememberUpdatedState(onFileShow)
+    LaunchedEffect(openFile) {
+        val file = openFile ?: return@LaunchedEffect
+        graph.integrations.openedFile.value = file
+        if (graph.spec.first() == null && SetupRoute !in backStack) backStack.add(SetupRoute)
+        if (backStack.last() != ImportRoute && backStack.last() != ImportLibreViewRoute) backStack.add(ImportRoute)
+        fileShown()
     }
     // the pen read card's *Check it* / *Review*: Settings › Insulin pens › that pen (› its last big read), on top of
     // what is open; Back walks up through the pen's pages
