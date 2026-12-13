@@ -418,28 +418,29 @@ picker (`/chooseCountryLanguage`), email + password, for some accounts a code (`
 glucose data* on Glucose History; reCAPTCHA v2; `POST {api}/export` with `{type: "glucose", captchaResponse}` and no
 range [25] starts a job whose channel ends in a file URL fetched with no auth (a pre-signed link) [23]; the file
 `Name_glucose_DD-MM-YYYY.csv`, `Glucose Data` header row, columns in the account's language (THE reader, `FileDates`).
-Unverified: the link's host and whether the web app opens it or reads it into a `blob:`; so both are taken.
+How the site hands the file over was a guess here (a link or a `blob:`, both taken); read from its code since:
+[LibreView's real download](#libreviews-real-download-299-2026-12-13) (always a `blob:`).
 
 | # | Question | Chosen | Why |
 |---|---|---|---|
 | L1 | Where the person downloads | LibreView's own https site in a WebView inside Sukrara (`LibreViewDownloadActivity`): close (X), *Open in your browser*, one guide line, a progress bar while a page loads | only a page Sukrara holds can hand the file back: a Custom Tab's or Auth Tab's downloads stay in the browser [28, 29], and another app's file in Downloads is out of reach without the picker [30] |
-| L2 | How the file is taken | `DownloadListener`: an https link is fetched once with that host's own cookies and the page's user agent (redirects to https only, 3 at most, ≤ 64 MB); a `blob:` the page made is read back with one script, after the download started (never before: no script on the page otherwise); a `data:` link is decoded | what a browser does with the same download [31]; the link is asked twice (the WebView's look, then the file) |
+| L2 | How the file is taken | `DownloadListener`: a `blob:` of the page's own origin is read back by the page itself (an async `fetch`, after the download started; never before: no script on the page otherwise), in 1 M-character parts, ≤ 64 M; anything else is refused. *Changed after the owner's first real try:* [LibreView's real download](#libreviews-real-download-299-2026-12-13) | LibreView's site always makes the file itself; the bytes a browser would save |
 | L3 | Before closing | the text must be in LibreView's glucose layout (its column row, `HistoryCsv.recognized`); else the line says *That isn't your glucose data. Tap Download glucose data on Glucose History.* and the page stays | a PDF report or the wrong button must not cost a new sign-in |
 | L4 | Handing over | the text in this app's cache (`libreview-download.csv`), read and deleted by Import history, which imports it at once through THE import path (never twice) | an Intent can't carry 1–3 MB; the page can rotate or pause without losing the captcha (it handles its configuration changes) |
 | L5 | What is kept | nothing: the WebView's cookies, storage, form data and cache are cleared when the page opens and when it closes | no LibreView session or form outlives the import |
 | L6 | Rendering | Chrome's: wide viewport, pinch zoom, the captcha frame's third-party cookies, `MATCH_PARENT` layout params | LibreView's pages are made for computers [32]; inside `AndroidView` the default wrap-content height made the site's `100vh` 0 px (its card cut to 50 px, measured on the emulator) |
-| L7 | Failures | the download didn't come (network, a one-time link, a revoked `blob:`) → *The file didn't come through. Tap Download glucose data again.* with *Open in your browser*; LibreView didn't load → *Try again*; *Open in your browser* at any time → LibreView in the browser and, back in Import history, the file's steps (*Open LibreView* / *Choose the file* / *Cancel*) | every state has a way out; the browser and the picker always work |
+| L7 | Failures | the download didn't come (a revoked or gone `blob:`, a download that isn't the page's own file) → *The file didn't come through. Tap Download glucose data again.* with *Open in your browser*; LibreView didn't load → *Try again*; *Open in your browser* at any time → LibreView in the browser and, back in Import history, the file's steps (*Open LibreView* / *Choose the file* / *Cancel*) | every state has a way out; the browser and the picker always work |
 | L8 | Who | the wearer (Import history's rule); home's tip and setup's step for LibreLinkUp as before; the email in the line is the app's LibreView account (the upload's), none when signed out | a LibreLinkUp login is often another account than the Libre app's |
 
-**In Sukrara (Android, `next`)**: `LibreViewWeb` (pure: which pages load, which downloads are taken, `data:` decoding),
-`LibreViewDownloadActivity` (the page, its strip, the fetch and the blob read, the cache hand-over), `HistoryCsv.recognized`,
-`ImportPage` (the row opens the page; `Caught` imports, `Browser` shows the file's steps), `ImportLibreViewRoute` (home's
-tip, setup's LibreLinkUp step: the page at once), the debug `LIBREVIEW_WEB` command and `tools/librelinkup-probe/fake.py`'s
-`/web/` (a synthetic page with the person's steps; `web=link|blob|blobkeep|data|pdf|once`). Tests: `LibreViewWebTest`,
-`LibreViewDownloadTest`. Emulator walk against the fake (link, blob kept, data: imported, 8,591 readings and 180
-treatments on a fresh install, 0 the second time; revoked blob and one-time link: the failure line; PDF: *That isn't
-your glucose data*; *Open in your browser*: the steps) and LibreView's public country page (signed out) rendering as in
-Chrome.
+**In Sukrara (Android, `next`)**: `LibreViewWeb` (pure: which pages load, which downloads are taken, the read-back
+scripts, the log line), `LibreViewDownloadActivity` (the page, its strip, the blob read, the cache hand-over),
+`HistoryCsv.recognized`, `ImportPage` (the row opens the page; `Caught` imports, `Browser` shows the file's steps),
+`ImportLibreViewRoute` (home's tip, setup's LibreLinkUp step: the page at once), the debug `LIBREVIEW_WEB` command and
+`tools/librelinkup-probe/fake.py`'s `/web/` (a synthetic page with the person's steps and LibreView's own download chain;
+`web=libreview|revoked|pdf`). Tests: `LibreViewWebTest`, `LibreViewDownloadTest`. Emulator walk against the fake (8,591
+readings and 180 treatments on a fresh install, 0 the second time; the failure line, *That isn't your glucose data*,
+*Open in your browser*: the steps; the walk against LibreView's real chain is in the next section) and LibreView's
+public country page (signed out) rendering as in Chrome.
 
 **Discarded, and why**:
 
@@ -447,7 +448,7 @@ Chrome.
 |---|---|
 | Filling the email (or the password Sukrara holds for the upload) into LibreView's form | a script on Abbott's page (Terms §2 "may not modify", §5 automated means [15]); the person's password manager fills a WebView through Android's autofill [33] |
 | Opening Glucose History by itself after the sign-in | a navigation in the person's session they didn't ask for; LibreView lands there |
-| Keeping blobs alive with a script injected at page start | it changes how Abbott's page behaves; a revoked `blob:` gets the failure line and the browser |
+| Keeping blobs alive with a script injected at page start | it changes how Abbott's page behaves; not needed either: LibreView's code never revokes its URL (below) |
 | A Custom Tab or the Auth Tab (as CareLink's sign-in) | neither hands a downloaded file back [28, 29]; the person's own browser stays as the way out |
 | *Open with Sukrara* for `.csv` (Chrome's *Open* sends `ACTION_VIEW` with the file [34]) | Sukrara in every CSV's chooser and a second import entry point; the page already takes the file. **Added since** (the owner's choice: [Open with Sukrara](#open-with-sukrara-299-2026-12-13)) |
 | Watching Downloads for a new CSV | not possible without the picker since Android 10 [30] |
@@ -457,9 +458,85 @@ Chrome.
 **What others do**: none takes LibreView's download; each reads a file the person downloaded and chose (or uploaded),
 or follows LibreLinkUp's last hours instead [36]. Tidepool's Abbott connection is the one automatic way, US only [35].
 
-**Still the owner's to check**: their own LibreView download on their phone: the page catches it and imports; if the file isn't taken (a revoked `blob:`, a link the WebView refuses),
-*Open in your browser* and *Open with Sukrara* (below) bring it in. Google calls reCAPTCHA in a WebView
+**Still the owner's to check**: their own LibreView download on their phone. The first try (2026-12-13) said *The file
+didn't come through*: the cause and the fix are in [LibreView's real download](#libreviews-real-download-299-2026-12-13). Google calls reCAPTCHA in a WebView
 "not recommended" [23]: more picture rounds than in Chrome are possible (no Google cookies there).
+
+## LibreView's real download (#299, 2026-12-13)
+
+*The owner's first real try on their phone: "the file didn't come through". The release build logged nothing and the
+page is FLAG_SECURE, so the answer came from LibreView's own front end: the bundles www.libreview.com serves a
+signed-out visitor (3.28.0.41), read on 2026-12-13 without signing in [40].*
+
+**What *Download glucose data* does** (`360.3f37507c5a9b21429ae0.js` unless named):
+1. Glucose History's button publishes `user:glucose:downloadRequest`, which opens `ExportDataModal`
+   (`401.384ff1bb6373976eed4b.js`); its *Download* asks `user:glucose:download`.
+2. That is one **POST**, `url: r.qb.lslApi+"export", data: {type:"glucose"}`. The captcha's token is no longer in the
+   body: an axios interceptor adds it as a `Captcha-Token` header on the URLs that LibreView's config protects
+   (`captchaTypes.js`: `"turnstile"` or `"smartCaptcha"`).
+3. The answer's `data.url` opens a long-polled hub (`hub:create`). Its `user:glucose:client:update` messages count
+   `currentStep/totalSteps`. The one that carries a `url` publishes `download:requestFromUrl` with
+   `{contentType:"text/csv", url, filename:"<First><Last>_glucose_<date>.csv"}`.
+4. `download:requestFromUrl` **GETs the file into the page**: `Object(n.a)(e.url,{method:"GET",responseType:"blob",
+   headers:t})` (axios, so an async XHR with the account's headers). It then wraps the bytes in a Blob:
+   `new Blob([t.data],{type:e.contentType||"application/pdf"})`.
+5. The save (`ye`) checks `window.navigator.msSaveOrOpenBlob` first (old IE and Edge only, absent in a WebView). Otherwise
+   it runs `createObjectURL(e)`, then `i.download=…, i.href=a, document.body.appendChild(i), i.click(),
+   document.body.removeChild(i)`. Last comes `setTimeout(function(){window.URL.revokeObjectURL(e)},100)`, where `e` is
+   the **Blob, not its URL**. A string that isn't an object URL revokes nothing [41], so the `blob:` URL lives as long
+   as the page does.
+6. There is no `window.open`, no new tab, no frame (the dialog's only `target:"_blank"` is its support link) and no POST
+   for the file. Reports (PDF) take the same path.
+
+**Why Sukrara missed it**: the `DownloadListener` got `blob:https://www.libreview.com/<uuid>`, as built. Sukrara then
+read the blob back with a **synchronous** XHR. Every LibreView page is served with `Permissions-Policy: geolocation=(),
+midi=(), sync-xhr=(), …`, and Chromium refuses a synchronous XHR on such a page ("Synchronous requests are disabled by
+permissions policy", `XMLHttpRequest::InitSend` [42]). The read failed, so the page showed *The file didn't come
+through*. The emulator reproduces it exactly: the fake's `/web/` now runs steps 2–5 under LibreView's header. The
+build before this fix logs that console line and shows the failure line. The fake had served no such header, which is
+why the synthetic page had passed.
+
+**The fix, weighed** (every LibreView action stays the person's; nothing is filled, clicked or solved):
+
+| Option | Verdict |
+|---|---|
+| `WebChromeClient.onCreateWindow` | nothing to catch: LibreView opens no window (6) |
+| A download on another frame | none: the anchor is on the main page's body, the blob of the page's origin (5) |
+| A `DownloadListener` URL that needs a POST | none: the POST starts a job (2); the file is a GET the page makes itself with the session's headers (4). Repeating it from Sukrara would be a request of its own with the person's session |
+| The WebView's own `a[download]` handling | Android WebView saves nothing: it hands the app the URL ([31]), here a `blob:` whose bytes stay in the page |
+| `shouldInterceptRequest` on the file's GET | the app can only answer a request, not watch its response: Sukrara would make the request itself, with the session |
+| `addDocumentStartJavaScript` (wrap `createObjectURL`, keep blobs) | changes how Abbott's page runs before the person does anything, and isn't needed: the URL is never revoked (5) |
+| `WebMessageListener` to carry the text back | an object injected into every LibreView document from the start, visible to all its scripts, third-party ones included; the poll below needs nothing on the page before the download [43] |
+| **After the download, the page reads its own blob with an async `fetch`; Sukrara takes the text in parts** | **chosen**: the same bytes the browser would save, read in memory (a `blob:` fetch leaves the phone never), only after the person's tap, and nothing changes in what the person sees or does. Terms §2 forbid modifying the site [15]; this modifies nothing |
+
+**As built** (`LibreViewWeb`, `LibreViewDownloadActivity`): the download must be a `blob:` of the page's own origin
+(`pageBlob`); anything else (a link, a `data:` link, another frame's blob) is refused with the failure line. Those
+paths were guesses, and LibreView has none (no backwards compatibility: removed, with the OkHttp fetch). `readScript`
+starts `fetch(blob)` → `text()` under a random `window` key. `pollScript` hands back *wait*, an error name, or 1 M
+characters from an offset, every 100 ms, for 60 s at most (`evaluateJavascript` doesn't await a Promise [44]).
+`dropScript` deletes the key once the text is taken or the read is given up. The checks after it are unchanged: the
+glucose layout, the cache hand-over, the import.
+
+**Diagnostics, release builds too**: one `Log.i` line per download, tag `Sukrara.LibreViewWeb`. It holds the URL's
+scheme and host, the type the page gave, the outcome and a size or a browser error name, never the URL's path or
+query, the file, a cookie or the account. Examples: `download scheme=blob host=www.libreview.com type=text/csv
+outcome=caught chars=816668`. The outcomes: `caught`, `not-glucose`, `unread <reason>` (e.g. `TypeError`: revoked;
+`timeout`), `refused`, `not-kept`, `busy`. Read with `adb logcat -s Sukrara.LibreViewWeb`.
+
+**Measured on the emulator** (`medium_phone`, the debug build, the fake's `/web/` with LibreView's header and chain;
+`webfile=synthetic`):
+
+| Mode | Result |
+|---|---|
+| before the fix, `libreview` | *The file didn't come through*; console: "Permissions policy violation: Synchronous requests are disabled by permissions policy." |
+| `libreview` | `outcome=caught chars=816668`; imported |
+| `libreview` with a 4 MB synthetic file | `outcome=caught chars=4081460` (5 parts); imported |
+| `revoked` (the URL revoked at once) | `outcome=unread TypeError`; *The file didn't come through* with *Open in your browser* |
+| `pdf` | `outcome=not-glucose chars=21`; *That isn't your glucose data* |
+
+**Left open**: if Abbott fixes its revoke to pass the URL, the read races a 100 ms timer. The log would then say
+`unread TypeError`, and *Open in your browser* with *Open with Sukrara* still brings the file in. Turnstile in a
+WebView is the owner's to see on the real site.
 
 ## Open with Sukrara (#299, 2026-12-13)
 
@@ -544,3 +621,8 @@ fake's `/web/` download (cold, and warm into the open page over the LibreView st
 37. AOSP, Android's MIME map: `?text/comma-separated-values csv` overrides the extension's type (the `?` rules at the top): [android.mime.types L6–36, L114](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/mime/java-res/android.mime.types)
 38. Chromium, `remapGenericMimeType` (generic types → `MimeTypeMap` by the file's extension): [MimeUtils.java L34–83](https://github.com/chromium/chromium/blob/f1bf0b5f3de16270b7b30687474f307d3d191fff/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/MimeUtils.java#L34-L83); *Open*'s intent (grants, `FLAG_ACTIVITY_NEW_TASK`, originating URL and referrer extras): [DownloadIntentUtils.java L28–60](https://github.com/chromium/chromium/blob/f1bf0b5f3de16270b7b30687474f307d3d191fff/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/DownloadIntentUtils.java#L28-L60)
 39. Android, intent filters and `<data>` (a `content:` URI matches by its MIME type; explicit intents skip filters, so the activity checks again): [data element](https://developer.android.com/guide/topics/manifest/data-element), [intent security](https://developer.android.com/privacy-and-security/risks/intent-redirection)
+40. LibreView's front end 3.28.0.41 (served to a signed-out visitor, read 2026-12-13): [index](https://www.libreview.com/), [360.3f37507c5a9b21429ae0.js](https://www.libreview.com/3.28.0.41/static/js/360.3f37507c5a9b21429ae0.js) (`user:glucose:download`, `download:requestFromUrl`, `ye`, `httpHeaders.js`, `captchaTypes.js`), [401.384ff1bb6373976eed4b.js](https://www.libreview.com/3.28.0.41/static/js/401.384ff1bb6373976eed4b.js) (`ExportDataModal`); its response header `permissions-policy: … sync-xhr=() …`
+41. File API, `revokeObjectURL(url)`: a URL that doesn't parse, or isn't in the blob URL store, is left alone: [W3C File API](https://w3c.github.io/FileAPI/#dfn-revokeObjectURL)
+42. Chromium, `XMLHttpRequest::InitSend`: a synchronous request on a page whose permissions policy disables `sync-xhr` fails with a network error: [xml_http_request.cc L747–767](https://chromium.googlesource.com/chromium/src/+/ccc90f35ca5456ce5a34f491f8630e920b75bc39/third_party/blink/renderer/core/xmlhttprequest/xml_http_request.cc#747)
+43. androidx.webkit `WebViewCompat.addWebMessageListener` and `addDocumentStartJavaScript` (both inject into every matching frame from document creation): [WebViewCompat](https://developer.android.com/reference/androidx/webkit/WebViewCompat); `onCreateWindow`: [WebChromeClient](https://developer.android.com/reference/android/webkit/WebChromeClient#onCreateWindow(android.webkit.WebView,%20boolean,%20boolean,%20android.os.Message)); `shouldInterceptRequest` answers a request (no response to watch): [WebViewClient](https://developer.android.com/reference/android/webkit/WebViewClient#shouldInterceptRequest(android.webkit.WebView,%20android.webkit.WebResourceRequest))
+44. `WebView.evaluateJavascript` hands back the script's value (a Promise isn't awaited): [WebView](https://developer.android.com/reference/android/webkit/WebView#evaluateJavascript(java.lang.String,%20android.webkit.ValueCallback%3Cjava.lang.String%3E))

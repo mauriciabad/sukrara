@@ -40,11 +40,14 @@ and the uploads per identity.
 
 LibreView's website, imitated for Import history's LibreView page (docs/52 "LibreView in Sukrara"): `/web/` is a plain
 synthetic page (not LibreView's) with the person's steps: sign in (any email, any password), a code step, Glucose
-History's *Download glucose data*, a stand-in checkbox for the captcha, then the download, in the shape the knob says:
-  web        link (an https-like file link needing the page's cookie, as a browser download) | blob (a file the page
-             makes, revoked at once: Sukrara can't read it back) | blobkeep (the same, revoked a minute later, as
-             FileSaver.js does) | data (a data: link) | pdf (a report, not glucose data) | once (a one-time link: the
-             browser's first look gets the file, Sukrara's fetch after it a 403)
+History's *Download glucose data*, its dialog with a stand-in checkbox for the captcha and *Download*. The download goes
+as LibreView's own front end does it (3.28.0.41, docs/52 "LibreView's real download"): `POST /web/export`
+`{"type": "glucose"}` with a `Captcha-Token` header, the job's hub polled until it names the file, the file read by an
+async XHR into a Blob, then a `blob:` URL on an `a[download]`, clicked and removed, and `URL.revokeObjectURL(blob)` 100 ms
+later (the Blob, not its URL: the URL stays). The page has LibreView's `Permissions-Policy` (`sync-xhr=()`: no
+synchronous XHR). The knob:
+  web        libreview (as above) | revoked (the URL itself revoked at once: Sukrara can't read it back) | pdf (a PDF
+             report the same way: not glucose data)
   webfile    synthetic (90 days of the SYNTHETIC curve every 15 min in LibreView's English layout, a dose and a meal a
              day) | a path to a file of the repo's fixtures (e.g. apps/android/integrations/src/test/resources/history/
              libreview-eu-mmol.csv)
@@ -108,8 +111,7 @@ STATE = {
     "maintenance": 0,
     "until": 35,
     "ahead": None,
-    "web": "link",
-    "webHits": 0,
+    "web": "libreview",
     "webfile": "synthetic",
 }
 TOKENS: dict[str, int] = {}  # token -> expires (epoch s)
@@ -297,6 +299,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.body()
         path = urlparse(self.path).path
+        if path == "/web/export":
+            # LibreView's export: the captcha's token as a header, the job's channel back
+            if body.get("type") != "glucose" or not self.headers.get("Captcha-Token"):
+                return self.send(400, {"status": 400})
+            return self.send(200, {"status": 0, "data": {"url": "/web/hub"}})
         if STATE["maintenance"]:
             return self.send(911, {"status": 911})
         if path.startswith("/lv/"):
@@ -326,19 +333,22 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(200, {"status": 0, "data": {"user": user, "authTicket": ticket(token), "invitations": None}})
 
     def web(self, path: str):
-        """The imitated download step (docs/52): the page, its file in the shape `web` says, a PDF report."""
+        """The imitated download step (docs/52): the page, the export job's hub, the file (`web` = libreview | revoked | pdf)."""
         mode = STATE["web"]
+        q = parse_qs(urlparse(self.path).query)
+        extra: dict = {}
         if path in ("/web", "/web/"):
-            raw, kind, extra = WEB_PAGE.replace("__MODE__", mode).encode(), "text/html; charset=utf-8", {}
-        elif path == "/web/export.csv":
-            STATE["webHits"] += 1
-            signed = "fakeSession=signed-in" in (self.headers.get("Cookie") or "")
-            if (mode in ("link", "once") and not signed) or (mode == "once" and STATE["webHits"] > 1):
-                return self.send(403, {})
+            raw, kind = WEB_PAGE.replace("__MODE__", mode).encode(), "text/html; charset=utf-8"
+            extra = {"Permissions-Policy": LIBREVIEW_PERMISSIONS}
+        elif path == "/web/hub":
+            # the export job's channel: two progress steps, then the file's URL (LibreView's `client:update`)
+            step = int((q.get("step") or ["1"])[0])
+            done = {"url": "/web/file.pdf" if mode == "pdf" else "/web/file.csv"} if step >= 3 else {}
+            return self.send(200, {"currentStep": min(step, 3), "totalSteps": 3, **done})
+        elif path == "/web/file.csv":
             raw, kind = web_csv(), "text/csv"
-            extra = {"Content-Disposition": 'attachment; filename="Sample_Person_glucose_13-12-2026.csv"'}
-        elif path == "/web/report.pdf":
-            raw, kind, extra = b"%PDF-1.4\n% synthetic\n", "application/pdf", {"Content-Disposition": "attachment"}
+        elif path == "/web/file.pdf":
+            raw, kind = b"%PDF-1.4\n% synthetic\n", "application/pdf"
         else:
             return self.send(404, {})
         self.send_response(200)
@@ -355,8 +365,6 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/_fake":
             return self.control(parse_qs(url.query))
         if url.path == "/web" or url.path.startswith("/web/"):
-            if url.path in ("/web", "/web/"):
-                STATE["webHits"] = 0
             return self.web(url.path)
         if url.path == "/api/v2/summary.json":
             return self.send(200, summary())
@@ -428,6 +436,10 @@ class Handler(BaseHTTPRequestHandler):
                                "libreview": {k: v for k, v in LV.items() if k != "token"}})
 
 
+# www.libreview.com's own header (2026-12-13): among others, no synchronous XHR on its pages
+LIBREVIEW_PERMISSIONS = ("geolocation=(), midi=(), sync-xhr=(), microphone=(), camera=(), magnetometer=(), gyroscope=(), "
+                         "fullscreen=(self), payment=()")
+
 WEB_PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fake LibreView (synthetic)</title>
@@ -452,36 +464,50 @@ dialog{border:0;border-radius:12px;padding:20px;max-width:320px}
 <input id="digits" inputmode="numeric"><button id="verify">Verify</button></section>
 <section id="history" class="hidden"><h2>Glucose History</h2><p class="note">Synthetic readings only.</p>
 <button id="download">Download glucose data</button></section>
-<dialog id="robot"><p><label><input id="tick" type="checkbox" style="display:inline;width:auto"> I'm not a robot (stand-in)</label></p>
-<button id="get" disabled>Download</button></dialog>
+<dialog id="robot"><p><b>Download glucose data</b></p><p class="note">Synthetic file (not LibreView's).</p>
+<p><label><input id="tick" type="checkbox" style="display:inline;width:auto"> I'm not a robot (stand-in)</label></p>
+<p id="progress" class="note"></p><button id="get" disabled>Download</button></dialog>
 </main>
 <script>
 const MODE = "__MODE__";
 const $ = (id) => document.getElementById(id);
-$("go").onclick = () => { document.cookie = "fakeSession=signed-in; path=/"; $("signin").classList.add("hidden"); $("code").classList.remove("hidden"); };
+$("go").onclick = () => { $("signin").classList.add("hidden"); $("code").classList.remove("hidden"); };
 $("verify").onclick = () => { $("code").classList.add("hidden"); $("history").classList.remove("hidden"); };
-$("download").onclick = () => { $("tick").checked = false; $("get").disabled = true; $("robot").showModal(); };
+$("download").onclick = () => { $("tick").checked = false; $("get").disabled = true; $("progress").textContent = ""; $("robot").showModal(); };
 $("tick").onchange = () => { $("get").disabled = !$("tick").checked; };
+// LibreView 3.28.0.41's save (its `ye`, docs/52): msSaveOrOpenBlob where there is one, else a blob: URL on an a[download],
+// clicked and removed, and a revoke 100 ms later that is handed the Blob, not its URL (so the URL stays); `revoked`: the URL
+function save(blob, filename) {
+  if (window.navigator && window.navigator.msSaveOrOpenBlob) { window.navigator.msSaveOrOpenBlob(blob, filename); return; }
+  const url = window.URL.createObjectURL(blob), a = document.createElement("a");
+  a.download = filename; a.href = url;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  if (MODE === "revoked") window.URL.revokeObjectURL(url);
+  else setTimeout(function () { window.URL.revokeObjectURL(blob); }, 100);
+}
+// its `download:requestFromUrl`: axios GET with responseType blob (an async XHR), the data in a Blob of the content type
+function requestFromUrl(url, contentType, filename) {
+  const x = new XMLHttpRequest();
+  x.open("GET", url); x.responseType = "blob";
+  x.onload = () => { if (x.status === 200) save(new Blob([x.response], {type: contentType}), filename); };
+  x.send();
+}
+const json = async (r) => (await r).json();
 $("get").onclick = async () => {
-  $("robot").close();
-  const a = document.createElement("a");
-  a.download = "Sample_Person_glucose_13-12-2026.csv";
-  if (MODE === "blob" || MODE === "blobkeep" || MODE === "data") {
-    const text = await (await fetch("/web/export.csv")).text();
-    if (MODE !== "data") {
-      const url = URL.createObjectURL(new Blob([text], {type: "text/csv"}));
-      a.href = url;
-      document.body.appendChild(a); a.click(); a.remove();
-      if (MODE === "blob") URL.revokeObjectURL(url); else setTimeout(() => URL.revokeObjectURL(url), 60000);
-      return;
-    }
-    a.href = "data:text/csv;base64," + btoa(unescape(encodeURIComponent(text)));
-  } else if (MODE === "pdf") {
-    a.href = "/web/report.pdf"; a.download = "report.pdf";
-  } else {
-    a.href = "/web/export.csv";
+  $("get").disabled = true;
+  // its `user:glucose:download`: POST {lslApi}export {type: "glucose"}, the captcha's token as a header (Captcha-Token)
+  const job = await json(fetch("/web/export", {method: "POST", headers: {"Content-Type": "application/json",
+    "Captcha-Token": "stand-in"}, body: JSON.stringify({type: "glucose"})}));
+  // its hub: `client:update` messages until one names the file's URL
+  let step = 0, m = {};
+  while (!m.url) {
+    await new Promise((ok) => setTimeout(ok, 400));
+    m = await json(fetch(job.data.url + "?step=" + (++step)));
+    $("progress").textContent = Math.round(m.currentStep / m.totalSteps * 100) + " %";
   }
-  document.body.appendChild(a); a.click(); a.remove();
+  $("robot").close();
+  if (MODE === "pdf") requestFromUrl(m.url, "application/pdf", "SamplePerson_report.pdf");
+  else requestFromUrl(m.url, "text/csv", "SamplePerson_glucose_13-12-2026.csv");
 };
 </script></body></html>
 """

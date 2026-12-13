@@ -3,27 +3,40 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.history
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import java.net.URI
-import java.util.Base64
 import java.util.Locale
 
 /**
- * LibreView's own website inside Sukrara (docs/52 "LibreView in Sukrara", #299): the rules of [LibreViewDownloadActivity],
- * pure. The person signs in, types the code, ticks the captcha and taps *Download glucose data* themselves; Sukrara only
- * opens the page and takes the file that download hands the browser. Never a script on the page, never a field filled,
- * never a click made, never a request of its own to LibreView beyond the download the person started.
+ * LibreView's own website inside Sukrara (docs/52 "LibreView in Sukrara", "LibreView's real download", #299): the rules of
+ * [LibreViewDownloadActivity], pure. The person signs in, types the code, ticks the captcha and taps *Download glucose
+ * data* themselves; Sukrara only opens the page and takes the file that download hands the browser. Never a field
+ * filled, never a click made, never a request of its own to LibreView. LibreView's site makes the file itself (its
+ * front end fetches it into a Blob and clicks an `a[download]` on a `blob:` URL), so the one thing Sukrara runs on the
+ * page, after the person's download, is reading that file back ([readScript], [pollScript], [dropScript]).
  */
 object LibreViewWeb {
     /** Where the person starts: LibreView's sign-in (its country and language picker, then *Glucose History*). */
     const val SITE = "https://www.libreview.com"
 
-    /** Years of LibreView history are a few MB; anything far bigger isn't LibreView's glucose file. */
-    const val MAX_BYTES = 64 * 1024 * 1024
+    /** Years of LibreView history are a few MB; anything far bigger isn't LibreView's glucose file (characters). */
+    const val MAX_CHARS = 64 * 1024 * 1024
+
+    /** How much of the file one read back carries (characters): a big file comes in parts, never one huge message. */
+    const val PART_CHARS = 1024 * 1024
+
+    /** The release-safe log tag: one line per download (scheme, host, type, outcome), never the URL's path or the file. */
+    const val TAG = "Sukrara.LibreViewWeb"
 
     /**
-     * Whether a page may open inside (the main frame): https only (LibreView's own pages, its help, and the link its
-     * export ends in, a file on another host: docs/52), or, from a debug build's `LIBREVIEW_WEB` fake only, its loopback
-     * page ([fake]: `scheme://host:port`). Anything else never loads here (a mail or phone link opens its app).
+     * Whether a page may open inside (the main frame): https only (LibreView's own pages and its help), or, from a debug
+     * build's `LIBREVIEW_WEB` fake only, its loopback page ([fake]: `scheme://host:port`). Anything else never loads here
+     * (a mail or phone link opens its app).
      */
     fun pageOk(
         url: String,
@@ -34,64 +47,153 @@ object LibreViewWeb {
         return u.scheme.equals("https", ignoreCase = true)
     }
 
-    /** What a download the page started is, and how Sukrara takes it (the same bytes the browser would have saved). */
-    sealed interface Download {
-        /** An https file (LibreView's export ends in a link to it): fetched once with its host's cookies, as a browser does. */
-        data class Link(
-            val url: String,
-        ) : Download
-
-        /** A file the page made itself (`blob:` of the page's own origin): read back from the page, nothing sent. */
-        data class Blob(
-            val url: String,
-        ) : Download
-
-        /** The file in the link itself (`data:`): decoded here. */
-        data class Inline(
-            val bytes: ByteArray,
-        ) : Download {
-            override fun equals(other: Any?) = other is Inline && other.bytes.contentEquals(bytes)
-
-            override fun hashCode() = bytes.contentHashCode()
-        }
-
-        /** Not a file a browser would download here (another scheme) or too big: never fetched. */
-        data object Refused : Download
-    }
-
-    /** Which [Download] [url] is; [fake] as in [pageOk]. */
-    fun download(
+    /**
+     * Whether a download is a file the page itself made: a `blob:` URL of the page's own origin ([page]: the WebView's
+     * current URL), the page one that loads here ([pageOk]). How LibreView's *Download glucose data* hands its file over;
+     * anything else (an https link, a `data:` link, another frame's blob) isn't LibreView's file and is never taken.
+     */
+    fun pageBlob(
         url: String,
+        page: String?,
         fake: String? = null,
-    ): Download {
-        if (url.startsWith("data:", ignoreCase = true)) return inline(url)?.let { Download.Inline(it) } ?: Download.Refused
-        if (url.startsWith("blob:", ignoreCase = true)) {
-            // blob:<origin>/<uuid>: a blob an https page (or the debug fake) made
-            return if (pageOk(url.substring(5), fake)) Download.Blob(url) else Download.Refused
-        }
-        return if (pageOk(url, fake)) Download.Link(url) else Download.Refused
+    ): Boolean {
+        if (!url.startsWith("blob:", ignoreCase = true) || page == null) return false
+        val inner = url.substring(5)
+        if (!pageOk(inner, fake) || !pageOk(page, fake)) return false
+        val a = parse(inner) ?: return false
+        val b = parse(page) ?: return false
+        return a.origin() == b.origin()
     }
 
-    /** A `data:` URL's bytes (base64 or percent-encoded), null when it isn't one or is too big. */
-    fun inline(url: String): ByteArray? {
-        val comma = url.indexOf(',')
-        if (!url.startsWith("data:", ignoreCase = true) || comma < 0) return null
-        val meta = url.substring(5, comma)
-        val body = url.substring(comma + 1)
-        if (body.length > MAX_BYTES * 4L / 3 + 4) return null
-        return runCatching {
-            if (meta.endsWith(";base64", ignoreCase = true)) {
-                Base64.getDecoder().decode(body)
-            } else {
-                java.net.URLDecoder
-                    .decode(body.replace("+", "%2B"), Charsets.UTF_8)
-                    .toByteArray()
+    /**
+     * The script that starts reading the page's file [url] back (an async `fetch` of the page's own `blob:`; LibreView's
+     * pages forbid synchronous requests, `Permissions-Policy: sync-xhr=()`), its result left under [key] for [pollScript].
+     */
+    fun readScript(
+        url: String,
+        key: String,
+    ): String {
+        val k = JsonPrimitive(key)
+        return "(function(){var k=$k;window[k]={};fetch(${JsonPrimitive(url)})" +
+            ".then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})" +
+            ".then(function(t){window[k]=t.length>$MAX_CHARS?{e:'too big'}:{t:t};})" +
+            ".catch(function(e){window[k]={e:String(e&&e.name||'error')};});return 1;})()"
+    }
+
+    /** The script that hands back the read's state: waiting, its error, or [PART_CHARS] of the text from [from]. */
+    fun pollScript(
+        key: String,
+        from: Int,
+    ): String =
+        "(function(){var v=window[${JsonPrimitive(key)}];if(!v)return {s:'gone'};if(v.e)return {s:'error',e:v.e};" +
+            "if(v.t===undefined)return {s:'wait'};return {s:'part',n:v.t.length,t:v.t.substr($from,$PART_CHARS)};})()"
+
+    /** The script that removes the read's result from the page (once taken, or given up). */
+    fun dropScript(key: String): String = "(function(){delete window[${JsonPrimitive(key)}];return 1;})()"
+
+    /** What [pollScript] said. */
+    sealed interface Poll {
+        /** The page is still reading its file. */
+        data object Waiting : Poll
+
+        /** A part of the file ([total] characters in all). */
+        data class Part(
+            val total: Int,
+            val text: String,
+        ) : Poll
+
+        /** The read failed: [reason] is the browser's error name (`TypeError` for a revoked blob), never the file. */
+        data class Failed(
+            val reason: String,
+        ) : Poll
+    }
+
+    /** [pollScript]'s result as `evaluateJavascript` returns it (JSON). */
+    fun poll(raw: String?): Poll {
+        val o =
+            runCatching { Json.parseToJsonElement(raw ?: "null") as? JsonObject }.getOrNull()
+                ?: return Poll.Failed("no answer")
+
+        fun str(k: String) = (o[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+        return when (str("s")) {
+            "wait" -> {
+                Poll.Waiting
             }
-        }.getOrNull()?.takeIf { it.size <= MAX_BYTES }
+
+            "error" -> {
+                Poll.Failed(str("e") ?: "error")
+            }
+
+            "part" -> {
+                val total = (o["n"] as? JsonPrimitive)?.intOrNull
+                val text = str("t")
+                if (total == null || text == null) Poll.Failed("bad answer") else Poll.Part(total, text)
+            }
+
+            "gone" -> {
+                Poll.Failed("gone")
+            }
+
+            else -> {
+                Poll.Failed("bad answer")
+            }
+        }
+    }
+
+    /** How a download ended, for the log. */
+    enum class Outcome(
+        val word: String,
+    ) {
+        /** LibreView's glucose file, handed to Import history. */
+        Caught("caught"),
+
+        /** A file, but not glucose data (a PDF report). */
+        NotGlucose("not-glucose"),
+
+        /** The page's file couldn't be read back (revoked, gone, too big, timed out). */
+        Unread("unread"),
+
+        /** Not a file the page made (another scheme, another origin): never taken. */
+        Refused("refused"),
+
+        /** Read, but this app's cache refused it. */
+        NotKept("not-kept"),
+
+        /** Another download while one is being taken: ignored. */
+        Busy("busy"),
+    }
+
+    /**
+     * The one log line for a download: the URL's scheme and host, the type the page gave, the outcome and [detail] (a
+     * size, a browser error name). Never the URL's path or query, the file, a cookie or the account.
+     */
+    fun logLine(
+        url: String,
+        mime: String?,
+        outcome: Outcome,
+        detail: String? = null,
+    ): String {
+        val scheme = url.substringBefore(':', "").lowercase(Locale.ROOT).takeIf { s -> s.all { it.isLetterOrDigit() || it in "+-." } }
+        // a blob's host is its page's; a data: link carries the file itself (never parsed)
+        val host = if (scheme == "data") null else parse(if (scheme == "blob") url.substring(5) else url)?.host
+        return listOfNotNull(
+            "download",
+            "scheme=${scheme?.ifEmpty { null } ?: "?"}",
+            host?.let { "host=${clean(it)}" },
+            "type=${mime
+                ?.substringBefore(';')
+                ?.trim()
+                ?.ifEmpty { null }
+                ?.let(::clean) ?: "?"}",
+            "outcome=${outcome.word}",
+            detail?.let { clean(it) },
+        ).joinToString(" ")
     }
 
     /** Whether [text] is a glucose file Sukrara imports (LibreView's layout, a Sukrara export): its column row is there. */
     fun glucoseFile(text: String): Boolean = HistoryCsv.recognized(text)
+
+    private fun clean(s: String): String = s.filter { it.isLetterOrDigit() || it in "._-/=+ " }.take(60)
 
     private fun parse(url: String): URI? =
         runCatching { URI(url) }.getOrNull()?.takeIf { it.scheme != null && it.host != null && it.rawUserInfo == null }

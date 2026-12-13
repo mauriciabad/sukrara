@@ -10,6 +10,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -62,24 +63,22 @@ import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.integrations.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.util.concurrent.TimeUnit
+import java.util.UUID
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * LibreView's website inside Sukrara (docs/52 "LibreView in Sukrara", #299): the person signs in, types LibreView's code,
- * ticks its captcha and taps *Download glucose data*, all themselves; the file that download hands the browser is taken
- * here ([LibreViewWeb.download]) instead of landing in Downloads, checked ([LibreViewWeb.glucoseFile]), left in this
- * app's cache ([inbox]) and the page closes: Import history imports it at once. Nothing on the page is scripted, filled or
- * clicked by Sukrara; a `blob:` download is read back from the page (the one script run, after the person's download).
+ * LibreView's website inside Sukrara (docs/52 "LibreView in Sukrara", "LibreView's real download", #299): the person signs
+ * in, types LibreView's code, ticks its captcha and taps *Download glucose data*, all themselves; the file that download
+ * hands the browser (a `blob:` the page made, [LibreViewWeb.pageBlob]) is read back from the page instead of landing in
+ * Downloads, checked ([LibreViewWeb.glucoseFile]), left in this app's cache ([inbox]) and the page closes: Import history
+ * imports it at once. Nothing on the page is filled or clicked by Sukrara; the read back is the only script it runs there,
+ * after the person's download. Each download leaves one log line ([LibreViewWeb.logLine]), release builds too.
  *
  * The page's cookies and storage are cleared when it opens and when it closes (no LibreView session, form or password is
  * kept by Sukrara). Its result: [Result.Caught], [Result.Browser] (the person chose their own browser: Import history
@@ -258,42 +257,58 @@ private fun LibreViewPage(
     LaunchedEffect(strip) {
         if (strip == Strip.Failed || strip == Strip.NotGlucose) haptics.reject()
     }
-    val take: (LibreViewWeb.Download, String) -> Unit = { download, userAgent ->
-        if (strip != Strip.Taking) {
-            strip = Strip.Taking
-            scope.launch {
-                val view = holder[0]
-                val text =
-                    when (download) {
-                        is LibreViewWeb.Download.Link -> withContext(Dispatchers.IO) { fetch(download.url, userAgent) }
-                        is LibreViewWeb.Download.Blob -> view?.let { readBlob(it, download.url) }
-                        is LibreViewWeb.Download.Inline -> HistoryCsv.decode(download.bytes)
-                        LibreViewWeb.Download.Refused -> null
-                    }
-                strip =
-                    when {
-                        text == null -> {
-                            Strip.Failed
-                        }
+    val take: (String, String?) -> Unit = { url, mime ->
+        val view = holder[0]
 
-                        !LibreViewWeb.glucoseFile(text) -> {
-                            Strip.NotGlucose
-                        }
+        fun log(
+            outcome: LibreViewWeb.Outcome,
+            detail: String? = null,
+        ) = Log.i(LibreViewWeb.TAG, LibreViewWeb.logLine(url, mime, outcome, detail))
+        when {
+            strip == Strip.Taking -> {
+                log(LibreViewWeb.Outcome.Busy)
+            }
 
-                        else -> {
-                            val kept =
-                                withContext(Dispatchers.IO) {
-                                    runCatching { LibreViewDownloadActivity.inbox(context).writeText(text) }.isSuccess
-                                }
-                            if (kept) {
-                                haptics.confirm()
-                                caught()
-                                Strip.Taking
-                            } else {
+            view == null || !LibreViewWeb.pageBlob(url, view.url, fake) -> {
+                // not the page's own file: LibreView's download is always one (docs/52)
+                log(LibreViewWeb.Outcome.Refused)
+                strip = Strip.Failed
+            }
+
+            else -> {
+                strip = Strip.Taking
+                scope.launch {
+                    val read = readBlob(view, url)
+                    val text = read.getOrNull()
+                    strip =
+                        when {
+                            text == null -> {
+                                log(LibreViewWeb.Outcome.Unread, read.exceptionOrNull()?.message)
                                 Strip.Failed
                             }
+
+                            !LibreViewWeb.glucoseFile(text) -> {
+                                log(LibreViewWeb.Outcome.NotGlucose, "chars=${text.length}")
+                                Strip.NotGlucose
+                            }
+
+                            else -> {
+                                val kept =
+                                    withContext(Dispatchers.IO) {
+                                        runCatching { LibreViewDownloadActivity.inbox(context).writeText(text) }.isSuccess
+                                    }
+                                if (kept) {
+                                    log(LibreViewWeb.Outcome.Caught, "chars=${text.length}")
+                                    haptics.confirm()
+                                    caught()
+                                    Strip.Taking
+                                } else {
+                                    log(LibreViewWeb.Outcome.NotKept, "chars=${text.length}")
+                                    Strip.Failed
+                                }
+                            }
                         }
-                    }
+                }
             }
         }
     }
@@ -412,7 +427,7 @@ private fun libreViewWebView(
     fake: String?,
     onProgress: (Int) -> Unit,
     onNoPage: () -> Unit,
-    onDownload: (LibreViewWeb.Download, String) -> Unit,
+    onDownload: (String, String?) -> Unit,
 ): WebView =
     WebView(context).apply {
         // the page's own size: AndroidView's default (wrap content) leaves LibreView's `100vh` layout at 0 px tall
@@ -432,7 +447,6 @@ private fun libreViewWebView(
         settings.displayZoomControls = false
         // the captcha's frame (google.com) keeps its cookies as in a browser; all cleared when the page closes
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-        val agent = settings.userAgentString
         webChromeClient =
             object : WebChromeClient() {
                 override fun onProgressChanged(
@@ -449,8 +463,8 @@ private fun libreViewWebView(
                     // frames (the captcha's) load as the page asks; only where the page itself goes is checked
                     if (!request.isForMainFrame) return false
                     val url = request.url.toString()
-                    // https stays here (a help page: Back returns; the export's file link: the download below);
-                    // a mail or phone link goes to its app; any other scheme never opens
+                    // https stays here (a help page: Back returns); a mail or phone link goes to its app; any other
+                    // scheme never opens
                     if (LibreViewWeb.pageOk(url, fake)) return false
                     if (request.url.scheme?.lowercase() in setOf("mailto", "tel")) open(context, url)
                     return true
@@ -470,84 +484,62 @@ private fun libreViewWebView(
                     if (request.isForMainFrame) onNoPage()
                 }
             }
-        setDownloadListener { url, userAgent, _, _, _ -> onDownload(LibreViewWeb.download(url, fake), userAgent ?: agent) }
+        setDownloadListener { url, _, _, mime, _ -> onDownload(url, mime) }
         loadUrl(start)
     }
 
-private val client by lazy {
-    OkHttpClient
-        .Builder()
-        .followRedirects(false)
-        .callTimeout(2, TimeUnit.MINUTES)
-        .build()
-}
-
 /**
- * The file at [url] (LibreView's host, checked by [LibreViewWeb.download]) as the browser downloads it: one GET with the
- * page's own cookies and user agent, redirects only within LibreView's hosts, at most [LibreViewWeb.MAX_BYTES].
- */
-private fun fetch(
-    url: String,
-    userAgent: String,
-): String? =
-    runCatching {
-        var at = url
-        repeat(MAX_REDIRECTS + 1) {
-            val request =
-                Request
-                    .Builder()
-                    .url(at)
-                    .header("User-Agent", userAgent)
-                    .apply { CookieManager.getInstance().getCookie(at)?.let { header("Cookie", it) } }
-                    .build()
-            client.newCall(request).execute().use { r ->
-                if (r.isRedirect) {
-                    val next =
-                        r.header("Location")?.let {
-                            r.request.url
-                                .resolve(it)
-                                ?.toString()
-                        }
-                    if (next == null || LibreViewWeb.download(next) !is LibreViewWeb.Download.Link) return null
-                    at = next
-                    return@repeat
-                }
-                if (!r.isSuccessful) return null
-                val body = r.body ?: return null
-                if (body.contentLength() > LibreViewWeb.MAX_BYTES) return null
-                val bytes = body.byteStream().use { it.readNBytes(LibreViewWeb.MAX_BYTES + 1) }
-                return if (bytes.size > LibreViewWeb.MAX_BYTES) null else HistoryCsv.decode(bytes)
-            }
-        }
-        null
-    }.getOrNull()
-
-private const val MAX_REDIRECTS = 3
-
-/**
- * A `blob:` file the page made (LibreView's own origin, checked by [LibreViewWeb.download]) read back from the page: its
- * text, or null when it's gone or too big. The only script Sukrara runs on the page, after the person's download.
+ * The `blob:` file the page made ([LibreViewWeb.pageBlob]) read back from the page: its text, or a failure whose message
+ * is the reason for the log (the browser's error name, `gone`, `timeout`). The page reads its own blob asynchronously
+ * ([LibreViewWeb.readScript]: LibreView's pages forbid synchronous requests), Sukrara takes the text in parts and removes
+ * it from the page. Only after the person's download; nothing is sent anywhere.
  */
 private suspend fun readBlob(
     view: WebView,
     url: String,
-): String? {
-    val script =
-        """
-        (function(){try{var x=new XMLHttpRequest();x.open('GET',${JsonPrimitive(url)},false);x.send();
-        if(x.status!==200&&x.status!==0)return null;var t=x.responseText;return t.length>${LibreViewWeb.MAX_BYTES}?null:t;}
-        catch(e){return null;}})()
-        """.trimIndent()
-    val raw =
-        suspendCancellableCoroutine { c -> view.evaluateJavascript(script) { if (c.isActive) c.resumeWith(kotlin.Result.success(it)) } }
-    return runCatching {
-        Json
-            .parseToJsonElement(raw ?: "null")
-            .jsonPrimitive
-            .takeIf { it.isString }
-            ?.content
-    }.getOrNull()
+): kotlin.Result<String> {
+    val key = "sukraraFile" + UUID.randomUUID().toString().replace("-", "")
+    return try {
+        view.evaluate(LibreViewWeb.readScript(url, key))
+        withTimeoutOrNull(READ_TIMEOUT_MS) { readParts(view, key) } ?: failed("timeout")
+    } finally {
+        runCatching { view.evaluateJavascript(LibreViewWeb.dropScript(key), null) }
+    }
 }
+
+/** The read's text, part by part as [LibreViewWeb.pollScript] hands it over, once the page has it. */
+private suspend fun readParts(
+    view: WebView,
+    key: String,
+): kotlin.Result<String> {
+    val text = StringBuilder()
+    while (true) {
+        when (val p = LibreViewWeb.poll(view.evaluate(LibreViewWeb.pollScript(key, text.length)))) {
+            LibreViewWeb.Poll.Waiting -> {
+                delay(POLL_MS)
+            }
+
+            is LibreViewWeb.Poll.Failed -> {
+                return failed(p.reason)
+            }
+
+            is LibreViewWeb.Poll.Part -> {
+                text.append(p.text)
+                if (text.length >= p.total) return kotlin.Result.success(text.toString())
+                if (p.text.isEmpty()) return failed("short")
+            }
+        }
+    }
+}
+
+private fun failed(reason: String): kotlin.Result<String> = kotlin.Result.failure(IllegalStateException(reason))
+
+private const val POLL_MS = 100L
+private const val READ_TIMEOUT_MS = 60_000L
+
+/** [script]'s result on the page (JSON, as `evaluateJavascript` gives it). */
+private suspend fun WebView.evaluate(script: String): String? =
+    suspendCancellableCoroutine { c -> evaluateJavascript(script) { if (c.isActive) c.resumeWith(kotlin.Result.success(it)) } }
 
 private fun open(
     context: Context,

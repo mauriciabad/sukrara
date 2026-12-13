@@ -3,19 +3,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.history
 
-import app.mauri.sukrara.integrations.history.LibreViewWeb.Download
-import org.junit.Assert.assertArrayEquals
+import app.mauri.sukrara.integrations.history.LibreViewWeb.Outcome
+import app.mauri.sukrara.integrations.history.LibreViewWeb.Poll
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.util.Base64
 
 /**
- * LibreView's page in Sukrara (docs/52 "LibreView in Sukrara"): which pages load inside, which downloads are taken and
- * how, and which files count as LibreView's glucose data (the repo's synthetic LibreView fixtures).
+ * LibreView's page in Sukrara (docs/52 "LibreView in Sukrara", "LibreView's real download"): which pages load inside,
+ * which downloads are taken (the page's own blob) and how they are read back, the log line, and which files count as
+ * LibreView's glucose data (the repo's synthetic LibreView fixtures).
  */
 class LibreViewWebTest {
     private val fake = "http://127.0.0.1:8766"
@@ -24,8 +23,8 @@ class LibreViewWebTest {
     fun `https pages load inside, anything else never`() {
         assertTrue(LibreViewWeb.pageOk(LibreViewWeb.SITE))
         assertTrue(LibreViewWeb.pageOk("https://www.libreview.com/glucosereports"))
-        // the export ends in a link to a file on another host (docs/52): it must reach the download listener
-        assertTrue(LibreViewWeb.pageOk("https://bucket.example-storage.com/export.csv?X-Signature=abc"))
+        // LibreView's help pages
+        assertTrue(LibreViewWeb.pageOk("https://pat.libreview.io/articles/complete-2FA"))
         assertFalse(LibreViewWeb.pageOk("http://www.libreview.com"))
         assertFalse(LibreViewWeb.pageOk("sukrara:join#x"))
         assertFalse(LibreViewWeb.pageOk("intent://x#Intent;end"))
@@ -44,28 +43,68 @@ class LibreViewWebTest {
     }
 
     @Test
-    fun `a download is a link, a page's blob or an inline file`() {
-        val link = "https://bucket.example-storage.com/a.csv?sig=1"
-        assertEquals(Download.Link(link), LibreViewWeb.download(link))
-        val blob = "blob:https://www.libreview.com/0b1c2d3e-0000-4000-8000-000000000001"
-        assertEquals(Download.Blob(blob), LibreViewWeb.download(blob))
-        assertEquals(Download.Blob("blob:$fake/1"), LibreViewWeb.download("blob:$fake/1", fake))
-        assertEquals(Download.Link("$fake/web/export.csv"), LibreViewWeb.download("$fake/web/export.csv", fake))
-        assertEquals(Download.Refused, LibreViewWeb.download("blob:null/1"))
-        assertEquals(Download.Refused, LibreViewWeb.download("http://example.com/a.csv"))
-        assertEquals(Download.Refused, LibreViewWeb.download("ftp://example.com/a.csv"))
-        assertEquals(Download.Refused, LibreViewWeb.download("$fake/web/export.csv"))
+    fun `only a blob the page itself made is taken`() {
+        val page = "https://www.libreview.com/glucosereports"
+        // LibreView's download (docs/52 "LibreView's real download"): a blob: of the page's own origin
+        assertTrue(LibreViewWeb.pageBlob("blob:https://www.libreview.com/0b1c2d3e-0000-4000-8000-000000000001", page))
+        assertTrue(LibreViewWeb.pageBlob("BLOB:https://WWW.libreview.com/1", page))
+        assertTrue(LibreViewWeb.pageBlob("blob:$fake/1", "$fake/web/", fake))
+        // another frame's blob, an opaque one, a link, a data: link, no page, a page that doesn't load here
+        assertFalse(LibreViewWeb.pageBlob("blob:https://www.google.com/1", page))
+        assertFalse(LibreViewWeb.pageBlob("blob:null/1", page))
+        assertFalse(LibreViewWeb.pageBlob("https://www.libreview.com/export.csv", page))
+        assertFalse(LibreViewWeb.pageBlob("data:text/csv;base64,QQ==", page))
+        assertFalse(LibreViewWeb.pageBlob("blob:https://www.libreview.com/1", null))
+        assertFalse(LibreViewWeb.pageBlob("blob:$fake/1", "$fake/web/"))
+        assertFalse(LibreViewWeb.pageBlob("blob:http://www.libreview.com/1", "http://www.libreview.com/"))
     }
 
     @Test
-    fun `an inline file decodes base64 and percent-encoded, refuses what isn't one`() {
-        val text = "Glucose Data,Generated on\r\nä,1+1"
-        val b64 = "data:text/csv;base64," + Base64.getEncoder().encodeToString(text.toByteArray())
-        assertArrayEquals(text.toByteArray(), (LibreViewWeb.download(b64) as Download.Inline).bytes)
-        assertEquals("a,b\nc+d", LibreViewWeb.inline("data:text/csv,a%2Cb%0Ac+d")?.decodeToString())
-        assertNull(LibreViewWeb.inline("data:text/csv;base64,@@@"))
-        assertNull(LibreViewWeb.inline("data:no-comma"))
-        assertEquals(Download.Refused, LibreViewWeb.download("data:text/csv;base64,%%%"))
+    fun `the read back quotes the URL and the key, asynchronously, and asks for parts`() {
+        val read = LibreViewWeb.readScript("blob:https://www.libreview.com/a'b\"c", "sukraraFile1")
+        assertTrue(read, read.contains("fetch(\"blob:https://www.libreview.com/a'b\\\"c\")"))
+        assertTrue(read.contains("var k=\"sukraraFile1\""))
+        // never a synchronous request: LibreView's pages forbid them (Permissions-Policy: sync-xhr=())
+        assertFalse(read.contains("XMLHttpRequest"))
+        val poll = LibreViewWeb.pollScript("sukraraFile1", 2048)
+        assertTrue(poll, poll.contains("substr(2048,${LibreViewWeb.PART_CHARS})"))
+        assertTrue(LibreViewWeb.dropScript("sukraraFile1").contains("delete window[\"sukraraFile1\"]"))
+    }
+
+    @Test
+    fun `the read back's answers`() {
+        assertEquals(Poll.Waiting, LibreViewWeb.poll("""{"s":"wait"}"""))
+        assertEquals(Poll.Part(5, "Gluco"), LibreViewWeb.poll("""{"s":"part","n":5,"t":"Gluco"}"""))
+        assertEquals(Poll.Failed("TypeError"), LibreViewWeb.poll("""{"s":"error","e":"TypeError"}"""))
+        assertEquals(Poll.Failed("gone"), LibreViewWeb.poll("""{"s":"gone"}"""))
+        assertEquals(Poll.Failed("no answer"), LibreViewWeb.poll("null"))
+        assertEquals(Poll.Failed("no answer"), LibreViewWeb.poll(null))
+        assertEquals(Poll.Failed("bad answer"), LibreViewWeb.poll("""{"s":"part","t":"x"}"""))
+        assertEquals(Poll.Failed("bad answer"), LibreViewWeb.poll("""{"s":"other"}"""))
+    }
+
+    @Test
+    fun `a download's log line says its scheme, host, type and outcome, never its path, query or contents`() {
+        assertEquals(
+            "download scheme=blob host=www.libreview.com type=text/csv outcome=caught chars=816668",
+            LibreViewWeb.logLine(
+                "blob:https://www.libreview.com/0b1c2d3e-0000-4000-8000-000000000001",
+                "text/csv",
+                Outcome.Caught,
+                "chars=816668",
+            ),
+        )
+        val link = LibreViewWeb.logLine("https://files.example.com/Ana_Person_glucose.csv?X-Signature=secret", null, Outcome.Refused)
+        assertEquals("download scheme=https host=files.example.com type=? outcome=refused", link)
+        val data = LibreViewWeb.logLine("data:text/csv;base64,R2x1Y29zZSBEYXRh", "text/csv; charset=utf-8", Outcome.Refused)
+        assertEquals("download scheme=data type=text/csv outcome=refused", data)
+        assertEquals(
+            "download scheme=blob host=www.libreview.com type=text/csv outcome=unread TypeError",
+            LibreViewWeb.logLine("blob:https://www.libreview.com/1", "text/csv", Outcome.Unread, "TypeError"),
+        )
+        for (line in listOf(link, data)) {
+            assertFalse(line, line.contains("Signature") || line.contains("Ana") || line.contains("R2x1"))
+        }
     }
 
     @Test

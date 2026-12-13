@@ -2592,7 +2592,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   acting → long), food and a bolus calculator's carbs (grams) are carbs, a datum's notes are the treatment's note, a
   Tidepool note (not a reply) is a note. A treatment Sukrara sent (`origin.id` `sukrara-tr-<id>`) comes back with its
   own id. Not read: finger-sticks, basal and other pump records (Sukrara has no record for them).
-- **From LibreView** (docs/52 "LibreView in Sukrara"; `LibreViewWeb`, `LibreViewDownloadActivity`): LibreView has no
+- **From LibreView** (docs/52 "LibreView in Sukrara", "LibreView's real download"; `LibreViewWeb`,
+  `LibreViewDownloadActivity`): LibreView has no
   way for an app to download the account's history (its app API only uploads; `glucoseHistory` gives report summaries;
   LibreLinkUp gives a follower 12 hours), its website asks for its own sign-in, sometimes a code, and *Download glucose
   data* is behind a captcha. So the person does those and Sukrara the rest: the *LibreView* row ("Sign in and tap
@@ -2600,11 +2601,13 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   page inside Sukrara: a close button, *Open in your browser*, a progress bar while a page loads and one line: "Sign in
   as ana@example.com, then tap Download glucose data. The file comes straight into Sukrara." (the app's LibreView
   account's email; without one "Sign in, then…"). Https pages load inside (another scheme never, a mail or phone link
-  opens its app); nothing on the page is filled, clicked or scripted by Sukrara; the captcha's frame keeps cookies as in
+  opens its app); nothing on the page is filled or clicked by Sukrara; the captcha's frame keeps cookies as in
   a browser; the page lays out as in Chrome (wide viewport, pinch zoom). The download the person starts is taken
-  instead of saved to Downloads: an https link is fetched once with that host's cookies and the page's user agent
-  (https redirects only, 3 at most, at most 64 MB), a `blob:` the page made is read back, a `data:` link decoded ("Bringing
-  your file in…" with a moving bar). In LibreView's glucose layout (its column row in the first lines) the page closes
+  instead of saved to Downloads: LibreView's site makes the file itself (a `blob:` of its own page), which the page reads
+  back for Sukrara after the tap (an async read, in parts, at most 64 M characters; LibreView's pages forbid synchronous
+  ones); any other download (a link, another frame's file) is never taken ("Bringing your file in…" with a moving bar).
+  Each download leaves one log line, release builds too (`Sukrara.LibreViewWeb`: scheme, host, type, outcome; never
+  the URL's path, the file or the account). In LibreView's glucose layout (its column row in the first lines) the page closes
   with a confirm haptic and Import history imports it at once (the file handed over through this app's cache, read
   and deleted); anything else ("That isn't your glucose data. Tap Download glucose data on Glucose History.", a reject
   haptic) or no file ("The file didn't come through. Tap Download glucose data again." with *Open in your browser*)
@@ -2755,8 +2758,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
 page, the CareLink steps dialog: *Open CareLink* (the browser, Back returns) / *Choose the file* / *Cancel*); Tidepool
 signed out → *Sign in to Tidepool first* (the Tidepool page, Back returns). *LibreView's page* (from the row, setup's
 or home's *Bring back 90 days from LibreView*) → signing in (LibreView's own steps; Back goes back a page, then closes)
-→ *Bringing your file in…* → the page closes onto the import's card; *not glucose data* / *didn't come through* /
-*didn't open* → its line (*Try again*, *Open in your browser*) and the page stays; close (X) or Back on its first page
+→ *Bringing your file in…* → the page closes onto the import's card; *not glucose data* / *didn't come through* (the
+page's file couldn't be read back, or a download that isn't the page's own file) / *didn't open* → its line (*Try again*, *Open in your browser*) and the page stays; close (X) or Back on its first page
 → Import history as it was; *Open in your browser* → the browser, then Import history with LibreView's file steps
 (*Open LibreView* / *Choose the file* / *Cancel*). TalkBack reads the page's close and browser buttons by name and its
 line as it changes. *Opened with Sukrara* (another app's *Open*) → Import history on top of what Sukrara had open

@@ -1087,8 +1087,11 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       opens the page with its line ("Sign in as <email>" with the LibreView upload signed in); the fake's sign-in, code,
       *Download glucose data*, the stand-in checkbox, *Download*: "Bringing your file in…", the page closes, Import
       history counts up and ends *Imported LibreView's file* (`webfile=synthetic`: 90 days, a dose and a meal a day);
-      again: "… were already here". Knobs: `web=blobkeep` and `web=data` import the same; `web=blob` (revoked at once)
-      and `web=once` (a one-time link) say "The file didn't come through…" with *Open in your browser*; `web=pdf` says
+      again: "… were already here". The fake's default `web=libreview` is LibreView's own chain (docs/52 "LibreView's
+      real download": export job, file into a Blob, `a[download]` on a `blob:`, LibreView's `Permissions-Policy` with
+      `sync-xhr=()`); `adb logcat -s Sukrara.LibreViewWeb` shows one line per download (`scheme=blob host=127.0.0.1
+      type=text/csv outcome=caught chars=…`, never a path or the file). Knobs: `web=revoked` (the URL revoked at once)
+      says "The file didn't come through…" with *Open in your browser* (`outcome=unread TypeError`); `web=pdf` says
       "That isn't your glucose data…"; airplane mode before opening: "LibreView didn't open…" + *Try again*. Close (X)
       and Back on the first page return to Import history unchanged; *Open in your browser* opens the browser and Import
       history shows the file's steps (*Open LibreView* / *Choose the file* / *Cancel*). Rotate on the sign-in: the page
