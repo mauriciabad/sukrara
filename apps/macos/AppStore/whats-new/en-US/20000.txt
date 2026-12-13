@@ -1,0 +1,7 @@
+• MiniMed CareLink as a source: glucose from a MiniMed 780G with its exact times, the pump's boluses and meals (read-only) and the sensor's end. For someone who doesn't run Sukrara on a phone, or a care partner account; a wearer's Mac follows their phone.
+• Arrow style: Sukrara's arrow, stacked arrows like the pump, or one arrow in 45° steps.
+• Insulin shown exactly as dosed (1.95u, 1.725u).
+• Values on 5-minute sensors no longer turn old before the next reading is due.
+• Default metrics: 7 days and 30 days; time-in-range rings show whole numbers.
+• The widget is no longer blank while a sensor warms up.
+• LibreLinkUp's delay is said one way: about 30 s late.

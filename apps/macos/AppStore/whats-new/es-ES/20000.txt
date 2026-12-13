@@ -1,0 +1,7 @@
+• MiniMed CareLink como fuente: la glucosa de una MiniMed 780G con sus horas exactas, los bolos y comidas de la bomba (solo lectura) y el fin del sensor. Para quien no usa Sukrara en un teléfono, o una cuenta de cuidador; el Mac de quien lleva la bomba sigue a su teléfono.
+• Estilo de flecha: la de Sukrara, flechas apiladas como en la bomba o una flecha por pasos de 45°.
+• La insulina tal como se administró (1,95u, 1,725u).
+• En sensores de 5 minutos los valores ya no se marcan como antiguos antes de la siguiente lectura.
+• Métricas por defecto: 7 y 30 días; los anillos de tiempo en rango muestran números enteros.
+• El widget ya no se queda en blanco mientras un sensor se calienta.
+• El retraso de LibreLinkUp se dice de una sola forma: unos 30 s.

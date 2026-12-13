@@ -1,0 +1,5 @@
+• MiniMed 780G: Sukrara lee la notificación de MiniMed Mobile en este teléfono, sin internet, con la flecha de la bomba. Añade CareLink para las últimas 24 h, horas exactas y los bolos y comidas de la bomba.
+• Recupera 90 días de CareLink, en línea o desde su exportación CSV.
+• Estilo de flecha: la de Sukrara, apiladas o por pasos de 45°.
+• La insulina tal como se administró (1,95u).
+• Sensores de 5 minutos sin valores antiguos antes de tiempo; anillos enteros; arreglos en la barra de estado.
