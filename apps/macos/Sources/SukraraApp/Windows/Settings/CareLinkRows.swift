@@ -556,12 +556,13 @@ struct CareLinkRows: View {
     }
 }
 
-/// Setup's sign-in for MiniMed (and Settings › Source while it waits to connect): the region and Medtronic's page,
-/// then *Whose glucose?* for a care partner following several people, then *Signed in as …* with how it's going
-/// (*Waiting for the first reading* → *Reading received*: a check that pops in with a trackpad tap and a VoiceOver
-/// announcement; Reduce Motion: it fades in). No glucose value shows here.
+/// Setup's sign-in for MiniMed (and Settings › Source's while it waits to connect, `ConnectPlace`): the region and
+/// Medtronic's page, then *Whose glucose?* for a care partner following several people, then *Signed in as …* with how
+/// it's going (*Waiting for the first reading* → *Reading received*: a check that pops in with a trackpad tap and a
+/// VoiceOver announcement; Reduce Motion: it fades in). No glucose value shows here.
 struct CareLinkConnect: View {
     @Bindable var model: CareLinkModel
+    var place: ConnectPlace = .setup
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var received = false
 
@@ -572,55 +573,115 @@ struct CareLinkConnect: View {
     var body: some View {
         let snap = model.snapshot()
         let mode = model.mode
-        VStack(alignment: .leading, spacing: 12) {
-            switch mode {
-            case .signIn:
-                Text(
-                    L10n.t(
-                        "Sign in with your CareLink login on Medtronic's page: Sukrara never sees the password. MiniMed Mobile uploads the pump's glucose there; Sukrara reads it about 2 minutes late, 24 hours back, with the boluses and meals given on the pump."
-                    )
-                )
-                .fixedSize(horizontal: false, vertical: true)
-                Form { CareLinkSignInRows(model: model) }.formStyle(.columns)
-            case .choose:
-                Text(L10n.t("Whose glucose?")).font(.headline)
-                Text(
-                    L10n.t(
-                        "This care partner account follows several people. Pick the one Sukrara shows; you can change it in Settings › Source."
-                    )
-                )
-                .fixedSize(horizontal: false, vertical: true)
-                CareLinkPeople(model: model)
-                HStack {
-                    Button(L10n.t("Change Account"), action: model.signInAgain)
-                    Button(L10n.t("Choose")) { if let p = model.picked { model.choose(p) } }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(model.picked == nil)
+        let effects = Effects(
+            model: model, received: $received, isIn: Self.received(snap, now: model.now()) && mode == .connected)
+        switch place {
+        case .setup:
+            VStack(alignment: .leading, spacing: 12) {
+                switch mode {
+                case .signIn:
+                    intro
+                    Form { CareLinkSignInRows(model: model) }.formStyle(.columns)
+                case .choose:
+                    whose
+                    CareLinkPeople(model: model)
+                    chooseButtons
+                case .problem: problem(snap)
+                case .connected: connected(snap)
                 }
-            case .problem:
-                Notice(L10n.t("Signed in as \(snap.username)"), text: CareLinkModel.notShared) {
+                CareLinkNote()
+            }
+            .animation(modeAnimation, value: mode)
+            .modifier(effects)
+        case .settings:
+            // rows of Settings › Source's section, as `CareLinkRows` (the note in its footer); the effects on the
+            // first row only
+            Group {
+                switch mode {
+                case .signIn:
+                    intro.modifier(effects)
+                    CareLinkSignInRows(model: model)
+                case .choose:
+                    whose.modifier(effects)
+                    CareLinkPeople(model: model)
                     HStack {
-                        Button(model.busy ? L10n.t("Trying…") : L10n.t("Try Again")) {
-                            Task { await model.recheck() }
-                        }
-                        .disabled(model.busy)
-                        Button(L10n.t("Change Account"), action: model.signInAgain)
+                        Spacer()
+                        chooseButtons
+                    }
+                case .problem: problem(snap).modifier(effects)
+                case .connected: connected(snap).modifier(effects)
+                }
+            }
+            .animation(modeAnimation, value: mode)
+        }
+    }
+
+    private var modeAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4, bounce: 0.2)
+    }
+
+    private var intro: some View {
+        Text(
+            L10n.t(
+                "Sign in with your CareLink login on Medtronic's page: Sukrara never sees the password. MiniMed Mobile uploads the pump's glucose there; Sukrara reads it about 2 minutes late, 24 hours back, with the boluses and meals given on the pump."
+            )
+        )
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var whose: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.t("Whose glucose?")).font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text(
+                L10n.t(
+                    "This care partner account follows several people. Pick the one Sukrara shows; you can change it in Settings › Source."
+                )
+            )
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var chooseButtons: some View {
+        HStack {
+            Button(L10n.t("Change Account"), action: model.signInAgain)
+            Button(L10n.t("Choose")) { if let p = model.picked { model.choose(p) } }
+                .keyboardShortcut(.defaultAction)
+                .disabled(model.picked == nil)
+        }
+    }
+
+    private func problem(_ snap: CareLinkSnapshot) -> some View {
+        Notice(L10n.t("Signed in as \(snap.username)"), text: CareLinkModel.notShared) {
+            HStack {
+                Button(model.busy ? L10n.t("Trying…") : L10n.t("Try Again")) {
+                    Task { await model.recheck() }
+                }
+                .disabled(model.busy)
+                Button(L10n.t("Change Account"), action: model.signInAgain)
+            }
+        }
+    }
+
+    /// Another person's glucose asked first; *Reading received* pops in once, with a trackpad tap and a VoiceOver
+    /// announcement. On one view only (in Settings a row: a modifier on several rows runs once per row).
+    private struct Effects: ViewModifier {
+        let model: CareLinkModel
+        @Binding var received: Bool
+        let isIn: Bool
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        func body(content: Content) -> some View {
+            content
+                .modifier(CareLinkConfirm(model: model))
+                .onChange(of: isIn, initial: true) { _, isIn in
+                    guard isIn, !received else { return }
+                    NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                    AccessibilityNotification.Announcement(L10n.t("Reading received")).post()
+                    withAnimation(reduceMotion ? .easeIn(duration: 0.3) : .spring(duration: 0.45, bounce: 0.4)) {
+                        received = true
                     }
                 }
-            case .connected:
-                connected(snap)
-            }
-            CareLinkNote()
-        }
-        .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4, bounce: 0.2), value: mode)
-        .modifier(CareLinkConfirm(model: model))
-        .onChange(of: Self.received(snap, now: model.now()) && mode == .connected, initial: true) { _, isIn in
-            guard isIn, !received else { return }
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-            AccessibilityNotification.Announcement(L10n.t("Reading received")).post()
-            withAnimation(reduceMotion ? .easeIn(duration: 0.3) : .spring(duration: 0.45, bounce: 0.4)) {
-                received = true
-            }
         }
     }
 

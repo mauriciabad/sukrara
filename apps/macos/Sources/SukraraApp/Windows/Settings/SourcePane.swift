@@ -15,6 +15,8 @@ public final class SourceChoiceModel {
     @ObservationIgnored var following: () -> Bool = { false }
     /// The answer changed: the app model reads it again.
     @ObservationIgnored var changed: () -> Void = {}
+    /// Settings › Source: an online source picked that waits to connect (#267), its Connect under the picker.
+    var pending: SourceKind?
     private var revision = 0
 
     init(store: any SettingsStoring) {
@@ -200,6 +202,13 @@ private struct SourceKindRow: View {
     }
 }
 
+/// Where an online source's Connect shows (`NightscoutConnect`, `LibreLinkUpConnect`, `CareLinkConnect`): setup's step
+/// (its text, then its fields in a columns form, the service's note under them), or Settings › Source while the source
+/// picked waits to connect: rows of the section the pane gives it, inset and spaced as every other section's, the note in
+/// that section's footer (#216: a form nested in the pane's grouped form drew outside the sections, at the window's
+/// edge).
+enum ConnectPlace { case setup, settings }
+
 /// Settings › Source: where the glucose comes from (rows that act on click, #267), then that source's own rows: the
 /// person this Mac follows (Follow…, the waiting code, Stop following…, Reconnect Now), Juggluco on this network
 /// (its state, address and secret), a Nightscout site (how it's going, site, token, treatments both ways) or LibreLinkUp
@@ -214,7 +223,10 @@ struct SourcePane: View {
     /// An unanswered Mac's *Answer…*: setup's two steps, preselected (nil in renders).
     var answer: (() -> Void)? = nil
     /// An online source picked that waits to connect (#267).
-    @State private var pending: SourceKind?
+    private var pending: SourceKind? {
+        get { model.source.pending }
+        nonmutating set { model.source.pending = newValue }
+    }
 
     /// `kind`'s site or account is set up: picking it is connecting it.
     private func connected(_ kind: SourceKind) -> Bool {
@@ -278,20 +290,28 @@ struct SourcePane: View {
                     // the source picked connects here; the one in use keeps running until it does
                     Section {
                         switch pending {
-                        case .nightscout: NightscoutConnect(model: model.nightscout)
-                        case .libreLinkUp: LibreLinkUpConnect(model: model.libreLinkUp)
-                        case .miniMed: CareLinkConnect(model: model.careLink)
+                        case .nightscout: NightscoutConnect(model: model.nightscout, place: .settings)
+                        case .libreLinkUp: LibreLinkUpConnect(model: model.libreLinkUp, place: .settings)
+                        case .miniMed: CareLinkConnect(model: model.careLink, place: .settings)
                         case .sukrara, .lanJuggluco: EmptyView()
                         }
                     } header: {
                         Text(SourceChoiceModel.title(pending))
                     } footer: {
-                        Text(
-                            L10n.t(
-                                "Nothing changes until this connects: the glucose keeps coming from \(SourceChoiceModel.title(running.kind))."
+                        // the service's own note, as its section says it once connected, then what waits
+                        VStack(alignment: .leading, spacing: 6) {
+                            switch pending {
+                            case .libreLinkUp: Text(LibreLinkUpNote.text).formFooter()
+                            case .miniMed: Text(CareLinkNote.text).formFooter()
+                            case .nightscout, .sukrara, .lanJuggluco: EmptyView()
+                            }
+                            Text(
+                                L10n.t(
+                                    "Nothing changes until this connects: the glucose keeps coming from \(SourceChoiceModel.title(running.kind))."
+                                )
                             )
-                        )
-                        .formFooter()
+                            .formFooter()
+                        }
                     }
                 }
                 switch running.kind {
@@ -346,6 +366,8 @@ struct SourcePane: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: model.alsoSaved.load)
+        // what waited is dropped when the pane goes, as a click on the source in use does
+        .onDisappear { pending = nil }
         .onChange(of: running?.kind) { model.alsoSaved.load() }
         // the source waiting connected: it replaces the one in use now (one person, one link: asked first)
         .onChange(of: pending.map(connected) ?? false) { _, isConnected in

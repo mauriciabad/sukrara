@@ -560,12 +560,14 @@ struct LibreLinkUpRows: View {
     }
 }
 
-/// Setup's Connect for LibreLinkUp (Android `LluStep`): sign in, then *Whose glucose?* when the account follows several
-/// people, then *Signed in as …* with whose glucose and how it's going (*Waiting for the first reading* → *Reading
-/// received*: a check that pops in with a trackpad tap and a VoiceOver announcement; Reduce Motion: it fades in). No
-/// one shared, or new terms: what to do and *Try Again* without the password. No glucose value shows here.
+/// Setup's Connect for LibreLinkUp (Android `LluStep`; Settings › Source's while it waits to connect, `ConnectPlace`):
+/// sign in, then *Whose glucose?* when the account follows several people, then *Signed in as …* with whose glucose and
+/// how it's going (*Waiting for the first reading* → *Reading received*: a check that pops in with a trackpad tap and a
+/// VoiceOver announcement; Reduce Motion: it fades in). No one shared, or new terms: what to do and *Try Again* without
+/// the password. No glucose value shows here.
 struct LibreLinkUpConnect: View {
     @Bindable var model: LibreLinkUpModel
+    var place: ConnectPlace = .setup
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var received = false
 
@@ -578,64 +580,125 @@ struct LibreLinkUpConnect: View {
     var body: some View {
         let snap = model.snapshot()
         let mode = model.mode
-        VStack(alignment: .leading, spacing: 12) {
-            switch mode {
-            case .form:
-                Text(
-                    L10n.t(
-                        "Use the LibreLinkUp account the Libre app invited. For your own glucose: in the Libre app, Menu › Connected apps › LibreLinkUp, invite your own email, then accept the invite in LibreLinkUp once."
-                    )
-                )
-                .fixedSize(horizontal: false, vertical: true)
-                Form { LibreLinkUpForm(model: model) }.formStyle(.columns)
-            case .choose:
-                Text(L10n.t("Whose glucose?")).font(.headline)
-                Text(
-                    L10n.t(
-                        "This account follows several people. Pick the one Sukrara shows; you can change it in Settings › Source."
-                    )
-                )
-                .fixedSize(horizontal: false, vertical: true)
-                LibreLinkUpPeople(model: model)
-                HStack {
-                    Button(L10n.t("Change Account")) { model.changing = true }
-                    Button(L10n.t("Choose")) { if let p = model.picked { model.choose(p) } }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(model.picked == nil)
+        let effects = Effects(
+            model: model, received: $received, isIn: Self.received(snap, now: model.now()) && mode == .connected)
+        switch place {
+        case .setup:
+            VStack(alignment: .leading, spacing: 12) {
+                switch mode {
+                case .form:
+                    intro
+                    Form { LibreLinkUpForm(model: model) }.formStyle(.columns)
+                case .choose:
+                    whose
+                    LibreLinkUpPeople(model: model)
+                    chooseButtons
+                case .problem: problem(snap)
+                case .connected: connected(snap)
                 }
-            case .problem:
-                let terms = snap.health(at: model.now()) == .actionNeeded || model.result == .terms
-                // the one picked stopped sharing, others still do: pick again, not "no one shares"
-                let gone = !terms && snap.pickedGone && model.patient == snap.patient
-                Notice(
-                    L10n.t("Signed in as \(snap.email)"),
-                    text: terms
-                        ? LibreLinkUpModel.problem(.terms)
-                        : gone ? LibreLinkUpStatus.pickedGone : LibreLinkUpModel.problem(.noOne)
-                ) {
+                LibreLinkUpNote()
+            }
+            .animation(modeAnimation, value: mode)
+            .modifier(effects)
+        case .settings:
+            // rows of Settings › Source's section, as `LibreLinkUpRows` (the note in its footer); the effects on the
+            // first row only
+            Group {
+                switch mode {
+                case .form:
+                    intro.modifier(effects)
+                    LibreLinkUpForm(model: model)
+                case .choose:
+                    whose.modifier(effects)
+                    LibreLinkUpPeople(model: model)
                     HStack {
-                        Button(model.busy ? L10n.t("Trying…") : gone ? L10n.t("Pick Again") : L10n.t("Try Again")) {
-                            Task { await model.recheck() }
-                        }
-                        .disabled(model.busy)
-                        Button(L10n.t("Change Account")) { model.changing = true }
+                        Spacer()
+                        chooseButtons
+                    }
+                case .problem: problem(snap).modifier(effects)
+                case .connected: connected(snap).modifier(effects)
+                }
+            }
+            .animation(modeAnimation, value: mode)
+        }
+    }
+
+    private var modeAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4, bounce: 0.2)
+    }
+
+    private var intro: some View {
+        Text(
+            L10n.t(
+                "Use the LibreLinkUp account the Libre app invited. For your own glucose: in the Libre app, Menu › Connected apps › LibreLinkUp, invite your own email, then accept the invite in LibreLinkUp once."
+            )
+        )
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var whose: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.t("Whose glucose?")).font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text(
+                L10n.t(
+                    "This account follows several people. Pick the one Sukrara shows; you can change it in Settings › Source."
+                )
+            )
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var chooseButtons: some View {
+        HStack {
+            Button(L10n.t("Change Account")) { model.changing = true }
+            Button(L10n.t("Choose")) { if let p = model.picked { model.choose(p) } }
+                .keyboardShortcut(.defaultAction)
+                .disabled(model.picked == nil)
+        }
+    }
+
+    private func problem(_ snap: LibreLinkUpSnapshot) -> some View {
+        let terms = snap.health(at: model.now()) == .actionNeeded || model.result == .terms
+        // the one picked stopped sharing, others still do: pick again, not "no one shares"
+        let gone = !terms && snap.pickedGone && model.patient == snap.patient
+        return Notice(
+            L10n.t("Signed in as \(snap.email)"),
+            text: terms
+                ? LibreLinkUpModel.problem(.terms)
+                : gone ? LibreLinkUpStatus.pickedGone : LibreLinkUpModel.problem(.noOne)
+        ) {
+            HStack {
+                Button(model.busy ? L10n.t("Trying…") : gone ? L10n.t("Pick Again") : L10n.t("Try Again")) {
+                    Task { await model.recheck() }
+                }
+                .disabled(model.busy)
+                Button(L10n.t("Change Account")) { model.changing = true }
+            }
+        }
+    }
+
+    /// The form shown fills the saved email in; another person's glucose asked first; *Reading received* pops in
+    /// once, with a trackpad tap and a VoiceOver announcement. On one view only (in Settings a row: a modifier on
+    /// several rows runs once per row).
+    private struct Effects: ViewModifier {
+        let model: LibreLinkUpModel
+        @Binding var received: Bool
+        let isIn: Bool
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        func body(content: Content) -> some View {
+            content
+                .onAppear(perform: model.open)
+                .modifier(LibreLinkUpConfirm(model: model))
+                .onChange(of: isIn, initial: true) { _, isIn in
+                    guard isIn, !received else { return }
+                    NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                    AccessibilityNotification.Announcement(L10n.t("Reading received")).post()
+                    withAnimation(reduceMotion ? .easeIn(duration: 0.3) : .spring(duration: 0.45, bounce: 0.4)) {
+                        received = true
                     }
                 }
-            case .connected:
-                connected(snap)
-            }
-            LibreLinkUpNote()
-        }
-        .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4, bounce: 0.2), value: mode)
-        .onAppear(perform: model.open)
-        .modifier(LibreLinkUpConfirm(model: model))
-        .onChange(of: Self.received(snap, now: model.now()) && mode == .connected, initial: true) { _, isIn in
-            guard isIn, !received else { return }
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-            AccessibilityNotification.Announcement(L10n.t("Reading received")).post()
-            withAnimation(reduceMotion ? .easeIn(duration: 0.3) : .spring(duration: 0.45, bounce: 0.4)) {
-                received = true
-            }
         }
     }
 

@@ -546,6 +546,76 @@
             out += nightscoutScenes(follow: follow(.notFollowing))
             out += libreLinkUpScenes(follow: follow(.notFollowing))
             out += careLinkScenes(follow: follow(.notFollowing))
+            out += waitingScenes(follow: following)
+            return out
+        }
+
+        /// Settings › Source while an online source picked waits to connect (#267): its Connect in its own section under
+        /// the picker, the glucose still coming from Sukrara on a phone (Marta followed). Nightscout (the form, a
+        /// pasted address's problem), LibreLinkUp (the form, refused), MiniMed CareLink (signed out, signing in, refused, choose).
+        private static func waitingScenes(follow: FollowModel) -> [(String, AnyView)] {
+            var out: [(String, AnyView)] = []
+            let now = Date()
+            func settings() -> SettingsModel {
+                let store = InMemorySettingsStore()
+                store.set(SourceKind.sukrara.rawValue, for: MacSettings.sourceKind)
+                let m = SettingsModel(store: store, follow: follow, version: "0.20.0")
+                m.source.following = { true }
+                m.pane = .source
+                return m
+            }
+            func add(_ name: String, _ m: SettingsModel, _ kind: SourceKind) {
+                m.source.pending = kind
+                out.append(
+                    (
+                        "settings-source-waiting-\(name)",
+                        AnyView(
+                            SettingsView(
+                                model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
+                            ).settingsWindow(m, width: 560, height: 1300))
+                    ))
+            }
+            // Nightscout waits while no site is saved: the form, and a pasted address's problem
+            for name in ["form", "problem"] {
+                let m = settings()
+                m.nightscout.available = { true }
+                m.nightscout.now = { now }
+                if name == "problem" {
+                    m.nightscout.siteDraft = "http://ns.example.org"
+                    m.nightscout.connect()
+                }
+                add("nightscout-\(name)", m, .nightscout)
+            }
+            for (name, result) in [("form", LluConnectResult?.none), ("refused", .badCredentials)] {
+                let m = settings()
+                m.libreLinkUp.available = { true }
+                m.libreLinkUp.now = { now }
+                m.libreLinkUp.result = result
+                if result != nil {
+                    m.libreLinkUp.emailDraft = "alex@example.com"
+                    m.libreLinkUp.passwordDraft = "synthetic"
+                }
+                add("librelinkup-\(name)", m, .libreLinkUp)
+            }
+            let alex = CareLinkPatient(username: "wearer_a", name: "Alex Example")
+            let leo = CareLinkPatient(username: "wearer_e", name: "Leo Example")
+            let partner = CareLinkSnapshot(
+                username: "partner_c", role: .carepartner, patients: [alex, leo], running: true)
+            for (name, snapshot, result, signingIn) in [
+                ("signin", CareLinkSnapshot.off, CareLinkConnectResult?.none, false),
+                ("signingin", .off, nil, true), ("refused", .off, .refused, false),
+                ("choose", partner, nil, false),
+            ] {
+                let m = settings()
+                m.careLink.snapshot = { snapshot }
+                m.careLink.available = { true }
+                m.careLink.now = { now }
+                m.careLink.result = result
+                m.careLink.busy = signingIn
+                m.careLink.signingIn = signingIn
+                if name == "choose" { m.careLink.picked = leo.username }
+                add("carelink-\(name)", m, .miniMed)
+            }
             return out
         }
 

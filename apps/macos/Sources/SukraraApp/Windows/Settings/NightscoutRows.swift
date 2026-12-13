@@ -353,11 +353,12 @@ struct NightscoutRows: View {
     }
 }
 
-/// Setup's Connect for Nightscout: the fields and *Connect*, then where it stands: connecting (a spinner), refused or
+/// Setup's Connect for Nightscout (and Settings › Source's while it waits to connect, `ConnectPlace`): the fields and *Connect*, then where it stands: connecting (a spinner), refused or
 /// unreachable (the reason inline, the fields to fix it), *Waiting for the first reading*, *Reading received* (a check
 /// that pops in with a trackpad tap and a VoiceOver announcement; Reduce Motion: it fades in).
 struct NightscoutConnect: View {
     @Bindable var model: NightscoutModel
+    var place: ConnectPlace = .setup
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var received = false
 
@@ -382,55 +383,96 @@ struct NightscoutConnect: View {
 
     var body: some View {
         let stage = Self.stage(model.snapshot(), site: model.site, now: model.now())
-        VStack(alignment: .leading, spacing: 12) {
-            Form { NightscoutFields(model: model, submits: true) }
-                .formStyle(.columns)
+        switch place {
+        case .setup:
+            VStack(alignment: .leading, spacing: 12) {
+                Form { NightscoutFields(model: model, submits: true) }
+                    .formStyle(.columns)
+                HStack(spacing: 10) {
+                    connectButton(stage)
+                    progress(stage)
+                }
+                .animation(stageAnimation, value: stage)
+                .accessibilityElement(children: .combine)
+            }
+            .modifier(Effects(model: model, received: $received, isIn: stage == .received))
+        case .settings:
+            // rows of Settings › Source's section, as `NightscoutRows`; Connect at the trailing edge as the pane's
+            // other buttons
+            NightscoutFields(model: model, submits: true)
             HStack(spacing: 10) {
-                // Return connects until the site answers; then it is the step's Continue
-                Button(L10n.t("Connect"), action: model.connect)
-                    .keyboardShortcut(model.snapshot().monitoring ? nil : .defaultAction)
-                    .disabled(model.siteDraft.trimmingCharacters(in: .whitespaces).isEmpty || stage == .connecting)
-                switch stage {
-                case .form: EmptyView()
-                case .connecting:
-                    ProgressView().controlSize(.small)
-                    Text(L10n.t("Connecting…")).foregroundStyle(.secondary)
-                case .failed(let status):
-                    Label(status.text, systemImage: status.symbol)
+                progress(stage)
+                Spacer(minLength: 8)
+                connectButton(stage)
+            }
+            .animation(stageAnimation, value: stage)
+            .accessibilityElement(children: .combine)
+            .modifier(Effects(model: model, received: $received, isIn: stage == .received))
+        }
+    }
+
+    private var stageAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4, bounce: 0.35)
+    }
+
+    private func connectButton(_ stage: Stage) -> some View {
+        // Return connects until the site answers; then it is the step's Continue
+        Button(L10n.t("Connect"), action: model.connect)
+            .keyboardShortcut(model.snapshot().monitoring ? nil : .defaultAction)
+            .disabled(model.siteDraft.trimmingCharacters(in: .whitespaces).isEmpty || stage == .connecting)
+    }
+
+    @ViewBuilder private func progress(_ stage: Stage) -> some View {
+        switch stage {
+        case .form: EmptyView()
+        case .connecting:
+            ProgressView().controlSize(.small)
+            Text(L10n.t("Connecting…")).foregroundStyle(.secondary)
+        case .failed(let status):
+            Label(status.text, systemImage: status.symbol)
+                .fixedSize(horizontal: false, vertical: true)
+        case .waiting(let note):
+            VStack(alignment: .leading, spacing: 2) {
+                Label(L10n.t("Waiting for the first reading"), systemImage: "hourglass")
+                if let note, model.snapshot().health(at: model.now()) == .noNewReadings {
+                    Text(note).font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                case .waiting(let note):
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label(L10n.t("Waiting for the first reading"), systemImage: "hourglass")
-                        if let note, model.snapshot().health(at: model.now()) == .noNewReadings {
-                            Text(note).font(.caption).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                case .received:
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.t("Reading received"))
-                            Text(L10n.t("The glucose is in the menu bar now.")).font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                            .scaleEffect(received || reduceMotion ? 1 : 0.4)
-                    }
-                    .opacity(received ? 1 : 0)
                 }
             }
-            .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4, bounce: 0.35), value: stage)
-            .accessibilityElement(children: .combine)
-        }
-        .onAppear(perform: model.open)
-        .onChange(of: stage == .received, initial: true) { _, isIn in
-            guard isIn, !received else { return }
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-            AccessibilityNotification.Announcement(L10n.t("Reading received")).post()
-            withAnimation(reduceMotion ? .easeIn(duration: 0.3) : .spring(duration: 0.45, bounce: 0.4)) {
-                received = true
+        case .received:
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.t("Reading received"))
+                    Text(L10n.t("The glucose is in the menu bar now.")).font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    .scaleEffect(received || reduceMotion ? 1 : 0.4)
             }
+            .opacity(received ? 1 : 0)
+        }
+    }
+
+    /// The form shown fills the saved site in; *Reading received* pops in once, with a trackpad tap and a VoiceOver
+    /// announcement. On one view only (in Settings a row: a modifier on several rows runs once per row).
+    private struct Effects: ViewModifier {
+        let model: NightscoutModel
+        @Binding var received: Bool
+        let isIn: Bool
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        func body(content: Content) -> some View {
+            content
+                .onAppear(perform: model.open)
+                .onChange(of: isIn, initial: true) { _, isIn in
+                    guard isIn, !received else { return }
+                    NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                    AccessibilityNotification.Announcement(L10n.t("Reading received")).post()
+                    withAnimation(reduceMotion ? .easeIn(duration: 0.3) : .spring(duration: 0.45, bounce: 0.4)) {
+                        received = true
+                    }
+                }
         }
     }
 }
