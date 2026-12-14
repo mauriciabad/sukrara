@@ -14,6 +14,17 @@
     <description>Updates of Sukrara for Mac (the GitHub and Homebrew version).</description>
     <language>en</language>
     <item>
+      <title>Sukrara 0.21.0</title>
+      <pubDate>Mon, 14 Dec 2026 01:42:42 GMT</pubDate>
+      <sparkle:version>21000</sparkle:version>
+      <sparkle:shortVersionString>0.21.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/mauriciabad/sukrara/releases/tag/mac-v0.21.0</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<ul><li><b>Bring Back Your History</b> reads every reading your Nightscout site has, years of it, with how far back it got and <i>Stop</i>; missing days of the last 90 still come back by themselves.</li><li><b>Your Nightscout history comes back by itself</b>: with your own site as the source, the days that miss readings come back from the site without a tap (the last 90 days): at setup, after a reinstall, after the device was off for more than a day. Only the missing days, never twice. Settings › Source says what it does, a tap (Android) or <i>Stop</i> (Mac) stops it and it stays stopped until you ask again; if the site doesn't answer it tries again later (<a href="https://github.com/mauriciabad/sukrara/issues/299">#299</a>).</li><li><b>Glucose report over 90 days</b>: the report on home and the Mac's Glucose Report window add <i>90d</i>, what Sukrara brings back, next to 1, 7, 14 and 30 days. Time in ranges, average, GMI and variability over the quarter. With less than 70 % of the period covered the report says so, louder the less data there is: under a quarter it says <i>Too little data</i> and marks no goal. A metric beside your glucose set over more than 31 days (a 90-day ring or GMI) now counts all 90 days. The Mac's Nightscout history fill brings back 90 days too.</li><li><b>Your whole history stays</b>: readings are no longer deleted after 90 days, on your phone, a follower's phone or the Mac, and Sukrara stays just as fast after years. An export of everything holds all of it.</li></ul>]]></description>
+      <enclosure url="https://github.com/mauriciabad/sukrara/releases/download/mac-v0.21.0/Sukrara-0.21.0.dmg" length="17770782" type="application/octet-stream"
+        sparkle:edSignature="+Nrb8kMynTbx8+k1ZgSMRwNeF5pZ6KV+LWps1eTYN8suTbyUIB0wWbybuC0Y12wxbyOVRLJseinhBGC1yvDQBg=="/>
+    </item>
+    <item>
       <title>Sukrara 0.20.0</title>
       <pubDate>Sun, 13 Dec 2026 15:45:54 GMT</pubDate>
       <sparkle:version>20000</sparkle:version>
