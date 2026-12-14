@@ -121,12 +121,6 @@ enum PumpPageText {
         }
         return parts.joined(separator: " · ")
     }
-
-    /// "2d", "5h", "30m" left.
-    static func left(_ s: Int64) -> String {
-        let m = Int(max(0, s) / 60)
-        return m >= 1440 ? "\(m / 1440)d" : Durations.compact(m >= 60 ? m / 60 * 60 : m, .current)
-    }
 }
 
 /// The Pump page (S3, docs/50 "Badges and parts"): opened from the card's badge stack or its active-insulin shape, and
@@ -169,9 +163,12 @@ struct PumpPageView: View {
             } else {
                 Label(L10n.t("No pump linked"), systemImage: "antenna.radiowaves.left.and.right.slash")
             }
-            if let iob = app.cardData.pump?.iob {
+            // as the card has it: struck when old (the line above says how old), gone when lost
+            if let g = GlucoseCard.pumpGlance(app.cardData.pump, now: Int64(now.timeIntervalSince1970)),
+                let iob = g.beside
+            {
                 LabeledContent(L10n.t("Active insulin")) {
-                    Text(PumpAmount.units(iob, locale: L10n.locale)).monospacedDigit()
+                    Text(iob).strikethrough(g.struck).monospacedDigit()
                 }
             }
         }
@@ -268,7 +265,8 @@ struct PumpPageView: View {
     }
 
     @ViewBuilder private func parts(now: Date) -> some View {
-        let list = (app.cardData.pump?.parts ?? []).filter { $0.kind != .site }
+        // each part as the card's badge says it (PumpPartLine: the same text, level and words)
+        let list = PumpPartLine.of(app.cardData.pump?.parts ?? []).filter { $0.kind != .site }
         if !list.isEmpty {
             Section(L10n.t("Parts")) {
                 ForEach(Array(list.enumerated()), id: \.offset) { _, p in
@@ -278,7 +276,7 @@ struct PumpPageView: View {
         }
     }
 
-    @ViewBuilder private func partRow(_ p: PumpCard.Part, now: Date) -> some View {
+    @ViewBuilder private func partRow(_ p: PumpPartLine, now: Date) -> some View {
         let start = app.pump.parts.filter { $0.kind == p.kind }.max { $0.start < $1.start }?.start
         let name: String =
             switch p.kind {
@@ -287,21 +285,10 @@ struct PumpPageView: View {
             case .controller: L10n.t("Phone battery")
             case .site: L10n.t("Set")
             }
-        let value: String = {
-            switch p.kind {
-            case .insulin:
-                let amount =
-                    p.units.map { "\(Int(max(0, $0).rounded(.down)))u" } ?? p.atLeast.map { ">\(Int($0))u" } ?? ""
-                return [amount, p.leftS.map(PumpPageText.left)].compactMap { $0 }.filter { !$0.isEmpty }
-                    .joined(separator: " · ")
-            default:
-                let pct = "\(Int(max(0, p.pct ?? 0).rounded(.down))) %"
-                return p.charging ? L10n.t("\(pct) · charging") : pct
-            }
-        }()
         LabeledContent {
-            Text(value).monospacedDigit()
-                .foregroundStyle(p.alarm == .error ? .red : p.alarm == .warning ? .orange : .secondary)
+            Text(p.text).monospacedDigit()
+                .foregroundStyle(p.level == .error ? .red : p.level == .warning ? .orange : .secondary)
+                .accessibilityLabel(p.spoken)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)

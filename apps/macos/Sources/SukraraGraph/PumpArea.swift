@@ -349,10 +349,12 @@ enum PumpArea {
     }
 
     /// Active insulin at `t`: the pump's own number now (the shape's) when `t` is at or past it, else the stored series'
-    /// point at or before `t`; nil past a gap or before the series.
+    /// point at or before `t`; nil past a gap or before the series, and nil once the pump's data is old at `t` (the
+    /// shape strikes it and says its age: never a value without it).
     static func valueAt(_ card: PumpCard, _ t: Int64) -> Double? {
         let gap = max(gapS, card.stale)
-        if let v = card.iob, t >= card.t { return t - card.t <= gap ? v : nil }
+        if t >= card.t && t - card.t >= card.stale { return nil }
+        if let v = card.iob, t >= card.t { return v }
         guard let p = card.chart?.iob.last(where: { $0.t <= t }), t - p.t <= gap else { return nil }
         return p.units
     }

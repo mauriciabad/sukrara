@@ -16,6 +16,7 @@ struct PumpPane: View {
     @Bindable var model: SettingsModel
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var scale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var look: PumpLook { model.graph.pump }
     private var state: PumpState { model.pumpState() }
@@ -73,7 +74,7 @@ struct PumpPane: View {
             }
         }
         .formStyle(.grouped)
-        .animation(.snappy, value: model.pumpUser)
+        .animation(reduceMotion ? nil : .snappy, value: model.pumpUser)
     }
 
     // MARK: pictures

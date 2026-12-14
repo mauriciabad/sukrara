@@ -1976,7 +1976,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   contracts/graph/pump/floor.json): under the plot, in a padding band of its own, the pump's active insulin as an
   insulin-blue area drawn from its stored numbers (a gap in them stays a gap; scaled to the window's highest, at least
   3u), with its value ("6.2u", the shape's number) in the values column at the band's level, under the lowest range
-  label. The band's floor is the floor line, which marks only what isn't normal, each stretch with its icon at its
+  label (none once the pump's data is old: the shape strikes it and says how old). The band's floor is the floor line, which marks only what isn't normal, each stretch with its icon at its
   start: the pump holding basal back for 15 min or more (a hollow capsule, the hollow ❙❙ with a sparkle; under 15 min
   nothing), paused (grey, ❙❙), stopped by the pump or a pause past its end (red, the octagon), automation limited (grey
   dots, the half-shield), manual (grey, the hand, a manual temp basal's "50%"), more insulin (amber, the rocket), less

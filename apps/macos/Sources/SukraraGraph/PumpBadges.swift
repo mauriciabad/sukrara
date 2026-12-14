@@ -401,3 +401,19 @@ extension CardWords {
     /// The parts' spoken words in this language.
     var parts: PartWords { language.hasPrefix("es") ? .es : .en }
 }
+
+/// One part as the Pump page lists it (docs/50 "Badges and parts"; Android `PumpPartLine` the same): the card's badge
+/// text exactly (`PumpBadges`, so the page and the card never disagree), its level and what VoiceOver says.
+public struct PumpPartLine: Equatable {
+    public let kind: PartKind
+    public let text: String
+    public let spoken: String
+    public let level: CareLevel
+
+    /// Every part with something to show, the card's order (site, insulin, battery, the phone only when low).
+    public static func of(_ parts: [PumpCard.Part], words: CardWords = .current) -> [PumpPartLine] {
+        PumpBadges.items(parts, words: words).map {
+            PumpPartLine(kind: $0.kind, text: $0.text, spoken: $0.spoken, level: $0.level)
+        }
+    }
+}

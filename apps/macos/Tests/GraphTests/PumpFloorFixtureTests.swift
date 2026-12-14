@@ -137,7 +137,9 @@ import Testing
                         IobPoint(t: Self.now + $0[0].int64Value, units: $0[1].doubleValue)
                     },
                     floor: Self.segs(c["floor"]), extended: Self.spans(c["extended"]))
-                let card = PumpCard(t: Self.now, iob: c.number("iobNow"), rate: nil, stale: 360, chart: chart)
+                let card = PumpCard(
+                    t: Self.now - Int64(c.number("age") ?? 0), iob: c.number("iobNow"), rate: nil, stale: 360,
+                    chart: chart)
                 let want = (c.expect[lang] as? String)
                 #expect(PumpArea.spoken(card, now: Self.now, words: w) == want, "\(c.string("name") ?? "?") \(lang)")
             }

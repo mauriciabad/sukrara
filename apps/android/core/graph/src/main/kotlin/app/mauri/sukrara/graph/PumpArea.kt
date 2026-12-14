@@ -509,14 +509,16 @@ object PumpArea {
 
     /**
      * Active insulin at [t]: the pump's own number now (the shape's) when [t] is at or past it, else the stored series'
-     * point at or before [t]; null past a gap or before the series.
+     * point at or before [t]; null past a gap or before the series, and null once the pump's data is old at [t] (the
+     * shape strikes it and says its age: never a value without it).
      */
     internal fun valueAt(
         card: PumpCard,
         t: Long,
     ): Double? {
         val gapS = max(GAP_S, card.stale)
-        if (card.iob != null && t >= card.t) return card.iob.takeIf { t - card.t <= gapS }
+        if (t >= card.t && t - card.t >= card.stale) return null
+        if (card.iob != null && t >= card.t) return card.iob
         return card.chart
             ?.iob
             ?.lastOrNull { it.t <= t }

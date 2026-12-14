@@ -242,7 +242,7 @@ fun PanelCard(
         // one redraw per frame while the slots move, then none (the renderer says when they settled)
         while (tracking) {
             withFrameMillis { frame.longValue = it }
-            if (!track.running) tracking = false
+            if (!track.runningAt(SystemClock.uptimeMillis())) tracking = false
         }
     }
     val motion = panelMotion(glucose, now, config, palette, reduced, pump, track) { frame.longValue }
@@ -434,7 +434,7 @@ fun PanelCard(
                         fontScale = fontScale,
                     )
                 laid.read(rec)
-                if (track.running && !tracking) tracking = true
+                if (!tracking && track.runningAt(SystemClock.uptimeMillis())) tracking = true
             }
         }
         laid.number?.let { LiveValue(it, live.orEmpty()) }

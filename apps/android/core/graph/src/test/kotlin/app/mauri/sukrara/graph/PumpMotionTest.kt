@@ -50,6 +50,17 @@ class PumpMotionTest {
     }
 
     @Test
+    fun aTransitionNoFrameFinishesStopsAskingForFrames() {
+        val t = SlotTrack()
+        t.frame(listOf(last), listOf(100f), 1_000)
+        // a state comes in, then the slots stop being drawn mid-move (the pump gone): the frames still stop
+        t.frame(listOf(state(OverrideKind.Paused, now + 600), last), listOf(100f, 50f), 2_000)
+        assertTrue(t.runningAt(2_100))
+        assertTrue(t.running)
+        assertFalse(t.runningAt(2_000 + 2 * SlotTrack.DURATION_MS))
+    }
+
+    @Test
     fun aSlotComesInTheOthersSlideAndOneGoes() {
         val t = SlotTrack()
         val paused = state(OverrideKind.Paused, now + 600)

@@ -126,7 +126,14 @@ class PumpFloorFixtureTest {
                         floor = segs(c["floor"]?.jsonArray),
                         extended = spans(c["extended"]?.jsonArray),
                     )
-                val card = PumpCard(t = now, iob = c["iobNow"].double(), rate = null, stale = 360, chart = chart)
+                val card =
+                    PumpCard(
+                        t = now - (c["age"].double() ?: 0.0).toLong(),
+                        iob = c["iobNow"].double(),
+                        rate = null,
+                        stale = 360,
+                        chart = chart,
+                    )
                 val want = (c["expect"] as JsonObject)[lang].str()
                 assertEquals("${c["name"].str()} $lang", want, PumpArea.spoken(card, now, w))
             }

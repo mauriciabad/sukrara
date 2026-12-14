@@ -52,6 +52,13 @@ class SlotTrack {
     /** Whether a transition is still under way at the last frame drawn. */
     val running: Boolean get() = lastMs - startMs < DURATION_MS
 
+    /**
+     * Whether the panel must keep drawing frames at [clockMs]: [running], but never past twice the transition's length,
+     * so a picture that stopped drawing the slots mid-move (the pump gone, reduced motion turned on) can't keep the
+     * frames going for ever.
+     */
+    fun runningAt(clockMs: Long): Boolean = running && clockMs - startMs < 2 * DURATION_MS
+
     /** This frame's slots for [items] at their centres [cx], at [clockMs]. */
     internal fun frame(
         items: List<SlotItem>,
