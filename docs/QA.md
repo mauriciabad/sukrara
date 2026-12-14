@@ -1883,8 +1883,9 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       A reservoir refill alone (`PUMP --es state insulin-low` then a full one) keeps the set's days.
 - [ ] A Nightscout site's pump (I1; a throwaway local fake site, never a real person's: the AAPS, Loop and Trio
       fixtures of contracts/sources/nightscout `devicestatus.json` / `treatments.json` served with their times moved to
-      now, `adb reverse` for the emulator, `SUKRARA_DEV=1 SUKRARA_DEV_NIGHTSCOUT=1` on the Mac): each draws the full pump
-      card on Android's app panel and the Mac's panel: the shape with the loop's net active insulin and its rate, the
+      now, `adb reverse` for the emulator, `SUKRARA_DEV=1 SUKRARA_DEV_NIGHTSCOUT=1` on the Mac, or its answers saved per
+      site under `NS_PUMP_IN=<dir>` with `PUMP_CHART_OUT=<dir> swift test --filter NightscoutPumpRenders`): each draws
+      the full pump card on Android's app panel and the Mac's card: the shape with the loop's net active insulin and its rate, the
       state slots (an AAPS temporary target "140", Loop's "Running" override "70%", Trio's preset), the band and floor
       line from the temp basals and SMBs, the mode bands, the badges (a pod's 3 days, "≥50u" above 50 U, the phone's
       battery when low). Settings › Insulin pump appears with it; on an install that never answered the pump question
