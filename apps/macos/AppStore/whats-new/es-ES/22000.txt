@@ -1,0 +1,5 @@
+• Bomba de insulina: insulina activa, lo que hace la bomba, sus modos y piezas en la tarjeta, el gráfico, los widgets y la barra de menús. Desde MiniMed (CareLink), Nightscout (AAPS, Loop, Trio) o Medtrum.
+• Si sigues a alguien con bomba: ves su bomba y sus alarmas suenan en tu Mac.
+• Las dosis automáticas nunca silencian una alerta de alta.
+• Guía de la tarjeta: qué significa cada marca.
+• Nightscout: todo tu historial vuelve solo.

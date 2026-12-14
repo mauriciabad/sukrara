@@ -1,0 +1,5 @@
+• Bomba de insulina: insulina activa, lo que hace la bomba, sus modos y piezas en la tarjeta, el gráfico, los widgets, Live Update y el reloj. Desde MiniMed (CareLink), Nightscout (AAPS, Loop, Trio), AAPS en este móvil o Medtrum.
+• Las dosis automáticas nunca silencian una alerta de alta.
+• Quien te sigue ve la bomba y sus alarmas.
+• Guía de la tarjeta: qué significa cada marca.
+• Recupera el historial de la bomba de Tidepool y Tandem Source.

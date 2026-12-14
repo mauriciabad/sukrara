@@ -1,0 +1,5 @@
+• Insulin pump: active insulin, what the pump is doing, its modes and parts on the card, graph, widgets and menu bar. From MiniMed (CareLink), Nightscout (AAPS, Loop, Trio) or Medtrum.
+• Following someone with a pump: see their pump, and its alarms ring on your Mac.
+• Automatic doses never silence a high alert.
+• Card guide: what every mark means.
+• Nightscout: your whole history comes back by itself.

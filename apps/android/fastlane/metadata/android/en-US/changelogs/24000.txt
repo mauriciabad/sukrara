@@ -1,0 +1,5 @@
+• Insulin pump: active insulin, what the pump is doing, its modes and parts on the card, graph, widgets, Live Update and watch. From MiniMed (CareLink), Nightscout (AAPS, Loop, Trio), AAPS on this phone or Medtrum.
+• Automatic doses never silence a high alert.
+• Followers see the pump and its alarms.
+• Card guide: what every mark means.
+• Bring back pump history from Tidepool and Tandem Source.
