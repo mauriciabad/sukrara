@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.AutomaticDose
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
@@ -38,15 +39,8 @@ import kotlin.math.roundToInt
  *   as part of a hash).
  */
 object CareLinkCsv {
-    /** The manual bolus sources (an allow-list: anything else, automatic or unknown, is left out). */
-    val MANUAL =
-        setOf(
-            "BOLUS_WIZARD",
-            "MANUAL",
-            "CLOSED_LOOP_FOOD_BOLUS",
-            "CLOSED_LOOP_BG_CORRECTION",
-            "CLOSED_LOOP_BG_CORRECTION_AND_FOOD_BOLUS",
-        )
+    /** The manual bolus sources (the automatic-dose guard's allow-list: anything else, automatic or unknown, is left out). */
+    val MANUAL = AutomaticDose.CARELINK_CSV_GIVEN
 
     private const val MGDL_PER_MMOL = 18.0182
 
@@ -311,7 +305,7 @@ object CareLinkCsv {
                         .groupBy { it.cell(it.cols.bolusType) }
                         .values
                         .sumOf { part -> part.mapNotNull { number(it.cell(it.cols.delivered)) }.maxOrNull() ?: 0.0 }
-                if (sources.isEmpty() || !MANUAL.containsAll(sources) || delivered <= 0) {
+                if (sources.isEmpty() || sources.any(AutomaticDose::careLinkCsv) || delivered <= 0) {
                     pumpEvents += bolus.size
                     continue
                 }

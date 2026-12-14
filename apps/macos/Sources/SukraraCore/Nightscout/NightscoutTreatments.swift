@@ -120,12 +120,16 @@ public enum NightscoutTreatments {
     /// The entries one site document stands for: its insulin (> 0; long-acting when `insulinType` says long), its
     /// carbs (> 0) and, with neither, a Note / Announcement's text; a Note with insulinType long-acting and "Long-acting
     /// insulin N U[ · note]" (how Sukrara writes one) is that dose. Ids from `identifier`, else `_id`. The loop's own
-    /// insulin, other events and a document without a time stand for none.
+    /// insulin (the automatic-dose guard, `AutomaticDose.nightscout`), other events and a document without a time stand
+    /// for none.
     public static func entries(of doc: [String: Any]) -> [Entry] {
         guard let key = (doc["identifier"] as? String) ?? (doc["_id"] as? String), let t = time(doc) else { return [] }
         let event = doc["eventType"] as? String ?? ""
-        if doc["isSMB"] as? Bool == true || doc["type"] as? String == "SMB" || skipped.contains(event) { return [] }
         let notes = (doc["notes"] as? String) ?? ""
+        let auto = AutomaticDose.nightscout(
+            eventType: event, isSMB: doc["isSMB"] as? Bool, type: doc["type"] as? String,
+            automatic: doc["automatic"] as? Bool, notes: notes)
+        if auto || skipped.contains(event) { return [] }
         let insulinType = ((doc["insulinType"] as? String) ?? "").lowercased()
         var out: [Entry] = []
         if let u = NightscoutEntries.number(doc["insulin"]), u > 0 {

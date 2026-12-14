@@ -1738,6 +1738,11 @@ docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: t
       and `extended` on Android's app panel: each draws its floor stretch and icon at its start; a pump card's treatments
       draw no mute line; scrolling the chart back keeps the band and its value follows the window's end; TalkBack reads
       "Active insulin … units" and the state after the chart's summary.
+- [ ] *Take insulin* and automatic doses (L1): with the glucose high (a fake source above 180) and the synthetic pump
+      `auto`, the high alert rings and the card shows no *Take insulin* (TalkBack / VoiceOver don't say it either);
+      `manual`, `limited`, `pause`, `old` and no pump (`--ez on false`) bring it back; `enter-bg` shows *Enter BG*.
+      A rapid dose logged meanwhile shows its countdown pill on every state. The timelines `scenarios/pump.txt` pass
+      on both apps (automatic doses ring, a pump bolus quiets 60 min).
 
 ## Q29 Website
 

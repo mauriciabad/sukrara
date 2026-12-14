@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.nightscout.site
 
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.AutomaticDose
 import app.mauri.sukrara.integrations.nightscout.NsDocs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
@@ -53,7 +54,6 @@ data class SyncPlan(
  */
 object NsTreatmentSync {
     private val LONG_NOTE = Regex("""^Long-acting insulin ([0-9]+(?:\.[0-9]+)?) U(?: · (.*))?$""")
-    private val LOOP_EVENTS = setOf("SMB", "Temp Basal")
     private val NOTE_EVENTS = setOf("Note", "Announcement")
 
     /** The Sukrara id of a site document's entry ([field] insulin | carbs | note): reading it again never copies it. */
@@ -64,7 +64,8 @@ object NsTreatmentSync {
 
     /**
      * The entries [doc] stands for: its insulin (long-acting when `insulinType` says long, else rapid), its carbs and,
-     * with neither, a note; the loop's own insulin (SMB, temp basals) and every other event stand for nothing. [ownId]
+     * with neither, a note; the loop's own insulin (the automatic-dose guard, [AutomaticDose.nightscout]: SMBs, temp basals,
+     * Loop's automatic boluses, Control-IQ's through tconnectsync) and every other event stand for nothing. [ownId]
      * names a single entry (an own document read back) instead of the pulled ids.
      */
     fun entriesOf(
@@ -74,8 +75,8 @@ object NsTreatmentSync {
         val key = doc.text("identifier") ?: doc.text("_id") ?: return emptyList()
         val at = doc.time() ?: return emptyList()
         val event = doc.text("eventType")
-        if (doc.bool("isSMB") == true || doc.text("type") == "SMB" || event in LOOP_EVENTS) return emptyList()
         val notes = doc.text("notes")?.trim().orEmpty()
+        if (AutomaticDose.nightscout(event, doc.bool("isSMB"), doc.text("type"), doc.bool("automatic"), notes)) return emptyList()
 
         fun id(field: String) = ownId ?: pulledId(key, field)
         val insulinType = doc.text("insulinType").orEmpty()

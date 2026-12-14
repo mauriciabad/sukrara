@@ -993,8 +993,9 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
 - **Treatments both ways** (`source.nightscoutTreatments`, on; `contracts/sources/nightscout/treatments.json`): the
   site's last 24 h are read after each glucose read; another app's boluses, carbs, notes and long-acting doses arrive
   here **read-only** (*from Nightscout, change it there*; no edit, no swipe), a meal bolus as two entries; the loop's own
-  insulin (SMB, temp basals) and other events (profile switches, site and sensor changes) are not treatments the person
-  gave. This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
+  insulin (the automatic-dose guard: SMBs, temp basals, Loop's `automatic` boluses, Control-IQ's *Automatic Bolus*
+  through tconnectsync) and other events (profile switches, site and sensor changes) are not treatments the person
+  gave, so they never quiet an alert. This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
   follow; one edited or deleted on the site comes back here. Nothing is copied twice (a site entry's id is derived from
   its own). A token that can only read (careportal missing): glucose and the site's entries keep coming, *This token can
   only read: your treatments stay on this phone*; turning the switch off and on, or a new token, tries again. Off:
@@ -1573,7 +1574,8 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   tries again later*), *Sign out of CareLink* (confirmed: the session revoked, the readings stay).
   Another source in use: *Also saved on this phone › Sign out of CareLink*.
 - **The pump's boluses and meals** (D4): manual boluses and meals as read-only entries (`via` `carelink`), never the
-  automatic doses: the pump mark and *from your pump · read-only* in the row, no edit, no swipe; a bolus stopped short
+  automatic doses (only the bolus wizard's and manual boluses; an `activationType` Sukrara doesn't know counts as
+  automatic, so it never quiets an alert): the pump mark and *from your pump · read-only* in the row, no edit, no swipe; a bolus stopped short
   says *2.1 of 4u rapid insulin*; a meal entered with its bolus shares its row (*6.5u · 55g*). The switch off hides them
   (deleted versions: followers drop them too); on again brings back what CareLink still has. Never to LibreView;
   Tidepool only with *Glucose from MiniMed* on.
@@ -1791,6 +1793,19 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   boluses are the pump's); carbs she logged do, after sport and before sleep. Old pump data shows no state (never a
   pump state without its age): the rings come back, the shape strikes it. VoiceOver / TalkBack read each slot ("Less
   insulin, 150, 1 h 30 min left").
+- **Automatic doses never quiet an alert** (L1; the automatic-dose guard `AutomaticDose`, contracts/pump/cases/
+  automatic.json; contracts/alerts/SPEC.md §2 "Automatic doses", timelines `scenarios/pump.txt`): every source that
+  reads insulin from a pump or a loop (CareLink, its CSV, Nightscout, Tidepool, the pump sources to come) keeps the
+  pump's and the loop's own doses (auto basal, auto corrections, SMBs, automatic boluses) out of the treatments, so a
+  high rings and repeats while the pump corrects; a bolus she gave on the pump is a read-only treatment and quiets
+  highs for 60 min like rapid insulin she logs ("still high after insulin" counts only those). A delivery type Sukrara
+  doesn't know counts as automatic (never silences by a guess).
+- ***Take insulin* hidden while the pump is automatic** (L1, `StatusBadge.automatic`; contracts/graph/status.json): the
+  high alert still rings, but the card's pill doesn't ask for insulin while the pump's automation is automatic (fresh
+  by the source's cadence, insulin flowing or held), since the pump corrects by itself; the pump's own pill (*Enter
+  BG*) takes the place. It shows as always in manual, automation limited (Safe Basal: no auto corrections), off,
+  unknown, while paused, on old pump data or an old automation state, and with no pump. *Eat carbs*, a mute's
+  countdown and a bolus's countdown are unchanged.
 - **The pump's action pills** (G2, `StatusBadge.pump`; contracts/graph/status.json): only for something she must do on
   the pump: *Insulin flow blocked* (an occlusion) and *Delivery stopped* (the pump stopped itself), *Insulin stopped* (a
   pause past its end), red; *Enter BG* (a fingerstick restores automation) and *Automation limited* (only when she can
@@ -1821,7 +1836,11 @@ blocked), enter a fingerstick (Enter BG), end the mode or let it run out (its ri
 the pump together (automation limited by a lost link). A ring that runs out leaves by itself; a pill leaves as soon
 as the pump reports insulin flowing again. *Old* / *no data* leave as soon as fresh pump data arrives. The shape's
 body changes with *Shape* (S2). With no pump source attached the card is the glucose card it always was; the debug
-synthetic pump and later the integrations (I1, I2) attach one.
+synthetic pump and later the integrations (I1, I2) attach one. *Take insulin* is hidden only while the pump says it is
+automatic and that is fresh: it comes back by itself when automation leaves automatic (manual, limited, off), insulin
+pauses or stops, or the pump data or its automation state gets old; the high alert itself rings throughout and keeps its
+Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;
+*Unmute* / *Alert me anyway* lift it); automatic doses have no quiet to leave.
 
 ## Metrics beside the value
 
@@ -2734,7 +2753,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   never before 2005), each stored as it comes, then one for the notes of all of it (`GET /message/notes/{userId}`), one
   second apart; the card says how far back it got ("Back to 22 Sep 2025", a moving bar: the end isn't known ahead); a 429 / 503 waits for Tidepool's `Retry-After` (30 s without one,
   at most 2 min) and tries again, three times. Readings come back in mg/dL (Tidepool's factor 18.01559, so what Sukrara
-  sent comes back unchanged); a bolus (delivered normal + extended) or an injection is insulin (long / intermediate
+  sent comes back unchanged); a bolus she gave (delivered normal + extended; never a loop's `automated` one or an unknown
+  subType) or an injection is insulin (long / intermediate
   acting → long), food and a bolus calculator's carbs (grams) are carbs, a datum's notes are the treatment's note, a
   Tidepool note (not a reply) is a note. A treatment Sukrara sent (`origin.id` `sukrara-tr-<id>`) comes back with its
   own id. Not read: finger-sticks, basal and other pump records (Sukrara has no record for them).

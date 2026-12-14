@@ -422,8 +422,10 @@ enum A11y {
         }
         // the pill the card draws: an alert's, or the pump's action pill in its own words (StatusBadge.card)
         let pill = StatusBadge.card(data.alerts.status, pump: style.pump, now: data.now, words: w)
-        let said =
-            pill?.kind.hasPrefix("pump-") == true ? pill?.text : status(data.alerts.status, now: data.now, words: w)
+        let said: String? =
+            if let pill {
+                pill.kind.hasPrefix("pump-") ? pill.text : status(data.alerts.status, now: data.now, words: w)
+            } else { nil }
         let alert = style.badge && look.state == .value ? said : nil
         // a sensor past its end whose readings keep arriving: its pill's words after the value (#3)
         let ended = look.ended ? w.sensorEnded(look.renew) : nil

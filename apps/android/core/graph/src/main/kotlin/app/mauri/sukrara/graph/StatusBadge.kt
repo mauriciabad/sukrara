@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.Automation
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpFlow
 
@@ -167,9 +168,25 @@ object StatusBadge {
     }
 
     /**
+     * Whether [p]'s pump corrects highs by itself at [now] (contracts/alerts/SPEC.md §2 "Automatic doses"; docs/50
+     * "Pills: only for actions"): its automation is *automatic*, said within the source's freshness (the automation's
+     * own time, else the status's), and insulin flows or the algorithm holds it. Limited (Safe Basal), manual, off,
+     * unknown, a pause or a stop, old data and no pump: it doesn't, so *Take insulin* shows as it always did.
+     */
+    fun automatic(
+        p: PumpCard?,
+        now: Long,
+    ): Boolean =
+        p != null &&
+            p.automation == Automation.Automatic &&
+            PumpSlots.live(p, now) &&
+            now - (p.automationT ?: p.t) < p.stale &&
+            (p.flow == PumpFlow.Flowing || p.flow == PumpFlow.Holding)
+
+    /**
      * The card's one pill: an alert's ([look] of [s]) or the pump's ([pump]). By what she must do first: *Eat carbs*,
-     * then the pump's red pills (insulin isn't going in), then *Take insulin*, then the pump's grey ones, then a mute's
-     * countdown.
+     * then the pump's red pills (insulin isn't going in), then *Take insulin* (never while the pump corrects by itself:
+     * [automatic]), then the pump's grey ones, then a mute's countdown.
      */
     fun card(
         s: CardStatus,
@@ -177,12 +194,13 @@ object StatusBadge {
         now: Long,
         w: CardWords,
     ): Look? {
-        val alert = look(s, now, w)
+        val take = s is CardStatus.Needed && !s.lowSide
+        val alert = look(s, now, w)?.takeUnless { take && automatic(p, now) }
         val pumpPill = pump(p, now, w) ?: return alert
         return when {
             s is CardStatus.Needed && s.lowSide -> alert
             red(pumpPill.kind) -> pumpPill
-            s is CardStatus.Needed -> alert
+            alert != null && take -> alert
             else -> pumpPill
         }
     }

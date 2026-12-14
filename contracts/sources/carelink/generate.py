@@ -628,8 +628,8 @@ def parse(payload, prev_sensor=None, clocks=None):
         window.append(t0 + offset)
         v = (m.get("data") or {}).get("dataValues") or {}
         if kind == "INSULIN":
-            if v.get("activationType") in ("AUTOCORRECTION", "AUTO_BASAL"):
-                continue  # D4: automatic doses are not imported (they would mute highs all day)
+            if v.get("activationType") not in ("RECOMMENDED", "MANUAL"):
+                continue  # D4: only boluses she gave (contracts/pump/cases/automatic.json): an unknown type quiets nothing
             units = num(v.get("deliveredFastAmount"))
             if units is None or units <= 0:
                 continue
@@ -832,6 +832,14 @@ Y("manual boluses and meals: read-only treatments; automatic doses and other mar
     mk("A_TYPE_SUKRARA_DOESNT_KNOW", GRID - 300, amount="12"),
 ]), check=lambda g: [(x["kind"], x.get("units") or x.get("grams"), x.get("programmed")) for x in g["treatments"]]
   == [("carbs", 55, None), ("rapid", 6.5, None), ("rapid", 2.1, 4.0)])
+Y("an activationType Sukrara doesn't know, or none: not a treatment (never quiets highs by a guess)", payload(markers=[
+    mk("INSULIN", GRID - 2400, insulinType="UNKNOWN", activationType="UNDETERMINED", programmedFastAmount="1.2",
+       deliveredFastAmount="1.2", completed=True),
+    mk("INSULIN", GRID - 1800, insulinType="UNKNOWN", programmedFastAmount="0.8", deliveredFastAmount="0.8",
+       completed=True),
+    mk("INSULIN", GRID - 1200, insulinType="UNKNOWN", activationType="MANUAL", programmedFastAmount="2.0",
+       deliveredFastAmount="2.0", completed=True),
+]), check=lambda g: [(x["kind"], x.get("units")) for x in g["treatments"]] == [("rapid", 2.0)])
 Y("a meal's grams as a string and a bolus's units as numbers: read the same", payload(markers=[
     mk("INSULIN", GRID - 1800, insulinType="UNKNOWN", activationType="MANUAL", programmedFastAmount=3,
        deliveredFastAmount=3, completed=True),
@@ -930,7 +938,7 @@ dump("display.json", {
         "from 'markers', each one's values under data.dataValues (nowhere else), an amount a JSON number or a decimal",
         "string ('0.2'; no exponent, no spaces; anything else is no amount): INSULIN with deliveredFastAmount > 0 ->",
         "rapid ('programmed' when programmedFastAmount differs: a stopped bolus; 'completed' not read: a running bolus",
-        "updates on the next read), except activationType AUTOCORRECTION / AUTO_BASAL; MEAL with amount > 0 -> carbs",
+        "updates on the next read), only activationType RECOMMENDED / MANUAL (automatic or unknown: none, contracts/pump/cases/automatic.json); MEAL with amount > 0 -> carbs",
         "(grams); every other type (AUTO_BASAL_DELIVERY, AUTO_MODE_STATUS, LOW_GLUCOSE_SUSPENDED, ...) skipped. id =",
         "UUID v5 (namespace bytes 'SukraraCareLink!') of 'carelink:<type>:<its anchored epoch s>' (never the stamp's",
         "text: CareLink rewrites stamps after a clock change). 'covers' = the span the answer speaks for (clock.json's",

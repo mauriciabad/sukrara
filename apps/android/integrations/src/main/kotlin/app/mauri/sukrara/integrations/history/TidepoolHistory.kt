@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.AutomaticDose
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
@@ -24,7 +25,8 @@ import kotlin.math.roundToInt
  *
  * - `cbg` → readings (Tidepool returns mmol/L: × 18.01559, Tidepool's own factor, so what Sukrara sent comes back as
  *   the same mg/dL); its trend rate when it is in mg/dL/minute.
- * - `bolus` (delivered `normal` + `extended`) and `insulin` (`dose.total`, `formulation.simple.actingType` long /
+ * - `bolus` (delivered `normal` + `extended`; only the boluses she gave, never an `automated` one or an unknown
+ *   subType: the automatic-dose guard, [AutomaticDose]) and `insulin` (`dose.total`, `formulation.simple.actingType` long /
  *   intermediate → long-acting, anything else rapid) → insulin entries; `food` (`nutrition.carbohydrate.net` in grams)
  *   and a bolus calculator's `wizard` `carbInput` (grams) → carbs; a datum's `notes` → the entry's note; Tidepool
  *   notes (message service, not replies) → note entries.
@@ -57,6 +59,8 @@ object TidepoolHistory {
             val t = d.time() ?: return@flatMap emptyList()
             when (d.text("type")) {
                 "bolus" -> {
+                    // the loop's automatic boluses are never a treatment: they would quiet highs (AutomaticDose)
+                    if (AutomaticDose.tidepool(d.text("subType"))) return@flatMap emptyList()
                     listOfNotNull(
                         ((d.number("normal") ?: 0.0) + (d.number("extended") ?: 0.0)).takeIf { it > 0 }?.let {
                             entry(d, TreatmentKind.RapidInsulin, it, t)

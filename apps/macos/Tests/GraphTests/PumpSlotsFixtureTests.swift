@@ -28,7 +28,9 @@ enum PumpFixture {
         return PumpCard(
             t: now - Int64(c.number("age") ?? 60), iob: 2.4, sendsIob: c.bool("sendsIob") ?? true, rate: 0.8,
             flow: c.string("flow").flatMap(PumpFlow.init(rawValue:)) ?? .flowing, usual: 0.6, bolus: bolus,
-            extended: ext, states: states, alarm: c.string("alarm").flatMap(AlarmKind.init(rawValue:)))
+            extended: ext, states: states, alarm: c.string("alarm").flatMap(AlarmKind.init(rawValue:)),
+            automation: c.string("automation").map { Automation(rawValue: $0)! },
+            automationT: c.number("automationAge").map { now - Int64($0) })
     }
 }
 
@@ -104,6 +106,15 @@ struct PumpSlotsFixtureTests {
             switch parts[0] {
             case "needed": .needed(side)
             case "paused": .paused(side, until: until)
+            case "taken":
+                .taken(
+                    side,
+                    treatment: (c["treatments"] as? [[String: Any]] ?? []).map(JSON.init).first {
+                        $0.string("id") == parts[2]
+                    }.map {
+                        GraphMark(t: now + $0.number("t")!, k: $0.string("k")!, a: $0.number("a")!, id: parts[2])
+                    }!,
+                    until: until)
             case "muted": .muted(until: until)
             default: .none
             }

@@ -137,6 +137,32 @@ nonisolated struct StatusCase: @unchecked Sendable, CustomTestStringConvertible 
         } else {
             #expect(card.last == nil, "\(path): last")
         }
+        // a pump card: the card's one pill over the engine's status (Take insulin hidden while the pump is automatic)
+        if let pj = c.object["pump"] as? [String: Any] {
+            let want = (e["pill"] as? [String: Any]).map {
+                StatusBadge.Look(
+                    kind: $0["kind"] as? String ?? "", text: $0["text"] as? String ?? "",
+                    short: $0["short"] as? String ?? "", tonal: $0["tonal"] as? Bool ?? false)
+            }
+            #expect(StatusBadge.card(card.status, pump: pump(pj), now: t, words: .en) == want, "\(path): pill")
+        }
+    }
+
+    /// The case's pump input (contracts/graph/pump/slots.json `pump`; GraphTests' `PumpFixture` reads all of it, the
+    /// pill needs these).
+    func pump(_ o: [String: Any]) -> PumpCard {
+        let now = Int64(t)
+        let states = (o["states"] as? [[String: Any]] ?? []).map { s in
+            PumpCard.State(
+                OverrideKind(rawValue: s["kind"] as! String)!, since: number(s["since"]).map { now + Int64($0) },
+                end: number(s["end"]).map { now + Int64($0) }, name: s["name"] as? String)
+        }
+        return PumpCard(
+            t: now - Int64(number(o["age"]) ?? 60), iob: 2.4, rate: 0.8,
+            flow: (o["flow"] as? String).flatMap(PumpFlow.init(rawValue:)) ?? .flowing, states: states,
+            alarm: (o["alarm"] as? String).flatMap(AlarmKind.init(rawValue:)),
+            automation: (o["automation"] as? String).map { Automation(rawValue: $0)! },
+            automationT: number(o["automationAge"]).map { now - Int64($0) })
     }
 
     /// The wearer's Mac: the engine's state.

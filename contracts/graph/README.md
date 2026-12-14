@@ -351,7 +351,9 @@ the user's metrics); a pill under the value (an alert's or the pump's, `StatusBa
 shape is given the states a slot shows (`shown`).
 
 - A case: `pump` (`age` s, default 60; `flow`; `states` [{`kind`, `since`, `end` (s from now), `name`, `target` mg/dL,
-  `percent`}]; `bolus` `[delivered, programmed]`; `extended` `[s left, length s, units]`; `alarm`; `sendsIob`), `last`
+  `percent`}]; `bolus` `[delivered, programmed]`; `extended` `[s left, length s, units]`; `alarm`; `sendsIob`;
+  `automation` (`automatic` / `limited` / `manual` / `off` / `unknown`, none = the source says none) and
+  `automationAge` s, default `age`), `last`
   (the last treatment the card decided: `k`, `a`, `age`, `until`, `carbs` riding along; rapid insulin never takes the
   place, its carbs do), `rings` (the user's metrics with data, default 2), `pill` (else the pump's own), `unit`, `lang`.
 - `expect` per number of places that fit, the shape included ("1", "2" the panel and the notification, "3" the
@@ -360,7 +362,9 @@ shape is given the states a slot shows (`shown`).
 - `status.json` cases with `pump` (the same input) expect `pill`: the card's one pill (`StatusBadge.card`): *Eat
   carbs*, then the pump's red pills (`pump-stop` *Insulin flow blocked* / *Delivery stopped*, `pump-over` *Insulin
   stopped*), then *Take insulin*, then the grey ones (`pump-bg` *Enter BG*, `pump-limited` *Automation limited*), then a
-  mute's countdown. `spoken/slots.json` cases with `state` say one state's slot.
+  mute's countdown. *Take insulin* never shows while the pump corrects by itself (`StatusBadge.automatic`: automation
+  `automatic`, fresh by the source's cadence, insulin flowing or held; ../alerts/SPEC.md §2 "Automatic doses"); the
+  alert's status stays `needed` (the alert still rings). `spoken/slots.json` cases with `state` say one state's slot.
 
 ## The pump's band and floor line (`pump/floor.json`)
 

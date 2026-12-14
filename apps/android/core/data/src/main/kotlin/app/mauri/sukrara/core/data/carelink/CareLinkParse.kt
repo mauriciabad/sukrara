@@ -6,6 +6,7 @@ package app.mauri.sukrara.core.data.carelink
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.pump.AutomaticDose
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -714,8 +715,8 @@ object CareLinkParse {
             val value: Long
             val made: (Long) -> CareLinkTreatment
             if (type == "INSULIN") {
-                // D4: automatic doses are not imported (they would mute highs all day)
-                if ((v.text("activationType") ?: "") in setOf("AUTOCORRECTION", "AUTO_BASAL")) return@forEach
+                // D4: only boluses she gave; automatic doses, and a type Sukrara doesn't know, would quiet highs
+                if (AutomaticDose.careLink(v.text("activationType"))) return@forEach
                 val units = v.amount("deliveredFastAmount")?.takeIf { it > 0 } ?: return@forEach
                 val programmed = v.amount("programmedFastAmount")
                 value = r1000(programmed ?: units)

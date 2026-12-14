@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendRate
 import app.mauri.sukrara.core.model.TrendSetting
+import app.mauri.sukrara.core.model.pump.AutomaticDose
 import app.mauri.sukrara.core.testing.Contracts
 import java.io.File
 import java.time.Instant
@@ -575,6 +576,17 @@ object AlertScenarios {
                     "carbs", "insulin" -> {
                         doses += (if (w[0] == "carbs") TreatmentKind.CARBS else TreatmentKind.RAPID) to wall()
                         wearerDid(wearer(AlertInput.Treatments(doses())))
+                    }
+
+                    "pump" -> {
+                        // `pump <u> <source> [<field>=<value>…]`: an insulin record from a pump or a loop through the
+                        // automatic-dose guard: a bolus she gave is logged as rapid insulin, an automatic dose never
+                        // reaches the treatment log (SPEC §2 "Automatic doses")
+                        val fields = w.drop(3).associate { it.substringBefore('=') to it.substringAfter('=', "").replace('_', ' ') }
+                        if (!AutomaticDose.of(w[2], fields)) {
+                            doses += TreatmentKind.RAPID to wall()
+                            wearerDid(wearer(AlertInput.Treatments(doses())))
+                        }
                     }
 
                     "delete" -> {

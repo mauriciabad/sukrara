@@ -564,8 +564,9 @@ Discarded or deferred, with reasons:
   plain HTTP on both apps; a socket.io client per app for seconds isn't worth it now.
 - **API v3 history for deletions**: v1 works with an API secret and every Nightscout; deletions are found by reading
   the 24 h window again in full (a capped read never deletes). Edits and deletions older than 24 h aren't seen.
-- **The loop's insulin** (SMB, temp basals) isn't imported: it would quiet high alerts all day while a loop runs;
-  boluses the person gives are.
+- **The loop's insulin** (SMB, temp basals, Loop's `automatic: true` boluses, Control-IQ's *Automatic Bolus* through
+  tconnectsync; the automatic-dose guard, contracts/pump/cases/automatic.json) isn't imported: it would quiet high
+  alerts all day while a loop runs; boluses the person gives are.
 - **The wear length the site doesn't say** (a G7's 10 days shows as 15): the manual start with its length (decision
   10) comes with step 2, for every source without one.
 - **App broadcasts of a site's glucose**: the broadcast plan carries a Libre 3's serial and life count; apps that want

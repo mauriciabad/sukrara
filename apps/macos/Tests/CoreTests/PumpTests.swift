@@ -303,4 +303,15 @@ import Testing
             }
         }
     }
+
+    /// The automatic-dose guard (cases/automatic.json; Android's `AutomaticDoseTest`).
+    @Test func automaticDoses() {
+        let cases = Self.doc("cases/automatic.json")["cases"] as! [J]
+        #expect(cases.count >= 30)
+        for c in cases {
+            let fields = c["fields"] as! [String: String]
+            let got = AutomaticDose.of(source: c["source"] as! String, fields: fields)
+            #expect(got == c["automatic"] as? Bool, "\(c["name"] as! String)")
+        }
+    }
 }

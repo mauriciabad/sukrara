@@ -1,0 +1,48 @@
+{
+  "_about": [
+    "The automatic-dose guard (README 'Automatic doses', contracts/alerts/SPEC.md §2 'Automatic doses'): an insulin record from a pump or a loop -> whether the pump or the loop gave it by itself (automatic: never a treatment, so it never quiets an alert) or she gave it (a bolus: a read-only treatment that quiets highs like rapid insulin).",
+    "Each case: the source family and the record's marks as the source writes them (`fields`, strings; Nightscout booleans as true / false), then `automatic`.",
+    "Sources that name every delivery type (CareLink's activationType, CareLink's CSV Bolus Source, Tidepool's bolus subType) keep only the types she gives: an unknown or missing type is automatic. Nightscout only flags the loop's doses: a dose without a flag is hers.",
+    "Android AutomaticDoseTest (:core:model) and Mac PumpTests run every case; the alert timelines run some through the alert engine (scenarios/pump.txt)."
+  ],
+  "cases": [
+    {"name": "CareLink: a bolus wizard bolus", "source": "carelink", "fields": {"activationType": "RECOMMENDED"}, "automatic": false},
+    {"name": "CareLink: a manual bolus", "source": "carelink", "fields": {"activationType": "MANUAL"}, "automatic": false},
+    {"name": "CareLink: SmartGuard's auto correction", "source": "carelink", "fields": {"activationType": "AUTOCORRECTION"}, "automatic": true},
+    {"name": "CareLink: an auto basal pulse", "source": "carelink", "fields": {"activationType": "AUTO_BASAL"}, "automatic": true},
+    {"name": "CareLink: a type Sukrara doesn't know is automatic (never silences by a guess)", "source": "carelink", "fields": {"activationType": "UNDETERMINED"}, "automatic": true},
+    {"name": "CareLink: no type at all is automatic", "source": "carelink", "fields": {}, "automatic": true},
+    {"name": "CareLink: the type is matched exactly", "source": "carelink", "fields": {"activationType": "manual"}, "automatic": true},
+
+    {"name": "CareLink CSV: the bolus wizard", "source": "carelink-csv", "fields": {"bolusSource": "BOLUS_WIZARD"}, "automatic": false},
+    {"name": "CareLink CSV: a manual bolus", "source": "carelink-csv", "fields": {"bolusSource": "MANUAL"}, "automatic": false},
+    {"name": "CareLink CSV: a meal bolus in SmartGuard", "source": "carelink-csv", "fields": {"bolusSource": "CLOSED_LOOP_FOOD_BOLUS"}, "automatic": false},
+    {"name": "CareLink CSV: a BG correction she accepted in SmartGuard", "source": "carelink-csv", "fields": {"bolusSource": "CLOSED_LOOP_BG_CORRECTION"}, "automatic": false},
+    {"name": "CareLink CSV: both at once", "source": "carelink-csv", "fields": {"bolusSource": "CLOSED_LOOP_BG_CORRECTION_AND_FOOD_BOLUS"}, "automatic": false},
+    {"name": "CareLink CSV: SmartGuard's auto insulin", "source": "carelink-csv", "fields": {"bolusSource": "CLOSED_LOOP_AUTO_INSULIN"}, "automatic": true},
+    {"name": "CareLink CSV: an unknown source", "source": "carelink-csv", "fields": {"bolusSource": "SOMETHING_NEW"}, "automatic": true},
+
+    {"name": "Tidepool: a normal bolus", "source": "tidepool", "fields": {"subType": "normal"}, "automatic": false},
+    {"name": "Tidepool: an extended bolus", "source": "tidepool", "fields": {"subType": "square"}, "automatic": false},
+    {"name": "Tidepool: a dual wave", "source": "tidepool", "fields": {"subType": "dual/square"}, "automatic": false},
+    {"name": "Tidepool: Loop's or Control-IQ's automatic bolus", "source": "tidepool", "fields": {"subType": "automated"}, "automatic": true},
+    {"name": "Tidepool: no subType is automatic", "source": "tidepool", "fields": {}, "automatic": true},
+
+    {"name": "Nightscout: a correction bolus she gave", "source": "nightscout", "fields": {"eventType": "Correction Bolus"}, "automatic": false},
+    {"name": "Nightscout: a meal bolus from AndroidAPS", "source": "nightscout", "fields": {"eventType": "Meal Bolus", "enteredBy": "AndroidAPS"}, "automatic": false},
+    {"name": "Nightscout: no eventType (xDrip+) is hers", "source": "nightscout", "fields": {}, "automatic": false},
+    {"name": "Nightscout: AndroidAPS's SMB (isSMB)", "source": "nightscout", "fields": {"eventType": "Correction Bolus", "isSMB": "true"}, "automatic": true},
+    {"name": "Nightscout: AndroidAPS's SMB (type SMB)", "source": "nightscout", "fields": {"eventType": "Correction Bolus", "type": "SMB"}, "automatic": true},
+    {"name": "Nightscout: Trio's SMB event", "source": "nightscout", "fields": {"eventType": "SMB"}, "automatic": true},
+    {"name": "Nightscout: Loop's automatic bolus (automatic: true)", "source": "nightscout", "fields": {"eventType": "Correction Bolus", "automatic": "true"}, "automatic": true},
+    {"name": "Nightscout: Loop's bolus she gave (automatic: false)", "source": "nightscout", "fields": {"eventType": "Correction Bolus", "automatic": "false"}, "automatic": false},
+    {"name": "Nightscout: Control-IQ's automatic bolus through tconnectsync, marked only by its words", "source": "nightscout", "fields": {"eventType": "Combo Bolus", "notes": "Automatic Bolus", "enteredBy": "Pump (tconnectsync)"}, "automatic": true},
+    {"name": "Nightscout: Control-IQ's automatic bolus with a suffix", "source": "nightscout", "fields": {"eventType": "Combo Bolus", "notes": "Eating Soon Automatic Bolus (Override)"}, "automatic": true},
+    {"name": "Nightscout: a bolus she gave through tconnectsync", "source": "nightscout", "fields": {"eventType": "Combo Bolus", "notes": "Standard Bolus", "enteredBy": "Pump (tconnectsync)"}, "automatic": false},
+    {"name": "Nightscout: a temp basal's insulin", "source": "nightscout", "fields": {"eventType": "Temp Basal"}, "automatic": true},
+    {"name": "Nightscout: a temporary basal's insulin", "source": "nightscout", "fields": {"eventType": "Temporary Basal"}, "automatic": true},
+
+    {"name": "The pump hub: an automatic dose a pump source sends is always automatic", "source": "hub", "fields": {}, "automatic": true},
+    {"name": "A source Sukrara doesn't know: automatic", "source": "elsewhere", "fields": {}, "automatic": true}
+  ]
+}

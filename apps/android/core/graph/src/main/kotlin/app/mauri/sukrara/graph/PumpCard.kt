@@ -4,6 +4,7 @@
 package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.Automation
 import app.mauri.sukrara.core.model.pump.BolusPhase
 import app.mauri.sukrara.core.model.pump.ModeKind
 import app.mauri.sukrara.core.model.pump.OverrideKind
@@ -40,7 +41,9 @@ enum class PumpShapeKind(
  * [alarm] = the pump's alarm while not cleared (the action pills, [StatusBadge.pump]); [stale] = the age (s) from
  * which it is old (struck, "22m ago": [PumpFresh.staleAfterS]); [lost] = the age from which the shape says "no data"
  * ([PumpFresh.lostAfterS]); [chart] = what the chart draws under its plot ([PumpChart]: the stored active insulin, the
- * floor line; null = none).
+ * floor line; null = none); [automation] = the automation level the source said (null = it says none) and
+ * [automationT] its own time (null = [t]): while it is automatic and fresh the pump corrects highs itself, so the card
+ * hides *Take insulin* ([StatusBadge.card]).
  */
 data class PumpCard(
     val t: Long,
@@ -57,6 +60,8 @@ data class PumpCard(
     val stale: Long = PumpFresh.FLOOR_S,
     val lost: Long = PumpFresh.LOST_S,
     val chart: PumpChart? = null,
+    val automation: Automation? = null,
+    val automationT: Long? = null,
 ) {
     /** The kinds of [states], most important first. */
     val overrides: List<OverrideKind> get() = states.map { it.kind }
@@ -133,6 +138,8 @@ data class PumpCard(
                 stale = stale,
                 lost = PumpFresh.lostAfterS(stale),
                 chart = PumpFloor.chart(state, now),
+                automation = st.automation?.state,
+                automationT = st.automation?.t,
             )
         }
 

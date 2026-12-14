@@ -555,6 +555,27 @@ her:
 - **Not yet:** the bands (G4), the alert icons and the ball pile on the treatment row (G5), the badge stack and the
   dent (G6, the area's fade-in at the dent's edge comes with it), Android's widgets reading the hub (G7).
 
+**L1, automatic doses and *Take insulin* (landed; the guard reaches people now through MiniMed, Nightscout and the
+Tidepool import):** automatic doses never quiet an alert and *Take insulin* hides while the pump corrects
+([alerts SPEC](../contracts/alerts/SPEC.md) §2 "Automatic doses", timelines `scenarios/pump.txt`; the pill's cases in
+[`status.json`](../contracts/graph/status.json)). Decided for her:
+
+- **One guard where every path meets:** `AutomaticDose` (contracts/pump/cases/automatic.json) is asked by every source
+  before an insulin record becomes a treatment; only treatments quiet, and a pump source's automatic doses go to the
+  hub, which no alert rule reads. It closed paths open before: Loop's `automatic: true` boluses and Control-IQ's
+  *Automatic Bolus* through tconnectsync came in from Nightscout as treatments (each quieted highs for an hour, so a
+  loop held them all day), and Tidepool's `automated` boluses through *Import history*.
+- **Unknown is automatic** where a source names its delivery types (CareLink `activationType`, its CSV's *Bolus
+  Source*, Tidepool's `subType`): a bolus missing from the chart costs her less than a high silenced by a dose she
+  never gave. Nightscout only flags the loop's doses, so an unflagged one is hers (else every xDrip+ or careportal
+  bolus would be lost).
+- ***Take insulin* hides only while the pump corrects now:** automation automatic, its state fresh by the source's
+  cadence (its own time, else the status's), insulin flowing or held. Limited shows it (Safe Basal, Omnipod 5 Limited:
+  no auto corrections), as do manual, off, unknown, a pause and old data: hiding an action on an old or guessed state
+  is the riskier mistake. The high alert itself is unchanged; *Enter BG* takes the pill when the pump asks.
+- **Not yet:** Android's widgets, notification and lock screen don't read the pump hub (G7), so their pill still says
+  *Take insulin*; where the alarms ring is L2's, the unexplained-high checklist L3's.
+
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
 alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the

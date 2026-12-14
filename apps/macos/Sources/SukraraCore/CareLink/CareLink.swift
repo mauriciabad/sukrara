@@ -695,8 +695,8 @@ public enum CareLink {
             let value: Int
             let made: (Int) -> CareLinkTreatment
             if type == "INSULIN" {
-                // D4: automatic doses are not imported (they would mute highs all day)
-                if ["AUTOCORRECTION", "AUTO_BASAL"].contains(text(v["activationType"]) ?? "") { continue }
+                // D4: only boluses she gave; automatic doses, and a type Sukrara doesn't know, would quiet highs
+                if AutomaticDose.careLink(activationType: text(v["activationType"])) { continue }
                 guard let units = amount(v["deliveredFastAmount"]), units > 0 else { continue }
                 let programmed = amount(v["programmedFastAmount"])
                 value = r1000(programmed ?? units)

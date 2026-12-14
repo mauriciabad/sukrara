@@ -11,8 +11,9 @@
   "'insulinType' says long, else rapid), its 'carbs' (> 0) and, with neither, a 'Note' / 'Announcement' with notes;",
   "a Note with insulinType long-acting and 'Long-acting insulin <n> U[ · note]' (how Sukrara writes one) is that dose.",
   "Its id is UUID v5 (Nightscout's namespace 'NightscoutRocks!') of 'sukrara-ns_<identifier, else _id>_<insulin|",
-  "carbs|note>', so reading it again never copies it. Skipped: the loop's own insulin (isSMB, type or eventType",
-  "SMB, Temp Basal) and every other event (Temporary Target, Profile Switch, Site / Sensor events: sensor life from",
+  "carbs|note>', so reading it again never copies it. Skipped: the loop's own insulin (the automatic-dose guard,",
+  "contracts/pump/cases/automatic.json: isSMB, type or eventType SMB, Temp Basal / Temporary Basal, Loop's",
+  "automatic true, tconnectsync's 'Automatic Bolus' notes) and every other event (Temporary Target, Profile Switch, Site / Sensor events: sensor life from",
   "the site is step 2's), a document without a time (created_at, else date / mills ms), isValid false (= deleted).",
   "Ours (identifier = a local or a pushed id, or app Sukrara with this install's device) are never pulled: edited there with",
   "nothing changed here since it went up -> the site's version comes back (upsert, same id); deleted there -> delete",
@@ -151,6 +152,95 @@
    },
    "expect": {
     "upsert": [],
+    "delete": [],
+    "push": [],
+    "remove": []
+   }
+  },
+  {
+   "name": "every automatic dose is skipped, a bolus she gave isn't: Loop's automatic bolus, Control-IQ's through tconnectsync (marked only by its words), a temporary basal (the automatic-dose guard, contracts/pump)",
+   "site": [
+    {
+     "_id": "l1",
+     "created_at": "2026-10-14T17:31:40.000Z",
+     "eventType": "Correction Bolus",
+     "insulin": 0.35,
+     "automatic": true,
+     "type": "normal",
+     "enteredBy": "loop://iPhone"
+    },
+    {
+     "_id": "l2",
+     "created_at": "2026-10-14T17:32:30.000Z",
+     "eventType": "Correction Bolus",
+     "insulin": 1.5,
+     "automatic": false,
+     "type": "normal",
+     "enteredBy": "loop://iPhone"
+    },
+    {
+     "_id": "t1",
+     "created_at": "2026-10-14T17:33:20.000Z",
+     "eventType": "Combo Bolus",
+     "insulin": 0.9,
+     "notes": "Automatic Bolus",
+     "enteredBy": "Pump (tconnectsync)"
+    },
+    {
+     "_id": "t2",
+     "created_at": "2026-10-14T17:34:10.000Z",
+     "eventType": "Combo Bolus",
+     "insulin": 0.4,
+     "notes": "Eating Soon Automatic Bolus",
+     "enteredBy": "Pump (tconnectsync)"
+    },
+    {
+     "_id": "t3",
+     "created_at": "2026-10-14T17:35:00.000Z",
+     "eventType": "Combo Bolus",
+     "insulin": 3,
+     "carbs": 30,
+     "notes": "Standard Bolus",
+     "enteredBy": "Pump (tconnectsync)"
+    },
+    {
+     "_id": "b1",
+     "created_at": "2026-10-14T17:35:50.000Z",
+     "eventType": "Temporary Basal",
+     "insulin": 0.2,
+     "rate": 0.4,
+     "duration": 30
+    }
+   ],
+   "local": [],
+   "ledger": {
+    "pulled": [],
+    "pushed": {}
+   },
+   "expect": {
+    "upsert": [
+     {
+      "id": "ca93509c-fd37-5e2e-a2b5-4c40f1520f79",
+      "k": "rapid",
+      "a": 1.5,
+      "t": 1791999150,
+      "n": ""
+     },
+     {
+      "id": "b0e90fbc-bf6e-5f15-955b-73d677f244bf",
+      "k": "rapid",
+      "a": 3,
+      "t": 1791999300,
+      "n": "Standard Bolus"
+     },
+     {
+      "id": "cd7edd11-3eb3-5cf9-bc64-5e956932c544",
+      "k": "carbs",
+      "a": 30,
+      "t": 1791999300,
+      "n": "Standard Bolus"
+     }
+    ],
     "delete": [],
     "push": [],
     "remove": []

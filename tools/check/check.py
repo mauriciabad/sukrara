@@ -1528,10 +1528,14 @@ def check_fixtures(ch, rep):
         files = [p for p in tree if p.startswith(folder) and "/" not in p[len(folder):]]
         if not any(p in ch.files for p in files):
             continue
-        with tempfile.TemporaryDirectory() as tmp:
-            for p in files:
-                with open(os.path.join(tmp, p[len(folder):]), "wb") as f:
-                    f.write(ch.blob(p, binary=True))
+        with tempfile.TemporaryDirectory() as root:
+            # the repository's layout, so a generator can read another contract it builds on (../../sensor/life.json)
+            for p in tree:
+                if p.startswith("contracts/") and (p in files or (not p.startswith(folder) and p.endswith(".json"))):
+                    os.makedirs(os.path.dirname(os.path.join(root, p)), exist_ok=True)
+                    with open(os.path.join(root, p), "wb") as f:
+                        f.write(ch.blob(p, binary=True))
+            tmp = os.path.join(root, folder)
             committed = {p[len(folder):]: ch.blob(p) for p in files if p.endswith(".json")}
             for name in committed:
                 os.remove(os.path.join(tmp, name))

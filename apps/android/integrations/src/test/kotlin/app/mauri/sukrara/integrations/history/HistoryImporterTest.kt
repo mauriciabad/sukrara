@@ -69,7 +69,10 @@ class HistoryImporterTest {
 
     private suspend fun all() = readings.range(now - Duration.ofDays(4 * 365), now + Duration.ofDays(1))
 
-    /** One week of Tidepool data: readings in mmol/L, a bolus Sukrara sent itself, food, a calculator's carbs, a finger-stick. */
+    /**
+     * One week of Tidepool data: readings in mmol/L, a bolus Sukrara sent itself, a loop's automatic bolus (never a
+     * treatment: the automatic-dose guard), food, a calculator's carbs, a finger-stick.
+     */
     private val week =
         """[
           {"type":"cbg","time":"2026-11-10T13:00:00.000Z","value":6.66,"units":"mmol/L","id":"c1"},
@@ -78,6 +81,7 @@ class HistoryImporterTest {
           {"type":"smbg","time":"2026-11-10T13:06:00.000Z","value":5.5,"units":"mmol/L","id":"s1"},
           {"type":"bolus","subType":"normal","normal":2.5,"time":"2026-11-10T13:10:00.000Z","id":"b1",
            "origin":{"id":"sukrara-tr-6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab","name":"app.mauri.sukrara"}},
+          {"type":"bolus","subType":"automated","normal":0.4,"time":"2026-11-10T13:20:00.000Z","id":"b2"},
           {"type":"insulin","dose":{"total":12,"units":"Units"},"formulation":{"simple":{"actingType":"long"}},
            "time":"2026-11-10T22:00:00.000Z","id":"i1"},
           {"type":"food","nutrition":{"carbohydrate":{"net":45,"units":"grams"}},"time":"2026-11-10T13:10:00.000Z","id":"f1",
@@ -376,6 +380,8 @@ class HistoryImporterTest {
             assertEquals(30.0, entries.getValue(TreatmentKind.Carbs to "").treatment.amount, 1e-9)
             assertEquals("sick day", entries.getValue(TreatmentKind.Note to "sick day").treatment.note)
             assertEquals(5, done.tally.entries)
+            // the loop's automatic bolus is never a treatment (it would quiet highs)
+            assertEquals(1, treatments.all.count { it.treatment.kind == TreatmentKind.RapidInsulin })
             assertTrue(treatments.all.all { it.importedFrom == ImportSource.Tidepool })
 
             importer.importTidepool()

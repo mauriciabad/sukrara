@@ -4,6 +4,7 @@
 package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.Automation
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpFlow
 import app.mauri.sukrara.graph.Fixtures.bool
@@ -44,6 +45,8 @@ internal object PumpFixture {
                     )
                 },
             alarm = AlarmKind.of(c["alarm"].str()),
+            automation = c["automation"].str()?.let { checkNotNull(Automation.of(it)) },
+            automationT = c["automationAge"].long()?.let { now - it },
         )
     }
 }

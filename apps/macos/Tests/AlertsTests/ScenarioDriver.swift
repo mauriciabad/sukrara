@@ -449,6 +449,20 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             case "carbs", "insulin":
                 treatments.append((w[0] == "carbs" ? .carbs : .rapidInsulin, clock, false))
                 both(.treatments(live()))
+            case "pump":
+                // `pump <u> <source> [<field>=<value>…]`: an insulin record from a pump or a loop through the
+                // automatic-dose guard: a bolus she gave is logged as rapid insulin, an automatic dose never reaches
+                // the treatment log (SPEC §2 "Automatic doses")
+                guard w.count > 2 else { throw ScenarioError.bad("unknown event: \(ev)") }
+                var fields: [String: String] = [:]
+                for f in w.dropFirst(3) {
+                    let kv = f.split(separator: "=", maxSplits: 1).map(String.init)
+                    fields[kv[0]] = kv.count > 1 ? kv[1].replacingOccurrences(of: "_", with: " ") : ""
+                }
+                if !AutomaticDose.of(source: w[2], fields: fields) {
+                    treatments.append((.rapidInsulin, clock, false))
+                    both(.treatments(live()))
+                }
             case "delete":
                 let k: TreatmentKind = w[1] == "carbs" ? .carbs : .rapidInsulin
                 if let i = treatments.lastIndex(where: { $0.kind == k && !$0.deleted }) { treatments[i].deleted = true }

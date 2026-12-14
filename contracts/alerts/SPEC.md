@@ -203,10 +203,28 @@ ever quiets urgent low because of carbs). The user's own Mute / Mute all (below)
 
 | Option | Default | Applies to | Rule |
 |---|---|---|---|
-| `muteAfterInsulin` | on, 60 min | `high`, `very_high`, `extremely_high`, `rising_fast` | A `rapid` treatment with `now − min < t ≤ now` (not deleted) mutes them. |
+| `muteAfterInsulin` | on, 60 min | `high`, `very_high`, `extremely_high`, `rising_fast` | A `rapid` treatment with `now − min < t ≤ now` (not deleted) mutes them; an automatic dose is never one (*Automatic doses*, below). |
 | `muteAfterCarbs` | on, 15 min | `very_low` (the wearer's own phone only, #2), `low`, `falling_fast` | A `carbs` treatment with `now − min < t ≤ now` (not deleted) mutes them. |
 | `muteFallingHigh` | on, 20 min | `high`, `very_high` | The readings show a clear fall (*Clear move in the readings*, below) and `sgv + slope × min < high.mgdl`: back below the high threshold within `min` minutes at that slope. Any alert of the side, the first too. Re-evaluated on every reading and when the newest reading gets too old for a trend (the timer wakes then). It only postpones: when it ends (the fall stalls, the readings stop, or it no longer gets back in time), an alert that came due meanwhile fires at once; it doesn't restart the count. |
 | `muteRisingLow` | on, 20 min | `low`; `very_low` (the wearer's own phone only, and never its first alert nor the escalation to it) | The low-side mirror (#193): a clear rise and `sgv + slope × min` back in range (it matches no enabled low kind: at least `low.mgdl`, or above `very_low.mgdl` when low is off) within `min` minutes. Low: any alert, the first too (a dip that is already rebounding). Very low: only once a very low has alerted in the episode, so the first very low and low → very low alert at once; it holds its repeats and the alert at the end of a mute or treatment window. Never depends on treatments. Re-evaluated and ended like the falling one: the moment the rise stalls (flat or falling), the readings stop or it no longer gets back in time, a low that came due meanwhile alerts at once; it doesn't restart the count. Off → every low repeats as without it. |
+
+**Automatic doses** (docs/50 "Alerts and prompts", docs/54 L1): a dose the pump or the loop gave by itself (auto
+basal, SmartGuard's auto corrections, AndroidAPS / Trio SMBs, Loop's automatic boluses, Control-IQ's automatic boluses)
+**never quiets any alert**: on a 780G about 26 auto corrections and 150 micro-boluses a day would hold every high for
+good (docs/51 D4). A **bolus she gave** (on the pump, through its app, or logged in Sukrara) quiets as `muteAfterInsulin`
+says, and counts in "· still high after insulin". The rule is kept where every path meets, **the automatic-dose guard**
+(`AutomaticDose`: Android `:core:model` `pump/`, Mac `SukraraCore/Pump/`; cases
+[`contracts/pump/cases/automatic.json`](../pump/cases/automatic.json)): every source that reads insulin from a pump or a
+loop (CareLink's markers and CSV, Nightscout's treatments, Tidepool's boluses, every pump source to come) asks it
+before an insulin record becomes a treatment; an automatic dose goes to the pump hub's automatic doses, which no alert
+rule reads. Only treatments quiet (the table above), so no path lets an automatic dose quiet. Unknown is automatic:
+where a source names its delivery types (CareLink `activationType`, the CSV's *Bolus Source*, Tidepool's `subType`),
+only the types she gives are boluses, so an unknown or missing type never quiets by a guess (a bolus missing from the
+chart costs her less than a high silenced by a dose she never gave). Nightscout flags only the loop's doses (`isSMB`,
+`type: SMB`, an `SMB` / `Temp Basal` / `Temporary Basal` event, `automatic: true`, tconnectsync's *Automatic Bolus*
+words), so a dose without a flag is hers. The alerts themselves don't change with a pump: a high still rings while the
+pump corrects (the card hides *Take insulin* then, contracts/graph/status.json, but the alert is the same). Timelines:
+`scenarios/pump.txt`.
 
 **Clear move in the readings** (#193; one function per platform, `TrendRate.clear` on Android and the Mac, both quiet
 rules; it reads the readings themselves, never the trend setting): the sensor's own rate lags by many minutes. On the owner's evening (#193, scenario `user.txt`) the values climbed 1–3
@@ -563,7 +581,10 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   it, §1), `clock back <length>` (the wearer's clock is set back: from then on it gets the scenario's time minus the
   length and stamps readings and treatments with it, and it is ticked at once, as the system's clock-change notice
   does; expectations stay on the scenario's minutes, which are also the monotonic clock the driver passes),
-  `carbs <g>`, `insulin <u>` (rapid, logged now), `delete carbs|insulin` (the newest one), `set <key>=<value> …`,
+  `carbs <g>`, `insulin <u>` (rapid, logged now), `pump <u> <source> [<field>=<value> …]` (an insulin record from a
+  pump or a loop, in the source's own marks, `_` for a space: `pump 0.6 carelink activationType=AUTOCORRECTION`,
+  `pump 0.3 nightscout isSMB=true`, `pump 0.075 hub`; the driver asks the automatic-dose guard, §2: a bolus she gave is
+  `insulin <u>`, an automatic dose reaches no alert input), `delete carbs|insulin` (the newest one), `set <key>=<value> …`,
   `mute <kind> [<length>]` (the notification's Mute with `muteMin` or a picked / typed length, read by the shared
   duration parser: `10`, `2h`, `1 h 30`; on a muted side: Change), `relax <kind>` (Remind less), `unmute <kind>` (Unmute /
   Alert me anyway), `unrelax <kind>` (Remind as usual), `mute all <length>|never` (Mute all), `unmute all` (Turn alerts

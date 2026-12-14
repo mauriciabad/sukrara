@@ -1,0 +1,74 @@
+# Pump users (docs/54 L1): automatic doses never quiet an alert; a bolus she gave on the pump quiets highs as rapid insulin does (format: SPEC.md §7; `pump` sends each record through the automatic-dose guard, §2 "Automatic doses")
+
+scenario Only automatic doses during a high: it rings and repeats as with nothing logged
+ 0  glucose 200  => High glucose
+ 2  pump 0.6 carelink activationType=AUTOCORRECTION
+ 5  pump 0.075 hub                                  # an auto basal pulse from a pump source
+ 7  pump 0.4 carelink activationType=AUTOCORRECTION
+15               => High glucose
+22  pump 0.5 carelink activationType=AUTO_BASAL
+30               => High glucose
+31
+
+scenario SMBs every 5 min during an extremely high: the alarm keeps its repeats (AndroidAPS, Trio, Loop)
+ 0  glucose 310  => Extremely high glucose
+ 1  pump 0.3 nightscout eventType=Correction_Bolus isSMB=true
+ 3  pump 0.3 nightscout eventType=Correction_Bolus type=SMB
+ 4  pump 0.2 nightscout eventType=SMB
+ 5               => Extremely high glucose
+ 6  pump 0.35 nightscout eventType=Correction_Bolus automatic=true
+10               => Extremely high glucose
+11
+
+scenario An automatic correction just before the high: the first alert comes at once
+ 0  glucose 170
+ 1  pump 0.5 carelink activationType=AUTOCORRECTION
+ 3  glucose 200  => High glucose
+ 4
+
+scenario Control-IQ's automatic bolus through tconnectsync, marked only by its words: no quiet
+ 0  glucose 200  => High glucose
+ 2  pump 0.9 nightscout eventType=Combo_Bolus notes=Automatic_Bolus enteredBy=Pump_(tconnectsync)
+15               => High glucose
+16
+
+scenario A delivery type Sukrara doesn't know counts as automatic: it never silences by a guess
+ 0  glucose 200  => High glucose
+ 2  pump 1.2 carelink activationType=UNDETERMINED
+ 4  pump 1 carelink                                 # no type at all
+ 6  pump 0.8 tidepool subType=something_new
+15               => High glucose
+16
+
+scenario A bolus she gave on the pump quiets highs for 60 min, as rapid insulin she logs
+ 0  glucose 200  => High glucose
+ 2  pump 3 carelink activationType=RECOMMENDED  => clear high
+15                                                  # would have been the repeat
+62               => High glucose · still high after insulin
+77               => High glucose · still high after insulin
+78
+
+scenario Automatic doses after her bolus aren't more insulin: the alert says "after insulin", not "after more insulin"
+ 0  glucose 200  => High glucose
+ 2  pump 2.5 carelink activationType=MANUAL  => clear high
+20  pump 0.4 carelink activationType=AUTOCORRECTION
+40  pump 0.6 carelink activationType=AUTOCORRECTION
+62               => High glucose · still high after insulin
+77               => High glucose · still high after insulin
+78
+
+scenario A bolus she gave through Nightscout quiets as rapid insulin; Loop's automatic one beside it doesn't
+ 0  glucose 260  => Very high glucose
+ 1  pump 0.4 nightscout eventType=Correction_Bolus automatic=true
+10               => Very high glucose
+12  pump 2 nightscout eventType=Correction_Bolus automatic=false  => clear very_high
+71                                                  # still quiet: the window runs from 12
+72               => Very high glucose · still high after insulin
+73
+
+scenario A follower: automatic doses quiet nothing there either
+mirror
+ 0  glucose 200  => High glucose; follower High glucose
+ 2  pump 0.6 carelink activationType=AUTOCORRECTION
+15               => High glucose; follower High glucose
+16

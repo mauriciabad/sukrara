@@ -79,8 +79,11 @@ object A11y {
         // the pill the card draws: an alert's, or the pump's action pill in its own words (StatusBadge.card)
         val pill = StatusBadge.card(model.status, model.pump, now, w)
         val alert =
-            (if (pill?.kind?.startsWith("pump-") == true) pill.text else status(model.status, now, w))
-                .takeIf { badge && face.state == GlucoseLook.State.VALUE }
+            when {
+                pill == null -> null
+                pill.kind.startsWith("pump-") -> pill.text
+                else -> status(model.status, now, w)
+            }.takeIf { badge && face.state == GlucoseLook.State.VALUE }
         // a sensor past its end whose readings keep arriving: its pill's words after the value (#3)
         val ended = w.sensorEndedSpoken(face.renew).takeIf { face.ended && age }
         return sentences(w, listOfNotNull(glucose, alert, ended))
