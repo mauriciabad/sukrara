@@ -1853,6 +1853,11 @@ CareLink (`tools/carelink-probe/fake.py`).
       (struck when old, gone when lost; TalkBack adds the active insulin), the Mac's menu bar "124 ↗ ⌇ 2.4u" in every
       layout (text, pill, sparkline left / right), struck when old, gone when lost, VoiceOver adds the sentence; off:
       glucose alone everywhere.
+- [ ] Tidepool's pump history (I7, Android): with a test Tidepool account holding only made-up pump data (Tidepool's
+      own examples: automated / temp / suspend basal, an automated bolus, a dual wave, a reservoir change and primes, an
+      alarm), *Import history* › Tidepool, then the synthetic pump attached: the imported days before the pump's own
+      data show their floor line (temp, suspend, automated), the dual wave's slow part, the alarm icon; nothing after
+      the pump's first data; importing again changes nothing; the automated bolus is no treatment.
 
 ## Q29 Website
 

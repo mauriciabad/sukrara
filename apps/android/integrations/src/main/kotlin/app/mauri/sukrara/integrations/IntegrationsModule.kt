@@ -28,6 +28,8 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.pump.PumpSource
+import app.mauri.sukrara.core.model.pump.PumpSourceInfo
+import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecureStore
@@ -223,6 +225,8 @@ class IntegrationsModule(
     miniMedPackage: String? = null,
     /** A debug build's fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), null = Medtronic's hosts (release: always). */
     careLinkServer: Pair<String, String>? = null,
+    /** Import history's pump rows to the pump hub's imported history (`PumpHubImpl.imported`). */
+    importedPump: suspend (PumpSourceInfo, PumpUpdate) -> Unit = { _, _ -> },
     /** A debug build's choice: CareLink's sign-in in the WebView even where an Auth Tab could open (release: never). */
     val careLinkWebView: Boolean = false,
     /** A debug build's `LIBREVIEW_WEB` fake page instead of LibreView's site in Import history (release: always null). */
@@ -481,6 +485,7 @@ class IntegrationsModule(
             progress = careLinkImport,
             appVersion = appVersion,
             last = lastImport,
+            pump = importedPump,
             leftOut = {
                 careLinkState.data
                     .first()

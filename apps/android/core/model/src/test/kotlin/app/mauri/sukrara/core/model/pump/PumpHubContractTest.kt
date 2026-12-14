@@ -256,4 +256,55 @@ class PumpHubContractTest {
         assertNull(PumpState.of(now, listOf(PumpFeed(src))).now(now))
         assertNull(PumpState.None.now(now))
     }
+
+    @Test
+    fun history() {
+        val cases =
+            doc
+                .getValue("history")
+                .jsonObject
+                .getValue("cases")
+                .jsonArray
+                .map { it.jsonObject }
+
+        fun ages(
+            o: JsonObject,
+            k: String,
+        ) = o.getValue(k).jsonArray.map { now - it.jsonPrimitive.long }
+
+        fun spans(o: JsonObject) =
+            o
+                .getValue("intervals")
+                .jsonArray
+                .map { it.jsonArray }
+                .map { now - it[0].jsonPrimitive.long to now - it[1].jsonPrimitive.long }
+
+        fun feed(
+            o: JsonObject,
+            info: PumpSourceInfo,
+            status: PumpStatus?,
+        ) = PumpFeed(
+            info,
+            status = status,
+            iob = ages(o, "iob").map { IobPoint(it, 1.0) },
+            doses = ages(o, "doses").map { AutoDose(it, 0.1, bolus = true) },
+            intervals = spans(o).map { (s, e) -> DeliveryInterval(DeliveryKind.Automated, s, e, rate = 1.0) },
+            alarms = ages(o, "alarms").map { PumpAlarm(AlarmKind.Occlusion, t = it, cleared = it) },
+            parts = ages(o, "parts").map { PumpPart(PartKind.Insulin, start = it) },
+        )
+        for (c in cases) {
+            val name = c.str("name")
+            val read = feed(c.getValue("read").jsonObject, info("ns"), PumpStatus(now))
+            val imported = feed(c.getValue("imported").jsonObject, info("tidepool", PumpRank.Imported), null)
+            val e = c.getValue("expect").jsonObject
+            for (st in listOf(PumpState.of(now, listOf(read, imported)), PumpState.of(now, listOf(imported, read)))) {
+                assertEquals(name, "ns", st.source?.id)
+                assertEquals(name, spans(e), st.intervals.map { it.start to it.end })
+                assertEquals(name, ages(e, "iob"), st.iob.map { it.t })
+                assertEquals(name, ages(e, "doses"), st.doses.map { it.t })
+                assertEquals(name, ages(e, "alarms"), st.alarms.map { it.t })
+                assertEquals(name, ages(e, "parts"), st.parts.map { it.start })
+            }
+        }
+    }
 }

@@ -1,0 +1,131 @@
+{
+  "_about": [
+    "Import history's Tidepool download: a pump's records → the pump stores' imported history (Android TidepoolHistory.pump;",
+    "TidepoolPumpTest in :integrations). Every datum is a made-up one in the shape of Tidepool's documented examples",
+    "(never real data). Each case: the datums, then the rows expected; a kind of row not listed = none. Times are UTC;",
+    "an interval is [start, end]; a bolus detail's 'record' is Tidepool's datum id (stored hashed with the source,",
+    "PumpRecord.id) and its treatment is the one TidepoolHistory.treatments makes of the same datum."
+  ],
+  "docs": {
+    "basal": "https://developer.tidepool.org/data-model/device-data/types/basal/",
+    "automated": "https://developer.tidepool.org/data-model/device-data/types/basal/automated.html",
+    "suppressed": "https://developer.tidepool.org/data-model/device-data/types/basal/suppressed.html",
+    "bolus": "https://developer.tidepool.org/data-model/device-data/types/bolus/",
+    "dual/square": "https://developer.tidepool.org/data-model/device-data/types/bolus/dual-square.html",
+    "alarm": "https://developer.tidepool.org/data-model/device-data/types/deviceEvent/alarm.html",
+    "prime": "https://developer.tidepool.org/data-model/device-data/types/deviceEvent/prime.html",
+    "reservoirChange": "https://developer.tidepool.org/data-model/device-data/types/deviceEvent/reservoirChange.html",
+    "status": "https://developer.tidepool.org/data-model/device-data/types/deviceEvent/status.html",
+    "dosingDecision, pumpSettingsOverride, automated bolus": "https://developer.tidepool.org/TidepoolApi/"
+  },
+  "cases": [
+    {
+      "name": "basal: each deliveryType an interval with its rate; a temp's percent; a 0 temp stays a temp; no or 0 duration left out; an unknown type stays unknown",
+      "data": [
+        {"type": "basal", "deliveryType": "automated", "time": "2026-11-10T08:00:00.000Z", "duration": 300000, "rate": 0.8, "id": "a1"},
+        {"type": "basal", "deliveryType": "scheduled", "time": "2026-11-10T08:05:00.000Z", "duration": 1800000, "rate": 1.0, "scheduleName": "Standard", "id": "a2"},
+        {"type": "basal", "deliveryType": "temp", "time": "2026-11-10T08:35:00.000Z", "duration": 1800000, "expectedDuration": 3600000, "rate": 0.5, "percent": 0.5,
+         "suppressed": {"type": "basal", "deliveryType": "scheduled", "rate": 1.0}, "id": "a3"},
+        {"type": "basal", "deliveryType": "temp", "time": "2026-11-10T09:05:00.000Z", "duration": 600000, "rate": 0, "id": "a4"},
+        {"type": "basal", "deliveryType": "suspend", "time": "2026-11-10T09:15:00.000Z", "duration": 1200000,
+         "suppressed": {"type": "basal", "deliveryType": "scheduled", "rate": 1.0}, "id": "a5"},
+        {"type": "basal", "deliveryType": "temp", "time": "2026-11-10T09:40:00.000Z", "duration": 0, "rate": 2.0, "id": "a6"},
+        {"type": "basal", "deliveryType": "scheduled", "time": "2026-11-10T09:45:00.000Z", "rate": 1.0, "id": "a7"},
+        {"type": "basal", "deliveryType": "something", "time": "2026-11-10T10:00:00.000Z", "duration": 300000, "rate": 0.3, "id": "a8"}
+      ],
+      "expect": {
+        "intervals": [
+          {"kind": "automated", "span": ["2026-11-10T08:00:00Z", "2026-11-10T08:05:00Z"], "rate": 0.8},
+          {"kind": "scheduled", "span": ["2026-11-10T08:05:00Z", "2026-11-10T08:35:00Z"], "rate": 1.0},
+          {"kind": "temp", "span": ["2026-11-10T08:35:00Z", "2026-11-10T09:05:00Z"], "expectedEnd": "2026-11-10T09:35:00Z", "rate": 0.5, "percent": 50},
+          {"kind": "temp", "span": ["2026-11-10T09:05:00Z", "2026-11-10T09:15:00Z"], "rate": 0},
+          {"kind": "suspended", "span": ["2026-11-10T09:15:00Z", "2026-11-10T09:35:00Z"]},
+          {"kind": "unknown", "span": ["2026-11-10T10:00:00Z", "2026-11-10T10:05:00Z"], "rate": 0.3}
+        ]
+      }
+    },
+    {
+      "name": "boluses: automated → an automatic dose; hers → pump details beside the treatment (the slow part, interrupted: delivered of programmed); unknown subType and Sukrara's own → nothing",
+      "data": [
+        {"type": "bolus", "subType": "automated", "normal": 0.35, "time": "2026-11-10T12:00:00.000Z", "id": "b1"},
+        {"type": "bolus", "subType": "normal", "normal": 2.0, "time": "2026-11-10T12:30:00.000Z", "id": "b2"},
+        {"type": "bolus", "subType": "normal", "normal": 1.5, "expectedNormal": 4.0, "time": "2026-11-10T13:00:00.000Z", "id": "b3"},
+        {"type": "bolus", "subType": "square", "extended": 3.0, "duration": 7200000, "time": "2026-11-10T14:00:00.000Z", "id": "b4"},
+        {"type": "bolus", "subType": "dual/square", "normal": 6.25, "extended": 5.75, "expectedExtended": 8.625, "duration": 23400000, "expectedDuration": 35100000,
+         "time": "2026-11-10T18:00:00.000Z", "id": "b5"},
+        {"type": "bolus", "subType": "something", "normal": 1.0, "time": "2026-11-10T19:00:00.000Z", "id": "b6"},
+        {"type": "bolus", "subType": "normal", "normal": 2.5, "time": "2026-11-10T20:00:00.000Z", "id": "b7",
+         "origin": {"id": "sukrara-tr-6f1c2b9a-0d3e-4c5f-8a7b-0123456789ab", "name": "app.mauri.sukrara"}}
+      ],
+      "expect": {
+        "doses": [{"t": "2026-11-10T12:00:00Z", "units": 0.35, "bolus": true}],
+        "boluses": [
+          {"record": "b2", "t": "2026-11-10T12:30:00Z", "delivered": 2.0, "programmed": 2.0, "ended": "completed"},
+          {"record": "b3", "t": "2026-11-10T13:00:00Z", "delivered": 1.5, "programmed": 4.0},
+          {"record": "b4", "t": "2026-11-10T14:00:00Z", "delivered": 3.0, "programmed": 3.0, "extUnits": 3.0, "extMinutes": 120, "ended": "completed"},
+          {"record": "b5", "t": "2026-11-10T18:00:00Z", "delivered": 12.0, "programmed": 14.875, "extUnits": 5.75, "extMinutes": 390}
+        ]
+      }
+    },
+    {
+      "name": "deviceEvent: reservoir and set changes as parts (one set change's primes once), alarms cleared at their time, a pause by hand, overrides as modes; anything else nothing",
+      "data": [
+        {"type": "deviceEvent", "subType": "reservoirChange", "time": "2026-11-11T07:00:00.000Z", "id": "d1"},
+        {"type": "deviceEvent", "subType": "prime", "primeTarget": "tubing", "volume": 12.4, "time": "2026-11-11T07:02:00.000Z", "id": "d2"},
+        {"type": "deviceEvent", "subType": "prime", "primeTarget": "cannula", "volume": 0.5, "time": "2026-11-11T07:05:00.000Z", "id": "d3"},
+        {"type": "deviceEvent", "subType": "prime", "primeTarget": "cannula", "volume": 0.3, "time": "2026-11-14T07:00:00.000Z", "id": "d4"},
+        {"type": "deviceEvent", "subType": "alarm", "alarmType": "occlusion", "time": "2026-11-11T09:00:00.000Z", "id": "d5"},
+        {"type": "deviceEvent", "subType": "alarm", "alarmType": "low_insulin", "time": "2026-11-11T10:00:00.000Z", "id": "d6"},
+        {"type": "deviceEvent", "subType": "alarm", "alarmType": "over_limit", "time": "2026-11-11T11:00:00.000Z", "id": "d7"},
+        {"type": "deviceEvent", "subType": "alarm", "alarmType": "something", "time": "2026-11-11T11:30:00.000Z", "id": "d8"},
+        {"type": "deviceEvent", "subType": "status", "status": "suspended", "duration": 1800000, "reason": {"suspended": "manual", "resumed": "manual"},
+         "time": "2026-11-11T12:00:00.000Z", "id": "d9"},
+        {"type": "basal", "deliveryType": "suspend", "time": "2026-11-11T12:00:00.000Z", "duration": 1800000, "id": "d10"},
+        {"type": "deviceEvent", "subType": "status", "status": "suspended", "duration": 900000, "reason": {"suspended": "automatic", "resumed": "automatic"},
+         "time": "2026-11-11T15:00:00.000Z", "id": "d11"},
+        {"type": "basal", "deliveryType": "suspend", "time": "2026-11-11T15:00:00.000Z", "duration": 900000, "id": "d12"},
+        {"type": "deviceEvent", "subType": "pumpSettingsOverride", "overrideType": "sleep", "method": "automatic", "duration": 28800000,
+         "time": "2026-11-11T22:00:00.000Z", "id": "d13"},
+        {"type": "deviceEvent", "subType": "pumpSettingsOverride", "overrideType": "physicalActivity", "overridePreset": "Running", "method": "manual",
+         "duration": 3600000, "expectedDuration": 5400000, "time": "2026-11-12T17:00:00.000Z", "id": "d14"},
+        {"type": "deviceEvent", "subType": "pumpSettingsOverride", "overrideType": "custom", "duration": 3600000, "time": "2026-11-12T19:00:00.000Z", "id": "d15"},
+        {"type": "deviceEvent", "subType": "calibration", "value": 6.1, "units": "mmol/L", "time": "2026-11-12T20:00:00.000Z", "id": "d16"}
+      ],
+      "expect": {
+        "parts": [
+          {"kind": "insulin", "start": "2026-11-11T07:00:00Z"},
+          {"kind": "site", "start": "2026-11-11T07:02:00Z"},
+          {"kind": "site", "start": "2026-11-14T07:00:00Z"}
+        ],
+        "alarms": [
+          {"kind": "occlusion", "t": "2026-11-11T09:00:00Z"},
+          {"kind": "insulin_low", "t": "2026-11-11T10:00:00Z"},
+          {"kind": "other", "code": "over_limit", "t": "2026-11-11T11:00:00Z"}
+        ],
+        "intervals": [
+          {"kind": "suspended", "span": ["2026-11-11T12:00:00Z", "2026-11-11T12:30:00Z"], "why": "person"},
+          {"kind": "suspended", "span": ["2026-11-11T15:00:00Z", "2026-11-11T15:15:00Z"]}
+        ],
+        "modes": [
+          {"kind": "pause", "span": ["2026-11-11T12:00:00Z", "2026-11-11T12:30:00Z"], "by": "person"},
+          {"kind": "sleep", "span": ["2026-11-11T22:00:00Z", "2026-11-12T06:00:00Z"], "by": "automation"},
+          {"kind": "less", "name": "Running", "span": ["2026-11-12T17:00:00Z", "2026-11-12T18:00:00Z"], "expectedEnd": "2026-11-12T18:30:00Z", "by": "person"}
+        ]
+      }
+    },
+    {
+      "name": "dosingDecision: a loop's active insulin at its own time, a minus kept; one without it nothing",
+      "data": [
+        {"type": "dosingDecision", "reason": "loop", "time": "2026-11-12T08:00:00.000Z", "insulinOnBoard": {"time": "2026-11-12T07:59:30.000Z", "amount": 1.25}, "id": "e1"},
+        {"type": "dosingDecision", "reason": "loop", "time": "2026-11-12T08:05:00.000Z", "insulinOnBoard": {"amount": -0.3}, "id": "e2"},
+        {"type": "dosingDecision", "reason": "loop", "time": "2026-11-12T08:10:00.000Z", "id": "e3"}
+      ],
+      "expect": {
+        "iob": [
+          {"t": "2026-11-12T07:59:30Z", "units": 1.25},
+          {"t": "2026-11-12T08:05:00Z", "units": -0.3}
+        ]
+      }
+    }
+  ]
+}

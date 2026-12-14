@@ -1782,6 +1782,19 @@ the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   person: Android deletes the pump rows with the readings; the Mac keeps them with that person's history and brings
   them back when they are read again.
 
+- **Imported pump history** (I7, Android: Import history's Tidepool download, `TidepoolHistory.pump`;
+  contracts/history/tidepool-pump.json): Tidepool's `basal` comes back as delivery intervals (automated, scheduled,
+  temp with its percent, suspend; an unknown type stays unknown; no duration or 0, a cancelled temp, left out),
+  `automated` boluses as automatic doses (never treatments), her boluses' pump details beside their treatments
+  (delivered of programmed when interrupted, a square or dual wave's slow part), a reservoir change as an insulin part,
+  a prime (tubing, cannula; one set change once) as a site part, alarms by kind (cleared at their own time: history),
+  a suspend by hand as a pause, overrides (sleep, exercise → less, pre-meal → more) as modes, and a loop's
+  `dosingDecision` active insulin as the active-insulin series (a pump uploaded without a loop has none: no area). The
+  rows are a pump source of rank *imported* (`pump.db`, replayed at start), never read on its own: they fill the
+  chart's floor line, area and marks before the live pump source's first data (`PumpHistory`, contracts/pump "Imported
+  history"), so nothing counts twice, and importing again changes nothing. Without a live pump source nothing pump is
+  drawn yet (the card needs a status). The hub keeps 15 days, so older days wait for the stored history's reader.
+
 - **Every card is a pump card** (G7; every card surface of contracts/graph/surfaces/surfaces.json): Android's app panel,
   the three home-screen widgets at every size, the notification's card and the lock-screen widget (each from the pump
   hub through `PumpCard.forCard`), the Mac's menu-bar card and its three widgets (the snapshot carries the pump card)
@@ -1990,7 +2003,9 @@ as the pump reports insulin flowing again. *Old* / *no data* leave as soon as fr
 body changes with *Shape* (S2). With no pump source attached the card is the glucose card it always was; the debug
 synthetic pump and the MiniMed source (I2) attach one: leaving MiniMed as the source (or CareLink signed out)
 detaches its pump (its rows stay as history; the card is the glucose card again), choosing it again attaches it and the
-card has its day back. A blank CareLink answer (MiniMed Mobile offline) sends nothing: the pump data turns old and then
+card has its day back. An imported pump history (Import history from Tidepool) is history only: it shows under a
+live pump source's data and has no state to leave; importing again changes nothing, and it goes with a change of
+person like the readings. A blank CareLink answer (MiniMed Mobile offline) sends nothing: the pump data turns old and then
 lost by its own clock and comes back fresh with the next answer. A Safe Basal, Temp Target, suspend or *No delivery*
 ends at the first answer that no longer says it. Settings › Insulin pump: its row shows while a pump is
 linked or *I use an insulin pump* is on; the switch on its page turns it off (the rows go, the overview's row with
@@ -2942,7 +2957,7 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   the dose, so it comes back as it was.
 - **From Tidepool** (signed in on the Tidepool page; *Sign in to Tidepool first* opens it; "Download everything from
   ana@example.com"): Tidepool's data API, one request per 4 weeks (`GET /data/{userId}`, types cbg, bolus, insulin,
-  food, wizard), newest first, back until 13 of them in a row hold nothing (a year without data: the account's start;
+  food, wizard, basal, deviceEvent, dosingDecision), newest first, back until 13 of them in a row hold nothing (a year without data: the account's start;
   never before 2005), each stored as it comes, then one for the notes of all of it (`GET /message/notes/{userId}`), one
   second apart; the card says how far back it got ("Back to 22 Sep 2025", a moving bar: the end isn't known ahead); a 429 / 503 waits for Tidepool's `Retry-After` (30 s without one,
   at most 2 min) and tries again, three times. Readings come back in mg/dL (Tidepool's factor 18.01559, so what Sukrara
@@ -2950,7 +2965,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   subType) or an injection is insulin (long / intermediate
   acting → long), food and a bolus calculator's carbs (grams) are carbs, a datum's notes are the treatment's note, a
   Tidepool note (not a reply) is a note. A treatment Sukrara sent (`origin.id` `sukrara-tr-<id>`) comes back with its
-  own id. Not read: finger-sticks, basal and other pump records (Sukrara has no record for them).
+  own id. A pump's records come back as the pump's history ([Insulin pump](#insulin-pump-both-apps) "Imported pump
+  history"). Not read: finger-sticks, `pumpSettings`, `pumpStatus` (the pump now: nothing for past days).
 - **From LibreView** (docs/52 "LibreView in Sukrara", "LibreView's real download"; `LibreViewWeb`,
   `LibreViewDownloadActivity`): LibreView has no
   way for an app to download the account's history (its app API only uploads; `glucoseHistory` gives report summaries;

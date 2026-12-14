@@ -195,8 +195,9 @@ already has (Settings › Share with apps › Import history, and setup's *Bring
 | Mapping back: cbg (mmol/L × 18.01559, Tidepool's factor: what Sukrara sent returns as the same mg/dL), bolus normal + extended and `insulin` (long / intermediate → long-acting) as insulin, `food` net grams and a `wizard`'s `carbInput` as carbs, datum notes, notes (not replies) as note entries; an entry Sukrara sent (`origin.id` `sukrara-tr-<id>`) returns with its id | `history/TidepoolHistory.kt` |
 | Rate: one request a second; a 429 / 503 waits for `Retry-After` (30 s without, at most 2 min), three tries; progress per week | `history/HistoryImporter.kt`; `HistoryImporterTest` (MockWebServer) |
 | Imported readings and entries never go back up (to Tidepool or any service) | `TidepoolUploader` and every other uploader filter them; `TidepoolUploaderTest` |
+| *2026-12-14, pump I7:* `basal`, `deviceEvent`, `dosingDecision` too: a pump's records as the pump's imported history (intervals, automatic doses, bolus details, parts, alarms, modes, a loop's active insulin; [50](50-pump-users.md) "In Sukrara" I7) | `TidepoolHistory.pump`; `contracts/history/tidepool-pump.json`, `TidepoolPumpTest` |
 
 | Discarded | Why |
 |---|---|
-| `smbg`, `basal`, pump settings and the rest of a pump's records | Sukrara has no record for them |
+| `smbg`, `pumpSettings`, `pumpStatus` | no record for a finger-stick; the pump's settings and its state now aren't history |
 | Re-uploading imported history to Tidepool (or anywhere) | the service has it already or got it from the same place: a second copy counts twice |

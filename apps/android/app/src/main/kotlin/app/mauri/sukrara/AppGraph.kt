@@ -904,6 +904,7 @@ class AppGraph(
             libreLinkUpServer = BuildVariant.libreLinkUpServer(app),
             miniMedPackage = BuildVariant.miniMedPackage(app),
             careLinkServer = BuildVariant.careLinkServer(app),
+            importedPump = { info, u -> monitor.pumpHubImpl.imported(info, u) },
             careLinkWebView = BuildVariant.careLinkWebView(app),
             libreViewWeb = BuildVariant.libreViewWeb(app),
             // a lost one only makes each watch follow the app's settings again

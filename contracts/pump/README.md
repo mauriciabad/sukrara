@@ -156,7 +156,8 @@ family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolu
 - **Fresh by its own cadence,** struck apart from glucose: old from `max(300, every + delay + 60)` s (glucose's rule,
   contracts/graph/freshness), lost from `max(3600, 2 × old)` (Nightscout's urgent "Last Clock" at 1 h).
 - **One source at a time:** the highest-ranked fresh one (ties: the newer); none fresh: the one heard last; none
-  heard: the highest rank. Re-picked every minute, so an old source hands over without a new update.
+  heard: the highest rank. Re-picked every minute, so an old source hands over without a new update. An imported
+  history (rank `imported`) is never read on its own (below).
 - **What the renderer reads** (`PumpState.now(now, params)` → `PumpNow`): the link and its age, the rate and the flow
   (the rate's window at the last contact: old data shows the last rate known, struck; the flow by the clock), her
   usual, *Full at*, her typical peak, the overrides, the running modes, the bolus, active insulin, the alarm. A status
@@ -164,6 +165,16 @@ family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolu
   follower may not have, PROTOCOL-v2 "Pump") gives them as sent (`cases/hub.json` `said`). The
   settings this needs (`PumpParams`: window 30 min, corrections on, *Full at* = twice her usual, the day from 07:00)
   are defaults until S1 makes them settings.
+
+## Imported history
+
+Import history's pump rows (Android's Tidepool download: `contracts/history/tidepool-pump.json`) are a source of rank
+`imported`, stored and replayed like an attached source (`PumpHubImpl.imported`), never picked. They fill the time
+before the read source's data (`PumpHistory.under`; `cases/hub.json` `history`): its rows before the read source's
+first insulin row (active insulin, automatic doses, intervals, bolus details) go under it, an interval or mode crossing
+that moment ends there, nothing after it. So the same insulin never counts twice (one source per moment), and a
+second import upserts the same keys. A read source with no insulin rows yet takes the whole history. With no live
+pump source nothing is drawn: the card's pump part needs a status (a renderer matter for later).
 
 ## The stores
 

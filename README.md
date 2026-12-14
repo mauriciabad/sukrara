@@ -199,7 +199,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Your doctor or clinic still gets your data through LibreView or Tidepool.
 - Bring your history back: everything Tidepool, LibreView (you sign in on LibreView's own page inside Sukrara and tap
   its download: the whole file comes straight in, no Downloads folder or file picker) or a file holds, years of it,
-  with progress and *Stop*; CareLink's last 90 days, all it keeps (downloaded with the MiniMed source's CareLink
+  with progress and *Stop* (from Tidepool also your pump's basal, automatic doses, set changes and alarms, under the
+  pump's live data); CareLink's last 90 days, all it keeps (downloaded with the MiniMed source's CareLink
   sign-in, or its export file: glucose, manual boluses and meals, never automatic doses) (Settings › Share with apps ›
   Import history). A CSV you open with Sukrara (*Open* on your browser's download, *Open with* in Files) is imported at
   once. Your own Nightscout site brings back everything it has by itself once, at setup or its first connection (it goes

@@ -9,6 +9,12 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.AutoDose
+import app.mauri.sukrara.core.model.pump.DeliveryKind
+import app.mauri.sukrara.core.model.pump.PartKind
+import app.mauri.sukrara.core.model.pump.PumpRank
+import app.mauri.sukrara.core.model.pump.PumpSourceInfo
+import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
@@ -65,7 +71,17 @@ class HistoryImporterTest {
     private fun resource(name: String) = javaClass.getResource("/history/$name")!!.readText()
 
     private fun importer() =
-        HistoryImporter(store, { block -> tidepool.withAccount(block) }, clock, Dispatchers.Unconfined, pause = { waits += it })
+        HistoryImporter(
+            store,
+            { block -> tidepool.withAccount(block) },
+            clock,
+            Dispatchers.Unconfined,
+            pause = { waits += it },
+            pump = { info, u -> pumped += info to u },
+        )
+
+    /** What the import handed the pump hub's imported history. */
+    private val pumped = mutableListOf<Pair<PumpSourceInfo, PumpUpdate>>()
 
     private suspend fun all() = readings.range(now - Duration.ofDays(4 * 365), now + Duration.ofDays(1))
 
@@ -86,7 +102,9 @@ class HistoryImporterTest {
            "time":"2026-11-10T22:00:00.000Z","id":"i1"},
           {"type":"food","nutrition":{"carbohydrate":{"net":45,"units":"grams"}},"time":"2026-11-10T13:10:00.000Z","id":"f1",
            "notes":["pasta"]},
-          {"type":"wizard","carbInput":30,"time":"2026-11-11T12:00:00.000Z","id":"w1"}
+          {"type":"wizard","carbInput":30,"time":"2026-11-11T12:00:00.000Z","id":"w1"},
+          {"type":"basal","deliveryType":"automated","rate":0.8,"duration":300000,"time":"2026-11-10T13:15:00.000Z","id":"p1"},
+          {"type":"deviceEvent","subType":"reservoirChange","time":"2026-11-10T07:00:00.000Z","id":"p2"}
         ]"""
 
     @Before
@@ -383,9 +401,17 @@ class HistoryImporterTest {
             // the loop's automatic bolus is never a treatment (it would quiet highs)
             assertEquals(1, treatments.all.count { it.treatment.kind == TreatmentKind.RapidInsulin })
             assertTrue(treatments.all.all { it.importedFrom == ImportSource.Tidepool })
+            // the pump's records to the imported history: the automatic bolus a dose, the basal an interval, the change a part
+            val (info, u) = pumped.single()
+            assertEquals(PumpRank.Imported, info.rank)
+            assertEquals(listOf(AutoDose(Instant.parse("2026-11-10T13:20:00Z").epochSecond, 0.4, bolus = true)), u.doses)
+            assertEquals(listOf(DeliveryKind.Automated), u.intervals.map { it.kind })
+            assertEquals(listOf(PartKind.Insulin), u.parts.map { it.kind })
 
             importer.importTidepool()
             assertEquals(0, (importer.state.value as ImportState.Done).tally.added)
+            // the same rows again: the stores' keys keep them once
+            assertEquals(u, pumped.last().second)
         }
 
     @Test

@@ -180,9 +180,11 @@ public struct PumpFeed: Hashable, Sendable {
     }
 }
 
-/// Which source the hub reads: the highest-ranked fresh one; with none fresh, the one heard last.
+/// Which source the hub reads: the highest-ranked fresh one; with none fresh, the one heard last. An imported history
+/// (`PumpRank.imported`) is never read on its own: it fills the time before the read source's data (`PumpHistory`).
 public enum PumpPick {
-    public static func pick(_ now: Int64, feeds: [PumpFeed]) -> PumpFeed? {
+    public static func pick(_ now: Int64, feeds all: [PumpFeed]) -> PumpFeed? {
+        let feeds = all.filter { $0.info.rank != .imported }
         let heard = feeds.filter { $0.status != nil }
         let fresh = heard.filter { PumpFresh.link(now, t: $0.status!.t, info: $0.info) == .fresh }
         if !fresh.isEmpty {
@@ -196,6 +198,53 @@ public enum PumpPick {
             }
         }
         return feeds.min { $0.info.rank < $1.info.rank }
+    }
+}
+
+/// An imported pump history (Android's Import history from Tidepool, rank `imported`) under the source the hub reads
+/// (contracts/pump/README.md "Imported history"; cases/hub.json `history`): its rows from before the read source's first
+/// insulin row (`cut`: active insulin, automatic doses, delivery intervals, bolus details) fill that time, an interval
+/// crossing it ends there. After it only the read source speaks, so nothing counts twice; a read source with no insulin
+/// rows yet takes the whole history.
+public enum PumpHistory {
+    /// Where the read source's own insulin data starts; nil = it has none.
+    public static func cut(_ f: PumpFeed) -> Int64? {
+        [
+            f.iob.map(\.t).min(), f.doses.map(\.t).min(), f.intervals.map(\.start).min(), f.boluses.map(\.t).min(),
+        ].compactMap { $0 }.min()
+    }
+
+    /// `read` with `imported` histories' rows before its `cut` under it, every series oldest first.
+    public static func under(_ read: PumpFeed, imported: [PumpFeed]) -> PumpFeed {
+        if imported.isEmpty { return read }
+        let cut = cut(read) ?? Int64.max
+        func ends(_ end: Int64?) -> Int64 { end.map { min($0, cut) } ?? cut }
+        var f = read
+        for h in imported {
+            f.iob += h.iob.filter { $0.t < cut }
+            f.doses += h.doses.filter { $0.t < cut }
+            f.intervals += h.intervals.filter { $0.start < cut }.map { i in
+                var i = i
+                i.end = ends(i.end)
+                return i
+            }
+            f.modes += h.modes.filter { $0.start < cut }.map { m in
+                var m = m
+                m.end = ends(m.end)
+                return m
+            }
+            f.parts += h.parts.filter { $0.start < cut }
+            f.alarms += h.alarms.filter { $0.t < cut }
+            f.boluses += h.boluses.filter { $0.t < cut }
+        }
+        f.iob.sort { $0.t < $1.t }
+        f.doses.sort { $0.t < $1.t }
+        f.intervals.sort { $0.start < $1.start }
+        f.modes.sort { $0.start < $1.start }
+        f.parts.sort { $0.start < $1.start }
+        f.alarms.sort { $0.t < $1.t }
+        f.boluses.sort { $0.t < $1.t }
+        return f
     }
 }
 
@@ -246,7 +295,8 @@ public struct PumpState: Hashable, Sendable {
 
     /// The state of the feed `PumpPick` chooses at `now`.
     public static func of(_ now: Int64, feeds: [PumpFeed]) -> PumpState {
-        guard let f = PumpPick.pick(now, feeds: feeds) else { return .none }
+        guard let read = PumpPick.pick(now, feeds: feeds) else { return .none }
+        let f = PumpHistory.under(read, imported: feeds.filter { $0.info.rank == .imported })
         var s = PumpState()
         s.source = f.info
         s.status = f.status

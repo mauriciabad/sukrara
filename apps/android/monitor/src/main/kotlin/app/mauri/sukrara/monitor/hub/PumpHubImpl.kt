@@ -94,9 +94,43 @@ class PumpHubImpl(
                     }
                     feeds[id] = f
                 }
+                // an imported history that came before: stored now, it replays from here on
+                for ((id, us) in pending) {
+                    val info = feeds[id]?.info ?: continue
+                    safe("attach $id") { store.attach(info) }
+                    var f = replayed(info, now)
+                    for (u in us) {
+                        safe("store $id") { store.store(info, u) }
+                        f = f.apply(u, now)
+                    }
+                    feeds[id] = f
+                }
                 pending.clear()
                 publish()
             }
+        }
+    }
+
+    /**
+     * Import history's pump rows ([info]'s rank [app.mauri.sukrara.core.model.pump.PumpRank.Imported]): stored and kept
+     * replaying at start like an attached source, never read on its own: they fill the time before the read source's
+     * data ([app.mauri.sukrara.core.model.pump.PumpHistory]). A second import of the same rows changes nothing (keys).
+     */
+    suspend fun imported(
+        info: PumpSourceInfo,
+        u: PumpUpdate,
+    ) = withContext(serial) {
+        lock.withLock {
+            val id = info.id
+            val s = store
+            if (s == null) {
+                pending.getOrPut(id) { mutableListOf() } += u
+            } else {
+                safe("attach $id") { s.attach(info) }
+                safe("store $id") { s.store(info, u) }
+            }
+            feeds[id] = (feeds[id] ?: PumpFeed(info)).apply(u, now())
+            publish()
         }
     }
 

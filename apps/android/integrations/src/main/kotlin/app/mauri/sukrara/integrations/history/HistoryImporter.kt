@@ -8,6 +8,8 @@ import app.mauri.sukrara.core.data.history.FillStatus
 import app.mauri.sukrara.core.data.history.HistoryFill
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.pump.PumpSourceInfo
+import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.ImportSource
@@ -180,6 +182,12 @@ class HistoryImporter(
     private val leftOut: suspend () -> Instant? = { null },
     /** The last import's outcome (typed state file `history-import-last`): Import history shows it after its card. */
     private val last: StateStore<LastImport> = InMemoryLastImport(),
+    /**
+     * A pump's history brought back (Tidepool's basal, automatic doses, bolus details, parts, alarms, modes, active
+     * insulin: [TidepoolHistory.pump]) to the pump hub's imported history (`PumpHubImpl.imported`): stored, and drawn
+     * where the live pump source has nothing yet.
+     */
+    private val pump: suspend (PumpSourceInfo, PumpUpdate) -> Unit = { _, _ -> },
 ) {
     private val mutableState = MutableStateFlow<ImportState>(ImportState.Idle)
     val state: StateFlow<ImportState> = mutableState.asStateFlow()
@@ -599,6 +607,7 @@ class HistoryImporter(
         val source = ImportSource.Tidepool
         val sink = Sink(ImportTally())
         val now = clock.now()
+        var pumpTotal = 0
         mutableState.value = ImportState.Running(source, 0, 0, sink.tally, reached = now)
         try {
             runSteps(source, { sink.tally }) {
@@ -614,8 +623,14 @@ class HistoryImporter(
                             val data = politely { client.data(from, to, TidepoolHistory.TYPES) }
                             val readings = TidepoolHistory.readings(data)
                             val treatments = TidepoolHistory.treatments(data)
-                            if (readings.isEmpty() && treatments.isEmpty()) empty++ else empty = 0
-                            if (readings.isNotEmpty() || treatments.isNotEmpty()) oldest = from
+                            val pumped = TidepoolHistory.pump(data)
+                            val rows = pumpRows(pumped)
+                            if (readings.isEmpty() && treatments.isEmpty() && rows == 0) empty++ else empty = 0
+                            if (readings.isNotEmpty() || treatments.isNotEmpty() || rows > 0) oldest = from
+                            if (rows > 0) {
+                                pump(TidepoolHistory.INFO, pumped)
+                                pumpTotal += rows
+                            }
                             sink.readings(readings)
                             sink.flush()
                             sink.treatments(treatments)
@@ -638,8 +653,11 @@ class HistoryImporter(
             fail(source, ImportFailure.Network(UserErrors.of(e)), sink.tally)
         }
         val tally = sink.tally
-        log("import tidepool: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here")
+        log("import tidepool: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, $pumpTotal pump rows")
     }
+
+    private fun pumpRows(u: PumpUpdate) =
+        u.iob.size + u.doses.size + u.intervals.size + u.modes.size + u.parts.size + u.alarms.size + u.boluses.size
 
     /**
      * Downloads the last [HistoryImport.RECENT] from CareLink's report API (docs/52 H2) with the MiniMed source's session:

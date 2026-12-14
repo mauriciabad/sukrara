@@ -311,4 +311,51 @@ class PumpHubTest {
                 1e-9,
             )
         }
+
+    @Test
+    fun anImportedHistoryIsStoredReplayedAndFillsBeforeTheLiveSource() =
+        runTest {
+            val store = FakePumpStore()
+            val tp = PumpSourceInfo("tidepool", null, PumpAlgorithm.Unknown, caps, PumpRank.Imported, everyS = 0, delayS = 0)
+            val old = now() - 3 * 3600
+            val hub = hub()
+            // imported before the history opens: kept, stored once it does
+            hub.imported(tp, PumpUpdate(iob = listOf(IobPoint(old, 2.0))))
+            runCurrent()
+            // never read on its own
+            assertNull(hub.state.value.source)
+            hub.open(store)
+            runCurrent()
+            assertEquals(listOf("tidepool"), store.attached().map { it.id })
+            hub.imported(tp, PumpUpdate(iob = listOf(IobPoint(old + 600, 1.5), IobPoint(now() - 60, 9.0))))
+            runCurrent()
+            assertEquals(3, store.rows("tidepool")!!.iob.size)
+
+            // a live source: the history fills only the time before its own data
+            val mm = pump("minimed", PumpRank.PhoneApp)
+            backgroundScope.launch { hub.attach(mm) }
+            runCurrent()
+            mm.emitted.emit(status(1.2).copy(iob = listOf(IobPoint(now() - 1800, 1.2))))
+            runCurrent()
+            assertEquals(
+                "minimed",
+                hub.state.value.source
+                    ?.id,
+            )
+            assertEquals(
+                listOf(2.0, 1.5, 1.2),
+                hub.state.value.iob
+                    .map { it.units },
+            )
+
+            // the next start replays both
+            val next = hub()
+            next.open(store)
+            runCurrent()
+            assertEquals(
+                listOf(2.0, 1.5, 1.2),
+                next.state.value.iob
+                    .map { it.units },
+            )
+        }
 }

@@ -189,17 +189,89 @@ data class PumpFeed(
     }
 }
 
-/** Which source the hub reads: the highest-ranked fresh one; with none fresh, the one heard last. */
+/**
+ * Which source the hub reads: the highest-ranked fresh one; with none fresh, the one heard last. An imported history
+ * ([PumpRank.Imported]) is never read on its own: it fills the time before the read source's data ([PumpHistory]).
+ */
 object PumpPick {
     fun pick(
         now: Long,
-        feeds: List<PumpFeed>,
+        all: List<PumpFeed>,
     ): PumpFeed? {
+        val feeds = all.filter { it.info.rank != PumpRank.Imported }
         val heard = feeds.filter { it.status != null }
         val fresh = heard.filter { PumpFresh.link(now, it.status!!.t, it.info) == PumpLink.Fresh }
         if (fresh.isNotEmpty()) return fresh.minWith(compareBy<PumpFeed> { it.info.rank.ordinal }.thenByDescending { it.status!!.t })
         if (heard.isNotEmpty()) return heard.minWith(compareByDescending<PumpFeed> { it.status!!.t }.thenBy { it.info.rank.ordinal })
         return feeds.minByOrNull { it.info.rank.ordinal }
+    }
+}
+
+/**
+ * An imported pump history (Import history's Tidepool, rank [PumpRank.Imported]) under the source the hub reads
+ * (contracts/pump/README.md "Imported history"; cases/hub.json `history`): its rows from before the read source's first
+ * insulin row ([cut]: active insulin, automatic doses, delivery intervals, bolus details) fill that time, an interval
+ * crossing it ends there. After it only the read source speaks, so nothing counts twice; a read source with no insulin
+ * rows yet takes the whole history.
+ */
+object PumpHistory {
+    /** Where the read source's own insulin data starts; null = it has none. */
+    fun cut(f: PumpFeed): Long? =
+        listOfNotNull(
+            f.iob.minOfOrNull { it.t },
+            f.doses.minOfOrNull { it.t },
+            f.intervals.minOfOrNull { it.start },
+            f.boluses.minOfOrNull { it.t },
+        ).minOrNull()
+
+    /** [read] with [imported] histories' rows before its [cut] under it, every series oldest first. */
+    fun under(
+        read: PumpFeed,
+        imported: List<PumpFeed>,
+    ): PumpFeed {
+        if (imported.isEmpty()) return read
+        val cut = cut(read) ?: Long.MAX_VALUE
+
+        fun ends(end: Long?) = end?.let { minOf(it, cut) } ?: cut
+        val hs =
+            imported.map { h ->
+                h.copy(
+                    iob = h.iob.filter { it.t < cut },
+                    doses = h.doses.filter { it.t < cut },
+                    intervals =
+                        h.intervals.filter { it.start < cut }.map {
+                            if (it.end != null &&
+                                it.end <= cut
+                            ) {
+                                it
+                            } else {
+                                it.copy(end = ends(it.end))
+                            }
+                        },
+                    modes =
+                        h.modes.filter { it.start < cut }.map {
+                            if (it.end != null && it.end <= cut) {
+                                it
+                            } else {
+                                it.copy(
+                                    end = ends(it.end),
+                                )
+                            }
+                        },
+                    parts = h.parts.filter { it.start < cut },
+                    alarms = h.alarms.filter { it.t < cut },
+                    boluses = h.boluses.filter { it.t < cut },
+                )
+            }
+        return read.copy(
+            iob = (hs.flatMap { it.iob } + read.iob).sortedBy { it.t },
+            doses = (hs.flatMap { it.doses } + read.doses).sortedBy { it.t },
+            intervals = (hs.flatMap { it.intervals } + read.intervals).sortedBy { it.start },
+            modes = (hs.flatMap { it.modes } + read.modes).sortedBy { it.start },
+            parts = (hs.flatMap { it.parts } + read.parts).sortedBy { it.start },
+            alarms = (hs.flatMap { it.alarms } + read.alarms).sortedBy { it.t },
+            boluses = (hs.flatMap { it.boluses } + read.boluses).sortedBy { it.t },
+        )
     }
 }
 
@@ -290,9 +362,10 @@ data class PumpState(
             now: Long,
             feeds: List<PumpFeed>,
         ): PumpState {
-            val f = PumpPick.pick(now, feeds) ?: return None
+            val read = PumpPick.pick(now, feeds) ?: return None
             val order =
-                feeds.sortedWith(compareBy<PumpFeed> { it !== f }.thenBy { it.info.rank.ordinal }).map { it.info.id }
+                feeds.sortedWith(compareBy<PumpFeed> { it !== read }.thenBy { it.info.rank.ordinal }).map { it.info.id }
+            val f = PumpHistory.under(read, feeds.filter { it.info.rank == PumpRank.Imported })
             return PumpState(
                 f.info,
                 f.status,

@@ -870,6 +870,31 @@ Decided for her (FEATURES.md "Insulin pump"):
   would need a slot icon of its own); the always-on display, Android 17.1's wider values and Samsung's Now Bar are
   unproven (no emulator has them).
 
+**I7, the pump's history from Tidepool (landed, Android: the Mac has no Import history):** *Import history*'s
+Tidepool download now also reads `basal`, `deviceEvent` and `dosingDecision` and brings the pump back with the
+readings and treatments ([`contracts/history/tidepool-pump.json`](../contracts/history/tidepool-pump.json), from
+[Tidepool's data model](https://developer.tidepool.org/data-model/device-data/types/basal/) and
+[API](https://developer.tidepool.org/TidepoolApi/)): basal intervals by `deliveryType`, `automated` boluses as automatic
+doses, her boluses' details (interrupted: delivered of programmed; the slow part), reservoir and set changes as parts,
+alarms, a suspend by hand as a pause, overrides as modes, a loop's active insulin. Decided for her:
+
+- **An imported history, never a second live source:** the rows are a pump source of rank *imported*, stored in
+  `pump.db` and replayed, never picked; they go under the live source only before its first insulin row
+  ([contracts/pump](../contracts/pump/README.md) "Imported history"). One source per moment, so a dose Tidepool and
+  Nightscout both carry never counts twice; the keys make a second import change nothing. Matching row by row across
+  sources was dropped: Tidepool and a live source don't share ids, and time matching would guess.
+- **Active insulin only where Tidepool has it:** a loop's `dosingDecision.insulinOnBoard` (Loop, Trio, twiist). A pump
+  uploaded by Tidepool Uploader has none, so no area for those days; a bolus calculator's `insulinOnBoard` (one point per
+  calculation) was dropped: a few points would draw a false curve. No modelled curve, as above.
+- **Never guessed:** an unknown basal type stays *unknown*, an unknown bolus subType and alarm type are left out, a
+  suspend's reason is hers only when Tidepool says `manual`, why an interrupted bolus stopped isn't said. Imported alarms
+  are history: cleared at their own time (Tidepool doesn't say when), so an old *low insulin* never colours a badge.
+- **Primes:** a tubing prime and the cannula prime after it are one set change (one site part).
+- **Not read:** `pumpSettings` (the maximum and schedules aren't history) and `pumpStatus` (the pump now). Overrides
+  other than sleep / exercise / pre-meal (`custom`) are left out.
+- **Left:** without a live pump source nothing pump is drawn (the card's pump part needs a status); the hub keeps 15
+  days, so older imported days wait for the stored history's reader; the import's card doesn't count pump rows (logged).
+
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
 alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the

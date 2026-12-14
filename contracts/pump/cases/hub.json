@@ -162,6 +162,33 @@
       "name": "no source",
       "sources": [],
       "expect": null
+    },
+    {
+      "name": "an imported history is never read on its own",
+      "sources": [
+        {
+          "id": "tidepool",
+          "rank": "imported",
+          "age": null
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "an imported history never takes over from an old source",
+      "sources": [
+        {
+          "id": "tidepool",
+          "rank": "imported",
+          "age": null
+        },
+        {
+          "id": "ns",
+          "rank": "online",
+          "age": 5000
+        }
+      ],
+      "expect": "ns"
     }
   ],
   "caps": {
@@ -389,6 +416,195 @@
           "full": null,
           "peak": 5.0,
           "rate": 0.6
+        }
+      }
+    ]
+  },
+  "history": {
+    "_about": [
+      "An imported history (rank imported: Import history's Tidepool) under the source the hub reads (README 'Imported",
+      "history'): its rows from before the read source's first insulin row (active insulin, automatic doses, intervals, bolus",
+      "details) fill that time; an interval or mode crossing it ends there; nothing after it. A read source with no insulin rows",
+      "takes the whole history. Ages in seconds before now; an interval is [start age, end age]; the read source is fresh."
+    ],
+    "cases": [
+      {
+        "name": "the history fills the time before the live source, an interval crossing it ends there",
+        "read": {
+          "intervals": [
+            [
+              3600,
+              0
+            ]
+          ],
+          "iob": [
+            3000
+          ],
+          "doses": [],
+          "alarms": [],
+          "parts": []
+        },
+        "imported": {
+          "intervals": [
+            [
+              10800,
+              7200
+            ],
+            [
+              7200,
+              1800
+            ],
+            [
+              1800,
+              900
+            ]
+          ],
+          "iob": [
+            4000,
+            600
+          ],
+          "doses": [
+            5000,
+            1000
+          ],
+          "alarms": [
+            9000,
+            2000
+          ],
+          "parts": [
+            9500,
+            100
+          ]
+        },
+        "expect": {
+          "intervals": [
+            [
+              10800,
+              7200
+            ],
+            [
+              7200,
+              3600
+            ],
+            [
+              3600,
+              0
+            ]
+          ],
+          "iob": [
+            4000,
+            3000
+          ],
+          "doses": [
+            5000
+          ],
+          "alarms": [
+            9000
+          ],
+          "parts": [
+            9500
+          ]
+        }
+      },
+      {
+        "name": "a live source with no insulin rows yet takes the whole history",
+        "read": {
+          "intervals": [],
+          "iob": [],
+          "doses": [],
+          "alarms": [],
+          "parts": []
+        },
+        "imported": {
+          "intervals": [
+            [
+              7200,
+              1800
+            ]
+          ],
+          "iob": [
+            4000
+          ],
+          "doses": [
+            1000
+          ],
+          "alarms": [
+            2000
+          ],
+          "parts": [
+            100
+          ]
+        },
+        "expect": {
+          "intervals": [
+            [
+              7200,
+              1800
+            ]
+          ],
+          "iob": [
+            4000
+          ],
+          "doses": [
+            1000
+          ],
+          "alarms": [
+            2000
+          ],
+          "parts": [
+            100
+          ]
+        }
+      },
+      {
+        "name": "a history the live source already covers adds nothing (nothing counts twice)",
+        "read": {
+          "intervals": [
+            [
+              20000,
+              0
+            ]
+          ],
+          "iob": [],
+          "doses": [
+            19000
+          ],
+          "alarms": [],
+          "parts": []
+        },
+        "imported": {
+          "intervals": [
+            [
+              7200,
+              1800
+            ]
+          ],
+          "iob": [
+            4000
+          ],
+          "doses": [
+            1000
+          ],
+          "alarms": [
+            2000
+          ],
+          "parts": [
+            100
+          ]
+        },
+        "expect": {
+          "intervals": [
+            [
+              20000,
+              0
+            ]
+          ],
+          "iob": [],
+          "doses": [
+            19000
+          ],
+          "alarms": [],
+          "parts": []
         }
       }
     ]
