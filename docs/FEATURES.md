@@ -2207,7 +2207,8 @@ later signs out with *Sign in again* on the page, never retried by itself; EasyV
 several people show *Whose pump* (changeable any time; another person's pump starts clean, the rows of the one before
 go, also after a restart, a sign-out and another account, and before their pump sends any data); *Sign out* (confirmed) detaches its pump (its rows stay as history; the card is the glucose card again) and forgets
 the account; a pause or stop ends at the first answer that no longer says it, also one open when she signed out. A Nightscout pump comes while Nightscout is the source and the site
-has a pump's data from the last 3 days; it leaves when another source is picked, the site changes (another site is
+has a pump's data from the last 3 days (an SMB or temp basal deleted or edited there goes from its data at the next
+read); it leaves when another source is picked, the site changes (another site is
 another source: its rows stay its own) or the pump data stops (old, then no data, as above); a state the uploader
 doesn't send (Loop's open loop without its profile, Control-IQ's through tconnectsync) is "unknown", never guessed.
 AAPS on the phone (Android): *not on* (AAPS installed, its plugin off) → Settings › Insulin pump's line says to turn on

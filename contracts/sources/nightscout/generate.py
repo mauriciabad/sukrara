@@ -801,6 +801,27 @@ X({"name": "AAPS on a Dana: a Site Change she logged in the careportal is a set 
                         {"kind": "site", "look": None, "type": None, "lifeDays": None, "start": at(-1440), "by": "person"},
                         {"kind": "insulin", "look": None, "type": None, "lifeDays": None, "start": at(-1440), "by": "pump"}]}})
 
+WINDOW_TX = [v3("tb-old", -1500, "Temp Basal", rate=1.5, absolute=1.5, duration=120, durationInMilliseconds=7200000, type="NORMAL"),
+             v3("smb-a", -200, "Correction Bolus", insulin=0.2, type="SMB", isBasalInsulin=False, pumpType="DANA_I"),
+             v3("tb-w", -120, "Temp Basal", rate=1.5, absolute=1.5, duration=30, durationInMilliseconds=1800000, type="NORMAL"),
+             v3("smb-b", -20, "Correction Bolus", insulin=0.25, type="SMB", isBasalInsulin=False, pumpType="DANA_I")]
+X({"name": "the 24-hour window read in full ('windowFrom'): from its first temp basal to now its doses and intervals are "
+          "all the site has (covers), so an SMB or temp basal deleted or edited there goes; an older temp's stretch at the "
+          "profile's basal isn't known, so nothing before that first temp is cleared",
+   "source": "aaps", "devicestatus": [AAPS_NOW], "profile": None, "windowFrom": at(-1440),
+   "treatments": WINDOW_TX,
+   "expect": {"doses": [[at(-200), 0.2, True], [at(-20), 0.25, True]], "covers": [at(-120), PN]}})
+
+X({"name": "the window not read in full (failed, or as long as the count asked for: capped): nothing is cleared",
+   "source": "aaps", "devicestatus": [AAPS_NOW], "profile": None,
+   "treatments": WINDOW_TX,
+   "expect": {"covers": None}})
+
+X({"name": "no temp basal in the window: what started in it isn't known apart from an older temp's, nothing is cleared",
+   "source": "aaps", "devicestatus": [AAPS_NOW], "profile": None, "windowFrom": at(-1440),
+   "treatments": [WINDOW_TX[0], WINDOW_TX[3]],
+   "expect": {"covers": None}})
+
 PUMP_ABOUT = [
     "The site's pump (docs/53 §3.1, docs/54 I1; contracts/pump the model): the read (Android NsPump, Mac NightscoutPump)",
     "maps 'devicestatus' (any devices), 'treatments' (the 24-hour window plus each part's and long mode's newest) and",
@@ -809,7 +830,10 @@ PUMP_ABOUT = [
     "everyS, delayS, bolusWindowMin}; status {t, model, automation {state, name, since, t}, delivery {kind, why, rate,",
     "until, t}, iob {units, counts, t}, insulin {units, atLeast, t}, battery / controller {pct, charging, t}}; iob",
     "[[t, units]]; doses [[t, units, bolus]]; intervals [{kind, start, end, expectedEnd, rate, percent, why}]; modes [{id,",
-    "kind, name, target mg/dL, percent, start, expectedEnd, end, by}]; parts [{kind, look, type, lifeDays, start, by}].",
+    "kind, name, target mg/dL, percent, start, expectedEnd, end, by}]; parts [{kind, look, type, lifeDays, start, by}];",
+    "covers [from, to] (null = none). 'windowFrom' (epoch s, absent = null): the treatments hold every one created since",
+    "then (the window read in full, not capped); then the update covers from the window's first Temp Basal / Temporary",
+    "Basal to now (an older temp's stretch at the profile's basal isn't known before it), none without one.",
     "A key in expect must match (null = absent or null); a list matches element by element; numbers to 1e-6.",
     "Rules: the newest devicestatus with pump / loop / openaps from the last 3 days names the device, its documents are",
     "the series; uploader: loop -> Loop; openaps with device Trio / iAPS / FreeAPS or dosingMode -> Trio; openaps with",

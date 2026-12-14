@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.pump.PumpMode
 import app.mauri.sukrara.core.model.pump.PumpPart
 import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
+import app.mauri.sukrara.core.model.pump.PumpSpan
 import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.pump.SiteLook
@@ -192,13 +193,15 @@ object NsPump {
     /**
      * The site's pump from [statuses] (`devicestatus` documents, any devices, any order), [treatments] (the window read
      * plus each part's and long mode's newest) and [profile] (the newest profile document, null = none) at [now]
-     * (epoch s); null = no pump in the data.
+     * (epoch s); null = no pump in the data. [windowFrom]: [treatments] hold every one created since then (the window
+     * read in full, not capped), so the update covers its doses and intervals ([coversOf]); null = not known in full.
      */
     fun read(
         statuses: List<JsonObject>,
         treatments: List<JsonObject>,
         profile: JsonObject?,
         now: Long,
+        windowFrom: Long? = null,
     ): Read? {
         val recent = now - RECENT_S
         val docs = statuses.mapNotNull { d -> time(d)?.let { it to d } }.sortedBy { it.first }
@@ -266,8 +269,31 @@ object NsPump {
         return Read(
             uploader,
             info,
-            PumpUpdate(status = status, iob = iob, doses = doses, intervals = intervals, modes = modes, parts = parts),
+            PumpUpdate(
+                status = status,
+                iob = iob,
+                doses = doses,
+                intervals = intervals,
+                modes = modes,
+                parts = parts,
+                covers = coversOf(ctx, windowFrom),
+            ),
         )
+    }
+
+    /**
+     * The span the window mirrors in full: from its first temp basal to now, its doses and intervals are all the site
+     * has, so the hub drops the ones there it no longer lists (an SMB or temp basal deleted or edited on the site).
+     * Before that first temp a stretch at the profile's basal after an older temp isn't known (that temp is outside the
+     * window), so nothing earlier is cleared; no temp in the window, nothing.
+     */
+    private fun coversOf(
+        c: Ctx,
+        windowFrom: Long?,
+    ): PumpSpan? {
+        val from = windowFrom ?: return null
+        val first = c.txs.filter { it.t >= from && (it.event == "Temp Basal" || it.event == "Temporary Basal") }.minOfOrNull { it.t }
+        return first?.let { PumpSpan(it, c.now) }
     }
 
     // ---------------------------------------------------------------- the uploader

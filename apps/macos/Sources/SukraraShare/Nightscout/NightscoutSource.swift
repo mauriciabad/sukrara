@@ -506,9 +506,12 @@ public actor NightscoutSource: NightscoutSourcing {
             if (pumpMemory.statuses[dev].flatMap(NightscoutPump.time) ?? .min) <= dt { pumpMemory.statuses[dev] = d }
             pumpMemory.statusSince = max(pumpMemory.statusSince, dt)
         }
+        // the window read in full (not capped): the update covers what it holds, so what the site deleted goes
+        let windowFrom = window.flatMap { $0.count < NightscoutApi.treatmentsCount ? t - Int64(Self.backfill) : nil }
         let read = NightscoutPump.read(
-            statuses: known + fresh, treatments: (window ?? []) + pumpMemory.newest, profile: pumpMemory.profile, now: t
-        )
+            statuses: known + fresh, treatments: (window ?? []) + pumpMemory.newest, profile: pumpMemory.profile,
+            now: t,
+            windowFrom: windowFrom)
         var info = read?.info
         info?.id = NightscoutPump.sourceId(root: NightscoutSite.parse(config.site).root)
         // the update first: a hub that attaches on the snapshot gets it at once

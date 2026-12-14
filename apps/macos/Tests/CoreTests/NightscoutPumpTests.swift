@@ -32,7 +32,7 @@ import Testing
             let name = c["name"] as? String ?? ""
             let read = NightscoutPump.read(
                 statuses: c["devicestatus"] as? [J] ?? [], treatments: c["treatments"] as? [J] ?? [],
-                profile: c["profile"] as? J, now: now)
+                profile: c["profile"] as? J, now: now, windowFrom: (c["windowFrom"] as? Int).map(Int64.init))
             guard let expect = c["expect"] as? J else {
                 #expect(read == nil, "\(name): no pump expected")
                 continue
@@ -125,6 +125,7 @@ import Testing
                 "start": p.start, "by": p.by.rawValue,
             ]
         }
+        out["covers"] = u.covers.map { [$0.from, $0.to] } ?? NSNull()
         return out
     }
 }

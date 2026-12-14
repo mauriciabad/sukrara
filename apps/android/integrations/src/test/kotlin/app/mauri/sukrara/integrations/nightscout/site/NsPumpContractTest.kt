@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
@@ -18,6 +19,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -71,6 +73,7 @@ class NsPumpContractTest {
                     c.getValue("treatments").jsonArray.map { it.jsonObject },
                     c["profile"]?.takeIf { it != JsonNull }?.jsonObject,
                     now,
+                    c["windowFrom"]?.jsonPrimitive?.longOrNull,
                 )
             val expect = c.getValue("expect")
             if (expect == JsonNull) {
@@ -273,6 +276,15 @@ class NsPumpContractTest {
                         )
                     }
                 },
+            )
+            put(
+                "covers",
+                u.covers?.let { c ->
+                    buildJsonArray {
+                        add(c.from)
+                        add(c.to)
+                    }
+                } ?: JsonNull,
             )
         }
 

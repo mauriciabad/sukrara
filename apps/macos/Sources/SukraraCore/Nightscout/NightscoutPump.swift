@@ -87,8 +87,11 @@ public enum NightscoutPump {
 
     /// The site's pump from `statuses` (`devicestatus` documents, any devices, any order), `treatments` (the window
     /// read plus each part's and long mode's newest) and `profile` (the newest profile document, nil = none) at `now`
-    /// (epoch s); nil = no pump in the data.
-    public static func read(statuses: [Doc], treatments: [Doc], profile: Doc?, now: Int64) -> Read? {
+    /// (epoch s); nil = no pump in the data. `windowFrom`: `treatments` hold every one created since then (the window
+    /// read in full, not capped), so the update covers its doses and intervals (`coversOf`); nil = not known in full.
+    public static func read(
+        statuses: [Doc], treatments: [Doc], profile: Doc?, now: Int64, windowFrom: Int64? = nil
+    ) -> Read? {
         let recent = now - recentS
         let docs = statuses.compactMap { d in time(d).map { ($0, d) } }.sorted { $0.0 < $1.0 }
         let pumpDocs = docs.filter { t, d in
@@ -143,7 +146,19 @@ public enum NightscoutPump {
         return Read(
             uploader: uploader, info: info,
             update: PumpUpdate(
-                status: status, iob: iob, doses: doses, intervals: intervals, modes: modes, parts: parts))
+                status: status, iob: iob, doses: doses, intervals: intervals, modes: modes, parts: parts,
+                covers: coversOf(c, windowFrom: windowFrom)))
+    }
+
+    /// The span the window mirrors in full: from its first temp basal to now, its doses and intervals are all the site
+    /// has, so the hub drops the ones there it no longer lists (an SMB or temp basal deleted or edited on the site).
+    /// Before that first temp a stretch at the profile's basal after an older temp isn't known (that temp is outside the
+    /// window), so nothing earlier is cleared; no temp in the window, nothing.
+    static func coversOf(_ c: Ctx, windowFrom: Int64?) -> PumpSpan? {
+        guard let from = windowFrom else { return nil }
+        let first = c.txs.filter { $0.t >= from && ($0.event == "Temp Basal" || $0.event == "Temporary Basal") }
+            .map(\.t).min()
+        return first.map { PumpSpan(from: $0, to: c.now) }
     }
 
     /// Sorted by time, ties kept in their order (Kotlin's sortedBy).

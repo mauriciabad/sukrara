@@ -1110,6 +1110,10 @@ nightscout-connect's own samples and models). Decided for her:
 - **Traffic:** one more read per call (`devicestatus` since the last one, a day of at most 600 at first, then 60),
   the profile and each part's and long mode's newest every 30 min; the 24-hour treatment window serves the sync and the
   pump with one read. A site with no pump is asked only every 30 min.
+- **What the site deletes goes:** a read whose 24-hour treatment window came in full (not failed, not capped) covers
+  its doses and intervals from the window's first temp basal to now, so an SMB or temp basal deleted or edited on the
+  site leaves the stores (the hub's `covers`, as CareLink's). Not before that first temp: a stretch at the profile's
+  basal after an older temp can't be told apart there. Modes and parts are said as seen, as for every source.
 - **One source per site** (`nightscout:` + a hash of the site's root): another site's (another person's) pump never
   mixes into this one's rows, and its replay ends with it. Ranked as an online service, so a fresher pump on the phone
   (MiniMed Mobile, AAPS's broadcast in I3) wins; Nightscout fed by a CareLink bridge competes with Sukrara's own

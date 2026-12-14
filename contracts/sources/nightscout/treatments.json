@@ -785,7 +785,10 @@
   "everyS, delayS, bolusWindowMin}; status {t, model, automation {state, name, since, t}, delivery {kind, why, rate,",
   "until, t}, iob {units, counts, t}, insulin {units, atLeast, t}, battery / controller {pct, charging, t}}; iob",
   "[[t, units]]; doses [[t, units, bolus]]; intervals [{kind, start, end, expectedEnd, rate, percent, why}]; modes [{id,",
-  "kind, name, target mg/dL, percent, start, expectedEnd, end, by}]; parts [{kind, look, type, lifeDays, start, by}].",
+  "kind, name, target mg/dL, percent, start, expectedEnd, end, by}]; parts [{kind, look, type, lifeDays, start, by}];",
+  "covers [from, to] (null = none). 'windowFrom' (epoch s, absent = null): the treatments hold every one created since",
+  "then (the window read in full, not capped); then the update covers from the window's first Temp Basal / Temporary",
+  "Basal to now (an older temp's stretch at the profile's basal isn't known before it), none without one.",
   "A key in expect must match (null = absent or null); a list matches element by element; numbers to 1e-6.",
   "Rules: the newest devicestatus with pump / loop / openaps from the last 3 days names the device, its documents are",
   "the series; uploader: loop -> Loop; openaps with device Trio / iAPS / FreeAPS or dosingMode -> Trio; openaps with",
@@ -2921,6 +2924,265 @@
       "by": "pump"
      }
     ]
+   }
+  },
+  {
+   "name": "the 24-hour window read in full ('windowFrom'): from its first temp basal to now its doses and intervals are all the site has (covers), so an SMB or temp basal deleted or edited there goes; an older temp's stretch at the profile's basal isn't known, so nothing before that first temp is cleared",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default"
+      }
+     }
+    }
+   ],
+   "profile": null,
+   "windowFrom": 1791913600,
+   "treatments": [
+    {
+     "identifier": "tb-old",
+     "eventType": "Temp Basal",
+     "date": 1791910000000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "rate": 1.5,
+     "absolute": 1.5,
+     "duration": 120,
+     "durationInMilliseconds": 7200000,
+     "type": "NORMAL"
+    },
+    {
+     "identifier": "smb-a",
+     "eventType": "Correction Bolus",
+     "date": 1791988000000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "insulin": 0.2,
+     "type": "SMB",
+     "isBasalInsulin": false,
+     "pumpType": "DANA_I"
+    },
+    {
+     "identifier": "tb-w",
+     "eventType": "Temp Basal",
+     "date": 1791992800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "rate": 1.5,
+     "absolute": 1.5,
+     "duration": 30,
+     "durationInMilliseconds": 1800000,
+     "type": "NORMAL"
+    },
+    {
+     "identifier": "smb-b",
+     "eventType": "Correction Bolus",
+     "date": 1791998800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "insulin": 0.25,
+     "type": "SMB",
+     "isBasalInsulin": false,
+     "pumpType": "DANA_I"
+    }
+   ],
+   "expect": {
+    "doses": [
+     [
+      1791988000,
+      0.2,
+      true
+     ],
+     [
+      1791998800,
+      0.25,
+      true
+     ]
+    ],
+    "covers": [
+     1791992800,
+     1792000000
+    ]
+   }
+  },
+  {
+   "name": "the window not read in full (failed, or as long as the count asked for: capped): nothing is cleared",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default"
+      }
+     }
+    }
+   ],
+   "profile": null,
+   "treatments": [
+    {
+     "identifier": "tb-old",
+     "eventType": "Temp Basal",
+     "date": 1791910000000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "rate": 1.5,
+     "absolute": 1.5,
+     "duration": 120,
+     "durationInMilliseconds": 7200000,
+     "type": "NORMAL"
+    },
+    {
+     "identifier": "smb-a",
+     "eventType": "Correction Bolus",
+     "date": 1791988000000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "insulin": 0.2,
+     "type": "SMB",
+     "isBasalInsulin": false,
+     "pumpType": "DANA_I"
+    },
+    {
+     "identifier": "tb-w",
+     "eventType": "Temp Basal",
+     "date": 1791992800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "rate": 1.5,
+     "absolute": 1.5,
+     "duration": 30,
+     "durationInMilliseconds": 1800000,
+     "type": "NORMAL"
+    },
+    {
+     "identifier": "smb-b",
+     "eventType": "Correction Bolus",
+     "date": 1791998800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "insulin": 0.25,
+     "type": "SMB",
+     "isBasalInsulin": false,
+     "pumpType": "DANA_I"
+    }
+   ],
+   "expect": {
+    "covers": null
+   }
+  },
+  {
+   "name": "no temp basal in the window: what started in it isn't known apart from an older temp's, nothing is cleared",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default"
+      }
+     }
+    }
+   ],
+   "profile": null,
+   "windowFrom": 1791913600,
+   "treatments": [
+    {
+     "identifier": "tb-old",
+     "eventType": "Temp Basal",
+     "date": 1791910000000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "rate": 1.5,
+     "absolute": 1.5,
+     "duration": 120,
+     "durationInMilliseconds": 7200000,
+     "type": "NORMAL"
+    },
+    {
+     "identifier": "smb-b",
+     "eventType": "Correction Bolus",
+     "date": 1791998800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "insulin": 0.25,
+     "type": "SMB",
+     "isBasalInsulin": false,
+     "pumpType": "DANA_I"
+    }
+   ],
+   "expect": {
+    "covers": null
    }
   }
  ]

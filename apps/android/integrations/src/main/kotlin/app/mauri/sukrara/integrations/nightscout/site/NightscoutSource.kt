@@ -769,7 +769,9 @@ class NightscoutSource(
             if ((m.statuses[dev]?.let(NsPump::time) ?: Long.MIN_VALUE) <= dt) m.statuses[dev] = d
             m.statusSince = maxOf(m.statusSince, dt)
         }
-        val read = NsPump.read(known + fresh, window.orEmpty() + m.newest, m.profile, t)
+        // the window read in full (not capped): the update covers what it holds, so what the site deleted goes
+        val windowFrom = window?.takeIf { it.size < TREATMENTS_MAX }?.let { now.minus(SYNC_WINDOW).epochSecond }
+        val read = NsPump.read(known + fresh, window.orEmpty() + m.newest, m.profile, t, windowFrom)
         if (read == null) {
             pumpInfo.value = null
             return

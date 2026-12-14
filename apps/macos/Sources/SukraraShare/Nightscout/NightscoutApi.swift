@@ -33,12 +33,15 @@ public enum NightscoutApi {
     }
 
     /// GET `/api/v1/treatments.json` with `find[created_at][$gte]` (ISO, UTC) and at most 1000 documents.
+    /// The most treatments one window read asks for: an answer this long may be capped.
+    public static let treatmentsCount = 1000
+
     public static func treatments(_ root: URL, since: TimeInterval) -> URLRequest {
         request(
             root, "api/v1/treatments.json",
             query: [
                 .init(name: "find[created_at][$gte]", value: NightscoutTime.iso(since)),
-                .init(name: "count", value: "1000"),
+                .init(name: "count", value: String(treatmentsCount)),
             ])
     }
 
