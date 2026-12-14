@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
-import SukraraGraph
 import Testing
+
+@testable import SukraraGraph
 
 /// The widget's timeline: an entry at each moment its card changes without the app (WidgetTimeline).
 @Suite struct TimelineTests {
@@ -28,6 +29,28 @@ import Testing
         // with the day after 12 h (+1 s each); the date after 6 days is past the horizon
         #expect(offsets(dates) == [0, 61, 271, 1171, 10771, 43171])
         #expect(WidgetTimeline.reloadAfter(dates) == nowDate.addingTimeInterval(43172))
+    }
+
+    /// A pump card's own steps (docs/54 G7, `PumpCard.nextChangeAt`): the widget strikes old pump data and then says
+    /// "no data" by its own age, and a pause's end turns it red, without the app.
+    @Test func aPumpCardGetsAnEntryAtItsOwnSteps() {
+        var snap = snapshot(readingAge: 30)
+        let t = Int64(now) - 60
+        snap.data.pump = PumpCard(
+            t: t, iob: 2.4, rate: 0, flow: .paused, states: [PumpCard.State(.paused, since: t - 600, end: t + 240)],
+            stale: 420, lost: 3600)
+        let got = Set(offsets(WidgetTimeline.dates(snap, now: nowDate)))
+        // the pause's end (180 s from now), old (360), lost (3540), beside the glucose's own steps
+        #expect(got.isSuperset(of: [180, 360, 3540]))
+        let faces = [180.0, 360, 3540].map { at -> String in
+            let data = snap.data(at: nowDate.addingTimeInterval(at))
+            let p = data.pump!
+            return PumpFace.of(
+                p, kind: .drop, now: Int64(data.now), full: nil,
+                shown: Set(PumpSlots.of(p, now: Int64(data.now), unit: .mgdl, words: .en).map(\.kind)), words: .en)!
+                .body.rawValue
+        }
+        #expect(faces == ["insulin", "old", "missing"])
     }
 
     @Test func eachEntryAgesTheSameSnapshot() {

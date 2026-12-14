@@ -52,15 +52,19 @@ class FreshnessTicker(
 ) {
     private var planned: Instant? = null
 
-    /** Arms the alarm for the latest reading at [latest] (old from [staleS]) and the [sensor], seen at [now]. */
+    /**
+     * Arms the alarm for the latest reading at [latest] (old from [staleS]) and the [sensor], seen at [now]; [pump] = the
+     * pump card's own next step ([app.mauri.sukrara.graph.PumpCard.nextChangeAt]), folded into the same one alarm.
+     */
     @Synchronized
     fun plan(
         latest: Instant?,
         now: Instant,
         sensor: SensorState = SensorState.None,
         staleS: Long? = null,
+        pump: Instant? = null,
     ) {
-        val at = nextStep(latest, now, sensor, staleS)
+        val at = listOfNotNull(nextStep(latest, now, sensor, staleS), pump?.takeIf { it > now }).minOrNull()
         if (at == planned) return
         planned = at
         alarms.scheduleFreshnessStep(at)

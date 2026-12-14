@@ -37,6 +37,20 @@ public struct WidgetReloadPolicy: Sendable {
 
     public init() {}
 
+    /// What a pump card adds to `Shown` (docs/54 G7): its active insulin to the `value` (a new amount rides the
+    /// 5-minute deferral like a new glucose value) and its flow, states and alarm to the `state` (a stop, a pause or a
+    /// mode starting or ending reloads at once). Times are left out: the widget's timeline ages them by itself
+    /// (`WidgetTimeline`, `PumpCard.nextChangeAt`), so a pump costs no reload per minute. No pump: nothing.
+    public static func pump(_ p: PumpCard?) -> (value: String, state: String) {
+        guard let p else { return ("", "") }
+        let iob = p.iob.map { PumpAmount.of($0, locale: Locale(identifier: "en")) } ?? "-"
+        let states = p.states.map(\.kind.rawValue).joined(separator: ",")
+        return (
+            " iob \(iob)",
+            "pump \(p.flow.rawValue) [\(states)] \(p.alarm?.rawValue ?? "-") \(p.automation?.rawValue ?? "-")"
+        )
+    }
+
     /// The widget would now show `shown`.
     public mutating func decide(_ shown: Shown, now: Date) -> Decision {
         guard shown != reloaded else { return .none }

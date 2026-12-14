@@ -188,6 +188,8 @@ struct PumpFace: Equatable {
     var strike: Bool
     /// The active insulin the fill is toned for (0 for every body but the insulin fill).
     var v: Double
+    /// What the outside ring shows (`ring`): a bolus going in or an extended bolus's slow part; nil = no ring.
+    var ringKind: OverrideKind? = nil
 
     /// The kinds whose icon the shape wears alone.
     static let iconKinds: [OverrideKind] = [.paused, .limited, .manual, .more, .less, .sleep]
@@ -254,7 +256,7 @@ struct PumpFace: Equatable {
         return PumpFace(
             outline: outline, level: level, body: body, border: border, ring: ring, main: main, under: word ?? rate,
             underKind: word != nil ? .word : rate != nil ? .rate : .none, icon: icon, strike: stale,
-            v: body == .insulin ? max(0, iob) : 0)
+            v: body == .insulin ? max(0, iob) : 0, ringKind: bolusHere ? .bolus : extHere ? .extended : nil)
     }
 
     /// Whether the body is drawn smaller than the outline (a band inside it, or the outside ring).

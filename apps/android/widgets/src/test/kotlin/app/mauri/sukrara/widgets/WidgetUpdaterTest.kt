@@ -13,6 +13,14 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.pump.IobCounts
+import app.mauri.sukrara.core.model.pump.PumpAlgorithm
+import app.mauri.sukrara.core.model.pump.PumpCaps
+import app.mauri.sukrara.core.model.pump.PumpIob
+import app.mauri.sukrara.core.model.pump.PumpRank
+import app.mauri.sukrara.core.model.pump.PumpSourceInfo
+import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.Freshness
@@ -41,6 +49,7 @@ class WidgetUpdaterTest {
     private val treatments = MutableStateFlow(emptyList<Treatment>())
     private val config = MutableStateFlow(GraphConfig())
     private val placements = MutableStateFlow(WidgetPlacements())
+    private val pump = MutableStateFlow(PumpState.None)
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val screen = MutableStateFlow(true)
     private var dark = false
@@ -74,6 +83,7 @@ class WidgetUpdaterTest {
             { dark },
             { redraws++ },
             { nextRedraw = it },
+            pump = pump,
         ).also {
             it.start()
             runCurrent()
@@ -128,6 +138,59 @@ class WidgetUpdaterTest {
             glucose.value = state(reading(clock.now(), 118))
             runCurrent()
             assertEquals(Instant.ofEpochSecond(Freshness.nextChangeAt(clock.now().epochSecond, clock.now().epochSecond)!!), nextRedraw)
+        }
+
+    /** A pump's status heard at [t] (a 5-minute source, 1 min late: old from 7 min, lost from 1 h). */
+    private fun pumpAt(t: Instant) =
+        PumpState(
+            source =
+                PumpSourceInfo(
+                    "test",
+                    null,
+                    PumpAlgorithm.Pump,
+                    PumpCaps(false, false, sendsIob = true, sendsMinus = false, sendsMax = false, liveBolus = false),
+                    PumpRank.Online,
+                    everyS = 300,
+                    delayS = 60,
+                ),
+            status = PumpStatus(t.epochSecond, iob = PumpIob(2.4, IobCounts.Bolus, t.epochSecond)),
+        )
+
+    /**
+     * docs/54 G7: the widgets draw a pump card from the pump hub, redraw when it changes, and strike old pump data by
+     * the picture's own age: the pump's steps join the one redraw step the glucose plans (none of their own).
+     */
+    @Test
+    fun `a pump card redraws with the pump and strikes old pump data by its own age`() =
+        runTest {
+            val u = updater()
+            assertEquals(null, u.frame.value?.pumpCard)
+            pump.value = pumpAt(t0)
+            runCurrent()
+            assertEquals("the pump's data redraws", 2, redraws)
+            assertEquals(
+                t0.epochSecond,
+                u.frame.value
+                    ?.pumpCard
+                    ?.t,
+            )
+            // glucose keeps coming, the pump went quiet: each picture judges the pump data's age at its own time
+            clock.advance(Duration.ofMinutes(8))
+            glucose.value = state(reading(clock.now(), 120))
+            runCurrent()
+            val card = u.frame.value!!.pumpCard!!
+            assertEquals(420L, card.stale)
+            assertEquals("old at the picture's own time", true, clock.now().epochSecond - card.t >= card.stale)
+            // with the glucose gone quiet too, the next redraw is the sooner of the glucose's step and the pump's (lost)
+            assertEquals(
+                listOf(Freshness.nextChangeAt(clock.now().epochSecond, clock.now().epochSecond)!!, t0.epochSecond + 3600).min(),
+                nextRedraw?.epochSecond,
+            )
+            // a fresh pump, old glucose (3 h+: its next step hours away): the pump's own old step comes first
+            glucose.value = state(reading(clock.now().minus(Duration.ofHours(4)), 120))
+            pump.value = pumpAt(clock.now())
+            runCurrent()
+            assertEquals(clock.now().plusSeconds(420), nextRedraw)
         }
 
     /** #98: the widgets' alarm redraws at the step, also with the screen off (the process may be gone by screen-on). */

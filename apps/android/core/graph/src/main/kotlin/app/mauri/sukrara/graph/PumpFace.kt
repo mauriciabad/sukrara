@@ -232,6 +232,8 @@ internal data class PumpFace(
     val strike: Boolean,
     /** The active insulin the fill is toned for (0 for every body but the insulin fill). */
     val v: Double,
+    /** What the outside ring shows ([ring]): a bolus going in or an extended bolus's slow part; null = no ring. */
+    val ringKind: OverrideKind? = null,
 ) {
     enum class Outline(
         val id: String,
@@ -395,6 +397,12 @@ internal data class PumpFace(
                 icon = icon,
                 strike = stale,
                 v = if (body == Body.INSULIN) max(0.0, iob) else 0.0,
+                ringKind =
+                    when {
+                        bolusHere -> OverrideKind.Bolus
+                        extHere -> OverrideKind.Extended
+                        else -> null
+                    },
             )
         }
     }

@@ -333,11 +333,35 @@ internal object PumpSlots {
         cy: Float,
         r: Float,
         rec: CardLayout? = null,
+        square: Float? = null,
     ) {
         val inner: Float
         val words: Int
         val share = s.share
-        if (share != null) {
+        val m = square?.coerceIn(0f, 1f)
+        if (m != null && m > 0f && m < 1f) {
+            // turning between ring and square (a state gaining or losing its end, PumpMotion): the ring's circle grows
+            // into the square's rounded box, its stroke fading as the fill comes in
+            val sw = r * 0.2f
+            val rr = r - sw / 2
+            val hsq = r * 0.84f
+            val half = rr + (hsq - rr) * m
+            val corner = half + (hsq * 0.42f - half) * m
+            val box = RectF(cx - half, cy - half, cx + half, cy + half)
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = inks.fill }
+            fill.alpha = (fill.alpha * m).toInt()
+            cv.drawRoundRect(box, corner, corner, fill)
+            val ring =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = sw * (1 - m)
+                    color = inks.track
+                }
+            ring.alpha = (ring.alpha * (1 - m)).toInt()
+            cv.drawRoundRect(box, corner, corner, ring)
+            inner = (r - sw) + (hsq * 0.92f - (r - sw)) * m
+            words = if (m < 0.5f) inks.ink else inks.squareInk
+        } else if (share != null && m != 1f) {
             val sw = r * 0.2f
             val rr = r - sw / 2
             val oval = RectF(cx - rr, cy - rr, cx + rr, cy + rr)
@@ -351,6 +375,20 @@ internal object PumpSlots {
             cv.drawOval(oval, ring)
             ring.color = inks.ring
             cv.drawArc(oval, -90f, max(2f, 360f * share.toFloat()), false, ring)
+            inner = r - sw
+            words = inks.ink
+        } else if (share == null && m == 0f) {
+            // a ring that lost its end, still a ring for this frame
+            val sw = r * 0.2f
+            val rr = r - sw / 2
+            cv.drawOval(
+                RectF(cx - rr, cy - rr, cx + rr, cy + rr),
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = sw
+                    color = inks.track
+                },
+            )
             inner = r - sw
             words = inks.ink
         } else {

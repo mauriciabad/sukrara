@@ -5,8 +5,11 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.Automation
+import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpFlow
+import app.mauri.sukrara.core.model.pump.SiteLook
 import app.mauri.sukrara.graph.Fixtures.bool
 import app.mauri.sukrara.graph.Fixtures.double
 import app.mauri.sukrara.graph.Fixtures.long
@@ -26,9 +29,10 @@ internal object PumpFixture {
         val e = (c["extended"] as? JsonArray)?.let { PumpCard.Extended(now + it[0].long()!!, it[1].long()!!, it.getOrNull(2)?.double()) }
         return PumpCard(
             t = now - (c["age"].long() ?: 60L),
-            iob = 2.4,
+            // `iob` / `rate` absent = 2.4u / 0.8 u/h; null = none sent
+            iob = if (c.containsKey("iob")) c["iob"].double() else 2.4,
             sendsIob = c["sendsIob"].bool() ?: true,
-            rate = 0.8,
+            rate = if (c.containsKey("rate")) c["rate"].double() else 0.8,
             flow = PumpFlow.of(c["flow"].str()) ?: PumpFlow.Flowing,
             usual = 0.6,
             bolus = b,
@@ -47,6 +51,52 @@ internal object PumpFixture {
             alarm = AlarmKind.of(c["alarm"].str()),
             automation = c["automation"].str()?.let { checkNotNull(Automation.of(it)) },
             automationT = c["automationAge"].long()?.let { now - it },
+            chart = c["chart"]?.jsonObject?.let { chart(it, now) },
+            parts =
+                c["parts"]?.jsonArray.orEmpty().map { it.jsonObject }.map { o ->
+                    PumpCard.Part(
+                        checkNotNull(PartKind.of(o["kind"].str())),
+                        look = SiteLook.of(o["look"].str()),
+                        days = o["days"].long()?.toInt(),
+                        units = o["units"].double(),
+                        pct = o["pct"].double(),
+                        leftS = o["left"].long(),
+                    )
+                },
         )
     }
+
+    /**
+     * scenes.json's `chart`: the stored active insulin every `every` s from `from` (s from now) to now, a triangle wave
+     * `lo`..`hi` over `period`; the floor line's segments and the mode bands' spans (`kind`, `start`, `end` s from now).
+     */
+    private fun chart(
+        c: JsonObject,
+        now: Long,
+    ): PumpChart {
+        val iob = c["iob"]!!.jsonObject
+        val from = now + iob["from"].long()!!
+        val every = iob["every"].long()!!
+        val lo = iob["lo"].double()!!
+        val hi = iob["hi"].double()!!
+        val period = iob["period"].long()!!
+        val points =
+            generateSequence(from) { it + every }.takeWhile { it <= now }.map { t ->
+                val k = Math.floorMod(t - from, period).toDouble() / period
+                IobPoint(t, lo + (hi - lo) * (if (k <= 0.5) 2 * k else 2 - 2 * k))
+            }
+        return PumpChart(
+            iob = points.toList(),
+            floor =
+                c["floor"]?.jsonArray.orEmpty().map { it.jsonObject }.map { f ->
+                    FloorSegment(floorKind(f["kind"].str()), now + f["start"].long()!!, now + f["end"].long()!!, f["icon"].bool() ?: true)
+                },
+            states =
+                c["states"]?.jsonArray.orEmpty().map { it.jsonObject }.map { f ->
+                    StateSpan(floorKind(f["kind"].str()), now + f["start"].long()!!, now + f["end"].long()!!)
+                },
+        )
+    }
+
+    private fun floorKind(id: String?) = FloorKind.entries.first { it.id == id }
 }

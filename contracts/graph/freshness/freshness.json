@@ -158,5 +158,30 @@
      "expect": {"state": "ended", "text": null, "strike": false, "trend": null, "time": true, "graph": true, "graph_only": "dimmed", "ended": false}},
     {"name": "sensor ended, no reading at all", "age": null, "sgv": null, "rate": null, "ended": true,
      "expect": {"state": "ended", "text": null, "strike": false, "trend": null, "time": true, "graph": false, "graph_only": "face", "ended": false}}
-  ]
+  ],
+  "pump": {
+    "_about": [
+      "The pump's own freshness on a pump card (docs/54 G7; contracts/pump/README.md 'The hub'): the pump data is struck by its",
+      "own age, never the glucose's. A source sending every every_s with delay_s turns old at max(300, every + delay + 60) s",
+      "(stale_s) and lost at max(3600, 2 x stale) s (lost_s). steps: a card whose pump data is from 0 and whose one state",
+      "ends at state_end: the times (s) at which every card surface must redraw by itself (PumpCard.nextChangeAt: a state's",
+      "end only while the data is fresh, since old data shows no state; the widgets and the notification fold it into the one step alarm they already plan). cases: the shape's face at each age (body:",
+      "insulin | old | missing; strike; under: rate | word) and whether the slots still show the pump's states (old data",
+      "shows none: a state is never shown without its age). Android FreshnessFixtureTest.pump, Mac GraphTests."
+    ],
+    "every_s": 300,
+    "delay_s": 60,
+    "stale_s": 420,
+    "lost_s": 3600,
+    "state_end": 300,
+    "steps": {"from": [0, 100, 300, 419, 420, 1000, 3599, 3600, 9000], "next": [300, 300, 420, 420, 3600, 3600, 3600, null, null]},
+    "cases": [
+      {"name": "fresh", "age": 60, "expect": {"body": "insulin", "strike": false, "under": "rate", "states": true}},
+      {"name": "fresh until its stale step", "age": 419, "expect": {"body": "insulin", "strike": false, "under": "rate", "states": true}},
+      {"name": "old: struck with its age, no state", "age": 420, "expect": {"body": "old", "strike": true, "under": "word", "states": false}},
+      {"name": "old for most of an hour", "age": 3599, "expect": {"body": "old", "strike": true, "under": "word", "states": false}},
+      {"name": "lost: no data", "age": 3600, "expect": {"body": "missing", "strike": false, "under": "word", "states": false}},
+      {"name": "lost hours ago", "age": 30000, "expect": {"body": "missing", "strike": false, "under": "word", "states": false}}
+    ]
+  }
 }

@@ -245,8 +245,9 @@ public enum LastPlace: String, Codable, CaseIterable, Sendable {
 enum SlotItem: Equatable {
     case metric(RingSpec, GlucoseMetrics, emphasis: CGFloat)
     case last(LastTreatment.Info)
-    /// The active-insulin shape (a pump card's main slot): what it shows and its inks (`PumpShape`).
-    case pump(PumpFace, PumpInks)
+    /// The active-insulin shape (a pump card's main slot): what it shows, its inks (`PumpShape`) and the pump input it
+    /// was decided from (its spoken sentence, `A11y.pumpShape`).
+    case pump(PumpFace, PumpInks, PumpCard)
     /// A pump state beside the shape (`PumpSlots`): a ring when it ends, a filled square when it doesn't.
     case state(PumpSlot, PumpSlots.Inks)
 }
@@ -294,6 +295,36 @@ enum Slots {
 
     /// Which of `items` is the main ring, the one the sensor countdown ring covers: the first ring, else the last
     /// treatment; -1 = none (the pump's shape and states never carry it; Slots.mainIndex on Android).
+    /// Which slot an item is across a change (the panel's motion, `CardMotion`): a metric by its window and kind, the
+    /// last treatment, the shape, a pump state by its kind (a pause and the same pause past its end are one slot: it
+    /// morphs from ring to square).
+    static func key(_ item: SlotItem) -> String {
+        switch item {
+        case let .metric(spec, _, _): "metric \(spec.kind.rawValue) \(spec.range.rawValue) \(Int(spec.window))"
+        case .last: "last"
+        case .pump: "pump"
+        case let .state(slot, _):
+            "state " + (slot.kind == .pauseOver ? OverrideKind.paused.rawValue : slot.kind.rawValue)
+        }
+    }
+
+    /// Draws `body` grown to `k` (0 … 1) about `center`: scaled from 0.6 and faded in (a slot entering, `1 - t` one
+    /// leaving); 1 draws it as it is.
+    static func grown(_ ctx: CGContext, center c: CGPoint, _ k: CGFloat, _ body: () -> Void) {
+        guard k < 1 else { return body() }
+        guard k > 0 else { return }
+        let s = 0.6 + 0.4 * k
+        ctx.saveGState()
+        ctx.setAlpha(k)
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        ctx.translateBy(x: c.x, y: c.y)
+        ctx.scaleBy(x: s, y: s)
+        ctx.translateBy(x: -c.x, y: -c.y)
+        body()
+        ctx.endTransparencyLayer()
+        ctx.restoreGState()
+    }
+
     static func mainIndex(_ items: [SlotItem]) -> Int {
         if let i = items.firstIndex(where: { if case .metric = $0 { true } else { false } }) { return i }
         return items.firstIndex(where: { if case .last = $0 { true } else { false } }) ?? -1
@@ -429,7 +460,7 @@ enum Slots {
     static func draw(
         _ ctx: CGContext, _ item: SlotItem, center c: CGPoint, radius: CGFloat, now: TimeInterval, _ pal: GraphPalette,
         d: CGFloat, unit: GlucoseUnit, words w: CardWords,
-        countdown: Double? = nil, rec: CardLayout? = nil
+        countdown: Double? = nil, rec: CardLayout? = nil, square: CGFloat? = nil
     ) -> String? {
         switch item {
         case let .metric(spec, m, e) where spec.kind == .tir:
@@ -441,11 +472,11 @@ enum Slots {
                 ctx, center: c, radius: radius, m: m, spec: spec, pal, emphasis: e, d: d, glucose: unit, words: w)
         case let .last(info):
             LastSlot.draw(ctx, center: c, radius: radius, info: info, now: now, pal, d: d, words: w, rec: rec)
-        case let .pump(face, inks):
+        case let .pump(face, inks, _):
             let text = PumpShape.draw(ctx, face, inks, center: c, radius: radius, d: d, words: w)
             rec?.add("slot.pump", nil, text)
         case let .state(slot, inks):
-            PumpSlots.draw(ctx, slot, inks, center: c, radius: radius, rec: rec)
+            PumpSlots.draw(ctx, slot, inks, center: c, radius: radius, rec: rec, square: square)
         }
         SensorBadge.drawCountdown(ctx, center: c, radius: radius, countdown, pal)
         return nil

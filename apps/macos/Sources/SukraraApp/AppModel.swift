@@ -408,7 +408,10 @@ public final class AppModel {
 
     private func publishPump() {
         let s = pumpHub.state(pumpNow)
-        if s != pump { pump = s }
+        guard s != pump else { return }
+        pump = s
+        // the widget draws the pump card too (docs/54 G7): its snapshot follows the hub; the reload policy decides
+        feedWidget()
     }
 
     init(
@@ -1047,13 +1050,14 @@ public final class AppModel {
         let data = cardData
         let look = self.look  // the menu bar's face: the same value text and state the widget shows
         let reason = noDataReason
+        let pumpShown = WidgetReloadPolicy.pump(data.pump)
         let state =
             "\(monitoring ? "monitoring" : "idle") \(look.state.rawValue) \(data.alerts.status) settings \(widgetSettings)"
-            + " reason \(reason.map { String(describing: $0) } ?? "none")"
+            + " reason \(reason.map { String(describing: $0) } ?? "none") \(pumpShown.state)"
         widget.update(
             WidgetSnapshot(
                 writtenAt: clock.now.timeIntervalSince1970, data: data, config: widgetGraph, unit: unit, reason: reason),
-            shown: .init(value: look.text ?? "—", state: state))
+            shown: .init(value: (look.text ?? "—") + pumpShown.value, state: state))
     }
 
     public convenience init(plan: LaunchPlan) { self.init(plan: plan, clock: SystemClock()) }

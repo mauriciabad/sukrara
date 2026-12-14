@@ -218,10 +218,13 @@ every 5 min before it at that value), `sensor` `{start, end}` (s from now; warm-
 `status` (`needed:low|high`, `taken:carbs|rapid:<end>`, `paused:low|high:<end>`, `muted:<end>`; `<end>` = s from now or
 `never`), `unit` (`mmol`; default mg/dL; ../settings/units.json) and `card` (the place's style:
 `value` (default true), `graph` (the chart's hours; absent = no chart), `badge` (default true), `rings`
-`[{kind, window, range?}]`, `sensorTime` (default false), `countdownHours`).
+`[{kind, window, range?}]`, `sensorTime` (default false), `countdownHours`), and `pump` (a pump card's input, as `pump/slots.json`'s
+`pump`: the active-insulin shape and the pump's states are said after the value, each its own sentence).
 
 `slots.json` (`A11y.metric` / `A11y.last`): `slot` `{kind, range?, window, text}` (`text` = the number the slot draws,
-`<0.1` / `>99.9` included) or `last` `{k, a, age}` with an optional `with` (the carbs drawn inside running insulin).
+`<0.1` / `>99.9` included) or `last` `{k, a, age}` with an optional `with` (the carbs drawn inside running insulin); `state` (a pump state's slot, `A11y.pumpState`) or `shape` (the active-insulin shape,
+`A11y.pumpShape`: a pump input as `pump/slots.json`'s, `shown` = the states the slots beside it show, empty = the
+shape alone; `iob` / `rate` null = none sent).
 
 ## Trend arrow
 
@@ -248,7 +251,9 @@ thresholds). A new glucose surface: add it to the registry, write its adapter on
 times (`Freshness.nextChangeAt`), which `FreshnessFixtureTest.night` replays with Android's alarm. `times` pins what the
 reading's time says (`Freshness.timeKind`: `time` = the clock time, today's and at most 12 h old; `day` = the weekday
 with it, from 12 h or on another day; `date` after 6 days), run by `FreshnessFixtureTest.times` and
-`FreshnessFixtureTests.timeKinds` in UTC.
+`FreshnessFixtureTests.timeKinds` in UTC. `pump` pins a pump card's own freshness (docs/54 G7): its old and lost
+ages from the source's cadence, the redraw steps a kept picture folds into the glucose's (`PumpCard.nextChangeAt`), and
+the shape's face and the slots at each age; `FreshnessFixtureTest.pump` and the Mac's GraphTests.
 
 ## The PoC's widgets (`widgets/poc.json`)
 

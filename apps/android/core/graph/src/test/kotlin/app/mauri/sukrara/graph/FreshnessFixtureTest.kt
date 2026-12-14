@@ -3,10 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingCadence
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PumpFresh
 import app.mauri.sukrara.graph.Fixtures.bool
 import app.mauri.sukrara.graph.Fixtures.double
 import app.mauri.sukrara.graph.Fixtures.long
@@ -21,14 +24,55 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.Instant
 
 /**
  * contracts/graph/freshness: the one look every surface takes (Mac: GraphTests). The per-surface pass (every glyph
  * surface's adapter) is added with the renderer's `GlucoseCard.face`.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class FreshnessFixtureTest {
     private val file = Fixtures.read("freshness/freshness.json")
+
+    /** The pump's own freshness on a pump card (docs/54 G7): its steps and the shape's face at each age. */
+    @Test fun pump() {
+        val pump = file["pump"]!!.jsonObject
+        val stale = PumpFresh.staleAfterS(pump["every_s"].long()!!, pump["delay_s"].long()!!)
+        assertEquals(pump["stale_s"].long(), stale)
+        assertEquals(pump["lost_s"].long(), PumpFresh.lostAfterS(stale))
+        val t0 = 1_800_000_000L
+
+        fun card(t: Long) =
+            PumpCard(
+                t = t,
+                iob = 2.4,
+                rate = 0.8,
+                usual = 0.6,
+                states = listOf(PumpCard.State(OverrideKind.Less, since = t - 600, end = t + pump["state_end"].long()!!)),
+                stale = stale,
+                lost = PumpFresh.lostAfterS(stale),
+            )
+        val steps = pump["steps"]!!.jsonObject
+        steps["from"]!!.jsonArray.map { it.long()!! }.zip(steps["next"]!!.jsonArray.map { it.long() }).forEach { (from, next) ->
+            assertEquals("the pump card's next change $from s after its data", next, PumpCard.nextChangeAt(card(t0), t0 + from)?.minus(t0))
+        }
+        val w = Scenes.words()
+        val fails =
+            pump["cases"]!!.jsonArray.map { it.jsonObject }.mapNotNull { c ->
+                val p = card(t0 - c["age"].long()!!)
+                val slots = PumpSlots.of(p, t0, GlucoseUnit.MGDL, w)
+                val face = PumpFace.of(p, PumpShapeKind.DROP, t0, 1.2, slots.map { it.kind }.toSet(), w)!!
+                val got = listOf(face.body.id, face.strike.toString(), face.underKind.id, slots.isNotEmpty().toString())
+                val x = c["expect"]!!.jsonObject
+                val want = listOf(x["body"].str(), x["strike"].bool().toString(), x["under"].str(), x["states"].bool().toString())
+                c["name"].str().takeIf { got != want }?.let { "$it: got $got, want $want" }
+            }
+        assertTrue(fails.joinToString("\n"), fails.isEmpty())
+    }
 
     @Test fun steps() {
         val steps = file["steps"]!!.jsonObject

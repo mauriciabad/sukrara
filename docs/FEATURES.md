@@ -1764,7 +1764,30 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 
 docs/50 (the design), docs/54 (the plan, milestone by milestone). No person reaches this yet: no pump source exists
 until I1 (Nightscout) and I2 (MiniMed). Debug builds draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic
-pump"): the pump hub feeds Android's app panel and every Mac card (the other Android surfaces follow in G7).
+pump").
+
+- **Every card is a pump card** (G7; every card surface of contracts/graph/surfaces/surfaces.json): Android's app panel,
+  the three home-screen widgets at every size, the notification's card and the lock-screen widget (each from the pump
+  hub through `PumpCard.forCard`), the Mac's menu-bar card and its three widgets (the snapshot carries the pump card)
+  draw the shape, the states, the band, the bands, the marks and the badges wherever the surface has room (the
+  cross-surface layout tests render a pump card, with its chart and badges and with old pump data, on every surface
+  and size, in English and Spanish). A picture kept by the system (a widget, the notification's card) strikes old pump
+  data by its own age: the pump's own steps (old, lost, a state's end while fresh) join the one redraw step the glucose
+  already plans (Android's widget alarm and the freshness step; the Mac widget's timeline entries), never a wake-up of
+  their own, and a pump change redraws them (the Mac widget reloads at once for a stop or a new state, within 5 min for
+  a new active insulin). *Take insulin* is hidden on every surface while the pump corrects, the glucose alert's
+  notification too. The Live Update and the Android 16 line keep their texts (S5).
+- **Spoken words** (G7; contracts/graph/spoken): TalkBack / VoiceOver say the card in order, one sentence per element:
+  the value (and its pill), the shape ("Active insulin 2.4 units, 0.8 units per hour"; alone also the state it wears,
+  "insulin paused", "more insulin"; "old pump data, 22 min ago"; "No pump data"; a bolus or extended bolus on its
+  outside ring as its own sentence), each state's slot, the sensor and the parts, the chart summary, then the chart's
+  pump words without what the header already said (the active insulin and the state now; "pump holding insulin back"
+  stays, the shape only says 0 units per hour).
+- **Motion** (G7, the app panel and the Mac's menu-bar card only; nothing under reduced motion, no haptic: the card
+  changes on its own): the active-insulin number counts to its new value with the fill and the point easing along
+  (Android the value's spatial spring, the Mac the chart's glide spring); a slot coming in grows and fades in, one going shrinks and
+  fades out where it was, the others slide to their place; a state that gains or loses its end (a pause running past
+  it) turns between ring and square.
 
 - **The active-insulin shape** (G1, Android `:core:graph` `PumpShape`, Mac `SukraraGraph` `PumpShape`): on a card
   with pump data the main slot, the rightmost, is a drop (the default) or a cookie: the number is the pump's own
@@ -1904,7 +1927,10 @@ change event; S3 adds *Changed now*), a full reservoir, a charged or new battery
 Until then the badge only says it (no pill, no prompt; the reminders are S3's). The treatment row's pump marks are history too: an
 unconfirmed bolus's pile stays until the pump says what happened (a confirmed bolus becomes her ▼ treatment and the
 pile goes; nothing to undo in Sukrara, nothing it quiets), a meal's level icon and an alarm's icon scroll out of the
-window with time (scrolling back shows them; *Now* returns); an alarm's own way out is on the pump (its pill above).
+window with time (scrolling back shows them; *Now* returns); an alarm's own way out is on the pump (its pill above). Every
+card surface shows the same states and leaves them the same way (G7): a widget, the lock-screen widget and the
+notification's card redraw when the pump data changes or ages, so none keeps a state the panel already left; the
+motion is no state of its own (it ends on the new picture; with reduced motion the picture changes at once).
 
 ## Metrics beside the value
 

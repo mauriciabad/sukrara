@@ -65,7 +65,7 @@ object GlucoseCard {
         // the pill under the value: an alert's or the pump's (a pump card's third slot gives way to it)
         val look = if (st.badge) StatusBadge.card(model.status, model.pump, nowS, model.words) else null
         if (part == CardPart.SLOTS) {
-            drawSlots(cv, RectF(0f, 0f, w, h), st, last, model, bands, pal, d, countdown, rec, dedicated = true, pill = false)
+            drawSlots(cv, RectF(0f, 0f, w, h), st, last, model, bands, pal, d, countdown, rec, dedicated = true, pill = false, motion?.pump)
             return rec.also { observer?.invoke(it) }
         }
         val sideBySide = part == CardPart.ALL && graph != null && st.value && h < 100 * d && w > 2.6f * h
@@ -123,7 +123,7 @@ object GlucoseCard {
                 ) {
                     0f
                 } else {
-                    drawSlots(cv, box, st, last, model, bands, pal, d, countdown, rec, dedicated = false, pill = look != null)
+                    drawSlots(cv, box, st, last, model, bands, pal, d, countdown, rec, dedicated = false, pill = look != null, motion?.pump)
                 }
             value.draw(cv, if (stacked) chart else RectF(box.left, box.top, box.right - slotsW, box.bottom), look, st.valueInk)
         }
@@ -361,6 +361,7 @@ object GlucoseCard {
         rec: CardLayout,
         dedicated: Boolean,
         pill: Boolean,
+        motion: PumpMotion? = null,
     ): Float {
         val extra = st.last != LastPlace.OFF && (last != null || st.lastElse != null)
         val pump = model.pump
@@ -379,7 +380,7 @@ object GlucoseCard {
             if (pump == null) {
                 Slots.arrange(rings, st.last, last, fallback, n, st.unit)
             } else {
-                pumpArranged(st, model, last, rings, fallback, n, pill, pal)
+                pumpArranged(st, model, last, rings, fallback, n, pill, pal, motion)
             }
         var items = arranged(fit)
         // in a box of their own every slot fits whole, the laurels' extra room included
@@ -404,15 +405,26 @@ object GlucoseCard {
             } else {
                 size / 2 - 3 * d
             }
-        Slots.drawUnder(cv, items, cx, cy, ringR, pal)
-        for ((i, item) in items.withIndex()) {
+        // a pump card on the app panel: the slots move from the last picture's (PumpMotion); still everywhere else
+        val frames =
+            motion?.takeIf { pump != null }?.track?.frame(items, cx, motion.clockMs)
+                ?: items.mapIndexed { i, it -> SlotTrack.Frame(it, cx[i], 1f, 1f, null, i) }
+        for (f in frames.filter { it.index == null }) {
+            moving(cv, f, cy) { Slots.draw(cv, f.item, f.x, cy, ringR, model.nowS, pal, d, model.words, null, square = f.square) }
+        }
+        val settled = frames.filter { it.index != null }
+        Slots.drawUnder(cv, settled.map { it.item }, settled.map { it.x }, cy, ringR, pal)
+        for (f in settled) {
+            val i = checkNotNull(f.index)
+            val item = f.item
             if (disc !=
                 null
             ) {
-                cv.drawCircle(cx[i], cy, if (marked) ringR + 3 * d else size / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = disc })
+                cv.drawCircle(f.x, cy, if (marked) ringR + 3 * d else size / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = disc })
             }
             val ring = countdown.takeIf { i == main }
-            val centre = Slots.draw(cv, item, cx[i], cy, ringR, model.nowS, pal, d, model.words, ring, rec)
+            val centre =
+                moving(cv, f, cy) { Slots.draw(cv, item, f.x, cy, ringR, model.nowS, pal, d, model.words, ring, rec, f.square) }
             rec.add(
                 "slot",
                 RectF(cx[i] - ringR, cy - ringR, cx[i] + ringR, cy + ringR),
@@ -437,6 +449,23 @@ object GlucoseCard {
         return box.right - (cx.last() - size / 2) + gap + Slots.leftInset(items, ringR)
     }
 
+    /** [draw] one slot of a transition ([SlotTrack.Frame]): grown or shrunk about its centre, faded. */
+    private inline fun <T> moving(
+        cv: Canvas,
+        f: SlotTrack.Frame,
+        cy: Float,
+        draw: () -> T,
+    ): T {
+        if (f.scale == 1f && f.alpha >= 1f) return draw()
+        val saved = if (f.alpha < 1f) cv.saveLayerAlpha(null, (255 * f.alpha.coerceIn(0f, 1f)).toInt()) else cv.save()
+        cv.scale(f.scale, f.scale, f.x, cy)
+        return try {
+            draw()
+        } finally {
+            cv.restoreToCount(saved)
+        }
+    }
+
     /**
      * A pump card's slots, at most [n] (docs/50 "Slots and their priority"; contracts/graph/pump/slots.json): the
      * active-insulin shape rightmost (none when the source sends no active insulin: iLet), then slot 2 the most
@@ -454,6 +483,7 @@ object GlucoseCard {
         n: Int,
         pill: Boolean,
         pal: GraphPalette,
+        motion: PumpMotion? = null,
     ): List<SlotItem> {
         val p = model.pump ?: return emptyList()
         val total = if (pill) min(n, 2) else n
@@ -478,7 +508,7 @@ object GlucoseCard {
                 }
             }
         val shown = picks.filterIsInstance<PumpSlots.Pick.State>().map { it.slot.kind }.toSet()
-        val face = pumpItem(st, model, pal, shown, ground)?.takeIf { total >= 1 }
+        val face = pumpItem(st, model, pal, shown, ground, motion)?.takeIf { total >= 1 }
         return listOfNotNull(face) + chosen
     }
 
@@ -510,12 +540,17 @@ object GlucoseCard {
         pal: GraphPalette,
         shown: Set<app.mauri.sukrara.core.model.pump.OverrideKind>,
         ground: PumpRgb,
+        motion: PumpMotion? = null,
     ): SlotItem.Pump? {
-        val p = model.pump ?: return null
+        // the panel's count: the number, the fill and the point at the values on their way (PumpMotion)
+        val p =
+            model.pump?.let { p ->
+                if (motion == null || p.iob == null) p else p.copy(iob = motion.iob ?: p.iob, rate = motion.rate ?: p.rate)
+            } ?: return null
         val full =
             app.mauri.sukrara.core.model.pump.PumpUsual
                 .full(p.usual, st.pumpFullFixed)
         val face = PumpFace.of(p, st.pumpShape, model.nowS, full, shown, model.words) ?: return null
-        return SlotItem.Pump(face, PumpInks.of(face, p.peak, ground, pal))
+        return SlotItem.Pump(face, PumpInks.of(face, p.peak, ground, pal), p)
     }
 }

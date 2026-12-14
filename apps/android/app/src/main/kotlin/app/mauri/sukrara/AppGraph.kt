@@ -1608,6 +1608,7 @@ class AppGraph(
             store = data.typedStore("widgets", WidgetPlacements.serializer(), WidgetPlacements(), whenCorrupt = WidgetPlacements()),
             lockLook = SurfaceSettings.lockLook(data.settings),
             olderHistory = monitor.olderHistory,
+            pump = monitor.pumpHub.state,
         )
     }
 

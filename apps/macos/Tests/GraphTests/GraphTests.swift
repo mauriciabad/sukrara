@@ -100,6 +100,43 @@ func fixtureSetHasCases(_ set: String) {
 @Suite struct FreshnessFixtureTests {
     static let root = GraphFixtures.object("freshness/freshness.json")
 
+    /// The pump's own freshness on a pump card (docs/54 G7; Android FreshnessFixtureTest.pump): its steps and the
+    /// shape's face at each age.
+    @Test func pump() throws {
+        let pump = Self.root.child("pump")
+        let stale = PumpFresh.staleAfterS(
+            everyS: Int64(pump.number("every_s")!), delayS: Int64(pump.number("delay_s")!))
+        #expect(Double(stale) == pump.number("stale_s"))
+        #expect(Double(PumpFresh.lostAfterS(stale)) == pump.number("lost_s"))
+        let t0: Int64 = 1_800_000_000
+        let end = Int64(pump.number("state_end")!)
+        func card(_ t: Int64) -> PumpCard {
+            PumpCard(
+                t: t, iob: 2.4, rate: 0.8, usual: 0.6, states: [PumpCard.State(.less, since: t - 600, end: t + end)],
+                stale: stale, lost: PumpFresh.lostAfterS(stale))
+        }
+        let steps = pump.child("steps")
+        let from = try #require(steps["from"] as? [NSNumber]), next = try #require(steps["next"] as? [Any])
+        #expect(from.count == next.count)
+        for (f, x) in zip(from, next) {
+            let got = PumpCard.nextChangeAt(card(t0), now: t0 + f.int64Value).map { $0 - t0 }
+            #expect(got == (x as? NSNumber)?.int64Value, "the pump card's next change \(f) s after its data")
+        }
+        let cases = try #require(pump["cases"] as? [[String: Any]]).map(JSON.init)
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let p = card(t0 - Int64(c.number("age")!))
+            let slots = PumpSlots.of(p, now: t0, unit: .mgdl, words: .en)
+            let face = try #require(
+                PumpFace.of(p, kind: .drop, now: t0, full: 1.2, shown: Set(slots.map(\.kind)), words: .en))
+            let x = c.expect
+            #expect(face.body.rawValue == x.string("body"), "\(c.testDescription)")
+            #expect(face.strike == x.bool("strike"), "\(c.testDescription)")
+            #expect(face.underKind.rawValue == x.string("under"), "\(c.testDescription)")
+            #expect(!slots.isEmpty == x.bool("states"), "\(c.testDescription)")
+        }
+    }
+
     @Test func redrawTimes() throws {
         let steps = Self.root.child("steps")
         let from = try #require(steps["from"] as? [NSNumber]), next = try #require(steps["next"] as? [Any])

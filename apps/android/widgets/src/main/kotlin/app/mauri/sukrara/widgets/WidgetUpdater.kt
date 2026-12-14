@@ -12,8 +12,10 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.nextCardChangeAt
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.MetricsCache
@@ -49,11 +51,16 @@ data class WidgetFrame(
     val lock: LockLook = LockLook(),
     /** The stored days before [stored] (up to 90): a metric set over more than 31 days counts them. */
     val older: List<GlucosePoint> = emptyList(),
+    /** The pump hub's state (docs/54 G7): a pump card's shape, slots, band and badges; none = no pump. */
+    val pump: PumpState = PumpState.None,
 ) {
     /** The slots' numbers over the stored days and the live window: counted once per frame, for every widget and size. */
     val slots: MetricsCache by lazy {
         MetricsCache(ReadingHistory.join(stored, glucose.recent).map { it.toPoint() }, now.epochSecond, older)
     }
+
+    /** The card's pump input at this frame's own [now] (old pump data struck by its own age); null = no pump. */
+    val pumpCard: PumpCard? by lazy { PumpCard.forCard(pump, now.epochSecond, treatments, config.pumpParams()) }
 }
 
 /** The inputs of a frame, before the clock and the theme are read. */
@@ -65,6 +72,7 @@ data class WidgetInputs(
     val stored: List<Reading> = emptyList(),
     val lock: LockLook = LockLook(),
     val older: List<GlucosePoint> = emptyList(),
+    val pump: PumpState = PumpState.None,
 )
 
 /**
@@ -95,6 +103,7 @@ class WidgetUpdater(
     private val nextRedraw: (Instant?) -> Unit = {},
     private val lockLook: Flow<LockLook> = flowOf(LockLook()),
     private val older: Flow<List<GlucosePoint>> = flowOf(emptyList()),
+    private val pump: Flow<PumpState> = flowOf(PumpState.None),
 ) {
     private val latestInputs = MutableStateFlow<WidgetInputs?>(null)
     private val drawnFrame = MutableStateFlow<WidgetFrame?>(null)
@@ -111,8 +120,8 @@ class WidgetUpdater(
         job =
             scope.launch {
                 val inputs =
-                    combine(glucose, treatments, config, placements, combine(stored, lockLook, older, ::Triple)) { g, t, c, p, (s, l, o) ->
-                        WidgetInputs(g, t, c, p, s, l, o)
+                    combine(glucose, treatments, config, placements, combine(stored, lockLook, older, pump, ::Quad)) { g, t, c, p, q ->
+                        WidgetInputs(g, t, c, p, q.a, q.b, q.c, q.d)
                     }
                 combine(inputs, freshnessTicks.onStart { emit(Unit) }, screenOn) { i, _, on -> i to on }
                     .collect { (i, on) -> onChange(i, on) }
@@ -149,10 +158,12 @@ class WidgetUpdater(
                 inputs.stored,
                 inputs.lock,
                 inputs.older,
+                inputs.pump,
             )
         redraw()
-        // the picture's own next step (freshness, the warm-up's minutes, the sensor's end), whoever else is alive by then
-        nextRedraw(inputs.glucose.nextCardChangeAt(now.epochSecond)?.let(Instant::ofEpochSecond))
+        // the picture's own next step (freshness, the warm-up's minutes, the sensor's end, the pump data's own steps),
+        // whoever else is alive by then: the one alarm the glucose already sets, never one of its own
+        nextRedraw(DrawKey.nextStep(inputs, now)?.let(Instant::ofEpochSecond))
     }
 
     /**
@@ -162,7 +173,7 @@ class WidgetUpdater(
     suspend fun current(): WidgetFrame {
         drawnFrame.value?.let { return it }
         val i = latestInputs.filterNotNull().first()
-        return WidgetFrame(i.glucose, i.treatments, i.config, i.placements, clock.now(), dark(), i.stored, i.lock, i.older)
+        return WidgetFrame(i.glucose, i.treatments, i.config, i.placements, clock.now(), dark(), i.stored, i.lock, i.older, i.pump)
     }
 
     /**
@@ -185,9 +196,20 @@ class WidgetUpdater(
                 locale: Locale = Locale.getDefault(),
             ): DrawKey {
                 // the next change's time is constant within one step, so it identifies the step the picture is in: the
-                // reading's freshness and the sensor's (#226: the warm-up's minutes left, Almost ready, the end)
-                val step = inputs.glucose.nextCardChangeAt(now.epochSecond)
+                // reading's freshness and the sensor's (#226: the warm-up's minutes left, Almost ready, the end), and the
+                // pump data's (old, lost, a state's end)
+                val step = nextStep(inputs, now)
                 return DrawKey(inputs.copy(glucose = inputs.glucose.drawn()), step, dark, clock, locale)
+            }
+
+            /** The picture's next change by itself: the glucose card's ([nextCardChangeAt]) or the pump's ([PumpCard.nextChangeAt]). */
+            fun nextStep(
+                inputs: WidgetInputs,
+                now: Instant,
+            ): Long? {
+                val n = now.epochSecond
+                val pump = PumpCard.nextChangeAt(PumpCard.forCard(inputs.pump, n, inputs.treatments, inputs.config.pumpParams()), n)
+                return listOfNotNull(inputs.glucose.nextCardChangeAt(n), pump).minOrNull()
             }
 
             /** Only what the picture, its description and its tap use (not the link's heartbeat or the service). */
@@ -211,3 +233,11 @@ class WidgetUpdater(
         }
     }
 }
+
+/** Four flows' values at once (the widgets' inputs beyond [combine]'s five). */
+private data class Quad<A, B, C, D>(
+    val a: A,
+    val b: B,
+    val c: C,
+    val d: D,
+)

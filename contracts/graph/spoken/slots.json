@@ -1,5 +1,5 @@
 {
- "about": "What TalkBack and VoiceOver say for each slot beside the value (#25): a report ring by the number it draws, the last treatment by its age first (the time since it is the slot's main number, #206), then its kind and amount. Run by SpokenFixtureTest (Android, A11y.metric / A11y.last) and SpokenFixtureTests (Mac, the same). Format: ../README.md, 'Spoken sentence'; a pump state beside the active-insulin shape (`state`: the card's pump input as ../pump/slots.json with one state, A11y.pumpState) by the state, its value or word, then its time left or since.",
+ "about": "What TalkBack and VoiceOver say for each slot beside the value (#25): a report ring by the number it draws, the last treatment by its age first (the time since it is the slot's main number, #206), then its kind and amount. Run by SpokenFixtureTest (Android, A11y.metric / A11y.last) and SpokenFixtureTests (Mac, the same). Format: ../README.md, 'Spoken sentence'; a pump state beside the active-insulin shape (`state`: the card's pump input as ../pump/slots.json with one state, A11y.pumpState) by the state, its value or word, then its time left or since; the active-insulin shape (`shape`: the card's pump input as ../pump/slots.json, with `shown` = the states the slots beside it show, none = the shape alone; `iob` / `rate` null = none sent; A11y.pumpShape) by its active insulin, then what goes in now or the state it wears, then the outside ring's bolus as a sentence of its own.",
  "cases": [
   {"name": "time in range, one day", "slot": {"kind": "TIR", "range": "IN_RANGE", "window": 86400, "text": "86"},
    "expect": {"en": "86% in range over 1 day", "es": "86% en rango durante 1 día"}},
@@ -52,6 +52,32 @@
   {"name": "a pump state: less insulin with her system's word", "state": {"states": [{"kind": "less", "since": -600, "end": 3000, "name": "Activity"}]},
    "expect": {"en": "Less insulin, Activity, 50 min left", "es": "Menos insulina, Actividad, quedan 50 min"}},
   {"name": "a pump state: sleep: its word isn't said twice", "state": {"states": [{"kind": "sleep", "since": -3600}]},
-   "expect": {"en": "Sleep for 1 h", "es": "Sueño desde hace 1 h"}}
+   "expect": {"en": "Sleep for 1 h", "es": "Sueño desde hace 1 h"}},
+  {"name": "the active-insulin shape: the shape beside a state: active insulin and what goes in now", "shape": {"states": [{"kind": "less", "since": -1800, "end": 5400}], "shown": ["less"]},
+   "expect": {"en": "Active insulin 2.4 units, 0.8 units per hour", "es": "Insulina activa 2,4 unidades, 0,8 unidades por hora"}},
+  {"name": "the active-insulin shape: the shape alone wears the state: its words in the rate's place", "shape": {"states": [{"kind": "less", "since": -1800, "end": 5400}], "shown": []},
+   "expect": {"en": "Active insulin 2.4 units, less insulin", "es": "Insulina activa 2,4 unidades, menos insulina"}},
+  {"name": "the active-insulin shape: the shape beside a pause: nothing goes in", "shape": {"flow": "paused", "states": [{"kind": "paused", "since": -900}], "shown": ["paused"]},
+   "expect": {"en": "Active insulin 2.4 units, 0 units per hour", "es": "Insulina activa 2,4 unidades, 0 unidades por hora"}},
+  {"name": "the active-insulin shape: the shape alone, paused", "shape": {"flow": "paused", "states": [{"kind": "paused", "since": -900}], "shown": []},
+   "expect": {"en": "Active insulin 2.4 units, insulin paused", "es": "Insulina activa 2,4 unidades, insulina en pausa"}},
+  {"name": "the active-insulin shape: the shape alone, stopped by the pump", "shape": {"flow": "stopped", "states": [{"kind": "stopped", "since": -900}], "shown": []},
+   "expect": {"en": "Active insulin 2.4 units, insulin stopped", "es": "Insulina activa 2,4 unidades, insulina parada"}},
+  {"name": "the active-insulin shape: the pump holding insulin back", "shape": {"flow": "holding", "shown": []},
+   "expect": {"en": "Active insulin 2.4 units, 0 units per hour", "es": "Insulina activa 2,4 unidades, 0 unidades por hora"}},
+  {"name": "the active-insulin shape: one unit, one unit an hour", "shape": {"iob": 1, "rate": 1, "shown": []},
+   "expect": {"en": "Active insulin 1 unit, 1 unit per hour", "es": "Insulina activa 1 unidad, 1 unidad por hora"}},
+  {"name": "the active-insulin shape: a minus as the source sends it", "shape": {"iob": -0.3, "shown": []},
+   "expect": {"en": "Active insulin -0.3 units, 0.8 units per hour", "es": "Insulina activa -0,3 unidades, 0,8 unidades por hora"}},
+  {"name": "the active-insulin shape: no live rate: the number alone", "shape": {"rate": null, "shown": []},
+   "expect": {"en": "Active insulin 2.4 units", "es": "Insulina activa 2,4 unidades"}},
+  {"name": "the active-insulin shape: old pump data: struck, with its age", "shape": {"age": 1320, "shown": []},
+   "expect": {"en": "Active insulin 2.4 units, old pump data, 22 min ago", "es": "Insulina activa 2,4 unidades, datos de la bomba antiguos, hace 22 min"}},
+  {"name": "the active-insulin shape: lost pump data", "shape": {"age": 4000, "shown": []},
+   "expect": {"en": "No pump data", "es": "Sin datos de la bomba"}},
+  {"name": "the active-insulin shape: the shape alone with a bolus going in: its ring as a sentence of its own", "shape": {"bolus": [3.0, 6.5], "states": [{"kind": "bolus"}], "shown": []},
+   "expect": {"en": "Active insulin 2.4 units. Bolus going in, 3.0 of 6.5 units", "es": "Insulina activa 2,4 unidades. Bolo en curso, 3,0 de 6,5 unidades"}},
+  {"name": "the active-insulin shape: the shape alone with an extended bolus: its time left", "shape": {"extended": [3720, 7200, 3.1], "states": [{"kind": "extended", "end": 3720}], "shown": []},
+   "expect": {"en": "Active insulin 2.4 units, 0.8 units per hour. Extended bolus, 1 h 2 min left", "es": "Insulina activa 2,4 unidades, 0,8 unidades por hora. Bolo extendido, quedan 1 h 2 min"}}
  ]
 }

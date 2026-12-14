@@ -7,6 +7,8 @@ import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PumpUsual
 import app.mauri.sukrara.graph.Fixtures.bool
 import app.mauri.sukrara.graph.Fixtures.double
 import app.mauri.sukrara.graph.Fixtures.long
@@ -80,6 +82,7 @@ class SpokenFixtureTest {
                     bands = Bands(),
                     unit = GlucoseUnit.of(c["unit"].str()),
                 )
+            val pump = c["pump"]?.jsonObject?.let { PumpFixture.card(it, now) }
             for ((lang, locale) in languages) {
                 val model =
                     CardModel(
@@ -90,6 +93,7 @@ class SpokenFixtureTest {
                         status = status(c["status"].str()),
                         sensor = sensor,
                         countdownHours = card?.get("countdownHours").long()?.toInt() ?: SensorLife.DEFAULT_COUNTDOWN_HOURS,
+                        pump = pump,
                     )
                 val time = latest?.let { Freshness.timeText(it.t, now) }.orEmpty()
                 val want = c["expect"]!!.jsonObject[lang].str()!!.replace("{time}", time)
@@ -107,8 +111,19 @@ class SpokenFixtureTest {
                 val w = Scenes.words(locale)
                 val s = c["slot"]?.jsonObject
                 val state = c["state"]?.jsonObject
+                val shape = c["shape"]?.jsonObject
                 val got =
-                    if (state != null) {
+                    if (shape != null) {
+                        val p = PumpFixture.card(shape, now)
+                        val shown =
+                            shape["shown"]
+                                ?.jsonArray
+                                .orEmpty()
+                                .map { OverrideKind.of(it.str())!! }
+                                .toSet()
+                        val face = PumpFace.of(p, PumpShapeKind.DROP, now, PumpUsual.full(p.usual, null), shown, w)!!
+                        A11y.pumpShape(face, p, now, w)
+                    } else if (state != null) {
                         A11y.pumpState(
                             PumpSlots.of(PumpFixture.card(state, now), now, app.mauri.sukrara.core.model.GlucoseUnit.MGDL, w).single(),
                             w,

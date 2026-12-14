@@ -214,12 +214,19 @@ struct PanelCard: View {
         let data = model.panelData
         let bounds = chart(data)
         TimelineView(.animation(paused: !gliding)) { frame in
+            let at = frame.date.timeIntervalSince1970
             cardImage(
-                data,
-                view: ease.view(scroll, default: bounds.default, now: data.now, at: frame.date.timeIntervalSince1970))
+                data, view: ease.view(scroll, default: bounds.default, now: data.now, at: at),
+                motion: ease.motion(at: at))
         }
         .onChange(of: target(data), initial: true) { _, new in
             ease.retarget(y: new.y, away: new.away, at: Date().timeIntervalSince1970, instant: reduceMotion)
+            gliding = !ease.settled(at: Date().timeIntervalSince1970)
+        }
+        // the pump card's motion (docs/54 G7): the active insulin counts, the slots move; springs, off under reduced
+        // motion; no haptic (the card changes on its own, not from a touch)
+        .onChange(of: data.pump) { old, new in
+            ease.pump(from: old, to: new, at: Date().timeIntervalSince1970, instant: reduceMotion)
             gliding = !ease.settled(at: Date().timeIntervalSince1970)
         }
         .task(id: ease) {
@@ -256,11 +263,11 @@ struct PanelCard: View {
         scroll = ChartScroll()
     }
 
-    @ViewBuilder private func cardImage(_ data: CardData, view: ChartView?) -> some View {
+    @ViewBuilder private func cardImage(_ data: CardData, view: ChartView?, motion: CardMotion?) -> some View {
         let increased = contrast == .increased
         let rects = GlucoseCard.picture(
             surface: .menubarCard, size: PanelView.cardSize, config: model.graph, data: data, unit: model.unit,
-            dark: scheme == .dark, scale: displayScale, view: view, contrast: increased)
+            dark: scheme == .dark, scale: displayScale, view: view, contrast: increased, motion: motion)
         if let image = rects.image {
             // the picture is `overflow` larger on every side (a ring's flowers, the value's digits reach past the card):
             // laid out at the card's size, drawn over the panel's margin, nothing cut (#181)

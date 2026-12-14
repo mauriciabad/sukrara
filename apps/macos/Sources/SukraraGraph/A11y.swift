@@ -87,6 +87,10 @@ public struct CardWords: Sendable {
         let left: @Sendable (_ head: String, _ left: String, _ one: Bool) -> String
         /// "Insulin paused for 15 min".
         let since: @Sendable (_ head: String, _ time: String) -> String
+        /// The active-insulin shape (`A11y.pumpShape`): "0.8 units per hour", old data's "old pump data", lost data's
+        /// "No pump data".
+        let rate: @Sendable (_ units: String) -> String
+        let old, noData: String
     }
     let pump: PumpSpoken
 
@@ -172,7 +176,8 @@ public struct CardWords: Sendable {
             extended: "Extended bolus", limited: "Automation limited", manual: "Manual mode", more: "More insulin",
             less: "Less insulin", sleep: "Sleep", bolus: { "Bolus going in, \($0) of \($1)" },
             toCome: { "\($0) still to come" }, left: { head, left, _ in "\(head), \(left) left" },
-            since: { "\($0) for \($1)" }),
+            since: { "\($0) for \($1)" }, rate: { "\($0) per hour" }, old: "old pump data",
+            noData: "No pump data"),
         unit: ("milligrams per decilitre", "millimoles per litre"),
         below: { "below \($0)" }, above: { "above \($0)" }, old: "old reading", inRange: "in range",
         justNow: "just now", ago: { "\($0) ago" },
@@ -237,7 +242,8 @@ public struct CardWords: Sendable {
             paused: "Insulina en pausa", extended: "Bolo extendido", limited: "Automatización limitada",
             manual: "Modo manual", more: "Más insulina", less: "Menos insulina", sleep: "Sueño",
             bolus: { "Bolo en curso, \($0) de \($1)" }, toCome: { "\($0) por llegar" },
-            left: { "\($0), \(queda($2)) \($1)" }, since: { "\($0) desde hace \($1)" }),
+            left: { "\($0), \(queda($2)) \($1)" }, since: { "\($0) desde hace \($1)" }, rate: { "\($0) por hora" },
+            old: "datos de la bomba antiguos", noData: "Sin datos de la bomba"),
         unit: ("miligramos por decilitro", "milimoles por litro"),
         below: { "por debajo de \($0)" }, above: { "por encima de \($0)" }, old: "lectura antigua",
         inRange: "en rango", justNow: "ahora mismo", ago: { "hace \($0)" },
@@ -468,8 +474,12 @@ enum A11y {
             style.graph?.axisLabels == true
             ? data.pump.map { PumpBadges.items($0.parts, words: w).map(\.spoken) } ?? [] : []
         let chart = style.graph.map { chart(data, $0, words: w) }
+        // the chart's pump words after its summary; its active insulin only when no shape said it already
+        let shape = slots.contains { if case .pump = $0 { true } else { false } }
         let pump = style.graph.flatMap { g in
-            data.pump.flatMap { PumpArea.spoken($0, now: Int64(now), window: Int64(g.window), words: w) }
+            data.pump.flatMap {
+                PumpArea.spoken($0, now: Int64(now), window: Int64(g.window), words: w, active: !shape)
+            }
         }
         return sentences(
             [first].compactMap { $0 } + spoken + [life].compactMap { $0 } + parts + [chart, pump].compactMap { $0 }, w)
@@ -525,12 +535,68 @@ enum A11y {
             return metric(spec.kind, spec.range, window: spec.window, text: text, words: w)
         case let .last(info):
             return last(info, now: now, words: w)
-        case .pump:
-            // the shape's sentence is G7's (contracts/graph/spoken); no slot list holds it yet
-            return nil
+        case let .pump(face, _, card):
+            return pumpShape(face, card, now: Int64(now), words: w)
         case let .state(slot, _):
             return pumpState(slot, words: w)
         }
+    }
+
+    /// The active-insulin shape (contracts/graph/spoken/slots.json `shape`; A11y.pumpShape on Android; docs/50 "The
+    /// active-insulin shape"): what it shows, in the order it is read: the active insulin ("Active insulin 2.4 units";
+    /// a minus as the source sends it), then what goes in now ("0.8 units per hour", 0 while held, paused or stopped),
+    /// or, on the shape alone, the state it wears (its icon or the stop: "insulin paused", "more insulin"); old data
+    /// "old pump data, 22 min ago"; lost data "No pump data". The outside ring of the shape alone as a sentence of its
+    /// own: a bolus by its count-up, an extended bolus by its time left.
+    static func pumpShape(_ face: PumpFace, _ p: PumpCard, now: Int64, words w: CardWords) -> String {
+        let s = w.pump
+        if face.body == .missing { return s.noData }
+        func units(_ n: String) -> String { w.units(n, n == "1") }
+        // "−0.3" as the source sends it: a screen reader says "minus" for the plain sign
+        func amount(_ v: Double) -> String {
+            PumpAmount.of(v, locale: w.locale).replacingOccurrences(of: "\u{2212}", with: "-")
+        }
+        let head = w.floor.active(units(amount(p.iob ?? 0)))
+        let f = w.floor
+        let state: String?
+        if face.strike {
+            state = s.old + ", " + w.age(TimeInterval(now - p.t))
+        } else if face.body == .stopped {
+            state = f.stopped
+        } else if let icon = face.icon {
+            state =
+                switch icon {
+                case .paused: f.paused
+                case .limited: f.limited
+                case .manual: f.manual
+                case .more: f.more
+                case .less: f.less
+                default: f.sleep
+                }
+        } else if face.underKind == .rate {
+            state = s.rate(units(amount(p.flow == .flowing ? p.rate ?? 0 : 0)))
+        } else {
+            state = nil
+        }
+        var ring: String? = nil
+        switch face.ringKind {
+        case .bolus:
+            ring = p.bolus.map { b in
+                s.bolus(
+                    w.decimal(String(format: "%.1f", b.delivered)), units(PumpAmount.of(b.programmed, locale: w.locale))
+                )
+            }
+        case .extended:
+            ring = p.extended.map { e in
+                let (l, one) = left(TimeInterval(max(0, e.end - now)))
+                return s.left(s.extended, l, one)
+            }
+        default: break
+        }
+        return
+            ([w.sentence([head, state].compactMap { $0 }.joined(separator: ", "))]
+            + [ring.map(w.sentence)].compactMap { $0 })
+            .joined(separator: ". ")
     }
 
     /// A pump state's slot (contracts/graph/spoken/slots.json `state`; A11y.pumpState on Android): the state, its value

@@ -316,6 +316,28 @@ enum ShareText {
     static func coverage(_ x: Double, locale: Locale? = nil) -> String { format(x, { $0 >= Goal.minCoverage }, locale) }
 }
 
+/// The panel card's pump motion (docs/54 G7; Android `CardMotion`'s pump part), paint only: the card is drawn as it is
+/// now, with what changed moving there from `from` (the pump card before the change) as `t` goes 0 → 1 (the panel's
+/// spring, `Glide`): the active-insulin number counts and the fill and the point ease with it; a state slot whose end
+/// appeared or went morphs between ring and square; a slot entering grows in, one leaving shrinks away where it was,
+/// the slots that stay slide to their new place. The renderer decides the layout of both ends exactly as it always
+/// does; `t` only blends them.
+public struct CardMotion: Sendable, Equatable {
+    public var from: PumpCard?
+    public var t: Double
+
+    public init(from: PumpCard?, t: Double) {
+        self.from = from
+        self.t = min(max(t, 0), 1)
+    }
+
+    /// `a` → `b` at `t` (either missing: `b`).
+    func mix(_ a: Double?, _ b: Double?) -> Double? {
+        guard let a, let b else { return b }
+        return a + (b - a) * t
+    }
+}
+
 /// What a whole glucose card shows: value header and/or chart, up to three rings (main first), the last-treatment slot
 /// (`last`, with `lastElse` while there's none) and the status badge under the value (`badge`).
 struct CardStyle {
@@ -363,6 +385,9 @@ struct CardStyle {
     var pumpFullFixed: Double? = nil
     /// Her names for the modes (`pump.modeNames`): a slot shows hers instead of her system's word.
     var pumpModeNames: [OverrideKind: String] = [:]
+    /// The panel's pump motion while it runs (`CardMotion`, paint only); nil = drawn still (every other surface,
+    /// reduced motion).
+    var motion: CardMotion? = nil
 
     /// This style drawing its words (the card's and its chart's) in `w`.
     func speaking(_ w: CardWords) -> CardStyle {

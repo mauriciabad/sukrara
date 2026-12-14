@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -118,4 +119,6 @@ data class NotificationInputs(
     val off: Boolean = false,
     /** The lock-screen widget may take the notification's place on the lock screen ([SurfaceSettings.lockHide]). */
     val lockHide: Boolean = false,
+    /** The pump hub's state (docs/54 G7): the card is a pump card; set by the service from the hub. */
+    val pump: PumpState = PumpState.None,
 )

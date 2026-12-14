@@ -81,6 +81,37 @@ struct ChartEase: Equatable {
     private var back = Glide(1)
     private var backEnd: TimeInterval = 0
     private var backSpan: TimeInterval = 0
+    /// 0 → 1 from `pumpFrom` to the pump card now (`CardMotion`, docs/54 G7): the number counting, the slots moving.
+    private var pump = Glide(1)
+    private var pumpFrom: PumpCard?
+
+    /// The pump card changed from `old` to `new`: the card moves from the one to the other when anything it shows moved
+    /// (`pumpMoves`; reduced motion: at once).
+    mutating func pump(from old: PumpCard?, to new: PumpCard?, at t: TimeInterval, instant: Bool) {
+        guard Self.pumpMoves(old, new) else { return }
+        guard !instant else {
+            pump = Glide(1)
+            return
+        }
+        pumpFrom = old
+        pump = Glide(0)
+        pump.retarget(1, at: t, instant: false)
+    }
+
+    /// Whether the card shows `new` differently from `old` in a way that moves: the active insulin or the rate, a pump
+    /// card coming or going, its states (which, and whether each ends), a bolus. Its age alone doesn't: the card is
+    /// redrawn as it ages, every minute, without motion.
+    static func pumpMoves(_ old: PumpCard?, _ new: PumpCard?) -> Bool {
+        guard let old, let new else { return (old == nil) != (new == nil) }
+        func states(_ p: PumpCard) -> [String] { p.states.map { "\($0.kind.rawValue) \($0.end != nil)" } }
+        return old.iob != new.iob || old.rate != new.rate || old.flow != new.flow || states(old) != states(new)
+            || old.bolus != new.bolus || (old.extended == nil) != (new.extended == nil)
+    }
+
+    /// The pump motion the card draws at `t`; nil = still.
+    func motion(at t: TimeInterval) -> CardMotion? {
+        pump.settled(at: t) ? nil : CardMotion(from: pumpFrom, t: pump.value(at: t))
+    }
 
     /// New targets: the visible window's own y range and whether the pill shows.
     mutating func retarget(y: ClosedRange<Double>?, away: Bool, at t: TimeInterval, instant: Bool) {
@@ -107,6 +138,7 @@ struct ChartEase: Equatable {
     /// Everything has arrived at `t` (the panel stops redrawing every frame).
     func settled(at t: TimeInterval) -> Bool {
         low.settled(at: t) && high.settled(at: t) && pill.settled(at: t) && back.settled(at: t)
+            && pump.settled(at: t)
     }
 
     /// The window the renderer draws at `t` for `scroll` (nil = the place's own window up to now, nothing gliding).

@@ -190,6 +190,9 @@
     <!-- The pump's floor line (PumpBand): a manual temp basal's share, "50 %"; what TalkBack says of the band -->
     <string name="pump_percent">%1$s %%</string>
     <string name="a11y_pump_active">Insulina activa %1$s</string>
+    <string name="a11y_pump_rate">%1$s por hora</string>
+    <string name="a11y_pump_old">datos de la bomba antiguos</string>
+    <string name="a11y_pump_no_data">Sin datos de la bomba</string>
     <string name="a11y_floor_holding">la bomba retiene la insulina</string>
     <string name="a11y_floor_paused">insulina en pausa</string>
     <string name="a11y_floor_stopped">insulina parada</string>

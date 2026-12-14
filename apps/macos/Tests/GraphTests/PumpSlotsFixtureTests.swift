@@ -25,12 +25,49 @@ enum PumpFixture {
                 end: s.number("end").map { now + Int64($0) }, name: s.string("name"), target: s.number("target"),
                 percent: s.number("percent"))
         }
+        let parts = (c["parts"] as? [[String: Any]] ?? []).map(JSON.init).map { o in
+            PumpCard.Part(
+                kind: PartKind(rawValue: o.string("kind")!)!, look: o.string("look").flatMap(SiteLook.init(rawValue:)),
+                days: o.number("days").map { Int($0) }, units: o.number("units"), pct: o.number("pct"),
+                leftS: o.number("left").map { Int64($0) })
+        }
+        // `iob` / `rate` absent = 2.4u / 0.8 u/h; null = none sent
         return PumpCard(
-            t: now - Int64(c.number("age") ?? 60), iob: 2.4, sendsIob: c.bool("sendsIob") ?? true, rate: 0.8,
+            t: now - Int64(c.number("age") ?? 60), iob: c["iob"] == nil ? 2.4 : c.number("iob"),
+            sendsIob: c.bool("sendsIob") ?? true, rate: c["rate"] == nil ? 0.8 : c.number("rate"),
             flow: c.string("flow").flatMap(PumpFlow.init(rawValue:)) ?? .flowing, usual: 0.6, bolus: bolus,
             extended: ext, states: states, alarm: c.string("alarm").flatMap(AlarmKind.init(rawValue:)),
+            chart: c["chart"] == nil ? nil : chart(c.child("chart"), now: now),
             automation: c.string("automation").map { Automation(rawValue: $0)! },
-            automationT: c.number("automationAge").map { now - Int64($0) })
+            automationT: c.number("automationAge").map { now - Int64($0) }, parts: parts)
+    }
+
+    /// scenes.json's `chart`: the stored active insulin every `every` s from `from` (s from now) to now, a triangle wave
+    /// `lo`..`hi` over `period`; the floor line's segments and the mode bands' spans (`kind`, `start`, `end` s from now).
+    static func chart(_ c: JSON, now: Int64) -> PumpChart {
+        let iob = c.child("iob")
+        let from = now + Int64(iob.number("from")!)
+        let every = Int64(iob.number("every")!)
+        let lo = iob.number("lo")!, hi = iob.number("hi")!
+        let period = Int64(iob.number("period")!)
+        let points = stride(from: from, through: now, by: Int(every)).map { t -> IobPoint in
+            let m = (t - from) % period
+            let k = Double(m < 0 ? m + period : m) / Double(period)
+            return IobPoint(t: t, units: lo + (hi - lo) * (k <= 0.5 ? 2 * k : 2 - 2 * k))
+        }
+        func spans(_ key: String) -> [JSON] { (c[key] as? [[String: Any]] ?? []).map(JSON.init) }
+        return PumpChart(
+            iob: points,
+            floor: spans("floor").map {
+                FloorSegment(
+                    kind: FloorKind(rawValue: $0.string("kind")!)!, start: now + Int64($0.number("start")!),
+                    end: now + Int64($0.number("end")!), icon: $0.bool("icon") ?? true)
+            },
+            states: spans("states").map {
+                StateSpan(
+                    kind: FloorKind(rawValue: $0.string("kind")!)!, start: now + Int64($0.number("start")!),
+                    end: now + Int64($0.number("end")!))
+            })
     }
 }
 

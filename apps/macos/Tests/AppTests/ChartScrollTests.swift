@@ -164,4 +164,35 @@ import Testing
         reduced.retarget(y: 60...200, away: true, at: 1, instant: true)
         #expect(reduced.view(away, default: def, now: now, at: 1) == ChartView(end: now - 3600, y: 60...200, now: 1))
     }
+
+    /// The pump card's motion (docs/54 G7): it moves when what the card shows moved, not when it only aged; it springs
+    /// from 0 to 1 and settles; reduced motion draws it still.
+    @Test func thePumpMovesOnlyWhenItsCardChanged() throws {
+        let t = Int64(now)
+        let a = PumpCard(t: t - 60, iob: 1.2, rate: 0.8)
+        var aged = a
+        aged.t = t
+        #expect(!ChartEase.pumpMoves(a, aged))
+        #expect(!ChartEase.pumpMoves(nil, nil))
+        #expect(ChartEase.pumpMoves(nil, a) && ChartEase.pumpMoves(a, nil))
+        var more = a
+        more.iob = 2.4
+        #expect(ChartEase.pumpMoves(a, more))
+        var ends = a
+        ends.states = [PumpCard.State(.paused, since: t - 60, end: t + 600)]
+        var over = ends
+        over.states = [PumpCard.State(.paused, since: t - 60)]
+        #expect(ChartEase.pumpMoves(ends, over))
+        var e = ChartEase()
+        e.pump(from: a, to: aged, at: 0, instant: false)
+        #expect(e.motion(at: 0) == nil)
+        e.pump(from: a, to: more, at: 1, instant: false)
+        let mid = try #require(e.motion(at: 1.1))
+        #expect(mid.from == a && mid.t > 0 && mid.t < 1)
+        #expect(!e.settled(at: 1.1))
+        #expect(e.motion(at: 2) == nil && e.settled(at: 2))
+        var reduced = ChartEase()
+        reduced.pump(from: a, to: more, at: 1, instant: true)
+        #expect(reduced.motion(at: 1) == nil)
+    }
 }

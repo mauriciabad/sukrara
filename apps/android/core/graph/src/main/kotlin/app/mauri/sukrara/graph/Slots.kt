@@ -39,10 +39,14 @@ sealed interface SlotItem {
         override val emphasis = 1f
     }
 
-    /** The active-insulin shape (a pump card's main slot): what it shows and its inks ([PumpShape]). */
+    /**
+     * The active-insulin shape (a pump card's main slot): what it shows and its inks ([PumpShape]); [card] = the pump
+     * input it was decided from (its spoken sentence, [A11y.pumpShape]).
+     */
     data class Pump internal constructor(
         internal val face: PumpFace,
         internal val inks: PumpInks,
+        internal val card: PumpCard,
     ) : SlotItem {
         override val emphasis = 1f
     }
@@ -378,6 +382,8 @@ object Slots {
         w: CardWords,
         countdown: Double?,
         rec: CardLayout? = null,
+        /** A pump state's squareness while it turns between ring and square (0 … 1, [PumpMotion]); null = its own. */
+        square: Float? = null,
     ): String? {
         when {
             item is SlotItem.Metric && item.spec.kind == SlotKind.TIR -> {
@@ -397,7 +403,7 @@ object Slots {
             }
 
             item is SlotItem.State -> {
-                PumpSlots.draw(cv, item.slot, item.inks, cx, cy, radius, rec)
+                PumpSlots.draw(cv, item.slot, item.inks, cx, cy, radius, rec, square)
             }
         }
         SensorBadge.drawCountdown(cv, cx, cy, radius, countdown, pal)

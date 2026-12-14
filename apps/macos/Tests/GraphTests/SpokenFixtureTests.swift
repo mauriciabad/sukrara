@@ -48,13 +48,17 @@ import Testing
             sensorTime: card.bool("sensorTime") ?? false, bands: Bands())
         let unit: GlucoseUnit = c.string("unit") == "mmol" ? .mmol : .mgdl
         style.unit = unit
+        let pump = c["pump"] == nil ? nil : PumpFixture.card(c.child("pump"), now: Int64(now))
+        style.pump = pump
         let data = CardData(
             readings: (history ?? []) + [latest].compactMap { $0 }, sensor: sensor,
-            alerts: CardAlerts(status: status(c.string("status"))), now: now)
+            alerts: CardAlerts(status: status(c.string("status"))), now: now, pump: pump)
         // the reading's time as the clock writes it here (another test's 12 / 24-hour switch is its task's own)
         let time = latest.map { Freshness.timeText($0.t, now: now) } ?? ""
         for (lang, words) in Self.languages {
             let want = (c.expect.string(lang) ?? "?").replacingOccurrences(of: "{time}", with: time)
+            var style = style
+            style.words = words
             let got = A11y.card(data, unit: unit, surface: .widgetCombined, style: style, words: words)
             #expect(got == want, "\(lang): \(got)")
         }
@@ -65,7 +69,14 @@ import Testing
         for (lang, words) in Self.languages {
             let s = c.child("slot")
             let got: String
-            if c["state"] != nil {
+            if c["shape"] != nil {
+                let shape = c.child("shape")
+                let p = PumpFixture.card(shape, now: Int64(now))
+                let shown = Set((shape["shown"] as? [String] ?? []).map { OverrideKind(rawValue: $0)! })
+                let full = PumpUsual.full(usual: p.usual, fixed: nil)
+                let face = PumpFace.of(p, kind: .drop, now: Int64(now), full: full, shown: shown, words: words)!
+                got = A11y.pumpShape(face, p, now: Int64(now), words: words)
+            } else if c["state"] != nil {
                 let p = PumpFixture.card(c.child("state"), now: Int64(now))
                 got = A11y.pumpState(
                     PumpSlots.of(p, now: Int64(now), unit: .mgdl, words: words)[0], words: words)

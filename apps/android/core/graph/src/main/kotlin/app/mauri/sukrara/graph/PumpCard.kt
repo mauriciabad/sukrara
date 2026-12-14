@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.Automation
 import app.mauri.sukrara.core.model.pump.BolusPhase
@@ -280,6 +282,45 @@ data class PumpCard(
             val m = mk?.let { k -> modes.lastOrNull { it.kind == k } }
             val name = m?.name ?: automation.takeIf { kind == OverrideKind.Limited }
             return State(kind, since, end, name, m?.target, m?.percent)
+        }
+
+        /**
+         * THE pump card every card surface draws (docs/54 G7: the app panel, the widgets, the notification card, the
+         * lock-screen widget): [of] with her boluses taken from the [treatments] the surface already has (rapid insulin
+         * she logged or her pump's boluses; deleted ones never count), at the surface's own [now], so a picture drawn
+         * long after the data strikes it by its own age.
+         */
+        fun forCard(
+            state: PumpState,
+            now: Long,
+            treatments: List<Treatment>,
+            params: PumpParams = PumpParams(),
+        ): PumpCard? {
+            if (state.source == null || state.status == null) return null
+            val boluses = treatments.filter { it.kind == TreatmentKind.RapidInsulin && !it.deleted }.map { it.at.epochSecond to it.amount }
+            return of(state, now, params, boluses)
+        }
+
+        /**
+         * The next moment after [now] a card of [card] changes by itself without new pump data: the data turning old
+         * (struck, "22m ago") and then lost ("no data"), a state reaching its set end while the data is fresh (a pause
+         * turning into *Pause over*, a mode ending), an extended bolus's end. The surfaces that keep a picture (the widgets, the notification) fold
+         * it into the one redraw step they already plan for the glucose ([nextCardChangeAt]); null = nothing will.
+         */
+        fun nextChangeAt(
+            card: PumpCard?,
+            now: Long,
+        ): Long? {
+            card ?: return null
+            val old = card.t + card.stale
+            val times = mutableListOf(old, card.t + card.lost)
+            // a state shows only while the data is fresh: an end after that changes nothing drawn
+            card.states.mapNotNullTo(times) { it.end?.takeIf { e -> e < old } }
+            card.extended
+                ?.end
+                ?.takeIf { it < old }
+                ?.let { times += it }
+            return times.filter { it > now }.minOrNull()
         }
     }
 }

@@ -221,12 +221,32 @@ enum PumpSlots {
     /// Draw `s` in the slot of `r` around `c` (round 16's `drawState`): a ring with its time left (grey track, the
     /// state's colour from 12 o'clock) or a rounded square with no border, simply filled, with the time since; the
     /// state's icon above the time, the value or word under it.
+    /// `square` = the panel's morph between ring (0) and square (1) while a state gains or loses its end (`CardMotion`);
+    /// nil = drawn as it is.
     static func draw(
-        _ ctx: CGContext, _ s: PumpSlot, _ inks: Inks, center c: CGPoint, radius r: CGFloat, rec: CardLayout? = nil
+        _ ctx: CGContext, _ s: PumpSlot, _ inks: Inks, center c: CGPoint, radius r: CGFloat, rec: CardLayout? = nil,
+        square: CGFloat? = nil
     ) {
         let inner: CGFloat
         let words: CGColor
-        if let share = s.share {
+        if let m = square {
+            // the ring's outline becomes the square's: the size and the corners meet halfway, the ring's stroke fades
+            // out as the fill fades in
+            let sw = r * 0.2, rr = r - sw / 2
+            let hs = rr + (r * 0.84 - rr) * m
+            let rho = hs + (hs * 0.42 - hs) * m
+            let box = CGRect(x: c.x - hs, y: c.y - hs, width: 2 * hs, height: 2 * hs)
+            let path = CGPath(roundedRect: box, cornerWidth: rho, cornerHeight: rho, transform: nil)
+            ctx.saveGState()
+            ctx.setAlpha(m)
+            ctx.addPath(path); ctx.setFillColor(inks.fill); ctx.fillPath()
+            ctx.setAlpha(1 - m)
+            ctx.setLineWidth(sw * (1 - m)); ctx.setLineCap(.round)
+            ctx.addPath(path); ctx.setStrokeColor(inks.ring); ctx.strokePath()
+            ctx.restoreGState()
+            inner = (r - sw) + (hs * 0.92 - (r - sw)) * m
+            words = m < 0.5 ? inks.ink : inks.squareInk
+        } else if let share = s.share {
             let sw = r * 0.2, rr = r - sw / 2
             ctx.saveGState()
             ctx.setLineWidth(sw); ctx.setLineCap(.round)

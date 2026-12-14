@@ -27,7 +27,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   Connect IQ simulator instead of Garmin Connect: Q27), `GARMIN_FAKE --es apps aura,app,field|none|off` (a
   made-up Garmin Connect with one connected watch that has those Sukrara apps: home's Garmin tip, setup's Garmin step,
   the store links, #199), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp,
-  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; the app panel's active-insulin shape draws it). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
+  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; every card surface draws it). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
   stage, sensor family or pen model is reached through the app's own flows.
   **These fake commands exist only in the emulator's debug build**: the release app never shows a glucose value, an
   alert, a treatment or a sensor state that isn't real (a release build has no DebugReceiver).
@@ -1776,6 +1776,22 @@ docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: t
       icons on the treatment row (the row is there with no treatment in the window); no mute line, no last-treatment
       slot, the high alert unchanged; TalkBack reads "bolus not confirmed, 1.5 units" and the alarm after the band's
       words; back to `auto` removes them (the debug pump sends its whole day again).
+- [ ] Every surface (G7): with the synthetic pump `auto`, then `pause`, `stopped`, `bolus`, `extended` and `old`, look
+      at Android's app panel, each home-screen widget (value, graph and combined, small and large), the notification's
+      card (collapsed and expanded; the chip choice off) and the lock-screen widget, and the Mac's menu-bar card and
+      its three widgets: each a pump card with the same state (the shape, the states where a slot fits, the band and
+      the badges where the chart has room); a high with `auto` shows no *Take insulin* anywhere (the glucose alert's
+      notification included). Then `PUMP --ez on false` / no pump: every surface the glucose card again.
+- [ ] A widget and the notification strike old pump data by themselves: leave the pump at `auto`, stop sending (the
+      debug pump's `old` or no update) with the screen on and the app in the background: after the source's stale step
+      (about 7 min) every widget and the notification show the shape grey and struck ("8m ago") without opening the
+      app, the states gone; after an hour "--". No extra wake-ups: the redraw rides the glucose's step alarm.
+- [ ] Motion on the panel (Android's app panel, the Mac's menu-bar card): switching the synthetic pump `auto` → `bolus`
+      → `auto`, `pause` → `pause-over`, `auto` → `less`: the number counts to its new value with the fill easing, a
+      slot grows in or fades out while the others slide, the pause's ring turns into the red square; with *Remove
+      animations* (Android) / *Reduce motion* (Mac) every change is immediate. No haptic. TalkBack / VoiceOver read the
+      card in order: the value, the shape ("Active insulin 2.4 units, 0.8 units per hour"), each state, the parts, the
+      chart's summary and its pump words, also in Spanish.
 
 ## Q29 Website
 

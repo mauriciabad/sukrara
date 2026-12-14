@@ -116,11 +116,11 @@ fun widgetPalette(
     )
 }
 
-/** The card's model for [frame] (the phone's language). */
+/** The card's model for [frame] (the phone's language), a pump card's with the pump hub's state at the frame's time. */
 fun widgetModel(
     context: Context,
     frame: WidgetFrame,
-): CardModel = cardModelOf(frame.glucose, frame.treatments, frame.now, CardWords.of(context.resources), frame.slots)
+): CardModel = cardModelOf(frame.glucose, frame.treatments, frame.now, CardWords.of(context.resources), frame.slots, frame.pumpCard)
 
 /** The card style of [kind] for the placement with [overrides]. */
 fun widgetStyle(

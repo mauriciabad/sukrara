@@ -8,7 +8,8 @@ import SukraraCore
 /// widget only when the shown value changes (`WidgetReloadPolicy`), so between readings the timeline alone has to age
 /// the card honestly: the time appears at 90 s, the value is struck through at 5 min, hidden at 20 min, the graph goes
 /// at 3 h, the time gains its day at 12 h (`Freshness`, contracts/graph/freshness), a mute's countdown ticks and ends,
-/// a sensor's warm-up or life ends.
+/// a sensor's warm-up or life ends, a pump card's data turns old or lost or one of its states ends
+/// (`PumpCard.nextChangeAt`).
 /// Each entry redraws the same snapshot with `now` = the entry's date (`WidgetSnapshot.data(at:)`).
 public enum WidgetTimeline {
     /// No timeline reaches further than this or holds more entries. Every entry is a full picture of the card, and
@@ -52,6 +53,13 @@ public enum WidgetTimeline {
                 for k in countdownTicks(through: 120) { changes.append(sensor.warmupEnd - TimeInterval(k * 60)) }
                 changes.append(sensor.warmupEnd + SensorTiming.warmupGrace)
             }
+        }
+
+        // a pump card's own steps: its data turning old, then lost, a state's end while fresh (`PumpCard.nextChangeAt`)
+        var pumpAt = Int64(t0)
+        while let next = PumpCard.nextChangeAt(data.pump, now: pumpAt), TimeInterval(next) <= t0 + horizon {
+            changes.append(TimeInterval(next))
+            pumpAt = next
         }
 
         let future = Set(changes.filter { $0 > t0 && $0 <= t0 + horizon }).sorted().prefix(maxEntries - 1)

@@ -18,7 +18,8 @@ import java.time.Instant
  * (the widgets, the notification, the lock screen) draws. The badge is the alert runtime's answer
  * ([AlertUiState.status]), the mute lines and last-treatment ring its quiet windows ([muteRuleOf]). The chart draws the live
  * window; the slots take their numbers from [slots] (a surface that has the stored days hands in a [MetricsCache] over
- * them, built once per frame: the 7–30-day rings need more than the live window); null = the live window's.
+ * them, built once per frame: the 7–30-day rings need more than the live window); null = the live window's. [pump] = a
+ * pump card's input at [now] ([PumpCard.forCard]); null = no pump.
  */
 fun cardModelOf(
     state: GlucoseState,
@@ -26,6 +27,7 @@ fun cardModelOf(
     now: Instant,
     words: CardWords,
     slots: MetricsCache? = null,
+    pump: PumpCard? = null,
 ): CardModel =
     CardModel(
         readings = state.recent.map { it.toPoint() },
@@ -37,6 +39,7 @@ fun cardModelOf(
         sensor = state.sensor.cardSensor(now, SensorRenew.of(state.spec)),
         metricsOf = slots,
         pause = state.cardPause(),
+        pump = pump,
     )
 
 /** LibreView's maintenance as the card draws it (the source's [SourceStatus.maintenance]), null = no pause. */

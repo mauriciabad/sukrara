@@ -14,6 +14,7 @@ import androidx.core.graphics.createBitmap
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.graph.A11y
 import app.mauri.sukrara.graph.CardModel
 import app.mauri.sukrara.graph.CardPart
@@ -22,6 +23,7 @@ import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.RoundedFont
 import app.mauri.sukrara.graph.notificationCardStyle
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -42,7 +44,12 @@ data class CardFrame(
     val stored: List<Reading> = emptyList(),
     /** The stored days before [stored] (up to 90): a metric set over more than 31 days counts them. */
     val older: List<GlucosePoint> = emptyList(),
+    /** The pump hub's state (docs/54 G7): the card is a pump card; none = no pump. */
+    val pump: PumpState = PumpState.None,
 ) {
+    /** The card's pump input at [now] (old pump data struck by its own age); null = no pump. */
+    fun pumpCard(now: Instant): PumpCard? = PumpCard.forCard(pump, now.epochSecond, treatments, config.pumpParams())
+
     /** The stored days as points, mapped once per frame (they change hourly; the live window is joined per call). */
     private val storedPoints by lazy { stored.map { it.toPoint() } }
 

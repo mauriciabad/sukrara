@@ -20,6 +20,7 @@ import android.text.style.StrikethroughSpan
 import android.util.Log
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
+import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
@@ -31,6 +32,7 @@ import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.StatusBadge
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.ValueGlyphs
@@ -432,6 +434,8 @@ class LiveNotification(
         countdown: Boolean,
     ): String? {
         val status = frame?.state?.alerts?.status ?: return null
+        // no *Take insulin* while an automatic pump corrects the high itself, as the card (docs/50 L1, docs/54 G7)
+        if (status is CardStatus.Needed && !status.lowSide && StatusBadge.automatic(frame.pumpCard(now), now.epochSecond)) return null
         val look = StatusBadge.look(status, now.epochSecond, CardWords.of(context.resources)) ?: return null
         return when {
             alert.mutedUntil != null -> look.text.takeIf { countdown && look.tonal }
@@ -690,13 +694,18 @@ class LiveNotification(
                 quiet,
                 // the pill under the value (an alert asking, a mute counting down) is drawn from it
                 frame.state.alerts.status,
+                // a pump card's shape, slots and pill (docs/54 G7), with its own freshness step
+                frame.pump,
+                PumpCard.nextChangeAt(frame.pumpCard(now), now.epochSecond),
             )
-        val gKey = listOf(frame.config, frame.dark, frame.state.latest, frame.treatments, quiet, now.epochSecond / GRAPH_EVERY_S)
+        val gKey =
+            listOf(frame.config, frame.dark, frame.state.latest, frame.treatments, quiet, frame.pump, now.epochSecond / GRAPH_EVERY_S)
         val cached = artCache
         if (cached != null && key == artKey && gKey == graphKey) return cached
         if (!screenOff && !context.getSystemService(PowerManager::class.java).isInteractive) return null
         return runCatching {
-            val model = cardModelOf(frame.state, frame.treatments, now, CardWords.of(context.resources), frame.slots(now))
+            val model =
+                cardModelOf(frame.state, frame.treatments, now, CardWords.of(context.resources), frame.slots(now), frame.pumpCard(now))
             val redrawGraph = cached?.graph == null || gKey != graphKey
             val drawn =
                 NotificationCard.renderNotificationArt(

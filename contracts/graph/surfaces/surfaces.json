@@ -36,7 +36,8 @@
         "look",
         "Look",
         "sensor",
-        "shows"
+        "shows",
+        "automatic"
       ],
       "Slots": [
         "text"

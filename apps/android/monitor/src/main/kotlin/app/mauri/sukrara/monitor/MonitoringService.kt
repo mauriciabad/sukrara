@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 /**
  * The one monitoring foreground service, for both roles (`connectedDevice`: the sensor / the nearby wearer over
@@ -141,7 +143,9 @@ class MonitoringService : Service() {
             val steps = m.freshnessTicks.onStart { emit(Unit) }.map { false }
             var last: Pair<GlucoseState, NotificationInputs>? = null
             merge(
-                combine(m.hubImpl.state, m.notificationInputs, steps) { state, inputs, _ -> Triple(state, inputs, false) },
+                combine(m.hubImpl.state, m.notificationInputs, m.pumpHub.state, steps) { state, inputs, pump, _ ->
+                    Triple(state, inputs.copy(pump = pump), false)
+                },
                 reposts.map { Triple(null, null, true) },
             ).collect { (s, i, force) ->
                 if (s != null && i != null) last = s to i
@@ -176,9 +180,11 @@ class MonitoringService : Service() {
         force: Boolean,
     ) {
         val now = m.clock.now()
-        m.freshnessTicker.plan(state.latest?.t, now, state.sensor, state.latest?.toPoint()?.staleS)
         val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val frame = CardFrame(state, inputs.treatments, inputs.config, dark, inputs.stored, inputs.older)
+        val frame = CardFrame(state, inputs.treatments, inputs.config, dark, inputs.stored, inputs.older, inputs.pump)
+        // the one step alarm: the reading's and the sensor's steps, and the pump data's own (old, lost, a state's end)
+        val pumpStep = PumpCard.nextChangeAt(frame.pumpCard(now), now.epochSecond)?.let(Instant::ofEpochSecond)
+        m.freshnessTicker.plan(state.latest?.t, now, state.sensor, state.latest?.toPoint()?.staleS, pumpStep)
         val prefs =
             NotificationPrefs(
                 chip = inputs.chip,

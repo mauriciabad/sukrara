@@ -368,8 +368,11 @@ class CardLayoutTest {
     }
 
     /** Every scene × settings × shape × size; [fontScale] = the system font size the surfaces pass. */
-    private fun renderAll(fontScale: Float = 1f): List<Render> {
-        val words = Scenes.words()
+    private fun renderAll(
+        fontScale: Float = 1f,
+        locale: Locale = Locale.US,
+    ): List<Render> {
+        val words = Scenes.words(locale)
         val pal = GraphPalette.of(false)
         val out = ArrayList<Render>()
         val scenes = scenes()
@@ -709,6 +712,24 @@ class CardLayoutTest {
     }
 
     /**
+     * The same matrix with the card's Spanish words (#77: longer pills, "45 min", "8 d", the pump's "Insulina detenida",
+     * "hace 22 min"): every surface still keeps every rule, pump cards included (the Mac's
+     * `spanishWordsLayOutTheSameOnEverySurface`). The shared answers are English, so they aren't compared.
+     */
+    @Test
+    fun spanishWordsFollowTheSameRules() {
+        val es = Locale.forLanguageTag("es-ES")
+        Locale.setDefault(es)
+        val renders = renderAll(locale = es)
+        val problems = ruleProblems(renders, sortedMapOf(), lang = "es")
+        if (problems.isNotEmpty()) {
+            fail(
+                "${problems.size} layout rule failures in Spanish (contracts/graph/layout/rules.json):\n  " + problems.joinToString("\n  "),
+            )
+        }
+    }
+
+    /**
      * A large system font (2×: the chart's words at their 1.3× cap, `GlucoseGraph.MAX_TEXT_SCALE`) keeps every rule
      * too: the same pass over the same renders. The shared answers are the default size's (the Mac draws at 1×).
      */
@@ -737,6 +758,7 @@ class CardLayoutTest {
     private fun ruleProblems(
         renders: List<Render>,
         answers: MutableMap<String, String>,
+        lang: String = "en",
     ): List<String> {
         val problems = ArrayList<String>()
 
@@ -891,7 +913,7 @@ class CardLayoutTest {
         // a warming-up sensor's time left is labelled and never at a value's size
         val warmup = rulesFile["warmup"]!!.jsonObject
         val maxText = warmup["maxText"].double()!!
-        val warmWords = warmup["words"]!!.jsonArray.map { it.str()!! }
+        val warmWords = warmup[if (lang == "en") "words" else lang]!!.jsonArray.map { it.str()!! }
         var warmShown = 0
         for (r in renders) {
             for (l in r.layouts) {
@@ -917,7 +939,7 @@ class CardLayoutTest {
 
         fun cycleOf(t: String): Boolean? =
             when {
-                Regex("(?i)\\b(am|pm|a\\.\\s?m\\.|p\\.\\s?m\\.)").containsMatchIn(t) -> false
+                Regex("(?i)\\b(am|pm|a\\.[\\s\u00A0\u202F]?m\\.|p\\.[\\s\u00A0\u202F]?m\\.)").containsMatchIn(t) -> false
                 Regex("\\d{1,2}:\\d{2}").containsMatchIn(t) -> true
                 else -> null
             }

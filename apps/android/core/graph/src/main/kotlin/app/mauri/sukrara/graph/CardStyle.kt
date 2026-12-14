@@ -237,4 +237,6 @@ data class CardMotion(
     val color: Int?,
     /** The stacked arrows' signed count while it changes ([TrendAngle.stack], easing between bands); null = still. */
     val stack: Float? = null,
+    /** A pump card's motion: the active insulin counting, the slots coming, going and morphing ([PumpMotion]). */
+    val pump: PumpMotion? = null,
 )

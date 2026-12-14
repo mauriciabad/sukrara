@@ -216,30 +216,75 @@ public enum GlucoseCard {
         let x = box.maxX
         // a pump card: the active-insulin shape is the main slot, the rightmost; the pump's states and the rings share
         // what is left
-        func arranged(_ n: Int) -> [SlotItem] {
-            guard pump != nil else {
-                return Slots.arrange(rings, place: st.last, last: last, fallback: fallback, max: n)
+        func arranged(_ s: CardStyle, _ n: Int) -> [SlotItem] {
+            guard s.pump != nil else {
+                return Slots.arrange(rings, place: s.last, last: last, fallback: fallback, max: n)
             }
-            return pumpArranged(st, now: now, last: last, rings: rings, fallback: fallback, n: n, pill: pill, pal)
+            return pumpArranged(s, now: now, last: last, rings: rings, fallback: fallback, n: n, pill: pill, pal)
         }
-        var items = arranged(fit)
-        // in a box of its own every slot fits whole, the laurels' extra room included
-        if dedicated {
-            while !items.isEmpty
-                && CGFloat(items.count) * size + CGFloat(items.count - 1) * gap + Slots.extraWidth(items, r: size / 2)
-                    > box.width + 0.5
-            {
-                items = arranged(items.count - 1)
+        func fitted(_ s: CardStyle) -> [SlotItem] {
+            var items = arranged(s, fit)
+            // in a box of its own every slot fits whole, the laurels' extra room included
+            if dedicated {
+                while !items.isEmpty
+                    && CGFloat(items.count) * size + CGFloat(items.count - 1) * gap
+                        + Slots.extraWidth(items, r: size / 2) > box.width + 0.5
+                {
+                    items = arranged(s, items.count - 1)
+                }
             }
+            return items
         }
-        guard !items.isEmpty else { return 0 }
+        let items = fitted(st)
+        // the panel's pump motion: the slots as they were before the change (the same rules, the pump before it)
+        let motion = st.motion.flatMap { $0.t < 1 ? $0 : nil }
+        let before: [SlotItem] =
+            motion.map { m in
+                var s = st
+                s.pump = m.from
+                s.motion = nil
+                return fitted(s)
+            } ?? []
+        guard !items.isEmpty || !before.isEmpty else { return 0 }
         let main = Slots.mainIndex(items)
         let cx = Slots.centers(items, right: x, size: size, gap: gap)
-        Slots.drawUnder(ctx, items, cx: cx, cy: box.midY, radius: size / 2, pal)
+        let cx0 = Slots.centers(before, right: x, size: size, gap: gap)
+        let cy = box.midY, r = size / 2
+        // each slot now: where it was (a slot that stays slides), how far it has grown in, how square it is
+        let t = CGFloat(motion?.t ?? 1)
+        let keys0 = before.map(Slots.key)
+        let moving: [(x: CGFloat, grown: CGFloat, square: CGFloat?)] = items.enumerated().map { i, item in
+            guard motion != nil else { return (cx[i], 1, nil) }
+            guard let j = keys0.firstIndex(of: Slots.key(item)) else { return (cx[i], t, nil) }
+            let x0 = cx0[j]
+            var square: CGFloat? = nil
+            if case let .state(now, _) = item, case let .state(was, _) = before[j], now.ring != was.ring {
+                square = now.ring ? 1 - t : t
+            }
+            return (x0 + (cx[i] - x0) * t, 1, square)
+        }
+        if !items.isEmpty {
+            Slots.drawUnder(ctx, items, cx: moving.map(\.x), cy: cy, radius: r, pal)
+        }
+        // a slot leaving shrinks away where it was
+        if motion != nil {
+            let keys = items.map(Slots.key)
+            for (j, item) in before.enumerated() where !keys.contains(Slots.key(item)) {
+                Slots.grown(ctx, center: CGPoint(x: cx0[j], y: cy), 1 - t) {
+                    _ = Slots.draw(
+                        ctx, item, center: CGPoint(x: cx0[j], y: cy), radius: r, now: now, pal, d: d, unit: st.unit,
+                        words: st.words)
+                }
+            }
+        }
         for (i, item) in items.enumerated() {
-            let centre = Slots.draw(
-                ctx, item, center: CGPoint(x: cx[i], y: box.midY), radius: size / 2, now: now, pal, d: d, unit: st.unit,
-                words: st.words, countdown: i == main ? countdown : nil, rec: rec)
+            let c = CGPoint(x: moving[i].x, y: cy)
+            var centre: String? = nil
+            Slots.grown(ctx, center: c, moving[i].grown) {
+                centre = Slots.draw(
+                    ctx, item, center: c, radius: r, now: now, pal, d: d, unit: st.unit, words: st.words,
+                    countdown: i == main ? countdown : nil, rec: rec, square: moving[i].square)
+            }
             // exactly what a ring writes in its centre (contracts/graph/widgets/poc.json `rings`: the number, no "%")
             if let centre { rec.add("slot.text", nil, centre) }
             rec.add(
@@ -252,12 +297,19 @@ public enum GlucoseCard {
                     Slots.describe(item, main: i == main, countdown: i == main ? countdown : nil, unit: st.unit))
             }
         }
+        // the room the slots take: the larger of the two ends while they move, so a slot growing in or shrinking away
+        // never draws over the value
+        func used(_ list: [SlotItem], _ centres: [CGFloat]) -> CGFloat {
+            centres.last.map { x - ($0 - size / 2) + gap + Slots.leftInset(list, r: size / 2) } ?? 0
+        }
+        guard !items.isEmpty else { return used(before, cx0) }
         rec.add(
             "slots", CGRect(x: cx.last! - size / 2, y: box.minY, width: x - (cx.last! - size / 2), height: box.height),
             "\(items.count)")
         rec.add("slots.box", box)
         // a laurel on the leftmost slot reaches past its ring: what is left of the slots keeps clear of it too
-        return cx.last.map { x - ($0 - size / 2) + gap + Slots.leftInset(items, r: size / 2) } ?? 0
+        let now1 = used(items, cx)
+        return motion == nil ? now1 : max(now1, used(before, cx0))
     }
 
     /// A pump card's slots, at most `n` (docs/50 "Slots and their priority"; contracts/graph/pump/slots.json;
@@ -308,11 +360,16 @@ public enum GlucoseCard {
     static func pumpItem(
         _ st: CardStyle, now: TimeInterval, _ pal: GraphPalette, shown: Set<OverrideKind>, ground: PumpRgb
     ) -> SlotItem? {
-        guard let p = st.pump else { return nil }
+        guard var p = st.pump else { return nil }
         let full = PumpUsual.full(usual: p.usual, fixed: st.pumpFullFixed)
+        // the panel's motion: the number counts from the one before, the fill and the point ease with it
+        if let m = st.motion, let f = m.from {
+            p.iob = m.mix(f.iob, p.iob)
+            if f.flow == .flowing && p.flow == .flowing { p.rate = m.mix(f.rate, p.rate) }
+        }
         guard let face = PumpFace.of(p, kind: st.pumpShape, now: Int64(now), full: full, shown: shown, words: st.words)
         else { return nil }
-        return .pump(face, PumpInks.of(face, peak: p.peak, ground: ground, pal))
+        return .pump(face, PumpInks.of(face, peak: p.peak, ground: ground, pal), p)
     }
 
     /// What the shape's colours are blended over: the surface's own ground, else the palette's card (opaque).
@@ -1168,13 +1225,16 @@ extension GlucoseCard {
         public var overflow: CGFloat { GlucoseCard.overflowRoom }
     }
 
+    /// `motion` = the panel's pump motion while it runs (`CardMotion`; nil = still).
     public static func picture(
         surface: CardSurface, size: CGSize, config: GraphConfig, data: CardData, unit: GlucoseUnit, dark: Bool,
-        scale: CGFloat = 2, view: ChartView? = nil, contrast: Bool = false, words: CardWords = .current
+        scale: CGFloat = 2, view: ChartView? = nil, contrast: Bool = false, words: CardWords = .current,
+        motion: CardMotion? = nil
     ) -> Picture {
         var style = surface.style(
             config, PlaceOverrides(), sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
         style.unit = unit
+        style.motion = motion
         let r = render(
             size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style,
             Self.palette(surface, dark: dark, contrast: contrast), surface: surface, metricsOf: data.metrics,

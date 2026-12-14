@@ -521,30 +521,44 @@ object PumpArea {
         now: Long,
         w: CardWords,
         windowS: Long = 3 * 3600L,
+        active: Boolean = true,
     ): String? {
         val chart = card.chart ?: return null
-        val v = valueAt(card, now)
-        val active =
+        val v = valueAt(card, now)?.takeIf { active }
+        val amount =
             v?.let {
                 val n = PumpAmount.of(it, w.locale)
                 w.string(R.string.a11y_pump_active, w.plural(R.plurals.a11y_units, if (n == "1") 1 else 2, n))
             }
         val seg =
-            chart.floor.lastOrNull { it.start <= now && it.end >= now && it.kind != FloorKind.FLOWING }?.let {
-                w.string(
-                    when (it.kind) {
-                        FloorKind.HOLDING -> R.string.a11y_floor_holding
-                        FloorKind.PAUSED -> R.string.a11y_floor_paused
-                        FloorKind.STOPPED -> R.string.a11y_floor_stopped
-                        FloorKind.LIMITED -> R.string.a11y_floor_limited
-                        FloorKind.MANUAL -> R.string.a11y_floor_manual
-                        FloorKind.MORE -> R.string.a11y_floor_more
-                        FloorKind.LESS -> R.string.a11y_floor_less
-                        else -> R.string.a11y_floor_sleep
-                    },
-                )
+            // with the shape said (active false), the header already said the state now (its slot, the shape alone,
+            // or its age): only holding adds to it (the shape says 0 units per hour, not why)
+            chart.floor
+                .lastOrNull { it.start <= now && it.end >= now && it.kind != FloorKind.FLOWING }
+                ?.takeIf {
+                    active || it.kind == FloorKind.HOLDING
+                }?.let {
+                    w.string(
+                        when (it.kind) {
+                            FloorKind.HOLDING -> R.string.a11y_floor_holding
+                            FloorKind.PAUSED -> R.string.a11y_floor_paused
+                            FloorKind.STOPPED -> R.string.a11y_floor_stopped
+                            FloorKind.LIMITED -> R.string.a11y_floor_limited
+                            FloorKind.MANUAL -> R.string.a11y_floor_manual
+                            FloorKind.MORE -> R.string.a11y_floor_more
+                            FloorKind.LESS -> R.string.a11y_floor_less
+                            else -> R.string.a11y_floor_sleep
+                        },
+                    )
+                }
+        val ext =
+            if (active &&
+                chart.extended.any { it.running && it.start <= now && it.end > now }
+            ) {
+                w.string(R.string.a11y_floor_extended)
+            } else {
+                null
             }
-        val ext = if (chart.extended.any { it.running && it.start <= now && it.end > now }) w.string(R.string.a11y_floor_extended) else null
         // the treatment row's pump marks in the window: the newest unconfirmed bolus, the most serious alarm icon
         val unsure =
             chart.entries.lastOrNull { it.look == MarkLook.UNCONFIRMED && it.t > now - windowS && it.t <= now }?.let { e ->
@@ -564,7 +578,7 @@ object PumpArea {
                     },
                 )
             }
-        val parts = listOfNotNull(active, seg, ext, unsure, alarm)
+        val parts = listOfNotNull(amount, seg, ext, unsure, alarm)
         return parts.takeIf { it.isNotEmpty() }?.joinToString(", ")
     }
 }

@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LockLook
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -47,6 +48,8 @@ class WidgetsModule(
     lockLook: Flow<LockLook>,
     /** The stored days before [storedHistory] (up to 90), as points: a metric over more than 31 days counts them. */
     olderHistory: Flow<List<GlucosePoint>> = flowOf(emptyList()),
+    /** The pump hub's state (docs/54 G7): every widget and the lock-screen widget draw a pump card from it. */
+    pump: Flow<PumpState> = flowOf(PumpState.None),
 ) {
     val settings = WidgetSettingsStore(store)
 
@@ -76,6 +79,7 @@ class WidgetsModule(
             nextRedraw = redrawAlarm::set,
             lockLook = lockLook,
             older = olderHistory,
+            pump = pump,
         )
 
     fun start() {

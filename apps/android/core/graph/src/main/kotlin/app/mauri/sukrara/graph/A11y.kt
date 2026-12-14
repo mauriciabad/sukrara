@@ -11,6 +11,8 @@ import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PumpAmount
+import app.mauri.sukrara.core.model.pump.PumpFlow
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseStats
 import app.mauri.sukrara.graph.stats.TirRange
@@ -150,7 +152,9 @@ object A11y {
                     PumpBadges.items(p.parts, w).map { it.spoken }
                 }.orEmpty()
         val parts = listOfNotNull(first) + spoken + listOfNotNull(life?.let { sensorLeft(it.end - now, w) }) + badges
-        val pump = style.graph?.let { g -> model.pump?.let { PumpArea.spoken(it, now, w, g.windowS) } }
+        // the chart's pump words after its summary; its active insulin only when no shape said it already
+        val shape = slots.any { it is SlotItem.Pump }
+        val pump = style.graph?.let { g -> model.pump?.let { PumpArea.spoken(it, now, w, g.windowS, active = !shape) } }
         return sentences(w, parts + listOfNotNull(style.graph?.let { chart(model, it) }, pump))
     }
 
@@ -269,15 +273,98 @@ object A11y {
                 last(item.info, now, w)
             }
 
-            // the shape's sentence is G7's (contracts/graph/spoken); no slot list holds it yet
             is SlotItem.Pump -> {
-                null
+                pumpShape(item.face, item.card, now, w)
             }
 
             is SlotItem.State -> {
                 pumpState(item.slot, w)
             }
         }
+
+    /**
+     * The active-insulin shape (contracts/graph/spoken/slots.json `shape`; docs/50 "The active-insulin shape"): what it
+     * shows, in the order it is read: the active insulin ("Active insulin 2.4 units"; a minus as the source sends it),
+     * then what goes in now ("0.8 units per hour", 0 while held, paused or stopped), or, on the shape alone, the state it
+     * wears (its icon or the stop: "insulin paused", "more insulin"); old data "old pump data, 22 min ago"; lost data
+     * "No pump data". The outside ring of the shape alone as a sentence of its own: a bolus by its count-up, an extended
+     * bolus by its time left.
+     */
+    internal fun pumpShape(
+        face: PumpFace,
+        p: PumpCard,
+        now: Long,
+        w: CardWords,
+    ): String {
+        if (face.body == PumpFace.Body.MISSING) return w.string(R.string.a11y_pump_no_data)
+
+        fun units(n: String) = w.plural(R.plurals.a11y_units, if (n == "1") 1 else 2, n)
+
+        // "−0.3" as the source sends it: a screen reader says "minus" for the plain sign
+        fun amount(v: Double) = PumpAmount.of(v, w.locale).replace('\u2212', '-')
+        val head = w.string(R.string.a11y_pump_active, units(amount(p.iob ?: 0.0)))
+        val state =
+            when {
+                face.strike -> {
+                    w.string(R.string.a11y_pump_old) + ", " + ago(now - p.t, w)
+                }
+
+                face.body == PumpFace.Body.STOPPED -> {
+                    w.string(R.string.a11y_floor_stopped)
+                }
+
+                face.icon != null -> {
+                    w.string(
+                        when (face.icon) {
+                            OverrideKind.Paused -> R.string.a11y_floor_paused
+                            OverrideKind.Limited -> R.string.a11y_floor_limited
+                            OverrideKind.Manual -> R.string.a11y_floor_manual
+                            OverrideKind.More -> R.string.a11y_floor_more
+                            OverrideKind.Less -> R.string.a11y_floor_less
+                            else -> R.string.a11y_floor_sleep
+                        },
+                    )
+                }
+
+                face.underKind == PumpFace.Under.RATE -> {
+                    val rate = if (p.flow == PumpFlow.Flowing) p.rate ?: 0.0 else 0.0
+                    w.string(R.string.a11y_pump_rate, units(amount(rate)))
+                }
+
+                else -> {
+                    null
+                }
+            }
+        val ring =
+            when (face.ringKind) {
+                OverrideKind.Bolus -> {
+                    p.bolus?.let { b ->
+                        w.string(
+                            R.string.a11y_pump_bolus,
+                            w.decimal("%.1f".format(java.util.Locale.ROOT, b.delivered)),
+                            units(PumpAmount.of(b.programmed, w.locale)),
+                        )
+                    }
+                }
+
+                OverrideKind.Extended -> {
+                    p.extended?.let { e ->
+                        val min = (maxOf(0L, e.end - now) + 59) / 60
+                        w.plural(
+                            R.plurals.a11y_pump_left,
+                            Durations.textQuantity(min),
+                            w.string(R.string.a11y_pump_extended),
+                            Durations.text(min, w.durations),
+                        )
+                    }
+                }
+
+                else -> {
+                    null
+                }
+            }
+        return listOfNotNull(sentence(w, listOfNotNull(head, state).joinToString(", ")), ring?.let { sentence(w, it) }).joinToString(". ")
+    }
 
     /**
      * A pump state's slot (contracts/graph/spoken/slots.json `state`): the state, its value or word, then its time left

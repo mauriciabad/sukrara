@@ -483,8 +483,7 @@ Details decided for her:
 - **Words** ("stopped", "no data", "of 6.5u", "22m ago") are the card's (`words.json`, en / es: "parada", "sin
   datos", "de 6,5u", "hace 22 min").
 - **Not yet:** the rate shortening on the smallest slots is drawn but not pinned (font-dependent); the shape isn't in
-  the spoken sentence or the Live Update's texts (G7, S5); Android's widgets, notification and lock screen don't read
-  the hub yet (G7).
+  the Live Update's texts (S5). (Its spoken sentence and every Android surface came with G7, below.)
 
 **G2, the header slots and the pills (landed, reachable through the debug synthetic pump):** both apps put the pump's
 states in the slots beside the shape and its action pills under the value, deciding every case of
@@ -515,9 +514,9 @@ her:
   shows only with an alarm that an action answers (`pump_link_lost`, `automation_exit`). The pills use the pump's own
   words (its screen shows the steps); their exit is on the pump, and S3's Pump page will link the steps.
 - **VoiceOver / TalkBack** read each state's slot ("Less insulin, 150, 1 h 30 min left", "Insulin paused for 15 min");
-  a pump pill is read in its words after the glucose. The shape's own sentence stays G7's.
-- **Not yet:** Android's widgets, notification and lock screen don't read the pump hub (G7); the floor-line stretch of
-  an extended bolus is G3's; the Live Update's texts are S5's (`Slots.text` gives a state's "40m" · "paused").
+  a pump pill is read in its words after the glucose. The shape's own sentence came with G7.
+- **Not yet:** the Live Update's texts are S5's (`Slots.text` gives a state's "40m" · "paused"). (The floor-line
+  stretch of an extended bolus came with G3, Android's other surfaces with G7.)
 
 **G3, the chart's band and floor line (landed, reachable through the debug synthetic pump):** both apps draw the
 active-insulin area under the plot from the stored series and the floor line from the hub's intervals, modes, automatic
@@ -552,8 +551,8 @@ her:
 - **Mute lines and insulin flowing** are renderer switches (`GraphStyle.pumpMuteLines`, `pumpFlow`, both off for
   pump cards); S1 makes them settings.
 - **VoiceOver / TalkBack** add "Active insulin 6.2 units, pump holding insulin back" after the chart's summary.
-- **Not yet:** Android's widgets reading the hub (G7); the bands landed with G4, the treatment row's marks with G5,
-  the badge stack and the dent with G6 (below, with the area's fade-in at the dent's edge).
+- **Since:** the bands landed with G4, the treatment row's marks with G5, the badge stack and the dent with G6 (below,
+  with the area's fade-in at the dent's edge), Android's widgets, notification and lock screen with G7.
 
 **G4, the mode bands (landed, reachable through the debug synthetic pump):** both apps tint the chart's background
 over each state's time as the bands table says, deciding every case of
@@ -611,8 +610,8 @@ pump card's hour-row label slides clear of the sensor badge (`labels.json`, `hou
   read the card's facts, not its layout).
 - **Tapping:** the stack does what the chart does today; its box is in the layout record (`chart.pump.badges`), where
   S3's Pump page will open.
-- **Not yet:** Android's widgets, notification and lock screen don't read the hub (G7); the reminders, *Changed now* and
-  the Pump page (S3); a setting for what the drop and battery say (S1).
+- **Not yet:** the reminders, *Changed now* and the Pump page (S3); a setting for what the drop and battery say (S1).
+  (Android's widgets, notification and lock screen show the stack since G7.)
 
 **G5, the treatment row's pump marks (landed, reachable through the debug synthetic pump):** both apps draw the
 unconfirmed bolus's ball pile, the meal sizes' level icons with their words and the alarm icons on the treatment row,
@@ -662,6 +661,46 @@ both (`PumpSettingsTest(s)`). Decided for her:
   days) and the pump hub keeps 15 days; it comes with the stored history's reader (with S5 or a metrics milestone),
   not as a setting that offers a ring nobody can fill.
 
+**G7, every surface, the spoken words and the motion (landed, reachable through the debug synthetic pump):** every
+card surface of [`surfaces.json`](../contracts/graph/surfaces/surfaces.json) is a pump card: Android's app panel, the
+three home-screen widgets, the notification's card and the lock-screen widget all build it with one function
+(`PumpCard.forCard`, at the picture's own time), the Mac's menu-bar card and its widgets from `AppModel.cardData`
+(the widget's snapshot carries it). The layout matrix renders a pump card with its chart and badges (`pump-day`) and
+with old pump data (`pump-old`) on every surface and size, in English and Spanish (Android's `CardLayoutTest` gained
+the Spanish pass the Mac had); [`freshness.json`](../contracts/graph/freshness/freshness.json) `pump` pins its own
+steps; [`spoken/`](../contracts/graph/spoken) the shape's sentence and a pump card's whole sentence. Decided for her:
+
+- **A kept picture strikes old pump data by its own age, with no wake-up of its own:** the pump's next change (old,
+  lost, a state's end while the data is fresh: an end after that changes nothing drawn) joins the one step the glucose
+  already plans: Android's widget redraw alarm and the notification's non-waking freshness step, the Mac widget's
+  timeline entries. While readings come, they redraw anyway and the step is replaced before it fires; only when
+  everything goes quiet does a pump step fire, twice at most (old, then lost). Without it a widget would have shown
+  insulin data up to 20 min old as current (the glucose's next step after 5 min is at 20).
+- **A pump change redraws the kept pictures:** the pump hub's state is one of the widgets' and the notification's
+  inputs. The Mac widget reloads at once when a state starts or ends, and its active insulin rides the 5-minute
+  deferral the value already has (the daily reload budget).
+- ***Take insulin* follows the pump everywhere:** the widgets, the lock screen and the notification's card take the
+  card's pill (`StatusBadge.card`), and the glucose alert's notification drops *Take insulin* from its line while the
+  pump corrects (`StatusBadge.automatic`); the alert itself rings as before.
+- **The spoken order:** the value (and its pill), then the shape as its own sentence ("Active insulin 2.4 units, 0.8
+  units per hour"; 0 while held, paused or stopped), each state's slot, the sensor and the parts, the chart's summary,
+  then the chart's pump words without what the header already said: the active insulin and the state now (a slot or
+  the shape alone said it; "pump holding insulin back" stays, since the shape says only 0 units per hour), so nothing
+  is read twice. Alone, the shape says the state it wears ("insulin
+  paused", "more insulin"), the floor line's words; its outside ring is a sentence of its own ("Bolus going in, 3.0 of
+  6.5 units", "Extended bolus, 1 h 2 min left"). Old data: "old pump data, 22 min ago"; lost: "No pump data". A minus
+  is the plain sign ("-0.3"), which screen readers say as "minus".
+- **Motion only where the card is alive:** the app panel and the Mac's menu-bar card; a widget or a notification is a
+  picture. The number counts with the value's own spring (the fill's tone and the point follow the counted value), the
+  slots move with Material's emphasized-decelerate curve over 450 ms on Android (the chart's critically damped glide
+  spring, 0.6 s, on the Mac, `ChartEase`): in, a slot grows
+  from 0.6 and fades in; out, it shrinks and fades where it was, under the others; the rest slide. A pause and the same
+  pause past its end are one slot, so the ring turns into the red square in place. The renderer keeps what it drew
+  last (`SlotTrack`), so a change caught mid-way starts from where the slots are. Off under reduced motion; no haptic
+  (the card changes on its own, never from a tap).
+- **Glance text:** nothing changed on the text surfaces (the status bar, the tile, read aloud, the Live Update and
+  the Android 16 line show glucose); the pump's words there are S5's.
+
 **L1, automatic doses and *Take insulin* (landed; the guard reaches people now through MiniMed, Nightscout and the
 Tidepool import):** automatic doses never quiet an alert and *Take insulin* hides while the pump corrects
 ([alerts SPEC](../contracts/alerts/SPEC.md) §2 "Automatic doses", timelines `scenarios/pump.txt`; the pill's cases in
@@ -680,8 +719,8 @@ Tidepool import):** automatic doses never quiet an alert and *Take insulin* hide
   cadence (its own time, else the status's), insulin flowing or held. Limited shows it (Safe Basal, Omnipod 5 Limited:
   no auto corrections), as do manual, off, unknown, a pause and old data: hiding an action on an old or guessed state
   is the riskier mistake. The high alert itself is unchanged; *Enter BG* takes the pill when the pump asks.
-- **Not yet:** Android's widgets, notification and lock screen don't read the pump hub (G7), so their pill still says
-  *Take insulin*; where the alarms ring is L2's, the unexplained-high checklist L3's.
+- **Not yet:** where the alarms ring is L2's, the unexplained-high checklist L3's. (Android's widgets, notification and
+  lock screen, and the glucose alert's notification, hide *Take insulin* too since G7.)
 
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;

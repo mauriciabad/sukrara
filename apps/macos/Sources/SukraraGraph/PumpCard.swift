@@ -189,6 +189,21 @@ public struct PumpCard: Sendable, Equatable, Codable {
             parts: parts(state, now: now, params: params, boluses: boluses))
     }
 
+    /// The next moment after `now` a card of `card` changes by itself without new pump data (Android
+    /// `PumpCard.nextChangeAt`): the data turning old (struck, "22m ago") and then lost ("no data"), a state reaching its
+    /// set end while the data is fresh (a pause turning into *Pause over*, a mode ending), an extended bolus's end. The
+    /// widget's timeline carries these moments (`WidgetTimeline`), so it strikes old pump data by its own age; nil =
+    /// nothing will change.
+    public static func nextChangeAt(_ card: PumpCard?, now: Int64) -> Int64? {
+        guard let card else { return nil }
+        let old = card.t + card.stale
+        var times = [old, card.t + card.lost]
+        // a state shows only while the data is fresh: an end after that changes nothing drawn
+        times += card.states.compactMap { s in s.end.flatMap { $0 < old ? $0 : nil } }
+        if let e = card.extended?.end, e < old { times.append(e) }
+        return times.filter { $0 > now }.min()
+    }
+
     /// The parts as the badge stack shows them (docs/50 "Badges and parts"; Android `PumpCard.parts` the same): the
     /// site's days (its type's life from the day it went in, `PumpDays`), insulin left with the sooner of her supply at
     /// her average daily dose and its own life (a cartridge's, else a pod's), the pump's battery with its drop since the

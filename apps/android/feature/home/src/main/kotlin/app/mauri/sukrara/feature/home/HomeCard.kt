@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -38,12 +39,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,10 +98,12 @@ import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.PumpCard
+import app.mauri.sukrara.graph.PumpMotion
 import app.mauri.sukrara.graph.SensorBadge
 import app.mauri.sukrara.graph.SensorInfo
 import app.mauri.sukrara.graph.SensorLife
 import app.mauri.sukrara.graph.SensorRenew
+import app.mauri.sukrara.graph.SlotTrack
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.cardPause
@@ -226,7 +231,18 @@ fun PanelCard(
     val showsValue = homeLook(glucose, now, style.unit).state == GlucoseLook.State.VALUE
     val live =
         remember(model.latest, showsValue, words, style) { if (showsValue) A11y.reading(model, style, CardSurface.APP_PANEL) else null }
-    val motion = panelMotion(glucose, now, config, palette, reduced)
+    // a pump card's slots: what the last picture showed, so the next one moves from it (docs/54 G7)
+    val track = remember { SlotTrack() }
+    var tracking by remember { mutableStateOf(false) }
+    val frame = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(tracking) {
+        // one redraw per frame while the slots move, then none (the renderer says when they settled)
+        while (tracking) {
+            withFrameMillis { frame.longValue = it }
+            if (!track.running) tracking = false
+        }
+    }
+    val motion = panelMotion(glucose, now, config, palette, reduced, pump, track) { frame.longValue }
     val base = style.graph
     val default = base?.windowS ?: 0L
     val latestNow by rememberUpdatedState(nowS)
@@ -413,6 +429,7 @@ fun PanelCard(
                         fontScale = fontScale,
                     )
                 laid.read(rec)
+                if (track.running && !tracking) tracking = true
             }
         }
         laid.number?.let { LiveValue(it, live.orEmpty()) }
@@ -458,6 +475,9 @@ private fun panelMotion(
     config: GraphConfig,
     palette: GraphPalette,
     reduced: Boolean,
+    pump: PumpCard?,
+    track: SlotTrack,
+    frame: () -> Long,
 ): () -> CardMotion? {
     val look = homeLook(glucose, now, config.unit)
     val number = look.text.takeIf { look.state == GlucoseLook.State.VALUE && !look.strike }
@@ -493,12 +513,43 @@ private fun panelMotion(
     val latest = glucose.latest
     val target = if (latest == null || look.strike) palette.inkSoft else palette.at(config.bands, latest.mgdl)
     val color = animateColorAsState(Color(target), Motion.defaultEffects(reduced), label = "range")
+    // a pump card: its active insulin counts to the new value (the number, the fill and the point with it)
+    val iob = countTo(pump?.iob, reduced)
+    val pumpRate = countTo(pump?.rate, reduced)
     if (reduced) return { null }
     val turns = rate != null
     val stacks = turns && band != null && config.arrows == ArrowStyle.STACKED
     return {
-        CardMotion(from, roll.value, up, if (turns) angle.value else null, color.value.toArgb(), if (stacks) stack.value else null)
+        // read every frame while the slots move (the frame clock), so the picture follows them
+        frame()
+        val p =
+            pump?.let {
+                PumpMotion(
+                    iob = iob.takeIf { it.isRunning }?.value?.toDouble(),
+                    rate = pumpRate.takeIf { it.isRunning }?.value?.toDouble(),
+                    track = track,
+                    clockMs = SystemClock.uptimeMillis(),
+                )
+            }
+        CardMotion(from, roll.value, up, if (turns) angle.value else null, color.value.toArgb(), if (stacks) stack.value else null, p)
     }
+}
+
+/**
+ * A number counting to [target] with the spatial spring (the value's roll); snaps under [reduced] motion. Without a
+ * value it stays where it was, so the next value counts from the last one shown, never from 0.
+ */
+@Composable
+private fun countTo(
+    target: Double?,
+    reduced: Boolean,
+): Animatable<Float, AnimationVector1D> {
+    val a = remember { Animatable(target?.toFloat() ?: 0f) }
+    LaunchedEffect(target, reduced) {
+        val t = target?.toFloat() ?: return@LaunchedEffect
+        if (reduced) a.snapTo(t) else a.animateTo(t, Motion.defaultSpatial())
+    }
+    return a
 }
 
 /** TalkBack's "double-tap to …" for [action]. */

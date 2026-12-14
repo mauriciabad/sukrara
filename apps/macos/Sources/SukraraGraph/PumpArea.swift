@@ -354,15 +354,20 @@ enum PumpArea {
 
     /// What VoiceOver says of the band at `now`: "Active insulin 5.9 units, pump holding insulin back" (the series'
     /// value where it isn't past a gap, then the floor line's state now and an extended bolus going in); nil = nothing.
-    static func spoken(_ card: PumpCard, now: Int64, window: Int64 = 3 * 3600, words w: CardWords) -> String? {
+    static func spoken(
+        _ card: PumpCard, now: Int64, window: Int64 = 3 * 3600, words w: CardWords, active said: Bool = true
+    ) -> String? {
         guard let chart = card.chart else { return nil }
         let f = w.floor
-        let active: String? = valueAt(card, now).map { v in
+        let active: String? = (said ? valueAt(card, now) : nil).map { v in
             let n = PumpAmount.of(v, locale: w.locale)
             return f.active(w.units(n, n == "1"))
         }
-        let seg = chart.floor.last { $0.start <= now && $0.end >= now && $0.kind != .flowing }.map { f.state($0.kind) }
-        let ext = chart.extended.contains { $0.running && $0.start <= now && $0.end > now } ? f.extended : nil
+        // with the shape said (`said` false), the header already said the state now (its slot, or the shape alone, or
+        // its age): only holding adds to it (the shape says 0 units per hour, not why)
+        let seg = chart.floor.last { $0.start <= now && $0.end >= now && $0.kind != .flowing }
+            .flatMap { said || $0.kind == .holding ? f.state($0.kind) : nil }
+        let ext = said && chart.extended.contains { $0.running && $0.start <= now && $0.end > now } ? f.extended : nil
         // the treatment row's pump marks in the window: the newest unconfirmed bolus, the most serious alarm icon
         let m = w.marks
         let unsure = chart.entries.last { $0.look == .unconfirmed && $0.t > now - window && $0.t <= now }.map { e in
