@@ -169,6 +169,7 @@ class MonitorModule(
             graphConfig = graphConfig,
             freshnessTicks = freshnessTicks,
             repostNotification = ::repost,
+            pump = pumpHub.state,
         )
 
     /** *Read glucose aloud*: the sentence by text-to-speech from the app shortcut. */

@@ -7,10 +7,13 @@ import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
+import app.mauri.sukrara.graph.PumpCard
+import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.RangeState
 import app.mauri.sukrara.graph.SensorBadge
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.stats.Bands
+import java.util.Locale
 
 /**
  * What the System UI module shows for the state the app sent ([HookState]): the card's decision
@@ -107,6 +110,33 @@ object HookText {
                 )
             }
         }
+
+    /**
+     * Active insulin beside the value at [nowS] (`pump.iobBeside`), as every text place writes it ([PumpGlance]): its
+     * text and whether it is struck (old pump data); null = off, none, or lost (left out, as the value from 20 min).
+     */
+    fun pump(
+        s: HookState,
+        nowS: Long,
+    ): Pair<String, Boolean>? {
+        val iob = s.iob ?: return null
+        val card = PumpCard(t = s.pumpAtS, iob = iob, rate = null, stale = s.pumpStaleS, lost = s.pumpLostS)
+        return when (PumpGlance.fresh(card, nowS)) {
+            PumpGlance.Fresh.NONE -> null
+            PumpGlance.Fresh.OLD -> PumpGlance.units(iob, Locale.getDefault()) to true
+            PumpGlance.Fresh.LIVE -> PumpGlance.units(iob, Locale.getDefault()) to false
+        }
+    }
+
+    /** What TalkBack says of active insulin beside the value: the app's sentence, fresh or old; null = none sent. */
+    fun pumpSpoken(
+        s: HookState,
+        struck: Boolean,
+    ): String? = s.spoken[if (struck) SPOKEN_PUMP_OLD else SPOKEN_PUMP]
+
+    /** The keys of active insulin's sentences in [HookState.spoken]. */
+    const val SPOKEN_PUMP = "pump"
+    const val SPOKEN_PUMP_OLD = "pump:old"
 
     /** The range of the state's value, for the words (null in range or without a value). */
     fun range(s: HookState): RangeState? = s.mgdl.takeIf { it > 0 }?.let { RangeState.of(it, s.bands) }

@@ -374,4 +374,39 @@ class LiveNotificationContentTest {
             assertFalse(marked(s, on.copy(lockHide = false)))
         }
     }
+
+    // --- active insulin on the chip (pump.iobBeside, docs/50 "the chip") ----------------------------------------
+
+    private fun pump(fresh: app.mauri.sukrara.graph.PumpGlance.Fresh = app.mauri.sukrara.graph.PumpGlance.Fresh.LIVE) =
+        app.mauri.sukrara.graph
+            .PumpGlance(fresh, now.epochSecond, "2.4u", "0.85u/h", null, null, "Active insulin 2.4 units")
+
+    @Test
+    fun `the chip is glucose alone by default, and adds fresh active insulin when chosen`() {
+        val on = NotificationPrefs(chip = true, promotionAllowed = true, pump = pump())
+        assertEquals(UiText(R.string.monitor_chip_value, listOf("138")), content(state(), on).chip)
+        assertEquals(UiText(R.string.monitor_chip_value_pump, listOf("138", "2.4u")), content(state(), on.copy(iobBeside = true)).chip)
+        // the chip can't strike: old pump data is left out, and a struck value keeps its time alone
+        val old = on.copy(iobBeside = true, pump = pump(app.mauri.sukrara.graph.PumpGlance.Fresh.OLD))
+        assertEquals(UiText(R.string.monitor_chip_value, listOf("138")), content(state(), old).chip)
+        assertEquals(R.string.monitor_chip_stale, content(state(ageS = 8 * 60), on.copy(iobBeside = true)).chip?.res)
+        assertEquals(pump(), content(state(), on).pump)
+    }
+
+    @Test
+    fun `a state's timer crossing the hour is a new content`() {
+        val s =
+            app.mauri.sukrara.graph.PumpGlance.State(
+                app.mauri.sukrara.core.model.pump.OverrideKind.Paused,
+                null,
+                now.epochSecond - 3700,
+                "Paused for",
+                "Paused",
+                "Paused",
+                app.mauri.sukrara.graph.PumpGlance.Tone.PLAIN,
+            )
+        val prefs = NotificationPrefs(chip = true, promotionAllowed = true, pump = pump().copy(state = s))
+        assertTrue(content(state(), prefs).pumpLong)
+        assertFalse(content(state(), prefs.copy(pump = pump().copy(state = s.copy(since = now.epochSecond - 600)))).pumpLong)
+    }
 }

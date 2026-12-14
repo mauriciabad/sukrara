@@ -699,7 +699,7 @@ steps; [`spoken/`](../contracts/graph/spoken) the shape's sentence and a pump ca
   last (`SlotTrack`), so a change caught mid-way starts from where the slots are. Off under reduced motion; no haptic
   (the card changes on its own, never from a tap).
 - **Glance text:** nothing changed on the text surfaces (the status bar, the tile, read aloud, the Live Update and
-  the Android 16 line show glucose); the pump's words there are S5's.
+  the Android 16 line show glucose); the pump's words there are S5's (below).
 
 **S2, the pages and the setup question (landed in debug builds, behind the synthetic pump):** Settings › Insulin
 pump on Android and Settings › Pump on the Mac with every row of "Settings" above, the pictures drawn by the renderer
@@ -837,6 +837,38 @@ any source and draw the same pump card on every surface. Decided for her:
   names the app to update; Android and the Mac release together (`tools/formats/release_check.py`).
 - **Not yet:** pump alarms that ring on followers (P2, new kinds through the alert event: the alarm rows already ride
   for the chart's icons); the Garmin payload's active insulin and mode (P3).
+
+**S5, the Live Update and the glance text (landed; reaches people with I2's MiniMed source):** one decision for
+every place that only writes text, `GlucoseCard.pumpGlance` (Android `:core:graph` `PumpGlance`, Mac `SukraraGraph`
+`PumpGlance`), from the card's pump input and its freshness; Android 17's row through `GlucoseCard.liveMetrics`.
+Decided for her (FEATURES.md "Insulin pump"):
+
+- **Labels that fit, never another mode's word:** every label is checked at a third of the card (`MetricLabelFitTest`,
+  every state × every known mode word, en / es). A mode name too long for "<name> ends in" (*Exercise*, *Temp Target*,
+  *Obj. temporal* all are, at 8 em) gets the bare *Ends in* / *On for* and the title names it ("In range · Temp
+  Target"), as it does when the state's metric has no room; using the kind's default word instead would call her Temp
+  Target "Exercise". Spanish no-rate label *Activa* (*Insulina activa* is 8.6 em).
+- **Colours:** a stop (and a pause past its end) danger, less insulin info, more insulin caution (yellow, close to
+  the rocket's amber), a pause, limited, manual, sleep and an extended bolus plain: blue stays sport's. Active insulin
+  is plain (its blue would read as sport).
+- **The mute's countdown** goes after the insulin, behind a stop, before any other state: both are timers she acts on,
+  a stop is the more urgent one; the slots give way first.
+- **A bolus** is the insulin's label ("4.0 of 6.5u", the pump's own count-up; *of 25u* when the count doesn't fit),
+  not a metric of its own, so the state after it still has its place.
+- **The chronometer from an hour** (the owner): the switch needs a post, so the content carries it and the pump's step
+  alarm adds the moment a count-up reaches an hour (no ticking; a countdown passing under an hour keeps `0:59:59` until
+  the next post).
+- **Android 16 counts nothing:** its second line writes clock times ("Paused until 22:10", "Pump stopped since
+  21:51") instead of the research's header chronometer: right without Android counting, nothing ticking on the lock
+  screen, and the header's time stays the late reading's. The title's active insulin is there by default (16 has no
+  other place for it); the setting is only for the chip, the status bar and the menu bar.
+- **Beside the glucose, freshness as the glucose's:** struck while old where the place can strike (the System UI
+  module's text, the Mac menu bar), gone once lost; the chip can't strike, so it drops it as soon as it is old. Beside
+  a value only (no readings, a warm-up: glucose's own words). It is the pump's, so it takes the bar's / the clock's
+  ink, never the value's range colour, and comes last, after the value's arrow and sparkline (they are the glucose's).
+- **Not yet:** the root status bar's system-icon placement shows no active insulin (it
+  would need a slot icon of its own); the always-on display, Android 17.1's wider values and Samsung's Now Bar are
+  unproven (no emulator has them).
 
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;

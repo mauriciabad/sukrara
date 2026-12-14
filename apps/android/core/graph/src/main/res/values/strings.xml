@@ -249,4 +249,22 @@
     <string name="a11y_alarm_stopped">pump alarm: insulin stopped</string>
     <string name="a11y_alarm_signal">pump alarm: sensor signal lost</string>
     <string name="a11y_alarm_automation">pump alarm: automation needs you</string>
+    <!-- The Live Update's pump metrics (Android 17 MetricStyle, PumpGlance): labels over a value or a live timer, each
+         written to fit a third of the card (MetricLabelFitTest); TalkBack reads them as written -->
+    <string name="live_active_insulin">Active insulin</string>
+    <string name="live_no_pump_data">No pump data</string>
+    <string name="live_resumes_in">Resumes in</string>
+    <string name="live_paused_for">Paused for</string>
+    <string name="live_stopped_for">Stopped for</string>
+    <!-- %1$s = the state's word (Exercise, Boost, Extended): over its countdown -->
+    <string name="live_ends_in">%1$s ends in</string>
+    <string name="live_ends">Ends in</string>
+    <!-- %1$s = the state's word (Exercise, Manual): over the time since it began -->
+    <string name="live_for">%1$s for</string>
+    <!-- Over the time since a state began when its name doesn't fit (the title names it) -->
+    <string name="live_on_for">On for</string>
+    <!-- Over a pump state whose time isn't known -->
+    <string name="live_pump">Pump</string>
+    <!-- Android 16's line: the pump stopped by an alarm -->
+    <string name="live_line_stopped">Pump stopped</string>
 </resources>

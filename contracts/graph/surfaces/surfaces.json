@@ -29,7 +29,9 @@
         "face",
         "observer",
         "yRange",
-        "slotTexts"
+        "slotTexts",
+        "pumpGlance",
+        "liveMetrics"
       ],
       "ValueGlyphs": [
         "arrow",
@@ -280,7 +282,7 @@
         "id": "notification-text",
         "kind": "glyph",
         "entry": "build",
-        "what": "title, Live Update chip text, MetricStyle value, the card's slots as MetricStyle words (GlucoseCard.slotTexts) and small icon (the number icon included); the custom card's value row is the renderer's header: 'notification'",
+        "what": "title, Live Update chip text, MetricStyle value, the card's slots as MetricStyle words (GlucoseCard.liveMetrics: a pump's active insulin labelled with its rate and its state as a live timer first), Android 16's active insulin after the value and its pump line, the chip's active insulin with pump.iobBeside (GlucoseCard.pumpGlance) and small icon (the number icon included); the custom card's value row is the renderer's header: 'notification'",
         "files": [
           "apps/android/monitor/src/main/kotlin/app/mauri/sukrara/monitor/LiveNotification.kt"
         ]
@@ -321,7 +323,7 @@
           "apps/android/monitor/src/main/kotlin/app/mauri/sukrara/monitor/systemui/SystemUiWords.kt"
         ],
         "entry": "face",
-        "what": "the System UI module's value beside the clock / the icons (text, arrow, struck, no-readings, flag), the range colour of the system icons and the text's TalkBack words (the app's sentences by face)"
+        "what": "the System UI module's value beside the clock / the icons (text, arrow, struck, no-readings, flag), active insulin after it with pump.iobBeside (PumpGlance: struck when old, gone when lost), the range colour of the system icons and the text's TalkBack words (the app's sentences by face)"
       },
       {
         "id": "quick-tile",
@@ -423,7 +425,8 @@
         "overflowRoom",
         "chartSpan",
         "treatmentBadge",
-        "spokenReading"
+        "spokenReading",
+        "pumpGlance"
       ],
       "SensorBadge": [
         "look",
@@ -486,7 +489,7 @@
         "id": "menubar-title",
         "kind": "glyph",
         "entry": "AppModel.look → MenubarTitle",
-        "what": "the status item's value (text, or cut out of a pill: #258), strike, and the arrow or the sparkline of the last hours (GlucoseCard.sparkline, #219)",
+        "what": "the status item's value (text, or cut out of a pill: #258), strike, the arrow or the sparkline of the last hours (GlucoseCard.sparkline, #219), and active insulin after them with pump.iobBeside (GlucoseCard.pumpGlance: struck when old, gone when lost)",
         "files": [
           "apps/macos/Sources/SukraraApp/AppModel.swift",
           "apps/macos/Sources/SukraraApp/StatusItem/MenubarTitle.swift",

@@ -36,4 +36,38 @@ class MetricRoomTest {
 
     @Test fun `a value too wide for half the row is laid out alone`() =
         assertEquals(1, MetricRoom.metrics(valuePx = 150f, rowPx = row, gapPx = gap, slackPx = slack, max = 3))
+
+    // --- a pump card's row (docs/50 "Live Update"): insulin never gives way -------------------------------------
+
+    private val insulin =
+        app.mauri.sukrara.graph
+            .LiveMetric("2.4u", "0.85u/h")
+    private val paused =
+        app.mauri.sukrara.graph
+            .LiveMetric(null, "Paused for", 100L, state = true)
+    private val stopped =
+        app.mauri.sukrara.graph
+            .LiveMetric(null, "Stopped for", 100L, tone = app.mauri.sukrara.graph.PumpGlance.Tone.DANGER, state = true)
+    private val ring =
+        app.mauri.sukrara.graph
+            .LiveMetric("74%", "In range 7d")
+    private val mute =
+        app.mauri.sukrara.graph
+            .LiveMetric(null, "Time left", 200L, countdown = true)
+
+    @Test fun `insulin, then the state, then the slots, as room allows`() {
+        assertEquals(listOf(insulin, paused) to false, MetricRoom.pumpRow(listOf(insulin, paused, ring), null, 3))
+        assertEquals(listOf(insulin, ring) to false, MetricRoom.pumpRow(listOf(insulin, ring), null, 3))
+    }
+
+    @Test fun `a wide value leaves insulin its place, and the state's words go to the title`() {
+        assertEquals(listOf(insulin) to true, MetricRoom.pumpRow(listOf(insulin, paused, ring), null, 2))
+        assertEquals(listOf(insulin) to true, MetricRoom.pumpRow(listOf(insulin, paused, ring), null, 1))
+    }
+
+    @Test fun `a mute counts down after insulin, after a stop, before any other state`() {
+        assertEquals(listOf(insulin, mute) to true, MetricRoom.pumpRow(listOf(insulin, paused, ring), mute, 3))
+        assertEquals(listOf(insulin, stopped) to false, MetricRoom.pumpRow(listOf(insulin, stopped, ring), mute, 3))
+        assertEquals(listOf(mute) to false, MetricRoom.pumpRow(emptyList(), mute, 3))
+    }
 }

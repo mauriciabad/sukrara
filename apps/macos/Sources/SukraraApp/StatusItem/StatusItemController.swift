@@ -105,15 +105,33 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// (`MenubarPicture.attachedArrow`), centred on the digits.
     static func buttonTitle(_ title: MenubarTitle) -> NSAttributedString {
         let text = attributed(title)
-        guard let arrow = MenubarPicture.arrowImage(title) else { return text }
+        let arrow = MenubarPicture.arrowImage(title)
+        let iob = iobText(title)
+        guard arrow != nil || iob != nil else { return text }
         let out = NSMutableAttributedString(attributedString: text)
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
-        let attachment = NSTextAttachment()
-        attachment.image = arrow
-        let s = MenubarPicture.arrowSize
-        attachment.bounds = CGRect(x: 0, y: (font.capHeight - s) / 2, width: s, height: s)
-        out.append(NSAttributedString(string: "\u{2009}", attributes: [.font: font]))
-        out.append(NSAttributedString(attachment: attachment))
+        if let arrow {
+            let attachment = NSTextAttachment()
+            attachment.image = arrow
+            let s = MenubarPicture.arrowSize
+            attachment.bounds = CGRect(x: 0, y: (font.capHeight - s) / 2, width: s, height: s)
+            out.append(NSAttributedString(string: "\u{2009}", attributes: [.font: font]))
+            out.append(NSAttributedString(attachment: attachment))
+        }
+        if let iob { out.append(iob) }
+        return out
+    }
+
+    /// Active insulin written after the value's arrow when the picture is before the title (`MenubarPicture.leading`;
+    /// else the picture draws it last): " 2.4u" in the bar's ink, struck while old.
+    static func iobText(_ title: MenubarTitle) -> NSAttributedString? {
+        guard let iob = title.iob, MenubarPicture.leading(title) else { return nil }
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+        ]
+        if title.iobStruck { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+        let out = NSMutableAttributedString(string: " ", attributes: [.font: attributes[.font]!])
+        out.append(NSAttributedString(string: iob, attributes: attributes))
         return out
     }
 

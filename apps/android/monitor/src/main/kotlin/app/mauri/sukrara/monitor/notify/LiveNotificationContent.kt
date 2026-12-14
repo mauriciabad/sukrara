@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.GlucoseLook
+import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.RangeState
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.stats.Bands
@@ -56,6 +57,13 @@ data class NotificationPrefs(
      * the widget covers are marked for the System UI module ([LiveNotificationContent.hideUnderWidget]).
      */
     val lockHide: Boolean = false,
+    /**
+     * The pump as the text places write it (`GlucoseCard.pumpGlance`, docs/50 "Live Update"): Android 17's metrics,
+     * Android 16's line; null = no pump.
+     */
+    val pump: PumpGlance? = null,
+    /** Active insulin beside the glucose in the chip (`pump.iobBeside`, "124 2.4u"). */
+    val iobBeside: Boolean = false,
 )
 
 /**
@@ -122,6 +130,13 @@ data class LiveNotificationContent(
      * an alert is on it. The sub text (followers, the Nightscout API) never keeps it (the owner, 2026-11-22).
      */
     val hideUnderWidget: Boolean = false,
+    /** The pump beside a value ([NotificationPrefs.pump]); null = no pump, or no value. */
+    val pump: PumpGlance? = null,
+    /**
+     * The pump state's timer is an hour or more at the content's time (Android's chronometer instead of the adaptive
+     * "1h 12m", which is cut): a different content, so crossing the hour posts again.
+     */
+    val pumpLong: Boolean = false,
 ) {
     /** [TREND] = the renderer's arrow for [trendRate]; [NUMBER] = the value and its trend, [VALUE] = the value alone; the others are the states' icons. */
     enum class Icon { TREND, NO_TREND, NUMBER, VALUE, NO_READINGS, SENSOR_ENDED, APP }
@@ -239,7 +254,9 @@ data class LiveNotificationContent(
                 }
 
                 GlucoseLook.State.VALUE -> {
-                    value(state, look, detail, prefs)
+                    value(state, look, detail, prefs).let { c ->
+                        c.copy(pump = prefs.pump, pumpLong = prefs.pump?.state?.long(now.epochSecond) == true)
+                    }
                 }
             }
         }
@@ -263,7 +280,12 @@ data class LiveNotificationContent(
             val chip =
                 when {
                     !live -> null
+
                     look.strike -> UiText(R.string.monitor_chip_stale, listOf(reading.t))
+
+                    // active insulin beside it when chosen and fresh: the chip can't strike an old one, so it goes
+                    besideChip(prefs) != null -> UiText(R.string.monitor_chip_value_pump, listOf(look.text!!, besideChip(prefs)!!))
+
                     else -> UiText(R.string.monitor_chip_value, listOf(look.text!!))
                 }
             val trend = if (look.trend == TrendMark.ARROW) Icon.TREND else Icon.NO_TREND
@@ -322,6 +344,10 @@ data class LiveNotificationContent(
                 hideUnderWidget = true,
             )
         }
+
+        /** Active insulin for the chip ("2.4u"): chosen (`pump.iobBeside`) and fresh; null otherwise. */
+        private fun besideChip(prefs: NotificationPrefs): String? =
+            prefs.pump?.takeIf { prefs.iobBeside && it.fresh == PumpGlance.Fresh.LIVE }?.beside
 
         /** Not monitoring: *Set up sensor* for your glucose; someone else's or a stream's tap opens the app (no button repeating it). */
         private fun notMonitoring(state: GlucoseState): LiveNotificationContent {

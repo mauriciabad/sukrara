@@ -116,12 +116,18 @@ struct MenubarStyle: Equatable, Sendable {
     var corners = Corners.round
     var color = true
     var trend = Trend.arrowSparkRight
+    /// Active insulin after the value and its trend (`pump.iobBeside`, "124 2.4u"; docs/50 "the Mac menu bar").
+    var pumpIob = false
 
-    init(value: Value = .mixed, corners: Corners = .round, color: Bool = true, trend: Trend = .arrowSparkRight) {
+    init(
+        value: Value = .mixed, corners: Corners = .round, color: Bool = true, trend: Trend = .arrowSparkRight,
+        pumpIob: Bool = false
+    ) {
         self.value = value
         self.corners = corners
         self.color = color
         self.trend = trend
+        self.pumpIob = pumpIob
     }
 
     /// The stored choices (unknown values read as the default).
@@ -130,6 +136,7 @@ struct MenubarStyle: Equatable, Sendable {
         corners = Corners(rawValue: store.value(MacSettings.menubarPillCorners)) ?? .round
         color = store.value(MacSettings.menubarColor)
         trend = Trend(rawValue: store.value(MacSettings.menubarTrend)) ?? .arrowSparkRight
+        pumpIob = store.value(MacSettings.menubarPumpIob)
     }
 
     /// The ranges the mixed style shows as a pill: the urgent ones.
@@ -187,6 +194,11 @@ struct MenubarTitle: Equatable {
     var spark: MenubarSpark?
     /// The sparkline goes before the value (`Trend.Side.left`), else after the value and its arrow.
     var sparkLeft = false
+    /// Active insulin after the value, its arrow and sparkline (`MenubarStyle.pumpIob`, `GlucoseCard.pumpGlance`):
+    /// "2.4u" in the bar's own ink, struck while the pump data is old, nil with none (off, no pump, lost data).
+    var iob: String?
+    /// `iob` is old: struck through.
+    var iobStruck = false
     /// The bell with a slash: Mute all or a side's mute is on (the panel says which and until when).
     var muted: Bool
     /// The VoiceOver sentence: the renderer's value sentence, then the mute.
@@ -231,6 +243,8 @@ struct MenubarTitle: Equatable {
         var spark: MenubarSpark?
         var sparkLeft = false
         var tooltip = "Sukrara"
+        var iob: String?
+        var iobStruck = false
         var label = reason.map { look.state == .value ? spoken : $0 } ?? spoken
         switch look.state {
         case .value:
@@ -270,6 +284,15 @@ struct MenubarTitle: Equatable {
             }
             // a sensor past its end that keeps sending (#3): the value, and the tooltip says it ended (the card's pill)
             if look.ended { tooltip = L10n.t("Sensor ended — replace sensor") }
+            // active insulin beside it when chosen: as the card's pump has it, struck when old, gone when lost
+            if style.pumpIob, let g = GlucoseCard.pumpGlance(data?.pump, now: Int64(now.timeIntervalSince1970)),
+                let beside = g.beside
+            {
+                iob = beside
+                iobStruck = g.struck
+                text += " " + beside
+                label += ". " + g.spoken
+            }
         case .warmingUp:
             let waiting = data?.sensor.map { now.timeIntervalSince1970 >= $0.warmupEnd } ?? false
             value = waiting ? L10n.t("Almost ready") : look.warmup ?? ""
@@ -309,8 +332,8 @@ struct MenubarTitle: Equatable {
         }
         return MenubarTitle(
             text: text, value: value, mark: mark, tint: tint, strike: look.strike, pill: pill,
-            corners: style.corners, spark: spark, sparkLeft: sparkLeft, muted: muted, accessibilityLabel: label,
-            tooltip: tooltip)
+            corners: style.corners, spark: spark, sparkLeft: sparkLeft, iob: iob, iobStruck: iobStruck, muted: muted,
+            accessibilityLabel: label, tooltip: tooltip)
     }
 }
 

@@ -9,6 +9,8 @@ import android.content.res.Resources
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.util.TypedValue
+import app.mauri.sukrara.graph.LiveMetric
+import app.mauri.sukrara.graph.PumpGlance
 import kotlin.math.min
 
 /**
@@ -88,6 +90,38 @@ internal object MetricRoom {
     }
 
     const val THIN_SPACE = "\u2009"
+
+    /**
+     * A pump card's metrics after the value ([all]: `GlucoseCard.liveMetrics`, active insulin first) with a muted side's
+     * countdown [mute], in a row with room for [maxMetrics] (the value included): active insulin never gives way (two
+     * metrics at least); a stop (the state in danger) goes before the mute's countdown, any other state after it; then
+     * the slots as room allows. Returns the metrics and whether the pump's state had no room (the title says it then).
+     */
+    fun pumpRow(
+        all: List<LiveMetric>,
+        mute: LiveMetric?,
+        maxMetrics: Int,
+    ): Pair<List<LiveMetric>, Boolean> {
+        val room = maxOf(maxMetrics, 2) - 1
+        val ordered =
+            all.toMutableList().apply {
+                if (mute != null) {
+                    val stop = getOrNull(1)?.let { it.state && it.tone == PumpGlance.Tone.DANGER } == true
+                    add(
+                        if (isEmpty()) {
+                            0
+                        } else if (stop) {
+                            2
+                        } else {
+                            1
+                        },
+                        mute,
+                    )
+                }
+            }
+        val taken = ordered.take(room)
+        return taken to (all.any { it.state } && taken.none { it.state })
+    }
 
     /** The system's `NotificationExpandedMetricValue` style (28 sp, its font and features) as a paint. */
     @SuppressLint("DiscouragedApi", "ResourceType")

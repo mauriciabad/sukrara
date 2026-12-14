@@ -20,12 +20,17 @@ import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.pump.PumpParams
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardSurface
+import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +43,9 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
@@ -96,6 +103,8 @@ class RootStatusBar(
     private val freshnessTicks: Flow<Unit>,
     /** Posts the glucose notification again (the module filters its icon when System UI rebuilds the icon list). */
     private val repostNotification: () -> Unit,
+    /** The pump hub's state: active insulin beside the value (`pump.iobBeside`). */
+    private val pump: Flow<PumpState> = flowOf(PumpState.None),
 ) {
     private val pkg = context.packageName
     private val io = Dispatchers.IO.limitedParallelism(1)
@@ -135,9 +144,10 @@ class RootStatusBar(
                 combine(prefs, lockPrefs, ::Pair),
                 graphConfig.map { Triple(it.bands, it.unit, it.arrows) },
                 access.state,
-                ticks,
-            ) { s, (p, lock), (bands, unit, arrows), a, _ -> Input(s, p, bands, a.granted, unit, lock, a.module, arrows) }
-                .conflate()
+                combine(ticks, pumpInputs()) { _, beside -> beside },
+            ) { s, (p, lock), (bands, unit, arrows), a, beside ->
+                Input(s, p, bands, a.granted, unit, lock, a.module, arrows, beside)
+            }.conflate()
                 .catch { Log.w(TAG, "inputs failed: ${it.javaClass.simpleName}") }
                 .collect {
                     // a failure here must never take the app down or stop the next update
@@ -183,7 +193,20 @@ class RootStatusBar(
         val lock: LockPrefs,
         val module: ModuleState,
         val arrows: ArrowStyle,
+        val pump: PumpBeside? = null,
     )
+
+    /** Active insulin beside the value: the pump's state and the card's pump settings, while the person chose it. */
+    private data class PumpBeside(
+        val state: PumpState,
+        val params: PumpParams,
+    )
+
+    /** [PumpBeside] while `pump.iobBeside` is on (null: off, so no pump update wakes the status bar). */
+    private fun pumpInputs(): Flow<PumpBeside?> =
+        settings.flow(GraphSettings.Pump.IobBeside).flatMapLatest { on ->
+            if (on) combine(pump, graphConfig.map { it.pumpParams() }, ::PumpBeside) else flowOf(null)
+        }
 
     private suspend fun apply(input: Input) {
         val now = clock.now().epochSecond
@@ -197,10 +220,23 @@ class RootStatusBar(
         // TalkBack's words in the person's language (#159): System UI can't load the app's translations
         val res = context.resources
 
+        // active insulin beside the value, as the card's pump has it now (its age is the module's to judge)
+        val card = input.pump?.let { PumpCard.forCard(it.state, now, emptyList(), it.params) }?.takeIf { it.sendsIob && it.iob != null }
+
         fun hook(iconsShown: Boolean) =
-            hookState(input.state, input.prefs, input.bands, input.unit, input.lock, input.arrows).copy(iconsShown = iconsShown).let {
-                if (it.text) it.copy(spoken = SystemUiWords.text(input.state, it, input.bands, now, res)) else it
-            }
+            hookState(input.state, input.prefs, input.bands, input.unit, input.lock, input.arrows)
+                .copy(iconsShown = iconsShown)
+                .let { h -> card?.let { h.copy(iob = it.iob, pumpAtS = it.t, pumpStaleS = it.stale, pumpLostS = it.lost) } ?: h }
+                .let {
+                    if (it.text) {
+                        it.copy(
+                            spoken =
+                                pumpSpoken(card, res, input.unit) + SystemUiWords.text(input.state, it, input.bands, now, res),
+                        )
+                    } else {
+                        it
+                    }
+                }
 
         fun sendHook(iconsShown: Boolean) =
             gate
@@ -224,6 +260,19 @@ class RootStatusBar(
         iconsWereShown = iconsShown
         lastTint = tint
         if (iconsShown != expected) sendHook(iconsShown)
+    }
+
+    /** Active insulin's sentences for the module's text, fresh and old ([HookText.pumpSpoken]); none without it. */
+    private fun pumpSpoken(
+        card: PumpCard?,
+        res: android.content.res.Resources,
+        unit: GlucoseUnit,
+    ): Map<String, String> {
+        card ?: return emptyMap()
+        val w = CardWords.of(res)
+        val fresh = GlucoseCard.pumpGlance(card, card.t, w, unit)?.spoken
+        val old = GlucoseCard.pumpGlance(card, card.t + card.stale, w, unit)?.spoken
+        return listOfNotNull(fresh?.let { HookText.SPOKEN_PUMP to it }, old?.let { HookText.SPOKEN_PUMP_OLD to it }).toMap()
     }
 
     /** The icons were on screen after the last update. */

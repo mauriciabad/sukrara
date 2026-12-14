@@ -352,4 +352,25 @@ class SystemUiTest {
         assertEquals(40, (1..100).count { g.allow(1_000L) })
         assertTrue(g.allow(62_000L))
     }
+
+    // --- active insulin beside the value (pump.iobBeside, docs/50) ----------------------------------------------
+
+    private fun withPump(
+        h: HookState,
+        ageS: Long = 60,
+        iob: Double = 2.4,
+    ) = h.copy(iob = iob, pumpAtS = nowS - ageS, pumpStaleS = 600, pumpLostS = 3600)
+
+    @Test fun `active insulin beside the value ages as the card's pump - struck when old, gone when lost`() {
+        assertNull("off or no pump", HookText.pump(hook(), nowS))
+        assertEquals("2.4u" to false, HookText.pump(withPump(hook()), nowS))
+        assertEquals("2.4u" to true, HookText.pump(withPump(hook(), ageS = 22 * 60), nowS))
+        assertNull(HookText.pump(withPump(hook(), ageS = 2 * 3600), nowS))
+        // the module ages it on its own: fresh now, struck ten minutes later without a new state
+        val s = withPump(hook(), ageS = 300)
+        assertEquals("2.4u" to true, HookText.pump(s, nowS + 300))
+        val said = s.copy(spoken = mapOf(HookText.SPOKEN_PUMP to "Active insulin 2.4 units", HookText.SPOKEN_PUMP_OLD to "old"))
+        assertEquals("Active insulin 2.4 units", HookText.pumpSpoken(said, struck = false))
+        assertEquals("old", HookText.pumpSpoken(said, struck = true))
+    }
 }

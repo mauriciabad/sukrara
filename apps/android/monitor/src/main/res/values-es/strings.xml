@@ -166,4 +166,9 @@
     <string name="read_aloud_short">En voz alta</string>
     <string name="read_aloud_long">Leer glucosa en voz alta</string>
     <string name="read_aloud_unavailable">No hay voz de texto a voz para este idioma. Añade una en Ajustes › Accesibilidad › Salida de texto a voz.</string>
+    <string name="monitor_chip_value_pump">%1$s %2$s</string>
+    <string name="monitor_pump_beside">%1$s · %2$s</string>
+    <string name="monitor_pump_until">%1$s hasta %2$s</string>
+    <string name="monitor_pump_since">%1$s desde %2$s</string>
+    <string name="monitor_pump_bolus">Bolo %1$s</string>
 </resources>

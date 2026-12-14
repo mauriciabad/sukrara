@@ -326,6 +326,55 @@ object GlucoseCard {
         return (each + rest).take(max)
     }
 
+    /**
+     * The pump as the text places write it ([PumpGlance]: the Live Update, Android 16's line, active insulin beside the
+     * glucose in the chip and the status bar), from the card's pump input [p] at [nowS] with the card's freshness;
+     * [names] = her mode names (`pump.modeNames`). Null = no pump.
+     */
+    fun pumpGlance(
+        p: PumpCard?,
+        nowS: Long,
+        w: CardWords,
+        unit: GlucoseUnit,
+        names: Map<app.mauri.sukrara.core.model.pump.OverrideKind, String> = emptyMap(),
+    ): PumpGlance? = p?.let { PumpGlance.of(it, nowS, w, unit, names) }
+
+    /**
+     * The Live Update's metrics after the value (Android 17's MetricStyle, at most [max]): for a pump card active insulin
+     * first, labelled with its rate (it never gives way), then slot 2's pump state as a live timer (docs/50 "Live
+     * Update": a countdown for a state that ends, a stopwatch for one that doesn't, its time unknown: its word), then the
+     * card's other slots as words (a treatment logged in Sukrara, her metrics), never a pump state twice; without a pump
+     * the card's slots as [slotTexts] writes them.
+     */
+    fun liveMetrics(
+        model: CardModel,
+        st: CardStyle,
+        max: Int,
+    ): List<LiveMetric> {
+        val p = model.pump ?: return slotTexts(model, st, max).map { (v, l) -> LiveMetric(v, l) }
+        val g = PumpGlance.of(p, model.nowS, model.words, st.unit, st.pumpModeNames)
+        val out = mutableListOf<LiveMetric>()
+        g.iob?.let { out += LiveMetric(it, g.label) }
+        g.state?.let { s ->
+            out +=
+                s.at?.let { LiveMetric(null, s.label, it, s.countdown, s.tone, state = true) }
+                    ?: LiveMetric(s.word, model.words.string(app.mauri.sukrara.core.graph.R.string.live_pump), tone = s.tone, state = true)
+        }
+        val bands = st.bands.sane()
+        val last = if (st.last != LastPlace.OFF) LastTreatment.of(model.treatments, model.muteRule, model.status, model.nowS) else null
+        val (rings, fallback) = slotInputs(st, last, model, bands)
+        // every slot the card could give (no pill takes room in words), less the shape and the states said above
+        val rest =
+            pumpArranged(st, model, last, rings, fallback, MAX_WORD_SLOTS, false, GraphPalette.of(false))
+                .filter { it !is SlotItem.Pump && it !is SlotItem.State }
+                .mapNotNull { Slots.text(it, model.nowS, model.words) }
+                .map { (v, l) -> LiveMetric(v, l) }
+        return (out + rest).take(max)
+    }
+
+    /** As many slots as words can take: every state, the treatment and three metrics. */
+    private const val MAX_WORD_SLOTS = 16
+
     /** The slots a card [st] shows for [model], main first, at most [max] (what [slotTexts] and [A11y] say). */
     internal fun slotItems(
         model: CardModel,

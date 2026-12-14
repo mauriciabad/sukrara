@@ -16,6 +16,8 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.style.StrikethroughSpan
 import android.util.Log
 import android.widget.RemoteViews
@@ -32,7 +34,9 @@ import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.LiveMetric
 import app.mauri.sukrara.graph.PumpCard
+import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.StatusBadge
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.ValueGlyphs
@@ -68,6 +72,7 @@ import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 /**
  * The glucose notification (surface `notification-text`: title, Live Update chip, MetricStyle value and small icon;
@@ -119,12 +124,23 @@ class LiveNotification(
     /** Its posts since the app started: posted, and skipped as nothing new (Settings › Advanced › Statistics). */
     val counts: StateFlow<PostCounts> get() = gate.counts
 
-    /** The content for [state] now with the status-bar [prefs] (the chip's permission is read here). */
+    /**
+     * The content for [state] now with the status-bar [prefs] (the chip's permission is read here); [frame] = what the
+     * card draws, whose pump the text places write (`GlucoseCard.pumpGlance`).
+     */
     fun content(
         state: GlucoseState,
         now: Instant,
         prefs: NotificationPrefs = NotificationPrefs(),
-    ) = LiveNotificationContent.from(state, now, ::face, prefs.copy(promotionAllowed = promotionAllowed()))
+        frame: CardFrame? = null,
+    ): LiveNotificationContent {
+        val pump =
+            frame?.let { f ->
+                val st = notificationCardStyle(f.config)
+                GlucoseCard.pumpGlance(f.pumpCard(now), now.epochSecond, CardWords.of(context.resources), st.unit, st.pumpModeNames)
+            }
+        return LiveNotificationContent.from(state, now, ::face, prefs.copy(promotionAllowed = promotionAllowed(), pump = pump))
+    }
 
     /** What the service last asked to post: the alert's posts show it again with the alert. */
     private class Last(
@@ -283,13 +299,15 @@ class LiveNotification(
         val bg = if (content.layout == Layout.CARD) cardColor(content, frame) else null
         // a ring draws even with the screen off: it turns the screen on, and its heads-up must be the card from the start
         val art = if (content.layout == Layout.CARD) frame?.let { cardArt(it, content, bg, now, alert, mode == Mode.RING) } else null
-        val title = title(content, alert, now, frame, drawn = art != null)
+        // Android 17's Live Update: the metrics in their row, decided once for the title and the card
+        val row = if (metricRow(content)) liveRow(content, checkNotNull(content.look), now, frame, alert) else null
+        val title = title(content, alert, now, frame, drawn = art != null, row = row)
         val text = text(content, alert, now)
         val builder =
             Notification
                 .Builder(context, channel)
                 .setSmallIcon(smallIcon(content))
-                .setContentTitle(if (content.strike && alert == null) struck(title) else title)
+                .setContentTitle(pumpTitle(if (content.strike && alert == null) struck(title) else title, content))
                 .setContentText(text)
                 .setOngoing(true)
                 // a ring alerts (sound, vibration, heads-up) every time; every other post never does
@@ -335,7 +353,7 @@ class LiveNotification(
         val promotedNow =
             when (content.layout) {
                 Layout.LIVE_UPDATE -> {
-                    liveUpdate(builder, content, now, frame, alert)
+                    liveUpdate(builder, content, now, row, alert)
                 }
 
                 Layout.CARD -> {
@@ -378,12 +396,15 @@ class LiveNotification(
         now: Instant,
         frame: CardFrame?,
         drawn: Boolean = false,
+        row: LiveRow? = null,
     ): String {
-        val metric = content.layout == Layout.LIVE_UPDATE && Build.VERSION.SDK_INT >= METRIC_STYLE_SDK && content.look != null
+        val metric = metricRow(content)
         // the card draws the value and the pill; without its pictures the title says them, as the text notification
         val card = content.layout == Layout.CARD && drawn
         if (alert == null) {
-            return if (metric) resolve(content.rangeWords ?: content.title, now) else resolve(content.title, now)
+            if (!metric) return resolve(content.title, now)
+            // a pump state whose metric had no room: its word after the range ("In range · Paused")
+            return listOfNotNull(resolve(content.rangeWords ?: content.title, now), row?.dropped).joinToString(" · ")
         }
         // Android 17's Live Update counts a mute down in a metric of its own: not in the title too
         val words = listOf(alertLine(alert, frame, now, countdown = !metric))
@@ -415,7 +436,7 @@ class LiveNotification(
         alert: GlucoseAlert?,
         now: Instant,
     ): String? {
-        val own = content.text?.let { resolve(it, now) }
+        val own = listOfNotNull(content.text?.let { resolve(it, now) }, pumpLine(content, now)).joinToString(" · ").ifEmpty { null }
         if (alert == null) return own
         // without a value on screen (the service's first post, or dead) the alert's own value line says it
         val value = alert.body.takeIf { content.look == null }
@@ -472,14 +493,15 @@ class LiveNotification(
             .build()
 
     /**
-     * The chip; on Android 17 the expanded card is a MetricStyle (the value by range, the late reading's time, then the
-     * card's slots as words). Returns whether promotion was asked for (false: a plain notification).
+     * The chip; on Android 17 the expanded card is a MetricStyle ([row]: the value by range, the late reading's time, then
+     * a pump's active insulin and state, the card's slots as words). Returns whether promotion was asked for (false: a
+     * plain notification).
      */
     private fun liveUpdate(
         b: Notification.Builder,
         content: LiveNotificationContent,
         now: Instant,
-        frame: CardFrame?,
+        row: LiveRow?,
         alert: GlucoseAlert?,
     ): Boolean {
         val chip = content.chip ?: return false
@@ -487,63 +509,178 @@ class LiveNotification(
         // promoted ongoing is missing on some 36 images (NoSuchMethodError): then it stays a plain notification
         runCatching { b.setRequestPromotedOngoing(true).setShortCriticalText(resolve(chip, now)) }.onFailure { return false }
         val look = content.look ?: return true
-        if (Build.VERSION.SDK_INT >= METRIC_STYLE_SDK) {
-            runCatching { b.setStyle(metricStyle(content, look, now, frame, alert)) }
+        if (Build.VERSION.SDK_INT >= METRIC_STYLE_SDK && row != null) {
+            runCatching { b.setStyle(metricStyle(content, look, now, row, alert)) }
                 .onFailure { Log.w(TAG, "metric style: ${it.javaClass.simpleName}") }
         }
         return true
     }
 
+    /** Android 17's Live Update shows [content] as MetricStyle: a value in a promoted Live Update. */
+    private fun metricRow(content: LiveNotificationContent) =
+        content.layout == Layout.LIVE_UPDATE && Build.VERSION.SDK_INT >= METRIC_STYLE_SDK && content.look != null
+
+    /**
+     * Android 16's Live Update (a promoted one without MetricStyle) with a pump: its active insulin is a value of its own
+     * in the title, after the glucose ("124 → · 2.4u"; struck while old, left out with no data).
+     */
+    private fun pumpOnLine(content: LiveNotificationContent) =
+        content.layout == Layout.LIVE_UPDATE && Build.VERSION.SDK_INT < METRIC_STYLE_SDK && content.chip != null && content.pump != null
+
+    /** [title] with Android 16's active insulin after it ([pumpOnLine]). */
+    private fun pumpTitle(
+        title: CharSequence,
+        content: LiveNotificationContent,
+    ): CharSequence {
+        val iob = content.pump?.beside?.takeIf { pumpOnLine(content) } ?: return title
+        return SpannableStringBuilder(title).append(" · ").apply {
+            val from = length
+            append(iob)
+            if (content.pump.struck) setSpan(StrikethroughSpan(), from, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    /**
+     * Android 16's second line with a pump, only during something special (docs/50): a bolus going in ("Bolus 4.0 of
+     * 6.5u"), then the state with its clock time ("Paused until 22:10", "Pump stopped since 21:51"); the clock times
+     * are right without Android counting them (no ticking on the lock screen).
+     */
+    private fun pumpLine(
+        content: LiveNotificationContent,
+        now: Instant,
+    ): String? {
+        if (!pumpOnLine(content)) return null
+        val g = content.pump ?: return null
+        val nowS = now.epochSecond
+        val state =
+            g.state?.let { s ->
+                val end = s.end
+                val since = s.since
+                when {
+                    end != null -> context.getString(R.string.monitor_pump_until, s.line, Freshness.timeText(end, nowS))
+                    since != null -> context.getString(R.string.monitor_pump_since, s.line, Freshness.timeText(since, nowS))
+                    else -> s.line
+                }
+            }
+        return listOfNotNull(g.bolus?.let { context.getString(R.string.monitor_pump_bolus, it) }, state)
+            .joinToString(" · ")
+            .ifEmpty { null }
+    }
+
+    /**
+     * The Live Update's row after the value (Android 17): [shown] = the value as written to fit, [metrics] the rest in
+     * order, [dropped] = a pump state's word when its metric had no room (the title says it then).
+     */
+    internal data class LiveRow(
+        val shown: String,
+        val metrics: List<LiveMetric>,
+        val dropped: String? = null,
+        val bands: Bands = Bands(),
+        val unit: GlucoseUnit = GlucoseUnit.MGDL,
+    )
+
+    /**
+     * The row: the value whole in its cell (docs/36 §14: a thin space, then fewer of the card's slots, before Android's
+     * "…", [MetricRoom]); while a side is muted its countdown; then the card's slots as words
+     * ([GlucoseCard.liveMetrics]: time in range, average, the last treatment), only while the value is a reading. With
+     * a pump (docs/50 "Live Update"): active insulin labelled with its rate always (it never gives way), then slot 2's
+     * state as a live timer (a stop before the mute's countdown, any other state after it), then the slots.
+     */
+    private fun liveRow(
+        content: LiveNotificationContent,
+        look: GlucoseLook,
+        now: Instant,
+        frame: CardFrame?,
+        alert: GlucoseAlert?,
+    ): LiveRow {
+        val (shown, maxMetrics) = MetricRoom.value(context, look.text, look.arrowText, MAX_METRICS)
+        // the title already says which side is muted
+        val mute = alert?.mutedUntil?.let { LiveMetric(null, context.getString(R.string.monitor_metric_mute_left), it, countdown = true) }
+        if (frame == null || content.mgdl == null) return LiveRow(shown, listOfNotNull(mute), bands = frame?.config?.bands ?: Bands())
+        val bands = frame.config.bands
+        val unit = frame.config.unit
+        val pump = frame.pumpCard(now)
+        val model = cardModelOf(frame.state, frame.treatments, now, CardWords.of(context.resources), frame.slots(now), pump)
+        val st = notificationCardStyle(frame.config)
+        if (pump == null) {
+            val room = maxMetrics - 1 - (if (mute != null) 1 else 0)
+            val slots = if (room > 0) GlucoseCard.liveMetrics(model, st, room) else emptyList()
+            return LiveRow(shown, listOfNotNull(mute) + slots, bands = bands, unit = unit)
+        }
+        val all = GlucoseCard.liveMetrics(model, st, MAX_METRICS)
+        val (taken, dropped) = MetricRoom.pumpRow(all, mute, maxMetrics)
+        // the title names the state when its metric can't: no room, or a label too short to say it ("Ends in")
+        val named = content.pump?.state?.named != false
+        return LiveRow(
+            shown,
+            taken,
+            content.pump
+                ?.state
+                ?.word
+                ?.takeIf { dropped || (!named && taken.any { it.state }) },
+            bands,
+            unit,
+        )
+    }
+
     /**
      * MetricStyle: the value and its arrow as the face writes them (LO / HI included; never a number of its own, no
      * unit), styled by its range while fresh and plain once struck through, labelled *Now* while fresh and with the
-     * reading's time once late (never the range or the unit: the title says the range); while a side is muted its
-     * countdown; the rest of the [MAX_METRICS] are the card's slots as the notification card shows them
-     * (`GlucoseCard.slotTexts`: time in range, average, the last treatment, over the same windows as home), only while
-     * the value is a reading. MetricStyle draws no large icon, so no sparkline (docs/36: the chart is the card's).
+     * reading's time once late (never the range or the unit: the title says the range); then [row]'s metrics: a timer
+     * Android counts itself (adaptive, "42m"; a pump state from an hour on as its chronometer, "1:12:03": the adaptive
+     * "1h 12m" is cut), each with its semantic style. MetricStyle draws no large icon, so no sparkline (docs/36: the
+     * chart is the card's).
      */
     @RequiresApi(METRIC_STYLE_SDK)
     private fun metricStyle(
         content: LiveNotificationContent,
         look: GlucoseLook,
         now: Instant,
-        frame: CardFrame?,
+        row: LiveRow,
         alert: GlucoseAlert?,
     ): Notification.MetricStyle {
-        val bands = frame?.config?.bands ?: Bands()
-        val label = metricLabel(content, look, alert, frame?.config?.unit ?: GlucoseUnit.MGDL)
+        val bands = row.bands
+        val label = metricLabel(content, look, alert, row.unit)
         // text only (docs/36 §10): a metric's value is a CharSequence, a picture can't travel in it, System UI draws it in
         // its own style (a bold span is dropped), and the system font has no heavier arrow set in all eight directions
         // (Supplemental Arrows-C is missing; the Dingbats / Misc arrows mix weights): THE text arrow
-        // the value whole in its cell (docs/36 §14): a thin space, then fewer of the card's slots, before Android's "…"
-        val (shown, maxMetrics) = MetricRoom.value(context, look.text, look.arrowText, MAX_METRICS)
         val value =
             if (look.strike || content.mgdl == null) {
-                Notification.Metric(Notification.Metric.FixedText(shown), label)
+                Notification.Metric(Notification.Metric.FixedText(row.shown), label)
             } else {
-                Notification.Metric(Notification.Metric.FixedText(shown), label, semantic(content.mgdl, bands))
+                Notification.Metric(Notification.Metric.FixedText(row.shown), label, semantic(content.mgdl, bands))
             }
         val style = Notification.MetricStyle().addMetric(value)
-        alert?.mutedUntil?.let { until ->
-            style.addMetric(
-                Notification.Metric(
-                    Notification.Metric.TimeDifference.forTimer(
-                        Instant.ofEpochSecond(until),
-                        Notification.Metric.TimeDifference.FORMAT_ADAPTIVE,
-                    ),
-                    // the title already says which side is muted
-                    context.getString(R.string.monitor_metric_mute_left),
-                ),
-            )
-        }
-        val room = maxMetrics - style.metrics.size
-        if (frame != null && content.mgdl != null && room > 0) {
-            val model = cardModelOf(frame.state, frame.treatments, now, CardWords.of(context.resources), frame.slots(now))
-            GlucoseCard.slotTexts(model, notificationCardStyle(frame.config), room).forEach { (value, label) ->
-                style.addMetric(Notification.Metric(Notification.Metric.FixedText(value), label))
-            }
-        }
+        row.metrics.forEach { style.addMetric(metric(it, now)) }
         return style.setCriticalMetric(0)
+    }
+
+    /** One of the row's metrics as Android's. */
+    @RequiresApi(METRIC_STYLE_SDK)
+    private fun metric(
+        m: LiveMetric,
+        now: Instant,
+    ): Notification.Metric {
+        val value =
+            m.timer?.let { t ->
+                val format =
+                    if (m.state && abs(t - now.epochSecond) >= PumpGlance.LONG_S) {
+                        Notification.Metric.TimeDifference.FORMAT_CHRONOMETER
+                    } else {
+                        Notification.Metric.TimeDifference.FORMAT_ADAPTIVE
+                    }
+                if (m.countdown) {
+                    Notification.Metric.TimeDifference.forTimer(Instant.ofEpochSecond(t), format)
+                } else {
+                    Notification.Metric.TimeDifference.forStopwatch(Instant.ofEpochSecond(t), format)
+                }
+            } ?: Notification.Metric.FixedText(m.text.orEmpty())
+        return when (m.tone) {
+            PumpGlance.Tone.PLAIN -> Notification.Metric(value, m.label)
+            PumpGlance.Tone.DANGER -> Notification.Metric(value, m.label, Notification.SEMANTIC_STYLE_DANGER)
+            PumpGlance.Tone.CAUTION -> Notification.Metric(value, m.label, Notification.SEMANTIC_STYLE_CAUTION)
+            PumpGlance.Tone.INFO -> Notification.Metric(value, m.label, Notification.SEMANTIC_STYLE_INFO)
+        }
     }
 
     /**

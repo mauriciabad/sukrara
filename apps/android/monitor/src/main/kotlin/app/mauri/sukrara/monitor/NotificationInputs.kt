@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.monitor.notify.SharingLine
 import kotlinx.coroutines.delay
@@ -67,6 +68,7 @@ internal fun notificationInputsOf(
         .combine(SurfaceSettings.lockHide(settings).orWhileFailing(false, log)) { inputs, hide -> inputs.copy(lockHide = hide) }
         .combine(storedHistory.onStart { emit(emptyList()) }) { inputs, stored -> inputs.copy(stored = stored) }
         .combine(olderHistory.onStart { emit(emptyList()) }) { inputs, older -> inputs.copy(older = older) }
+        .combine(settings.flow(GraphSettings.Pump.IobBeside)) { inputs, beside -> inputs.copy(iobBeside = beside) }
         .distinctUntilChanged()
         // a failing store must never stop the foreground notification: it goes on as the card, then reads again
         .orWhileFailing(FALLBACK, log)
@@ -121,4 +123,6 @@ data class NotificationInputs(
     val lockHide: Boolean = false,
     /** The pump hub's state (docs/54 G7): the card is a pump card; set by the service from the hub. */
     val pump: PumpState = PumpState.None,
+    /** Active insulin beside the glucose in the chip (`pump.iobBeside`). */
+    val iobBeside: Boolean = false,
 )

@@ -15,7 +15,9 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
@@ -197,5 +199,52 @@ class LiveNotificationBuildTest {
 
         // no Open Sukrara (the owner, 2026-11-14): the tap already opens
         for (s in listOf(state(), state(mgdl = null))) assertTrue(build(s).actions.orEmpty().isEmpty())
+    }
+
+    /**
+     * Android 16's Live Update with a pump (docs/50: no metrics card): active insulin after the glucose in the title,
+     * struck while old, left out with no data; a second line only during something special (here: Robolectric's 36,
+     * which posts it plain, with the same words).
+     */
+    @Test fun `Android 16 - active insulin after the value, a second line only for a special state`() {
+        fun glance(
+            fresh: PumpGlance.Fresh = PumpGlance.Fresh.LIVE,
+            state: PumpGlance.State? = null,
+            bolus: String? = null,
+        ) = PumpGlance(fresh, now.epochSecond, "2.4u", "0.85u/h", bolus, state, "Active insulin 2.4 units")
+        val chip = NotificationPrefs(chip = true, promotionAllowed = true)
+
+        fun n(g: PumpGlance) = build(state(), chip.copy(pump = g))
+
+        fun text(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        val plain = n(glance())
+        assertTrue(title(plain).toString(), title(plain).toString().endsWith(" · 2.4u"))
+        assertFalse(struck(title(plain)))
+        assertNull("nothing special: no second line", text(plain))
+        assertTrue(struck(title(n(glance(PumpGlance.Fresh.OLD)))))
+        assertFalse(title(n(glance(PumpGlance.Fresh.NONE))).toString().contains("--"))
+        val paused =
+            PumpGlance.State(OverrideKind.Paused, now.epochSecond + 1800, null, "Resumes in", "Paused", "Paused", PumpGlance.Tone.PLAIN)
+
+        fun at(t: Long) =
+            app.mauri.sukrara.graph.Freshness
+                .timeText(t, now.epochSecond)
+        assertEquals("Paused until ${at(now.epochSecond + 1800)}", text(n(glance(state = paused))))
+        val stop =
+            PumpGlance.State(
+                OverrideKind.Stopped,
+                null,
+                now.epochSecond - 600,
+                "Stopped for",
+                "Stopped",
+                "Pump stopped",
+                PumpGlance.Tone.DANGER,
+            )
+        assertEquals(
+            "Bolus 1.0 of 3u · Pump stopped since ${at(now.epochSecond - 600)}",
+            text(n(glance(state = stop, bolus = "1.0 of 3u"))),
+        )
+        // the card (no chip) draws the pump itself: no words added
+        assertFalse(title(build(state(), card.copy(pump = glance()))).toString().contains("2.4u"))
     }
 }

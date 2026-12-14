@@ -1838,6 +1838,21 @@ CareLink (`tools/carelink-probe/fake.py`).
       false` on the wearer: the follower's pump card leaves, the glucose card stays. A follower that joins later gets
       the card at once (the event is kept by the relay) with the same shape (her usual and peak are sent). Following
       someone else empties the pump card and its history.
+- [ ] The Live Update (S5), on the Android 17 emulator (chip on, Live Updates allowed) with the synthetic pump `auto`,
+      `pause`, `pause-open`, `stopped`, `bolus`, `extended`, `less`, `more` and `old`: the expanded card shows the
+      glucose, active insulin over its rate (`0u/h` paused / stopped, "4.0 of 6.5u" for a bolus, "22m ago" old, "--" /
+      *No pump data* lost), then the state counting by itself: down for one that ends (*Resumes in*, *Boost ends in*),
+      up for one that doesn't (*Paused for*, *Stopped for* in red, sport in blue, more insulin in yellow); a mode name
+      too long for its third says *Ends in* and the title names it; past an hour the timer is `1:12:03`. Mute an alert:
+      its countdown sits after the insulin (after a stop). TalkBack reads each label and value. In Spanish every label
+      shows whole (*Se reanuda en*, *En pausa*, *Parada hace*). The chip shows the glucose alone.
+- [ ] Android 16 (QPR2 emulator, chip on): the title "124 → · 2.4u" (struck when `old`, none when `lost`); a second line
+      only for `pause` ("Paused until …" / "since …"), `stopped` ("Pump stopped since …"), `bolus`, `extended` and the
+      modes; nothing for `auto` and `holding`.
+- [ ] Settings › Insulin pump › *Active insulin beside the glucose* on (Android and the Mac each their own): the chip "124 2.4u" (glucose alone again when the pump data is old), the System UI module's text "124 ↗ 2.4u"
+      (struck when old, gone when lost; TalkBack adds the active insulin), the Mac's menu bar "124 ↗ ⌇ 2.4u" in every
+      layout (text, pill, sparkline left / right), struck when old, gone when lost, VoiceOver adds the sentence; off:
+      glucose alone everywhere.
 
 ## Q29 Website
 

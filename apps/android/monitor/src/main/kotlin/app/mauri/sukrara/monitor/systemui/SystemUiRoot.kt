@@ -7,6 +7,7 @@ import android.content.Context
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.SystemAccessPort
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.GraphConfig
 import kotlinx.coroutines.CoroutineDispatcher
@@ -29,6 +30,8 @@ class SystemUiRoot internal constructor(
     freshnessTicks: Flow<Unit>,
     /** Posts the glucose notification again (the module filters its icon when System UI rebuilds the icon list). */
     repostNotification: () -> Unit,
+    /** The pump hub's state: active insulin beside the value (`pump.iobBeside`). */
+    pump: Flow<PumpState>,
 ) {
     private val systemAccess = SystemAccess(io, scope)
 
@@ -43,6 +46,7 @@ class SystemUiRoot internal constructor(
             graphConfig = graphConfig,
             freshnessTicks = freshnessTicks,
             repostNotification = repostNotification,
+            pump = pump,
         )
 
     /** Root for Sukrara and the module's state, for Settings, setup and home. */

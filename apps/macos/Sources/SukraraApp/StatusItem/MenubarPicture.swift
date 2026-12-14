@@ -86,8 +86,30 @@ enum MenubarPicture {
                 ]))
     }
 
-    /// One piece of the picture.
-    enum Part: Equatable { case pill, mark, spark }
+    /// One piece of the picture: active insulin is last (`iob`), after the value and everything that is the glucose's.
+    enum Part: Equatable { case pill, mark, spark, iob }
+
+    /// Active insulin's font: the title's (13 pt medium, tabular digits), so it reads as the title's own text.
+    static let iobFont = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium) as CTFont
+
+    /// Active insulin goes in the picture (last): unless the picture is before the title, where the title writes it
+    /// after the value's arrow (`MenubarItemView`, `StatusItemController.buttonTitle`).
+    static func iobInPicture(_ title: MenubarTitle) -> Bool { title.iob != nil && !leading(title) }
+
+    /// `text` in active insulin's font, in `ink`.
+    static func iobLine(_ text: String, ink: CGColor) -> CTLine {
+        CTLineCreateWithAttributedString(
+            NSAttributedString(
+                string: text,
+                attributes: [
+                    NSAttributedString.Key(kCTFontAttributeName as String): iobFont,
+                    NSAttributedString.Key(kCTForegroundColorAttributeName as String): ink,
+                ]))
+    }
+
+    static func iobWidth(_ text: String) -> CGFloat {
+        CGFloat(CTLineGetTypographicBounds(iobLine(text, ink: CGColor(gray: 0, alpha: 1)), nil, nil, nil)).rounded(.up)
+    }
 
     /// The picture's pieces left to right. The arrow (or ring) always follows the value: after the pill, or, when the
     /// value is text and the sparkline goes on its left, in the title right after the text (`attachedArrow`), the
@@ -100,12 +122,13 @@ enum MenubarPicture {
             case .symbol, .none: false
             }
         let spark = title.spark != nil
+        let iob: [Part] = iobInPicture(title) ? [.iob] : []
         if pill {
             return (spark && title.sparkLeft ? [.spark] : []) + [.pill] + (mark ? [.mark] : [])
-                + (spark && !title.sparkLeft ? [.spark] : [])
+                + (spark && !title.sparkLeft ? [.spark] : []) + iob
         }
         if spark && title.sparkLeft { return [.spark] }
-        return (mark ? [.mark] : []) + (spark ? [.spark] : [])
+        return (mark ? [.mark] : []) + (spark ? [.spark] : []) + iob
     }
 
     /// The picture goes before the title (the sparkline on the left of a text value).
@@ -132,6 +155,7 @@ enum MenubarPicture {
                 case .mark: CGSize(width: arrowSize, height: arrowSize)
                 case .spark:
                     CGSize(width: title.spark.map(sparkWidth) ?? 0, height: GlucoseCard.sparkSize.height)
+                case .iob: CGSize(width: iobWidth(title.iob ?? ""), height: pillHeight)
                 }
             w += (w > 0 ? gap : 0) + size.width
             h = max(h, size.height)
@@ -209,6 +233,10 @@ enum MenubarPicture {
                         s.readings, now: s.now, bands: s.bands, rate: s.rate, stale: title.strike, ink: line,
                         dot: ink, ray: s.ray, scale: scale), x, size)
                 x += sparkWidth(s) + gap
+            case .iob:
+                guard let text = title.iob else { continue }
+                drawIob(ctx, text, x: x, height: size.height, ink: bar, struck: title.iobStruck)
+                x += iobWidth(text) + gap
             }
         }
         return ctx.makeImage()
@@ -219,6 +247,24 @@ enum MenubarPicture {
         let scale = ctx.ctm.a
         let w = CGFloat(img.width) / scale, h = CGFloat(img.height) / scale
         ctx.draw(img, in: CGRect(x: x, y: (size.height - h) / 2, width: w, height: h))
+    }
+
+    /// Active insulin in the bar's own ink (never the value's range colour: it is the pump's), its digits centred on
+    /// the cap height as the bar centres its text; struck through while old.
+    private static func drawIob(
+        _ ctx: CGContext, _ text: String, x: CGFloat, height: CGFloat, ink: CGColor, struck: Bool
+    ) {
+        let line = iobLine(text, ink: ink)
+        let cap = CTFontGetCapHeight(iobFont)
+        let y = (height - cap) / 2
+        ctx.saveGState()
+        ctx.textPosition = CGPoint(x: x, y: y)
+        CTLineDraw(line, ctx)
+        if struck {
+            ctx.setFillColor(ink)
+            ctx.fill(CGRect(x: x, y: y + cap / 2 - 0.5, width: iobWidth(text), height: 1))
+        }
+        ctx.restoreGState()
     }
 
     /// The filled pill with `text` cut out of it (the bar shows through the digits).

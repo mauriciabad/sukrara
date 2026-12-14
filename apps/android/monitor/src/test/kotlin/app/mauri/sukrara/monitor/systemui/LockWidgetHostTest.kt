@@ -217,4 +217,15 @@ class LockWidgetHostTest {
         assertNull(gate.next(HookState(lockWidget = true), moduleMayRun = false))
         assertEquals(HookState() to true, gate.next(HookState(lockWidget = false), moduleMayRun = false))
     }
+
+    @Test fun `active insulin travels to System UI and back, clamped`() {
+        val s = HookState(true, mgdl = 138, atS = 1000).copy(iob = 2.4, pumpAtS = 940, pumpStaleS = 600, pumpLostS = 3600)
+        val back = HookState.from(android.content.Intent().putExtras(s.toBundle()))
+        assertEquals(2.4, back.iob!!, 0.0)
+        assertEquals(s.pumpAtS to s.pumpStaleS, back.pumpAtS to back.pumpStaleS)
+        assertEquals(3600L, back.pumpLostS)
+        assertNull(HookState.from(android.content.Intent().putExtras(HookState(true, mgdl = 138, atS = 1000).toBundle())).iob)
+        val wild = s.copy(iob = 1e9)
+        assertNull(HookState.from(android.content.Intent().putExtras(wild.toBundle())).iob)
+    }
 }

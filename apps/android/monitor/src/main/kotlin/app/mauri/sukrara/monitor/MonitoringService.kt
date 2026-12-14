@@ -182,9 +182,6 @@ class MonitoringService : Service() {
         val now = m.clock.now()
         val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val frame = CardFrame(state, inputs.treatments, inputs.config, dark, inputs.stored, inputs.older, inputs.pump)
-        // the one step alarm: the reading's and the sensor's steps, and the pump data's own (old, lost, a state's end)
-        val pumpStep = PumpCard.nextChangeAt(frame.pumpCard(now), now.epochSecond)?.let(Instant::ofEpochSecond)
-        m.freshnessTicker.plan(state.latest?.t, now, state.sensor, state.latest?.toPoint()?.staleS, pumpStep)
         val prefs =
             NotificationPrefs(
                 chip = inputs.chip,
@@ -206,8 +203,17 @@ class MonitoringService : Service() {
                 arrows = inputs.config.arrows,
                 lockScreen = inputs.lockScreen,
                 lockHide = inputs.lockHide,
+                iobBeside = inputs.iobBeside,
             )
-        m.notification.post(m.notification.content(state, now, prefs), now, frame, force)
+        val content = m.notification.content(state, now, prefs, frame)
+        // the one step alarm: the reading's and the sensor's steps, and the pump data's own (old, lost, a state's end, a
+        // state's count-up reaching an hour: the Live Update's timer turns into Android's chronometer)
+        val pumpStep =
+            listOfNotNull(PumpCard.nextChangeAt(frame.pumpCard(now), now.epochSecond), content.pump?.state?.longAt(now.epochSecond))
+                .minOrNull()
+                ?.let(Instant::ofEpochSecond)
+        m.freshnessTicker.plan(state.latest?.t, now, state.sensor, state.latest?.toPoint()?.staleS, pumpStep)
+        m.notification.post(content, now, frame, force)
     }
 
     /**

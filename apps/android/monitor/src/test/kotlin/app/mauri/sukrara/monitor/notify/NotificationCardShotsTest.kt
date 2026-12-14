@@ -15,10 +15,13 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PumpFlow
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.RingSpec
 import app.mauri.sukrara.graph.cardModelOf
 import app.mauri.sukrara.graph.notificationCardStyle
@@ -101,8 +104,9 @@ class NotificationCardShotsTest {
     private fun shoot(
         frame: CardFrame,
         name: String,
+        pump: PumpCard? = null,
     ) {
-        val model = cardModelOf(frame.state, frame.treatments, now, CardWords.of(context.resources), frame.slots(now))
+        val model = cardModelOf(frame.state, frame.treatments, now, CardWords.of(context.resources), frame.slots(now), pump)
         val latest = frame.state.latest!!
         val look = Freshness.look(latest.mgdl, latest.t.epochSecond, latest.rate, now.epochSecond, latest.trend?.band)
         val bg = NotificationCard.background(look, latest.mgdl, frame.config)
@@ -130,6 +134,16 @@ class NotificationCardShotsTest {
             shoot(frame(Duration.ofMinutes(1), dark), "fresh-$theme")
             shoot(frame(Duration.ofMinutes(8), dark), "struck-$theme")
             shoot(frame(Duration.ofMinutes(1), dark, last = 62, status = CardStatus.Needed(lowSide = true)), "pill-$theme")
+            // a pump card (docs/54 G7, S5): active insulin and a pause with its end
+            val pump =
+                PumpCard(
+                    t = now.epochSecond - 60,
+                    iob = 2.4,
+                    rate = 0.0,
+                    flow = PumpFlow.Paused,
+                    states = listOf(PumpCard.State(OverrideKind.Paused, now.epochSecond - 1200, now.epochSecond + 1800)),
+                )
+            shoot(frame(Duration.ofMinutes(1), dark), "pump-$theme", pump)
         }
     }
 

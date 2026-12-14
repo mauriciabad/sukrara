@@ -17,6 +17,7 @@ struct MenubarItemView: View {
                 HStack(spacing: 2) {
                     Text(AttributedString(text))
                     if let arrow = MenubarPicture.arrowImage(title) { image(arrow) }
+                    if let iob = StatusItemController.iobText(title) { Text(AttributedString(iob)) }
                 }
             }
             if !leading { picture }

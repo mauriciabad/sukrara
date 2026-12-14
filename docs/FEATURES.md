@@ -1792,7 +1792,7 @@ the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   already plans (Android's widget alarm and the freshness step; the Mac widget's timeline entries), never a wake-up of
   their own, and a pump change redraws them (the Mac widget reloads at once for a stop or a new state, within 5 min for
   a new active insulin). *Take insulin* is hidden on every surface while the pump corrects, the glucose alert's
-  notification too. The Live Update and the Android 16 line keep their texts (S5).
+  notification too. The text places write the pump too (S5, below).
 - **Spoken words** (G7; contracts/graph/spoken): TalkBack / VoiceOver say the card in order, one sentence per element:
   the value (and its pill), the shape ("Active insulin 2.4 units, 0.8 units per hour"; alone also the state it wears,
   "insulin paused", "more insulin"; "old pump data, 22 min ago"; "No pump data"; a bolus or extended bolus on its
@@ -1916,6 +1916,28 @@ the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   the window ("pump alarm: insulin stopped"). The entries come from the pump's status (its current or last bolus: S4 /
   I2 bring older ones with the stored bolus details); the debug pump's `bolus-uncertain`, `meal-less|usual|more`,
   `signal-lost`, `stopped` and `enter-bg` draw them.
+- **The Live Update, the chip, Android 16 and the menu bar** (S5; `GlucoseCard.pumpGlance` / `liveMetrics` on Android,
+  `GlucoseCard.pumpGlance` on the Mac; surfaces `notification-text`, `status-hook`, `menubar-title`): the places that
+  only write text take the pump from the card's pump input with the card's freshness. **Android 17's Live Update**
+  (MetricStyle): the glucose, then active insulin labelled with its rate ("2.4u" over "0.85u/h"; "0u/h" while paused,
+  stopped or held; a bolus going in "4.0 of 6.5u"; no live rate *Active insulin*; old pump data "22m ago"; none "--" /
+  *No pump data*), which never gives way (a value too wide for three metrics leaves the glucose and the insulin), then
+  slot 2's state as Android's own live timer: a state that ends counts down (*Resumes in*, *Boost ends in*), one that
+  doesn't counts up (*Paused for*, *Stopped for*, *Manual for*); a name too long for a third of the card gets the bare
+  *Ends in* / *On for* and the title names it ("In range · Temp Target"), as it does when the state's metric has no
+  room. From an hour on the timer is Android's chronometer ("1:12:03"; the post that switches it rides the pump's step,
+  no ticking of Sukrara's). Colours are Android's semantic styles: a stop danger red, less insulin info blue, more
+  insulin caution yellow, the rest plain. A muted side's countdown goes after the insulin (after a stop), then the
+  card's other slots as words. TalkBack reads each label and value as written. **Android 16's Live Update** (no
+  metrics): the title adds active insulin after the glucose ("124 → · 2.4u", struck while old, left out with no data)
+  and a second line shows only during something special: a bolus ("Bolus 4.0 of 6.5u") and the state with its clock
+  time ("Paused until 22:10", "Pump stopped since 21:51", "Temp Target 150 until 23:00"). **The chip, the root status
+  bar text and the Mac menu bar** show glucose alone; *Active insulin beside the glucose* (`pump.iobBeside`, each
+  device's own) adds it: the chip "124 2.4u" (only while the pump data is fresh: the chip can't strike), the System UI
+  module's text after the value and its arrow in the clock's colour (struck while old, gone once lost; TalkBack adds
+  "Active insulin 2.4 units"; the system-icon placement doesn't show it), the Mac's status item after the value, its
+  arrow and its sparkline in the bar's ink (struck while old, gone once lost; VoiceOver adds the same sentence); the
+  switch is on Settings › Insulin pump (S2).
 - **Settings › Pump** (S1, contracts/settings/settings.json section `pump`; Android `GraphSettings.Pump` →
   `GraphConfig.pump` (`PumpLook`), Mac `MacSettings.pump*` → `GraphConfig.pump`): the shape, *Automatic corrections*,
   *Time counted* (15 / 30 / 60 min), *Full at* (twice her usual or a fixed rate), the badge format, her names for the
@@ -1990,7 +2012,11 @@ pile goes; nothing to undo in Sukrara, nothing it quiets), a meal's level icon a
 window with time (scrolling back shows them; *Now* returns); an alarm's own way out is on the pump (its pill above). Every
 card surface shows the same states and leaves them the same way (G7): a widget, the lock-screen widget and the
 notification's card redraw when the pump data changes or ages, so none keeps a state the panel already left; the
-motion is no state of its own (it ends on the new picture; with reduced motion the picture changes at once).
+motion is no state of its own (it ends on the new picture; with reduced motion the picture changes at once). The text
+places (S5) follow the same data: the Live Update's timer runs out by itself (a state's end posts again on the pump's
+step), the title's state word leaves with the state, Android 16's second line goes when nothing special is left, and
+active insulin beside the glucose goes when *Active insulin beside the glucose* is turned off (Settings › Insulin pump; the Mac's Pump pane),
+when the pump data is lost or no pump is linked; the chip drops it as soon as the data is old.
 
 ## Metrics beside the value
 

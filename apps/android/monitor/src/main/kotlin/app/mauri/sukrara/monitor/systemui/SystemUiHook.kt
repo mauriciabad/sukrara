@@ -21,7 +21,13 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.StatusBarNotification
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.format.DateFormat
+import android.text.style.DynamicDrawableSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.ImageSpan
+import android.text.style.StrikethroughSpan
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -32,6 +38,7 @@ import android.widget.TextView
 import app.mauri.sukrara.core.data.settings.HookPosition
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.ValueGlyphs
@@ -1036,9 +1043,33 @@ class SystemUiHook : XposedModule() {
                     }
                 val s = (textSize * if (v.mark == HookText.Mark.ARROW || v.mark == HookText.Mark.RING) 0.95f else 1.05f).toInt()
                 drawable?.setBounds(0, 0, s, s)
-                setCompoundDrawables(null, null, drawable, null)
+                // active insulin beside a value (`pump.iobBeside`): after the value and its arrow, in the clock's colour,
+                // struck while old, left out once lost
+                val pump = HookText.pump(st, now)?.takeIf { look.state == GlucoseLook.State.VALUE }
+                if (pump == null) {
+                    setCompoundDrawables(null, null, drawable, null)
+                } else {
+                    setCompoundDrawables(null, null, null, null)
+                    paintFlags = paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+                    text =
+                        SpannableStringBuilder(v.text).apply {
+                            if (v.strike) setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            if (drawable != null) {
+                                append("\u2009")
+                                val at = length
+                                append("\uFFFC")
+                                setSpan(ImageSpan(drawable, DynamicDrawableSpan.ALIGN_CENTER), at, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            }
+                            append(" ")
+                            val from = length
+                            append(pump.first)
+                            setSpan(ForegroundColorSpan(base), from, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            if (pump.second) setSpan(StrikethroughSpan(), from, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        }
+                }
                 // the app's sentence in the person's language (#159); the English line only for a face it sent none for
-                contentDescription = HookText.spoken(st, look, now) ?: v.desc
+                val said = HookText.spoken(st, look, now) ?: v.desc
+                contentDescription = listOfNotNull(said, pump?.let { HookText.pumpSpoken(st, it.second) }).joinToString(". ")
             }
     }
 

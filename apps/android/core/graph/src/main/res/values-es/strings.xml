@@ -232,4 +232,15 @@
     <string name="a11y_alarm_stopped">alarma de la bomba: insulina parada</string>
     <string name="a11y_alarm_signal">alarma de la bomba: señal del sensor perdida</string>
     <string name="a11y_alarm_automation">alarma de la bomba: la automatización te necesita</string>
+    <string name="live_active_insulin">Activa</string>
+    <string name="live_no_pump_data">Sin datos</string>
+    <string name="live_resumes_in">Se reanuda en</string>
+    <string name="live_paused_for">En pausa</string>
+    <string name="live_stopped_for">Parada hace</string>
+    <string name="live_ends_in">%1$s, fin en</string>
+    <string name="live_ends">Termina en</string>
+    <string name="live_for">%1$s hace</string>
+    <string name="live_on_for">Desde hace</string>
+    <string name="live_pump">Bomba</string>
+    <string name="live_line_stopped">Bomba parada</string>
 </resources>

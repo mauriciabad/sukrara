@@ -71,4 +71,45 @@ class MetricLabelFitTest {
             }
         }
     }
+
+    /**
+     * A pump's metrics (docs/50 "Live Update"): the insulin's labels (its rate, a bolus's count, old and lost data) and
+     * every state's phrase, with an end and without, under every mode word her system may send, in both languages.
+     */
+    @Test fun `every pump label - the insulin's and every state's, ending and open`() {
+        val now = Scenes.NOW
+        val modes =
+            listOf(null, "Boost", "Pre-Meal", "Temp Target", "Activity", "Exercise", "Ease-off", "Sleep", "A very long name of hers")
+        for (locale in locales) {
+            val w = Scenes.words(locale)
+
+            fun glance(p: PumpCard) = GlucoseCard.pumpGlance(p, now, w, app.mauri.sukrara.core.model.GlucoseUnit.MGDL)!!
+            val base = PumpCard(t = now - 60, iob = 12.6, rate = 12.55, stale = 600, lost = 3600)
+            val labels =
+                listOf(
+                    glance(base).label,
+                    glance(base.copy(rate = null)).label,
+                    glance(base.copy(flow = app.mauri.sukrara.core.model.pump.PumpFlow.Paused)).label,
+                    glance(base.copy(t = now - 59 * 60)).label,
+                    glance(base.copy(t = now - 2 * 3600)).label,
+                    glance(base.copy(bolus = PumpCard.Bolus(4.0, 6.5))).label,
+                    glance(base.copy(bolus = PumpCard.Bolus(12.5, 25.0))).label,
+                    w.string(app.mauri.sukrara.core.graph.R.string.live_pump),
+                ).toMutableList()
+            for (kind in app.mauri.sukrara.core.model.pump.OverrideKind.entries) {
+                for (name in modes) {
+                    for (end in listOf(now + 1800, null)) {
+                        val p =
+                            base.copy(
+                                states = listOf(PumpCard.State(kind, now - 1800, end, name, 150.0, 70.0)),
+                                bolus = PumpCard.Bolus(1.0, 2.0),
+                                extended = PumpCard.Extended(now + 1800, 7200, 3.0),
+                            )
+                        glance(p).state?.let { labels += it.label }
+                    }
+                }
+            }
+            labels.forEach { assertFits(locale, it) }
+        }
+    }
 }

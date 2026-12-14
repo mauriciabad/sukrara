@@ -50,6 +50,15 @@ data class HookState(
     val staleS: Long? = null,
     /** How the module and the slot icons draw the trend arrow (`graph.arrowStyle`). */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
+    /**
+     * Active insulin beside the value (`pump.iobBeside`, docs/50 "the chip, the status bar"): the pump's [iob] (null =
+     * off, no pump or none sent), its time [pumpAtS] and the ages it turns old ([pumpStaleS], struck) and lost
+     * ([pumpLostS], left out) at, so the module ages it as it ages the value ([HookText.pump]).
+     */
+    val iob: Double? = null,
+    val pumpAtS: Long = 0,
+    val pumpStaleS: Long = 0,
+    val pumpLostS: Long = 0,
 ) {
     /** The newest reading for the card's decision, or null. */
     fun latest(): GlucosePoint? = if (mgdl > 0) GlucosePoint(atS, mgdl, rate, band ?: rate?.let(TrendAngle::step), staleS) else null
@@ -85,6 +94,12 @@ data class HookState(
             putBoolean(LOCK_WIDGET, lockWidget)
             putString(LOCK_BACKGROUND, lockLook.background.key)
             putString(LOCK_APPEARANCE, lockLook.appearance.key)
+            iob?.let {
+                putDouble(IOB, it)
+                putLong(PUMP_AT, pumpAtS)
+                putLong(PUMP_STALE, pumpStaleS)
+                putLong(PUMP_LOST, pumpLostS)
+            }
         }
 
     companion object {
@@ -108,16 +123,21 @@ data class HookState(
         private const val LOCK_WIDGET = "lockWidget"
         private const val LOCK_BACKGROUND = "lockBackground"
         private const val LOCK_APPEARANCE = "lockAppearance"
+        private const val IOB = "iob"
+        private const val PUMP_AT = "pumpAt"
+        private const val PUMP_STALE = "pumpStale"
+        private const val PUMP_LOST = "pumpLost"
 
         /** At most this many sentences, each at most [MAX_SPOKEN_CHARS] long, on one line. */
-        const val MAX_SPOKEN = 12
+        const val MAX_SPOKEN = 14
         const val MAX_SPOKEN_CHARS = 400
 
         /**
          * Reads a state the module received. Every value is untrusted and clamped: an unknown placement is the
          * default, a value outside 20–600 mg/dL, a rate outside ±20 or a band outside ±3 is dropped, the old age is kept
          * within 5–20 min (by the renderer), the ranges are made sane, the sentences are at most [MAX_SPOKEN] of [MAX_SPOKEN_CHARS]
-         * characters on one line, an unknown lock-screen look is the default one.
+         * characters on one line, an unknown lock-screen look is the default one, active insulin outside ±100 u or without
+         * its ages is dropped.
          */
         fun from(i: Intent): HookState {
             val b = i.extras ?: return HookState()
@@ -144,7 +164,16 @@ data class HookState(
                 spoken = spoken(b.getStringArray(SPOKEN_KEYS), b.getStringArray(SPOKEN)),
                 lockWidget = b.getBoolean(LOCK_WIDGET, false),
                 lockLook = LockLook(LockBackground.of(b.getString(LOCK_BACKGROUND)), LockAppearance.of(b.getString(LOCK_APPEARANCE))),
-            )
+            ).let { s ->
+                val iob = if (b.containsKey(IOB)) b.getDouble(IOB).takeIf { it.isFinite() && it in -100.0..100.0 } else null
+                val stale = b.getLong(PUMP_STALE, 0)
+                val lost = b.getLong(PUMP_LOST, 0)
+                if (iob == null || stale <= 0 || lost < stale) {
+                    s
+                } else {
+                    s.copy(iob = iob, pumpAtS = b.getLong(PUMP_AT, 0).coerceAtLeast(0), pumpStaleS = stale, pumpLostS = lost)
+                }
+            }
         }
 
         /** The sentences by key, clamped ([from]). */
