@@ -15957,18 +15957,34 @@
         }
       }
     },
-    "%@ counted in the rate" : {
+    "Counted in the rate" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ counted in the rate"
+            "value" : "Counted in the rate"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ cuentan en el ritmo"
+            "value" : "Cuentan en el ritmo"
+          }
+        }
+      }
+    },
+    "SMBs counted in the rate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SMBs counted in the rate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los SMB cuentan en el ritmo"
           }
         }
       }
@@ -16081,38 +16097,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Insulina activa en la barra de menús"
-          }
-        }
-      }
-    },
-    "Auto corrections" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auto corrections"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocorrecciones"
-          }
-        }
-      }
-    },
-    "Automatic boluses" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatic boluses"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bolos automáticos"
           }
         }
       }
@@ -16625,22 +16609,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bomba parada"
-          }
-        }
-      }
-    },
-    "SMBs" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SMBs"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los SMB"
           }
         }
       }

@@ -1155,11 +1155,9 @@
     <string name="st_pump_how_footer">The number is your active insulin. Under it, smaller: what the pump is giving per hour.</string>
     <string name="st_pump_how_a11y">The fill darkens as active insulin grows; the point grows as the pump gives more. Paused and stopped are octagons; no data is a dashed outline.</string>
     <string name="st_pump_corrections">Automatic corrections</string>
-    <string name="st_pump_corrections_on">%1$s counted in the rate</string>
+    <string name="st_pump_corrections_on">Counted in the rate</string>
+    <string name="st_pump_corrections_smb">SMBs counted in the rate</string>
     <string name="st_pump_corrections_off">Basal only</string>
-    <string name="st_pump_word_auto">Auto corrections</string>
-    <string name="st_pump_word_smb">SMBs</string>
-    <string name="st_pump_word_bolus">Automatic boluses</string>
     <string name="st_pump_window">Time counted</string>
     <string name="st_pump_full">Full at</string>
     <string name="st_pump_full_usual">Twice your usual</string>

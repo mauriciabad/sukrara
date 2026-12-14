@@ -294,15 +294,11 @@ private fun FloorIconPicture(kind: FloorKind) {
     }
 }
 
-/** The pump's own word for its automatic boluses (*Automatic corrections*' summary). */
+/** The summary adds what the title doesn't: only an AAPS-style source's own word (SMBs). */
 @Composable
-private fun correctionsWord(ui: PumpUi): String =
+private fun correctionsOn(ui: PumpUi): String =
     stringResource(
-        when {
-            ui.source?.model?.startsWith("minimed") == true -> R.string.st_pump_word_auto
-            ui.source?.algorithm == PumpAlgorithm.Phone -> R.string.st_pump_word_smb
-            else -> R.string.st_pump_word_bolus
-        },
+        if (ui.source?.algorithm == PumpAlgorithm.Phone) R.string.st_pump_corrections_smb else R.string.st_pump_corrections_on,
     )
 
 private sealed interface PumpDialog {
@@ -424,7 +420,7 @@ fun PumpContent(
                     actions.corrections,
                     summary =
                         if (look.corrections) {
-                            stringResource(R.string.st_pump_corrections_on, correctionsWord(ui))
+                            correctionsOn(ui)
                         } else {
                             stringResource(R.string.st_pump_corrections_off)
                         },

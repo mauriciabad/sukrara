@@ -168,11 +168,8 @@ struct PumpPane: View {
 
     private func correctionsLine(_ on: Bool) -> String {
         guard on else { return L10n.t("Basal only") }
-        let word =
-            state.source?.model?.hasPrefix("minimed") == true
-            ? L10n.t("Auto corrections")
-            : state.source?.algorithm == .phone ? L10n.t("SMBs") : L10n.t("Automatic boluses")
-        return L10n.t("\(word) counted in the rate")
+        // Adds what the title doesn't: only an AAPS-style source's own word (SMBs).
+        return state.source?.algorithm == .phone ? L10n.t("SMBs counted in the rate") : L10n.t("Counted in the rate")
     }
 
     private var howToRead: some View {

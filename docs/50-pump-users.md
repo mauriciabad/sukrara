@@ -344,7 +344,7 @@ No pill for holding, a mode, a pause with time left, old data or a bolus: the sh
 | Where | Row | Options · default | Mirrored |
 |---|---|---|---|
 | Pump › Active insulin | *Shape* | drop · cookie (tiles drawn by the renderer, with a "How to read it" grid: active insulin across, the pump's delivery down) · drop | no (a person's own look) |
-| Pump › Active insulin | *Automatic corrections* | on ("Counted in the rate") · off ("Basal only"); the summary uses the pump's word (SMBs, automatic boluses, auto corrections); hidden where the pump can't separate them · on | yes |
+| Pump › Active insulin | *Automatic corrections* | on ("Counted in the rate"; "SMBs counted in the rate" for an AAPS-style source, its own word) · off ("Basal only"); hidden where the pump can't separate them · on | yes |
 | Pump › Active insulin | *Time counted* | 15 min · 30 min · 1 h · 30 min | yes |
 | Pump › Active insulin | *Full at* | twice your usual (the value shown) · a fixed rate (NumberDialog, u/h, step 0.05; shows her usual and the pump's maximum, or that the source doesn't send it; pre-filled with twice usual) · twice usual | yes |
 | Pump | *Sets I use*, *A new set is*, set reminders | above | no |
