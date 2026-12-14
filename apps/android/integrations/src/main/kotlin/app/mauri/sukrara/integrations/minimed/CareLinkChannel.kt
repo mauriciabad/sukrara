@@ -25,6 +25,8 @@ import app.mauri.sukrara.core.model.CallOutcome
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.pump.PumpFeed
+import app.mauri.sukrara.core.model.pump.PumpSpan
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
@@ -42,6 +44,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -53,6 +56,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 
 /** Where the CareLink channel's settings live (the app's `source.json`: schema `source.careLinkCountry` / `careLinkPatient`). */
@@ -250,7 +254,13 @@ class CareLinkChannel(
     private val out = Channel<List<Reading>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val treatmentsOut = Channel<List<CareLinkTreatment>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val goneOut = Channel<List<String>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
-    private val pumpOut = Channel<PumpUpdate>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
+
+    /**
+     * The answers' pump updates the hub hasn't taken yet, as one ([coalesce]): never dropped, since the mapping says a
+     * mode's or alarm's end once, and a lost one would leave it open for good.
+     */
+    private val pumpPending = AtomicReference<PumpUpdate?>(null)
+    private val pumpKick = Channel<Unit>(Channel.CONFLATED)
     private val waiting = MutableStateFlow(false)
     private val phaseFlow = MutableStateFlow<Int?>(null)
 
@@ -281,10 +291,13 @@ class CareLinkChannel(
     val gone: Flow<List<String>> = goneOut.receiveAsFlow()
 
     /**
-     * Each answer's pump state and series for the pump hub ([CareLinkPumpMap]: one consumer, the MiniMed pump source); a
-     * dropped one costs nothing, the next answer holds the same 24 hours.
+     * Each answer's pump state and series for the pump hub ([CareLinkPumpMap]: one consumer, the MiniMed pump source);
+     * answers it hasn't taken yet come as one update ([coalesce]).
      */
-    val pumpUpdates: Flow<PumpUpdate> = pumpOut.receiveAsFlow()
+    val pumpUpdates: Flow<PumpUpdate> =
+        flow {
+            for (kick in pumpKick) pumpPending.getAndSet(null)?.let { emit(it) }
+        }
 
     /** CareLink's 5-min grid on the phone's clock (seconds into a slot), null = not known: the notification's slots. */
     val phase: StateFlow<Int?> = phaseFlow.asStateFlow()
@@ -471,6 +484,8 @@ class CareLinkChannel(
         if (held != whose) {
             // the readings this phone holds are another person's: deleted before this one's arrive (never mixed)
             if (held.isNotEmpty()) anotherPerson()
+            // nor their pump update the hub hasn't taken yet
+            pumpPending.set(null)
             store.update { CareLinkState(held = whose, patients = it.patients) }
         }
         val body = CareLinkParse.displayBody(if (a.carePartner) CareLinkRole.CarePartner else CareLinkRole.Patient, a.username, patient)
@@ -531,7 +546,10 @@ class CareLinkChannel(
                 received = if (from == Long.MIN_VALUE) batch.size else x.received,
             )
         }
-        pumpUpdate?.let { pumpOut.trySend(it) }
+        pumpUpdate?.let { u ->
+            pumpPending.getAndUpdate { it?.let { older -> coalesce(older, u) } ?: u }
+            pumpKick.trySend(Unit)
+        }
         return Cycle(CareLinkPoll.Outcome.Ok)
     }
 
@@ -786,4 +804,26 @@ class CareLinkChannel(
         /** A reading stamped a little ahead (the phone's clock behind) still counts; the hub drops what is too far. */
         private val AHEAD: Duration = Duration.ofMinutes(5)
     }
+}
+
+/**
+ * Two answers' pump updates the hub hasn't taken, as one that leaves the hub as taking both in turn would
+ * ([PumpFeed.merge]): [newer]'s status and keys win, its covers clears the span rows of [older] it lacks, and the
+ * covers is both spans when they meet (else the newer's: the older span's rows the hub has and it lacks then stay).
+ */
+internal fun coalesce(
+    older: PumpUpdate,
+    newer: PumpUpdate,
+): PumpUpdate {
+    val merged = PumpFeed(CareLinkPumpMap.INFO).merge(older).merge(newer).toUpdate()
+    val a = older.covers
+    val b = newer.covers
+    val covers =
+        when {
+            a == null -> b
+            b == null -> a
+            a.from <= b.to && b.from <= a.to -> PumpSpan(minOf(a.from, b.from), maxOf(a.to, b.to))
+            else -> b
+        }
+    return merged.copy(covers = covers)
 }

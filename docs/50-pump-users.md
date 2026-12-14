@@ -776,6 +776,10 @@ are on for everyone. Details decided for her:
   stretch; any other or missing `activationType` is an unconfirmed bolus row: the ball pile, never a treatment, never
   an automatic dose, so it never quiets an alert (L1's guard unchanged). `covers` now clears only what an answer lists in
   full (doses, intervals, bolus details); active insulin, modes and alarms are said as seen.
+- **Never a lost end:** a state's or alarm's end is said once, so an answer the hub hasn't taken yet is never dropped
+  (Android's channel held 64, about 5 h, then dropped the oldest, and a pause ended in a dropped one stayed open):
+  untaken answers come as one update that leaves the hub as taking each in turn would (`coalesce`). The Mac feeds each
+  answer as it comes (its CareLink runs only while it is the source).
 - **Parts:** the reservoir, the pump battery and the phone's from every answer; a pump battery rising 20 points at once
   starts a battery part (its drop since then); CareLink sends no set change (S3's *Changed now*, docs/53).
 - **The setup question:** the first time the MiniMed pump speaks, if she never answered *Do you use an insulin pump?*,
@@ -1171,7 +1175,9 @@ status codes and fields, xDrip4iOS's client, each pinned and cited there). Decid
   false, docs/54 Risks); `runningMins`, `suspendRemainingTime`, exercise fields (unexplained); `sensor_status` (glucose
   stays the glucose source's: EasyView as a glucose source is a separate step).
 - **The pump defaults** apply once when it first speaks on an install that never answered the pump question, as for
-  MiniMed and Nightscout. A person change keeps nothing of the old person's pump memory.
+  MiniMed and Nightscout. A person change keeps nothing of the old person's pump memory or rows, also across a
+  restart, a sign-out and another account (the source keeps whose pump its memory is), and before the new person's
+  pump sends data.
 - **Not verified on a real account:** the login without GlucoDataHandler's `DevInfo`, the cookie's life, the codes as
   the follower API sends them (the trace shows only 32), `remainingTime` against a real patch end, what `iob` counts.
 

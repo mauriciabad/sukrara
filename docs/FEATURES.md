@@ -2200,7 +2200,7 @@ live pump source's data and has no state to leave; importing again changes nothi
 (Tidepool's and Tandem Source's) never count twice (the one reaching later shows, the other only before it), and it
 goes with a change of person like the readings. A blank CareLink answer (MiniMed Mobile offline) sends nothing: the pump data turns old and then
 lost by its own clock and comes back fresh with the next answer. A Safe Basal, Temp Target, suspend or *No delivery*
-ends at the first answer that no longer says it. Medtrum EasyView: signing in attaches its pump (a refused password
+ends at the first answer that no longer says it (also one the hub took late: answers are never dropped). Medtrum EasyView: signing in attaches its pump (a refused password
 says so in the dialog and saves nothing; *Cancel* leaves the page as it was); EasyView refusing the saved password
 later signs out with *Sign in again* on the page, never retried by itself; EasyView not answering or no internet shows
 *Try again* (it also tries by itself); asked to wait says so and waits; nobody sharing a pump shows *Try again*;
