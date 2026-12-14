@@ -27,7 +27,8 @@ import java.util.TimeZone
 /**
  * Goldens of the pump's band under the plot (synthetic only, docs/54 G3): the made-up day on the app panel and two
  * widget sizes (`pump-day-panel-<theme>`, `pump-day-widgets-<theme>`: the 170 dp one gives way), and the floor line's
- * states over the last 4 hours (`pump-floor-states-<theme>`).
+ * states over the last 4 hours (`pump-floor-states-<theme>`); the mode bands, each alone with every band switched on
+ * (`pump-bands-<theme>`, docs/54 G4; the day's own panel shows the defaults: sport with a pause).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -137,6 +138,31 @@ class PumpChartShotsTest {
                 cv.drawText(s, 6 * d, (i * rowH + rowH / 2) * d, label)
             }
             save(bmp, "pump-floor-states-${if (dark) "dark" else "light"}")
+        }
+    }
+
+    @Test
+    fun bands() {
+        val states = listOf("less", "more", "pause", "stopped", "over", "limited", "temp", "sleep", "holding")
+        val all = PumpBands.DEFAULTS + FloorKind.SLEEP + FloorKind.HOLDING
+        val st = GraphConfig().appPanelStyle().let { s -> s.copy(graph = s.graph?.copy(windowS = 4 * 3600L, pumpBands = all)) }
+        val rowH = 150f
+        for (dark in listOf(false, true)) {
+            val pal = GraphPalette.of(dark)
+            val labelW = 70f
+            val bmp = Bitmap.createBitmap(((labelW + 379f) * d).toInt(), (states.size * rowH * d).toInt(), Bitmap.Config.ARGB_8888)
+            val cv = Canvas(bmp).apply { drawColor(pal.bg) }
+            val label =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = pal.ink
+                    textSize = 11 * d
+                }
+            for ((i, s) in states.withIndex()) {
+                val img = GlucoseCard.image(379f, rowH, d, model(setOf(s)), st, pal, CardSurface.APP_PANEL, CardPart.GRAPH)
+                cv.drawBitmap(img, labelW * d, i * rowH * d, null)
+                cv.drawText(s, 6 * d, (i * rowH + rowH / 2) * d, label)
+            }
+            save(bmp, "pump-bands-${if (dark) "dark" else "light"}")
         }
     }
 }

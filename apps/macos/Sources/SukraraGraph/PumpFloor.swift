@@ -43,17 +43,36 @@ public struct ExtendedSpan: Hashable, Sendable, Codable {
     }
 }
 
-/// What the chart draws of the pump (docs/54 G3): the pump's own active insulin as stored (a gap stays a gap), the
-/// floor line's segments and the extended boluses' stretches, decided once from the hub's state (`PumpFloor.chart`).
+/// One state's own time, `start`…`end` epoch s: states overlap (a pause inside sport); the mode bands pick one by rank
+/// (`PumpBands.resolve`). Android `StateSpan`.
+public struct StateSpan: Hashable, Sendable, Codable {
+    public var kind: FloorKind
+    public var start: Int64
+    public var end: Int64
+
+    public init(kind: FloorKind, start: Int64, end: Int64) {
+        self.kind = kind
+        self.start = start
+        self.end = end
+    }
+}
+
+/// What the chart draws of the pump (docs/54 G3, G4): the pump's own active insulin as stored (a gap stays a gap), the
+/// floor line's segments, the extended boluses' stretches and every state's own spans (the mode bands), decided once
+/// from the hub's state (`PumpFloor.chart`).
 public struct PumpChart: Hashable, Sendable, Codable {
     public var iob: [IobPoint]
     public var floor: [FloorSegment]
     public var extended: [ExtendedSpan]
+    public var states: [StateSpan]
 
-    public init(iob: [IobPoint] = [], floor: [FloorSegment] = [], extended: [ExtendedSpan] = []) {
+    public init(
+        iob: [IobPoint] = [], floor: [FloorSegment] = [], extended: [ExtendedSpan] = [], states: [StateSpan] = []
+    ) {
         self.iob = iob
         self.floor = floor
         self.extended = extended
+        self.states = states
     }
 }
 
@@ -65,11 +84,10 @@ public enum PumpFloor {
 
     public static func chart(_ state: PumpState, now: Int64) -> PumpChart {
         guard let st = state.status else { return PumpChart(iob: state.iob) }
+        let decided = decide(
+            st, slots: state.slots, intervals: state.intervals, modes: state.modes, iob: state.iob, now: now)
         return PumpChart(
-            iob: state.iob,
-            floor: segments(
-                st, slots: state.slots, intervals: state.intervals, modes: state.modes, iob: state.iob, now: now),
-            extended: extended(st.bolus, now: now))
+            iob: state.iob, floor: decided.floor, extended: extended(st.bolus, now: now), states: decided.states)
     }
 
     /// The extended bolus's slow part the status knows (running, or finished with its slow part).
@@ -99,10 +117,20 @@ public enum PumpFloor {
         _ status: PumpStatus, slots: [AutoSlot], intervals: [DeliveryInterval], modes: [PumpMode], iob: [IobPoint],
         now: Int64
     ) -> [FloorSegment] {
+        decide(status, slots: slots, intervals: intervals, modes: modes, iob: iob, now: now).floor
+    }
+
+    /// The floor line's segments (`segments`) and every state's own spans (contracts/graph/pump/bands.json "states"): a
+    /// piece of time lists each state running in it, in the floor's order; the floor takes the first, the bands every
+    /// one (holding only where the floor shows it: 15 min and more, nothing else running).
+    static func decide(
+        _ status: PumpStatus, slots: [AutoSlot], intervals: [DeliveryInterval], modes: [PumpMode], iob: [IobPoint],
+        now: Int64
+    ) -> (floor: [FloorSegment], states: [StateSpan]) {
         let firsts = [
             iob.map(\.t).min(), slots.map(\.start).min(), intervals.map(\.start).min(), modes.map(\.start).min(),
         ]
-        guard let first = firsts.compactMap({ $0 }).min(), first < now else { return [] }
+        guard let first = firsts.compactMap({ $0 }).min(), first < now else { return ([], []) }
         let last = Swift.min(now, status.t)
         let auto = status.automation
         var cuts: Set<Int64> = [first, now, last]
@@ -123,6 +151,7 @@ public enum PumpFloor {
         var active: [DeliveryInterval] = []
         var seenInsulin = false
         var pieces: [Run] = []
+        var spans: [FloorKind: [StateSpan]] = [:]
         let times = cuts.sorted()
         for i in 0..<(times.count - 1) {
             let a = times[i], b = times[i + 1]
@@ -142,10 +171,17 @@ public enum PumpFloor {
                 2 * last > m2
                 && (iobSlots.contains(slot) || bySlot[slot] != nil
                     || active.contains { $0.rate != nil || $0.kind == .suspended })
-            let piece = classify(
+            let all = classify(
                 m2, modes: running, ivs: active, auto: auto, insulin: insulin, known: known, seenInsulin: seenInsulin)
             if insulin && known { seenInsulin = true }
-            pieces.append((a, b, piece))
+            pieces.append((a, b, all[0]))
+            for k in Set(all.compactMap(\.kind)) where k != .holding && k != .flowing {
+                if let l = spans[k]?.last, l.end == a {
+                    spans[k]![spans[k]!.count - 1].end = b
+                } else {
+                    spans[k, default: []].append(StateSpan(kind: k, start: a, end: b))
+                }
+            }
         }
         // merge, then the holding rule: a hold shorter than holdS is insulin flowing
         var segs = merge(pieces)
@@ -166,7 +202,9 @@ public enum PumpFloor {
             let icon = kind != .flowing && !resumes && shown.insert("\(kind.rawValue)@\(r.p.origin)").inserted
             out.append(FloorSegment(kind: kind, start: r.a, end: r.b, icon: icon, percent: r.p.percent))
         }
-        return out
+        let holds = out.filter { $0.kind == .holding }.map { StateSpan(kind: .holding, start: $0.start, end: $0.end) }
+        let states = PumpBands.rank.flatMap { k in k == .holding ? holds : spans[k] ?? [] }
+        return (out, states)
     }
 
     /// A mode runs until its end; a non-pause mode also stops at its set end; a running one until `now`.
@@ -174,38 +212,42 @@ public enum PumpFloor {
         m.end ?? (m.kind != .pause ? m.expectedEnd : nil) ?? now
     }
 
+    /// Every state running at `m2` (doubled), in the floor's order: its first is the floor line's piece.
     private static func classify(
         _ m2: Int64, modes: [PumpMode], ivs: [DeliveryInterval], auto: PumpAutomation?, insulin: Bool, known: Bool,
         seenInsulin: Bool
-    ) -> Piece {
+    ) -> [Piece] {
         func mode(_ k: ModeKind) -> PumpMode? { modes.first { $0.kind == k } }
         func suspended(_ why: [SuspendWhy?]) -> DeliveryInterval? {
             ivs.first { $0.kind == .suspended && why.contains($0.why) }
         }
-        if let m = mode(.stopped) { return Piece(kind: .stopped, origin: m.start) }
-        if let i = suspended([.fault]) { return Piece(kind: .stopped, origin: i.start) }
+        var out: [Piece] = []
+        if let m = mode(.stopped) { out.append(Piece(kind: .stopped, origin: m.start)) }
+        if let i = suspended([.fault]) { out.append(Piece(kind: .stopped, origin: i.start)) }
         let pause = mode(.pause)
         let byHer = suspended([.person, nil])
-        if let e = pause?.expectedEnd, 2 * e <= m2 { return Piece(kind: .stopped, origin: e) }
-        if let e = byHer?.expectedEnd, 2 * e <= m2 { return Piece(kind: .stopped, origin: e) }
-        if let pause { return Piece(kind: .paused, origin: pause.start) }
-        if let byHer { return Piece(kind: .paused, origin: byHer.start) }
+        let pauseOver = pause?.expectedEnd.flatMap { 2 * $0 <= m2 ? $0 : nil }
+        let byHerOver = byHer?.expectedEnd.flatMap { 2 * $0 <= m2 ? $0 : nil }
+        if let e = pauseOver { out.append(Piece(kind: .stopped, origin: e)) }
+        if let e = byHerOver { out.append(Piece(kind: .stopped, origin: e)) }
+        if let pause, pauseOver == nil { out.append(Piece(kind: .paused, origin: pause.start)) }
+        if let byHer, byHerOver == nil { out.append(Piece(kind: .paused, origin: byHer.start)) }
         let since = auto?.since
         let stateNow = since.map { 2 * $0 <= m2 } ?? false
-        if let m = mode(.limited) { return Piece(kind: .limited, origin: m.start) }
-        if stateNow, auto?.state == .limited, let since { return Piece(kind: .limited, origin: since) }
+        if let m = mode(.limited) { out.append(Piece(kind: .limited, origin: m.start)) }
+        if stateNow, auto?.state == .limited, let since { out.append(Piece(kind: .limited, origin: since)) }
         let temp = ivs.first { $0.kind == .temp && $0.percent != nil }
         func pct(_ v: Double?) -> Int? { v.map { Int($0.rounded()) } }
         if let m = mode(.manual) {
-            return Piece(kind: .manual, origin: m.start, percent: pct(m.percent ?? temp?.percent))
+            out.append(Piece(kind: .manual, origin: m.start, percent: pct(m.percent ?? temp?.percent)))
         }
         if stateNow, auto?.state == .manual || auto?.state == .off, let since {
-            return Piece(kind: .manual, origin: since, percent: pct(temp?.percent))
+            out.append(Piece(kind: .manual, origin: since, percent: pct(temp?.percent)))
         }
-        if let m = mode(.more) { return Piece(kind: .more, origin: m.start) }
-        if let m = mode(.less) { return Piece(kind: .less, origin: m.start) }
-        if let m = mode(.sleep) { return Piece(kind: .sleep, origin: m.start) }
-        if let i = suspended([.low, .controller]) { return Piece(kind: .holding, origin: i.start) }
+        if let m = mode(.more) { out.append(Piece(kind: .more, origin: m.start)) }
+        if let m = mode(.less) { out.append(Piece(kind: .less, origin: m.start)) }
+        if let m = mode(.sleep) { out.append(Piece(kind: .sleep, origin: m.start)) }
+        if let i = suspended([.low, .controller]) { out.append(Piece(kind: .holding, origin: i.start)) }
         // automatic at this time: the state now since it began, else (before it) assumed automatic
         let automatic: Bool =
             switch auto?.state {
@@ -213,8 +255,9 @@ public enum PumpFloor {
             case .automatic?: true
             default: since.map { 2 * $0 > m2 } ?? false
             }
-        if known, !insulin, automatic, seenInsulin { return Piece(kind: .holding, origin: 0, inferred: true) }
-        return Piece(kind: known ? .flowing : nil, origin: 0)
+        if known, !insulin, automatic, seenInsulin { out.append(Piece(kind: .holding, origin: 0, inferred: true)) }
+        out.append(Piece(kind: known ? .flowing : nil, origin: 0))
+        return out
     }
 
     private static func merge(_ pieces: [Run]) -> [Run] {

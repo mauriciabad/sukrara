@@ -58,13 +58,25 @@ data class ExtendedSpan(
 )
 
 /**
- * What the chart draws of the pump (docs/54 G3): the pump's own active insulin as stored (a gap stays a gap), the floor
- * line's segments and the extended boluses' stretches, decided once from the hub's state ([PumpFloor.chart]).
+ * One state's own time, [start]…[end] epoch s: states overlap (a pause inside sport); the mode bands pick one by rank
+ * ([PumpBands.resolve]). The Mac's `StateSpan`.
+ */
+data class StateSpan(
+    val kind: FloorKind,
+    val start: Long,
+    val end: Long,
+)
+
+/**
+ * What the chart draws of the pump (docs/54 G3, G4): the pump's own active insulin as stored (a gap stays a gap), the
+ * floor line's segments, the extended boluses' stretches and every state's own spans (the mode bands), decided once
+ * from the hub's state ([PumpFloor.chart]).
  */
 data class PumpChart(
     val iob: List<IobPoint> = emptyList(),
     val floor: List<FloorSegment> = emptyList(),
     val extended: List<ExtendedSpan> = emptyList(),
+    val states: List<StateSpan> = emptyList(),
 )
 
 /**
@@ -80,10 +92,12 @@ object PumpFloor {
         now: Long,
     ): PumpChart {
         val st = state.status ?: return PumpChart(state.iob)
+        val decided = decide(st, state.slots, state.intervals, state.modes, state.iob, now)
         return PumpChart(
             iob = state.iob,
-            floor = segments(st, state.slots, state.intervals, state.modes, state.iob, now),
+            floor = decided.first,
             extended = extended(st.bolus, now),
+            states = decided.second,
         )
     }
 
@@ -125,15 +139,30 @@ object PumpFloor {
         modes: List<PumpMode>,
         iob: List<IobPoint>,
         now: Long,
-    ): List<FloorSegment> {
+    ): List<FloorSegment> = decide(status, slots, intervals, modes, iob, now).first
+
+    /**
+     * The floor line's segments ([segments]) and every state's own spans (contracts/graph/pump/bands.json "states"): a
+     * piece of time lists each state running in it, in the floor's order; the floor takes the first, the bands every
+     * one (holding only where the floor shows it: 15 min and more, nothing else running).
+     */
+    internal fun decide(
+        status: PumpStatus,
+        slots: List<AutoSlot>,
+        intervals: List<DeliveryInterval>,
+        modes: List<PumpMode>,
+        iob: List<IobPoint>,
+        now: Long,
+    ): Pair<List<FloorSegment>, List<StateSpan>> {
+        val none = emptyList<FloorSegment>() to emptyList<StateSpan>()
         val first =
             listOfNotNull(
                 iob.minOfOrNull { it.t },
                 slots.minOfOrNull { it.start },
                 intervals.minOfOrNull { it.start },
                 modes.minOfOrNull { it.start },
-            ).minOrNull() ?: return emptyList()
-        if (first >= now) return emptyList()
+            ).minOrNull() ?: return none
+        if (first >= now) return none
         val last = min(now, status.t)
         val auto = status.automation
         val cuts = sortedSetOf(first, now, last)
@@ -164,6 +193,7 @@ object PumpFloor {
         val active = ArrayList<DeliveryInterval>()
         var seenInsulin = false
         val pieces = ArrayList<Pair<Pair<Long, Long>, Piece>>()
+        val spans = HashMap<FloorKind, MutableList<StateSpan>>()
         val times = cuts.toList()
         for (i in 0 until times.size - 1) {
             val a = times[i]
@@ -178,9 +208,15 @@ object PumpFloor {
             val insulin = (bySlot[slot]?.units ?: 0.0) > 0 || active.any { it.kind != DeliveryKind.Suspended && (it.rate ?: 0.0) > 0 }
             val known =
                 2 * last > m2 && (slot in iobSlots || slot in bySlot || active.any { it.rate != null || it.kind == DeliveryKind.Suspended })
-            val piece = classify(m2, runningModes, active, auto, insulin, known, seenInsulin)
+            val all = classify(m2, runningModes, active, auto, insulin, known, seenInsulin)
             if (insulin && known) seenInsulin = true
-            pieces += (a to b) to piece
+            pieces += (a to b) to all[0]
+            for (k in all.mapNotNullTo(HashSet()) { it.kind }) {
+                if (k == FloorKind.HOLDING || k == FloorKind.FLOWING) continue
+                val list = spans.getOrPut(k) { ArrayList() }
+                val l = list.lastOrNull()
+                if (l != null && l.end == a) list[list.size - 1] = l.copy(end = b) else list += StateSpan(k, a, b)
+            }
         }
         // merge, then the holding rule: a hold shorter than HOLD_S is insulin flowing
         var segs = merge(pieces)
@@ -202,7 +238,9 @@ object PumpFloor {
             val icon = kind != FloorKind.FLOWING && !resumes && shown.add(kind to p.origin)
             out += FloorSegment(kind, span.first, span.second, icon, p.percent)
         }
-        return out
+        val holds = out.filter { it.kind == FloorKind.HOLDING }.map { StateSpan(FloorKind.HOLDING, it.start, it.end) }
+        val states = PumpBands.RANK.flatMap { k -> if (k == FloorKind.HOLDING) holds else spans[k].orEmpty() }
+        return out to states
     }
 
     /** A mode runs until its end; a non-pause mode also stops at its set end; a running one until [now]. */
@@ -211,6 +249,7 @@ object PumpFloor {
         now: Long,
     ): Long = m.end ?: (if (m.kind != ModeKind.Pause) m.expectedEnd else null) ?: now
 
+    /** Every state running at [m2] (doubled), in the floor's order: its first is the floor line's piece. */
     private fun classify(
         m2: Long,
         modes: List<PumpMode>,
@@ -219,31 +258,34 @@ object PumpFloor {
         insulin: Boolean,
         known: Boolean,
         seenInsulin: Boolean,
-    ): Piece {
+    ): List<Piece> {
         fun mode(k: ModeKind) = modes.firstOrNull { it.kind == k }
 
         fun suspended(vararg why: SuspendWhy?) = ivs.firstOrNull { it.kind == DeliveryKind.Suspended && it.why in why }
-        mode(ModeKind.Stopped)?.let { return Piece(FloorKind.STOPPED, it.start, null) }
-        suspended(SuspendWhy.Fault)?.let { return Piece(FloorKind.STOPPED, it.start, null) }
+        val out = ArrayList<Piece>()
+        mode(ModeKind.Stopped)?.let { out += Piece(FloorKind.STOPPED, it.start, null) }
+        suspended(SuspendWhy.Fault)?.let { out += Piece(FloorKind.STOPPED, it.start, null) }
         val pause = mode(ModeKind.Pause)
         val byHer = suspended(SuspendWhy.Person, null)
-        pause?.expectedEnd?.takeIf { 2 * it <= m2 }?.let { return Piece(FloorKind.STOPPED, it, null) }
-        byHer?.expectedEnd?.takeIf { 2 * it <= m2 }?.let { return Piece(FloorKind.STOPPED, it, null) }
-        pause?.let { return Piece(FloorKind.PAUSED, it.start, null) }
-        byHer?.let { return Piece(FloorKind.PAUSED, it.start, null) }
+        val pauseOver = pause?.expectedEnd?.takeIf { 2 * it <= m2 }
+        val byHerOver = byHer?.expectedEnd?.takeIf { 2 * it <= m2 }
+        pauseOver?.let { out += Piece(FloorKind.STOPPED, it, null) }
+        byHerOver?.let { out += Piece(FloorKind.STOPPED, it, null) }
+        if (pause != null && pauseOver == null) out += Piece(FloorKind.PAUSED, pause.start, null)
+        if (byHer != null && byHerOver == null) out += Piece(FloorKind.PAUSED, byHer.start, null)
         val since = auto?.since
         val stateNow = since != null && 2 * since <= m2
-        mode(ModeKind.Limited)?.let { return Piece(FloorKind.LIMITED, it.start, null) }
-        if (stateNow && auto?.state == Automation.Limited) return Piece(FloorKind.LIMITED, since!!, null)
+        mode(ModeKind.Limited)?.let { out += Piece(FloorKind.LIMITED, it.start, null) }
+        if (stateNow && auto?.state == Automation.Limited) out += Piece(FloorKind.LIMITED, since!!, null)
         val temp = ivs.firstOrNull { it.kind == DeliveryKind.Temp && it.percent != null }
-        mode(ModeKind.Manual)?.let { return Piece(FloorKind.MANUAL, it.start, (it.percent ?: temp?.percent)?.roundToInt()) }
+        mode(ModeKind.Manual)?.let { out += Piece(FloorKind.MANUAL, it.start, (it.percent ?: temp?.percent)?.roundToInt()) }
         if (stateNow && (auto?.state == Automation.Manual || auto?.state == Automation.Off)) {
-            return Piece(FloorKind.MANUAL, since!!, temp?.percent?.roundToInt())
+            out += Piece(FloorKind.MANUAL, since!!, temp?.percent?.roundToInt())
         }
-        mode(ModeKind.More)?.let { return Piece(FloorKind.MORE, it.start, null) }
-        mode(ModeKind.Less)?.let { return Piece(FloorKind.LESS, it.start, null) }
-        mode(ModeKind.Sleep)?.let { return Piece(FloorKind.SLEEP, it.start, null) }
-        suspended(SuspendWhy.Low, SuspendWhy.Controller)?.let { return Piece(FloorKind.HOLDING, it.start, null) }
+        mode(ModeKind.More)?.let { out += Piece(FloorKind.MORE, it.start, null) }
+        mode(ModeKind.Less)?.let { out += Piece(FloorKind.LESS, it.start, null) }
+        mode(ModeKind.Sleep)?.let { out += Piece(FloorKind.SLEEP, it.start, null) }
+        suspended(SuspendWhy.Low, SuspendWhy.Controller)?.let { out += Piece(FloorKind.HOLDING, it.start, null) }
         // automatic at this time: the state now since it began, else (before it) assumed automatic
         val automatic =
             when {
@@ -251,8 +293,9 @@ object PumpFloor {
                 auto.state == Automation.Automatic -> true
                 else -> since != null && 2 * since > m2
             }
-        if (known && !insulin && automatic && seenInsulin) return Piece(FloorKind.HOLDING, 0, null, inferred = true)
-        return Piece(if (known) FloorKind.FLOWING else null, 0, null)
+        if (known && !insulin && automatic && seenInsulin) out += Piece(FloorKind.HOLDING, 0, null, inferred = true)
+        out += Piece(if (known) FloorKind.FLOWING else null, 0, null)
+        return out
     }
 
     private fun merge(pieces: List<Pair<Pair<Long, Long>, Piece>>): List<Pair<Pair<Long, Long>, Piece>> {

@@ -1738,6 +1738,16 @@ docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: t
       and `extended` on Android's app panel: each draws its floor stretch and icon at its start; a pump card's treatments
       draw no mute line; scrolling the chart back keeps the band and its value follows the window's end; TalkBack reads
       "Active insulin … units" and the state after the chart's summary.
+- [ ] The mode bands: the goldens `pump-bands-<theme>` (each band alone, sleep and holding switched on) and
+      `pump-day-panel-<theme>` (the defaults: sport with a pause) and the Mac's (`PUMP_CHART_OUT=<dir> swift test
+      --filter PumpChartRenders` → `mac-bands-*`, `mac-bands-day-*`, `mac-bands-tinted`), light and dark, next to the
+      prototype's `mode-boost`, `mode-limited`, `mode-stopped`, `mode-sleep`, `bandsblend-sport-hue`,
+      `bandsblend-suspend-both` pictures: violet / amber range areas with the faint tint above them, the pause's fade and
+      hatching (red for a stop, grey then red for a pause past its end), the dot screen, the readings, marks, area and
+      floor line untouched; on the Mac's tinted widget the plain tint; no hairline seam at a band's edges.
+- [ ] On the emulator, the synthetic pump's `less`, `more`, `pause`, `stopped`, `pause-over`, `limited`, `manual` and
+      `sleep` on Android's app panel: each band as above (sleep none: off by default), a pause inside sport shows the
+      pause; switching back to `auto` ends the band where the state ended.
 - [ ] *Take insulin* and automatic doses (L1): with the glucose high (a fake source above 180) and the synthetic pump
       `auto`, the high alert rings and the card shows no *Take insulin* (TalkBack / VoiceOver don't say it either);
       `manual`, `limited`, `pause`, `old` and no pump (`--ez on false`) bring it back; `enter-bg` shows *Enter BG*.

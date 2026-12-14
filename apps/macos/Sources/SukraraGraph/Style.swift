@@ -116,6 +116,9 @@ struct GraphStyle {
     var pumpFlow = false
     /// A pump card's treatments draw their mute lines (off by default for pump users, docs/50; S1 adds the setting).
     var pumpMuteLines = false
+    /// The pump states whose band a pump card's chart draws (docs/50's defaults: sleep and holding off; S1 adds the
+    /// settings). Android `GraphStyle.pumpBands`.
+    var pumpBands = PumpBands.defaults
 }
 
 /// Which parts of each kind's marks the chart draws (Settings › Graph › Treatments on the graph; schema `graph.marks`,

@@ -1,0 +1,1065 @@
+{
+ "about": [
+  "THE mode bands on a pump card's chart (docs/50 'The chart', docs/54 G4): Android PumpBandsFixtureTest, Mac",
+  "PumpBandsFixtureTests. Times are s from `now`; kinds are the floor line's (FloorKind).",
+  "rank: highest first; where states overlap the highest band switched on shows.",
+  "defaults: each band's renderer switch (GraphStyle.pumpBands) until S1 makes them settings.",
+  "states: the hub's data (as floor.json 'segments') -> every state's own spans, overlapping, in rank order then",
+  "time; holding is the floor line's (15 min and more, only where nothing else shows).",
+  "resolve: states + switches (missing = default) -> the bands drawn, oldest first.",
+  "layout: bands on a plot -> [kind, a, b]: clipped to the window, edges on whole pixels (px per unit), a band",
+  "narrower than 2.5 dp widened about its middle, its neighbours trimmed to it.",
+  "blend: the W3C / PDF non-separable blend of `source` at `alpha` over an opaque `backdrop` (CGBlendMode and",
+  "android.graphics.BlendMode give it within the pixel tests' tolerance); looks: each range row's colour inside a",
+  "band [colour, opacity factor] (null = unchanged): hue for less / more, saturation to grey for a pause (x0.3) and",
+  "holding (60 %, x0.65); drawn at the row's own opacity times the factor, so it works on any background."
+ ],
+ "now": 1800000000,
+ "rank": [
+  "stopped",
+  "paused",
+  "limited",
+  "manual",
+  "more",
+  "less",
+  "sleep",
+  "holding"
+ ],
+ "defaults": {
+  "less": true,
+  "more": true,
+  "paused": true,
+  "stopped": true,
+  "limited": true,
+  "manual": true,
+  "sleep": false,
+  "holding": false
+ },
+ "grid": {
+  "paused": 0.3,
+  "stopped": 0.3,
+  "holding": 0.65
+ },
+ "states": [
+  {
+   "name": "insulin flowing all along: no state",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "automatic",
+     "since": null
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxxxxxxxxxx"
+   },
+   "expect": []
+  },
+  {
+   "name": "a 15-min hold: the floor's holding",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "automatic",
+     "since": null
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxx...xxxxx"
+   },
+   "expect": [
+    [
+     "holding",
+     -2400,
+     -1500
+    ]
+   ]
+  },
+  {
+   "name": "a 10-min hold is no hold",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "automatic",
+     "since": null
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxx..xxxxxx"
+   },
+   "expect": []
+  },
+  {
+   "name": "a pause inside less insulin: both states, overlapping",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "automatic",
+     "since": null
+    }
+   },
+   "pattern": {
+    "from": -7200,
+    "slots": "xxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "modes": [
+    {
+     "kind": "less",
+     "start": -6000,
+     "end": -1200,
+     "expectedEnd": -1200
+    },
+    {
+     "kind": "pause",
+     "start": -4800,
+     "end": -3000
+    }
+   ],
+   "expect": [
+    [
+     "paused",
+     -4800,
+     -3000
+    ],
+    [
+     "less",
+     -6000,
+     -1200
+    ]
+   ]
+  },
+  {
+   "name": "a pause past its set end: paused, then stopped",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "automatic",
+     "since": null
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxxxx......"
+   },
+   "modes": [
+    {
+     "kind": "pause",
+     "start": -1800,
+     "expectedEnd": -900
+    }
+   ],
+   "expect": [
+    [
+     "stopped",
+     -900,
+     0
+    ],
+    [
+     "paused",
+     -1800,
+     -900
+    ]
+   ]
+  },
+  {
+   "name": "a suspend she set ran past its until",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "automatic",
+     "since": null
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxxxx......"
+   },
+   "intervals": [
+    {
+     "kind": "suspended",
+     "start": -1800,
+     "expectedEnd": -900,
+     "why": "person"
+    }
+   ],
+   "expect": [
+    [
+     "stopped",
+     -900,
+     0
+    ],
+    [
+     "paused",
+     -1800,
+     -900
+    ]
+   ]
+  },
+  {
+   "name": "stopped by the pump under sleep: both",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "automatic",
+     "since": null
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxxxxxxxxxx"
+   },
+   "intervals": [
+    {
+     "kind": "suspended",
+     "start": -900,
+     "why": "fault"
+    }
+   ],
+   "modes": [
+    {
+     "kind": "sleep",
+     "start": -3600,
+     "expectedEnd": 3600
+    }
+   ],
+   "expect": [
+    [
+     "stopped",
+     -900,
+     0
+    ],
+    [
+     "sleep",
+     -3600,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "sleep, then automation limited from the status",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "limited",
+     "since": -1200
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxxxxxxxxxx"
+   },
+   "modes": [
+    {
+     "kind": "sleep",
+     "start": -3600,
+     "expectedEnd": 3600
+    }
+   ],
+   "expect": [
+    [
+     "limited",
+     -1200,
+     0
+    ],
+    [
+     "sleep",
+     -3600,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "manual from the status, then a temp's percent: one manual state",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "manual",
+     "since": -2400
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxx........"
+   },
+   "modes": [
+    {
+     "kind": "manual",
+     "start": -1200,
+     "expectedEnd": 600,
+     "percent": 50
+    }
+   ],
+   "expect": [
+    [
+     "manual",
+     -2400,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "a hold inside a mode: the mode only (holding is the floor's own)",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "automatic",
+     "since": null
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxx......xx"
+   },
+   "modes": [
+    {
+     "kind": "less",
+     "start": -3000,
+     "end": -600
+    }
+   ],
+   "expect": [
+    [
+     "less",
+     -3000,
+     -600
+    ]
+   ]
+  },
+  {
+   "name": "more insulin stops at its set end",
+   "status": {
+    "t": 0,
+    "automation": {
+     "state": "automatic",
+     "since": null
+    }
+   },
+   "pattern": {
+    "from": -3600,
+    "slots": "xxxxxxxxxxxx"
+   },
+   "modes": [
+    {
+     "kind": "more",
+     "start": -1800,
+     "expectedEnd": -600,
+     "percent": 135
+    }
+   ],
+   "expect": [
+    [
+     "more",
+     -1800,
+     -600
+    ]
+   ]
+  }
+ ],
+ "resolve": [
+  {
+   "name": "a pause inside less insulin: the pause shows over it, less insulin around it",
+   "states": [
+    [
+     "less",
+     -6000,
+     -1200
+    ],
+    [
+     "paused",
+     -4800,
+     -3000
+    ]
+   ],
+   "expect": [
+    [
+     "less",
+     -6000,
+     -4800
+    ],
+    [
+     "paused",
+     -4800,
+     -3000
+    ],
+    [
+     "less",
+     -3000,
+     -1200
+    ]
+   ]
+  },
+  {
+   "name": "the pause's band switched off: less insulin shows through it",
+   "states": [
+    [
+     "less",
+     -6000,
+     -1200
+    ],
+    [
+     "paused",
+     -4800,
+     -3000
+    ]
+   ],
+   "switches": {
+    "paused": false
+   },
+   "expect": [
+    [
+     "less",
+     -6000,
+     -1200
+    ]
+   ]
+  },
+  {
+   "name": "sleep is off by default: only the sport inside it",
+   "states": [
+    [
+     "sleep",
+     -7200,
+     0
+    ],
+    [
+     "less",
+     -5400,
+     -3600
+    ]
+   ],
+   "expect": [
+    [
+     "less",
+     -5400,
+     -3600
+    ]
+   ]
+  },
+  {
+   "name": "sleep switched on: sport over it",
+   "states": [
+    [
+     "sleep",
+     -7200,
+     0
+    ],
+    [
+     "less",
+     -5400,
+     -3600
+    ]
+   ],
+   "switches": {
+    "sleep": true
+   },
+   "expect": [
+    [
+     "sleep",
+     -7200,
+     -5400
+    ],
+    [
+     "less",
+     -5400,
+     -3600
+    ],
+    [
+     "sleep",
+     -3600,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "a pause past its set end: grey, then red",
+   "states": [
+    [
+     "paused",
+     -1800,
+     -900
+    ],
+    [
+     "stopped",
+     -900,
+     0
+    ]
+   ],
+   "expect": [
+    [
+     "paused",
+     -1800,
+     -900
+    ],
+    [
+     "stopped",
+     -900,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "automation limited over more insulin (the dot screen over a mode)",
+   "states": [
+    [
+     "more",
+     -3600,
+     0
+    ],
+    [
+     "limited",
+     -1800,
+     -600
+    ]
+   ],
+   "expect": [
+    [
+     "more",
+     -3600,
+     -1800
+    ],
+    [
+     "limited",
+     -1800,
+     -600
+    ],
+    [
+     "more",
+     -600,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "manual over more insulin; limited over manual",
+   "states": [
+    [
+     "more",
+     -3600,
+     0
+    ],
+    [
+     "manual",
+     -2400,
+     0
+    ],
+    [
+     "limited",
+     -1200,
+     -600
+    ]
+   ],
+   "expect": [
+    [
+     "more",
+     -3600,
+     -2400
+    ],
+    [
+     "manual",
+     -2400,
+     -1200
+    ],
+    [
+     "limited",
+     -1200,
+     -600
+    ],
+    [
+     "manual",
+     -600,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "the pump stopping itself over every other state",
+   "states": [
+    [
+     "less",
+     -3600,
+     0
+    ],
+    [
+     "limited",
+     -3600,
+     0
+    ],
+    [
+     "paused",
+     -2400,
+     -1200
+    ],
+    [
+     "stopped",
+     -1800,
+     -600
+    ]
+   ],
+   "expect": [
+    [
+     "limited",
+     -3600,
+     -2400
+    ],
+    [
+     "paused",
+     -2400,
+     -1800
+    ],
+    [
+     "stopped",
+     -1800,
+     -600
+    ],
+    [
+     "limited",
+     -600,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "holding is off by default",
+   "states": [
+    [
+     "holding",
+     -2400,
+     -1500
+    ]
+   ],
+   "expect": []
+  },
+  {
+   "name": "holding switched on: the half fade",
+   "states": [
+    [
+     "holding",
+     -2400,
+     -1500
+    ]
+   ],
+   "switches": {
+    "holding": true
+   },
+   "expect": [
+    [
+     "holding",
+     -2400,
+     -1500
+    ]
+   ]
+  },
+  {
+   "name": "every band off: nothing",
+   "states": [
+    [
+     "less",
+     -3600,
+     0
+    ],
+    [
+     "paused",
+     -1800,
+     -900
+    ]
+   ],
+   "switches": {
+    "less": false,
+    "more": false,
+    "paused": false,
+    "stopped": false,
+    "limited": false,
+    "manual": false,
+    "sleep": false,
+    "holding": false
+   },
+   "expect": []
+  },
+  {
+   "name": "more and less never overlap in a pump, but if they did more wins",
+   "states": [
+    [
+     "less",
+     -3600,
+     -1200
+    ],
+    [
+     "more",
+     -2400,
+     0
+    ]
+   ],
+   "expect": [
+    [
+     "less",
+     -3600,
+     -2400
+    ],
+    [
+     "more",
+     -2400,
+     0
+    ]
+   ]
+  }
+ ],
+ "layout": [
+  {
+   "name": "the window clips each band (the plot's edge kept); inner edges on whole pixels",
+   "window": [
+    -10800,
+    0
+   ],
+   "plot": [
+    30.4,
+    330.4
+   ],
+   "px": 1,
+   "bands": [
+    [
+     "sleep",
+     -14400,
+     -9000
+    ],
+    [
+     "less",
+     -6000,
+     -3610
+    ],
+    [
+     "stopped",
+     -600,
+     600
+    ]
+   ],
+   "expect": [
+    [
+     "sleep",
+     30.4,
+     80.0
+    ],
+    [
+     "less",
+     164.0,
+     230.0
+    ],
+    [
+     "stopped",
+     314.0,
+     330.4
+    ]
+   ]
+  },
+  {
+   "name": "a short pause widened to 2.5 dp, its neighbours trimmed to it",
+   "window": [
+    -10800,
+    0
+   ],
+   "plot": [
+    30,
+    330
+   ],
+   "px": 2,
+   "bands": [
+    [
+     "less",
+     -7200,
+     -6240
+    ],
+    [
+     "paused",
+     -6240,
+     -6210
+    ],
+    [
+     "less",
+     -6210,
+     -3600
+    ]
+   ],
+   "expect": [
+    [
+     "less",
+     130.0,
+     156.0
+    ],
+    [
+     "paused",
+     156.0,
+     158.5
+    ],
+    [
+     "less",
+     158.5,
+     230.0
+    ]
+   ]
+  },
+  {
+   "name": "a short stop at the plot's end stays inside the plot",
+   "window": [
+    -10800,
+    0
+   ],
+   "plot": [
+    30,
+    330
+   ],
+   "px": 1,
+   "bands": [
+    [
+     "stopped",
+     -30,
+     0
+    ]
+   ],
+   "expect": [
+    [
+     "stopped",
+     328.0,
+     330
+    ]
+   ]
+  }
+ ],
+ "blend": [
+  {
+   "blend": "hue",
+   "backdrop": "#17A34A",
+   "source": "#6D45C4",
+   "alpha": 0.9,
+   "expect": "#745BD0"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#17A34A",
+   "source": "#B38600",
+   "alpha": 0.9,
+   "expect": "#87750E"
+  },
+  {
+   "blend": "saturation",
+   "backdrop": "#17A34A",
+   "source": "#808080",
+   "alpha": 1.0,
+   "expect": "#6F6F6F"
+  },
+  {
+   "blend": "saturation",
+   "backdrop": "#17A34A",
+   "source": "#808080",
+   "alpha": 0.6,
+   "expect": "#4C8460"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#6E9E1E",
+   "source": "#6D45C4",
+   "alpha": 0.9,
+   "expect": "#8C6DD3"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#6E9E1E",
+   "source": "#B38600",
+   "alpha": 0.9,
+   "expect": "#9D8522"
+  },
+  {
+   "blend": "saturation",
+   "backdrop": "#6E9E1E",
+   "source": "#808080",
+   "alpha": 1.0,
+   "expect": "#828282"
+  },
+  {
+   "blend": "saturation",
+   "backdrop": "#6E9E1E",
+   "source": "#808080",
+   "alpha": 0.6,
+   "expect": "#7A8D5A"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#3DD47A",
+   "source": "#C9B0FF",
+   "alpha": 0.9,
+   "expect": "#A08CF2"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#3DD47A",
+   "source": "#FFD045",
+   "alpha": 0.9,
+   "expect": "#B6A335"
+  },
+  {
+   "blend": "saturation",
+   "backdrop": "#3DD47A",
+   "source": "#808080",
+   "alpha": 1.0,
+   "expect": "#9D9D9D"
+  },
+  {
+   "blend": "saturation",
+   "backdrop": "#3DD47A",
+   "source": "#808080",
+   "alpha": 0.6,
+   "expect": "#76B38F"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#8CC63F",
+   "source": "#C9B0FF",
+   "alpha": 0.9,
+   "expect": "#AE94EC"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#8CC63F",
+   "source": "#FFD045",
+   "alpha": 0.9,
+   "expect": "#C3AA41"
+  },
+  {
+   "blend": "saturation",
+   "backdrop": "#8CC63F",
+   "source": "#808080",
+   "alpha": 1.0,
+   "expect": "#A6A6A6"
+  },
+  {
+   "blend": "saturation",
+   "backdrop": "#8CC63F",
+   "source": "#808080",
+   "alpha": 0.6,
+   "expect": "#9BB37D"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#000000",
+   "source": "#FFD045",
+   "alpha": 1.0,
+   "expect": "#000000"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#FFFFFF",
+   "source": "#6D45C4",
+   "alpha": 1.0,
+   "expect": "#FFFFFF"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#0000FF",
+   "source": "#FFFF00",
+   "alpha": 1.0,
+   "expect": "#202000"
+  },
+  {
+   "blend": "hue",
+   "backdrop": "#1C1C1E",
+   "source": "#6D45C4",
+   "alpha": 1.0,
+   "expect": "#1C1C1E"
+  }
+ ],
+ "looks": {
+  "light": {
+   "tight": {
+    "less": [
+     "#745BD0",
+     1
+    ],
+    "more": [
+     "#87750E",
+     1
+    ],
+    "paused": [
+     "#6F6F6F",
+     0.3
+    ],
+    "stopped": [
+     "#6F6F6F",
+     0.3
+    ],
+    "holding": [
+     "#4C8460",
+     0.65
+    ]
+   },
+   "target": {
+    "less": [
+     "#8C6DD3",
+     1
+    ],
+    "more": [
+     "#9D8522",
+     1
+    ],
+    "paused": [
+     "#828282",
+     0.3
+    ],
+    "stopped": [
+     "#828282",
+     0.3
+    ],
+    "holding": [
+     "#7A8D5A",
+     0.65
+    ]
+   }
+  },
+  "dark": {
+   "tight": {
+    "less": [
+     "#A08CF2",
+     1
+    ],
+    "more": [
+     "#B6A335",
+     1
+    ],
+    "paused": [
+     "#9D9D9D",
+     0.3
+    ],
+    "stopped": [
+     "#9D9D9D",
+     0.3
+    ],
+    "holding": [
+     "#76B38F",
+     0.65
+    ]
+   },
+   "target": {
+    "less": [
+     "#AE94EC",
+     1
+    ],
+    "more": [
+     "#C3AA41",
+     1
+    ],
+    "paused": [
+     "#A6A6A6",
+     0.3
+    ],
+    "stopped": [
+     "#A6A6A6",
+     0.3
+    ],
+    "holding": [
+     "#9BB37D",
+     0.65
+    ]
+   }
+  }
+ }
+}

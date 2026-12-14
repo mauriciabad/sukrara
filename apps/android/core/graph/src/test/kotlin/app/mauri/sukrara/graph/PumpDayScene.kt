@@ -148,6 +148,13 @@ internal object PumpDayScene {
                     modes += PumpMode("s", ModeKind.Stopped, start = NOW - 15 * MIN, by = ModeBy.Pump)
                 }
 
+                "over" -> {
+                    quiet(NOW - 40 * MIN)
+                    intervals +=
+                        DeliveryInterval(DeliveryKind.Suspended, NOW - 40 * MIN, why = SuspendWhy.Person, expectedEnd = NOW - 15 * MIN)
+                    modes += PumpMode("o", ModeKind.Pause, start = NOW - 40 * MIN, expectedEnd = NOW - 15 * MIN)
+                }
+
                 "less" -> {
                     modes += PumpMode("l", ModeKind.Less, start = NOW - 30 * MIN, expectedEnd = NOW + 90 * MIN)
                 }

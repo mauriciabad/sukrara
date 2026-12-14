@@ -30,51 +30,57 @@ import Testing
         (a as? [[Any]] ?? []).map { ExtendedSpan(start: t($0[0]), end: t($0[1]), running: $0[2] as! Bool) }
     }
 
+    /// A case's hub data (bands.json "states" reads the same).
+    static func hub(_ c: JSON) -> (PumpStatus, [AutoSlot], [DeliveryInterval], [PumpMode], [IobPoint]) {
+        let st = c.child("status")
+        let auto = st["automation"] as? [String: Any]
+        let b = st["bolus"] as? [String: Any]
+        let status = PumpStatus(
+            t: Self.t(st["t"]),
+            automation: auto.map {
+                PumpAutomation(
+                    state: Automation(rawValue: $0["state"] as! String)!, since: Self.tn($0["since"]),
+                    t: Self.t(st["t"]))
+            },
+            bolus: b.map {
+                PumpBolus(
+                    phase: BolusPhase(rawValue: $0["phase"] as! String)!,
+                    extMinutes: ($0["extMinutes"] as? NSNumber)?.intValue, end: Self.tn($0["end"]),
+                    ended: ($0["ended"] as? String).flatMap(BolusEnd.init(rawValue:)), t: Self.t($0["t"]))
+            })
+        var slots: [AutoSlot] = []
+        var iob: [IobPoint] = []
+        if let p = c["pattern"] as? [String: Any] {
+            let from = Self.t(p["from"])
+            for (i, ch) in (p["slots"] as! String).enumerated() {
+                let s = from + 300 * Int64(i)
+                if ch == "x" { slots.append(AutoSlot(start: s, basal: 0.05, count: 1)) }
+                if ch != " " { iob.append(IobPoint(t: s, units: 1)) }
+            }
+        }
+        let intervals = (c["intervals"] as? [[String: Any]] ?? []).map { o in
+            DeliveryInterval(
+                kind: DeliveryKind(rawValue: o["kind"] as! String)!, start: Self.t(o["start"]),
+                end: Self.tn(o["end"]),
+                expectedEnd: Self.tn(o["expectedEnd"]), rate: (o["rate"] as? NSNumber)?.doubleValue,
+                percent: (o["percent"] as? NSNumber)?.doubleValue,
+                why: (o["why"] as? String).flatMap(SuspendWhy.init(rawValue:)))
+        }
+        let modes = (c["modes"] as? [[String: Any]] ?? []).enumerated().map { i, o in
+            PumpMode(
+                id: "m\(i)", kind: ModeKind(rawValue: o["kind"] as! String)!,
+                percent: (o["percent"] as? NSNumber)?.doubleValue, start: Self.t(o["start"]),
+                expectedEnd: Self.tn(o["expectedEnd"]), end: Self.tn(o["end"]))
+        }
+        return (status, slots, intervals, modes, iob)
+    }
+
     @Test func segments() {
         let cases = Self.list("segments")
         #expect(cases.count >= 20)
         for c in cases {
             let name = c.string("name") ?? "?"
-            let st = c.child("status")
-            let auto = st["automation"] as? [String: Any]
-            let b = st["bolus"] as? [String: Any]
-            let status = PumpStatus(
-                t: Self.t(st["t"]),
-                automation: auto.map {
-                    PumpAutomation(
-                        state: Automation(rawValue: $0["state"] as! String)!, since: Self.tn($0["since"]),
-                        t: Self.t(st["t"]))
-                },
-                bolus: b.map {
-                    PumpBolus(
-                        phase: BolusPhase(rawValue: $0["phase"] as! String)!,
-                        extMinutes: ($0["extMinutes"] as? NSNumber)?.intValue, end: Self.tn($0["end"]),
-                        ended: ($0["ended"] as? String).flatMap(BolusEnd.init(rawValue:)), t: Self.t($0["t"]))
-                })
-            var slots: [AutoSlot] = []
-            var iob: [IobPoint] = []
-            if let p = c["pattern"] as? [String: Any] {
-                let from = Self.t(p["from"])
-                for (i, ch) in (p["slots"] as! String).enumerated() {
-                    let s = from + 300 * Int64(i)
-                    if ch == "x" { slots.append(AutoSlot(start: s, basal: 0.05, count: 1)) }
-                    if ch != " " { iob.append(IobPoint(t: s, units: 1)) }
-                }
-            }
-            let intervals = (c["intervals"] as? [[String: Any]] ?? []).map { o in
-                DeliveryInterval(
-                    kind: DeliveryKind(rawValue: o["kind"] as! String)!, start: Self.t(o["start"]),
-                    end: Self.tn(o["end"]),
-                    expectedEnd: Self.tn(o["expectedEnd"]), rate: (o["rate"] as? NSNumber)?.doubleValue,
-                    percent: (o["percent"] as? NSNumber)?.doubleValue,
-                    why: (o["why"] as? String).flatMap(SuspendWhy.init(rawValue:)))
-            }
-            let modes = (c["modes"] as? [[String: Any]] ?? []).enumerated().map { i, o in
-                PumpMode(
-                    id: "m\(i)", kind: ModeKind(rawValue: o["kind"] as! String)!,
-                    percent: (o["percent"] as? NSNumber)?.doubleValue, start: Self.t(o["start"]),
-                    expectedEnd: Self.tn(o["expectedEnd"]), end: Self.tn(o["end"]))
-            }
+            let (status, slots, intervals, modes, iob) = Self.hub(c)
             let ex = c.expect
             #expect(
                 PumpFloor.segments(status, slots: slots, intervals: intervals, modes: modes, iob: iob, now: Self.now)

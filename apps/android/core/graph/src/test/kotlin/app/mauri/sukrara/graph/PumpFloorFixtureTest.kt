@@ -65,62 +65,7 @@ class PumpFloorFixtureTest {
         assertTrue(cases.size >= 20)
         for (c in cases) {
             val name = c["name"].str()!!
-            val st = c["status"]!!.jsonObject
-            val auto = st["automation"]?.jsonObject
-            val b = st["bolus"]?.jsonObject
-            val status =
-                PumpStatus(
-                    t = t(st["t"]),
-                    automation =
-                        auto?.let { a ->
-                            PumpAutomation(Automation.entries.first { it.id == a["state"].str() }, since = tn(a["since"]), t = t(st["t"]))
-                        },
-                    bolus =
-                        b?.let { o ->
-                            PumpBolus(
-                                BolusPhase.entries.first { it.id == o["phase"].str() },
-                                extMinutes = o["extMinutes"].long()?.toInt(),
-                                end = tn(o["end"]),
-                                ended = o["ended"].str()?.let { e -> BolusEnd.entries.first { it.id == e } },
-                                t = t(o["t"]),
-                            )
-                        },
-                )
-            val slots = ArrayList<AutoSlot>()
-            val iob = ArrayList<IobPoint>()
-            c["pattern"]?.jsonObject?.let { p ->
-                val from = t(p["from"])
-                p["slots"].str()!!.forEachIndexed { i, ch ->
-                    val s = from + 300L * i
-                    if (ch == 'x') slots += AutoSlot(s, basal = 0.05, count = 1)
-                    if (ch != ' ') iob += IobPoint(s, 1.0)
-                }
-            }
-            val intervals =
-                c["intervals"]?.jsonArray.orEmpty().map { e ->
-                    val o = e.jsonObject
-                    DeliveryInterval(
-                        DeliveryKind.entries.first { it.id == o["kind"].str() },
-                        t(o["start"]),
-                        end = tn(o["end"]),
-                        expectedEnd = tn(o["expectedEnd"]),
-                        rate = o["rate"].double(),
-                        percent = o["percent"].double(),
-                        why = o["why"].str()?.let { w -> SuspendWhy.entries.first { it.id == w } },
-                    )
-                }
-            val modes =
-                c["modes"]?.jsonArray.orEmpty().mapIndexed { i, e ->
-                    val o = e.jsonObject
-                    PumpMode(
-                        "m$i",
-                        ModeKind.entries.first { it.id == o["kind"].str() },
-                        percent = o["percent"].double(),
-                        start = t(o["start"]),
-                        expectedEnd = tn(o["expectedEnd"]),
-                        end = tn(o["end"]),
-                    )
-                }
+            val (status, slots, intervals, modes, iob) = PumpHubCase.of(c, now)
             val ex = c["expect"]!!.jsonObject
             assertEquals(name, segs(ex["segments"]?.jsonArray), PumpFloor.segments(status, slots, intervals, modes, iob, now))
             assertEquals("$name extended", spans(ex["extended"]?.jsonArray), PumpFloor.extended(status.bolus, now))
@@ -185,6 +130,83 @@ class PumpFloorFixtureTest {
                 val want = (c["expect"] as JsonObject)[lang].str()
                 assertEquals("${c["name"].str()} $lang", want, PumpArea.spoken(card, now, w))
             }
+        }
+    }
+}
+
+/** A fixture case's hub data (floor.json "segments", bands.json "states"), times relative to [now]. */
+internal data class PumpHubCase(
+    val status: PumpStatus,
+    val slots: List<AutoSlot>,
+    val intervals: List<DeliveryInterval>,
+    val modes: List<PumpMode>,
+    val iob: List<IobPoint>,
+) {
+    companion object {
+        fun of(
+            c: JsonObject,
+            now: Long,
+        ): PumpHubCase {
+            fun t(e: JsonElement?) = now + e.long()!!
+
+            fun tn(e: JsonElement?) = e.long()?.let { now + it }
+            val st = c["status"]!!.jsonObject
+            val auto = st["automation"]?.jsonObject
+            val b = st["bolus"]?.jsonObject
+            val status =
+                PumpStatus(
+                    t = t(st["t"]),
+                    automation =
+                        auto?.let { a ->
+                            PumpAutomation(Automation.entries.first { it.id == a["state"].str() }, since = tn(a["since"]), t = t(st["t"]))
+                        },
+                    bolus =
+                        b?.let { o ->
+                            PumpBolus(
+                                BolusPhase.entries.first { it.id == o["phase"].str() },
+                                extMinutes = o["extMinutes"].long()?.toInt(),
+                                end = tn(o["end"]),
+                                ended = o["ended"].str()?.let { e -> BolusEnd.entries.first { it.id == e } },
+                                t = t(o["t"]),
+                            )
+                        },
+                )
+            val slots = ArrayList<AutoSlot>()
+            val iob = ArrayList<IobPoint>()
+            c["pattern"]?.jsonObject?.let { p ->
+                val from = t(p["from"])
+                p["slots"].str()!!.forEachIndexed { i, ch ->
+                    val s = from + 300L * i
+                    if (ch == 'x') slots += AutoSlot(s, basal = 0.05, count = 1)
+                    if (ch != ' ') iob += IobPoint(s, 1.0)
+                }
+            }
+            val intervals =
+                c["intervals"]?.jsonArray.orEmpty().map { e ->
+                    val o = e.jsonObject
+                    DeliveryInterval(
+                        DeliveryKind.entries.first { it.id == o["kind"].str() },
+                        t(o["start"]),
+                        end = tn(o["end"]),
+                        expectedEnd = tn(o["expectedEnd"]),
+                        rate = o["rate"].double(),
+                        percent = o["percent"].double(),
+                        why = o["why"].str()?.let { w -> SuspendWhy.entries.first { it.id == w } },
+                    )
+                }
+            val modes =
+                c["modes"]?.jsonArray.orEmpty().mapIndexed { i, e ->
+                    val o = e.jsonObject
+                    PumpMode(
+                        "m$i",
+                        ModeKind.entries.first { it.id == o["kind"].str() },
+                        percent = o["percent"].double(),
+                        start = t(o["start"]),
+                        expectedEnd = tn(o["expectedEnd"]),
+                        end = tn(o["end"]),
+                    )
+                }
+            return PumpHubCase(status, slots, intervals, modes, iob)
         }
     }
 }

@@ -98,6 +98,11 @@ enum PumpDayScene {
                 quiet(now - 15 * 60)
                 intervals.append(DeliveryInterval(kind: .suspended, start: now - 15 * 60, why: .fault))
                 modes.append(PumpMode(id: "s", kind: .stopped, start: now - 15 * 60, by: .pump))
+            case "over":
+                quiet(now - 40 * 60)
+                intervals.append(
+                    DeliveryInterval(kind: .suspended, start: now - 40 * 60, expectedEnd: now - 15 * 60, why: .person))
+                modes.append(PumpMode(id: "o", kind: .pause, start: now - 40 * 60, expectedEnd: now - 15 * 60))
             case "less": modes.append(PumpMode(id: "l", kind: .less, start: now - 30 * 60, expectedEnd: now + 90 * 60))
             case "more":
                 modes.append(
@@ -151,16 +156,27 @@ enum PumpDayScene {
 @Suite struct PumpChartRenders {
     static let out = ProcessInfo.processInfo.environment["PUMP_CHART_OUT"]
 
-    static func image(_ surface: CardSurface, _ size: CGSize, _ states: Set<String>, dark: Bool, hours: Int? = nil)
-        -> CGImage?
-    {
+    static func image(
+        _ surface: CardSurface, _ size: CGSize, _ states: Set<String>, dark: Bool, hours: Int? = nil,
+        bands: Set<FloorKind>? = nil, tinted: Bool = false
+    ) -> CGImage? {
         var cfg = GraphConfig()
         if let hours { cfg.hours = hours }
-        let data = CardData(
-            readings: PumpDayScene.readings(), marks: PumpDayScene.marks(), now: TimeInterval(PumpDayScene.now),
-            pump: PumpDayScene.card(states))
+        let pump = PumpDayScene.card(states)
+        guard let bands else {
+            let data = CardData(
+                readings: PumpDayScene.readings(), marks: PumpDayScene.marks(), now: TimeInterval(PumpDayScene.now),
+                pump: pump)
+            return GlucoseCard.image(
+                surface: surface, size: size, config: cfg, data: data, unit: .mgdl, dark: dark, tinted: tinted,
+                scale: 3, words: .en)
+        }
+        // the bands switched on (S1's settings later)
+        var st = surface.style(cfg, sensor: nil, pump: pump, words: .en)
+        st.graph?.pumpBands = bands
         return GlucoseCard.image(
-            surface: surface, size: size, config: cfg, data: data, unit: .mgdl, dark: dark, scale: 3, words: .en)
+            size: size, scale: 3, readings: PumpDayScene.readings(), marks: PumpDayScene.marks(),
+            now: TimeInterval(PumpDayScene.now), st, GraphPalette.of(dark: dark), surface: surface)
     }
 
     static func paste(_ imgs: [(CGImage, CGSize, String)], vertical: Bool, dark: Bool, name: String) {
@@ -211,6 +227,22 @@ enum PumpDayScene {
                 Self.image(.widgetGraph, row, [s], dark: dark, hours: 4).map { ($0, row, s) }
             }
             Self.paste(imgs, vertical: true, dark: dark, name: "mac-floor-states-\(theme)")
+            // the mode bands, each alone (sleep and holding switched on), and the day's own (sport with a pause)
+            let all = PumpBands.defaults.union([.sleep, .holding])
+            let bandStates = ["less", "more", "pause", "stopped", "over", "limited", "temp", "sleep", "holding"]
+            let bandImgs = bandStates.compactMap { s in
+                Self.image(.widgetGraph, row, [s], dark: dark, hours: 4, bands: all).map { ($0, row, s) }
+            }
+            Self.paste(bandImgs, vertical: true, dark: dark, name: "mac-bands-\(theme)")
+            if let a = Self.image(.menubarCard, menu, [], dark: dark) {
+                Self.paste([(a, menu, "")], vertical: false, dark: dark, name: "mac-bands-day-\(theme)")
+            }
         }
+        // a tinted widget (a mask): the plain tint
+        let row = CGSize(width: 380, height: 150)
+        let tinted = ["less", "more", "pause", "limited"].compactMap { s in
+            Self.image(.widgetGraph, row, [s], dark: true, hours: 4, tinted: true).map { ($0, row, s) }
+        }
+        Self.paste(tinted, vertical: true, dark: true, name: "mac-bands-tinted")
     }
 }

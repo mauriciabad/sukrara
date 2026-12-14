@@ -32,10 +32,10 @@ enum PumpArea {
         areaH - 3 * d - GlucoseGraph.textRow * t - 12 * d - stripDp * d >= minPlotDp * d
     }
 
-    // the states' colours (docs/50: violet less insulin, amber more, indigo sleep)
-    private static func less(_ dark: Bool) -> PumpRgb { PumpRgb(TreatmentMarks.color("long", dark: dark)) }
-    private static func more(_ dark: Bool) -> PumpRgb { PumpRgb(hex: dark ? 0xFFD045 : 0xB38600) }
-    private static func sleep(_ dark: Bool) -> PumpRgb { PumpRgb(hex: dark ? 0x9FA8DA : 0x3949AB) }
+    // the states' colours (docs/50: violet less insulin, amber more, indigo sleep): the bands'
+    private static func less(_ dark: Bool) -> PumpRgb { PumpBands.less(dark) }
+    private static func more(_ dark: Bool) -> PumpRgb { PumpBands.more(dark) }
+    private static func sleep(_ dark: Bool) -> PumpRgb { PumpBands.sleep(dark) }
 
     /// Material Symbols Rounded `report` (filled, even-odd): the stop's octagon.
     nonisolated(unsafe) private static let report: CGPath = SVGPath.parse(

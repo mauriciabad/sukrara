@@ -555,6 +555,32 @@ her:
 - **Not yet:** the bands (G4), the alert icons and the ball pile on the treatment row (G5), the badge stack and the
   dent (G6, the area's fade-in at the dent's edge comes with it), Android's widgets reading the hub (G7).
 
+**G4, the mode bands (landed, reachable through the debug synthetic pump):** both apps tint the chart's background
+over each state's time as the bands table says, deciding every case of
+[`contracts/graph/pump/bands.json`](../contracts/graph/pump/bands.json) the same (each state's own spans, the rank,
+the switches, the bands' place on the plot, the blended colours). Details decided for her:
+
+- **The blend is computed, not composited:** each range area's colour goes through the same hue / saturation formula
+  as Core Graphics' and Android's blend modes (W3C / PDF non-separable), drawn at the area's own opacity. On a neutral
+  card that is the prototype's picture to the pixel, and it needs no solid ground: the Android panel sits on the
+  screen's own background (Material You's too), the Mac panel on a translucent module, where blending over a guessed
+  ground would have left a visible box. The pixel tests check both platforms' own blend modes against it: Android's
+  `BlendMode` within 1/255, `CGBlendMode` within 2/255 (the tolerance: 2/255 per channel). Only the Mac's tinted
+  widgets (a mask, colours dropped) take a plain tint for less / more; Android has no surface that needs it.
+- **Overlaps: one band at a time, the highest switched on.** The rank is the floor line's (stopped, paused, limited,
+  manual, more, less, sleep, holding); a band switched off lets the state under it show (a pause inside sport with
+  the pause band off shows sport). Holding is a band only where the floor line shows it (15 min and more, nothing else
+  running).
+- **The pause's fade reaches the hour grid** (as the prototype's luminosity pass did); the dashed level lines stay.
+  Hatching and dots keep one phase from the plot's left, so a pause running past its end turns from grey to red
+  without a jump. Bands sit on whole pixels (no seam at their edges); a band shorter than 2.5 dp widens about its
+  middle like the floor line's stretches.
+- **Amber and colour blindness:** simulated (Machado 2009, full deutan / protan) amber is the same as high glucose's
+  orange in light (ΔE00 1.5–2.6) and close to the carbs colour in dark (4–6); the more-insulin band reads only as a
+  faint warm wash. The rocket on the floor line and in the slot, and the words, carry it, as decided; the red of a
+  stop also nears the rows' olive under deutan, where the octagon carries it. Nothing changed.
+- **Switches:** `GraphStyle.pumpBands` on both apps (defaults above); S1 makes them settings.
+
 **L1, automatic doses and *Take insulin* (landed; the guard reaches people now through MiniMed, Nightscout and the
 Tidepool import):** automatic doses never quiet an alert and *Take insulin* hides while the pump corrects
 ([alerts SPEC](../contracts/alerts/SPEC.md) §2 "Automatic doses", timelines `scenarios/pump.txt`; the pill's cases in

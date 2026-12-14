@@ -312,7 +312,12 @@ object GlucoseGraph {
 
         fun y(v: Float) = plotBottom - (v.coerceIn(yMin, yMax) - yMin) / (yMax - yMin) * (plotBottom - top)
         val sideW = if (st.side && !tir.empty) min((right - left) * 0.26f, 130 * d) else 0f
-        drawBands(cv, b, pal, left, right, ::y)
+        // a pump card's mode bands (docs/54 G4): on the range areas, the grid, and the marks over them
+        val modeBands =
+            pumpChart?.let { PumpBands.layout(PumpBands.resolve(it.states, st.pumpBands), from, end, left, right, d) }.orEmpty()
+        val rangeRows = rangeRows(b, pal, ::y)
+        PumpBands.fillRows(cv, rangeRows, modeBands, left, right, pal.dark)
+        if (modeBands.isNotEmpty()) rec.add("chart.pump.bands", info = modeBands.joinToString(" ") { it.kind.id }, exact = true)
         val grid =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = pal.grid
@@ -341,6 +346,7 @@ object GlucoseGraph {
             layout,
             badgeEnd,
             rec,
+            modeBands,
             ::x,
         )
         // the values on the right, left-aligned SIDE_GAP_DP after the plot
@@ -359,6 +365,16 @@ object GlucoseGraph {
                 exact = true,
             )
         }
+        PumpBands.drawOver(
+            cv,
+            modeBands,
+            rangeRows,
+            left,
+            top,
+            plotBottom + if (band) (PumpArea.GAP_DP + PumpArea.AREA_DP) * d else 0f,
+            pal,
+            d,
+        )
         // everything the distribution cuts goes into one layer: the dashed level lines and the glucose line
         val layer = cv.saveLayer(area, null)
         for (v in listOf(b.veryLow, b.veryHigh, b.extremelyHigh)) {
@@ -515,23 +531,31 @@ object GlucoseGraph {
         cv.restoreToCount(chartLayer)
     }
 
-    /** The in-range band across the plot; its very good part (low…tight) a little stronger, in its own colour. */
-    private fun drawBands(
-        cv: Canvas,
+    /**
+     * The in-range band across the plot; its very good part (low…tight) a little stronger, in its own colour
+     * ([PumpBands.fillRows] draws them, a pump card's bands on them).
+     */
+    private fun rangeRows(
         b: Bands,
         pal: GraphPalette,
-        left: Float,
-        right: Float,
         y: (Float) -> Float,
-    ) {
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    ): List<PumpBands.Row> {
         val split = b.tight < b.high
         val tightTop = y((if (split) b.tight else b.high).toFloat())
-        fill.color = ColorUtils.setAlphaComponent(pal.tight, if (split) (if (pal.dark) 0x2A else 0x24) else (if (pal.dark) 0x1E else 0x18))
-        cv.drawRect(left, tightTop, right, y(b.low.toFloat()), fill)
-        if (split) {
-            fill.color = ColorUtils.setAlphaComponent(pal.target, if (pal.dark) 0x16 else 0x14)
-            cv.drawRect(left, y(b.high.toFloat()), right, tightTop, fill)
+        val tight =
+            PumpBands.Row(
+                tightTop,
+                y(b.low.toFloat()),
+                pal.tight,
+                if (split) (if (pal.dark) 0x2A else 0x24) else (if (pal.dark) 0x1E else 0x18),
+            )
+        return if (split) {
+            listOf(
+                tight,
+                PumpBands.Row(y(b.high.toFloat()), tightTop, pal.target, if (pal.dark) 0x16 else 0x14),
+            )
+        } else {
+            listOf(tight)
         }
     }
 
@@ -554,6 +578,7 @@ object GlucoseGraph {
         layout: TreatmentMarks.Layout?,
         badgeEnd: Float?,
         rec: CardLayout,
+        bands: List<PumpBands.Drawn>,
         x: (Long) -> Float,
     ) {
         // labels a wider text needs further apart
@@ -573,7 +598,16 @@ object GlucoseGraph {
         while (cal.timeInMillis / 1000 <= end) {
             val gx = x(cal.timeInMillis / 1000)
             if (gx > left + sideW * 0.6f) {
-                if (st.gridHours > 0) cv.drawLine(gx, top, gx, plotBottom, grid)
+                if (st.gridHours > 0) {
+                    // a pause's band fades it
+                    val fade = PumpBands.gridFactor(gx, bands)
+                    if (fade < 1f) {
+                        val line = Paint(grid).apply { alpha = (grid.alpha * fade).roundToInt() }
+                        cv.drawLine(gx, top, gx, plotBottom, line)
+                    } else {
+                        cv.drawLine(gx, top, gx, plotBottom, grid)
+                    }
+                }
                 if (st.axisLabels) {
                     val s =
                         if (step >=

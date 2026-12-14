@@ -381,3 +381,18 @@ series, the floor line's segments and the extended bolus's stretch; `PumpArea` d
 - `band` and `surfaces`: the band fits where the chart's area leaves the plot 56 dp beside it, from the size alone
   (`PumpArea.fits`); every registered card surface size's answer, per platform.
 - `spoken`: what the screen reader adds after the chart's summary (en / es).
+
+## The pump's mode bands (`pump/bands.json`)
+
+The chart's background over a pump state's time (docs/50 "The chart", docs/54 G4), run by Android
+`PumpBandsFixtureTest` and Mac `PumpBandsFixtureTests`. `PumpCard.chart.states` (from `PumpFloor.chart`) carries every
+state's own spans; `PumpBands` resolves them with the switches (`GraphStyle.pumpBands`) and draws them.
+
+- `rank` (highest first) and `defaults` (each band's switch); `grid`: the hour grid's opacity inside a fading band.
+- `states`: the hub's data (as `floor.json` `segments`) → `[kind, start, end]`, overlapping, in rank order then time.
+- `resolve`: states + `switches` (missing = default) → the bands drawn: at each moment the highest state switched on.
+- `layout`: bands on a plot → `[kind, a, b]` (clipped, inner edges on whole pixels at `px` per unit, a band under
+  2.5 dp widened, its neighbours trimmed).
+- `blend`: `source` at `alpha` over an opaque `backdrop` by the W3C non-separable `hue` / `saturation` formula; each
+  app's pixel test also draws them with its platform's blend mode (`CGBlendMode`, `android.graphics.BlendMode`) and
+  allows 2/255 per channel. `looks`: each range row's colour inside a band per theme, `[colour, opacity factor]`.

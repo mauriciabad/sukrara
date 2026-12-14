@@ -53,12 +53,12 @@ object PumpArea {
         t: Float,
     ): Boolean = areaH - 3 * d - GlucoseGraph.TEXT_ROW_DP * t - 12 * d - STRIP_DP * d >= MIN_PLOT_DP * d
 
-    // the states' colours (docs/50: violet less insulin, amber more, indigo sleep)
-    private fun less(dark: Boolean) = TreatmentMarks.color(TreatmentMarks.palette(dark), "long")
+    // the states' colours (docs/50: violet less insulin, amber more, indigo sleep): the bands'
+    private fun less(dark: Boolean) = PumpBands.less(dark)
 
-    private fun more(dark: Boolean) = if (dark) 0xFFFFD045.toInt() else 0xFFB38600.toInt()
+    private fun more(dark: Boolean) = PumpBands.more(dark)
 
-    private fun sleep(dark: Boolean) = if (dark) 0xFF9FA8DA.toInt() else 0xFF3949AB.toInt()
+    private fun sleep(dark: Boolean) = PumpBands.sleep(dark)
 
     /** Material Symbols Rounded `report` (filled, even-odd): the stop's octagon. */
     private val REPORT: Path by lazy {

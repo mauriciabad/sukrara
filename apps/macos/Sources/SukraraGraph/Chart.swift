@@ -169,12 +169,31 @@ enum GlucoseGraph {
         // The in-range band across the whole plot; its very good part (low…tight) a little stronger, in its own colour.
         let tightTop = y(Double(split ? b.tight : b.high))
         let bandDecor: CGFloat = pal.decor < 1 ? 0.5 : 1
-        ctx.setFillColor(
-            pal.tight.a(CGFloat(split ? (pal.dark ? 0x2A : 0x24) : (pal.dark ? 0x1E : 0x18)) / 255 * bandDecor))
-        ctx.fill(CGRect(x: left, y: tightTop, width: right - left, height: y(Double(b.low)) - tightTop))
+        var rangeRows = [
+            PumpBands.Row(
+                top: tightTop, bottom: y(Double(b.low)), color: pal.tight,
+                alpha: CGFloat(split ? (pal.dark ? 0x2A : 0x24) : (pal.dark ? 0x1E : 0x18)) / 255 * bandDecor)
+        ]
         if split {
-            ctx.setFillColor(pal.target.a(CGFloat(pal.dark ? 0x16 : 0x14) / 255 * bandDecor))
-            ctx.fill(CGRect(x: left, y: y(Double(b.high)), width: right - left, height: tightTop - y(Double(b.high))))
+            rangeRows.append(
+                PumpBands.Row(
+                    top: y(Double(b.high)), bottom: tightTop, color: pal.target,
+                    alpha: CGFloat(pal.dark ? 0x16 : 0x14) / 255 * bandDecor))
+        }
+        // a pump card's mode bands (docs/54 G4): on the range areas, the grid, and the marks over them
+        let modeBands =
+            pumpChart.map { c in
+                PumpBands.layout(
+                    PumpBands.resolve(c.states, on: st.pumpBands), from: Int64(from), end: Int64(end), left: left,
+                    right: right, d: d
+                ) { v in
+                    let p = ctx.convertToDeviceSpace(CGPoint(x: v, y: 0))
+                    return ctx.convertToUserSpace(CGPoint(x: p.x.rounded(), y: p.y)).x
+                }
+            } ?? []
+        PumpBands.fillRows(ctx, rangeRows, bands: modeBands, left: left, right: right, dark: pal.dark)
+        if !modeBands.isEmpty {
+            rec.add("chart.pump.bands", nil, modeBands.map(\.kind.rawValue).joined(separator: " "))
         }
 
         // Hour grid + labels: the user's step, or a longer one where labels would come closer than ~44 dp.
@@ -200,9 +219,12 @@ enum GlucoseGraph {
             let gx = x(hour.timeIntervalSince1970)
             if gx > left + sideW * 0.6 {
                 if st.gridHours > 0 {
-                    // through the pump's area band too
+                    // through the pump's area band too; a pause's band fades it
                     let gb = plotBottom + (band ? (PumpArea.gapDp + PumpArea.areaDp) * d : 0)
+                    let fade = PumpBands.gridFactor(at: gx, modeBands)
+                    if fade < 1 { ctx.setStrokeColor(pal.grid.a(pal.decor * fade)) }
                     ctx.strokeLineSegments(between: [CGPoint(x: gx, y: top), CGPoint(x: gx, y: gb)])
+                    if fade < 1 { ctx.setStrokeColor(pal.grid.a(pal.decor)) }
                 }
                 if labels {
                     let s =
@@ -250,6 +272,10 @@ enum GlucoseGraph {
                 "chart.values", CGRect(x: right, y: top, width: area.maxX - right, height: plotBottom - top),
                 values.map { String($0.0) }.joined(separator: ",") + " [w" + CardLayout.dp(area.maxX - right, d) + "]")
         }
+
+        PumpBands.drawOver(
+            ctx, modeBands, rows: rangeRows, left: left, top: top,
+            floor: plotBottom + (band ? (PumpArea.gapDp + PumpArea.areaDp) * d : 0), pal, d: d)
 
         // Everything the distribution cuts goes into one layer: the dashed level lines and the glucose line.
         ctx.beginTransparencyLayer(in: area, auxiliaryInfo: nil)

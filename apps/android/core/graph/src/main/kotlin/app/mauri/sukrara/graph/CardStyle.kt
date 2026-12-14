@@ -102,6 +102,11 @@ data class GraphStyle(
     val pumpFlow: Boolean = false,
     /** A pump card's treatments draw their mute lines (off by default for pump users, docs/50; S1 adds the setting). */
     val pumpMuteLines: Boolean = false,
+    /**
+     * The pump states whose band a pump card's chart draws (docs/50's defaults: sleep and holding off; S1 adds the
+     * settings). The Mac's `GraphStyle.pumpBands`.
+     */
+    val pumpBands: Set<FloorKind> = PumpBands.DEFAULTS,
 )
 
 /**
