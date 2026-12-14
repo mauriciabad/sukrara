@@ -84,6 +84,9 @@ final class AlertController {
     /// Whether `pumpSet` was heard since launch: until then the checklist keeps what it showed instead of reading
     /// "no pump" and taking it away (a relaunch's readings can come before the pump).
     @ObservationIgnored private var pumpSetHeard = false
+    /// The glucose this Mac alerts on is someone else's (`AppModel.followsSomeoneElse`): her *Alert sources* and the
+    /// unexplained-high checklist are her own glucose's only (SPEC §2 "Alert sources", §9).
+    @ObservationIgnored private(set) var followsSomeoneElse = false
 
     init(
         settings: AlertSettings, clock: any TimeSource, store: any AlertStateStoring, notifier: any AlertNotifying,
@@ -116,6 +119,22 @@ final class AlertController {
     }
 
     var settings: AlertSettings { engine.settings }
+
+    /// The settings an alert rings with here: her *Alert sources* only on her own glucose; following someone else every
+    /// alert rings as the rules decide (SPEC §2 "Alert sources"). The stored answer stays for when it is hers again.
+    var ringSettings: AlertSettings {
+        var s = engine.settings
+        if followsSomeoneElse { s.rings = [] }
+        return s
+    }
+
+    /// Whether the glucose this Mac alerts on is someone else's now: the alerts ring as the rules decide and the
+    /// checklist goes (SPEC §2 "Alert sources", §9).
+    func setFollowsSomeoneElse(_ on: Bool) {
+        guard on != followsSomeoneElse else { return }
+        followsSomeoneElse = on
+        evaluateHigh()
+    }
 
     // MARK: inputs
 
@@ -184,12 +203,14 @@ final class AlertController {
         save()
     }
 
-    /// On this Mac's own rules only (a Mac that mirrors the wearer leaves it to her phone): her boluses, its Mute all.
+    /// On this Mac's own rules and her own glucose only (a Mac that follows someone else, mirroring or not, never asks
+    /// them about "your bolus, your set": SPEC §9): her boluses, its Mute all.
     private func evaluateHigh() {
         guard pumpSetHeard else { return }
         let boluses = engine.context.treatments.filter { $0.kind == .rapidInsulin }.map(\.at)
         let effects = highCheck.evaluate(
-            settings, pump: mirroring ? nil : pumpSet, boluses: boluses, muteAllUntil: engine.muteAllEnd(at: clock.now),
+            ringSettings, pump: mirroring || followsSomeoneElse ? nil : pumpSet, boluses: boluses,
+            muteAllUntil: engine.muteAllEnd(at: clock.now),
             now: clock.now, zone: .current)
         presentHigh(effects)
         if !effects.isEmpty { save() }
@@ -506,7 +527,7 @@ final class AlertController {
         let g = f.kind.group
         if !wanted && dismissed.contains(g) { return }
         // her Alert sources (SPEC §2): a ring they quiet is a new alert shown without sound
-        let sound = wanted && settings.at(clock.now, in: .current).ring(f.kind) != .silent
+        let sound = wanted && ringSettings.at(clock.now, in: .current).ring(f.kind) != .silent
         if wanted {
             dismissed.remove(g)
         }

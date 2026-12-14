@@ -2120,12 +2120,14 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   Mac `AlertSourcesSection`). Sukrara's preset follows: not chosen or Sukrara alone = every alert as set; Sukrara with
   the pump or its app = never like an alarm; the pump or its app without Sukrara = shown without sound or vibration,
   never on the wrist. Very low, extremely high and no data ring as she set them in every preset; only her own
-  device's sound changes (the rules, the followers' alerts, the escalation, the history stay). Beside a source she
+  device's sound changes (the rules, the followers' alerts, the escalation, the history stay), and only on her own
+  glucose: a device that follows someone else (a follower phone; a Mac following another Sukrara or reading a MiniMed
+  as a care partner) neither asks nor applies it, so a parent hears the child's alerts as the rules decide. Beside a source she
   unticked, how to quiet it: the pump's own menu (its urgent low usually can't be turned off), the app's notifications
   (Android: *Open MiniMed Mobile's notifications*, its system notification settings; the Mac says it). Under the boxes,
   what Sukrara does. Asked in setup's pump step after *Yes, I use one* (then *Continue*), in Settings › Alerts ›
   *Alert sources* (Android a row above the alerts with the chosen sources, the Mac a section in Settings › Alerts;
-  shown while she uses a pump, one is linked or she answered) and once on home / the Mac's panel when a pump is linked
+  shown while she uses a pump, one is linked or she answered, never while following someone else) and once on home / the Mac's panel when a pump is linked
   to her own glucose and she hasn't answered (*Where should your alarms ring?*: *Choose* opens the page, close / *Not
   Now* for good). An alert her preset quiets says *Without sound (Alert sources)* in its row's summary.
 
@@ -2259,7 +2261,8 @@ itself once answered; the Mac's *Choose…* (Settings › Alerts) / *Not Now* (f
 check box with its state and its note; VoiceOver the Mac's check boxes.
 *The unexplained-high checklist* (L3, contracts/alerts/SPEC.md §9) → shown as its notification (Android `pump.care`,
 the Mac's own, *Still high after your bolus* with the site / tubing or pod / ketones lines; never a dose) and its
-switch's state in Settings › Alerts (*High that won't come down*, pump users only). Ways out: *Set changed* (logs a
+switch's state in Settings › Alerts (*High that won't come down*, pump users only; her own glucose only: never on a
+follower phone or a Mac following someone else, whose switch isn't shown, and one up goes when such a follow starts). Ways out: *Set changed* (logs a
 new set now: it goes; the set change has the lists' *Undo*), *Turn off* (the switch off; Settings › Alerts turns it
 on again), a swipe / dismissal (away for the rest of that high, a restart too), the high ending (a reading under the
 high alert's threshold: it goes by itself and may ask again in a later high), a set change from any place, the alerts

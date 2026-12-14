@@ -228,6 +228,9 @@ public final class SettingsModel {
 
     /// The pump hub's state now (`AppModel.pump`): the source linked, her usual, the pump's maximum, her shape.
     @ObservationIgnored public var pumpState: () -> PumpState = { .none }
+    /// The glucose this Mac shows is someone else's (`AppModel.followsSomeoneElse`): Settings › Alerts doesn't show
+    /// *Where should your alarms ring?* nor the unexplained-high checklist then (contracts/alerts/SPEC.md §2, §9).
+    @ObservationIgnored public var followsSomeoneElse: () -> Bool = { false }
     /// The pump logic's settings in use (the day from the alert settings' night end), for her usual and her shape.
     @ObservationIgnored public var pumpParams: () -> PumpParams = { PumpParams() }
 
@@ -473,10 +476,12 @@ public final class SettingsModel {
     // MARK: alert settings
 
     /// The alert rules in use as the Alerts pane shows them: the wearer's mirrored values, the defaults (Default) or
-    /// this Mac's own; what isn't mirrored is always this Mac's.
+    /// this Mac's own; what isn't mirrored is always this Mac's. Her *Alert sources* only on her own glucose (SPEC §2).
     public var shownAlerts: AlertSettings {
         _ = revision
-        return alerts.settings.inUse(from: settingsFrom, wearer: wearer)
+        var s = alerts.settings.inUse(from: settingsFrom, wearer: wearer)
+        if followsSomeoneElse() { s.rings = [] }
+        return s
     }
 
     /// The mirrored alert rows (thresholds, repeats, quiet times) are read-only outside Custom: they come from the

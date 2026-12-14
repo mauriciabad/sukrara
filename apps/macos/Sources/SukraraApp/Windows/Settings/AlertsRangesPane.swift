@@ -49,8 +49,10 @@ struct AlertsRangesPane: View {
                 }
             }
             if let controller { ActiveNowSection(alerts: controller) }
-            // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): this Mac's own answer
-            if SettingsModel.pumpOffered
+            // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): this Mac's own answer, asked only
+            // on her own glucose (following someone else it isn't applied)
+            let hers = !model.followsSomeoneElse()
+            if SettingsModel.pumpOffered && hers
                 && (model.pumpUser || model.pumpState().source != nil || !model.alerts.settings.rings.isEmpty)
             {
                 Section {
@@ -61,7 +63,7 @@ struct AlertsRangesPane: View {
             }
             // SPEC §9: a high that won't come down after her bolus asks her to check the set and ketones (its
             // notification's Turn Off lands here)
-            if SettingsModel.pumpOffered && (model.pumpUser || model.pumpState().source != nil) {
+            if SettingsModel.pumpOffered && hers && (model.pumpUser || model.pumpState().source != nil) {
                 Section {
                     Toggle(L10n.t("High that won't come down"), isOn: alertBinding(\.highCheck))
                 } footer: {

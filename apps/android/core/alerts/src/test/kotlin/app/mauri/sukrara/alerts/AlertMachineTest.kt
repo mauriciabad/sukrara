@@ -55,6 +55,27 @@ class AlertMachineTest {
         assertTrue(again.snapshot().escalation.answered)
     }
 
+    /**
+     * SPEC §2 "Alert sources": her answer is her own glucose's only. Her phone shows a low the pump rings without sound;
+     * a follower on its own rules with the same stored answer (a parent's phone) rings it as the rules decide.
+     */
+    @Test fun alertSourcesApplyOnlyToHerOwnGlucose() {
+        val s = AlertSettings(rings = setOf(AlertRinger.PUMP)).withRule(AlertKind.LOW, KindRule(true, 70.0, 15, alarm = true))
+        val wearer = machine(AlertRole.WEARER, s)
+        wearer.start(null, null, null, t0)
+        val mine = wearer.handle(AlertInput.Reading(AlertReading(t0, 60)), t0).filterIsInstance<AlertEffect.Fire>().single()
+        assertEquals(AlertKind.LOW, mine.firing.kind)
+        assertTrue(mine.quiet)
+        assertTrue(!wearer.settingsAt(t0).rule(AlertKind.LOW).alarm)
+
+        val follower = machine(AlertRole.FOLLOWER_OWN, s)
+        follower.start(null, null, null, t0)
+        val theirs = follower.handle(AlertInput.Reading(AlertReading(t0, 60)), t0).filterIsInstance<AlertEffect.Fire>().single()
+        assertEquals(AlertKind.LOW, theirs.firing.kind)
+        assertTrue(!theirs.quiet)
+        assertTrue(follower.settingsAt(t0).rule(AlertKind.LOW).alarm)
+    }
+
     /** #6: mirroring ↔ own rules is the same person: Mute all and side mutes carry over; a wearer starts fresh. */
     @Test fun settingsFromKeepsTheMutesAWearerStartsFresh() {
         val mirror = machine(AlertRole.FOLLOWER_MIRROR)

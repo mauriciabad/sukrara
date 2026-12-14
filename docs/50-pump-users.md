@@ -1025,8 +1025,10 @@ per preset in `scenarios/sources.txt`. Decided for her:
   which already asks and says what it costs: no second, preset-made way. Extremely high: a pump's high alerts are
   optional (often off) and a failed set at night is the risk. No data: Sukrara losing its data still matters with the
   pump ringing (followers, watch, Mac lose her glucose; nobody else says it).
-- **Her own devices only:** the wearer's phone's own notifications and the Mac's (each its own answer, never
-  mirrored); the followers' run, the `alert` events and the escalation never read it (followers' pump alarms are P2's,
+- **Her own glucose only:** the wearer's phone's own notifications and a Mac showing her own glucose (each its own
+  answer, never mirrored). A Mac that follows someone else (another Sukrara, a MiniMed read as a care partner) neither
+  asks nor applies it (review, 2026-12-14: a parent's Mac with *Your pump* ticked would have shown the child's lows
+  without sound), as a follower phone never does; the followers' run, the `alert` events and the escalation never read it (followers' pump alarms are P2's,
   "Followers" above). The rules don't change: episodes, repeats, quiet rules, headlines, history.
 - **No preset outlives its row:** turning *I use an insulin pump* off clears the answer; the row shows while she uses a
   pump, one is linked or an answer exists, and each quieted alert's own summary says *Without sound (Alert sources)*.
@@ -1052,7 +1054,8 @@ phone, the *Pump care* channel), Mac `SukraraAlerts` `HighCheck` (on the Mac's o
   followers. Mute all holds it; Mute of the highs doesn't (it is about the set, asked once).
 - **Exits:** *Set changed* (logs a new set: the likeliest fix), *Turn off* (`alerts.highCheck`; on again in Settings ›
   Alerts › *High that won't come down*, pump users only), a swipe (away for that high), the high ending, a set change
-  anywhere. A Mac that mirrors her phone leaves it to the phone (one device asks).
+  anywhere. A Mac that mirrors her phone leaves it to the phone (one device asks), and a Mac that follows someone else
+  never asks (review, 2026-12-14: a parent would be asked about "your bolus, your set"; its switch isn't shown then).
 - **Dropped:** a dose suggestion or "inject with a pen" (dose advice; her care plan says it); asking on day 0–1 (a new
   set is the least likely cause, and the docs chose day 2+); a model of expected fall per unit (needs her ISF, which
   Sukrara doesn't hold); a repeat while the high lasts (alarm fatigue).

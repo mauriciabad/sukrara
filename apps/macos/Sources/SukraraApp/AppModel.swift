@@ -144,6 +144,7 @@ public final class AppModel {
             guard sourceKind != oldValue else { return }
             let wasMonitoring = monitoring
             if let last = lastSnapshot { apply(last) } else { syncLan() }
+            syncFollowsSomeoneElse()
             syncPumpArrows()
             syncNightscout()
             syncLibreLinkUp()
@@ -339,13 +340,23 @@ public final class AppModel {
     /// Stores that it was closed (the app's settings store).
     @ObservationIgnored var onRingsTipClosed: (() -> Void)?
 
-    /// A pump is linked and Alert sources isn't answered (contracts/alerts/SPEC.md §2): the panel asks once, with
+    /// A pump is linked to her own glucose and Alert sources isn't answered (contracts/alerts/SPEC.md §2): the panel asks once, with
     /// *Choose…* (Settings › Alerts) and *Not Now* (for good).
     var showsRingsTip: Bool {
         Self.ringsTip(
             offered: SettingsModel.pumpOffered, closed: ringsTipClosed, linked: pump.source != nil,
-            rings: alerts?.settings.rings)
+            rings: followsSomeoneElse ? nil : alerts?.settings.rings)
     }
+
+    /// The glucose this Mac shows is someone else's for sure (contracts/alerts/SPEC.md §2 "Alert sources", §9): a
+    /// followed Sukrara's, or a MiniMed read through a care partner's CareLink account. Her *Alert sources* and the
+    /// unexplained-high checklist are then not asked or applied here; any other source may be her own (the Mac doesn't
+    /// ask whose glucose).
+    var followsSomeoneElse: Bool {
+        followMonitoring || (sourceKind == .miniMed && careLinkSnapshot.role == .carepartner)
+    }
+
+    private func syncFollowsSomeoneElse() { alerts?.setFollowsSomeoneElse(followsSomeoneElse) }
 
     /// The tip's rule: in a build with the pump, not closed, a pump linked, this Mac's alerts with no answer yet.
     static func ringsTip(offered: Bool, closed: Bool, linked: Bool, rings: Set<AlertRinger>?) -> Bool {
@@ -840,6 +851,7 @@ public final class AppModel {
         syncPumpAlarms()
         monitoringChanged(from: wasMonitoring)
         if let alerts { alerts.setMirroring(followMonitoring && alerts.settings.source == .wearer) }
+        syncFollowsSomeoneElse()
         applyTreatments()
         applySensor()
         // only a followed wearer's (or, not following, Juggluco's) readings are shown or alerted on
@@ -1013,6 +1025,7 @@ public final class AppModel {
         let wasMonitoring = monitoring
         let wasActive = careLinkActive
         careLinkSnapshot = snapshot
+        syncFollowsSomeoneElse()
         monitoringChanged(from: wasMonitoring)
         syncCareLinkPump()
         onCareLink?(snapshot)

@@ -46,6 +46,7 @@ final class WindowCoordinator {
             appBuild: .current)
         settings.newestReading = { [weak model] in model?.newestReading }
         settings.pumpState = { [weak model] in model?.pump ?? .none }
+        settings.followsSomeoneElse = { [weak model] in model?.followsSomeoneElse ?? false }
         settings.pumpParams = { [weak model] in model?.pumpParams ?? PumpParams() }
         settings.pumpArrows = { [weak model] in model?.pumpArrows ?? false }
         settings.source.following = { [weak model] in model?.link.isFollowing ?? false }

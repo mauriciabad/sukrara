@@ -255,9 +255,14 @@ fatigue is why people turn alarms off (§1 "Waiting before the first alert"). So
 - **Only the sound changes, never the rules**: episodes, repeats, the quiet rules, the headline, the pill, the history
   and *Alerts lately* are the same; a quiet ring is a new alert (it comes back after a swipe, as a ring does) shown on
   the glucose notification / the Mac's notification without sound, never on the wrist (§1 "On the wrist").
-- **Her own devices only**: the wearer's own phone (its own run) and the Mac (each its own answer, never mirrored).
-  The wearer's run for the followers, its `alert` events and the escalation (§4) never read it, so a follower hears
-  what the rules decide (followers' pump alarms: docs/50, P2).
+- **Her own glucose only**: the wearer's own phone (its own run) and a Mac that shows her own glucose (each its own
+  answer, never mirrored). A device that follows someone else never reads it and never asks it: a follower phone, and
+  a Mac that follows another Sukrara (mirroring or on its own rules) or reads a MiniMed through a care partner's
+  CareLink account (Settings › Alerts and the panel's tip don't show *Where should your alarms ring?* then; an answer
+  given before stays stored for when it shows her own glucose again). Why: a parent's Mac with *Your pump* ticked
+  would show the child's low, high and fast alerts without sound. The wearer's run for the followers, its `alert`
+  events and the escalation (§4) never read it either, so a follower hears what the rules decide (followers' pump
+  alarms: docs/50, P2). Every other Mac source may be her own (the Mac doesn't ask whose glucose), so it reads it.
 - **What AAPS's docs say** for its CGM app: use one app's alarms, not two
   ([AAPS preferences](https://androidaps.readthedocs.io/en/3.1/Configuration/Preferences.html)); Sukrara can't turn
   another app's alarms off, so beside each source she unticked the page says how (Android: a button opens that app's
@@ -511,9 +516,10 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
   on all of them; the settings offer only presets slower than every enabled level alert's repeat); `backMgdl` (0–50,
   default 10) and `backMin` (0–60, default 10) = the margin that ends Mute and Remind less (§2). Mute all's state is not a
   setting: the engine keeps it (snapshot) on that device.
-- `rings` (§2 "Alert sources"; each device's own, never mirrored): where her alarms ring, the words `pump`, `app`,
+- `rings` (§2 "Alert sources"; each device's own, never mirrored, read only on her own glucose): where her alarms ring, the words `pump`, `app`,
   `sukrara` comma-separated; `""` = not answered (every alert as set).
-- `highCheck` (§9; each device's own, never mirrored): the unexplained-high checklist, on by default.
+- `highCheck` (§9; each device's own, never mirrored, read only on her own glucose): the unexplained-high checklist, on
+  by default.
 - `source` (followers only): `"wearer"` (default) = alert exactly when the wearer's app does (mirror its `alert`
   events, §4); `"own"` = run these rules locally on the followed readings and treatments. **Not chosen on its own**
   (round f28): it is derived from the follower's *Settings from* (`follower.settingsFrom`, spikes/settings/settings.json):
@@ -787,8 +793,9 @@ of set failures at about 0.25 false alarms a day ([PMC6154252](https://pmc.ncbi.
 [PMC5298734](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5298734/)). Sukrara asks the simple, teachable version, so
 she knows why it asked.
 
-- **When it asks** (all of them, at a reading): she uses a pump (*I use an insulin pump* on or a pump linked; Android: her own
-  glucose; the Mac: on its own rules, not mirroring her phone); the alerts and the checklist are on; the newest reading is fresh
+- **When it asks** (all of them, at a reading): she uses a pump (*I use an insulin pump* on or a pump linked); it is **her own
+  glucose** (Android: the wearer's own phone; the Mac: on its own rules, never while it follows someone else, §2 "Alert
+  sources": a parent would be asked about "your bolus, your set"; Settings › Alerts shows its switch only then); the alerts and the checklist are on; the newest reading is fresh
   (§1) and **at or above 250 mg/dL** (or a HI); her **newest bolus** was **90 min to 4 h ago** (a bolus she gave: a rapid
   treatment, never an automatic dose, §2 "Automatic doses"; rapid insulin starts lowering within 1–2 h and is spent by
   4 h); the readings **aren't coming down**: the newest isn't at least 10 mg/dL below the reading nearest 15 min before

@@ -141,6 +141,43 @@ final class RecordingWake: WakeScheduling {
         #expect(notifier.highCalls == [true, false, nil])  // the high is over
     }
 
+    /// SPEC §2 "Alert sources": her answer is her own glucose's only. On her own glucose the low the pump rings shows
+    /// without sound; following someone else (a parent's Mac with *Your pump* ticked) it rings as the rules decide.
+    @Test func alertSourcesApplyOnlyToHerOwnGlucose() {
+        var s = AlertSettings()
+        s.rings = [.pump]
+        s[.low].alarm = true
+        let c = controller(s)
+        c.reading(reading(60, rate: -0.5))
+        #expect(notifier.posts.first.map { if case .post(.low, _, false, _) = $0 { true } else { false } } == true)
+        #expect(c.ringSettings.ringing()[.low].alarm == false)
+        store.state = nil
+        notifier.calls = []
+        let following = controller(s)
+        following.setFollowsSomeoneElse(true)
+        following.reading(reading(60, rate: -0.5))
+        #expect(notifier.posts.first.map { if case .post(.low, _, true, _) = $0 { true } else { false } } == true)
+        #expect(following.ringSettings.ringing()[.low].alarm == true)
+        #expect(following.settings.rings == [.pump])  // the stored answer stays for when it is hers again
+    }
+
+    /// SPEC §9: following someone else the checklist never asks (they'd be asked about "your bolus, your set"), and
+    /// one up when the follow starts goes.
+    @Test func theChecklistNeverAsksWhileFollowingSomeoneElse() {
+        let c = controller()
+        c.setFollowsSomeoneElse(true)
+        c.setPumpSet(PumpSetNow(start: clock.now.addingTimeInterval(-3 * 86400)))
+        c.treatments([AlertTreatment(kind: .rapidInsulin, at: clock.now.addingTimeInterval(-95 * 60))])
+        for m in stride(from: 20, through: 0, by: -5) { c.reading(reading(280, minutesAgo: Double(m))) }
+        #expect(notifier.highCalls.isEmpty)
+        c.setFollowsSomeoneElse(false)
+        clock.advance(by: 60)
+        c.reading(reading(281))
+        #expect(notifier.highCalls == [true])  // her own glucose again: it asks
+        c.setFollowsSomeoneElse(true)
+        #expect(notifier.highCalls == [true, nil])  // following someone else: it goes
+    }
+
     @Test func episodesAndMutesSurviveARelaunchWithoutRingingAgain() {
         let c = controller()
         c.reading(reading(60, rate: -0.5))
