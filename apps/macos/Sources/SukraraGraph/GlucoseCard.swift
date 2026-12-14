@@ -297,19 +297,25 @@ public enum GlucoseCard {
                     Slots.describe(item, main: i == main, countdown: i == main ? countdown : nil, unit: st.unit))
             }
         }
-        // the room the slots take: the larger of the two ends while they move, so a slot growing in or shrinking away
-        // never draws over the value
+        // the room the slots take: while they move it goes from the one end's to the other's, so the value grows or
+        // gives way with the slots and never snaps (G7's gap). A slot shrinking away (`Slots.grown`: to 0.6 of its size,
+        // faded) gives its room late, a slot growing in takes it early: the value only meets a slot nearly faded out
         func used(_ list: [SlotItem], _ centres: [CGFloat]) -> CGFloat {
             centres.last.map { x - ($0 - size / 2) + gap + Slots.leftInset(list, r: size / 2) } ?? 0
         }
-        guard !items.isEmpty else { return used(before, cx0) }
+        func room(_ now1: CGFloat) -> CGFloat {
+            guard motion != nil else { return now1 }
+            let was = used(before, cx0)
+            let k = now1 < was ? t * t * t : 1 - (1 - t) * (1 - t) * (1 - t)
+            return was + (now1 - was) * k
+        }
+        guard !items.isEmpty else { return room(0) }
         rec.add(
             "slots", CGRect(x: cx.last! - size / 2, y: box.minY, width: x - (cx.last! - size / 2), height: box.height),
             "\(items.count)")
         rec.add("slots.box", box)
         // a laurel on the leftmost slot reaches past its ring: what is left of the slots keeps clear of it too
-        let now1 = used(items, cx)
-        return motion == nil ? now1 : max(now1, used(before, cx0))
+        return room(used(items, cx))
     }
 
     /// A pump card's slots, at most `n` (docs/50 "Slots and their priority"; contracts/graph/pump/slots.json;

@@ -37,6 +37,30 @@ import Testing
         #expect(end == layout(p, nil).first("slot.pump")?.info)
     }
 
+    /// G7's gap: a slot leaving gives its room back with the motion, so the value grows with it instead of keeping the
+    /// narrower room and snapping to full size at the end; the two ends are the still cards'.
+    @Test func theValuesRoomMovesWithTheSlots() {
+        let t = Int64(now)
+        let paused = pump(iob: 2.4, states: [PumpCard.State(.paused, since: t - 600, end: t + 600)], flow: .paused)
+        let plain = pump(iob: 2.4)
+        func value(_ m: CardMotion?) -> CGFloat { layout(plain, m).first("value.number")?.box?.width ?? 0 }
+        let narrow = layout(paused, nil).first("value.number")?.box?.width ?? 0
+        let wide = value(nil)
+        #expect(narrow < wide)
+        #expect(abs(value(CardMotion(from: paused, t: 0)) - narrow) < 0.5)
+        let steps = stride(from: 0.0, through: 1.0, by: 0.1).map { value(CardMotion(from: paused, t: $0)) }
+        #expect(zip(steps, steps.dropFirst()).allSatisfy { $0 <= $1 + 0.01 }, "\(steps)")
+        let half = value(CardMotion(from: paused, t: 0.5))
+        #expect(half > narrow + 0.5 && half < wide - 0.5, "\(narrow) \(half) \(wide)")
+        #expect(abs(value(CardMotion(from: paused, t: 0.99)) - wide) < (wide - narrow) * 0.05)
+        // a slot growing in: the value gives way first, then the slot comes
+        let entering = stride(from: 0.0, through: 1.0, by: 0.1).map {
+            layout(paused, CardMotion(from: plain, t: $0)).first("value.number")?.box?.width ?? 0
+        }
+        #expect(abs(entering[0] - wide) < 0.5 && abs(entering[10] - narrow) < 0.5, "\(entering)")
+        #expect(entering[5] < (wide + narrow) / 2, "\(entering)")
+    }
+
     /// The slots' layout is the card's own at every moment of the motion: the record never moves (the layout rules
     /// hold), only the paint does; every frame draws.
     @Test func slotsEnterLeaveAndMorphOnTheirOwnLayout() {

@@ -1922,7 +1922,9 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   changes on its own): the active-insulin number counts to its new value with the fill and the point easing along
   (Android the value's spatial spring, the Mac the chart's glide spring); a slot coming in grows and fades in, one going shrinks and
   fades out where it was, the others slide to their place; a state that gains or loses its end (a pause running past
-  it) turns between ring and square.
+  it) turns between ring and square. On the Mac the value's room moves with them (it gives way early to a slot coming
+  in and grows late into one leaving, never a jump at the end; `PumpMotionTests.theValuesRoomMovesWithTheSlots`);
+  Android's value takes its new room at once.
 
 - **The active-insulin shape** (G1, Android `:core:graph` `PumpShape`, Mac `SukraraGraph` `PumpShape`): on a card
   with pump data the main slot, the rightmost, is a drop (the default) or a cookie: the number is the pump's own
@@ -2073,7 +2075,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   numbers (`PumpPreview`, shared `PreviewTiles` on Android), with *How to read it* under them (the chosen shape across
   active insulin 0 / 0.5 / 2 / 8u and down what the pump gives, none / low / usual / a lot, then a bolus, paused,
   stopped and no data; one sentence for TalkBack / VoiceOver); *Automatic corrections* (only where the source tells
-  them apart; its summary in the pump's word: auto corrections, SMBs, automatic boluses); *Time counted* (15 / 30 /
+  them apart; on: "Counted in the rate", "SMBs counted in the rate" for an AAPS-style source; off: "Basal only");
+  *Time counted* (15 / 30 /
   60 min, the number dialog); *Full at*: *Twice your usual* (the rate, or "Needs a day of pump data") or *A fixed
   rate*, each with her shape drawn at it; the fixed rate's dialog starts at twice her usual and says her usual and
   the pump's maximum (or that the source doesn't send it); *Insulin and battery show* (both, amount, time left, time
