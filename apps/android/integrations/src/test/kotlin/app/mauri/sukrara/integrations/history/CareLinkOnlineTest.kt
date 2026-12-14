@@ -27,6 +27,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -248,6 +250,19 @@ class CareLinkOnlineTest {
         leftOut = { leftOut },
     )
 
+    /**
+     * The import's end [T], once the importer's work in [scope] is over too: its state turns before its last writes (the
+     * fill's memory, the card's place, the last import), and it ignores a new start until they are written.
+     */
+    private suspend inline fun <reified T : ImportState> HistoryImporter.ended(scope: CoroutineScope): T =
+        withTimeout(20_000) {
+            val end = state.first { it is T } as T
+            scope.coroutineContext.job.children
+                .toList()
+                .joinAll()
+            end
+        }
+
     @Test
     fun `after the pump's clock was set back, the span the live read left out comes back placed by the stored readings`() =
         runBlocking {
@@ -276,7 +291,7 @@ class CareLinkOnlineTest {
                 val importer = importer(leftOut = leftOut)
                 importer.start(scope)
                 importer.fillCareLink("wearer_a")
-                withTimeout(20_000) { importer.state.first { it is ImportState.Done } }
+                importer.ended<ImportState.Done>(scope)
                 assertEquals(report, listOf(window), asked.toList())
                 val dayStart = Instant.parse("2026-12-12T23:00:00Z")
                 val today = readings.all.filter { it.t >= dayStart && it.t <= clock.now() }.associate { it.t.epochSecond to it.mgdl }
@@ -416,7 +431,7 @@ class CareLinkOnlineTest {
             onPause = { if (asked.size == 2 && it == CareLinkOnline.BETWEEN_MS) importer.stop().also { stopped.complete(Unit) } }
             importer.launchCareLink()
             withTimeout(20_000) { stopped.await() }
-            val s = withTimeout(20_000) { importer.state.first { it is ImportState.Stopped } } as ImportState.Stopped
+            val s = importer.ended<ImportState.Stopped>(scope)
             assertNotNull(s.online)
             // its place: written as it ends (just after the card turns)
             val kept = withTimeout(20_000) { progress.data.first { !it.running } }
@@ -455,7 +470,7 @@ class CareLinkOnlineTest {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val importer = importer()
             importer.start(scope)
-            withTimeout(20_000) { importer.state.first { it is ImportState.Done } }
+            importer.ended<ImportState.Done>(scope)
             assertEquals(4, asked.size)
             scope.cancel()
             // it already went on once: the next time the card says where it stopped, nothing is asked
@@ -517,7 +532,7 @@ class CareLinkOnlineTest {
             val importer = importer()
             importer.start(scope)
             importer.fillCareLink("wearer_a")
-            val done = withTimeout(20_000) { importer.state.first { it is ImportState.Done } } as ImportState.Done
+            val done = importer.ended<ImportState.Done>(scope)
             assertTrue(done.tally.readings > 0)
             // today is the live channel's: its windows end yesterday, newest first, one at a time
             assertEquals("2026-11-29..2026-12-12", asked.first())
@@ -579,7 +594,7 @@ class CareLinkOnlineTest {
             importer.start(scope)
             onPause = { if (asked.size == 2 && it == CareLinkOnline.BETWEEN_MS) importer.stop() }
             importer.fillCareLink("wearer_a")
-            withTimeout(20_000) { importer.state.first { it is ImportState.Stopped } }
+            importer.ended<ImportState.Stopped>(scope)
             assertTrue(withTimeout(20_000) { progress.data.first { !it.running } }.fill.off)
             onPause = {}
             asked.clear()
@@ -604,7 +619,7 @@ class CareLinkOnlineTest {
             val importer = importer()
             importer.start(scope)
             importer.fillCareLink("wearer_a")
-            val failed = withTimeout(20_000) { importer.state.first { it is ImportState.Failed } } as ImportState.Failed
+            val failed = importer.ended<ImportState.Failed>(scope)
             assertEquals(ImportFailure.Unavailable, failed.why)
             assertEquals(1, withTimeout(20_000) { progress.data.first { it.fill.failures == 1 } }.fill.failures)
             // within the hour: nothing asked
