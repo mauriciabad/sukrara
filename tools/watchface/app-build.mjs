@@ -40,6 +40,8 @@ export const CASES = [
   ['glance', { screen: 'glance' }],
   ['glance-low', { screen: 'glance', scenario: 'low' }],
   ['glance-old', { screen: 'glance', age: 7 }],
+  ['glance-pump', { screen: 'glance', pump: true }],
+  ['app-pump', { screen: 'appA', pump: true }],
   ['glance-warmup', { screen: 'glance', sensor: 'warmup' }],
   ['glance-setup', { screen: 'glance', setup: true }],
   ['setup', { screen: 'setup' }],

@@ -36,7 +36,9 @@ class AppData {
     var sensorDays as Number? = null; // days left
     var readyAt as String = ""; // warming up: when it's ready
     var warm as Float = 0.0; // warming up: the share done
-    var slots as Array = [] as Array; // the card's places in priority: ["ring", m item] / ["last", k, minutes]
+    // the card's places in priority: ["ring", m item] / ["last", k, minutes] / ["iob", "2.4", old, minutes since the
+    // pump's data] / ["mode", kind, word] (a pump's, docs/54 P3)
+    var slots as Array = [] as Array;
     var hours as Number = 12; // the chart's window (ds.hours)
     var side as Boolean = true; // the % column (ds.side)
     var ro as Array = [2, 3, 1, 0, 4, 5] as Array; // the rings' band order
@@ -160,7 +162,7 @@ module AppInput {
         if (log instanceof Dictionary && log.get("order") instanceof Array) {
             d.order = log.get("order") as Array;
         }
-        slots(d, p, t);
+        slots(d, p, t, x);
         return d;
     }
 
@@ -186,26 +188,41 @@ module AppInput {
     }
 
     // the card's places in priority (SPEC §4.1, §8): the main metric; the last treatment (never dimmed) when one is
-    // still ahead, else what the card's last place shows meanwhile (`else`); then the other metrics
-    function slots(d as AppData, p as Dictionary, t as Number) as Void {
+    // still ahead, else what the card's last place shows meanwhile (`else`); then the other metrics. A pump's (the
+    // card's pump card, docs/54 P3): its active insulin, its state, the last treatment, then the metrics
+    function slots(d as AppData, p as Dictionary, t as Number, x as SukraraFace.Reading) as Void {
         var m = p.get("m");
         var list = m instanceof Array ? m : [] as Array;
+        var pump = x.pumpAt != null;
+        if (pump) {
+            if (x.iob != null) {
+                d.slots.add(["iob", SukraraFace.units(x.iob as Float), x.iobOld, (x.now - (x.pumpAt as Number)) / 60]);
+            }
+            if (x.mode != null) {
+                d.slots.add(["mode", x.mode, x.modeWord]);
+            }
+        }
         if (list.size() > 0) {
             // the main metric is never dimmed: the phone's `dim` is for the places after it (#250: the 1-day ring
             // came grey; on the phone it's in colour)
             (list[0] as Dictionary).remove("dim");
-            d.slots.add(["ring", list[0]]);
+            if (!pump) {
+                d.slots.add(["ring", list[0]]);
+            }
         }
         var step = SukraraFace.treatment(p, t);
         var items = step != null ? step.get("items") : null;
         if (items instanceof Array && items.size() > 0) {
             var it = items[0] as Dictionary;
             d.slots.add(["last", it.get("k"), (t - (it.get("t") as Number)) / 60]);
-        } else {
+        } else if (!pump) {
             var e = p.get("else");
             if (e instanceof Dictionary && e.get("v") != null) {
                 d.slots.add(["ring", e]);
             }
+        }
+        if (pump && list.size() > 0) {
+            d.slots.add(["ring", list[0]]);
         }
         for (var i = 1; i < list.size(); i++) {
             d.slots.add(["ring", list[i]]);

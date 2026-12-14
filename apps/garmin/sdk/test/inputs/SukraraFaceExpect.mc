@@ -31,7 +31,14 @@ module SukraraFaceExpect {
             "ready" => r.readyAt != null ? (r.readyAt as Number) + skew : null,
             "sensorLife" => r.sensorLife,
             "sensorLeft" => r.sensorLeft,
-            "tir" => r.tir
+            "tir" => r.tir,
+            "iob" => r.iob,
+            "iobText" => r.iob != null ? SukraraFace.units(r.iob as Float) : null,
+            "iobOld" => r.iobOld,
+            "iobAgo" => r.pumpAt != null ? (r.now - (r.pumpAt as Number)) / 60 : null,
+            "pump" => r.pumpAt != null,
+            "mode" => r.mode,
+            "modeWord" => r.modeWord
         };
     }
 

@@ -520,6 +520,82 @@
    "cfg": {
     "update": "app"
    }
+  },
+  {
+   "id": "pump-glance",
+   "state": 6,
+   "screen": "glance"
+  },
+  {
+   "id": "pump-appA",
+   "state": 6,
+   "screen": "appA"
+  },
+  {
+   "id": "pump-old-glance",
+   "state": 6,
+   "at": 1000,
+   "set": {
+    "g": {
+     "t": 1794824746,
+     "v": 120,
+     "rate": 0.4,
+     "band": 0,
+     "deg": -12.0
+    }
+   },
+   "screen": "glance"
+  },
+  {
+   "id": "pump-old-appA",
+   "state": 6,
+   "at": 1000,
+   "set": {
+    "g": {
+     "t": 1794824746,
+     "v": 120,
+     "rate": 0.4,
+     "band": 0,
+     "deg": -12.0
+    }
+   },
+   "screen": "appA"
+  },
+  {
+   "id": "pump-temp-target-appA",
+   "state": 6,
+   "set": {
+    "pump": {
+     "t": 1794823716,
+     "old": 1794824616,
+     "lost": 1794827316,
+     "iob": 12.6,
+     "m": {
+      "k": "less",
+      "w": "Temp Target",
+      "until": -1
+     }
+    }
+   },
+   "screen": "appA"
+  },
+  {
+   "id": "pump-stopped-glance",
+   "state": 6,
+   "set": {
+    "pump": {
+     "t": 1794823716,
+     "old": 1794824616,
+     "lost": 1794827316,
+     "iob": null,
+     "m": {
+      "k": "stopped",
+      "w": "Stopped",
+      "until": -1
+     }
+    }
+   },
+   "screen": "glance"
   }
  ]
 }

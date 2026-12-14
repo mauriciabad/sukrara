@@ -63,9 +63,12 @@ What a `SukraraFace.Reading` says, worked out for the watch time it was made at 
 | `last`, `lastAt` | the last treatment as Sukrara's card shows it (`[{k, a, t, m}]`), its time |
 | `sensor`, `warm`, `readyAt`, `sensorLife`, `sensorLeft` | `none`, `warmup`, `almost`, `ok`, `ending`, `ended`; the warm-up done (0…1) and its end; the sensor's life in days and the hours left |
 | `tir` | today's time in range in whole percent, or `null` |
+| `pumpAt`, `iob`, `iobOld`, `mode`, `modeWord` | the person's insulin pump, `pumpAt` `null` without one (or once its data is lost): its data's time, its active insulin in units (`null` when the pump sends none; `SukraraFace.units(iob)` writes it as Sukrara's card does: `"2.4"`, `"0.25"`), whether its data is old (strike it through and show its age, as the glucose), its most important state while fresh (`stopped`, `pauseOver`, `paused`, `limited`, `manual`, `more`, `less`, `sleep`) and that state as Sukrara's card says it (`"Paused"`, `"+35%"`, her own name) |
+
+`SukraraFace.amount(a, carbs)` writes a treatment's amount exactly as dosed (`"4.5"`, `"1.725"`, `"30"`).
 
 `SukraraFace.payload()` is the newest payload as it came, for anything else. The barrel's major version is the
-payload's `v` (6.x reads version 6): a raise of `v` comes with a new major version.
+payload's `v` (7.x reads version 7): a raise of `v` comes with a new major version.
 
 ## The fetch
 
@@ -107,12 +110,13 @@ The face profile, as JSON (times in epoch seconds, glucose always in mg/dL; ever
 
 ```json
 {
-  "v": 6, "p": "face", "sent": 1794823776, "unit": "mgdl",
+  "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl",
   "bands": [55, 70, 140, 180, 250, 300],
   "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0},
   "hist": "~$&QS}^XXWUSPMKIHGHIJKLMMOPPPPPPQPPQPQ",
   "st": null,
   "last": {"t": 1794818976, "items": [{"k": "rapid", "a": 2.0, "t": 1794818976, "m": 1794822576}], "until": 1794833376, "next": null},
+  "pump": null,
   "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
   "tir": {"pct": 82, "until": 1794873600}
 }
@@ -120,14 +124,15 @@ The face profile, as JSON (times in epoch seconds, glucose always in mg/dL; ever
 
 | Key | What a face does with it |
 |---|---|
-| `v`, `p` | `6` and `"face"`: read nothing else (another version may mean something else) |
+| `v`, `p` | `7` and `"face"`: read nothing else (another version may mean something else) |
 | `sent` | the phone's clock when it answered: the clock skew (below), and which payload is newer |
 | `unit` | `mgdl` or `mmol`: how the person reads glucose |
 | `bands` | the person's own limits in mg/dL: `[veryLow, low, tight, high, veryHigh, extremelyHigh]`; in range is `low`…`high` |
 | `g` | the newest reading, or `null`: `t` its time, `v` mg/dL (`39` = LO, `401` = HI), `rate` mg/dL per minute, `band` the trend −3…3 (±3 = a doubled arrow), `deg` the arrow's rotation in degrees (negative = up); `rate`, `band`, `deg` are `null` without a trend |
 | `hist` | the 36 readings before `g`, one per 5 minutes, oldest first, packed as a character each (a change of up to 44 mg/dL from the one before, `}` no reading in that slot, `~` and two more a reading of its own: the payload README's *hist*); SukraraFace reads it into `history` |
 | `st` | what Sukrara asks now, or `null`: `needed` (treat a `low` / `high`), `taken` (treated, quiet until `until`), `paused` (that side muted until `until`), `muted` (all alerts muted until `until`); `until` −1 = no end |
-| `last` | the last treatment as Sukrara's card shows it, or `null`; it ends at `until`, then `next` follows (same shape) |
+| `last` | the last treatment as Sukrara's card shows it, or `null`; it ends at `until`, then `next` follows (same shape). Amounts exactly as dosed (`1.725`: a pump's 0.025 u steps). With a pump, as the card's pump card: never rapid insulin (the pump's active insulin covers it), the meal's carbs in its place |
+| `pump` | the insulin pump, or `null`: `t` its data's time, `old` when it turns old (struck, its age beside it), `lost` when it is lost (show nothing of it), `iob` its active insulin in units (`null` = the pump sends none), `m` its most important state while fresh (`{k, w, until}`: its kind, its word or value as the card says it, its set end, −1 = none), or `null` |
 | `sensor` | `none` (nothing paired), `warmup` (`start`, `ready`), `active` (`start`, `end`, `warn` = from when to count down), `ended` |
 | `tir` | today's time in range in whole percent until `until` (the phone's midnight), or `null` |
 
@@ -291,8 +296,8 @@ Connect IQ's, not SukraraFace's; what to do about each:
 keeps `v`. Each raise is listed here.
 
 SukraraFace follows [semantic versioning](https://semver.org/) tied to `v`: its **major** version is the payload's
-`v` (6.x reads `v` 6), a **minor** adds something a face can use without changing what it already gets, a **patch**
-fixes the barrel. A face keeps working on any newer 6.x; update the file and the `<iq:depends>` version together.
+`v` (7.x reads `v` 7), a **minor** adds something a face can use without changing what it already gets, a **patch**
+fixes the barrel. A face keeps working on any newer 7.x; update the file and the `<iq:depends>` version together.
 
 **A major version** means Sukrara for Android sends the new format: a face still on the old major reads only the
 parts that never move from then on, the current glucose and its age (no trend, history or anything else), and
@@ -305,3 +310,6 @@ Custom › Releases* on [the repository](https://github.com/mauriciabad/sukrara)
 - **6** (2026-12, #255): `hist` is one string, a character per reading (*The payload* above): a face's message is up
   to a fifth smaller, the watch app's a third. `history` reads the same as before; `SukraraFace.readings(hist)` and
   `slotMin(k)` are new. SukraraFace 6.0.0.
+- **7** (2026-12, docs/54 P3, #298): `pump`, the person's insulin pump (its active insulin with its age, its state),
+  read into `pumpAt`, `iob`, `iobOld`, `mode`, `modeWord`; amounts exactly as dosed (`SukraraFace.amount`, `units`).
+  With a pump `last` never holds rapid insulin (the card's pump card). SukraraFace 7.0.0.

@@ -2070,6 +2070,12 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   insulin* (the set's clock goes on), the likelier first (*Yes* on a set of 3 days or less or with a day or less left,
   else *No*); the Pump page asks the same under the set while it waits. Asked once per refill (a source restating it
   within the hour is the same refill), never after 12 h.
+- **The pump on the Garmin watch** (P3, watch payload 7; Android `WatchPump`, contracts/watchface/payload `pump`): the
+  face's and the watch app's payloads carry the pump card's active insulin (exact) with its own time, when it turns
+  old and lost (absolute, so the watch strikes it with the phone away), and its first state as the card's slot says
+  it (kind, word or value in the phone's language with her mode names, set end). Their `last` follows the pump card
+  (never rapid insulin, the meal's carbs in its place). The watch app's glance and page 1 show it (the watch app's
+  section below); amounts exactly as dosed on the watch too (#298).
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
@@ -4024,7 +4030,11 @@ ages by itself from its own time with the phone away.
   quarter of the day, or after the phone's midnight). The last treatment is exactly the card's slot beside the value
   (#239, the one rule `LastTreatment`: rapid insulin for 4 h, carbs 3 min per gram from 30 min to 3 h, insulin whose
   quiet runs with its carbs, the treatment covering the alert; never long-acting or a note), and it moves on and ends
-  on the watch's clock with the phone out of reach too; with none, that field is left out.
+  on the watch's clock with the phone out of reach too; with none, that field is left out. Amounts exactly as dosed
+  ("1.725u", #298). **A pump** (docs/54 P3): the field starts with the pump's active insulin (the drop, "2.4u" in rapid's
+  colour, as the card writes it; grey once the pump's data is old, gone once it is lost), and its last treatment follows
+  the pump card (never rapid insulin: the meal's carbs keep their place). The pump's state has no room on the face (the
+  watch app shows it).
 - **Modes**: *always-on* (the watch's display setting): outlined time, value, pill and messages in a dimmer palette,
   no fields and no side element (no glucose rail, battery or sensor rail; in private, the time and what private shows:
   the pill, a message, the value when a needed pill unmasks it); very low's red block dimmed so no state lights more than
@@ -4142,7 +4152,8 @@ with the next reading; nothing to do on the watch. *Warm-up* / *Sensor ended* / 
 sensor state changes on the phone. *Pill* → counts down and leaves at the quiet's or mute's end; mute and unmute are on
 the phone (Alerts › States and exits). *Last treatment* field → leaves by itself when the card's slot does (its keep
 or quiet ends), with the phone away too; editing or deleting the treatment on the phone changes it with the next
-message. *No phone* field → leaves when the phone is back in reach. *Fields* → Customize › Top field 1 / Top field 2 /
+message. The pump's active insulin in it → grey when the pump's data turns old, gone when it is lost or the pump is
+unlinked on the phone, back with fresh data. *No phone* field → leaves when the phone is back in reach. *Fields* → Customize › Top field 1 / Top field 2 /
 Bottom field 1 / Bottom field 2 (any field, or *None*; both top ones *None* removes the row); a field that doesn't fit
 beside the other comes back when it fits again; `--` leaves when the watch has the value. *Side elements* → Customize › Left side / Right side
 (battery, sensor days, glucose rail, nothing); the sensor rail's states (days left → countdown → ended; warm-up as a
@@ -4430,7 +4441,14 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   glance's *Waiting for your phone* goes on two lines). Before, small texts were Atkinson at 12 – 16 px, 40 – 55 % of
   the size of Garmin's smallest font on the AMOLED watches.
 - **The watch's last treatment** is the card's: the first step of the phone's `last` chain still ahead, its first
-  item (kind and time; long-acting never, as on the card).
+  item (kind and time; long-acting never, as on the card). Amounts on the watch (the list's rows, logging, *Already
+  logged by your pen?*, the Log complication) exactly as dosed ("1.725u", `SukraraFace.amount`, #298).
+- **The pump** (docs/54 P3, SPEC §8b): with a pump linked on the phone the places follow the card's pump card: active
+  insulin first (a drop in rapid's colour over "2.4u", as the card writes it), then the pump's state while it runs (a
+  square in its colour over *Paused*, *Stopped*, *Sleep*, "+35%" or her own name, two lines at a space when wide),
+  then the last treatment (never rapid insulin: the meal's carbs), then the main metric. So the glance and page 1 show
+  active insulin on the right and the state (else the carbs, else the main metric) on the left. Old pump data: the
+  drop's outline and the amount struck, grey, with its age ("15m"), the state gone; lost: no pump places.
 - **Logging and mutes wait in an outbox** (`Outbox`, contracts/watchface/payload "Entries from the watch"): each with
   the watch's own id, signed with the key only the phone's push carries, sent at once and again by the background on
   every run until the phone answers for it. *Logged* / known: gone (*Sent* for 10 min); a mismatched signature waits
@@ -4521,7 +4539,10 @@ activity's data screens; each of its states (setup, value, late, old, no reading
 next message from the phone or the reading's age. The field's alert dismisses as Garmin's alerts do (it also times
 out); it is off until turned on in the activity's Alerts › Connect IQ; the field's *Record glucose* is switched in the
 Connect IQ app. An outbox entry leaves on the phone's answer; one the
-phone asks about stays until the person answers *Log anyway* or *Cancel*. Every setting is changed back in the Connect
+phone asks about stays until the person answers *Log anyway* or *Cancel*. The pump's places have no input: they come
+with a pump linked on the phone and go when it is unlinked or its data is lost; old data is struck with its age until
+fresh data comes; the state goes at its set end or when the data turns old (the phone's next message says what
+follows). Every setting is changed back in the Connect
 IQ app. TalkBack / VoiceOver: the watch's own screen reader isn't offered by Garmin for Connect IQ apps.
 
 ## Sensor reminders and countdowns

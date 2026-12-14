@@ -1318,6 +1318,9 @@ watch; the watch shows the real value: check it against the phone, never photogr
       (simulator, ~8 min): numbers for every case, 0 differences; open the worst `diff-core/` images: every red pixel is a
       glyph's edge (fonts rasterise differently) or a dial's anti-aliasing / its 16-bit colour, never a moved, missing or
       wrong-coloured element. `core_refs.mjs` makes the dial-less references.
+- [ ] A pump user's face (docs/54 P3): `fields-pump` and `fields-pump-old` in `sim/` beside `ref/`: the treatment
+      field starts with the drop and "12.6u" in rapid's colour, then ● 45g 35m (no ▼: the meal's insulin is the pump's);
+      old: the drop and "0.25u" grey, nothing after it. `face_memory.py` (CI) counts a payload with a pump.
 - [ ] The `dial-*` matrix and `halo-*` in `sim/` beside `ref/` (the run's references): each dial gathers at the bead's height,
       spreads with how far out of range, grey and dashed when old; no dial line touches a digit (never a strike-through)
       with the halo on outline or box.
@@ -1384,6 +1387,11 @@ watch; the watch shows the real value: check it against the phone, never photogr
       phone faked by `apps/garmin/tools/fake_phone.py`): glance → page 1 ↔ page 2; START → the list → a kind → amount →
       hold to log (let go: back) → Logged with Undo; Mute alerts → a length → Alerts muted with Undo → page 1 with the
       muted pill; Muted → Unmute / Change time (BACK returns to Muted); every BACK as SPEC §12 says.
+- [ ] A pump user (docs/54 P3, SPEC §8b): the `pump-*` cases in `pairs/` on each class: active insulin first ("12.6u"
+      under a blue drop), the state beside it ("+35%" amber, "Temp Target" on two lines, "Stopped" red), the meal's carbs
+      and not its insulin; `pump-old-*` the amount struck grey with its age, no state; on the glance each place as wide
+      as its words, the value never overlapped (a place that doesn't fit is left out). `fake_phone.py --app-case 6`
+      shows it live; at its `lost` the pump places go and the metric's ring comes back.
 - [ ] Waiting for your phone: a fresh install with no payload (Simulation › Delete app storage, no fake phone): the
       glance and the app say *Waiting for your phone*, START opens nothing but *Open on phone* (→ *Look at your phone*,
       5 s), the Log complication opens the same page; start `fake_phone.py`: page 1 replaces it within seconds.
@@ -1936,6 +1944,11 @@ already: `GuideContractTest` / `GuideShotsTest` (`:core:graph`: every picture, l
       shell` → `panel-guide-tip`); light and dark, VoiceOver reads each item as its sentence; the tip's *Not Now* and
       *Open Guide* close it for good.
 - [ ] Website: `/guide/` and `/es/guide/` (Q29's widths and themes); the Features tile links there.
+- [ ] The pump on the Garmin watch (P3): the synthetic pump (`PUMP --es state more`) on a debug build with the watch
+      app in the simulator (Connect IQ simulator link, docs/DEVELOPMENT.md): the glance and page 1 show the active insulin
+      and "+35%" as the card's slot says it, and Aura's treatment field the drop and the amount; `PUMP --es state old`:
+      struck with its age (Aura: grey); `lost` / `PUMP --ez on false`: the pump places go, the card's metric comes back.
+      `adb logcat -s Sukrara.Garmin` shows the payload's `"pump"`.
 
 ## Q29 Website
 

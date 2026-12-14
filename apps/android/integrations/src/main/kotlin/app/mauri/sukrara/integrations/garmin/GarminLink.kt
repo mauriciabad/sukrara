@@ -10,11 +10,14 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.WatchDisplay
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseMetrics
@@ -351,6 +354,10 @@ class GarminLink(
     alerts: app.mauri.sukrara.core.model.AlertControls? = null,
     /** Each watch's own display settings for the app ([WatchSettingsStore]); a watch not listed follows the app. */
     private val watchDisplays: Flow<Map<Long, WatchDisplay>> = flowOf(emptyMap()),
+    /** The pump hub's state: the face's and the app's active insulin and the pump's state (docs/54 P3). */
+    private val pump: Flow<PumpState> = flowOf(PumpState()),
+    /** The card's words in the phone's language, for the pump's state (null = none: no pump on the watch). */
+    private val words: () -> CardWords? = { null },
 ) {
     private val _state = MutableStateFlow(GarminLinkState())
     val state: StateFlow<GarminLinkState> = _state.asStateFlow()
@@ -506,7 +513,7 @@ class GarminLink(
             combine(glucose, entries, sensor) { g, t, life -> Triple(g, t, life) },
             combine(unit, bands, hours) { u, b, h -> Triple(u, b, h) },
             today,
-            combine(graph, own, metrics, this.entries.open) { g, w, m, o -> Display(g, w, m, o) },
+            combine(graph, own, metrics, this.entries.open, pump) { g, w, m, o, ps -> Display(g, w, m, o, ps) },
         ) { (g, t, life), (u, b, h), day, d ->
             // THE kinds' order from the phone's own facts at this moment (a reading, a ring, a pen read's entry rebuild it)
             val kinds = if (d.open) runCatching { this.entries.facts() }.getOrDefault(KindFacts.NONE) else KindFacts.NONE
@@ -529,6 +536,7 @@ class GarminLink(
         val own: Map<Long, WatchDisplay>,
         val metrics: Map<Long, GlucoseMetrics>,
         val open: Boolean,
+        val pump: PumpState = PumpState(),
     )
 
     private suspend fun metrics(
@@ -559,6 +567,12 @@ class GarminLink(
         val end = from.atZone(clock.zone).plusDays(1).toInstant()
         val tir = GlucoseMetrics.of(day, from.epochSecond, now.epochSecond, bands.sane()).tir
         val share = tir.inRange.takeIf { tir.coverage >= TIR_COVERAGE }
+        // the pump as the card has it: its active insulin, its age and its state in the card's words
+        val nowS = now.epochSecond
+        val pump =
+            words()?.let { w ->
+                WatchPump.of(PumpCard.forCard(d.pump, nowS, t, d.graph.pumpParams()), nowS, unit, w, d.graph.pump.modeNames)
+            }
         val i =
             PayloadInputs(
                 g,
@@ -575,6 +589,7 @@ class GarminLink(
                 d.open,
                 kinds,
                 quiet = quiet,
+                pump = pump,
             )
         return Payloads(
             WatchProfile.entries.associateWith { WatchPayload.of(it, i) },

@@ -41,6 +41,32 @@ internal data class PumpSlot(
     val describe: String get() = "${kind.id} ${share?.let { "ring " + "%.2f".format(Locale.ROOT, it) } ?: "square"} $main · $sub"
 }
 
+/**
+ * The pump's first state as a watch says it in one place (contracts/watchface/payload `pump.m`): its [kind], the
+ * card's slot word or value ([word]: "Paused", "+35%", "Sleep", her own name) and its set [end] (epoch s, null = none).
+ */
+data class PumpStateWord(
+    val kind: OverrideKind,
+    val word: String,
+    val end: Long?,
+)
+
+/**
+ * [p]'s most important state at [now] as the card's slot says it, a bolus going in left out (active insulin covers it);
+ * null = none, or old data (the slots show no state then either).
+ */
+fun pumpStateWord(
+    p: PumpCard,
+    now: Long,
+    unit: GlucoseUnit,
+    w: CardWords,
+    names: Map<OverrideKind, String> = emptyMap(),
+): PumpStateWord? =
+    PumpSlots
+        .of(p, now, unit, w, names)
+        .firstOrNull { it.kind != OverrideKind.Bolus && it.kind != OverrideKind.Extended }
+        ?.let { s -> PumpStateWord(s.kind, s.sub.ifEmpty { s.main }, p.states.firstOrNull { it.kind == s.kind }?.end) }
+
 /** The pump's states in the header slots: what each says, which slots take them, and how one is drawn. */
 internal object PumpSlots {
     /** Whether the slots may show [p]'s states at [now]: only fresh data (a state without its age is never shown). */

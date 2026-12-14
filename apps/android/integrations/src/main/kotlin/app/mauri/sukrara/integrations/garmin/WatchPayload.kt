@@ -63,6 +63,8 @@ data class PayloadInputs(
     val watch: WatchDisplay = WatchDisplay(),
     /** How long an entry logged now quiets the alerts (the phone's Add treatment's quiet line). */
     val quiet: WatchQuiet = WatchQuiet.NONE,
+    /** The pump as the card has it (its active insulin, age and state: [WatchPump.of]); null = no pump card. */
+    val pump: WatchPump? = null,
 )
 
 /**
@@ -75,7 +77,7 @@ data class PayloadInputs(
  */
 object WatchPayload {
     /** The format's version (`v`); an app ignores a message of another version or another profile (`p`). */
-    const val VERSION = 6
+    const val VERSION = 7
 
     /**
      * History slots before the newest reading, per profile: the face and the field 3 h (their sparklines), the app 24 h
@@ -152,7 +154,8 @@ object WatchPayload {
         if (profile == WatchProfile.Field) return p
         if (profile == WatchProfile.Face) {
             // the face's treatment field is its own: always the card's rule, whatever the card's place says
-            p["last"] = last(state, i.treatments, nowS).takeIf { monitoring }
+            p["last"] = last(state, i.treatments, nowS, i.pump != null).takeIf { monitoring }
+            p["pump"] = i.pump?.takeIf { monitoring }?.let(::pump)
             p["sensor"] = sensor(state, i.countdownHours, i.sensor)
             p["tir"] = i.tir?.takeIf { monitoring }?.let { linkedMapOf("pct" to percent(it), "until" to i.dayEnd.epochSecond.toInt()) }
             return p
@@ -160,7 +163,8 @@ object WatchPayload {
         val metrics = if (monitoring) i.metrics else emptyMap()
         // the display settings as this watch shows them, resolved in one place: the last treatment follows them too
         val d = GarminDisplay.resolve(i.graph, i.watch)
-        p["last"] = last(state, i.treatments, nowS).takeIf { monitoring && d.graph.lastPlace != LastPlace.OFF }
+        p["last"] = last(state, i.treatments, nowS, i.pump != null).takeIf { monitoring && d.graph.lastPlace != LastPlace.OFF }
+        p["pump"] = i.pump?.takeIf { monitoring }?.let(::pump)
         p["sensor"] = sensor(state, i.countdownHours, i.sensor)
         p["tx"] = tx(if (monitoring) i.treatments else emptyList(), nowS)
         p["ranges"] = RANGES.map { w -> metrics[w]?.takeIf { it.tir.coverage >= METRIC_COVERAGE }?.let { range(w, it) } }
@@ -251,7 +255,7 @@ object WatchPayload {
         return linkedMapOf(
             "t" to day.map { it.at.epochSecond.toInt() },
             "k" to day.map { it.kind.id },
-            "a" to day.map { round2(it.amount) },
+            "a" to day.map { exact(it.amount) },
             "i" to day.map { it.id.take(ID_CHARS) },
         )
     }
@@ -327,7 +331,7 @@ object WatchPayload {
             val mine = recent.filter { it.kind == kind }
             val usual =
                 mine
-                    .groupBy { round2(it.amount) }
+                    .groupBy { exact(it.amount) }
                     .entries
                     .sortedWith(
                         compareByDescending<Map.Entry<Float, List<Treatment>>> { it.value.size }.thenByDescending { e ->
@@ -344,7 +348,7 @@ object WatchPayload {
                 }?.takeIf { it.second > 0 }
             kind.id to
                 linkedMapOf(
-                    "last" to mine.maxByOrNull { it.at }?.let { round2(it.amount) },
+                    "last" to mine.maxByOrNull { it.at }?.let { exact(it.amount) },
                     "usual" to usual,
                     "q" to q?.let { (s, min) -> linkedMapOf("side" to s, "min" to min) },
                 )
@@ -423,6 +427,7 @@ object WatchPayload {
         state: GlucoseState,
         treatments: List<Treatment>,
         nowS: Long,
+        pump: Boolean = false,
     ): Map<String, Any?>? {
         val rule = muteRuleOf(state.alerts)
         val status = state.alerts.status
@@ -431,7 +436,15 @@ object WatchPayload {
 
         fun at(s: Long): Map<String, Any?>? {
             val st = if (taken != null && s >= taken.until) CardStatus.None else status
-            val info = LastTreatment.of(logged, rule, st, s) ?: return null
+            val found = LastTreatment.of(logged, rule, st, s) ?: return null
+            // a pump card's slot: never rapid insulin (the pump's active insulin covers it), its carbs riding along
+            // take its place (GlucoseCard.pumpLast)
+            val info =
+                if (pump && found.tr.kind == TreatmentKind.RapidInsulin) {
+                    found.carbs?.let { LastTreatment.Info(it.tr, it.until) } ?: return null
+                } else {
+                    found
+                }
             val items = listOfNotNull(info, info.carbs)
             return linkedMapOf(
                 "t" to items.maxOf { it.tr.at.epochSecond }.toInt(),
@@ -440,7 +453,7 @@ object WatchPayload {
                     items.map {
                         linkedMapOf(
                             "k" to it.tr.kind.id,
-                            "a" to round2(it.tr.amount),
+                            "a" to exact(it.tr.amount),
                             "t" to
                                 it.tr.at.epochSecond
                                     .toInt(),
@@ -517,4 +530,23 @@ object WatchPayload {
     internal fun percent(share: Double): Int = if (share >= 1.0) 100 else floor(share * 100).toInt().coerceIn(0, 99)
 
     private fun round2(x: Double): Float = (Math.round(x * 100) / 100.0).toFloat()
+
+    /**
+     * An amount exactly as dosed (contracts/treatments/amounts.json, #298): to 0.001 u, a stored float's noise gone
+     * (a MiniMed's 1.725 u stays 1.725).
+     */
+    internal fun exact(x: Double): Float = (Math.round(x * 1000) / 1000.0).toFloat()
+
+    /**
+     * The face's and the app's `pump` ([WatchPump]): its time, when it turns old and lost, its active insulin (null =
+     * none sent) and its state while fresh (`m`: kind, word, its set end or −1).
+     */
+    internal fun pump(w: WatchPump): Map<String, Any?> =
+        linkedMapOf(
+            "t" to w.t.toInt(),
+            "old" to w.old.toInt(),
+            "lost" to w.lost.toInt(),
+            "iob" to w.iob?.let(::exact),
+            "m" to w.mode?.let { m -> linkedMapOf("k" to m.k, "w" to m.w, "until" to (m.until?.toInt() ?: NEVER)) },
+        )
 }

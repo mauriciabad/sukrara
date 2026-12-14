@@ -123,9 +123,93 @@ module AppParts {
         }
     }
 
+    // a drop (active insulin's mark) centred on [x], [y], [s] tall (app.js drop)
+    const DROP = [0, -50, 22, -18, 32, 2, 31, 20, 22, 33, 8, 40, -8, 40, -22, 33, -31, 20, -32, 2, -22, -18];
+
+    function drop(g as AppG, x as Numeric, y as Numeric, s as Numeric, col as Number) as Void {
+        var pts = [] as Array;
+        for (var i = 0; i < DROP.size(); i += 2) {
+            pts.add(x + DROP[i] * s / 100.0);
+            pts.add(y + DROP[i + 1] * s / 100.0);
+        }
+        g.p(pts, col, 1.0);
+    }
+
+    // the pump's active insulin in a ring's room (app.js iobStack): its drop over the amount ("2.4u"); old: the amount
+    // struck, grey, over its age ("15m")
+    function iobStack(g as AppG, cx as Numeric, cy as Numeric, size as Numeric, text as String, old as Boolean, ago as Number, role as Number) as Void {
+        var cap = AppDraw.capOf(role);
+        var ms = size * 0.3 < cap * 0.8 ? size * 0.3 : cap * 0.8;
+        var gap = cap * 0.3;
+        var s = text + "u";
+        if (!old) {
+            var y0 = cy - (ms + gap + cap) / 2;
+            drop(g, cx, y0 + ms / 2, ms, AppMath.pal("rapid"));
+            g.w(cx, y0 + ms + gap + cap, s, role, AppMath.INK, MIDDLE);
+            return;
+        }
+        var y1 = cy - (2 * cap + gap) / 2;
+        var h0 = AppDraw.ww(s, role) / 2;
+        g.w(cx, y1 + cap, s, role, AppMath.SOFT, MIDDLE);
+        g.line(cx - h0 - 1, y1 + cap / 2, cx + h0 + 1, y1 + cap / 2, AppMath.SOFT, 2);
+        var parts = AppMath.timeSince(ago);
+        g.w(cx, y1 + 2 * cap + gap, parts.size() > 1 ? parts[0] + parts[1] : parts[0], role, AppMath.SOFT, MIDDLE);
+    }
+
+    // the pump's state's colour (app.js modeCol)
+    function modeCol(k as String) as Number {
+        return k.equals("stopped") || k.equals("pauseOver") ? AppMath.pal("low") : k.equals("more") ? 0xFFD045
+            : k.equals("less") ? AppMath.pal("long") : k.equals("sleep") ? 0x9FA8DA : AppMath.SOFT;
+    }
+
+    // the pump's state in a ring's room (app.js modeStack): a square in its colour over its word or value; a word too
+    // wide for the room on two lines at its first space, the square left of the first
+    function modeStack(g as AppG, cx as Numeric, cy as Numeric, size as Numeric, k as String, w as String, role as Number) as Void {
+        var cap = AppDraw.capOf(role);
+        var ms = (size * 0.3 < cap * 0.8 ? size * 0.3 : cap * 0.8) * 0.8;
+        var gap = cap * 0.3;
+        var col = modeCol(k);
+        var sp = w.find(" ");
+        if (sp == null || sp == 0 || AppDraw.ww(w, role) <= size + 8) {
+            var y0 = cy - (ms + gap + cap) / 2;
+            g.r(cx - ms / 2, y0, ms, ms, ms * 0.25, col, 1.0, 0);
+            g.w(cx, y0 + ms + gap + cap, w, role, col, MIDDLE);
+            return;
+        }
+        var a = w.substring(0, sp) as String;
+        var y1 = cy - (2 * cap + gap) / 2;
+        var mx = cx - AppDraw.ww(a, role) / 2 - 1.5;
+        g.r(mx - ms / 2, y1 + cap / 2 - ms / 2, ms, ms, ms * 0.25, col, 1.0, 0);
+        g.w(mx + ms / 2 + 3, y1 + cap, a, role, col, START);
+        g.w(cx, y1 + 2 * cap + gap, w.substring(sp + 1, w.length()) as String, role, col, MIDDLE);
+    }
+
+    // a place's width (app.js placeW): a ring's room [w], or the pump's words where they are wider
+    function placeW(s as Array, w as Numeric, role as Number) as Float {
+        var t = 0.0;
+        if ("iob".equals(s[0])) {
+            t = AppDraw.ww((s[1] as String) + "u", role) + 2;
+        } else if ("mode".equals(s[0])) {
+            var m = s[2] as String;
+            var sp = m.find(" ");
+            t = AppDraw.ww(m, role);
+            if (sp != null && sp > 0 && t > w + 8) {
+                var a = AppDraw.ww(m.substring(0, sp) as String, role) + AppDraw.capOf(role) * 0.64 + 3;
+                var b = AppDraw.ww(m.substring(sp + 1, m.length()) as String, role);
+                t = a > b ? a : b;
+            }
+            t += 2;
+        }
+        return (t > w ? t : w).toFloat();
+    }
+
     function drawSlot(g as AppG, d as AppData, s as Array, cx as Numeric, cy as Numeric, r as Numeric, sw as Numeric, nfs as Numeric, role as Number) as Void {
         if ("last".equals(s[0])) {
             lastStack(g, cx, cy, 2 * r + sw, s[1] as String, s[2] as Number, role);
+        } else if ("iob".equals(s[0])) {
+            iobStack(g, cx, cy, 2 * r + sw, s[1] as String, s[2] as Boolean, s[3] as Number, role);
+        } else if ("mode".equals(s[0])) {
+            modeStack(g, cx, cy, 2 * r + sw, s[1] as String, s[2] as String, role);
         } else {
             ring(g, d, cx, cy, r, sw, s[1] as Dictionary, nfs);
         }
@@ -233,11 +317,16 @@ module AppParts {
         var sw = 5;
         var w = 2 * rr + sw;
         var n = d.slots.size() < 2 ? d.slots.size() : 2;
-        var need = 2 * w + 6 + 10;
+        // each place's width: a ring's, or the pump's words where they are wider
+        var pw = [w.toFloat(), w.toFloat()] as Array<Float>;
+        for (var i = 0; i < n; i++) {
+            pw[i] = placeW(d.slots[i] as Array, w, GL);
+        }
+        var need = pw[0] + pw[1] + 6 + 10;
         var floor = fs - 12;
         if (x1 - (x0 + width("288", true, floor)) < need) {
             n = n < 1 ? n : 1;
-            need = w + 10;
+            need = pw[0] + 10;
         }
         var str = AppMath.fmtG(d.g as Number, d.unit);
         while (fs > floor && x1 - (x0 + width(str, d.rate != null, fs)) < need) {
@@ -247,9 +336,9 @@ module AppParts {
         var room = x1 - (x0 + width(str, d.rate != null, fs) + 10);
         var left = x1.toFloat();
         var m = 0;
-        for (; m < n && room >= w; m++) {
-            left -= w + 6;
-            room -= w + 6;
+        for (; m < n && room >= pw[m]; m++) {
+            left -= pw[m] + 6;
+            room -= pw[m] + 6;
         }
         left += 6;
         // the row under the value: the reading's time when late, Sukrara's pill (1.5 caps tall), then the outbox's line
@@ -280,8 +369,8 @@ module AppParts {
         value(g, d, x0, vy, fs, START, true, null);
         var x = x1;
         for (var i = 0; i < m; i++) {
-            drawSlot(g, d, d.slots[i] as Array, x - w / 2.0, sy, rr, sw, 23, GL);
-            x -= w + 6;
+            drawSlot(g, d, d.slots[i] as Array, x - pw[i] / 2.0, sy, rr, sw, 23, GL);
+            x -= pw[i] + 6;
         }
         if (tx != null) {
             g.w(tx, cy + gc / 2, d.readAt, GL, AppMath.SOFT, START);

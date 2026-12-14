@@ -60,6 +60,8 @@ class AuraFace {
       lastKind: String(g('lastKind', 'rapid')),
       lastAmount: g('lastAmount', 2),
       lastAgo: Number(g('lastAgo', 80)),
+      // the pump (docs/54 P3): { iob: its active insulin as the card writes it ("2.4"), old: its data is old }; null = none
+      pump: g('pump', null),
       steps: Number(g('steps', 6420)),
       phone: b('phone', true),
       // which app to update (the payload's version rule, SPEC.md §6.6b): none, phone (Sukrara on the phone is older),
@@ -912,10 +914,15 @@ class AuraFace {
         case 'noPhone': return [i('phoneOff'), gp(5), t(W.noPhone)];
         case 'treatment': {
           const r = [];
+          // a pump's active insulin first: its drop and amount in rapid's colour, grey once old
+          if (c.pump && c.pump.iob) {
+            const ic = c.pump.old ? pal.soft : pal.rapid;
+            r.push(i('drop', ic), gp(4), t(amt({ k: 'rapid', a: c.pump.iob }), ic, 600));
+          }
           if (!lastItems.length) return r;
           lastItems.forEach((it, n) => {
             const kc = pal[it.k] || pal.rapid;
-            if (n) r.push(gp(8));
+            if (n || r.length) r.push(gp(8));
             r.push(i(it.k, kc), gp(4), t(amt(it), kc, 600));
           });
           r.push(gp(9), t(dur(lastAgo), pal.soft));

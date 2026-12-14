@@ -28,6 +28,11 @@ export const SCREENS = {
 		title: L('Glance', 'Widget en un vistazo'),
 		note: L('Value, trend and time in range as you scroll.', 'Valor, tendencia y tiempo en rango al pasar.'),
 	},
+	appPump: {
+		cfg: { screen: 'appA', pump: true },
+		title: L('With a pump', 'Con bomba'),
+		note: L('Active insulin first, then the pump’s mode, as on the phone.', 'Primero la insulina activa y luego el modo de la bomba, como en el móvil.'),
+	},
 	app: {
 		cfg: { screen: 'appA' },
 		title: L('Your glucose', 'Tu glucosa'),

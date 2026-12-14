@@ -857,6 +857,13 @@ class AuraModel {
         } else if (key.equals("treatment")) {
             var r = [];
             var items = inp.lastItems;
+            // a pump's active insulin first (docs/54 P3): its drop and amount in rapid's colour, grey once old
+            if (inp.iob != null) {
+                var ic = inp.iobOld ? soft : c("rapid");
+                r.add(["i", "drop", ic]);
+                r.add(["g", 4]);
+                r.add(["s", AuraWords.amount(lang, "rapid", inp.iob as String), ic, 600]);
+            }
             if (items.size() == 0) {
                 return r;
             }
@@ -864,7 +871,7 @@ class AuraModel {
                 var it = items[n] as Array;
                 var k = it[0] as String;
                 var kc = pal[k] != null ? c(k) : c("rapid");
-                if (n > 0) {
+                if (n > 0 || r.size() > 0) {
                     r.add(["g", 8]);
                 }
                 r.add(["i", k, kc]);

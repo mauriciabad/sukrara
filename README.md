@@ -115,6 +115,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Reminds you to change the set (Android): the evening it's due at 20:00 and once more the next evening, with *Changed
   now*, *Snooze 1 h* and *Turn off*; your own reminders on the Pump page. A new reservoir with no set change asks
   once *Did you change the set too?* (*Yes, now* / *No, only insulin*).
+  On a Garmin watch: active insulin and the pump's mode in the watch app's glance and page, active insulin in Sukrara
+  Aura's treatment field, struck through (or grey) once the pump's data is old; amounts exactly as dosed there too.
 - Everything stays on your phone by default.
 - [Planned]: Define a formal open standard for sharing glucose over Nostr.
 

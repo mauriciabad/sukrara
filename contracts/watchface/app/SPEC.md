@@ -40,6 +40,7 @@ every draw); never an old value as current; never colour alone; Aura's palette, 
 for the app, 3 h every 5 min for the data field), `tr` (treatments in the window `{m, k: rapid / long / carbs, a}`), `pill` (Aura's: `{k, text, filled, icon}`), `clock`,
 `sensorDays`, `sensorState` (`ok` / `warmup` …, Aura's sensor states), `tir1` / `tir7` (`{pct, split}` per band: the
 phone's metrics as set, in the card's priority), `slot` (the watch's last treatment, §8: `{k, m, a}` or null),
+`pump` (§8b: `{text, old, ago, k, word}` or null),
 `order` (the kinds' order, §5). Settings (§9) arrive resolved per watch.
 
 ## 3. The glance (`S.glance`)
@@ -206,6 +207,23 @@ phone away). Drawn as a stack the size of a ring (`lastStack`): the kind's mark 
 colour, then the time since in Sukrara's short durations, split over two lines from 1 h ("1h" / "5m"). Long-acting
 shows on the watch when it shows on the widget: a change to the rule changes both.
 
+## 8b. The pump (docs/54 P3)
+
+A pump user's places follow the card's pump card (docs/50 "Slots and their priority"): **active insulin first** (the
+card's shape), then the pump's **state** while it runs, then the last treatment (never rapid insulin: the pump's active
+insulin covers it; the meal's carbs keep their place), then the main metric; no `else`, no second metric. So page 1
+and the glance show active insulin on the right and the state, else the carbs, else the main metric on the left.
+- **Active insulin** (`iobStack`, a ring's room): a drop in rapid insulin's colour over the amount as the card writes it
+  ("2.4u", "0.25u": `SukraraFace.units`). **Old** (the pump's data past its source's step, the payload's `old`): the
+  drop's outline left of the amount struck through, both grey, its age under it ("15m"), as the card's "22m ago".
+  **Lost** (`lost`, the card's "no data"): no pump place; the places are a phone's without a pump until the next message.
+  A source that sends no active insulin (the iLet): no such place, its state first.
+- **The state** (`modeStack`): a small square in the state's colour (a stop red, more insulin amber, less violet, sleep
+  indigo, a pause or the automation's limit grey) over its word or value as the phone's card says it, in the phone's
+  language (*Paused*, *Stopped*, *Sleep*, "+35%", her own name); a word wider than the place goes on two lines at its
+  first space. It goes when the pump's data turns old or at its set end (the phone's next message says what follows).
+- Nothing to set: the places follow the phone (no pump on the phone, no pump place); no phone path on the watch.
+
 ## 9. Data field (`S.df*`)
 
 Its own store app; the phone sends it its own data (≤ 3 h). No input. Label *GLUCOSE* (xtiny, soft), the reading's time
@@ -262,7 +280,8 @@ amount → hold to log (let go: back to the amount; BACK: the list) → logged (
 open (the app's alert) / Treatment (the amount) / Remind less / Mute (toast, close) / dismiss. The app's alert → Treatment / Remind less ↔ Remind as
 usual / Mute (lengths) / BACK (the alert stays on the phone). Data field: no input; its alert dismisses as Garmin's do.
 Another version (§4.4) → *Open on phone* (*Look at your phone*, 5 s) / BACK; it leaves by itself at the first payload
-of this version.
+of this version. The pump's places (§8b) have no input of their own: they come with a pump linked on the phone and go
+when it is unlinked, its data is lost, or (the state) when it ends; old data is struck with its age.
 
 ## 13. Decided, and open
 

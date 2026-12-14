@@ -291,6 +291,12 @@ var WL = (function () {
       last: lastTreatment(tr), lang: c.lang || 'en',
       slot: watchLast(tr, c), order: kindOrder(scn, c)
     };
+    // a pump user (c.pump: true, or app.js's pump input): its active insulin and state first, the last treatment
+    // never rapid insulin (the pump card's rule, SPEC §8b)
+    if (c.pump) {
+      out.pump = c.pump === true ? { text: '2.4', old: false, ago: 2, k: 'more', word: '+35%' } : c.pump;
+      if (out.slot && out.slot.k === 'rapid') out.slot = null;
+    }
     // a payload of another version (c.update: 'phone' / 'app'): its glucose alone, nothing else of it
     if (c.update) Object.assign(out, { update: c.update, rate: NaN, hist: [{ m: 0, v: out.g }], tr: [], pill: null, last: null, slot: null });
     return out;
@@ -516,16 +522,78 @@ var WL = (function () {
     g.t(x0 + ms + 3, y0 + cap, parts[0], { f: f, fill: PAL.ink, anchor: 'start' });
     g.t(cx, y0 + 2 * cap + gap, parts[1], { f: f, fill: PAL.soft });
   }
-  // the card's places in priority: main, last treatment (never dimmed), second (dimmed), third
+  // a drop (active insulin's mark) centred on x, y, [s] tall
+  var DROP = [[0, -0.5], [0.22, -0.18], [0.32, 0.02], [0.31, 0.2], [0.22, 0.33], [0.08, 0.4], [-0.08, 0.4], [-0.22, 0.33],
+    [-0.31, 0.2], [-0.32, 0.02], [-0.22, -0.18]];
+  function drop(g, x, y, s, col) {
+    g.p(DROP.map(function (q, i) { return (i ? 'L' : 'M') + r1(x + q[0] * s) + ' ' + r1(y + q[1] * s); }).join('') + 'Z', { fill: col });
+  }
+  // the pump's active insulin in a ring's room (the card's shape, docs/54 P3): its drop over the amount ("2.4u"); old:
+  // the amount struck, grey, over its age ("15m")
+  function iobStack(g, cx, cy, size, p, f) {
+    f = f || 'xtiny';
+    var cap = capOf(f), ms = Math.min(size * 0.3, cap * 0.8), gap = cap * 0.3, s = p.text + 'u';
+    if (!p.old) {
+      var y0 = cy - (ms + gap + cap) / 2;
+      drop(g, cx, y0 + ms / 2, ms, PAL.rapid);
+      g.t(cx, y0 + ms + gap + cap, s, { f: f, fill: PAL.ink });
+      return;
+    }
+    var y1 = cy - (2 * cap + gap) / 2, h0 = ww(s, f) / 2;
+    g.t(cx, y1 + cap, s, { f: f, fill: PAL.soft });
+    g.p('M' + r1(cx - h0 - 1) + ' ' + r1(y1 + cap / 2) + 'H' + r1(cx + h0 + 1), { stroke: PAL.soft, sw: 2 });
+    g.t(cx, y1 + 2 * cap + gap, timeSince(p.ago).join(''), { f: f, fill: PAL.soft });
+  }
+  // the pump's state's colour (the card's slot: a stop red, more insulin amber, less violet, sleep indigo, else grey)
+  function modeCol(k) {
+    return k === 'stopped' || k === 'pauseOver' ? PAL.low : k === 'more' ? '#FFD045' : k === 'less' ? PAL.long : k === 'sleep' ? '#9FA8DA' : PAL.soft;
+  }
+  // the pump's state in a ring's room: a square in its colour over its word or value ("Paused", "+35%"); a word too
+  // wide for the room on two lines at its first space, the square left of the first
+  function modeStack(g, cx, cy, size, p, f) {
+    f = f || 'xtiny';
+    var cap = capOf(f), ms = Math.min(size * 0.3, cap * 0.8) * 0.8, gap = cap * 0.3, col = modeCol(p.k), w = p.word;
+    var sp = w.indexOf(' '), two = ww(w, f) > size + 8 && sp > 0;
+    if (!two) {
+      var y0 = cy - (ms + gap + cap) / 2;
+      g.r(cx - ms / 2, y0, ms, ms, ms * 0.25, { fill: col });
+      g.t(cx, y0 + ms + gap + cap, w, { f: f, fill: col });
+      return;
+    }
+    var a = w.slice(0, sp), b = w.slice(sp + 1), y1 = cy - (2 * cap + gap) / 2, mx = cx - ww(a, f) / 2 - 1.5;
+    g.r(mx - ms / 2, y1 + cap / 2 - ms / 2, ms, ms, ms * 0.25, { fill: col });
+    g.t(mx + ms / 2 + 3, y1 + cap, a, { f: f, fill: col, anchor: 'start' });
+    g.t(cx, y1 + 2 * cap + gap, b, { f: f, fill: col });
+  }
+  // the card's places in priority: main, last treatment (never dimmed), second (dimmed), third. A pump's (the card's
+  // pump card, docs/54 P3): its active insulin, its state, the last treatment, then the metrics
   function metricSlots(d, c) {
     if (d.mets) return d.mets;
-    var list = [{ kind: 'ring', tir: d.tir1 }];
+    var list = [];
+    if (d.pump && d.pump.text) list.push({ kind: 'iob', pump: d.pump });
+    if (d.pump && d.pump.k) list.push({ kind: 'mode', pump: d.pump });
+    if (!d.pump) list.push({ kind: 'ring', tir: d.tir1 });
     if (d.slot) list.push({ kind: 'last', slot: d.slot });
+    if (d.pump) list.push({ kind: 'ring', tir: d.tir1 });
     list.push({ kind: 'ring', tir: d.tir7, dim: true });
     return list;
   }
+  // a place's width: a ring's room [w], or the pump's words where they are wider
+  function placeW(m, w, f) {
+    var t = 0;
+    if (m.kind === 'iob') t = ww(m.pump.text + 'u', f) + 2;
+    else if (m.kind === 'mode') {
+      var s = m.pump.word, sp = s.indexOf(' ');
+      t = ww(s, f);
+      if (sp > 0 && t > w + 8) t = Math.max(ww(s.slice(0, sp), f) + capOf(f) * 0.64 + 3, ww(s.slice(sp + 1), f));
+      t += 2;
+    }
+    return Math.max(t, w);
+  }
   function drawSlot(g, m, cx, cy, r, sw, nfs, f) {
     if (m.kind === 'last') lastStack(g, cx, cy, 2 * r + sw, m.slot, f);
+    else if (m.kind === 'iob') iobStack(g, cx, cy, 2 * r + sw, m.pump, f);
+    else if (m.kind === 'mode') modeStack(g, cx, cy, 2 * r + sw, m.pump, f);
     else ring(g, cx, cy, r, sw, m.tir, '', { dim: m.dim, nfs: nfs, order: m.order });
   }
   // Sukrara's pill: its mark and words in the role o.f (xtiny; the glance's glance font), as tall as the words' cap
@@ -1029,12 +1097,14 @@ var WL = (function () {
       // The places are decided per class with the widest value (288 and its arrow) at the smallest size (58 → 46; 54 →
       // 42 with a row under it), so they never change with the reading; a glance too narrow even then shows the main
       // place only, always. The value then takes the largest size that fits beside them (SPEC §14.1)
-      var mets = metricSlots(d, c).slice(0, 2), need = 2 * W + gapR + 10, floor = fs - 12;
-      if (X1 - (X0 + valueWidth({ g: 288, unit: d.unit, rate: 1 }, floor)) < need) { mets = mets.slice(0, 1); need = W + 10; }
+      // each place's width: a ring's, or the pump's words where they are wider
+      var mets = metricSlots(d, c).slice(0, 2), pw = [0, 1].map(function (i) { return mets[i] ? placeW(mets[i], W, 'glance') : W; });
+      var need = pw[0] + pw[1] + gapR + 10, floor = fs - 12;
+      if (X1 - (X0 + valueWidth({ g: 288, unit: d.unit, rate: 1 }, floor)) < need) { mets = mets.slice(0, 1); need = pw[0] + 10; }
       while (fs > floor && X1 - (X0 + valueWidth(d, fs)) < need) fs -= 2;
       // the places that fit beside the value, from the right edge (their centres); [left]: the last one's left edge
       var room = X1 - (X0 + valueWidth(d, fs) + 10), xs = [], left = X1;
-      for (var i = 0; i < mets.length && room >= W; i++) { xs.push(left - W / 2); left -= W + gapR; room -= W + gapR; }
+      for (var i = 0; i < mets.length && room >= pw[i]; i++) { xs.push(left - pw[i] / 2); left -= pw[i] + gapR; room -= pw[i] + gapR; }
       left += gapR;
       // the row under the value: the reading's time when late, Sukrara's pill (1.5 caps tall), then the outbox's line
       // (Waiting for the phone, Sent, The phone has a question) where it fits after the rest

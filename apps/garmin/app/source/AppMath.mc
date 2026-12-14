@@ -126,11 +126,10 @@ module AppMath {
         return [((m + 720) / 1440) + "d"];
     }
 
-    // an amount with its unit: "4.5u", "30g"
+    // an amount with its unit, exactly as dosed: "4.5u", "1.725u", "30g" (#298)
     function amt(k as String, a as Numeric) as String {
-        var f = a.toFloat();
-        var s = f == f.toNumber() ? f.toNumber().toString() : f.format("%.1f");
-        return s + (k.equals("carbs") ? "g" : "u");
+        var c = k.equals("carbs");
+        return SukraraFace.amount(a, c) + (c ? "g" : "u");
     }
 }
 

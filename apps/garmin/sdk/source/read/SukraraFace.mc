@@ -4,9 +4,9 @@
 import Toybox.Lang;
 import Toybox.StringUtil;
 
-// What a watch face makes of Sukrara's payload (https://sukrara.mauri.app/schemas/watch-payload.json, version 6) at
+// What a watch face makes of Sukrara's payload (https://sukrara.mauri.app/schemas/watch-payload.json, version 7) at
 // the watch time it draws: the value in the person's unit, LO / HI, its age and freshness, the trend, what Sukrara
-// asks, the last treatment, the sensor, today's time in range. Every age is worked out again at every draw from the
+// asks, the last treatment, the pump's active insulin and state, the sensor, today's time in range. Every age is worked out again at every draw from the
 // payload's absolute times, so an old value is never shown as current. Sukrara on the phone decides everything; this
 // only counts time.
 //
@@ -14,7 +14,7 @@ import Toybox.StringUtil;
 (:background :glance)
 module SukraraFace {
     // the payload version this barrel reads; the barrel's major version is the same number
-    const VERSION = 6;
+    const VERSION = 7;
     // the freshness steps, seconds since the reading: from LATE_S its age is shown, from STRUCK_S it is struck through
     // and grey without the trend, from GONE_S there is no value ("No reading since"), from NO_CHART_S no chart
     const LATE_S = 90;
@@ -187,6 +187,43 @@ module SukraraFace {
         return null;
     }
 
+    // A treatment's amount as dosed, without its unit ("4.5", "1.725", "30"): insulin to 0.001 u with trailing zeros
+    // dropped (a pump's 0.025 u steps), [carbs] whole grams; a stored float's noise never shows as a decimal.
+    function amount(a as Numeric, carbs as Boolean) as String {
+        var m = (a.toFloat().abs() * (carbs ? 1 : 1000) + 0.5).toNumber();
+        if (carbs) {
+            return m.toString();
+        }
+        var f = m % 1000;
+        var s = (m / 1000).toString();
+        if (f == 0) {
+            return s;
+        }
+        var d = f.format("%03d");
+        while (d.substring(d.length() - 1, d.length()).equals("0")) {
+            d = d.substring(0, d.length() - 1);
+        }
+        return s + "." + d;
+    }
+
+    // Active insulin as Sukrara writes it, without its unit ("0.25", "2.4", "12", "-0.3"): two decimals under 1, one
+    // from 1, trailing zeros dropped.
+    function units(a as Float) as String {
+        var m = (a.abs() * 1000 + 0.5).toNumber();
+        var c = (m + 5) / 10;
+        var s;
+        if (c < 100) {
+            if (c == 0) {
+                return "0";
+            }
+            s = "0." + (c % 10 == 0 ? (c / 10).toString() : c.format("%02d"));
+        } else {
+            var t = (m + 50) / 100;
+            s = (t / 10).toString() + (t % 10 == 0 ? "" : "." + (t % 10));
+        }
+        return (a < 0 ? "-" : "") + s;
+    }
+
     // The payload at one watch time. Times are the watch clock's (epoch s), the phone's clock lead already applied.
     // (:sukraraFace): what a face draws with (text, trend, level); Sukrara's watch app and data field leave them out
     // (their jungles exclude sukraraFace: the app's glance has 64 KB). Named for the barrel, so it never clashes with an
@@ -228,6 +265,13 @@ module SukraraFace {
 
         var tir as Number? = null; // today's time in range on the phone, whole %; null = not enough data
 
+        // --- the pump (pumpAt null: no pump, or its data is lost) ---
+        var pumpAt as Number? = null; // its data's time
+        var iob as Float? = null; // its active insulin, units; null = its source sends none
+        var iobOld as Boolean = false; // its data is old: struck, its age beside it (as Sukrara's card)
+        var mode as String? = null; // its state while fresh: stopped, pauseOver, paused, limited, manual, more, less, sleep
+        var modeWord as String? = null; // the state as Sukrara's card says it: "Paused", "+35%", "Sleep", her own name
+
         // [payload] a valid payload, [skew] SukraraFace.skewOf at its arrival, [now] the watch time.
         function initialize(payload as Dictionary, skew as Number, now as Number) {
             self.now = now;
@@ -263,6 +307,24 @@ module SukraraFace {
             sensorAt(dict(p.get("sensor")), g, t, skew);
             var x = dict(p.get("tir"));
             tir = x != null && t < (x.get("until") as Number) ? x.get("pct") as Number : null;
+            readPump(dict(p.get("pump")), t, skew);
+        }
+
+        // the pump until its data is lost: old from `old`, its state only while fresh and until its set end
+        private function readPump(x as Dictionary<String, Object?>?, t as Number, skew as Number) as Void {
+            if (x == null || t >= (x.get("lost") as Number)) {
+                return;
+            }
+            pumpAt = (x.get("t") as Number) - skew;
+            var u = x.get("iob");
+            iob = u != null ? (u as Numeric).toFloat() : null;
+            iobOld = t >= (x.get("old") as Number);
+            var m = dict(x.get("m"));
+            var end = m != null ? m.get("until") : null;
+            if (m != null && !iobOld && !(end instanceof Number && end != -1 && t >= end)) {
+                mode = m.get("k") as String;
+                modeWord = m.get("w") as String;
+            }
         }
 
         // [x] as a payload's dictionary, null when it isn't one

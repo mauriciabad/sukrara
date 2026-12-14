@@ -22,6 +22,8 @@ class AuraInput {
     var left as Float? = 25.0; // minutes left of a quiet / mute; null = no end
     var lastItems as Array = [["rapid", 2]] as Array; // the last treatment: [kind (rapid, long, carbs), amount]
     var lastAgo as Float = 80.0; // minutes since it
+    var iob as String? = null; // the pump's active insulin as the card writes it ("2.4"); null = no pump (or none sent)
+    var iobOld as Boolean = false; // its data is old: dimmed
     var warm as Float = 0.45; // warm-up done, 0..1
     var readyMin as Float? = null; // minutes until the sensor is ready (null: (1 - warm) h, the reference's fake)
     var sensorLeft as Float? = null; // hours left of the sensor's life (null: the reference's, 5 when ending, else 225.6)

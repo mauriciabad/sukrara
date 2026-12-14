@@ -812,6 +812,55 @@
    }
   },
   {
+   "id": "fields-pump",
+   "group": "fields",
+   "title": "A pump user after a meal",
+   "expect": "The treatment field starts with the pump's active insulin: the drop and 2.4u in rapid insulin's colour, then the meal's carbs ● 45g and 35m in grey; the meal's insulin is the pump's, so no ▼.",
+   "cfg": {
+    "glucose": 118,
+    "rate": 0.3,
+    "topField": "sunset",
+    "fields": [
+     "tir",
+     "treatment"
+    ],
+    "pump": {
+     "iob": "12.6"
+    },
+    "last": {
+     "items": [
+      {
+       "k": "carbs",
+       "a": "45"
+      }
+     ],
+     "ago": 35
+    }
+   }
+  },
+  {
+   "id": "fields-pump-old",
+   "group": "fields",
+   "title": "A pump user, the pump's data old",
+   "expect": "The pump's data is old: the drop and 0.25u in grey; nothing else logged, so no time after it.",
+   "cfg": {
+    "glucose": 118,
+    "rate": 0.3,
+    "topField": "sunset",
+    "fields": [
+     "tir",
+     "treatment"
+    ],
+    "pump": {
+     "iob": "0.25",
+     "old": true
+    },
+    "last": {
+     "items": []
+    }
+   }
+  },
+  {
    "id": "fields-meal-steps",
    "group": "fields",
    "title": "A meal beside steps",

@@ -173,6 +173,8 @@ module AuraWatch {
         i.left = r.statusUntil != null ? AuraMath.max(0, r.statusUntil - now) / 60.0 : null;
         i.lastItems = r.lastItems != null ? r.lastItems : [];
         i.lastAgo = r.lastAt != null ? AuraMath.max(0, now - r.lastAt) / 60.0 : 0.0;
+        i.iob = r.iob;
+        i.iobOld = r.iobOld;
         if (r.warmFrom != null && r.warmUntil != null && r.warmUntil > r.warmFrom) {
             i.warm = AuraMath.clamp((now - r.warmFrom) / (r.warmUntil - r.warmFrom).toFloat(), 0, 1);
             i.readyMin = AuraMath.max(0, r.warmUntil - now) / 60.0;

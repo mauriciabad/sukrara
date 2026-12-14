@@ -36,6 +36,8 @@ var AppInput = (function () {
     var order = x.ro.map(function (i) { return BANDS[i]; });
     d.mets = x.slots.map(function (s) {
       if (s[0] === 'last') return { kind: 'last', slot: { k: s[1], m: s[2] } };
+      if (s[0] === 'iob') return { kind: 'iob', pump: { text: s[1], old: s[2], ago: s[3] } };
+      if (s[0] === 'mode') return { kind: 'mode', pump: { k: s[1], word: s[2] } };
       var m = s[1], split = [0, 0, 0, 0, 0, 0, 0];
       if (m.k === 'tir' && m.b) m.b.forEach(function (v, i) { split[i] = v; });
       return { kind: 'ring', tir: { pct: number(m, x.unit), split: split }, dim: m.dim === true, order: order };

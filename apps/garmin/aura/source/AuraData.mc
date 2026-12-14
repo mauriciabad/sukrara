@@ -18,6 +18,8 @@ class AuraReading {
     var statusUntil as Number? = null; // when the quiet / mute ends, epoch s; null = no end
     var lastItems as Array? = null; // the last treatment: [[kind (rapid, long, carbs), amount (Float)], ...]
     var lastAt as Number? = null; // its time, epoch s
+    var iob as String? = null; // the pump's active insulin as the card writes it ("2.4"); null = no pump, or none sent
+    var iobOld as Boolean = false; // its data is old
     var sensor as String = "ok"; // ok, warmup, almost, ending (its last 8 h), endedSending, ended, none
     var sensorStarts as Number? = null; // the sensor's start and end, epoch s (its life: the sensor rail)
     var sensorEnds as Number? = null;
@@ -86,6 +88,10 @@ module AuraData {
             }
             r.lastItems = out;
             r.lastAt = x.lastAt;
+        }
+        if (x.pumpAt != null && x.iob != null) {
+            r.iob = SukraraFace.units(x.iob as Float);
+            r.iobOld = x.iobOld;
         }
         var sensor = x.sensor;
         if (sensor.equals("ended") && g != null && x.ageS <= SukraraFace.STRUCK_S) {

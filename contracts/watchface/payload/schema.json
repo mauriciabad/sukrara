@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sukrara.mauri.app/schemas/watch-payload.json",
-  "title": "Sukrara's watch payload, version 6",
+  "title": "Sukrara's watch payload, version 7",
   "description": "What the phone sends Sukrara's Connect IQ apps, one branch per profile (README.md): face (every watch face), app, field. Times are absolute epoch seconds.",
   "$defs": {
     "time": {
@@ -299,6 +299,81 @@
     "hist": {
       "type": "string",
       "description": "the readings before g, oldest first, a character per slot (README 'hist'): one of the 91 from '#' to '~' without '\\', its index the change from the reading before (index - 44 mg/dL), '}' a gap, '~' a reading of its own in the next two (91 x the first + the second); slot k back from g stands 5k min before it up to 12 h, then every 10 min"
+    },
+    "pump": {
+      "description": "the pump as Sukrara's card has it (null = no pump): its data's time, when it turns old (struck, its age beside it) and when it is lost (nothing of it shown), its active insulin in units (null = its source sends none), and its most important state while fresh (null = none)",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "old",
+            "lost",
+            "iob",
+            "m"
+          ],
+          "properties": {
+            "t": {
+              "$ref": "#/$defs/time"
+            },
+            "old": {
+              "$ref": "#/$defs/time"
+            },
+            "lost": {
+              "$ref": "#/$defs/time"
+            },
+            "iob": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "m": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "k",
+                    "w",
+                    "until"
+                  ],
+                  "properties": {
+                    "k": {
+                      "enum": [
+                        "stopped",
+                        "pauseOver",
+                        "paused",
+                        "limited",
+                        "manual",
+                        "more",
+                        "less",
+                        "sleep"
+                      ]
+                    },
+                    "w": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "the state as the card's slot says it, in the phone's language: its word, her own name or its value (\"Paused\", \"Sleep\", \"+35%\")"
+                    },
+                    "until": {
+                      "$ref": "#/$defs/until",
+                      "description": "its set end, -1 = none"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   },
   "oneOf": [
@@ -315,12 +390,13 @@
         "hist",
         "st",
         "last",
+        "pump",
         "sensor",
         "tir"
       ],
       "properties": {
         "v": {
-          "const": 6
+          "const": 7
         },
         "p": {
           "const": "face"
@@ -468,6 +544,9 @@
         "last": {
           "$ref": "#/$defs/last"
         },
+        "pump": {
+          "$ref": "#/$defs/pump"
+        },
         "sensor": {
           "oneOf": [
             {
@@ -576,6 +655,7 @@
         "st",
         "ring",
         "last",
+        "pump",
         "sensor",
         "tx",
         "ranges",
@@ -589,7 +669,7 @@
       ],
       "properties": {
         "v": {
-          "const": 6
+          "const": 7
         },
         "p": {
           "const": "app"
@@ -739,6 +819,9 @@
         },
         "last": {
           "$ref": "#/$defs/last"
+        },
+        "pump": {
+          "$ref": "#/$defs/pump"
         },
         "sensor": {
           "oneOf": [
@@ -1133,7 +1216,7 @@
       ],
       "properties": {
         "v": {
-          "const": 6
+          "const": 7
         },
         "p": {
           "const": "field"

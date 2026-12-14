@@ -295,7 +295,29 @@ class WatchPayloadFixtureTest {
                 quiet =
                     p["addQuiet"]?.jsonObject?.let { q -> WatchQuiet(q["rapid"]?.jsonPrimitive?.int, q["carbs"]?.jsonPrimitive?.int) }
                         ?: WatchQuiet.NONE,
+                pump = p["pump"]?.takeIf { it !is JsonNull }?.jsonObject?.let(::pump),
             ),
+        )
+    }
+
+    /**
+     * The pump as the card has it ([WatchPump]): `t` its data's time, `stale` / `lost` the ages (s) it turns old and
+     * lost at, `iob` (null = none sent), `mode` `{k, w, end}` (end relative to now, null = none).
+     */
+    private fun pump(x: JsonObject): WatchPump {
+        val t = now + x.getValue("t").jsonPrimitive.long
+        return WatchPump(
+            t,
+            t + x.getValue("stale").jsonPrimitive.long,
+            t + x.getValue("lost").jsonPrimitive.long,
+            x["iob"]?.jsonPrimitive?.doubleOrNull,
+            x["mode"]?.takeIf { it !is JsonNull }?.jsonObject?.let { m ->
+                WatchPump.Mode(
+                    m.getValue("k").jsonPrimitive.content,
+                    m.getValue("w").jsonPrimitive.content,
+                    m["end"]?.jsonPrimitive?.longOrNull?.let { now + it },
+                )
+            },
         )
     }
 

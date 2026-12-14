@@ -9,9 +9,9 @@ the watch's 128 KB. Fails when a frame's peak passes BUDGET. Python 3.9 stdlib.
 The face's own source is copied and a probe module (AuraMemProbe) is called at the start of each draw, after its
 model and after each part AuraDraw.draw paints (the heap is highest at the end of a part: its fonts, the model, the
 input). The probe hands the face a payload of contracts/watchface/payload/cases.json (3 h of history, a treatment, the
-sensor's dates) as its background does, a new reading every 15 frames (the dial's repaint, the glide, the old payload
-beside the new), with the default settings first, then the heaviest (lasers, both rails with the sensor's, weather and
-the second zone on top, a forecast at the bottom). The face's code and data count, and the probe's own (2.2 KB) too:
+sensor's dates, a pump's active insulin and state) as its background does, a new reading every 15 frames (the dial's
+repaint, the glide, the old payload beside the new), with the default settings first, then the heaviest (lasers, both
+rails with the sensor's, weather and the second zone on top, a forecast at the bottom). The face's code and data count, and the probe's own (2.2 KB) too:
 the face alone peaks that much lower. Linux (CI): under Xvfb (xvfb-run), like garmin_test.py run.
 
 Why: the owner's Descent Mk3 43 put the default face back 3 times a day, "Out Of Memory" at the bottom fields' icon
@@ -67,7 +67,9 @@ def mc(v, now):
 
 def probe(frames):
     cases = json.load(open(os.path.join(ROOT, "contracts", "watchface", "payload", "cases.json")))
-    payload = cases["cases"][0]["payload"]
+    payload = dict(cases["cases"][0]["payload"])
+    # a pump user's: the pump's active insulin and state ride along (docs/54 P3), the treatment field draws them
+    payload["pump"] = next(c["payload"]["pump"] for c in cases["cases"] if c["payload"].get("pump"))
     heavy = ", ".join("%s => %s" % (json.dumps(k), json.dumps(v)) for k, v in HEAVY.items())
     return """import Toybox.Application;
 import Toybox.Lang;

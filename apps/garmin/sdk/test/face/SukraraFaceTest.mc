@@ -164,3 +164,29 @@ function sukraraFaceHistory(logger as Logger) as Boolean {
     Test.assertEqual(SukraraFace.slotMin(216), 1440);
     return ok;
 }
+
+// amounts as Sukrara writes them: a treatment's exactly as dosed (contracts/treatments/amounts.json, #298), active
+// insulin as the card writes it (contracts/pump/cases/amounts.json)
+(:test)
+function sukraraFaceAmounts(logger as Logger) as Boolean {
+    var ok = true;
+    var cases = SukraraFaceCases.amounts();
+    for (var i = 0; i < cases.size(); i++) {
+        var c = cases[i] as Dictionary;
+        var got = SukraraFace.amount(c.get("a") as Numeric, c.get("carbs") as Boolean);
+        if (!got.equals(c.get("n"))) {
+            logger.error("amount " + c.get("a") + ": " + got + ", expected " + c.get("n"));
+            ok = false;
+        }
+    }
+    cases = SukraraFaceCases.units();
+    for (var i = 0; i < cases.size(); i++) {
+        var c = cases[i] as Dictionary;
+        var got = SukraraFace.units((c.get("a") as Numeric).toFloat());
+        if (!got.equals(c.get("n"))) {
+            logger.error("units " + c.get("a") + ": " + got + ", expected " + c.get("n"));
+            ok = false;
+        }
+    }
+    return ok;
+}

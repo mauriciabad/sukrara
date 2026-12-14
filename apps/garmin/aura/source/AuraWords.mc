@@ -100,15 +100,9 @@ module AuraWords {
         return (neg ? "-" : "") + out;
     }
 
-    // a treatment's amount: 4.5u / 4,5u, 45g
+    // a treatment's amount exactly as dosed: 4.5u / 4,5u, 1.725u, 45g (#298)
     function amount(lang as String, kind as String, a as Numeric or String) as String {
-        var s;
-        if (a instanceof Float || a instanceof Double) {
-            var f = a.toFloat();
-            s = f == Math.floor(f) ? f.toNumber().toString() : f.format("%.1f");
-        } else {
-            s = a.toString();
-        }
+        var s = a instanceof String ? a : SukraraFace.amount(a as Numeric, kind.equals("carbs"));
         if (es(lang)) {
             var i = s.find(".");
             if (i != null) {

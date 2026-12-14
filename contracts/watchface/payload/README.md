@@ -1,4 +1,4 @@
-# Sukrara's watch payload (version 6)
+# Sukrara's watch payload (version 7)
 
 What the phone sends Sukrara's Connect IQ apps, and what they send back: everything a watch shows from Sukrara
 (`../aura/SPEC.md` §3 for the face, `../app/SPEC.md` for the app once designed), decided by Sukrara exactly as the card
@@ -79,7 +79,7 @@ phone shows it (*On the watch*) and logs it (`adb logcat -s Sukrara.Garmin`, wit
 | `v`, `p`, `sent`, `unit`, `bands`, `g`, `st` | ✓ | ✓ | ✓ |
 | `hist` | 36 (3 h) | 216 (24 h: every 5 min for 12 h, then every 10; the app zooms 3 / 6 / 12 / 24 h itself, 12 h by default) | 36 (3 h: its sparkline, up to 3 h as the slot's width allows) |
 | `ring` | — (a face can't vibrate) | ✓ | ✓ |
-| `last`, `sensor` | ✓ | ✓ | — |
+| `last`, `pump`, `sensor` | ✓ | ✓ | — |
 | `tir` (today) | ✓ | — | — |
 | `tx`, `ranges`, `m`, `else`, `ro`, `log`, `ds`, `rep`, `repD` | — | ✓ | — |
 | `key`, `w` | — | **push only** | — |
@@ -87,13 +87,14 @@ phone shows it (*On the watch*) and logs it (`adb logcat -s Sukrara.Garmin`, wit
 ## The payload
 
 Keys are short. Times are **absolute** epoch seconds (32-bit), so the watch keeps every age and countdown right
-between messages. Decimals are floats; everything else whole numbers. Amounts are floats (units, or grams).
+between messages. Decimals are floats; everything else whole numbers. Amounts are floats (units, or grams), exactly
+as dosed (to 0.001 u, contracts/treatments/amounts.json: a MiniMed's 1.725 u stays 1.725; #298).
 
 Every profile:
 
 | Key | Value |
 |---|---|
-| `v` | `6`. An app of another version reads only what never moves (below, *Versions*); it ignores any other profile and anything that isn't a dictionary with a whole-number `v`, `p` and `sent` |
+| `v` | `7`. An app of another version reads only what never moves (below, *Versions*); it ignores any other profile and anything that isn't a dictionary with a whole-number `v`, `p` and `sent` |
 | `p` | the profile: `face` (every watch face) / `app` / `field` |
 | `sent` | the phone's clock when it was built |
 | `unit` | `mgdl` / `mmol` (the watch converts: mg/dL ÷ 18.0182, one decimal) |
@@ -126,6 +127,7 @@ The face and the app:
 | Key | Value |
 |---|---|
 | `last` | the treatment field, null = none: `{t, items: [{k: rapid / carbs, a, t, m}], until, next}`, exactly the card's slot beside the value (Sukrara's one rule, `LastTreatment`: running insulin with the carbs riding along, the one covering the alert, or the newest rapid insulin (4 h) / carbs (3 min per gram, 30 min to 3 h); never long-acting or notes) at `sent`; `t` = its newest item's time; each item's own `t` and `m`, its mute's end (`LastTreatment.Info.until`; −1 = its kind mutes nothing with this phone's rules), so the watch draws the card's double ring at every draw: each kind's share left = `(m − now) / (m − t)`, 0 to 1 (`Info.left`); `until` = when that answer ends with nothing new logged (−1 = no end), `next` = the answer from then on, the same shape (null = none), so the watch moves on by itself with the phone out of reach. The app's follows the card's *Last treatment* as resolved for that watch (`graph.last`, its own value or the app's: off = null); the face's is its own field, always sent |
+| `pump` | the insulin pump as the card's pump card has it (docs/54 P3), null = none (no pump source, nothing heard, or not monitoring): `{t, old, lost, iob, m}`: `t` its data's own time (struck apart from glucose); `old` = when it turns old (the card strikes it, "22m ago": `t` + the source's step, `PumpFresh.staleAfterS`), `lost` = when it is lost (the card's "no data": nothing of it on the watch); `iob` its active insulin in units, exact (null = its source sends none: the iLet); `m` its most important state while fresh, the card's first header slot (`PumpSlots`; a bolus going in left out: active insulin covers it), or null: `{k, w, until}`, `k` `stopped` / `pauseOver` / `paused` / `limited` / `manual` / `more` / `less` / `sleep`, `w` the slot's word or value in the phone's language (`Paused`, `Sleep`, `+35%`, a target in her unit, her own name for the mode), `until` its set end (−1 = none). With a pump `last` follows the pump card: never rapid insulin (the pump's active insulin covers it), the meal's carbs riding along take its place (`GlucoseCard.pumpLast`) |
 | `sensor` | `{s: none}` (not monitoring: nothing paired) · `{s: warmup, start, ready, hold, end?}` · `{s: active, start?, end?, warn?}` (`warn` = the start of the person's countdown, *Sensor countdown*, default the last 8 h) · `{s: ended}`. `start` (active) and `end` (warm-up) are the sensor's life as the phone's sensor screen has it (the wearer's paired sensor; not on a follower): the face's sensor rail (`../aura/SPEC.md` §6.9b), the app's days left |
 
 The face only:
@@ -178,6 +180,10 @@ other faces use as the barrel:
   `(end − now)` hours (never below 0) in every state: the sensor rail; without them the rail says `--`.
 - `last`: the first of `last`, `last.next`, … whose `until` is still ahead of `now + skew` (−1 = never), else none;
   `lastAgo` = `(now + skew − its t)` minutes. `tir` until `tir.until`, then none.
+- `pump`: none from `lost` on (`now + skew`); `iobOld` from `old`, the state (`mode`, `modeWord`) only before `old` and
+  before its `until`; `iobAgo` = `(now + skew − t)` minutes. Active insulin as the card writes it (`SukraraFace.units`:
+  two decimals under 1, one from 1, `"2.4"`; the watch's minus is `-`), amounts exactly as dosed
+  (`SukraraFace.amount`).
 - `ring` counts only while `g` is fresh or `ring` says `no_data`: a payload that has aged past fresh rings nothing
   (the phone's next message says what rings).
 - **Order**: keep the stored payload when an incoming one has an older `sent`, unless the stored one is more than
@@ -339,7 +345,9 @@ entries, undo and mute endpoints; the face's keys as in version 3. Version 5 (#1
 `aura`) at `GET /sukrara/face` (was `/sukrara/aura`), the one profile of every watch face, Sukrara's or another's;
 its keys as in version 4. Version 6 (#255): `hist` is one string, a character per slot (*hist*), and the app's is 216
 slots, every 10 minutes past 12 h (it was 288 numbers, every 5 minutes: the app's message for a full day goes from 3.8
-to 2.6 KB); everything else as in version 5. Another face reads `v` too: a raise is said on the developer page, and the
+to 2.6 KB); everything else as in version 5. Version 7 (docs/54 P3, #298): `pump` in the face and the app (active
+insulin with its age, the state), `last` without rapid insulin for a pump card, amounts exactly as dosed (they were
+rounded to 2 decimals); everything else as in version 6. Another face reads `v` too: a raise is said on the developer page, and the
 SukraraFace barrel's major version (`apps/garmin/sdk/manifest.xml`, `SukraraFace.VERSION`) is the new `v` (its release
 sets it: `release.py face-sdk=<v>.0.0`; until then `link_cases.py --check` lets the major before stand while a change
 file names `face-sdk`).

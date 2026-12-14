@@ -126,6 +126,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.time.Instant
@@ -239,6 +240,8 @@ class IntegrationsModule(
     alertControls: AlertControls? = null,
     /** Each watch's own display settings for Sukrara on the watch (`apps.garmin.watch`). */
     garminWatches: StateStore<GarminWatches>? = null,
+    /** The pump hub's state: Sukrara on the watch shows its active insulin and state (docs/54 P3). */
+    pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> = emptyFlow(),
 ) {
     /** Your glucose read first-hand here: what uploads and outputs may send (docs/44 keying). */
     val wearer: Flow<Boolean> = role.map { it?.owner == true }
@@ -460,6 +463,17 @@ class IntegrationsModule(
             key = WatchKey(secure),
             alerts = alertControls,
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
+            pump =
+                pump.onStart {
+                    emit(
+                        app.mauri.sukrara.core.model.pump
+                            .PumpState(),
+                    )
+                },
+            words = {
+                app.mauri.sukrara.graph.CardWords
+                    .of(context.resources)
+            },
         )
 
     val broadcasts = Broadcaster(settings, broadcastState, libreLive, sensor, role, installedApps, clock, dispatchers.io, log)

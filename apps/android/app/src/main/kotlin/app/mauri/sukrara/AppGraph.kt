@@ -964,6 +964,8 @@ class AppGraph(
             libreViewWeb = BuildVariant.libreViewWeb(app),
             // a lost one only makes each watch follow the app's settings again
             garminWatches = data.typedStore("watches", GarminWatches.serializer(), GarminWatches(), whenCorrupt = GarminWatches()),
+            // Sukrara on the watch shows the pump's active insulin and state as the card does (docs/54 P3)
+            pump = flow { emitAll(monitor.pumpHub.state) },
             // the one heads-up an hour before LibreView's maintenance stops LibreLinkUp (docs/45)
             maintenanceAhead = { w -> MaintenanceNotice.post(app, w.start, w.end) },
             // Sukrara on the watch logs through the phone's own Add treatment (the treatments module is built later)

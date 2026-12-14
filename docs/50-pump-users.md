@@ -835,7 +835,7 @@ any source and draw the same pump card on every surface. Decided for her:
   start); following someone else forgets the pump stores, *Stop following* without the history too.
 - **Versions:** sharing 3 → 4 (and the alert event's `v`, which follows it): an older app meeting 4, or a 4 meeting 3,
   names the app to update; Android and the Mac release together (`tools/formats/release_check.py`).
-- **Not yet:** the Garmin payload's active insulin and mode (P3). (Pump alarms on followers: P2 below.)
+- **Since:** the Garmin watch payload (P3 below); pump alarms on followers (P2 below).
 
 **P2, pump alarms for followers (landed; [alerts SPEC](../contracts/alerts/SPEC.md) §8, scenarios
 `pump-followers.txt`):** a phone or Mac that follows someone rings the wearer's pump alarms that stop insulin (E7):
@@ -1022,6 +1022,32 @@ Decided for her:
 - **Not done:** "What's this?" on a mark (the chart's gestures already scroll and zoom it; left for a later round),
   the surfaces' own guides (widgets, notification, Live Update, menu bar, Garmin: the card is
   the same drawing everywhere), the store screenshots and the landing's pictures (#190).
+
+**P3, the Garmin watch payload (watch payload 7; landed, the Connect IQ apps released first):** the face's and the
+watch app's payloads gain `pump` (contracts/watchface/payload): the pump card's active insulin (exact) with its own
+time, the times it turns old and lost, and its most important state as the card's slot says it. Decided for her:
+
+- **Absolute times, not ages:** `old` = the data's time + its source's step (the card's strike), `lost` = + the lost
+  step (the card's "no data"), so the watch strikes and drops it on time with the phone away, as glucose.
+- **The state's word comes from the phone** in the phone's language with her own mode names (the card's slot: "Paused",
+  "+35%", a target in her unit, "Temp Target"), so the watch needs no word list and never says something the card
+  doesn't; its kind gives the colour. A bolus going in is left out (active insulin covers it); only fresh data has a
+  state, and it goes at its set end.
+- **The watch's places follow the pump card:** active insulin first, then the state, then the last treatment (never
+  rapid insulin: the pump card's rule, applied on the phone to both profiles' `last`; the meal's carbs keep their
+  place), then the main metric. On the glance a place is as wide as its words (a ring's room is too narrow for "12.6u"
+  or "Stopped"), so the glance shows what fits, most important first.
+- **Old on the watch app:** the amount struck through and grey with its age ("15m") under it, no drop (it didn't fit
+  the round screen's edge beside the value); lost: no pump place. **Aura**: the treatment field starts with the drop
+  and "2.4u" (the face's existing drop icon: no new icon in its nearly full 128 KB), grey once old; the state has no
+  room on the face (the app shows it).
+- **Amounts exactly as dosed** everywhere on the watch (#298): the payload's amounts to 0.001 u
+  (`WatchPayload.exact`), the watch writes them with `SukraraFace.amount` (amounts.json) and active insulin with
+  `SukraraFace.units` (the card's 2 decimals under 1, 1 from 1); the watch's minus is "-" (its fonts have no "−").
+- **No setup on the watch, no phone path:** the places come with a pump on the phone and go with it.
+- **Versions:** the watch payload 6 → 7 (and the writes' `v`): a watch app or face on 6 keeps the current glucose
+  and says to update itself, Sukrara on the phone on 6 is named by a watch on 7; SukraraFace's major is 7.
+- **Not yet:** the data field shows no pump (its slot holds the value and its sparkline); the face's mode.
 
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;

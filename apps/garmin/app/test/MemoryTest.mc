@@ -22,7 +22,15 @@ module MemCases {
     const BG_EXTRA = 2048;
 
     function heavy(sent as Number) as Dictionary {
+        // a pump user's full day: the pump's active insulin and state ride along (docs/54 P3)
         var p = (SukraraFaceCases.app()[0] as Dictionary).get("payload") as Dictionary;
+        var all = SukraraFaceCases.app();
+        for (var i = 0; i < all.size(); i++) {
+            var q = (all[i] as Dictionary).get("payload") as Dictionary;
+            if (q.get("pump") != null) {
+                p = q;
+            }
+        }
         p.put("sent", sent);
         var t = [] as Array;
         var k = [] as Array;

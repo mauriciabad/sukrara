@@ -85,6 +85,11 @@ module AuraCases {
             inp.lastItems = [[str(cfg, "lastKind", "rapid"), cfg.hasKey("lastAmount") ? cfg["lastAmount"] : 2]];
             if (cfg.hasKey("lastAgo")) { inp.lastAgo = num(cfg["lastAgo"]); }
         }
+        if (cfg.hasKey("pump")) {
+            var pump = cfg["pump"] as Dictionary;
+            inp.iob = pump["iob"] as String?;
+            inp.iobOld = pump["old"] == true;
+        }
         if (cfg.hasKey("limits")) { inp.limits = cfg["limits"] as Array; }
         if (cfg.hasKey("phone")) { inp.phone = cfg["phone"] as Boolean; }
         inp.dial = dial(str(cfg, "dial", "halftone"));

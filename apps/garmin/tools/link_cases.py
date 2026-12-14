@@ -29,6 +29,9 @@ CASES = ROOT / "contracts/watchface/payload/cases.json"
 APPS = ROOT / "contracts/watchface/payload/apps.json"
 SCHEMA = ROOT / "contracts/watchface/payload/schema.json"
 FORMATS = ROOT / "contracts/apps/formats.json"
+# how every app writes an amount: a treatment's exactly as dosed (#298), active insulin as the card writes it
+AMOUNTS = ROOT / "contracts/treatments/amounts.json"
+PUMP_AMOUNTS = ROOT / "contracts/pump/cases/amounts.json"
 # 0BSD like the barrel whose tests read it (Sukrara's own link tests read it too)
 OUT = ROOT / "apps/garmin/sdk/test/cases/SukraraFaceCases.mc"
 # the watch app's writes (entries.json, mutes.json, undos.json) for its outbox test (app/test/OutboxTest.mc)
@@ -92,6 +95,14 @@ def render():
         lines += ["            %s," % mc({"name": x["name"], "payload": x["payload"]}) for x in c[profile]]
     lines += ["        ];", "    }", "", "    function hist() as Array {", "        return ["]
     lines += ["            %s," % mc(x) for x in c["hist"]["cases"]]
+    # SukraraFace.amount: a treatment's amount without its unit, in English ({a, carbs, n})
+    lines += ["        ];", "    }", "", "    function amounts() as Array {", "        return ["]
+    lines += ["            %s," % mc({"a": x["a"], "carbs": x["k"] == "carbs", "n": x["en"][:-1]})
+              for x in json.loads(AMOUNTS.read_text())["cases"]]
+    # SukraraFace.units: active insulin without its unit ({a, n}; the watch's minus is "-": its fonts have no "−")
+    lines += ["        ];", "    }", "", "    function units() as Array {", "        return ["]
+    lines += ["            %s," % mc({"a": float(x["a"]), "n": x["n"].replace("\u2212", "-")})
+              for x in json.loads(PUMP_AMOUNTS.read_text())["cases"] if x["k"] == "iob"]
     lines += ["        ];", "    }", "}", ""]
     return "\n".join(lines)
 

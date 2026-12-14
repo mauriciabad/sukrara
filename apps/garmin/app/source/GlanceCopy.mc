@@ -17,20 +17,22 @@ module GlanceCopy {
     function save(p as Dictionary, skew as Number) as Void {
         var c = {} as Dictionary;
         // what's missing reads as null: no entry for it
-        var keys = ["v", "p", "sent", "unit", "bands", "g", "st", "sensor", "ro"];
+        var keys = ["v", "p", "sent", "unit", "bands", "g", "st", "sensor", "ro", "pump"];
         for (var i = 0; i < keys.size(); i++) {
             if (p.get(keys[i]) != null) {
                 c.put(keys[i], p.get(keys[i]));
             }
         }
         // the glance's two places (AppInput.slots): the main metric, then the last treatment, else `else`, else the
-        // second metric (only when there's no `else`)
-        var e = p.get("else");
+        // second metric (only when there's no `else`); a pump's: its active insulin and state first, then the last
+        // treatment, then the main metric (no `else`, no second)
+        var pump = p.get("pump") != null;
+        var e = pump ? null : p.get("else");
         var withElse = e instanceof Dictionary && e.get("v") != null;
         var m = p.get("m");
         if (m instanceof Array) {
             var two = [];
-            for (var i = 0; i < m.size() && i < (withElse ? 1 : 2); i++) {
+            for (var i = 0; i < m.size() && i < (withElse || pump ? 1 : 2); i++) {
                 two.add(only(m[i], ["k", "v", "dim", "b"]));
             }
             c.put("m", two);
