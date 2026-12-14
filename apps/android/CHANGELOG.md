@@ -4,6 +4,42 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.23.0 — 2026-12-14
+
+- **Your whole history comes back**: Import history brings back everything LibreView's file, a Sukrara export,
+  CareLink's file or your Tidepool account holds, years of it, with a progress bar and *Stop*; *Bring back your
+  history* reads everything your Nightscout site has. CareLink's download stays at its 90 days, all CareLink keeps.
+- **Import history keeps its last import**: what the last import added, and when, stays on Import history after *OK*
+  and after a restart. LibreView's file holds your whole history (tens of MB): Sukrara reads it without holding it whole,
+  shows how far it got, and the screen no longer freezes (#299).
+- **Your LibreView history comes straight in**: *Bring back your history from LibreView* (setup, home's tip, Import history)
+  now opens LibreView's own site inside Sukrara. You sign in, type LibreView's code if it asks, tick its captcha and
+  tap *Download glucose data*; the file comes straight into Sukrara and is imported at once: no Downloads folder, no
+  file picker. Sukrara never fills, clicks or keeps anything on LibreView's page, and clears its session when the page
+  closes; *Open in your browser* is always there (#299).
+- **Your Nightscout history comes back by itself**: with your own site as the source, the days that miss readings
+  come back from the site without a tap (the last 90 days): at setup, after a reinstall, after
+  the device was off for more than a day. Only the missing days, never twice. Settings › Source says what it does, a
+  tap (Android) or *Stop* (Mac) stops it and it stays stopped until you ask again; if the site doesn't answer it tries
+  again later (#299).
+- **Open a CSV with Sukrara**: a LibreView, CareLink or Sukrara CSV you open with Sukrara (*Open* on your browser's
+  download, *Open with* in Files) is imported at once on Import history. A phone that follows someone else, or one
+  that isn't set up yet, says so and imports nothing (#299).
+- **Glucose report over 90 days**: the report on home and the Mac's Glucose Report window add *90d*, what Sukrara
+  brings back, next to 1, 7, 14 and 30 days. Time in ranges, average, GMI and variability over the
+  quarter. With less than 70 % of the period covered the report says so, louder the less data there is: under a
+  quarter it says *Too little data* and marks no goal. A metric beside your glucose set over more than 31 days (a
+  90-day ring or GMI) now counts all 90 days. The Mac's Nightscout history fill brings back 90 days too.
+- **MiniMed CareLink**: after you set your pump's clock by hand, the hours Sukrara couldn't place right away come back by
+  themselves from CareLink's history, at their real times, instead of staying empty.
+- **Your whole history stays**: readings are no longer deleted after 90 days, on your phone, a follower's phone or the
+  Mac, and Sukrara stays just as fast after years. An export of everything holds all of it.
+- **Notification access when Android blocks it**: installed from the GitHub APK (a browser or a file manager), Android
+  refuses MiniMed Mobile's notification access with *App was denied access*. Setup's MiniMed checklist now shows the way
+  past it in three steps that tick as you go, in Android's own words: try it once, *App info › ⋮ › Allow restricted
+  settings* (one button opens App info), then the access page opens again by itself. Settings › Source and home's
+  *Allow* lead to the same steps; Google Play installs never see them (#216).
+
 ## 0.22.0 — 2026-12-13
 
 - **Your CareLink history comes back by itself**: with MiniMed as your source and your own CareLink signed in, the days
