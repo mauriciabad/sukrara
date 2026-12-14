@@ -1,0 +1,27 @@
+{
+  "_about": [
+    "The states that take a header slot, most important first (docs/50 'Slots and their priority'): stopped, pause over,",
+    "paused, automation limited, manual, more insulin, less insulin, a treatment logged in Sukrara (the caller says),",
+    "sleep. Each with since and its set end (null: none: a square in the slot; an end: a ring). Holding is no override",
+    "(the shape says it). A bolus going in waits for round 17. Status, modes and times (minutes from now) as rate.json;",
+    "'treatment': [since, end] of the last treatment's mute or null."
+  ],
+  "now": 1800000000,
+  "cases": [
+    {"name": "nothing: no override", "expect": []},
+    {"name": "a Temp Target running", "modes": [{"kind": "less", "name": "Temp Target", "target": 150, "start": -30, "expectedEnd": 60}], "expect": [{"kind": "less", "since": -30, "end": 60}]},
+    {"name": "stopped first", "modes": [{"kind": "less", "start": -30, "expectedEnd": 60}, {"kind": "stopped", "start": -5}], "expect": [{"kind": "stopped", "since": -5, "end": null}, {"kind": "less", "since": -30, "end": 60}]},
+    {"name": "a pause over, then more insulin, then the treatment", "modes": [{"kind": "pause", "start": -60, "expectedEnd": -10}, {"kind": "more", "start": -20, "percent": 135}], "treatment": [-15, 45], "expect": [{"kind": "pauseOver", "since": -10, "end": null}, {"kind": "more", "since": -20, "end": null}, {"kind": "treatment", "since": -15, "end": 45}]},
+    {"name": "a pause with time left is a ring", "modes": [{"kind": "pause", "start": -20, "expectedEnd": 40}], "expect": [{"kind": "paused", "since": -20, "end": 40}]},
+    {"name": "suspended by her through the pump's state", "status": {"delivery": {"kind": "suspended", "why": "person", "until": 30, "t": 0}}, "expect": [{"kind": "paused", "since": null, "end": 30}]},
+    {"name": "Safe Basal: automation limited from the pump's status", "status": {"automation": "limited", "automationName": "Safe Basal", "automationSince": -45}, "modes": [{"kind": "sleep", "start": -300}], "expect": [{"kind": "limited", "since": -45, "end": null}, {"kind": "sleep", "since": -300, "end": null}]},
+    {"name": "automation off is manual", "status": {"automation": "off"}, "expect": [{"kind": "manual", "since": null, "end": null}]},
+    {"name": "a limited mode interval with its end", "modes": [{"kind": "limited", "start": -10, "expectedEnd": 125}], "expect": [{"kind": "limited", "since": -10, "end": 125}]},
+    {"name": "the status and a mode of the same kind: one override, the mode's times", "status": {"automation": "manual"}, "modes": [{"kind": "manual", "start": -90, "percent": 70}], "expect": [{"kind": "manual", "since": -90, "end": null}]},
+    {"name": "an ended mode is gone", "modes": [{"kind": "less", "start": -120, "expectedEnd": 60, "end": -5}], "expect": []},
+    {"name": "a mode that hasn't started yet", "modes": [{"kind": "more", "start": 10, "expectedEnd": 70}], "expect": []},
+    {"name": "a mode past its set end with no end said is over", "modes": [{"kind": "less", "start": -120, "expectedEnd": -1}], "expect": []},
+    {"name": "holding takes no slot", "status": {"delivery": {"kind": "suspended", "why": "low"}}, "expect": []},
+    {"name": "every kind at once, in order", "status": {"automation": "manual"}, "modes": [{"kind": "sleep", "start": -1}, {"kind": "less", "start": -2}, {"kind": "more", "start": -3}, {"kind": "limited", "start": -4}, {"kind": "stopped", "start": -5}], "treatment": [-6, 30], "expect": [{"kind": "stopped", "since": -5, "end": null}, {"kind": "limited", "since": -4, "end": null}, {"kind": "manual", "since": null, "end": null}, {"kind": "more", "since": -3, "end": null}, {"kind": "less", "since": -2, "end": null}, {"kind": "treatment", "since": -6, "end": 30}, {"kind": "sleep", "since": -1, "end": null}]}
+  ]
+}

@@ -1,0 +1,121 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+# THE pump model
+
+What every app knows about an insulin pump and the pure rules on it, one model for every pump and source
+([docs/50](../../docs/50-pump-users.md) the design, [docs/53](../../docs/53-more-pumps.md) §1.4 and §4.3 the states and
+stores, [docs/54](../../docs/54-pump-implementation-plan.md) A1). Android `:core:model` `pump/` and Mac
+`SukraraCore/Pump/` implement it; both run every case here (`PumpContractTest`, `PumpTests`). Sukrara stays a viewer:
+the pump's own numbers, never an active insulin or a dose of its own.
+
+| File | What |
+|---|---|
+| `model.json` | the enums (by id) and the fields of each type: status with a time per part, parts, delivery intervals, automatic doses per 5-min slot, the active-insulin series, modes, the bolus state, alarms, where the algorithm runs |
+| `cases/rate.json` | the rate the shape's point shows |
+| `cases/holding.json` | holding and the flow now (flowing · holding · paused · pause over · stopped) |
+| `cases/usual.json` | her usual, *Full at*, the average daily dose |
+| `cases/peak.json` | her typical peak (the fill's scale) |
+| `cases/days.json` | a set's days left and its badge text and level |
+| `cases/timeleft.json` | insulin and battery time left and its text |
+| `cases/amounts.json` | active insulin and rates as written; doses exact |
+| `cases/overrides.json` | the states that take a header slot, in priority order |
+| `cases/delivery.json` | temp basal records → delivery intervals: the reading traps |
+
+The model holds everything the MiniMed reader parses today (`CareLinkPump`: active insulin → `PumpIob` counting
+`bolus`, the SmartGuard shield → `PumpAutomation` with its word, the reservoir → `PumpInsulin`, the pump battery →
+`battery`, the phone's → `controller`, the last alarm → `PumpAlarm` with its type as `code`; `CareLinkTreatment` stays
+a treatment); I2 moves it in.
+
+## The rate
+
+What the point says is going in now, in u/h (`PumpRate`):
+
+- **A source that reports its own basal rate** (`PumpDeliveryNow.rate`: Loop, AAPS, Trio, Tandem, Medtrum) shows that
+  rate, never windowed, plus every automatic bolus (`AutoSlot.bolus`) of the window spread over it. Control-IQ's
+  auto-bolus counts over 1 h whatever the setting (the source's `bolusWindowMin`, at most one an hour).
+- **A source that sends only doses** (780G) counts all automatic insulin of the window (`basal` + `bolus`).
+- **The window** is *Time counted* (15 / 30 / 60 min, 30 by default): a slot counts when its start is in
+  `(now − window, now]`. Why 30 min: Loop turns a dose into a rate over 30 min, an oref1 SMB is at most 30 min of
+  basal; shorter windows show the pump's rounding (docs/50, the rate handoff).
+- *Automatic corrections* off: the reported rate alone, or a dose-only source's `basal` alone.
+- **No live rate** (null, the neutral form): a dose-only source in manual or off (its scheduled basal isn't sent), or a
+  source with neither a rate nor any automatic dose in the last 24 h.
+- **Holding, paused, pause over and stopped show 0 at once**, whatever the window, even from a source with no live
+  rate (the pump's state says nothing goes in).
+
+## Holding and the flow
+
+`PumpRate.flow`, in this order:
+
+1. **Stopped**: a running `stopped` mode, or delivery suspended for a fault.
+2. **Pause over**: a running `pause` mode past its set end, or delivery suspended by her past its `until`.
+3. **Paused**: a running `pause` mode, or delivery suspended by her (or with no why).
+4. **Holding**: delivery suspended before a low or by the controller (the pump's own state); or, while automation is
+   automatic and the source's current rate is unknown or 0, no automatic insulin (a slot with units, an interval with
+   a rate above 0) in the 15 min before the last contact (three whole empty 5-min slots: a slot `[s, s + 300)` overlaps
+   that span when `s + 300 > cover − 900`), with something known before them. Never from the windowed rate or one
+   empty slot: at 0.025 u steps any rate under 0.3 u/h skips slots.
+5. Otherwise **flowing**.
+
+A mode runs from its `start` (≤ now) until its `end`; a non-pause mode also stops at its set end.
+
+## Her usual, Full at, the daily dose
+
+- **Her usual** = the automatic insulin of the last 7 days ÷ the hours it covers: 168 once 7 days exist, from the first
+  slot (with its 5 min) or interval inside the 7 days otherwise; **none under 24 h**. It counts what the rate counts:
+  slots (`basal`, plus `bolus` unless corrections are off) and the intervals of kind scheduled, temp or automated
+  (their delivered `units`, prorated to the part inside the 7 days, else `rate` × time).
+- **Full** = twice her usual, or *Full at*'s fixed rate; none when neither exists (the renderer draws the neutral form).
+- **The average daily dose** (insulin time left) = her boluses + all automatic insulin of the last 7 days, per covered
+  day; none under a day.
+
+## Her typical peak
+
+The median (the 4th of 7) of the highest active insulin of each of her last 7 whole days with data (days before today,
+within the last 14), at least 2 u; **5 u** until 7 such days exist. Days start at the end of THE night window, as set
+days do. The fill's log curve uses it (a = peak ÷ 10, top = 2.5 × peak: G1).
+
+## Set days
+
+Day 0 is the day it went in; a day starts when THE night window ends (`alerts.night.to`, local wall time, so summer time
+changes nothing). Days left = the type's days − the days since: "3d" … "0d" (warning) on the due day, then "−1d",
+"−2d" (error). The minus is U+2212.
+
+## Time left
+
+- **Insulin** = the sooner of units ÷ her average daily dose and the reservoir's or cartridge's own life (`ownEnd`);
+  either alone when the other is missing; never below 0.
+- **Battery** = from its recent drop: the readings of the last 72 h after its last rise (a reading more than 1 point
+  above the one before: charged or changed), first to newest, spanning at least 6 h and falling; the level ÷ that
+  slope. Else the pump's typical life × the level. Either minus the newest reading's age; none while charging.
+- **Text**: `Durations.whole` of the minutes (contracts/settings/durations.json, the sensor badge's): rounded down,
+  whole days from a day, hours under a day, minutes under an hour ("2d", "5h", "30m"; Spanish "2 d").
+
+## Amounts
+
+Doses exactly as the pump gives them (`AmountText`, [treatments/amounts.json](../treatments/amounts.json)). Active
+insulin and rates: 2 decimals under 1, 1 from 1 (0.25, 2.4, 12.6, 0.57u/h), half away from zero after a stored float's
+noise goes, trailing zeros dropped (0.5, 2, 0: a number that counts never says "2.0"), the language's separator, the
+source's minus as "−" and never on 0 (`PumpAmount`).
+
+## Overrides (the header slots)
+
+`PumpOverrides.active` lists what takes a slot, most important first: stopped, pause over, paused, automation limited,
+manual, more insulin, less insulin, a treatment logged in Sukrara (the caller passes its times), sleep. One flow
+override at most (the flow above); limited and manual also come from the status's automation (Safe Basal; off counts
+as manual), a running mode of the same kind giving the times. Each has `since` and `end` (its set end: a ring; none: a
+square). Holding takes no slot. A bolus going in waits for round 17 (docs/50 TODO).
+
+## Reading traps
+
+`PumpDelivery.fromTemps` turns temp basal records (Nightscout's `Temp Basal` shape) into intervals:
+
+- `duration: 0` is a **cancel**: back to scheduled, not 0 u/h (Loop's "fake cancel").
+- A 0 temp is a **temp at 0 u/h**, not a suspend; only a record that says suspend is one (Loop's suspend). The
+  holding rule then decides from 15 min with no insulin.
+- `absolute` wins over `percent` (AAPS sends both); a percent alone is Nightscout's change from the scheduled basal,
+  `basal × (100 + percent) / 100`
+  ([profilefunctions.js](https://github.com/nightscout/cgm-remote-monitor/blob/92d0834219aa771b5837dbcbf1baeb839a200cf6/lib/profilefunctions.js)),
+  so −30 is 70 %; unknown when the scheduled basal isn't.
+- A new record ends the running one; a temp that ran out goes back to scheduled.

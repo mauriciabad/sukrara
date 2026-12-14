@@ -1,0 +1,25 @@
+{
+  "_about": [
+    "Temp basal records → delivery intervals, with the reading traps of docs/53 §1.4 (contracts/pump/README.md 'Reading",
+    "traps'). A record (Nightscout's Temp Basal shape): t, duration (min), absolute (u/h), percent (Nightscout's change",
+    "from the scheduled basal: -30 = 70 %), suspend (Loop's suspend). A record with duration 0 is a cancel: back to",
+    "scheduled. absolute wins over percent (AAPS sends both); a 0 temp is a temp at 0 u/h, not a suspend; a new record",
+    "ends the running one; a temp that ran out goes back to scheduled. 'scheduled': the profile's basal now (u/h, null =",
+    "unknown). expect: intervals [kind, start, end (null = running), rate, percent, why]. Times in minutes from now."
+  ],
+  "now": 1800000000,
+  "cases": [
+    {"name": "duration 0 is a cancel: back to scheduled, not 0 u/h", "scheduled": 1.0, "records": [{"t": -60, "duration": 60, "absolute": 2.0}, {"t": -20, "duration": 0, "absolute": 0}], "expect": [["temp", -60, -20, 2.0, null, null], ["scheduled", -20, null, 1.0, null, null]]},
+    {"name": "a 0 temp is a temp at 0 u/h, not a suspend", "scheduled": 1.0, "records": [{"t": -30, "duration": 60, "absolute": 0}], "expect": [["temp", -30, null, 0, null, null]]},
+    {"name": "Loop's suspend is a suspend", "scheduled": 1.0, "records": [{"t": -30, "duration": 60, "absolute": 0, "suspend": true}], "expect": [["suspended", -30, null, 0, null, "person"]]},
+    {"name": "a percent temp: the absolute rate the loop sent", "scheduled": 1.0, "records": [{"t": -30, "duration": 60, "absolute": 0.65, "percent": -30}], "expect": [["temp", -30, null, 0.65, 70, null]]},
+    {"name": "a percent temp alone: Nightscout's change from the scheduled basal", "scheduled": 1.0, "records": [{"t": -30, "duration": 60, "percent": -50}], "expect": [["temp", -30, null, 0.5, 50, null]]},
+    {"name": "a percent temp alone with no scheduled basal known: the rate is unknown", "scheduled": null, "records": [{"t": -30, "duration": 60, "percent": -50}], "expect": [["temp", -30, null, null, 50, null]]},
+    {"name": "a temp that ran out goes back to scheduled", "scheduled": 1.0, "records": [{"t": -60, "duration": 30, "absolute": 2.0}], "expect": [["temp", -60, -30, 2.0, null, null], ["scheduled", -30, null, 1.0, null, null]]},
+    {"name": "a new temp ends the running one", "scheduled": 1.0, "records": [{"t": -60, "duration": 60, "absolute": 2.0}, {"t": -40, "duration": 30, "absolute": 0.5}], "expect": [["temp", -60, -40, 2.0, null, null], ["temp", -40, -10, 0.5, null, null], ["scheduled", -10, null, 1.0, null, null]]},
+    {"name": "records in any order", "scheduled": 1.0, "records": [{"t": -20, "duration": 0}, {"t": -60, "duration": 60, "absolute": 2.0}], "expect": [["temp", -60, -20, 2.0, null, null], ["scheduled", -20, null, 1.0, null, null]]},
+    {"name": "a cancel with nothing running", "scheduled": 1.0, "records": [{"t": -20, "duration": 0}], "expect": [["scheduled", -20, null, 1.0, null, null]]},
+    {"name": "a cancel with no scheduled basal known", "scheduled": null, "records": [{"t": -60, "duration": 60, "absolute": 2.0}, {"t": -20, "duration": 0}], "expect": [["temp", -60, -20, 2.0, null, null], ["scheduled", -20, null, null, null, null]]},
+    {"name": "nothing", "scheduled": 1.0, "records": [], "expect": []}
+  ]
+}

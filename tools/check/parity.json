@@ -192,6 +192,16 @@
       }
     },
     {
+      "name": "pump",
+      "level": "fail",
+      "why": "THE pump model (contracts/pump): Android :core:model pump/ and Mac SukraraCore/Pump hold the same model and work out the rate, holding, her usual, her typical peak, set days, time left, amounts and the slot order case for case (PumpContractTest, PumpTests)",
+      "sides": {
+        "contracts": ["contracts/pump/*"],
+        "android": ["apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/pump/*"],
+        "mac": ["apps/macos/Sources/SukraraCore/Pump/*"]
+      }
+    },
+    {
       "name": "durations",
       "level": "warn",
       "trigger": ["cases"],

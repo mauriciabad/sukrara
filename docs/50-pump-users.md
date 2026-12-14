@@ -400,6 +400,31 @@ as its milestones do. Already in Sukrara from the MiniMed work (#216): doses wri
 style (#295), CareLink's history in *Import history*. The drawing reference is the prototype in the backup (`proto/macos/Sources/SukraraGraph/Pump*.swift`),
 ported, never copied in as is.
 
+**A1, the model (landed, no UI):** [`contracts/pump/`](../contracts/pump/README.md) with Android `:core:model` `pump/`
+and Mac `SukraraCore/Pump/` passing the same cases (rate, holding and the flow, her usual, *Full at*, the daily dose,
+her typical peak, set days, time left, amounts, the slot order, the reading traps). Details the design left open,
+decided for her:
+
+- **The window** counts a 5-min slot when its start is in (now − window, now]; holding needs three *whole* empty slots
+  before the last contact (data after it is unknown, not empty) and something known before them; a reported rate
+  above 0 is never holding.
+- **No live rate** for a dose-only source in manual or off (its scheduled basal isn't sent: a 0 would be false) and for
+  a source with no rate and no automatic dose in 24 h; paused, stopped and holding still say 0, the state knows.
+- **Her usual counts what the rate counts** (corrections off → basal only), so *Full at* stays on the rate's scale; it
+  divides by the hours the data covers until 7 days exist, and there is none under a day (then *Full at* needs the
+  fixed rate, or the shape takes the neutral form).
+- **Her typical peak** uses the same day as set days (it starts at `alerts.night.to`), only whole days before today,
+  the latest 7 with data within 14 days (a day without data is skipped, not a reset to 5u).
+- **Amounts** drop trailing zeros (0.5, 2, 0: as the doc's "0u/h" and "−0.3"), round half away from zero, and write the
+  minus as U+2212, never on 0; doses stay `AmountText`'s.
+- **Time left** rounds down ("2d" for 2.9 days: it never promises more), written as the sensor badge writes its
+  time left (`Durations.whole`). Battery: the drop since the last rise over the
+  last 72 h, at least 6 h of it, else the typical life × the level.
+- **Overrides:** a pause over counts from its set end; Safe Basal and manual come from the pump's automation too
+  (automation off is manual); a mode past its set end with no end said is over. The bolus's place waits for round 17.
+- **Reading traps** as code: `PumpDelivery.fromTemps` (a cancel, a 0 temp, absolute over percent, Nightscout's percent
+  as a change from scheduled).
+
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
 alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the

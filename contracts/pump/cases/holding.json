@@ -1,0 +1,32 @@
+{
+  "_about": [
+    "Holding and the flow now (docs/50 'The rate', docs/53 §1.4, contracts/pump/README.md 'Holding'): the pump's own state,",
+    "or at least 15 min (three whole empty 5-min slots) with no automatic insulin while automation is automatic; never",
+    "from the windowed rate or one empty slot. Paused, stopped and holding override the rate at once. A pause whose set",
+    "end passed while insulin is still off is a pause over. Same schema as rate.json."
+  ],
+  "now": 1800000000,
+  "cases": [
+    {"name": "three whole empty slots after the last dose: holding", "runs": [{"from": -40, "to": -15, "basal": 0.1}], "expect": {"uh": 0, "flow": "holding"}},
+    {"name": "two empty slots: not yet", "runs": [{"from": -40, "to": -10, "basal": 0.1}], "expect": {"uh": 0.6, "flow": "flowing"}},
+    {"name": "one empty slot is never holding", "runs": [{"from": -40, "to": 0, "basal": 0.1}], "expect": {"uh": 1.0, "flow": "flowing"}},
+    {"name": "slots after the last contact are unknown, not empty", "status": {"t": -10}, "runs": [{"from": -40, "to": -15, "basal": 0.1}], "expect": {"uh": 0.4, "flow": "flowing"}},
+    {"name": "nothing known at all is not holding", "expect": {"uh": null, "flow": "flowing"}},
+    {"name": "manual mode: no automatic insulin is not holding", "status": {"automation": "manual"}, "runs": [{"from": -120, "to": -60, "basal": 0.1}], "expect": {"uh": null, "flow": "flowing"}},
+    {"name": "automation limited: no doses is not holding", "status": {"automation": "limited"}, "runs": [{"from": -120, "to": -60, "basal": 0.1}], "expect": {"uh": 0, "flow": "flowing"}},
+    {"name": "the pump's own state: suspended before a low holds at once", "status": {"delivery": {"kind": "suspended", "why": "low"}}, "runs": [{"from": -40, "to": 5, "basal": 0.1}], "expect": {"uh": 0, "flow": "holding"}},
+    {"name": "the controller's suspend holds", "status": {"delivery": {"kind": "suspended", "why": "controller"}}, "runs": [{"from": -40, "to": 5, "basal": 0.1}], "expect": {"uh": 0, "flow": "holding"}},
+    {"name": "a zero temp for 15 min with no SMBs: holding", "status": {"delivery": {"kind": "temp", "rate": 0}}, "intervals": [{"kind": "scheduled", "start": -60, "end": -20, "rate": 1.0}, {"kind": "temp", "start": -20, "end": null, "expectedEnd": 10, "rate": 0}], "expect": {"uh": 0, "flow": "holding"}},
+    {"name": "a zero temp with an SMB is not holding", "status": {"delivery": {"kind": "temp", "rate": 0}}, "intervals": [{"kind": "scheduled", "start": -60, "end": -20, "rate": 1.0}, {"kind": "temp", "start": -20, "end": null, "expectedEnd": 10, "rate": 0}], "slots": [[-10, 0, 0.2]], "expect": {"uh": 0.4, "flow": "flowing"}},
+    {"name": "a reported rate above 0 is insulin going in, whatever the slots", "status": {"delivery": {"kind": "automated", "rate": 0.6}}, "runs": [{"from": -120, "to": -60, "bolus": 0.1}], "expect": {"uh": 0.6, "flow": "flowing"}},
+    {"name": "paused by her with time left", "modes": [{"kind": "pause", "start": -20, "expectedEnd": 40}], "expect": {"uh": 0, "flow": "paused"}},
+    {"name": "paused with no set end", "modes": [{"kind": "pause", "start": -20}], "expect": {"uh": 0, "flow": "paused"}},
+    {"name": "a pause past its set end, not restarted: pause over", "modes": [{"kind": "pause", "start": -60, "expectedEnd": -10}], "expect": {"uh": 0, "flow": "pauseOver"}},
+    {"name": "suspended by her past its set end: pause over", "status": {"delivery": {"kind": "suspended", "why": "person", "until": -5}}, "expect": {"uh": 0, "flow": "pauseOver"}},
+    {"name": "a fault suspend: stopped", "status": {"delivery": {"kind": "suspended", "why": "fault"}}, "expect": {"uh": 0, "flow": "stopped"}},
+    {"name": "stopped wins over a pause", "modes": [{"kind": "pause", "start": -60, "expectedEnd": -10}, {"kind": "stopped", "start": -5}], "expect": {"uh": 0, "flow": "stopped"}},
+    {"name": "an ended pause no longer counts", "modes": [{"kind": "pause", "start": -60, "expectedEnd": -10, "end": -30}], "runs": [{"from": -30, "to": 5, "basal": 0.1}], "expect": {"uh": 1.2, "flow": "flowing"}},
+    {"name": "a mode that hasn't started yet doesn't count", "modes": [{"kind": "pause", "start": 10, "expectedEnd": 40}], "runs": [{"from": -30, "to": 5, "basal": 0.1}], "expect": {"uh": 1.2, "flow": "flowing"}},
+    {"name": "a suspended delivery with no why: paused", "status": {"delivery": {"kind": "suspended"}}, "expect": {"uh": 0, "flow": "paused"}}
+  ]
+}

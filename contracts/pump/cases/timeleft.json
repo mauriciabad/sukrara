@@ -1,0 +1,33 @@
+{
+  "_about": [
+    "A part's time left (docs/50 'Every pump: the parts she looks after'). Insulin: the sooner of the supply at her",
+    "7-day average daily dose and the reservoir's or cartridge's own life ('ownEnd'); battery: from its recent drop (the",
+    "newest readings of the last 72 h since it last rose, spanning at least 6 h), else the pump's typical life × its",
+    "level, none while charging. Times in hours from now ('ownEnd', readings); text: Durations.whole of the minutes in",
+    "English (whole days from a day, hours under a day, minutes under an hour, rounded down: '2d', '5h', '30m')."
+  ],
+  "now": 1800000000,
+  "insulin": [
+    {"name": "112 u at 48 u a day", "units": 112, "daily": 48, "expect": {"s": 201600, "text": "2d"}},
+    {"name": "the cartridge's own life comes first", "units": 200, "daily": 40, "ownEnd": 72, "expect": {"s": 259200, "text": "3d"}},
+    {"name": "the supply comes first", "units": 20, "daily": 40, "ownEnd": 72, "expect": {"s": 43200, "text": "12h"}},
+    {"name": "hours under a day", "units": 10, "daily": 48, "expect": {"s": 18000, "text": "5h"}},
+    {"name": "minutes under an hour", "units": 1, "daily": 48, "expect": {"s": 1800, "text": "30m"}},
+    {"name": "empty", "units": 0, "daily": 48, "expect": {"s": 0, "text": "0m"}},
+    {"name": "no average yet: the own life alone", "units": 150, "daily": null, "ownEnd": 30, "expect": {"s": 108000, "text": "1d"}},
+    {"name": "no average and no own life: none", "units": 150, "daily": null, "expect": null},
+    {"name": "no amount sent: the own life alone", "units": null, "daily": 40, "ownEnd": 10, "expect": {"s": 36000, "text": "10h"}},
+    {"name": "the own life is over", "units": 80, "daily": 40, "ownEnd": -2, "expect": {"s": 0, "text": "0m"}}
+  ],
+  "battery": [
+    {"name": "from its recent drop", "readings": [[-48, 100], [-24, 90], [0, 80]], "typicalH": null, "expect": {"s": 691200, "text": "8d"}},
+    {"name": "a rise (charged or changed) starts the drop over", "readings": [[-48, 40], [-30, 30], [-24, 100], [-12, 95], [0, 90]], "typicalH": null, "expect": {"s": 777600, "text": "9d"}},
+    {"name": "the newest reading's age counts", "readings": [[-36, 100], [-12, 90]], "typicalH": null, "expect": {"s": 734400, "text": "8d"}},
+    {"name": "readings older than 72 h don't count", "readings": [[-100, 100], [-48, 90], [0, 80]], "typicalH": null, "expect": {"s": 1382400, "text": "16d"}},
+    {"name": "under 6 h of drop: the pump's typical life", "readings": [[-2, 81], [0, 80]], "typicalH": 240, "expect": {"s": 691200, "text": "8d"}},
+    {"name": "no drop: the pump's typical life", "readings": [[-24, 80], [0, 80]], "typicalH": 240, "expect": {"s": 691200, "text": "8d"}},
+    {"name": "no drop and no typical life: none", "readings": [[-24, 80], [0, 80]], "typicalH": null, "expect": null},
+    {"name": "charging: none", "readings": [[-48, 100], [-24, 90], [0, 80]], "typicalH": 240, "charging": true, "expect": null},
+    {"name": "low", "readings": [[-24, 20], [0, 5]], "typicalH": null, "expect": {"s": 28800, "text": "8h"}}
+  ]
+}

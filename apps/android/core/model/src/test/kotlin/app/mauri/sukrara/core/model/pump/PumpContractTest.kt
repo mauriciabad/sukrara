@@ -1,0 +1,390 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.core.model.pump
+
+import app.mauri.sukrara.core.model.AmountText
+import app.mauri.sukrara.core.model.DurationWords
+import app.mauri.sukrara.core.model.Durations
+import app.mauri.sukrara.core.testing.Contracts
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Locale
+
+/** The pump model and its rules against every case of contracts/pump (the Mac runs the same: PumpTests). */
+class PumpContractTest {
+    private fun doc(path: String): JsonObject = Json.parseToJsonElement(Contracts.file("pump/$path").readText()).jsonObject
+
+    private fun JsonObject.opt(key: String): JsonElement? = get(key)?.takeIf { it != JsonNull }
+
+    private fun JsonObject.d(key: String): Double? = opt(key)?.jsonPrimitive?.double
+
+    private fun JsonObject.s(key: String): String? = opt(key)?.jsonPrimitive?.content
+
+    private fun JsonObject.cases(key: String = "cases"): List<JsonObject> = getValue(key).jsonArray.map { it.jsonObject }
+
+    private fun JsonObject.name(): String = getValue("name").jsonPrimitive.content
+
+    /** Minutes from [now] → epoch s. */
+    private fun JsonObject.min(
+        key: String,
+        now: Long,
+    ): Long? = d(key)?.let { now + Math.round(it * 60) }
+
+    private fun near(
+        name: String,
+        expect: Double?,
+        got: Double?,
+    ) {
+        if (expect == null) {
+            assertNull(name, got)
+        } else {
+            assertEquals(name, expect, requireNotNull(got) { name }, 1e-6)
+        }
+    }
+
+    private class Input(
+        val status: PumpStatus,
+        val slots: List<AutoSlot>,
+        val intervals: List<DeliveryInterval>,
+        val modes: List<PumpMode>,
+    )
+
+    private fun input(
+        c: JsonObject,
+        now: Long,
+    ): Input {
+        val st = c.opt("status")?.jsonObject ?: JsonObject(emptyMap())
+        val auto = Automation.of(st.s("automation") ?: "automatic")!!
+        val delivery =
+            st.opt("delivery")?.jsonObject?.let {
+                PumpDeliveryNow(
+                    DeliveryKind.of(it.s("kind"))!!,
+                    SuspendWhy.of(it.s("why")),
+                    it.d("rate"),
+                    it.min("until", now),
+                    now,
+                )
+            }
+        val status =
+            PumpStatus(
+                t = st.min("t", now) ?: now,
+                automation = PumpAutomation(auto, st.s("automationName"), st.min("automationSince", now), now),
+                delivery = delivery,
+            )
+        val slots = mutableMapOf<Long, AutoSlot>()
+
+        fun add(
+            start: Long,
+            basal: Double,
+            bolus: Double,
+        ) {
+            val o = slots[start] ?: AutoSlot(start)
+            slots[start] = AutoSlot(start, o.basal + basal, o.bolus + bolus, o.count + 1)
+        }
+        c.opt("runs")?.jsonArray?.forEach { r ->
+            val o = r.jsonObject
+            var m = o.getValue("from").jsonPrimitive.int
+            val to = o.getValue("to").jsonPrimitive.int
+            while (m < to) {
+                add(now + m * 60L, o.d("basal") ?: 0.0, o.d("bolus") ?: 0.0)
+                m += 5
+            }
+        }
+        c.opt("slots")?.jsonArray?.forEach { s ->
+            val a = s.jsonArray
+            add(now + Math.round(a[0].jsonPrimitive.double * 60), a[1].jsonPrimitive.double, a[2].jsonPrimitive.double)
+        }
+        val intervals =
+            c.opt("intervals")?.jsonArray?.map { i ->
+                val o = i.jsonObject
+                DeliveryInterval(
+                    DeliveryKind.of(o.s("kind"))!!,
+                    o.min("start", now)!!,
+                    o.min("end", now),
+                    o.min("expectedEnd", now),
+                    o.d("rate"),
+                    o.d("percent"),
+                    o.d("units"),
+                    SuspendWhy.of(o.s("why")),
+                )
+            } ?: emptyList()
+        val modes =
+            c.opt("modes")?.jsonArray?.mapIndexed { n, m ->
+                val o = m.jsonObject
+                PumpMode(
+                    id = "m$n",
+                    kind = ModeKind.of(o.s("kind"))!!,
+                    name = o.s("name"),
+                    target = o.d("target"),
+                    percent = o.d("percent"),
+                    start = o.min("start", now)!!,
+                    expectedEnd = o.min("expectedEnd", now),
+                    end = o.min("end", now),
+                )
+            } ?: emptyList()
+        return Input(status, slots.values.sortedBy { it.start }, intervals, modes)
+    }
+
+    @Test
+    fun `every enum has model json's ids`() {
+        val enums = doc("model.json").getValue("enums").jsonObject
+        val ours: Map<String, List<String>> =
+            mapOf(
+                "algorithm" to PumpAlgorithm.entries.map { it.id },
+                "automation" to Automation.entries.map { it.id },
+                "delivery" to DeliveryKind.entries.map { it.id },
+                "suspendWhy" to SuspendWhy.entries.map { it.id },
+                "iobCounts" to IobCounts.entries.map { it.id },
+                "part" to PartKind.entries.map { it.id },
+                "siteLook" to SiteLook.entries.map { it.id },
+                "partBy" to PartBy.entries.map { it.id },
+                "mode" to ModeKind.entries.map { it.id },
+                "modeBy" to ModeBy.entries.map { it.id },
+                "bolusPhase" to BolusPhase.entries.map { it.id },
+                "bolusEnd" to BolusEnd.entries.map { it.id },
+                "alarm" to AlarmKind.entries.map { it.id },
+                "flow" to PumpFlow.entries.map { it.id },
+                "override" to OverrideKind.entries.map { it.id },
+                "level" to CareLevel.entries.map { it.id },
+            )
+        assertEquals(enums.keys, ours.keys)
+        for ((k, ids) in ours) {
+            val want =
+                enums
+                    .getValue(k)
+                    .jsonObject
+                    .getValue("values")
+                    .jsonArray
+                    .map { it.jsonPrimitive.content }
+            assertEquals(k, want, ids)
+        }
+    }
+
+    private fun rateCases(file: String) {
+        val d = doc(file)
+        val cases = d.cases()
+        for (c in cases) {
+            val name = c.name()
+            val now = d.getValue("now").jsonPrimitive.long + (c.opt("at")?.jsonPrimitive?.long ?: 0L)
+            val i = input(c, d.getValue("now").jsonPrimitive.long)
+            val got =
+                PumpRate.now(
+                    now,
+                    i.status,
+                    i.modes,
+                    i.slots,
+                    i.intervals,
+                    c.opt("windowMin")?.jsonPrimitive?.int ?: 30,
+                    c.opt("corrections")?.jsonPrimitive?.boolean ?: true,
+                    c.opt("bolusWindowMin")?.jsonPrimitive?.int,
+                )
+            val e = c.getValue("expect").jsonObject
+            near(name, e.d("uh"), got.uh)
+            assertEquals(name, e.s("flow"), got.flow.id)
+        }
+        check(cases.isNotEmpty())
+    }
+
+    @Test
+    fun `the rate`() = rateCases("cases/rate.json")
+
+    @Test
+    fun `holding and the flow`() = rateCases("cases/holding.json")
+
+    @Test
+    fun `her usual, full at and the daily dose`() {
+        val d = doc("cases/usual.json")
+        val now = d.getValue("now").jsonPrimitive.long
+        for (c in d.cases("usual")) {
+            val i = input(c, now)
+            val got = PumpUsual.uh(now, i.slots, i.intervals, c.opt("corrections")?.jsonPrimitive?.boolean ?: true)
+            near(c.name(), c.d("expect"), got)
+        }
+        for (c in d.cases("full")) near(c.name(), c.d("expect"), PumpUsual.full(c.d("usual"), c.d("fixed")))
+        for (c in d.cases("daily")) {
+            val i = input(c, now)
+            val boluses =
+                c.getValue("boluses").jsonArray.map {
+                    now + it.jsonArray[0].jsonPrimitive.long * 60 to
+                        it.jsonArray[1].jsonPrimitive.double
+                }
+            near(c.name(), c.d("expect"), PumpUsual.daily(now, i.slots, i.intervals, boluses))
+        }
+    }
+
+    private fun local(
+        s: String,
+        zone: ZoneId,
+    ): Long = LocalDateTime.parse(s).atZone(zone).toEpochSecond()
+
+    @Test
+    fun `her typical peak`() {
+        val d = doc("cases/peak.json")
+        val zone = ZoneId.of(d.s("tz"))
+        val dayStart = d.getValue("dayStart").jsonPrimitive.int
+        for (c in d.cases()) {
+            val iob =
+                c.getValue("iob").jsonArray.map {
+                    IobPoint(local(it.jsonArray[0].jsonPrimitive.content, zone), it.jsonArray[1].jsonPrimitive.double)
+                }
+            near(c.name(), c.d("expect"), PumpPeak.typical(iob, local(c.s("now")!!, zone), dayStart, zone))
+        }
+    }
+
+    @Test
+    fun `set days`() {
+        val d = doc("cases/days.json")
+        for (c in d.cases()) {
+            val zone = ZoneId.of(c.s("tz") ?: d.s("tz"))
+            val dayStart = (c.opt("dayStart") ?: d.getValue("dayStart")).jsonPrimitive.int
+            val left =
+                PumpDays.left(
+                    local(c.s("start")!!, zone),
+                    c.getValue("lifeDays").jsonPrimitive.int,
+                    local(c.s("now")!!, zone),
+                    dayStart,
+                    zone,
+                )
+            val e = c.getValue("expect").jsonObject
+            assertEquals(c.name(), e.getValue("left").jsonPrimitive.int, left)
+            assertEquals(c.name(), e.s("text"), PumpDays.text(left))
+            assertEquals(c.name(), e.s("level"), PumpDays.level(left).id)
+        }
+    }
+
+    /** The card's English duration words (values/strings.xml), as the sensor badge writes a time left. */
+    private val words = DurationWords("%1\$dm", "%1\$dh", "%1\$dh %2\$dm", "%1\$dd", "%1\$d min", "%1\$d h", "%1\$d h %2\$d min")
+
+    private fun checkLeft(
+        name: String,
+        e: JsonObject?,
+        got: Long?,
+    ) {
+        if (e == null) {
+            assertNull(name, got)
+            return
+        }
+        assertEquals(name, e.getValue("s").jsonPrimitive.long, requireNotNull(got) { name })
+        assertEquals(name, e.s("text"), Durations.whole(got / 60, words))
+    }
+
+    @Test
+    fun `time left`() {
+        val d = doc("cases/timeleft.json")
+        val now = d.getValue("now").jsonPrimitive.long
+        for (c in d.cases("insulin")) {
+            val own = c.d("ownEnd")?.let { now + Math.round(it * 3600) }
+            checkLeft(c.name(), c.opt("expect")?.jsonObject, PumpTimeLeft.insulin(c.d("units"), c.d("daily"), own, now))
+        }
+        for (c in d.cases("battery")) {
+            val readings =
+                c.getValue("readings").jsonArray.map {
+                    now + Math.round(it.jsonArray[0].jsonPrimitive.double * 3600) to
+                        it.jsonArray[1].jsonPrimitive.double
+                }
+            val charging = c.opt("charging")?.jsonPrimitive?.boolean ?: false
+            checkLeft(c.name(), c.opt("expect")?.jsonObject, PumpTimeLeft.battery(readings, now, charging, c.d("typicalH")))
+        }
+    }
+
+    @Test
+    fun amounts() {
+        val en = Locale.ENGLISH
+        val es = Locale.forLanguageTag("es")
+        for (c in doc("cases/amounts.json").cases()) {
+            val a = c.d("a")!!
+            val name = c.name()
+            when (c.s("k")) {
+                "iob" -> {
+                    assertEquals(name, c.s("n"), PumpAmount.number(a))
+                    assertEquals(name, c.s("en"), PumpAmount.units(a, en))
+                    assertEquals(name, c.s("es"), PumpAmount.units(a, es))
+                }
+
+                "rate" -> {
+                    assertEquals(name, c.s("n"), PumpAmount.number(a))
+                    assertEquals(name, c.s("en"), PumpAmount.rate(a, en))
+                    assertEquals(name, c.s("es"), PumpAmount.rate(a, es))
+                    assertEquals(name, c.s("short"), PumpAmount.rate(a, en, short = true))
+                }
+
+                "dose" -> {
+                    assertEquals(name, c.s("n"), AmountText.exact(a))
+                    assertEquals(name, c.s("en"), AmountText.units(a, en))
+                    assertEquals(name, c.s("es"), AmountText.units(a, es))
+                }
+
+                else -> {
+                    error("unknown kind in $name")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun overrides() {
+        val d = doc("cases/overrides.json")
+        val now = d.getValue("now").jsonPrimitive.long
+        for (c in d.cases()) {
+            val i = input(c, now)
+            val treatment =
+                c.opt("treatment")?.jsonArray?.let {
+                    PumpOverride(OverrideKind.Treatment, now + it[0].jsonPrimitive.long * 60, now + it[1].jsonPrimitive.long * 60)
+                }
+            val got = PumpOverrides.active(now, i.status, i.modes, treatment)
+            val want =
+                c.getValue("expect").jsonArray.map {
+                    val o = it.jsonObject
+                    PumpOverride(OverrideKind.of(o.s("kind"))!!, o.min("since", now), o.min("end", now))
+                }
+            assertEquals(c.name(), want, got)
+        }
+    }
+
+    @Test
+    fun `reading traps`() {
+        val d = doc("cases/delivery.json")
+        val now = d.getValue("now").jsonPrimitive.long
+        for (c in d.cases()) {
+            val records =
+                c.getValue("records").jsonArray.map {
+                    val o = it.jsonObject
+                    TempRecord(
+                        o.min("t", now)!!,
+                        o.d("duration")!!,
+                        o.d("absolute"),
+                        o.d("percent"),
+                        o.opt("suspend")?.jsonPrimitive?.boolean ?: false,
+                    )
+                }
+            val got = PumpDelivery.fromTemps(records, c.d("scheduled"), now)
+            val want = c.getValue("expect").jsonArray.map { it.jsonArray }
+            assertEquals(c.name(), want.size, got.size)
+            for ((w, g) in want.zip(got)) {
+                fun at(n: Int): JsonElement? = (w as JsonArray)[n].takeIf { it != JsonNull }
+                assertEquals(c.name(), at(0)!!.jsonPrimitive.content, g.kind.id)
+                assertEquals(c.name(), now + at(1)!!.jsonPrimitive.long * 60, g.start)
+                assertEquals(c.name(), at(2)?.let { now + it.jsonPrimitive.long * 60 }, g.end)
+                near(c.name(), at(3)?.jsonPrimitive?.double, g.rate)
+                near(c.name(), at(4)?.jsonPrimitive?.double, g.percent)
+                assertEquals(c.name(), at(5)?.jsonPrimitive?.content, g.why?.id)
+            }
+        }
+    }
+}

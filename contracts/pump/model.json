@@ -1,0 +1,49 @@
+{
+  "_about": "THE pump model (contracts/pump/README.md, docs/50, docs/53 §1.4 and §4.3): the enums every app's pump types use, by their ids, and the fields each type holds. Android :core:model pump/ and Mac SukraraCore/Pump/ declare exactly these enum ids (PumpContractTest, PumpTests). Times are epoch seconds; units are insulin units; rates are absolute u/h; a percent is the share of the scheduled basal (70 = 70 %).",
+  "enums": {
+    "algorithm": {"about": "where the algorithm runs: a pump-run system keeps dosing without the phone; a phone-run loop stops", "values": ["pump", "phone", "none", "unknown"]},
+    "automation": {"about": "the automation level now, with the vendor's word beside it (Safe Basal, Limited, Attempting…)", "values": ["automatic", "limited", "manual", "off", "unknown"]},
+    "delivery": {"about": "what the basal is doing (Tidepool's deliveryType)", "values": ["scheduled", "temp", "automated", "suspended", "unknown"]},
+    "suspendWhy": {"about": "who suspended: the person, the pump before / at a low, the pump for a fault, the phone's controller", "values": ["person", "low", "fault", "controller"]},
+    "iobCounts": {"about": "what the source's active insulin counts (docs/53 §1.3)", "values": ["bolus", "net", "delivered"]},
+    "part": {"about": "the parts she looks after (docs/50 'Every pump: the parts she looks after')", "values": ["site", "insulin", "battery", "controller"]},
+    "siteLook": {"about": "the site badge's icon: set D (tubed sets and clip-on tubeless sets) or Pod A (true pods)", "values": ["set", "pod"]},
+    "partBy": {"about": "who said a part changed: the pump's own event wins over a tap", "values": ["pump", "person", "follower"]},
+    "mode": {"about": "a mode interval's kind (docs/50 'Modes across pumps'); pause over and holding are derived, never stored", "values": ["less", "more", "sleep", "limited", "manual", "pause", "stopped"]},
+    "modeBy": {"about": "who turned the mode on", "values": ["person", "pump", "automation"]},
+    "bolusPhase": {"about": "the bolus now (docs/53 §1.4)", "values": ["none", "starting", "delivering", "extended", "finished", "uncertain"]},
+    "bolusEnd": {"about": "how a bolus ended", "values": ["completed", "cancelled", "alarm", "uncertain"]},
+    "alarm": {"about": "the pump alarm kinds (docs/53 §5.3) plus other: the pump's own code is kept beside", "values": ["delivery_stopped", "occlusion", "insulin_low", "insulin_empty", "battery_low", "battery_empty", "site_detached", "automation_exit", "pod_expired", "pump_link_lost", "other"]},
+    "flow": {"about": "derived: what the insulin is doing now (cases/holding.json); the shape's rate is 0 for every value but flowing", "values": ["flowing", "holding", "paused", "pauseOver", "stopped"]},
+    "override": {"about": "derived: the states that take a header slot, most important first (docs/50 'Slots and their priority'; cases/overrides.json); treatment is the last treatment logged in Sukrara, passed in by the caller", "values": ["stopped", "pauseOver", "paused", "limited", "manual", "more", "less", "treatment", "sleep"]},
+    "level": {"about": "a badge's colour: normal, warning (the due day), error (late)", "values": ["ok", "warning", "error"]}
+  },
+  "types": {
+    "PumpStatus": {"about": "the latest per source, a time per part (Tidepool's pumpStatus): parts arrive at different moments", "fields": {
+      "t": "the source's last contact",
+      "model": "the model family id, null = not said",
+      "algorithm": "algorithm",
+      "automation": "PumpAutomation?",
+      "delivery": "PumpDeliveryNow?",
+      "iob": "PumpIob?",
+      "insulin": "PumpInsulin?",
+      "battery": "PumpBattery?",
+      "controller": "PumpBattery? (the phone: its battery; for a pump-run system the phone that uploads)",
+      "bolus": "PumpBolus?",
+      "uncertain": "bool: the pump may or may not have delivered (never shown as delivered)",
+      "alarm": "PumpAlarm? (the newest)"
+    }},
+    "PumpAutomation": {"fields": {"state": "automation", "name": "the vendor's word, null = none", "since": "when it entered this state, null = unknown", "t": "when said"}},
+    "PumpDeliveryNow": {"fields": {"kind": "delivery", "why": "suspendWhy? (suspended only)", "rate": "the source's own current basal rate u/h, null = the source sends only doses", "until": "a suspend's or temp's set end, null = none", "t": "when said"}},
+    "PumpIob": {"fields": {"units": "the pump's own number (a minus only when the source sends one)", "counts": "iobCounts", "t": "its time"}},
+    "PumpInsulin": {"fields": {"units": "units left, null = no amount sent", "atLeast": "a floor the source says instead (Omnipod '>50u'), null = none", "t": "its time"}},
+    "PumpBattery": {"fields": {"pct": "0–100", "charging": "bool?", "t": "its time"}},
+    "PumpBolus": {"fields": {"phase": "bolusPhase", "delivered": "units so far", "programmed": "units asked", "extUnits": "the extended part's units, null = none", "extMinutes": "the extended part's length", "estimated": "bool: delivered is the source's estimate", "end": "when the running part ends (extended), null = unknown", "ended": "bolusEnd? (finished)", "t": "its time"}},
+    "PumpAlarm": {"fields": {"kind": "alarm", "code": "the pump's own code or type", "t": "raised", "cleared": "cleared, null = still on"}},
+    "DeliveryInterval": {"about": "the floor line's source and her usual's for sources that report rates (Tidepool's basal)", "fields": {"kind": "delivery", "start": "", "end": "its actual end, null = running", "expectedEnd": "its set end, null = none", "rate": "absolute u/h, null = unknown", "percent": "the share of the scheduled basal for a percent temp, null = none", "units": "delivered units when the source says them (they win over rate × time)", "why": "suspendWhy?"}},
+    "AutoSlot": {"about": "the automatic doses of one 5-minute slot [start, start + 300): a dose-only source's auto basal pulses in basal, every automatic bolus (auto correction, SMB, Control-IQ auto-bolus) in bolus. A source never puts the same insulin in a slot and in an interval's rate", "fields": {"start": "a multiple of 300", "basal": "units", "bolus": "units", "count": "doses"}},
+    "IobPoint": {"about": "the active-insulin series: the pump's numbers stored as they arrive; a gap stays a gap", "fields": {"t": "", "units": ""}},
+    "PumpMode": {"about": "what ran, not the preset (Trio's lesson)", "fields": {"id": "", "kind": "mode", "name": "the vendor's word", "target": "mg/dL, null = none", "percent": "the share of normal insulin (an override's 70 or 135), null = none", "start": "", "expectedEnd": "null = no set end", "end": "its actual end, null = running", "by": "modeBy"}},
+    "PumpPart": {"about": "one part's session: the badge counts from start", "fields": {"kind": "part", "look": "siteLook? (site only)", "type": "the set type's id from Sets I use, null = none", "lifeDays": "whole days of its life, null = a level only", "start": "when it went in", "by": "partBy"}}
+  }
+}

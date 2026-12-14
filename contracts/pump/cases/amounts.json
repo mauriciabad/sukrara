@@ -1,0 +1,33 @@
+{
+  "_about": [
+    "Pump amounts as the person reads them (docs/50; contracts/treatments/amounts.json for doses). Active insulin and",
+    "rates: 2 decimals under 1, 1 from 1 (half away from zero, after a stored float's noise goes: round to 0.001 first),",
+    "trailing zeros dropped (0.5, 2, 0), the language's decimal separator, the source's minus as U+2212 and never on 0.",
+    "Doses stay exactly as the pump gives them (AmountText). A case: k (iob | rate | dose), a, n (the bare number, '.'),",
+    "en / es (iob and dose: with 'u'; rate: with 'u/h'), short (rate only: '/h')."
+  ],
+  "cases": [
+    {"name": "zero", "k": "iob", "a": 0, "n": "0", "en": "0u", "es": "0u"},
+    {"name": "under 1: 2 decimals", "k": "iob", "a": 0.25, "n": "0.25", "en": "0.25u", "es": "0,25u"},
+    {"name": "under 1: a trailing zero dropped", "k": "iob", "a": 0.5, "n": "0.5", "en": "0.5u", "es": "0,5u"},
+    {"name": "under 1 from the pump's 0.025 u steps", "k": "iob", "a": 0.575, "n": "0.58", "en": "0.58u", "es": "0,58u"},
+    {"name": "just under 1 rounds to 1", "k": "iob", "a": 0.999, "n": "1", "en": "1u", "es": "1u"},
+    {"name": "from 1: 1 decimal", "k": "iob", "a": 2.4, "n": "2.4", "en": "2.4u", "es": "2,4u"},
+    {"name": "from 1: half away from zero", "k": "iob", "a": 2.45, "n": "2.5", "en": "2.5u", "es": "2,5u"},
+    {"name": "a pump's 1.95 reads 2", "k": "iob", "a": 1.95, "n": "2", "en": "2u", "es": "2u"},
+    {"name": "a big number", "k": "iob", "a": 12.64, "n": "12.6", "en": "12.6u", "es": "12,6u"},
+    {"name": "a stored float's noise", "k": "iob", "a": 0.2500000037252903, "n": "0.25", "en": "0.25u", "es": "0,25u"},
+    {"name": "the smallest that shows", "k": "iob", "a": 0.005, "n": "0.01", "en": "0.01u", "es": "0,01u"},
+    {"name": "under that is 0", "k": "iob", "a": 0.004, "n": "0", "en": "0u", "es": "0u"},
+    {"name": "the source's minus", "k": "iob", "a": -0.3, "n": "−0.3", "en": "−0.3u", "es": "−0,3u"},
+    {"name": "a minus from 1", "k": "iob", "a": -1.26, "n": "−1.3", "en": "−1.3u", "es": "−1,3u"},
+    {"name": "no minus on 0", "k": "iob", "a": -0.004, "n": "0", "en": "0u", "es": "0u"},
+    {"name": "a rate under 1", "k": "rate", "a": 0.57, "n": "0.57", "en": "0.57u/h", "es": "0,57u/h", "short": "0.57/h"},
+    {"name": "a rate of 0", "k": "rate", "a": 0, "n": "0", "en": "0u/h", "es": "0u/h", "short": "0/h"},
+    {"name": "a rate from 1", "k": "rate", "a": 1.2, "n": "1.2", "en": "1.2u/h", "es": "1,2u/h", "short": "1.2/h"},
+    {"name": "a rate from the pump's smallest step", "k": "rate", "a": 0.025, "n": "0.03", "en": "0.03u/h", "es": "0,03u/h", "short": "0.03/h"},
+    {"name": "a dose stays exact", "k": "dose", "a": 1.725, "n": "1.725", "en": "1.725u", "es": "1,725u"},
+    {"name": "a dose in the pump's smallest step", "k": "dose", "a": 0.025, "n": "0.025", "en": "0.025u", "es": "0,025u"},
+    {"name": "a dose of 1.95 stays 1.95", "k": "dose", "a": 1.95, "n": "1.95", "en": "1.95u", "es": "1,95u"}
+  ]
+}

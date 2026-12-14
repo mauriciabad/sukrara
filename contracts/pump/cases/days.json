@@ -1,0 +1,23 @@
+{
+  "_about": [
+    "Set days (docs/50 'The infusion set: time left, late, one tap'): day 0 is the day it went in; a day starts when THE",
+    "night window ends (alerts.night.to, 'dayStart' minutes after local midnight), so a change at 00:47 counts as the",
+    "evening before. Days left = the type's days - the days since; text '3d' … '0d' on the due day, then '−1d' (U+2212);",
+    "level ok from 1, warning at 0, error below. Times are local in 'tz' (the case's own 'tz' / 'dayStart' win)."
+  ],
+  "tz": "Europe/Madrid",
+  "dayStart": 420,
+  "cases": [
+    {"name": "a 3-day set on its due day", "start": "2027-01-12T20:14", "now": "2027-01-15T10:00", "lifeDays": 3, "expect": {"left": 0, "text": "0d", "level": "warning"}},
+    {"name": "a change at 00:47 counts as the evening before", "start": "2027-01-13T00:47", "now": "2027-01-15T10:00", "lifeDays": 3, "expect": {"left": 0, "text": "0d", "level": "warning"}},
+    {"name": "a change at 07:00 is that day", "start": "2027-01-13T07:00", "now": "2027-01-15T10:00", "lifeDays": 3, "expect": {"left": 1, "text": "1d", "level": "ok"}},
+    {"name": "two days late", "start": "2027-01-10T20:00", "now": "2027-01-15T10:00", "lifeDays": 3, "expect": {"left": -2, "text": "−2d", "level": "error"}},
+    {"name": "before 07:00 it is still the day before", "start": "2027-01-12T20:14", "now": "2027-01-15T06:59", "lifeDays": 3, "expect": {"left": 1, "text": "1d", "level": "ok"}},
+    {"name": "the night it went in is day 0", "start": "2027-01-14T23:59", "now": "2027-01-15T06:00", "lifeDays": 3, "expect": {"left": 3, "text": "3d", "level": "ok"}},
+    {"name": "an Extended 7-day set", "start": "2027-01-14T21:00", "now": "2027-01-15T10:00", "lifeDays": 7, "expect": {"left": 6, "text": "6d", "level": "ok"}},
+    {"name": "the night window ending at midnight", "dayStart": 0, "start": "2027-01-13T00:47", "now": "2027-01-15T10:00", "lifeDays": 3, "expect": {"left": 1, "text": "1d", "level": "ok"}},
+    {"name": "summer time starts: days count in local time", "start": "2027-03-28T07:30", "now": "2027-03-31T08:00", "lifeDays": 3, "expect": {"left": 0, "text": "0d", "level": "warning"}},
+    {"name": "summer time ends", "start": "2027-10-30T20:00", "now": "2027-11-02T06:30", "lifeDays": 3, "expect": {"left": 1, "text": "1d", "level": "ok"}},
+    {"name": "another zone", "tz": "America/New_York", "start": "2027-01-12T20:14", "now": "2027-01-15T10:00", "lifeDays": 3, "expect": {"left": 0, "text": "0d", "level": "warning"}}
+  ]
+}
