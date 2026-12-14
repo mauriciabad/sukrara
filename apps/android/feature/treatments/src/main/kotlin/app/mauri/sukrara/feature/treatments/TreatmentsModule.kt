@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.PenReadAt
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.PumpList
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -62,9 +63,16 @@ class TreatmentsModule(
     /** The newest pen read on this phone (the kinds' order), null without pens or reads; a function: pens are built later. */
     private val newestPenRead: suspend () -> PenReadAt? = { null },
     /** THE pump hub's state: whether she has a pump and its maker (the set's types). */
-    pump: StateFlow<PumpState> = MutableStateFlow(PumpState()),
+    private val pump: StateFlow<PumpState> = MutableStateFlow(PumpState()),
 ) {
-    val log = TreatmentLog(repository, sync, clock)
+    val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } })
+
+    /**
+     * A pump is linked (the hub has a source): *Add treatment*'s rapid field is *Pen (pump off)* with its note, and a
+     * dose near a pump bolus asks first (docs/50 "Treatments").
+     */
+    val pumpLinked: StateFlow<Boolean> =
+        pump.map { it.source != null }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, pump.value.source != null)
 
     /** *Set changed*: what a change records now and the writes (*Changed now*, *Add treatment* › *Set changed*). */
     val sets =
@@ -182,6 +190,20 @@ class TreatmentsModule(
                     .getOrNull()
                     ?.let { e to it }
             }
+    }
+
+    /**
+     * The pump bolus near a rapid dose of [entries] at [at] (null = now) while a pump is linked ([PumpList.near]): the
+     * dialog asks before logging the same insulin twice. Null = none, no pump, or no rapid dose.
+     */
+    fun pumpDuplicate(
+        entries: List<NewEntry>,
+        at: Instant?,
+    ): PenNearEntry? {
+        val p = pump.value
+        if (p.source == null || entries.none { it.kind == TreatmentKind.RapidInsulin }) return null
+        val t = (at ?: clock.now()).epochSecond
+        return PumpList.near(p.boluses, t)?.let { (bt, units) -> PenNearEntry("pump", units, bt) }
     }
 
     /** Whether this phone offers Add treatment right now ([WriterScope]). */

@@ -147,8 +147,6 @@ class HomeModule(
     private val bringBackHistory: suspend (HistoryPlace) -> Unit = {},
     /** The screen a MiniMed action opens (its access page, MiniMed Mobile, its notification settings), null = none. */
     private val miniMedIntent: (HomeAction) -> android.content.Intent? = { null },
-    /** What CareLink said of the pump's entries (a stopped bolus's programmed dose), by id. */
-    private val pumpProgrammed: suspend () -> Map<String, Double?> = { emptyMap() },
     /** The next LibreView maintenance window of the LibreLinkUp source's region (home's quiet line). */
     private val maintenanceAhead: () -> Flow<MaintenanceWindow?> = { flowOf(null) },
     /** Your glucose from the Libre 3 app, its sensor of a family Sukrara has tested directly ([MoveRules]). */
@@ -181,12 +179,11 @@ class HomeModule(
     override suspend fun siteEntries(ids: Collection<String>): Set<String> =
         ids.filterTo(HashSet()) { id -> data.treatments.get(id)?.fromSite == true }
 
-    override suspend fun pumpEntries(ids: Collection<String>): Map<String, Double?> {
-        val pump = ids.filter { id -> data.treatments.get(id)?.fromPump == true }
-        if (pump.isEmpty()) return emptyMap()
-        val programmed = pumpProgrammed()
-        return pump.associateWith { programmed[it] }
-    }
+    override suspend fun pumpEntries(ids: Collection<String>): Set<String> =
+        ids.filterTo(HashSet()) { id ->
+            data.treatments.get(id)?.fromPump ==
+                true
+        }
 
     override fun pensEditable(): Boolean = penPort() != null
 

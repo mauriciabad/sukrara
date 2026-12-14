@@ -1117,6 +1117,37 @@ the Pump page opens from the card's shape and badges. Decided for her:
   asking the same question would be noise).
 - **Settings › Insulin pump › *Sets and reminders*** opens the Pump page (the page linked back already).
 
+**S4, treatments for pump users (landed on both apps; reaches people with MiniMed since I2):** the rules are
+`PumpList` ([`cases/list.json`](../contracts/pump/cases/list.json), Android `:core:model`, Mac `SukraraCore`); the
+list rows on Android's home and Treatments page and the Mac's Treatments window. Decided for her:
+
+- **Read-only is "the hub names it", not "CareLink brought it":** any treatment a pump bolus detail points at is the
+  pump's (CareLink live or imported, Tidepool's import, a Nightscout pump once I1 sends details), so one rule covers
+  every pump source; the treatment log refuses its edit and delete too, not only the UI. A tap opens a sheet that
+  says why (*From your pump: Sukrara can't change or delete it*) instead of doing nothing, so trying to edit it
+  refuses clearly; the Mac's context menu says the same line. The lock replaces the pump icon and *· read-only* (the
+  row's second line had wrapped); TalkBack reads the lock as *read-only*.
+- **Automatic runs count automatic boluses only** (corrections, SMBs, automatic boluses): auto basal pulses are the
+  basal (a 780G sends one every 5 min: 288 a day) and stay on the chart's floor line, as a loop's temp basals do.
+- **A run ends** after an hour without a dose, at any of her rows between two doses and at midnight, so no row ever
+  sits inside a run's span and the Treatments page's days hold their own doses.
+- **An extended bolus** reads *3u now + 3u over 2h* (no "rapid insulin": the badge says it); stopped short it adds
+  *4.5 of 6u ·* before it; still running it doesn't (that is not a stop). A normal bolus still going in reads *1.2 of
+  4u* until the pump says it ended (it updates).
+- ***Pen (pump off)*** shows while a pump source is attached (not merely *I use an insulin pump*: without a source her
+  boluses don't come in by themselves). The field takes the room its name needs instead of being cut. It saves rapid
+  insulin (quiets highs as before). Within 30 min of a pump bolus (or an unconfirmed one) Save asks first, as the pen
+  question does: the same insulin is never logged twice without her saying so.
+- **Each unit once:** the reservoir's daily use counts the pump's boluses when the pump sends details, never a dose she
+  injected; an unconfirmed one counts as programmed (time left errs short). The app has no other insulin totals.
+- **Tidepool `prime` → set changes:** I7 already turns a cannula / tubing prime into the site part (the badge counts
+  from it); a *Set changed* row for it in the list is left out (the badge and the Pump page say it; a pump-made row
+  would sit beside her own tap within the 6 h window).
+- **Not done:** the kinds' order still focuses the rapid field first for a pump user (carbs first would serve her
+  better, but it is THE order's contract and the watch's log list: a separate change); a 16-day-old pump bolus loses
+  its details and lock where the hub's 15 days end (CareLink's own entries keep the lock: `via`); the Mac's run badge is
+  an SF Symbol triangle, not the renderer's marker.
+
 ## Decisions for the owner
 
 None open. Round 17 settled the last ones (the boluses in slot 2, the extended bolus's floor stretch, the meal-size

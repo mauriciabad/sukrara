@@ -58,9 +58,12 @@ public final class TreatmentsModel {
     public var wearer: String?
     /// The entries that came from the Nightscout site (read-only here: *From Nightscout · change it there*).
     public var pulled: Set<String> = []
-    /// The pump's manual boluses and meals (MiniMed's CareLink, read-only: *From your pump*), each with what was
-    /// programmed when a bolus stopped early (nil = delivered as programmed).
-    public var fromPump: [String: Double?] = [:]
+    /// The pump's manual boluses and meals from CareLink (read-only: *From your pump*). Every treatment the pump hub's
+    /// bolus details name is the pump's too (`pumpEntries`).
+    public var fromPump: Set<String> = []
+    /// THE pump hub's state (`AppModel.pump`): its bolus details (delivered of programmed, the extended part), its
+    /// unconfirmed boluses and its automatic doses (docs/50 "Treatments").
+    @ObservationIgnored public var pump: () -> PumpState = { .none }
     /// A line under the list about where the entries go (*This token can only read…*), nil = none.
     public var note: String?
     /// Where entries go: the follower runtime (the wearer's log) or this Mac's Nightscout log.
@@ -284,16 +287,62 @@ public final class TreatmentsModel {
     /// How far back the Treatments window lists entries.
     public static let shownDays = 7
 
-    /// `rows` from the last `shownDays` calendar days (today included), grouped by day, newest day and entry first.
-    static func byDay(_ rows: [Row], now: Date, calendar: Calendar = .current) -> [(day: Date, rows: [Row])] {
+    /// One line of the list: her entry, the pump's unconfirmed bolus (the ball pile) or a run of automatic doses.
+    public enum Item: Identifiable, Equatable, Sendable {
+        case entry(Row)
+        case pile(PumpPile)
+        case run(PumpRun)
+
+        public var id: String {
+            switch self {
+            case .entry(let r): r.id
+            case .pile(let p): "pile-\(p.record)"
+            case .run(let r): r.id
+            }
+        }
+
+        /// When it happened (a run: its last dose).
+        public var t: Int64 {
+            switch self {
+            case .entry(let r): r.treatment.t
+            case .pile(let p): p.t
+            case .run(let r): r.to
+            }
+        }
+    }
+
+    /// The entries the pump gave: CareLink's and every one the hub's bolus details name (read-only, the lock).
+    public func pumpEntries(_ state: PumpState) -> Set<String> {
+        fromPump.union(state.boluses.compactMap(\.treatment))
+    }
+
+    /// The hub's bolus detail of a listed entry (how a pump bolus reads), nil = none.
+    public static func bolus(_ t: Treatment, _ state: PumpState) -> BolusText? {
+        guard t.k == .rapid, let d = state.boluses.first(where: { $0.treatment == t.id }) else { return nil }
+        return PumpList.bolus(d)
+    }
+
+    /// `rows` and what the pump adds (`PumpList.rows`: its unconfirmed boluses, its automatic runs) from the last
+    /// `shownDays` calendar days (today included), grouped by day, newest day and line first.
+    static func byDay(
+        _ rows: [Row], pump: PumpState = .none, now: Date, calendar: Calendar = .current
+    ) -> [(day: Date, rows: [Item])] {
         let today = calendar.startOfDay(for: now)
         guard let from = calendar.date(byAdding: .day, value: -(shownDays - 1), to: today) else { return [] }
-        var out: [(day: Date, rows: [Row])] = []
-        for row in rows.sorted(by: { $0.treatment.t > $1.treatment.t }) {
-            let at = Date(timeIntervalSince1970: TimeInterval(row.treatment.t))
-            guard at >= from else { continue }
-            let day = calendar.startOfDay(for: at)
-            if out.last?.day == day { out[out.count - 1].rows.append(row) } else { out.append((day, [row])) }
+        let fromS = Int64(from.timeIntervalSince1970)
+        let listed = rows.filter { $0.treatment.t >= fromS }
+        var items = listed.map(Item.entry)
+        if !pump.boluses.isEmpty || !pump.doses.isEmpty {
+            let extra = PumpList.rows(
+                entries: Dictionary(listed.map { ($0.id, $0.treatment.t) }, uniquingKeysWith: { a, _ in a }),
+                boluses: pump.boluses, doses: pump.doses, zone: calendar.timeZone, from: fromS,
+                to: Int64(now.timeIntervalSince1970) + 3600)
+            items += extra.piles.map(Item.pile) + extra.runs.map(Item.run)
+        }
+        var out: [(day: Date, rows: [Item])] = []
+        for item in items.sorted(by: { ($0.t, $1.id) > ($1.t, $0.id) }) {
+            let day = calendar.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(item.t)))
+            if out.last?.day == day { out[out.count - 1].rows.append(item) } else { out.append((day, [item])) }
         }
         return out
     }

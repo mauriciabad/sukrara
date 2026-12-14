@@ -1576,8 +1576,9 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   Another source in use: *Also saved on this phone › Sign out of CareLink*.
 - **The pump's boluses and meals** (D4): manual boluses and meals as read-only entries (`via` `carelink`), never the
   automatic doses (only the bolus wizard's and manual boluses; an `activationType` Sukrara doesn't know counts as
-  automatic, so it never quiets an alert): the pump mark and *from your pump · read-only* in the row, no edit, no swipe; a bolus stopped short
-  says *2.1 of 4u rapid insulin*; a meal entered with its bolus shares its row (*6.5u · 55g*). The switch off hides them
+  automatic, so it never quiets an alert): the lock and *from your pump* in the row, no edit, no swipe, a tap opens its
+  details (S4, *Treatments for pump users* under *Insulin pump*); a bolus stopped short says *2.1 of 4u rapid insulin*;
+  a meal entered with its bolus shares its row (*6.5u · 55g*). The switch off hides them
   (deleted versions: followers drop them too); on again brings back what CareLink still has. Never to LibreView;
   Tidepool only with *Glucose from MiniMed* on.
 - **Travel and a pump clock set by hand** (51 "Clocks"): CareLink's readings and pump entries are placed by the pump's
@@ -1796,6 +1797,36 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   AAPS's profile switch and running modes), and the parts' changes (a pod's site: 3 days). A source's rows are its
   site's (one source per site), ranked as an online service: a fresher pump on the phone wins. The first time it
   speaks, as for MiniMed, an install that never answered the pump question takes it as a yes.
+
+- **Treatments for pump users** (S4; docs/50 "Treatments"; the rules `PumpList` in Android `:core:model` and Mac
+  `SukraraCore`, cases contracts/pump/cases/list.json): **her pump's boluses are read-only everywhere**: every
+  treatment the pump hub's bolus details name (CareLink's live and imported entries, the Tidepool import's, a
+  Nightscout pump's once I1 sends details) shows the lock and *from your pump* (Mac *From your pump · read-only*), never
+  an edit, a delete or a swipe (the treatment log refuses them too, `TreatmentLog.pumpBolus`); a tap (Android) opens its
+  sheet: delivered, programmed when it stopped short, an extended bolus's two parts, and *From your pump: Sukrara can't
+  change or delete it* with *Done*; the Mac's context menu says the same line instead of Edit / Delete. Amounts as the
+  pump gives them: *2.1 of 4u rapid insulin* (stopped short, or still going in), *3u now + 3u over 2h* (an extended
+  bolus, one entry; *4.5 of 6u · 3u now + 3u over 2h* when it stopped short). **An unconfirmed bolus** (CareLink's
+  `UNDETERMINED`, any detail marked unconfirmed) is a row of its own with the ball-pile badge, *1.5u?* and *not
+  confirmed · from your pump*; its sheet says the pump didn't confirm it; never a treatment, never counted as given.
+  **Automatic doses** (auto corrections, SMBs, automatic boluses; never auto basal pulses, which stay on the chart's
+  floor line) are one row per stretch: *Automatic: 9 doses, 2.4u*, *14:20–15:05 · from your pump*, the rapid marker
+  on a neutral badge and the lock; a stretch ends after an hour without one, at any of her rows between two doses, and
+  at midnight, so the list reads in time order; a tap opens its doses (Android: the sheet; Mac: *Doses* disclosure). They
+  are never treatments and never quiet an alert (L1). On home's last 24 h and the Treatments page (Android, the hub's
+  15 days) and the Mac's Treatments window. **Add treatment while a pump is linked** (a pump source attached; owner
+  decision E4): the rapid field is *Pen (pump off)* (wider, so its name fits), with the note *For insulin you inject:
+  pump off or broken. Your pump's boluses come in by themselves.*; it saves rapid insulin she gave (it quiets highs as
+  before). Saving it within 30 min of a pump bolus asks *Already given by your pump?* (*Your pump gave 3u at 14:02. Log
+  this dose too?*: *Cancel* back to the form / *Log anyway*), as the pen question does. **Each unit once:** the
+  reservoir's daily use (insulin time left) counts the pump's boluses when the pump sends their details, never a dose
+  she injected (`PumpList.given`; without details, the rapid insulin she logged, as before; an unconfirmed one as
+  programmed, the safe side). The app shows no other insulin totals. **States and exits**: *Pump row* → a tap opens its
+  sheet (Android) → *Done* / swipe down / back; no edit, delete or swipe anywhere (TalkBack: the row's action is
+  *details*, the lock reads *read-only*); Mac: the context menu's disabled line, the run's *Doses* disclosure opens and
+  closes. *Pen (pump off)* shows while a pump source is attached and goes back to *Rapid* when it detaches (an edit of a
+  rapid entry is always *Edit rapid insulin*). *Already given by your pump?* → *Cancel* / back (the form keeps the
+  values) / *Log anyway* (saved).
 
 - **Imported pump history** (I7, Android: Import history's Tidepool download, `TidepoolHistory.pump`;
   contracts/history/tidepool-pump.json): Tidepool's `basal` comes back as delivery intervals (automated, scheduled,

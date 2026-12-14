@@ -1383,7 +1383,11 @@ public final class AppModel {
             alerts: cardAlerts, now: now.timeIntervalSince1970, slots: slots, pause: cardPause,
             pump: PumpCard.of(
                 pump, now: Int64(now.timeIntervalSince1970), params: pumpParams,
-                boluses: marks.filter { $0.k == "rapid" }.map { (t: Int64($0.t), units: $0.a) }, sites: siteEntries))
+                // each unit once: with the pump's bolus details, only its boluses came from the reservoir
+                boluses: PumpList.given(
+                    rapid: marks.filter { $0.k == "rapid" }.map { (t: Int64($0.t), units: $0.a) }, boluses: pump.boluses
+                ),
+                sites: siteEntries))
     }
 
     /// Her *Set changed* entries (live, synced or this Mac's), the site badge's clock.

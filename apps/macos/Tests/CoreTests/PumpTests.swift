@@ -385,4 +385,73 @@ import Testing
             #expect(got == c["expect"] as! Bool, "\(c["name"]!)")
         }
     }
+
+    /// The treatment list for pump users (cases/list.json; Android's `PumpListTest`).
+    @Test func treatmentList() {
+        let d = Self.doc("cases/list.json")
+        let now = (d["now"] as! NSNumber).int64Value
+        #expect(PumpList.nearS == (d["near_s"] as! NSNumber).int64Value)
+        #expect(PumpList.runGapS == (d["run_gap_s"] as! NSNumber).int64Value)
+        func m(_ v: Any?) -> Int64 { Self.minutes(v, now)! }
+        func detail(_ v: Any) -> PumpBolusDetail {
+            let a = v as! [Any]
+            return PumpBolusDetail(
+                record: a[0] as! String, t: m(a[1]), treatment: a[2] as? String, delivered: Self.num(a[3]),
+                programmed: Self.num(a[4]), extUnits: Self.num(a[5]), extMinutes: (a[6] as? NSNumber)?.intValue,
+                ended: (a[7] as? String).flatMap(BolusEnd.init(rawValue:)), unconfirmed: a[8] as! Bool)
+        }
+        for c in d["bolus"] as! [J] {
+            let n = c["name"] as! String
+            let e = c["expect"] as! J
+            let got = PumpList.bolus(detail(c["detail"]!))
+            #expect(got.look.rawValue == e["kind"] as! String, "\(n)")
+            Self.near(Self.num(e["units"]), got.units, n)
+            Self.near(Self.num(e["of"]), got.of, "\(n) of")
+            Self.near(Self.num(e["now"]), got.now, "\(n) now")
+            Self.near(Self.num(e["ext"]), got.ext, "\(n) ext")
+            #expect(got.minutes == (e["minutes"] as? NSNumber)?.intValue, "\(n)")
+        }
+        let zone = TimeZone(identifier: d["zone"] as! String)!
+        for c in d["rows"] as! [J] {
+            let n = c["name"] as! String
+            var entries: [String: Int64] = [:]
+            for e in c["entries"] as! [[Any]] { entries[e[0] as! String] = m(e[1]) }
+            let doses = (c["doses"] as! [[Any]]).map {
+                AutoDose(t: m($0[0]), units: Self.num($0[1])!, bolus: $0[2] as! Bool)
+            }
+            let got = PumpList.rows(
+                entries: entries, boluses: (c["boluses"] as! [Any]).map(detail), doses: doses, zone: zone,
+                from: m(c["from"]), to: m(c["to"]))
+            let e = c["expect"] as! J
+            let piles = e["piles"] as! [[Any]]
+            #expect(got.piles.count == piles.count, "\(n)")
+            for (x, p) in zip(piles, got.piles) {
+                #expect(p.record == x[0] as! String && p.t == m(x[1]), "\(n)")
+                Self.near(Self.num(x[2]), p.units, n)
+            }
+            let runs = e["runs"] as! [[Any]]
+            #expect(got.runs.count == runs.count, "\(n)")
+            for (x, r) in zip(runs, got.runs) {
+                #expect(r.from == m(x[0]) && r.to == m(x[1]) && r.count == (x[2] as! NSNumber).intValue, "\(n)")
+                Self.near(Self.num(x[3]), r.units, n)
+            }
+        }
+        for c in d["near"] as! [J] {
+            let n = c["name"] as! String
+            let got = PumpList.near((c["boluses"] as! [Any]).map(detail), t: m(c["t"]))
+            if let e = c["expect"] as? [Any] {
+                #expect(got?.t == m(e[0]), "\(n)")
+                Self.near(Self.num(e[1]), got?.units, n)
+            } else {
+                #expect(got == nil, "\(n)")
+            }
+        }
+        for c in d["given"] as! [J] {
+            let n = c["name"] as! String
+            let rapid = (c["rapid"] as! [[Any]]).map { (t: m($0[0]), units: Self.num($0[1])!) }
+            let got = PumpList.given(rapid: rapid, boluses: (c["boluses"] as! [Any]).map(detail))
+            let e = (c["expect"] as! [[Any]]).map { (t: m($0[0]), units: Self.num($0[1])!) }
+            #expect(got.map(\.t) == e.map(\.t) && got.map(\.units) == e.map(\.units), "\(n)")
+        }
+    }
 }

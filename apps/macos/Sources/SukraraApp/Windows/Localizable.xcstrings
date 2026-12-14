@@ -14949,22 +14949,6 @@
         }
       }
     },
-    "From your pump · read-only · %@ of %@u" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From your pump · read-only · %@ of %@u"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De tu bomba · solo lectura · %@ de %@ u"
-          }
-        }
-      }
-    },
     "In MiniMed Mobile: Sync to CareLink › Manage Care Partners, accept it." : {
       "localizations" : {
         "en" : {
@@ -18545,6 +18529,198 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las piezas de tu bomba sobre los días del sensor: batería, insulina restante y días del set."
+          }
+        }
+      }
+    },
+    "From your pump: Sukrara can't change or delete it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From your pump: Sukrara can't change or delete it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De tu bomba: Sukrara no puede cambiarlo ni borrarlo"
+          }
+        }
+      }
+    },
+    "Not confirmed by your pump · check its history" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not confirmed by your pump · check its history"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin confirmar por tu bomba · mira su historial"
+          }
+        }
+      }
+    },
+    "From your pump · given on its own" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From your pump · given on its own"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De tu bomba · las puso ella sola"
+          }
+        }
+      }
+    },
+    "Automatic: 1 dose, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic: 1 dose, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automático: 1 dosis, %@"
+          }
+        }
+      }
+    },
+    "Automatic: %lld doses, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic: %lld doses, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automático: %lld dosis, %@"
+          }
+        }
+      }
+    },
+    "%@ of %@u" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@u"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de %@u"
+          }
+        }
+      }
+    },
+    "%@u now + %@u over %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@u now + %@u over %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@u ahora + %@u en %@"
+          }
+        }
+      }
+    },
+    "%@ rapid insulin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ rapid insulin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de insulina rápida"
+          }
+        }
+      }
+    },
+    "For insulin you inject: pump off or broken. Your pump's boluses come in by themselves." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For insulin you inject: pump off or broken. Your pump's boluses come in by themselves."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para la insulina que te inyectas: bomba parada o rota. Los bolos de tu bomba llegan solos."
+          }
+        }
+      }
+    },
+    "Already given by your pump?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already given by your pump?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Ya la puso tu bomba?"
+          }
+        }
+      }
+    },
+    "Your pump gave %@u at %@. Log this dose too?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump gave %@u at %@. Log this dose too?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba puso %@u a las %@. ¿Registrar también esta dosis?"
+          }
+        }
+      }
+    },
+    "Pen (pump off)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pen (pump off)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pluma (sin bomba)"
           }
         }
       }

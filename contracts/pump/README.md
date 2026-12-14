@@ -142,6 +142,17 @@ anything else (an unknown or missing type too) is automatic; Nightscout's dose i
 `type: SMB`, an `SMB` / `Temp Basal` / `Temporary Basal` event, Loop's `automatic: true`, tconnectsync's *Automatic
 Bolus* notes), else hers; `hub` (a pump source's `AutoDose`) and a source the guard doesn't know are automatic.
 
+## The treatment list
+
+**For pump users** (`PumpList`, cases `cases/list.json`; docs/50 "Treatments"): a treatment a bolus detail names is her
+pump's bolus, read-only wherever it came from (CareLink, an import, Nightscout), and reads as the pump says it
+(`bolus`: plain, *2.1 of 4u* stopped short or still going in, an extended bolus's part now and slow part, an
+unconfirmed bolus's programmed dose with "?"). Beside her entries a list adds (`rows`) the pump's unconfirmed boluses
+(the ball pile; never treatments) and its automatic boluses grouped in runs (auto basal pulses never): a run ends after
+an hour without a dose (`run_gap_s`), at any listed row between two doses, and at local midnight. A dose she logs
+within 30 min (`near_s`) of a pump bolus asks first (`near`). The reservoir's daily use takes the pump's boluses when
+it sends details, else the rapid insulin she logged (`given`): each unit once.
+
 ## The hub
 
 Every pump source (`PumpSource`: MiniMed, Nightscout, AAPS's broadcast…) says who it is (`PumpSourceInfo`: id, model

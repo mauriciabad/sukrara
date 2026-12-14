@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpDays
 import app.mauri.sukrara.core.model.pump.PumpFlow
 import app.mauri.sukrara.core.model.pump.PumpFresh
+import app.mauri.sukrara.core.model.pump.PumpList
 import app.mauri.sukrara.core.model.pump.PumpMode
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpPart
@@ -294,9 +295,9 @@ data class PumpCard(
 
         /**
          * THE pump card every card surface draws (docs/54 G7: the app panel, the widgets, the notification card, the
-         * lock-screen widget): [of] with her boluses taken from the [treatments] the surface already has (rapid insulin
-         * she logged or her pump's boluses; deleted ones never count), at the surface's own [now], so a picture drawn
-         * long after the data strikes it by its own age.
+         * lock-screen widget): [of] with her boluses taken from the [treatments] the surface already has (the pump's
+         * boluses when it sends their details, else the rapid insulin she logged; deleted ones never count:
+         * [PumpList.given]), at the surface's own [now], so a picture drawn long after the data strikes it by its own age.
          */
         fun forCard(
             state: PumpState,
@@ -305,8 +306,9 @@ data class PumpCard(
             params: PumpParams = PumpParams(),
         ): PumpCard? {
             if (state.source == null || state.status == null) return null
-            val boluses = treatments.filter { it.kind == TreatmentKind.RapidInsulin && !it.deleted }.map { it.at.epochSecond to it.amount }
-            return of(state, now, params, boluses, siteEntries(treatments))
+            val rapid = treatments.filter { it.kind == TreatmentKind.RapidInsulin && !it.deleted }.map { it.at.epochSecond to it.amount }
+            // each unit once: with the pump's bolus details, only its boluses came from the reservoir (PumpList.given)
+            return of(state, now, params, PumpList.given(rapid, state.boluses), siteEntries(treatments))
         }
 
         /** Her *Set changed* entries as the set's rules read them (a writer follower's as [PartBy.Follower]). */

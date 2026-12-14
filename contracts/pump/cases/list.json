@@ -1,0 +1,124 @@
+{
+  "_about": [
+    "The treatment list for pump users (docs/50 'Treatments', contracts/pump/README.md 'The treatment list'; Android",
+    "PumpList in :core:model + PumpListTest, Mac PumpList in SukraraCore + PumpTests.treatmentList). Times in minutes from",
+    "now; amounts in units. A bolus detail: [record, t, treatment|null, delivered|null, programmed|null, extUnits|null,",
+    "extMinutes|null, ended|null, unconfirmed]. A dose: [t, units, bolus].",
+    "bolus: how a pump bolus reads in its row → kind plain (units) | short (units of 'of': stopped before what was",
+    "programmed, or still going in) | extended (units now + ext over minutes; 'of' when it stopped short) | unconfirmed",
+    "(units?: the programmed dose, never shown as delivered).",
+    "rows: what the list adds to her entries (entries: [id, t], the listed treatments) between from and to: piles = the",
+    "pump's unconfirmed boluses (never treatments) as [record, t, units]; runs = the automatic boluses (dose bolus true;",
+    "auto basal pulses never) grouped as [from, to, count, units]: a new run starts after a gap over run_gap_s, at any",
+    "listed row (an entry or a pile) between two doses, and at local midnight in zone. A run never counts as a bolus she",
+    "gave (no treatment, never in the alerts' inputs).",
+    "near: the pump bolus within near_s of a dose she logs at t (Add treatment asks before logging it twice): the",
+    "nearest (a tie: the later), as [t, units]; null = none.",
+    "given: her boluses for the reservoir's daily use (insulin time left): with bolus details from the pump, the pump's",
+    "boluses only (a dose she injected never came from the reservoir; an unconfirmed one counts as programmed, the safe",
+    "side); with none, the rapid insulin she logged. [[t, units]…]."
+  ],
+  "now": 1800000000,
+  "zone": "Europe/Madrid",
+  "near_s": 1800,
+  "run_gap_s": 3600,
+  "bolus": [
+    {"name": "as programmed", "detail": ["r", -30, "a", 4.5, 4.5, null, null, "completed", false], "expect": {"kind": "plain", "units": 4.5}},
+    {"name": "the pump's exact amount", "detail": ["r", -30, "a", 1.725, 1.725, null, null, "completed", false], "expect": {"kind": "plain", "units": 1.725}},
+    {"name": "no programmed dose said", "detail": ["r", -30, "a", 3, null, null, null, null, false], "expect": {"kind": "plain", "units": 3}},
+    {"name": "stopped short", "detail": ["r", -30, "a", 2.1, 4, null, null, "cancelled", false], "expect": {"kind": "short", "units": 2.1, "of": 4}},
+    {"name": "still going in", "detail": ["r", -1, "a", 1.2, 4, null, null, null, false], "expect": {"kind": "short", "units": 1.2, "of": 4}},
+    {"name": "a float's noise is no stop", "detail": ["r", -30, "a", 2.9999999, 3, null, null, "completed", false], "expect": {"kind": "plain", "units": 2.9999999}},
+    {"name": "extended: part now, part over 2 h", "detail": ["r", -30, "a", 6, 6, 3, 120, "completed", false], "expect": {"kind": "extended", "units": 6, "now": 3, "ext": 3, "minutes": 120}},
+    {"name": "extended, still running", "detail": ["r", -30, "a", 4.5, 6, 3, 120, null, false], "expect": {"kind": "extended", "units": 4.5, "now": 3, "ext": 3, "minutes": 120}},
+    {"name": "extended, stopped short", "detail": ["r", -90, "a", 4.5, 6, 3, 120, "cancelled", false], "expect": {"kind": "extended", "units": 4.5, "of": 6, "now": 3, "ext": 3, "minutes": 120}},
+    {"name": "only the slow part", "detail": ["r", -30, "a", 2, 2, 2, 60, "completed", false], "expect": {"kind": "extended", "units": 2, "now": 0, "ext": 2, "minutes": 60}},
+    {"name": "an extended part without minutes reads plain", "detail": ["r", -30, "a", 5, 5, 2, null, "completed", false], "expect": {"kind": "plain", "units": 5}},
+    {"name": "unconfirmed: the programmed dose", "detail": ["r", -50, null, 1.5, 1.5, null, null, null, true], "expect": {"kind": "unconfirmed", "units": 1.5}},
+    {"name": "unconfirmed, nothing programmed said", "detail": ["r", -50, null, 0.8, null, null, null, null, true], "expect": {"kind": "unconfirmed", "units": 0.8}},
+    {"name": "unconfirmed, programmed over what went in", "detail": ["r", -50, null, 0.4, 2, null, null, null, true], "expect": {"kind": "unconfirmed", "units": 2}}
+  ],
+  "rows": [
+    {
+      "name": "nothing from the pump",
+      "entries": [["a", -60]], "boluses": [], "doses": [], "from": -1440, "to": 0,
+      "expect": {"piles": [], "runs": []}
+    },
+    {
+      "name": "nine automatic boluses in one stretch",
+      "entries": [], "boluses": [],
+      "doses": [[-220, 0.3, true], [-215, 0.25, true], [-210, 0.3, true], [-200, 0.2, true], [-195, 0.3, true], [-190, 0.25, true], [-185, 0.3, true], [-180, 0.25, true], [-175, 0.25, true]],
+      "from": -1440, "to": 0,
+      "expect": {"piles": [], "runs": [[-220, -175, 9, 2.4]]}
+    },
+    {
+      "name": "auto basal pulses are never in a run",
+      "entries": [], "boluses": [],
+      "doses": [[-60, 0.05, false], [-55, 0.05, false], [-50, 0.6, true], [-45, 0.05, false]],
+      "from": -1440, "to": 0,
+      "expect": {"piles": [], "runs": [[-50, -50, 1, 0.6]]}
+    },
+    {
+      "name": "a gap over an hour starts a new run",
+      "entries": [], "boluses": [],
+      "doses": [[-300, 0.5, true], [-240, 0.5, true], [-179, 0.4, true]],
+      "from": -1440, "to": 0,
+      "expect": {"piles": [], "runs": [[-300, -240, 2, 1], [-179, -179, 1, 0.4]]}
+    },
+    {
+      "name": "her bolus between two doses splits the run",
+      "entries": [["meal", -100]], "boluses": [["b", -100, "meal", 4, 4, null, null, "completed", false]],
+      "doses": [[-130, 0.3, true], [-110, 0.3, true], [-90, 0.5, true], [-80, 0.5, true]],
+      "from": -1440, "to": 0,
+      "expect": {"piles": [], "runs": [[-130, -110, 2, 0.6], [-90, -80, 2, 1]]}
+    },
+    {
+      "name": "a dose at an entry's own time stays in the run",
+      "entries": [["note", -110]], "boluses": [],
+      "doses": [[-130, 0.3, true], [-110, 0.3, true], [-90, 0.5, true]],
+      "from": -1440, "to": 0,
+      "expect": {"piles": [], "runs": [[-130, -110, 2, 0.6], [-90, -90, 1, 0.5]]}
+    },
+    {
+      "name": "an unconfirmed bolus is a pile of its own and splits the run",
+      "entries": [], "boluses": [["u", -100, null, 1.5, 1.5, null, null, null, true]],
+      "doses": [[-120, 0.3, true], [-80, 0.3, true]],
+      "from": -1440, "to": 0,
+      "expect": {"piles": [["u", -100, 1.5]], "runs": [[-120, -120, 1, 0.3], [-80, -80, 1, 0.3]]}
+    },
+    {
+      "name": "a bolus detail of an entry that isn't listed adds nothing",
+      "entries": [], "boluses": [["b", -100, "hidden", 4, 4, null, null, "completed", false]],
+      "doses": [], "from": -1440, "to": 0,
+      "expect": {"piles": [], "runs": []}
+    },
+    {
+      "name": "local midnight starts a new run (09:00 in Madrid now: midnight was 540 min ago)",
+      "entries": [], "boluses": [],
+      "doses": [[-560, 0.2, true], [-545, 0.2, true], [-535, 0.2, true], [-520, 0.2, true]],
+      "from": -1440, "to": 0,
+      "expect": {"piles": [], "runs": [[-560, -545, 2, 0.4], [-535, -520, 2, 0.4]]}
+    },
+    {
+      "name": "only the list's window",
+      "entries": [], "boluses": [["old", -1500, null, 1, 1, null, null, null, true]],
+      "doses": [[-1500, 0.5, true], [-1430, 0.5, true], [-20, 0.5, true]],
+      "from": -1440, "to": 0,
+      "expect": {"piles": [], "runs": [[-1430, -1430, 1, 0.5], [-20, -20, 1, 0.5]]}
+    }
+  ],
+  "near": [
+    {"name": "nothing from the pump", "t": 0, "boluses": [], "expect": null},
+    {"name": "her pump bolus 10 min before", "t": 0, "boluses": [["b", -10, "a", 3, 3, null, null, "completed", false]], "expect": [-10, 3]},
+    {"name": "stopped short: what went in", "t": 0, "boluses": [["b", -10, "a", 2.1, 4, null, null, "cancelled", false]], "expect": [-10, 2.1]},
+    {"name": "an unconfirmed bolus counts: the programmed dose", "t": 0, "boluses": [["u", 5, null, 0.5, 1.5, null, null, null, true]], "expect": [5, 1.5]},
+    {"name": "30 min is still near", "t": 0, "boluses": [["b", -30, "a", 3, 3, null, null, "completed", false]], "expect": [-30, 3]},
+    {"name": "over 30 min is not", "t": 0, "boluses": [["b", -31, "a", 3, 3, null, null, "completed", false]], "expect": null},
+    {"name": "the nearest; a tie: the later", "t": 0, "boluses": [["b1", -20, "a", 1, 1, null, null, "completed", false], ["b2", -10, "c", 2, 2, null, null, "completed", false], ["b3", 10, "d", 3, 3, null, null, "completed", false]], "expect": [10, 3]}
+  ],
+  "given": [
+    {"name": "no pump details: the rapid insulin she logged", "rapid": [[-600, 4], [-100, 2]], "boluses": [], "expect": [[-600, 4], [-100, 2]]},
+    {"name": "with pump details: the pump's boluses only, never a dose she injected", "rapid": [[-600, 4], [-100, 2], [-50, 3]], "boluses": [["b", -600, "a", 4, 4, null, null, "completed", false], ["c", -100, "x", 2.1, 4, null, null, "cancelled", false]], "expect": [[-600, 4], [-100, 2.1]]},
+    {"name": "an unconfirmed bolus counts as programmed (the safe side)", "rapid": [], "boluses": [["u", -50, null, 0.4, 1.5, null, null, null, true]], "expect": [[-50, 1.5]]}
+  ]
+}

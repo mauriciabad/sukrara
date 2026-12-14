@@ -17,6 +17,10 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TrendSetting
+import app.mauri.sukrara.core.model.pump.AutoDose
+import app.mauri.sukrara.core.model.pump.BolusEnd
+import app.mauri.sukrara.core.model.pump.PumpBolusDetail
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.testing.trended
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
@@ -166,6 +170,71 @@ class TreatmentListGoldenTest {
         compose.waitForIdle()
         captureScreenRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
     }
+
+    /**
+     * A pump user's list (docs/50 "Treatments"): her pump's bolus with its meal, one stopped short, an extended one,
+     * an unconfirmed one (the ball pile) and a run of automatic doses, each with the lock; and *Pen (pump off)*'s dose.
+     */
+    private fun pumpList(
+        name: String,
+        dark: Boolean,
+    ) {
+        val s0 = NOW.epochSecond
+        val pumped =
+            listOf(
+                entry("pen-off", TreatmentKind.RapidInsulin, 3.0, 20),
+                entry("ext", TreatmentKind.RapidInsulin, 6.0, 70),
+                entry("bolus", TreatmentKind.RapidInsulin, 6.5, 200),
+                entry("bolus-meal", TreatmentKind.Carbs, 55.0, 200),
+                entry("short", TreatmentKind.RapidInsulin, 2.1, 300),
+            )
+        val details =
+            listOf(
+                PumpBolusDetail("r-ext", s0 - 70 * 60, "ext", 6.0, 6.0, 3.0, 120, BolusEnd.Completed),
+                PumpBolusDetail("r-bolus", s0 - 200 * 60, "bolus", 6.5, 6.5, ended = BolusEnd.Completed),
+                PumpBolusDetail("r-short", s0 - 300 * 60, "short", 2.1, 4.0, ended = BolusEnd.Cancelled),
+                PumpBolusDetail("r-u", s0 - 40 * 60, null, 1.5, 1.5, unconfirmed = true),
+            )
+        val doses = listOf(140, 135, 130, 125, 120, 110, 100, 95, 90).map { AutoDose(s0 - it * 60L, 0.25, true) }
+        val pump = PumpState(doses = doses, boluses = details)
+        val s =
+            state().copy(
+                treatments = pumped,
+                fromPen = emptySet(),
+                marks = emptyMap(),
+                delivery = emptyMap(),
+                fromPump = PumpRowsOf.named(pump, pumped) + "bolus-meal",
+                pumpBoluses = PumpRowsOf.details(pump),
+                pumpRows = PumpRowsOf.rows(pump, pumped, NOW.minus(Duration.ofDays(1)), NOW, ZoneOffset.UTC),
+            )
+        compose.setContent {
+            SukraraTheme(dark = dark, dynamic = false) {
+                Column(Modifier.width(411.dp).background(MaterialTheme.colorScheme.background).testTag("list")) {
+                    s.listRows().forEach { item ->
+                        when (item) {
+                            is ListRow.Entry -> {
+                                TreatmentRow(item.row, NOW, GlucoseUnit.MGDL, ArrowStyle.TURNING, {}, {}, {}, {})
+                            }
+
+                            is ListRow.Pile -> {
+                                PumpPileRow(item.pile, NOW, onOpen = {})
+                            }
+
+                            is ListRow.Run -> {
+                                PumpRunRow(item.run, NOW, onOpen = {})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("list").captureRoboImage("build/goldens/$name.png", roborazziOptions = GOLDEN)
+    }
+
+    @Test fun pumpListLight() = pumpList("treatment-list-pump-light", dark = false)
+
+    @Test fun pumpListDark() = pumpList("treatment-list-pump-dark", dark = true)
 
     @Test fun listLight() = list("treatment-list-light", dark = false)
 

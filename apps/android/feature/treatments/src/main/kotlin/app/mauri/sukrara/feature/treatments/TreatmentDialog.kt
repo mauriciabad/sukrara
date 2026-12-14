@@ -168,6 +168,12 @@ class TreatmentFormState(
     /** What a set change records now (the dialog's host sets it); null = no pump known: no *Set changed*. */
     var sets by mutableStateOf<SetChoice?>(null)
 
+    /**
+     * A pump is linked (the dialog's host sets it): adding, the rapid field is *Pen (pump off)* with its note (owner
+     * decision E4): her pump's boluses come in by themselves, so only insulin she injects is logged here.
+     */
+    var pump by mutableStateOf(false)
+
     /** The *Set changed* entry the form makes, its length as she has it now (an edit keeps the recorded one). */
     private fun siteSet(): SiteSet {
         val c = sets
@@ -400,12 +406,14 @@ fun TreatmentDialogContent(
             // only (a note has none)
             val stacked = LocalDensity.current.fontScale > STACK_FONT_SCALE
             val shown = form.editing?.let { setOf(it) } ?: setOf(TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin, TreatmentKind.Carbs)
-            val fields: @Composable (Modifier) -> Unit = { fieldModifier ->
+            val pen = form.pump && form.editing == null
+            val fields: @Composable (Modifier, Modifier) -> Unit = { rapidModifier, fieldModifier ->
                 if (TreatmentKind.RapidInsulin in shown) {
                     TreatmentAmountField(
                         form.rapidText,
                         "rapid",
-                        fieldModifier.focusRequester(first).testTag("treatment-rapid"),
+                        rapidModifier.focusRequester(first).testTag("treatment-rapid"),
+                        label = if (pen) stringResource(R.string.treatment_pen_pump_off) else null,
                     )
                 }
                 if (TreatmentKind.LongInsulin in shown) {
@@ -426,10 +434,22 @@ fun TreatmentDialogContent(
             if (form.editing != TreatmentKind.Note && form.editing != TreatmentKind.SiteChange) {
                 Spacer(Modifier.height(GAP))
                 if (stacked || form.editing != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { fields(Modifier.fillMaxWidth()) }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { fields(Modifier.fillMaxWidth(), Modifier.fillMaxWidth()) }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { fields(Modifier.weight(1f)) }
+                    // *Pen (pump off)* takes the room its name needs (never cut to "Pen (pum…")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        fields(Modifier.weight(if (pen) PEN_WEIGHT else 1f), Modifier.weight(1f))
+                    }
                 }
+            }
+            // the pump's boluses come in by themselves: the pen field says when it is for
+            if (pen) {
+                Text(
+                    stringResource(R.string.treatment_pen_pump_off_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp).testTag("treatment-pen-note"),
+                )
             }
             SiteRow(form)
             Spacer(Modifier.height(GAP))
@@ -575,13 +595,17 @@ fun TreatmentAmountField(
     modifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Next,
     onKeyboardAction: KeyboardActionHandler? = null,
+    /** The field's name instead of its kind's (*Pen (pump off)* while a pump is linked). */
+    label: String? = null,
 ) {
-    val label =
-        when (kind) {
-            "rapid" -> R.string.treatment_rapid
-            "long" -> R.string.treatment_long
-            else -> R.string.treatment_carbs
-        }
+    val name =
+        label ?: stringResource(
+            when (kind) {
+                "rapid" -> R.string.treatment_rapid
+                "long" -> R.string.treatment_long
+                else -> R.string.treatment_carbs
+            },
+        )
     val grams = kind == "carbs"
     val invalid = TreatmentForm.parse(state.text.toString(), grams) == TreatmentForm.Amount.Invalid
     OutlinedTextField(
@@ -590,7 +614,7 @@ fun TreatmentAmountField(
         inputTransformation = AmountInput,
         textStyle = MaterialTheme.typography.titleLarge,
         labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
-        label = { TreatmentKindLabel(kind, stringResource(label)) },
+        label = { TreatmentKindLabel(kind, name) },
         suffix = { Text(stringResource(if (grams) R.string.treatment_unit_g else R.string.treatment_unit_u)) },
         isError = invalid,
         lineLimits = TextFieldLineLimits.SingleLine,
@@ -1094,3 +1118,6 @@ private val GAP = 16.dp
 
 /** The note's byte count shows from this many bytes before the limit. */
 private const val NOTE_COUNT_FROM = 20
+
+/** *Pen (pump off)*'s share of the fields' row beside Long and Carbs (1 each): room for its whole name. */
+private const val PEN_WEIGHT = 1.9f

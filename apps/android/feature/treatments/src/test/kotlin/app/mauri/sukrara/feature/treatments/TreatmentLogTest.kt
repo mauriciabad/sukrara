@@ -100,6 +100,18 @@ class TreatmentLogTest {
             assertEquals(4.0, visible().single().amount, 0.0)
         }
 
+    @Test fun aBolusThePumpHubNamesIsReadOnly() =
+        runTest {
+            val sync = FakeSync(TreatmentWriter("wearer", throughOutbox = false))
+            val added = log(sync).add(listOf(NewEntry(TreatmentKind.RapidInsulin, 4.0)), null).single()
+            // the pump hub's bolus details name it (any pump source): never edited, never deleted here
+            val pumped = TreatmentLog(repo, sync, clock, pumpBolus = { it == added.id })
+            assertFalse(pumped.mayChange(added.id))
+            assertNull(pumped.edit(added.copy(amount = 5.0)))
+            assertNull(pumped.delete(added.id))
+            assertEquals(4.0, visible().single().amount, 0.0)
+        }
+
     @Test fun aFollowerChangesOnlyItsOwnEntries() =
         runTest {
             val wearer = log(FakeSync(TreatmentWriter("wearer", false)))

@@ -213,6 +213,11 @@ def markers(slots: list[int]) -> list[dict]:
                                "LS_CarbsEnteredWithValue": [f"{g}.0"], "LS_Meal": []}))
         if k % 288 == 150:  # once a day: a manual bolus stopped part way
             out.append(bolus(t + 150, "MANUAL", 4.0, 2.1))
+        if k % 288 == 230:  # once a day: an extended bolus (3u now + 3u over 2 h, pizza)
+            out.append(marker("INSULIN", t + 60, {
+                "insulinType": "UNKNOWN", "activationType": "MANUAL", "programmedFastAmount": "3.0",
+                "deliveredFastAmount": "3.0", "programmedExtendedAmount": "3.0", "deliveredExtendedAmount": "3.0",
+                "programmedDuration": "120", "completed": True}))
         if k % 24 == 7:  # every 2 h: an auto correction
             out.append(bolus(t + 30, "AUTOCORRECTION", 0.6, 0.6))
         if k % 96 == 50:  # every 8 h: a suspend that didn't happen

@@ -30,7 +30,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -109,8 +111,8 @@ fun TreatmentHistoryContent(
     val snackbar = remember { SnackbarHostState() }
     TreatmentSnackbars(state, callbacks, penNotice, snackbar)
     val bar = TopAppBarDefaults.pinnedScrollBehavior()
-    val days = remember(state.treatments, zone) { TreatmentDays.of(state.treatments, zone) }
-    val rows = remember(state) { state.rows().associateBy { it.treatment.id } }
+    val days = remember(state, zone) { TreatmentDays.of(state.listRows(), zone) }
+    var pumpSheet by remember { mutableStateOf<ListRow?>(null) }
     val list = rememberLazyListState()
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(bar.nestedScrollConnection),
@@ -155,27 +157,45 @@ fun TreatmentHistoryContent(
                 stickyHeader(key = "day-$day", contentType = "day") {
                     DayHeader(dayTitle(day, today, zone))
                 }
-                items(entries, key = { it.id }, contentType = { "row" }) { t ->
-                    val row = rows[t.id] ?: return@items
-                    TreatmentRow(
-                        row,
-                        state.now,
-                        state.config.unit,
-                        state.config.arrows,
-                        onOpen = {
-                            if (row.fromPen) callbacks.pen.open(t) else callbacks.onAction(HomeAction.EditTreatment(t.id))
-                        },
-                        onDelete = { callbacks.onDelete(t) },
-                        onOpenUpload = { callbacks.onAction(HomeAction.OpenClinicUpload) },
-                        onRetry = { callbacks.onRetry(t) },
-                        showAgo = false,
-                        modifier =
-                            Modifier.animateItem(
-                                fadeInSpec = Motion.defaultEffects(r),
-                                placementSpec = Motion.defaultSpatial(r),
-                                fadeOutSpec = Motion.fastEffects(r),
-                            ),
-                    )
+                items(entries, key = { it.key }, contentType = { it::class.simpleName }) { item ->
+                    val motion =
+                        Modifier.animateItem(
+                            fadeInSpec = Motion.defaultEffects(r),
+                            placementSpec = Motion.defaultSpatial(r),
+                            fadeOutSpec = Motion.fastEffects(r),
+                        )
+                    when (item) {
+                        is ListRow.Entry -> {
+                            val row = item.row
+                            val t = row.treatment
+                            TreatmentRow(
+                                row,
+                                state.now,
+                                state.config.unit,
+                                state.config.arrows,
+                                onOpen = {
+                                    when {
+                                        row.fromPen -> callbacks.pen.open(t)
+                                        row.fromPump -> pumpSheet = item
+                                        else -> callbacks.onAction(HomeAction.EditTreatment(t.id))
+                                    }
+                                },
+                                onDelete = { callbacks.onDelete(t) },
+                                onOpenUpload = { callbacks.onAction(HomeAction.OpenClinicUpload) },
+                                onRetry = { callbacks.onRetry(t) },
+                                showAgo = false,
+                                modifier = motion,
+                            )
+                        }
+
+                        is ListRow.Pile -> {
+                            PumpPileRow(item.pile, state.now, onOpen = { pumpSheet = item }, modifier = motion, showAgo = false)
+                        }
+
+                        is ListRow.Run -> {
+                            PumpRunRow(item.run, state.now, onOpen = { pumpSheet = item }, modifier = motion, showAgo = false)
+                        }
+                    }
                 }
             }
             item(key = "footer", contentType = "footer") {
@@ -188,6 +208,7 @@ fun TreatmentHistoryContent(
             }
         }
     }
+    pumpSheet?.let { PumpEntrySheet(it, onDismiss = { pumpSheet = null }) }
     pen?.let { p ->
         PenEntrySheet(
             p.entry,
@@ -263,14 +284,14 @@ private fun dayTitle(
         }
     }
 
-/** The entries by the day they happened in [zone], newest day first, each day's entries newest first. */
+/** The rows by the day they happened in [zone], newest day first, each day's rows newest first. */
 object TreatmentDays {
     fun of(
-        treatments: List<Treatment>,
+        rows: List<ListRow>,
         zone: ZoneId,
-    ): List<Pair<LocalDate, List<Treatment>>> =
-        treatments
-            .sortedByDescending { it.at }
+    ): List<Pair<LocalDate, List<ListRow>>> =
+        rows
+            .sortedWith(compareByDescending<ListRow> { it.at }.thenBy { it.key })
             .groupBy { LocalDate.ofInstant(it.at, zone) }
             .toList()
 }

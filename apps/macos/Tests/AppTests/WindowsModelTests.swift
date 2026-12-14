@@ -329,6 +329,29 @@ func scratchSettings(wearer: WearerSettings? = nil) -> SettingsModel {
         #expect(ids == ["0", "1", "2", "3", "4"], "newest first, nothing older than 7 days")
         #expect(Set(days.map { $0.day }).count == days.count)
     }
+
+    /// The pump's piles and automatic runs sit between her entries by time (docs/50 "Treatments"; Android's
+    /// `TreatmentListTest` the same), and a pump bolus reads as the pump says it.
+    @Test func treatmentsWindowAddsThePumpsRows() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let n = Int64(now.timeIntervalSince1970)
+        let meal = Treatment(id: "meal", k: .rapid, a: 2.1, t: n - 100 * 60, u: 1, o: .phone)
+        var pump = PumpState()
+        pump.doses = [-130, -110, -90, -80].map { AutoDose(t: n + Int64($0) * 60, units: 0.5, bolus: true) }
+        pump.boluses = [
+            PumpBolusDetail(record: "u", t: n - 3600, delivered: 1.5, programmed: 1.5, unconfirmed: true),
+            PumpBolusDetail(
+                record: "b", t: meal.t, treatment: "meal", delivered: 2.1, programmed: 4, ended: .cancelled),
+        ]
+        let days = TreatmentsModel.byDay(
+            [TreatmentsModel.Row(treatment: meal, delivery: nil)], pump: pump, now: now, calendar: cal)
+        let ids = days.flatMap { $0.rows.map(\.id) }
+        #expect(ids == ["pile-u", "run-\(n - 90 * 60)", "meal", "run-\(n - 130 * 60)"])
+        let bolus = TreatmentsModel.bolus(meal, pump)
+        #expect(bolus == BolusText(.short, 2.1, of: 4))
+        #expect(TreatmentsView.title(meal, bolus: bolus) == "2.1 of 4u rapid insulin")
+    }
 }
 
 private extension DateComponents {

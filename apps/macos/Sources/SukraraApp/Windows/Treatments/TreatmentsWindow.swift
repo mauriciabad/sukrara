@@ -28,12 +28,14 @@ struct AmountField: View {
     var invalid = false
     var submit: () -> Void
     var focus: FocusState<Treatment.Kind?>.Binding
+    /// The field's name instead of its kind's (*Pen (pump off)* while a pump is linked).
+    var name: String? = nil
 
     var body: some View {
         let grams = kind == .carbs
         let step = kind == .rapid ? 0.5 : grams ? 5 : 1
         NumberField(
-            label: TreatmentKindLook.name(kind), text: $text, unit: TreatmentKindLook.unit(kind),
+            label: name ?? TreatmentKindLook.name(kind), text: $text, unit: TreatmentKindLook.unit(kind),
             step: { sign in
                 text = NumberField<Treatment.Kind?>.stepped(
                     text, by: sign * step,
@@ -100,15 +102,25 @@ public struct AddTreatmentView: View {
     var focusRequests: AddTreatmentFocus?
     /// The pump's set (nil = no *Set changed* toggle).
     var setOffer: SetOffer?
+    /// A pump is linked: the rapid field is *Pen (pump off)* with its note (owner decision E4; docs/50 "Treatments").
+    var pumpLinked = false
+    /// The pump bolus near a rapid dose in `entries` (`PumpList.near`): Save asks before logging it twice; nil = none.
+    var pumpDuplicate: (_ entries: [Treatment]) -> (t: Int64, units: Double)? = { _ in nil }
+    /// The pump bolus that may already be this insulin (*Already given by your pump?*), with the entries Save made.
+    @State private var pumpAsk: (t: Int64, units: Double, entries: [Treatment])?
 
     public init(
         focus: Treatment.Kind, focusRequests: AddTreatmentFocus? = nil,
         quiet: @escaping (Bool, Bool, Int64) -> String? = { _, _, _ in nil },
         penDuplicate: @escaping ([Treatment]) -> Treatment? = { _ in nil },
         setOffer: SetOffer? = nil,
+        pumpLinked: Bool = false,
+        pumpDuplicate: @escaping ([Treatment]) -> (t: Int64, units: Double)? = { _ in nil },
         save: @escaping ([Treatment], Bool) -> Void, cancel: @escaping () -> Void
     ) {
         self.setOffer = setOffer
+        self.pumpLinked = pumpLinked
+        self.pumpDuplicate = pumpDuplicate
         initialFocus = focus
         self.focusRequests = focusRequests
         self.quiet = quiet
@@ -153,6 +165,13 @@ public struct AddTreatmentView: View {
                 amount(.rapid, $fields.rapid)
                 amount(.long, $fields.long)
                 amount(.carbs, $fields.carbs)
+            }
+            if pumpLinked {
+                // her pump's boluses come in by themselves: the pen field says when it is for
+                Text(L10n.t("For insulin you inject: pump off or broken. Your pump's boluses come in by themselves."))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 4) {
                 kindLabel(.note)
@@ -202,6 +221,20 @@ public struct AddTreatmentView: View {
         } message: { ask in
             Text(Self.penLine(ask.pen))
         }
+        .alert(
+            L10n.t("Already given by your pump?"),
+            isPresented: Binding(get: { pumpAsk != nil }, set: { if !$0 { pumpAsk = nil } }),
+            presenting: pumpAsk
+        ) { ask in
+            Button(L10n.t("Cancel"), role: .cancel) { pumpAsk = nil }
+            Button(L10n.t("Log Anyway")) {
+                pumpAsk = nil
+                finish(ask.entries)
+            }
+        } message: { ask in
+            let at = Clock.time(Date(timeIntervalSince1970: TimeInterval(ask.t)))
+            Text(L10n.t("Your pump gave \(TreatmentsView.amount(ask.units))u at \(at). Log this dose too?"))
+        }
     }
 
     /// "8.5u rapid at 12:40".
@@ -229,15 +262,16 @@ public struct AddTreatmentView: View {
         save(entries, true)
     }
 
-    private func kindLabel(_ k: Treatment.Kind) -> some View {
-        KindLabel(kind: k)
+    private func kindLabel(_ k: Treatment.Kind, name: String? = nil) -> some View {
+        KindLabel(kind: k, name: name)
     }
 
     private func amount(_ k: Treatment.Kind, _ text: Binding<String>) -> some View {
         let invalid = TreatmentForm.parse(text.wrappedValue, grams: k == .carbs) == .invalid
+        let name = k == .rapid && pumpLinked ? L10n.t("Pen (pump off)") : nil
         return VStack(alignment: .leading, spacing: 4) {
-            kindLabel(k)
-            AmountField(kind: k, text: text, invalid: invalid, submit: commit, focus: $focus)
+            kindLabel(k, name: name)
+            AmountField(kind: k, text: text, invalid: invalid, submit: commit, focus: $focus, name: name)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -282,9 +316,14 @@ public struct AddTreatmentView: View {
                     k: .site, a: 0, t: t, u: TreatmentsModel.millis(d), o: .mac, st: type,
                     sd: PumpSets.days(type: type, ownDays: offer.ownDays)))
         }
-        guard !entries.isEmpty, penAsk == nil else { return }
+        guard !entries.isEmpty, penAsk == nil, pumpAsk == nil else { return }
         if let pen = penDuplicate(entries) {
             penAsk = (pen, entries)
+            return
+        }
+        // Pen (pump off) near a pump bolus: the same insulin never twice without asking
+        if pumpLinked, let near = pumpDuplicate(entries) {
+            pumpAsk = (near.t, near.units, entries)
             return
         }
         finish(entries)
@@ -414,19 +453,31 @@ public struct TreatmentsView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            if TreatmentsModel.byDay(model.rows, now: now()).isEmpty {
+            if TreatmentsModel.byDay(model.rows, pump: model.pump(), now: now()).isEmpty {
                 ContentUnavailableView(
                     L10n.t("No treatments in the last 7 days"), systemImage: "syringe",
                     description: Text(L10n.t("Treatments logged on the phone or here show up in this list.")))
             } else {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    let days = TreatmentsModel.byDay(model.rows, now: context.date)
+                    let pump = model.pump()
+                    let days = TreatmentsModel.byDay(model.rows, pump: pump, now: context.date)
+                    let ofPump = model.pumpEntries(pump)
                     List {
                         ForEach(days, id: \.day) { group in
                             Section(Self.dayTitle(group.day, now: context.date)) {
-                                ForEach(group.rows) { row in
-                                    rowView(row, now: context.date)
-                                        .transition(.move(edge: .top).combined(with: .opacity))
+                                ForEach(group.rows) { item in
+                                    Group {
+                                        switch item {
+                                        case .entry(let row):
+                                            rowView(
+                                                row, now: context.date,
+                                                pump: ofPump.contains(row.id)
+                                                    ? .some(TreatmentsModel.bolus(row.treatment, pump)) : nil)
+                                        case .pile(let pile): PumpPileRow(pile: pile, now: context.date)
+                                        case .run(let run): PumpRunRow(run: run, now: context.date)
+                                        }
+                                    }
+                                    .transition(.move(edge: .top).combined(with: .opacity))
                                 }
                             }
                         }
@@ -495,16 +546,18 @@ public struct TreatmentsView: View {
 
     /// One entry (`TreatmentRow`). VoiceOver reads the entry's lines as one element (who logged it as the hint, Edit
     /// and Delete as its actions); the doses, the delivery's Retry and the glucose then stay elements of their own.
-    private func rowView(_ row: TreatmentsModel.Row, now: Date) -> some View {
+    /// `pump` = the pump gave it (read-only, the lock), with how its bolus reads (nil inside: as logged).
+    private func rowView(_ row: TreatmentsModel.Row, now: Date, pump: BolusText?? = nil) -> some View {
         let elsewhere =
-            model.pulled.contains(row.id)
-            ? L10n.t("From Nightscout · change it there")
-            : model.fromPump[row.id].map { Self.pumpLine(row.treatment, programmed: $0) }
+            pump != nil
+            ? L10n.t("From your pump · read-only")
+            : model.pulled.contains(row.id) ? L10n.t("From Nightscout · change it there") : nil
         return TreatmentRow(
             row: row, now: now,
             loggedBy: elsewhere ?? Self.loggedBy(row.treatment, mine: model.isMine(row), wearer: model.wearer),
-            elsewhere: elsewhere, elsewhereSymbol: model.fromPump[row.id] != nil ? "lock" : "globe",
-            canChange: model.canChange(row), shown: model.shown(row), glucose: model.glucoseThen(row),
+            elsewhere: elsewhere, elsewhereSymbol: pump != nil ? "lock" : "globe",
+            fromPump: pump != nil, bolus: pump ?? nil,
+            canChange: model.canChange(row) && pump == nil, shown: model.shown(row), glucose: model.glucoseThen(row),
             unit: model.unit(), arrows: model.arrows(),
             edit: { editing = row },
             delete: { Task { await model.delete(row) } },
@@ -520,10 +573,21 @@ public struct TreatmentsView: View {
         }
     }
 
-    /// "From your pump · read-only", with "2.1 of 4u" for a bolus stopped early (MiniMed's CareLink, D4).
-    static func pumpLine(_ t: Treatment, programmed: Double?) -> String {
-        guard let programmed, t.k == .rapid else { return L10n.t("From your pump · read-only") }
-        return L10n.t("From your pump · read-only · \(amount(t.a)) of \(amount(programmed))u")
+    /// A pump bolus's dose, its amounts exactly as the pump gives them: "4.5u", "2.1 of 4u", "3u now + 3u over 2h"
+    /// (with "2.1 of 6u · " before it when it stopped short), "1.5u?" (Android's `bolusText` the same).
+    static func bolusText(_ b: BolusText) -> String {
+        let units = "\(amount(b.units))u"
+        let of = b.of.map { L10n.t("\(amount(b.units)) of \(amount($0))u") }
+        switch b.look {
+        case .plain: return units
+        case .short: return of ?? units
+        case .unconfirmed: return "\(units)?"
+        case .extended:
+            let parts = L10n.t(
+                "\(amount(b.now ?? 0))u now + \(amount(b.ext ?? 0))u over \(Durations.compact(b.minutes ?? 0, .current))"
+            )
+            return of.map { "\($0) · \(parts)" } ?? parts
+        }
     }
 
     /// "From the pen · 1.5u primed" ("From the pen" without priming); nil for an entry typed by hand.
@@ -580,11 +644,15 @@ public struct TreatmentsView: View {
         return day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
     }
 
-    /// "4.5u rapid insulin", "30g carbs", the note's text.
-    static func title(_ t: Treatment) -> String {
+    /// "4.5u rapid insulin", "30g carbs", the note's text; a pump bolus as `bolus` reads ("2.1 of 4u rapid insulin",
+    /// "3u now + 3u over 2h").
+    static func title(_ t: Treatment, bolus: BolusText? = nil) -> String {
         let a = amount(t.a)
         switch t.k {
-        case .rapid: return L10n.t("\(a)u rapid insulin")
+        case .rapid:
+            guard let bolus else { return L10n.t("\(a)u rapid insulin") }
+            if bolus.look == .extended { return bolusText(bolus) }
+            return L10n.t("\(bolusText(bolus)) rapid insulin")
         case .long: return L10n.t("\(a)u long-acting insulin")
         case .carbs: return L10n.t("\(a)g carbs")
         case .note: return t.n

@@ -58,6 +58,7 @@ final class WindowCoordinator {
         }
         treatments.unit = { [weak model] in model?.unit ?? .mgdl }
         treatments.arrows = { [weak model] in model?.graph.drawnArrows ?? .turning }
+        treatments.pump = { [weak model] in model?.pump ?? .none }
         report = ReportModel(store: store, app: model)
         self.store = store
         pumpPage = PumpPageModel(treatments: treatments, app: model)
@@ -116,7 +117,7 @@ final class WindowCoordinator {
         let canWrite = if case .following(_, true) = snapshot.link { true } else { false }
         treatments.actions = adapter
         treatments.pulled = []
-        treatments.fromPump = [:]
+        treatments.fromPump = []
         treatments.note = nil
         treatments.isFollowing = snapshot.link.isFollowing
         treatments.wearer = snapshot.link.isFollowing ? FollowerAdapter.wearerName(snapshot.link) : nil
@@ -134,7 +135,7 @@ final class WindowCoordinator {
         treatments.isFollowing = false
         treatments.wearer = nil
         treatments.pulled = snapshot.pulled
-        treatments.fromPump = [:]
+        treatments.fromPump = []
         treatments.note =
             snapshot.treatmentsOn && snapshot.readOnly
             ? L10n.t("This token can only read: your treatments stay on this Mac") : nil
@@ -152,7 +153,7 @@ final class WindowCoordinator {
         treatments.isFollowing = false
         treatments.wearer = nil
         treatments.pulled = []
-        treatments.fromPump = [:]
+        treatments.fromPump = []
         treatments.note = nil
         treatments.sync(snapshot.treatments, deliveries: [:], canWrite: model.libreLinkUpActive)
     }
@@ -178,9 +179,7 @@ final class WindowCoordinator {
         treatments.isFollowing = false
         treatments.wearer = nil
         treatments.pulled = []
-        treatments.fromPump = [:]
-        treatments.fromPump = Dictionary(
-            snapshot.fromPump.map { ($0.id, $0.programmed) }, uniquingKeysWith: { a, _ in a })
+        treatments.fromPump = Set(snapshot.fromPump.map(\.id))
         treatments.note = nil
         let own = snapshot.treatments.filter { !$0.del }
         treatments.sync(
@@ -197,7 +196,7 @@ final class WindowCoordinator {
         treatments.isFollowing = false
         treatments.wearer = nil
         treatments.pulled = []
-        treatments.fromPump = [:]
+        treatments.fromPump = []
         treatments.note = nil
         treatments.sync(snapshot.treatments, deliveries: [:], canWrite: model.lanActive)
     }
@@ -316,6 +315,11 @@ final class WindowCoordinator {
                 },
                 penDuplicate: { [weak self] entries in self?.treatments.penDuplicate(of: entries) },
                 setOffer: setOffer,
+                pumpLinked: model.pump.source != nil,
+                pumpDuplicate: { [weak model] entries in
+                    guard let model, let rapid = entries.first(where: { $0.k == .rapid }) else { return nil }
+                    return PumpList.near(model.pump.boluses, t: rapid.t)
+                },
                 save: { [weak self] entries, close in
                     guard let self else { return }
                     Task { await self.treatments.add(entries) }

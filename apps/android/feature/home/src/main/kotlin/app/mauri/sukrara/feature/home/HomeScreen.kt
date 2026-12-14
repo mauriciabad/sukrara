@@ -2010,12 +2010,14 @@ private fun Treatments(
     onDelete: (Treatment) -> Unit,
 ) {
     val treatments = state.treatments
+    val listed = state.listRows()
+    var pumpSheet by remember { mutableStateOf<ListRow?>(null) }
     val now = state.now
     val resources = LocalContext.current.resources
     val words = remember(resources) { CardWords.of(resources) }
     val stale = penRead?.takeIf { now.epochSecond - it.at > PEN_STALE_S }
     val older = state.chartTreatments.any { it.at <= now }
-    Reveal(treatments.isNotEmpty() || stale != null || older) {
+    Reveal(listed.isNotEmpty() || stale != null || older) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.home_treatments),
@@ -2031,7 +2033,7 @@ private fun Treatments(
                 Text(stringResource(R.string.home_pen_read_ago, ago), style = MaterialTheme.typography.labelLarge)
             }
         }
-        Reveal(treatments.isEmpty()) {
+        Reveal(listed.isEmpty()) {
             Text(
                 stringResource(R.string.home_treatments_none_today),
                 style = MaterialTheme.typography.bodyMedium,
@@ -2041,24 +2043,44 @@ private fun Treatments(
         }
         val r = LocalReducedMotion.current
         Column(Modifier.animateContentSize(Motion.defaultSpatial(r))) {
-            state.rows().forEach { row ->
+            listed.forEach { item ->
                 // keyed by the entry: a row's state stays with its treatment when one is added or removed above it
-                key(row.treatment.id) {
-                    val t = row.treatment
-                    TreatmentRow(
-                        row,
-                        now,
-                        state.config.unit,
-                        state.config.arrows,
-                        onOpen = { if (row.fromPen) openPen(t) else onEdit(t) },
-                        onDelete = { onDelete(t) },
-                        onOpenUpload = openClinicUpload,
-                        onRetry = { onRetry(t) },
-                    )
+                key(item.key) {
+                    when (item) {
+                        is ListRow.Entry -> {
+                            val row = item.row
+                            val t = row.treatment
+                            TreatmentRow(
+                                row,
+                                now,
+                                state.config.unit,
+                                state.config.arrows,
+                                onOpen = {
+                                    when {
+                                        row.fromPen -> openPen(t)
+                                        row.fromPump -> pumpSheet = item
+                                        else -> onEdit(t)
+                                    }
+                                },
+                                onDelete = { onDelete(t) },
+                                onOpenUpload = openClinicUpload,
+                                onRetry = { onRetry(t) },
+                            )
+                        }
+
+                        is ListRow.Pile -> {
+                            PumpPileRow(item.pile, now, onOpen = { pumpSheet = item })
+                        }
+
+                        is ListRow.Run -> {
+                            PumpRunRow(item.run, now, onOpen = { pumpSheet = item })
+                        }
+                    }
                 }
             }
         }
     }
+    pumpSheet?.let { PumpEntrySheet(it, onDismiss = { pumpSheet = null }) }
     // carbs logged, no rapid insulin near them yet, and a pen at hand: the quiet way to log it (an hour at most)
     Reveal(penRead != null && PenHints.carbsWithoutInsulin(treatments, now)) {
         Text(

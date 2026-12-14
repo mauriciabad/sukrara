@@ -204,9 +204,26 @@
     <!-- TalkBack: a treatment an insulin pen logged (its row's pen icon) -->
     <string name="home_treatment_pen_source">from the pen</string>
     <string name="home_treatment_from_site">from Nightscout, change it there</string>
-    <string name="home_treatment_from_pump">from your pump · read-only</string>
+    <string name="home_treatment_read_only">read-only</string>
     <string name="home_treatment_pump_source">from your pump</string>
     <string name="home_treatment_of">%1$s of %2$s</string>
+    <string name="home_treatment_details">details</string>
+    <string name="home_treatment_unconfirmed">%1$s?</string>
+    <string name="home_treatment_not_confirmed">not confirmed · from your pump</string>
+    <string name="home_treatment_extended">%1$s now + %2$s over %3$s</string>
+    <plurals name="home_automatic">
+        <item quantity="one">Automatic: %1$d dose, %2$s</item>
+        <item quantity="other">Automatic: %1$d doses, %2$s</item>
+    </plurals>
+    <string name="pump_sheet_time">%1$s · from your pump</string>
+    <string name="pump_sheet_unconfirmed">Your pump didn\'t confirm this bolus: it may or may not have gone in. Check the pump\'s history.</string>
+    <string name="pump_sheet_automatic">Given by your pump on its own: never counted as a bolus you gave.</string>
+    <string name="pump_sheet_read_only">From your pump: Sukrara can\'t change or delete it.</string>
+    <string name="pump_sheet_done">Done</string>
+    <string name="pump_sheet_now">Now</string>
+    <string name="pump_sheet_over">Over %1$s</string>
+    <string name="pump_sheet_delivered">Delivered</string>
+    <string name="pump_sheet_programmed">Programmed</string>
     <!-- TalkBack: what tapping a pen treatment's row does -->
     <string name="home_pen_open">show its doses</string>
     <string name="home_pen_changed">Treatment changed</string>

@@ -106,6 +106,13 @@ class TreatmentDialogGoldenTest {
 
     @Test fun lockDark() = shot("treatment-dialog-lock-dark", dark = true, TreatmentFormState(carbs = "15"), lock())
 
+    /** A pump linked (docs/50 "Treatments", owner decision E4): *Pen (pump off)* in the rapid field's place, its note. */
+    private fun pumpForm() = TreatmentFormState(rapid = "3").apply { pump = true }
+
+    @Test fun pumpLight() = shot("treatment-dialog-pump-light", dark = false, pumpForm())
+
+    @Test fun pumpDark() = shot("treatment-dialog-pump-dark", dark = true, pumpForm())
+
     /**
      * *Already logged by your pen?* over the dialog (the owner's 0.14.3 report: it sat flat on the card, no scrim): the
      * whole screen as the quick dialog's window shows it, its own scrim behind the card and the question's over both.
@@ -146,6 +153,19 @@ class TreatmentDialogGoldenTest {
     @Test fun penQuestionLight() = penQuestion("treatment-pen-question-light", dark = false)
 
     @Test fun penQuestionDark() = penQuestion("treatment-pen-question-dark", dark = true)
+
+    /** *Already given by your pump?*: a pen dose near a pump bolus (nothing counted twice without asking). */
+    @Test fun pumpQuestionLight() {
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    PenDuplicateDialog(PenNearEntry("pump", 3.0, now.minusSeconds(600).epochSecond), onCancel = {}, onLog = {}, pump = true)
+                }
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/goldens/treatment-pump-question-light.png", roborazziOptions = GOLDEN)
+    }
 
     /** #207: an entry opened from a list: the form as the app's bottom sheet, *Delete* at the start, icons on its buttons. */
     private fun sheet(

@@ -189,6 +189,9 @@ class QuickTreatmentActivity : ComponentActivity() {
             // *Set changed* while a pump is known (its types and the one a change records now)
             val sets by module.sets.choice.collectAsState()
             form.sets = sets
+            // a pump linked: *Pen (pump off)* in the rapid field's place
+            val pumpLinked by module.pumpLinked.collectAsState()
+            form.pump = pumpLinked
             SukraraTheme {
                 val c = confirmation
                 if (c != null) {
@@ -280,7 +283,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 )
             }
             duplicate?.let { d ->
-                PenDuplicateDialog(d.pen, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) })
+                PenDuplicateDialog(d.pen, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) }, pump = d.pump)
             }
         }
     }
@@ -311,7 +314,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             )
         }
         duplicate?.let { d ->
-            PenDuplicateDialog(d.pen, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) })
+            PenDuplicateDialog(d.pen, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) }, pump = d.pump)
         }
     }
 
@@ -408,9 +411,12 @@ class QuickTreatmentActivity : ComponentActivity() {
         }
         saved = true
         lifecycleScope.launch {
-            val d = module.penDuplicate(entries, at)
+            // a pen entry first, then a pump bolus near a rapid dose (Pen (pump off): the same insulin never twice)
+            val d =
+                module.penDuplicate(entries, at)?.let { PenDuplicate(entries, it.second, at) }
+                    ?: module.pumpDuplicate(entries, at)?.let { PenDuplicate(entries, it, at, pump = true) }
             if (d != null) {
-                duplicate = PenDuplicate(entries, d.second, at)
+                duplicate = d
                 countdown?.pause(SystemClock.elapsedRealtime())
             } else {
                 store(entries, at)
@@ -759,18 +765,19 @@ internal fun PenDuplicateDialog(
     pen: PenNearEntry,
     onCancel: () -> Unit,
     onLog: () -> Unit,
+    pump: Boolean = false,
 ) {
     val amount = AmountText.units(pen.units, LocalConfiguration.current.locales[0])
     AlertDialog(
         onDismissRequest = onCancel,
         title = {
             DialogScrim()
-            Text(stringResource(R.string.treatment_pen_duplicate_title))
+            Text(stringResource(if (pump) R.string.treatment_pump_duplicate_title else R.string.treatment_pen_duplicate_title))
         },
         text = {
             Text(
                 stringResource(
-                    R.string.treatment_pen_duplicate_text,
+                    if (pump) R.string.treatment_pump_duplicate_text else R.string.treatment_pen_duplicate_text,
                     amount,
                     app.mauri.sukrara.graph.ClockText
                         .time(pen.t),

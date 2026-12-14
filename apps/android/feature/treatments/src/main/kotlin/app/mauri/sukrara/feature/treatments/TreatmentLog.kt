@@ -24,6 +24,8 @@ class TreatmentLog(
     private val repository: TreatmentsRepository,
     private val sync: TreatmentSync,
     private val clock: Clock,
+    /** Whether the pump hub's bolus details name [id]: her pump's bolus, read-only wherever it came from (docs/50). */
+    private val pumpBolus: (String) -> Boolean = { false },
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
     /** Thrown when this phone may not write (see [WriterScope]); the UI only offers writing when it may. */
@@ -75,8 +77,12 @@ class TreatmentLog(
         val stored = repository.get(id) ?: return false
         // taken from the Nightscout source's site: changed there, never here (docs/44)
         // kept from a Sukrara link this phone left: the wearer's log, read-only (Appendix G finding 10)
-        return !stored.fromSite && !stored.fromLink && !stored.fromPump && WriterScope.mayChange(writer, stored.creator)
+        return !readOnly(stored) && WriterScope.mayChange(writer, stored.creator)
     }
+
+    /** Changed elsewhere, never here: the Nightscout site's, a left link's, her pump's (CareLink's, or the hub names it). */
+    private fun readOnly(stored: TreatmentRecord): Boolean =
+        stored.fromSite || stored.fromLink || stored.fromPump || pumpBolus(stored.treatment.id)
 
     /** Brings [previous] (what [edit] or [delete] returned) back as the newest version. */
     suspend fun undo(previous: Treatment): Boolean = rewrite(previous.id) { previous } != null
@@ -99,7 +105,7 @@ class TreatmentLog(
     ): Treatment? {
         val writer = sync.writer.value ?: return null
         val stored = repository.get(id) ?: return null
-        if (stored.fromSite || stored.fromLink || stored.fromPump || !WriterScope.mayChange(writer, stored.creator)) return null
+        if (readOnly(stored) || !WriterScope.mayChange(writer, stored.creator)) return null
         val modifiedAt = maxOf(clock.now(), stored.treatment.modifiedAt.plusMillis(1))
         val next = change(stored.treatment).copy(id = id, modifiedAt = modifiedAt)
         write(stored.copy(treatment = next, author = writer.key, delivery = writer.delivery))

@@ -18,6 +18,10 @@ struct TreatmentRow: View {
     var elsewhere: String? = nil
     /// Its symbol: the globe for a site, a lock for the pump's entries.
     var elsewhereSymbol = "globe"
+    /// Her pump gave it: read-only wherever it came from; the context menu says so instead of Edit / Delete.
+    var fromPump = false
+    /// How the pump's bolus reads (*2.1 of 4u*, *3u now + 3u over 2h*); nil = as logged.
+    var bolus: BolusText? = nil
     let canChange: Bool
     let shown: TreatmentsModel.Shown?
     let glucose: Reading?
@@ -32,7 +36,7 @@ struct TreatmentRow: View {
     var body: some View {
         let t = row.treatment
         let at = Date(timeIntervalSince1970: TimeInterval(t.t))
-        let title = TreatmentsView.title(t)
+        let title = TreatmentsView.title(t, bolus: bolus)
         HStack(spacing: 10) {
             KindBadge(kind: t.k)
             VStack(alignment: .leading, spacing: 2) {
@@ -100,6 +104,10 @@ struct TreatmentRow: View {
             if canChange {
                 Button(L10n.t("Edit…"), action: edit)
                 Button(L10n.t("Delete"), role: .destructive, action: delete)
+            } else if fromPump {
+                // the pump's record: the menu says why there is no Edit or Delete
+                Button(L10n.t("From your pump: Sukrara can't change or delete it"), systemImage: "lock") {}
+                    .disabled(true)
             }
         }
         .swipeActions(edge: .trailing) {
@@ -143,6 +151,123 @@ struct TreatmentRow: View {
     }
 }
 
+/// The pump's unconfirmed bolus (docs/50 "Treatments": the ball pile, "1.5u?"): never a treatment, never counted as
+/// given; read-only (the lock), its words say the pump didn't confirm it.
+struct PumpPileRow: View {
+    let pile: PumpPile
+    let now: Date
+
+    var body: some View {
+        let at = Date(timeIntervalSince1970: TimeInterval(pile.t))
+        HStack(spacing: 10) {
+            LookBadge(look: "unconfirmed")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(TreatmentsView.bolusText(BolusText(.unconfirmed, pile.units)))
+                Text(Clock.time(at) + " · " + TreatmentsView.since(at, now: now))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Label(L10n.t("Not confirmed by your pump · check its history"), systemImage: "lock")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            Spacer(minLength: 8)
+        }
+        .frame(minHeight: 30)
+        .contextMenu {
+            Button(L10n.t("From your pump: Sukrara can't change or delete it"), systemImage: "lock") {}
+                .disabled(true)
+        }
+    }
+}
+
+/// A run of the pump's automatic doses (docs/50 "Treatments": "Automatic: 9 doses, 2.4u", 14:20–15:05): never a bolus
+/// she gave (no treatment, no alert reads it); the rapid marker on a neutral badge, the lock, its doses in a disclosure.
+struct PumpRunRow: View {
+    let run: PumpRun
+    let now: Date
+
+    var body: some View {
+        let to = Date(timeIntervalSince1970: TimeInterval(run.to))
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "arrowtriangle.down.fill")
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(Color.secondary.opacity(0.16)))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Self.title(run))
+                    Text(Self.time(run) + " · " + TreatmentsView.since(to, now: now))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Label(L10n.t("From your pump · given on its own"), systemImage: "lock")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                if run.count > 1 {
+                    DisclosureGroup(L10n.t("Doses")) {
+                        ForEach(Array(run.doses.reversed().enumerated()), id: \.offset) { _, d in
+                            HStack {
+                                Text("\(TreatmentsView.amount(d.units))u")
+                                Spacer()
+                                Text(Clock.time(Date(timeIntervalSince1970: TimeInterval(d.t))))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .font(.callout)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .font(.callout)
+                }
+            }
+            Spacer(minLength: 8)
+        }
+        .frame(minHeight: 30)
+        .contextMenu {
+            Button(L10n.t("From your pump: Sukrara can't change or delete it"), systemImage: "lock") {}
+                .disabled(true)
+        }
+    }
+
+    /// "Automatic: 9 doses, 2.4u" ("1 dose").
+    static func title(_ run: PumpRun) -> String {
+        let u = "\(TreatmentsView.amount(run.units))u"
+        return run.count == 1 ? L10n.t("Automatic: 1 dose, \(u)") : L10n.t("Automatic: \(run.count) doses, \(u)")
+    }
+
+    /// "14:20–15:05", one dose's "14:20".
+    static func time(_ run: PumpRun) -> String {
+        let a = Clock.time(Date(timeIntervalSince1970: TimeInterval(run.from)))
+        let b = Clock.time(Date(timeIntervalSince1970: TimeInterval(run.to)))
+        return run.from == run.to ? b : "\(a)–\(b)"
+    }
+}
+
+/// A treatment row's own look (the pump's ball pile) as its badge: `GlucoseCard.treatmentBadge` draws it in its kind's
+/// tonal colours, as the chart's row does.
+struct LookBadge: View {
+    let look: String
+    var size: CGFloat = 22
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Group {
+            if let cg = GlucoseCard.treatmentBadge(kind: look, size: size, scale: 3, dark: scheme == .dark) {
+                Image(decorative: cg, scale: 3)
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The kind's badge: THE chart's marker in the kind's tonal ink on its tonal tint (`GlucoseCard.treatmentBadge`).
 struct KindBadge: View {
     let kind: Treatment.Kind
@@ -174,11 +299,13 @@ struct KindBadge: View {
 /// A form field's kind over it (Add Treatment, Edit Treatment): its small badge and its name.
 struct KindLabel: View {
     let kind: Treatment.Kind
+    /// Its name instead of the kind's (*Pen (pump off)*).
+    var name: String? = nil
 
     var body: some View {
         HStack(spacing: 5) {
             KindBadge(kind: kind, size: 15)
-            Text(TreatmentKindLook.name(kind))
+            Text(name ?? TreatmentKindLook.name(kind))
         }
         .font(.callout)
         .foregroundStyle(.secondary)

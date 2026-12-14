@@ -99,6 +99,11 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   (*Resumes in*) or count-up (*Paused for*, *Stopped for* in red); Android 16's adds active insulin after the glucose
   and a line for a pause, a stop, a mode or a bolus. *Active insulin beside the glucose* puts it in the chip, the root
   status bar text and the Mac's menu bar ("124 2.4u").
+- Lists a pump user's treatments as the pump gave them (both apps): her pump's boluses read-only with a lock (a tap
+  shows delivered of programmed and an extended bolus's two parts: *2.1 of 4u*, *3u now + 3u over 2h*), unconfirmed
+  boluses as *1.5u?* with the pile of balls, automatic doses as one row per stretch (*Automatic: 9 doses, 2.4u*) that
+  opens to its doses; *Add treatment* offers *Pen (pump off)* instead of *Rapid* while a pump is linked and asks before
+  logging a dose next to a pump bolus, so nothing counts twice.
 - Asks a pump user where her alarms should ring (the pump, its app, Sukrara, any mix: in setup, in Settings › Alerts ›
   Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
   without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and

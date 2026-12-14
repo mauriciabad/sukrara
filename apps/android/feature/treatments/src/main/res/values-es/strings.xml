@@ -69,6 +69,10 @@
     <string name="treatment_pen_duplicate_title">¿Ya registrada por tu pluma?</string>
     <string name="treatment_pen_duplicate_text">Tu pluma registró %1$s a las %2$s. ¿Registrar también esta dosis?</string>
     <string name="treatment_pen_duplicate_log">Registrar igualmente</string>
+    <string name="treatment_pump_duplicate_title">¿Ya la puso tu bomba?</string>
+    <string name="treatment_pump_duplicate_text">Tu bomba puso %1$s a las %2$s. ¿Registrar también esta dosis?</string>
+    <string name="treatment_pen_pump_off">Pluma (sin bomba)</string>
+    <string name="treatment_pen_pump_off_note">Para la insulina que te inyectas: bomba parada o rota. Los bolos de tu bomba llegan solos.</string>
     <string name="treatment_pen_reading">Leyendo la pluma…</string>
     <string name="treatment_pen_logged">Registrada desde tu pluma</string>
     <string name="treatment_pen_logged_primed">Registrada desde tu pluma · %1$s de purgado</string>

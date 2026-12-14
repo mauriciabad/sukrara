@@ -1625,11 +1625,6 @@ class AppGraph(
                     }
                 }.distinctUntilChanged()
             },
-            pumpProgrammed = {
-                integrations.careLinkChannel.pumpEntries
-                    .first()
-                    .mapValues { it.value.programmed }
-            },
             miniMedIntent = { action ->
                 val pkg = integrations.miniMedPhone.installed()
                 when (action) {

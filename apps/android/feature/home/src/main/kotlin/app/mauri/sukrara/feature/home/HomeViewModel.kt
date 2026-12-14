@@ -27,6 +27,8 @@ import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.PumpBolusDetail
+import app.mauri.sukrara.core.model.pump.PumpListRows
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
@@ -183,11 +185,8 @@ interface HomeDeps {
     /** Which of [ids] were taken from the Nightscout source's site (read-only here: *From Nightscout*). */
     suspend fun siteEntries(ids: Collection<String>): Set<String> = emptySet()
 
-    /**
-     * Which of [ids] the MiniMed pump gave (read from CareLink: read-only, *From your pump*), each with what was programmed
-     * when the bolus stopped short (null = delivered as programmed, or a meal).
-     */
-    suspend fun pumpEntries(ids: Collection<String>): Map<String, Double?> = emptyMap()
+    /** Which of [ids] the MiniMed pump gave (read from CareLink: read-only, *From your pump*). */
+    suspend fun pumpEntries(ids: Collection<String>): Set<String> = emptySet()
 
     /** Pen entry [id] with its doses (any role: it is read from the synced log), or null when it isn't one. */
     suspend fun penEntry(id: String): PenEntryInfo? = null
@@ -283,8 +282,15 @@ data class HomeUiState(
     val fromPen: Set<String> = emptySet(),
     /** Ids of [treatments] taken from the Nightscout source's site: read-only, *From Nightscout* (docs/44). */
     val fromSite: Set<String> = emptySet(),
-    /** Ids of [treatments] the MiniMed pump gave, with a stopped bolus's programmed dose: read-only, *From your pump*. */
-    val fromPump: Map<String, Double?> = emptyMap(),
+    /**
+     * Ids of [treatments] her pump gave (CareLink's entries, and every treatment the pump hub's bolus details name):
+     * read-only, *From your pump* with the lock; a tap opens their details.
+     */
+    val fromPump: Set<String> = emptySet(),
+    /** The pump hub's bolus details by the treatment they are (delivered of programmed, the extended part). */
+    val pumpBoluses: Map<String, PumpBolusDetail> = emptyMap(),
+    /** What the pump adds to the list: its unconfirmed boluses and its automatic runs (docs/50 "Treatments"). */
+    val pumpRows: PumpListRows = PumpListRows(),
     /** This phone's entries on their way to the wearer: *Sending…*, or *Not sent* with *Retry* ([TreatmentDelivery.Failed]). */
     val delivery: Map<String, TreatmentDelivery> = emptyMap(),
     /** The wearer's profile while sharing (the top bar shows it, with Share). */
@@ -381,14 +387,14 @@ class HomeViewModel(
             combine(
                 deps.bannerMemory.data,
                 recentTreatments,
-                combine(undo, undoInClinic, ::Pair),
+                combine(undo, undoInClinic, deps.pump, ::Triple),
                 deps.dataProblems,
                 deps.graphConfig,
                 ::Extras,
             ),
         ) { (glucose, history, older), tick, readiness, (envUntested, profile, marks), (memory, recent, undone, problems, config) ->
             val (env, untested) = envUntested
-            val (pendingUndo, inClinic) = undone
+            val (pendingUndo, inClinic, pumpState) = undone
             val now = maxOf(tick, deps.clock.now())
             val chart = recent.treatments.sortedByDescending { it.at }
             val listed = chart.filter { it.at >= now - listWindow && it.at <= now + FUTURE_SLACK }
@@ -438,7 +444,9 @@ class HomeViewModel(
                 readOnly = recent.readOnly,
                 fromPen = recent.fromPen,
                 fromSite = recent.fromSite,
-                fromPump = recent.fromPump,
+                fromPump = recent.fromPump + PumpRowsOf.named(pumpState, listed),
+                pumpBoluses = PumpRowsOf.details(pumpState),
+                pumpRows = PumpRowsOf.rows(pumpState, listed, now - listWindow, now + FUTURE_SLACK, deps.clock.zone),
                 delivery = recent.delivery,
                 profile = profile?.takeIf { glucose.spec?.owner != false },
                 marks = marks?.let { m -> listed.mapNotNull { t -> m.mark(t, now)?.let { t.id to it } }.toMap() }.orEmpty(),
@@ -710,13 +718,13 @@ class HomeViewModel(
         val fromPen: Set<String>,
         val delivery: Map<String, TreatmentDelivery>,
         val fromSite: Set<String>,
-        val fromPump: Map<String, Double?>,
+        val fromPump: Set<String>,
     )
 
     private data class Extras(
         val memory: BannerMemory,
         val treatments: Recent,
-        val undo: Pair<Treatment?, Boolean>,
+        val undo: Triple<Treatment?, Boolean, PumpState>,
         val problems: List<DataProblem>,
         val config: GraphConfig,
     )

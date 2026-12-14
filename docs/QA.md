@@ -1924,6 +1924,17 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       set too?* once (not again on the next minutes' data); *No, only insulin* keeps the badge; again with a fresh
       refill an hour later: *Yes, now* logs the set at the refill's time; the Pump page shows the same question until
       answered. TalkBack reads the prompt and each button, in Spanish too. A follower shows no *Reminders*.
+- [ ] Treatments for pump users (S4): the goldens `treatment-list-pump-<theme>` (`:feature:home`, `*TreatmentListGoldenTest`)
+      and `treatment-dialog-pump-<theme>`, `treatment-pump-question-light` (`:feature:treatments`): the lock on every pump
+      row, *2.1 of 4u rapid insulin*, *3u now + 3u over 2h*, *1.5u?* with the ball pile, *Automatic: 9 doses, …* on the
+      neutral badge, *Pen (pump off)* whole beside Long and Carbs with its note.
+- [ ] On the emulator with the fake CareLink (MiniMed source): home's last 24 h and the Treatments page show her pump
+      boluses with the lock, the extended bolus as one row, the unconfirmed piles and the automatic runs between her
+      rows; a tap on each opens its sheet (*Done*, swipe down, back close it), a pump row never swipes or edits; *Add
+      treatment* shows *Pen (pump off)*; 3u now right after a pump bolus asks *Already given by your pump?* (*Cancel*
+      keeps the form, *Log anyway* saves). TalkBack: the row's action *details*, the lock *read-only*. The Mac (CareLink
+      dev run): the same rows in the Treatments window, the run's *Doses* disclosure, the context menu's
+      *From your pump: Sukrara can't change or delete it*, *Pen (pump off)* in Add Treatment.
 
 ## Q35 Card guide
 

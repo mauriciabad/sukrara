@@ -176,9 +176,27 @@
     <!-- TalkBack: un tratamiento que registró una pluma (el icono de pluma de su fila) -->
     <string name="home_treatment_pen_source">de la pluma</string>
     <string name="home_treatment_from_site">de Nightscout, cámbialo allí</string>
-    <string name="home_treatment_from_pump">de tu bomba · solo lectura</string>
+    <string name="home_treatment_read_only">solo lectura</string>
     <string name="home_treatment_pump_source">de tu bomba</string>
     <string name="home_treatment_of">%1$s de %2$s</string>
+    <string name="home_treatment_details">ver detalles</string>
+    <string name="home_treatment_unconfirmed">%1$s?</string>
+    <string name="home_treatment_not_confirmed">sin confirmar · de tu bomba</string>
+    <string name="home_treatment_extended">%1$s ahora + %2$s en %3$s</string>
+    <plurals name="home_automatic">
+        <item quantity="one">Automático: %1$d dosis, %2$s</item>
+        <item quantity="many">Automático: %1$d dosis, %2$s</item>
+        <item quantity="other">Automático: %1$d dosis, %2$s</item>
+    </plurals>
+    <string name="pump_sheet_time">%1$s · de tu bomba</string>
+    <string name="pump_sheet_unconfirmed">Tu bomba no confirmó este bolo: puede que entrara o no. Mira el historial de la bomba.</string>
+    <string name="pump_sheet_automatic">Las puso tu bomba sola: nunca cuentan como un bolo tuyo.</string>
+    <string name="pump_sheet_read_only">De tu bomba: Sukrara no puede cambiarlo ni borrarlo.</string>
+    <string name="pump_sheet_done">Hecho</string>
+    <string name="pump_sheet_now">Al momento</string>
+    <string name="pump_sheet_over">En %1$s</string>
+    <string name="pump_sheet_delivered">Puesto</string>
+    <string name="pump_sheet_programmed">Programado</string>
     <!-- TalkBack: what tapping a pen treatment's row does -->
     <string name="home_pen_open">ver sus dosis</string>
     <string name="home_pen_changed">Tratamiento cambiado</string>

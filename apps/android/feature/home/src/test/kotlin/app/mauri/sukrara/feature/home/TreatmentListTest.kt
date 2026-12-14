@@ -3,9 +3,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.home
 
+import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TrendSetting
+import app.mauri.sukrara.core.model.pump.AutoDose
+import app.mauri.sukrara.core.model.pump.PumpBolusDetail
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.testing.trended
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -59,9 +64,42 @@ class TreatmentListTest {
         val night = Samples.treatment("night", minutesAgo = 12 * 60 + 30) // 23:30 UTC the day before = 00:30 in Madrid
         val before = Samples.treatment("before", minutesAgo = 13 * 60 + 30) // 23:30 in Madrid the day before
         val noon = Samples.treatment("noon", minutesAgo = 5)
-        val days = TreatmentDays.of(listOf(before, noon, night, late), zone)
+        val days = TreatmentDays.of(listOf(before, noon, night, late).map { ListRow.Entry(row(it)) }, zone)
         assertEquals(listOf("2026-01-15", "2026-01-14"), days.map { it.first.toString() })
-        assertEquals(listOf("noon", "late", "night"), days[0].second.map { it.id })
-        assertEquals(listOf("before"), days[1].second.map { it.id })
+        assertEquals(listOf("noon", "late", "night"), days[0].second.map { it.key })
+        assertEquals(listOf("before"), days[1].second.map { it.key })
     }
+
+    @Test fun `the pump's piles and automatic runs sit between her entries by time, newest first`() {
+        val meal = Samples.treatment("meal", minutesAgo = 100)
+        val now = meal.at.plusSeconds(100 * 60)
+        val s = now.epochSecond
+        val doses = listOf(-130, -110, -90, -80).map { AutoDose(s + it * 60L, 0.5, true) }
+        val pile = PumpBolusDetail("u", s - 60 * 60, unconfirmed = true, delivered = 1.5, programmed = 1.5)
+        val pump = PumpState(doses = doses, boluses = listOf(pile))
+        val zone = ZoneId.of("Europe/Madrid")
+        val rows = PumpRowsOf.rows(pump, listOf(meal), now.minusSeconds(86_400), now, zone)
+        val glucose = Samples.wearer()
+        val look = homeLook(glucose, now, GlucoseUnit.MGDL)
+        val state =
+            HomeUiState(
+                glucose = glucose,
+                now = now,
+                look = look,
+                reason = NoDataReason.of(glucose, look),
+                banner = null,
+                firstProblem = null,
+                nextSetupStep = null,
+                dataProblems = emptyList(),
+                treatments = listOf(meal),
+                undo = null,
+                pumpRows = rows,
+            )
+        assertEquals(
+            listOf("pile-u", "run-${s - 90 * 60}", "meal", "run-${s - 130 * 60}"),
+            state.listRows().map { it.key },
+        )
+    }
+
+    private fun row(t: Treatment) = TreatmentRowModel(t, fromPen = false, readOnly = false, mark = null, delivery = null, glucose = null)
 }

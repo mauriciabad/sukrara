@@ -71,6 +71,10 @@
     <string name="treatment_pen_duplicate_title">Already logged by your pen?</string>
     <string name="treatment_pen_duplicate_text">Your pen logged %1$s at %2$s. Log this dose too?</string>
     <string name="treatment_pen_duplicate_log">Log anyway</string>
+    <string name="treatment_pump_duplicate_title">Already given by your pump?</string>
+    <string name="treatment_pump_duplicate_text">Your pump gave %1$s at %2$s. Log this dose too?</string>
+    <string name="treatment_pen_pump_off">Pen (pump off)</string>
+    <string name="treatment_pen_pump_off_note">For insulin you inject: pump off or broken. Your pump\'s boluses come in by themselves.</string>
     <string name="treatment_pen_reading">Reading your pen…</string>
     <!-- The insulin field was filled from a pen read, already in the log -->
     <string name="treatment_pen_logged">Logged from your pen</string>

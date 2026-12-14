@@ -9,14 +9,15 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import java.time.Instant
 
 /**
- * *Already logged by your pen?* while it is open: what *Log anyway* would save ([entries] at [at], null = now) and the
- * pen entry it may double. Kept in the activity's saved state, so a rotation (or Android recreating the dialog) shows
- * the same question again instead of dropping it.
+ * *Already logged by your pen?* (or, [pump], *Already given by your pump?*) while it is open: what *Log anyway* would
+ * save ([entries] at [at], null = now) and the pen entry or pump bolus it may double. Kept in the activity's saved
+ * state, so a rotation (or Android recreating the dialog) shows the same question again instead of dropping it.
  */
 data class PenDuplicate(
     val entries: List<NewEntry>,
     val pen: PenNearEntry,
     val at: Instant?,
+    val pump: Boolean = false,
 ) {
     fun save(out: Bundle) {
         out.putStringArray(KINDS, entries.map { it.kind.name }.toTypedArray())
@@ -26,6 +27,7 @@ data class PenDuplicate(
         out.putDouble(PEN_UNITS, pen.units)
         out.putLong(PEN_T, pen.t)
         at?.let { out.putLong(AT, it.toEpochMilli()) }
+        out.putBoolean(PUMP, pump)
     }
 
     companion object {
@@ -36,6 +38,7 @@ data class PenDuplicate(
         private const val PEN_UNITS = "pen_dup_units"
         private const val PEN_T = "pen_dup_t"
         private const val AT = "pen_dup_at"
+        private const val PUMP = "pen_dup_pump"
 
         /** The question [save] kept, or null when none was open. */
         fun restore(state: Bundle?): PenDuplicate? {
@@ -47,7 +50,7 @@ data class PenDuplicate(
             if (kinds.size != amounts.size || kinds.size != notes.size) return null
             val entries = kinds.indices.map { i -> NewEntry(TreatmentKind.valueOf(kinds[i]), amounts[i], notes[i]) }
             val at = if (s.containsKey(AT)) Instant.ofEpochMilli(s.getLong(AT)) else null
-            return PenDuplicate(entries, PenNearEntry(id, s.getDouble(PEN_UNITS), s.getLong(PEN_T)), at)
+            return PenDuplicate(entries, PenNearEntry(id, s.getDouble(PEN_UNITS), s.getLong(PEN_T)), at, s.getBoolean(PUMP))
         }
     }
 }
