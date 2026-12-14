@@ -265,4 +265,9 @@
     <string name="high_check_list">Site: wet, sore, red, or the cannula out?\nTubing or pod: air, a kink, a leak?\nKetones: test them, and follow your care team\'s plan.</string>
     <string name="high_check_changed">Set changed</string>
     <string name="high_check_off">Turn off</string>
+    <!-- The new-time-zone prompt (Pump care, silent): %1$s = how far, "6h", "5h 30m" -->
+    <string name="pump_clock_behind">Your pump\'s clock is %1$s behind</string>
+    <string name="pump_clock_ahead">Your pump\'s clock is %1$s ahead</string>
+    <string name="pump_clock_text">Set its time to this phone\'s: its basal follows its own clock.</string>
+    <string name="pump_clock_off">Turn off</string>
 </resources>

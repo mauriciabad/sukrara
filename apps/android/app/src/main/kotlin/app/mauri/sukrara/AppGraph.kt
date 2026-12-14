@@ -138,6 +138,7 @@ import app.mauri.sukrara.monitor.notify.MaintenanceNotice
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.SharingLine
+import app.mauri.sukrara.monitor.pumpcare.PumpClockNow
 import app.mauri.sukrara.monitor.pumpcare.SetCareActions
 import app.mauri.sukrara.monitor.pumpcare.SetCareInputs
 import app.mauri.sukrara.monitor.pumpcare.SetCareMemory
@@ -652,6 +653,8 @@ class AppGraph(
                         val c = SetReminderSettings.flow(data.settings).first()
                         SetReminderSettings.set(data.settings, c.copy(on = false))
                     }
+
+                    override suspend fun clockOff() = data.settings.set(GraphSettings.Pump.ClockPrompt, false)
                 },
             // the unexplained-high checklist (contracts/alerts/SPEC.md §9): her own glucose with a pump (she said so, or
             // one is linked or a set is logged) and when the set went in
@@ -676,7 +679,9 @@ class AppGraph(
             monitor.pumpHub.state,
             data.treatments.since(clock.now().minusSeconds(SetCare.RECENT_S)),
             graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
-        ) { owner, pump, tr, params ->
+            // the new-time-zone prompt: the pump's clock as CareLink last placed it (UTC − pump-local, negated)
+            careLinkClock(),
+        ) { owner, pump, tr, params, pumpClock ->
             val now = clock.now().epochSecond
             val entries = PumpCard.siteEntries(tr)
             val site = if (pump.source == null && entries.none { !it.deleted }) null else PumpCard.site(pump, now, params, entries)
@@ -690,8 +695,23 @@ class AppGraph(
                         }.maxOfOrNull { it.start },
                 units = pump.status?.insulin?.units,
                 unitsT = pump.status?.insulin?.t,
+                clock = pumpClock.takeIf { pump.source?.id == "minimed" },
             )
         }
+
+    /** The CareLink channel's state (its pump clocks too: the new-time-zone prompt reads them). */
+    private val careLinkState by lazy {
+        data.typedStore("carelink-source", CareLinkState.serializer(), CareLinkState(), whenCorrupt = CareLinkState())
+    }
+
+    /** CareLink's newest pump clock ([PumpClockNow]; null = none): the channel's last anchor. */
+    private fun careLinkClock(): Flow<PumpClockNow?> =
+        careLinkState.data
+            .map { s ->
+                s.clocks.anchors
+                    .lastOrNull()
+                    ?.let { PumpClockNow(-it.offsetS, it.lastS) }
+            }.distinctUntilChanged()
 
     /**
      * A follower's *Settings from*: the settings the cards, the notification and the alerts use (the wearer's, the
@@ -900,7 +920,7 @@ class AppGraph(
                 resetMonitoring()
             },
             // a lost state only reads CareLink's 24 hours again
-            careLinkState = data.typedStore("carelink-source", CareLinkState.serializer(), CareLinkState(), whenCorrupt = CareLinkState()),
+            careLinkState = careLinkState,
             // a lost one asks CareLink again for windows already stored (nothing is added twice)
             careLinkImport =
                 data.typedStore(
@@ -1540,6 +1560,8 @@ class AppGraph(
                     .distinctUntilChanged(),
             sameDayClosed = flow { emitAll(alerts.setCare?.sameDayClosed ?: flowOf(0L)) },
             closeDay = { alerts.setCare?.closeSameDay(it) },
+            // the new-time-zone prompt's state (the page says it without the notification)
+            clockOff = flow { emitAll(alerts.setCare?.clockOff ?: flowOf(null)) },
         )
     }
 

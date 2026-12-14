@@ -113,7 +113,12 @@ data class PumpUi(
     val attached: List<String> = emptyList(),
     /** Medtrum EasyView's account: whose pump, else the email; null = not signed in. */
     val medtrum: String? = null,
+    /** The new-time-zone prompt's switch (`pump.clockPrompt`). */
+    val clockPrompt: Boolean = true,
 ) {
+    /** The pump's clock is known only through CareLink: the new-time-zone prompt's switch shows there. */
+    val clock: Boolean get() = source?.id == "minimed"
+
     /** The page's rows show: a pump is linked, or she says she uses one. */
     val on: Boolean get() = source != null || user
 
@@ -146,6 +151,7 @@ class PumpActions(
     val flow: (Boolean) -> Unit = {},
     val muteLines: (Boolean) -> Unit = {},
     val iobBeside: (Boolean) -> Unit = {},
+    val clockPrompt: (Boolean) -> Unit = {},
     val openLine: () -> Unit = {},
     val openBands: () -> Unit = {},
     /** The Pump page: the set's types and reminders live there. */
@@ -169,13 +175,19 @@ class PumpViewModel(
     val ui: StateFlow<PumpUi?> =
         combine(
             GraphSettings.config(settings),
-            combine(settings.flow(p.User), settings.flow(p.IobBeside), settings.flow(p.Icons), settings.flow(p.IconKinds)) { u, i, on, k ->
-                listOf(u, i, on) to PumpLook.kinds(k)
+            combine(
+                settings.flow(p.User),
+                settings.flow(p.IobBeside),
+                settings.flow(p.Icons),
+                settings.flow(p.IconKinds),
+                settings.flow(p.ClockPrompt),
+            ) { u, i, on, k, clock ->
+                listOf(u, i, on, clock) to PumpLook.kinds(k)
             },
             pump,
             combine(readOnly, medtrum) { ro, m -> ro to m },
         ) { c, (flags, kinds), state, (ro, medtrum) ->
-            val (user, iob, iconsOn) = flags
+            val (user, iob, iconsOn, clockPrompt) = flags
             val now = clock.now().epochSecond
             val n = state.now(now, c.pumpParams())
             PumpUi(
@@ -193,6 +205,7 @@ class PumpViewModel(
                 iconKinds = kinds,
                 attached = state.attached,
                 medtrum = medtrum,
+                clockPrompt = clockPrompt,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -244,6 +257,7 @@ class PumpViewModel(
                 }
             },
             iobBeside = { set(p.IobBeside, it) },
+            clockPrompt = { set(p.ClockPrompt, it) },
         )
 }
 
@@ -387,6 +401,17 @@ fun PumpContent(
                 icon = DsR.drawable.ds_ic_notifications,
                 modifier = Modifier.testTag("pump-open-page"),
             )
+            // the new-time-zone prompt: CareLink tells the pump's clock (docs/54 L3)
+            if (ui.clock) {
+                SwitchRow(
+                    stringResource(R.string.st_pump_clock),
+                    ui.clockPrompt,
+                    actions.clockPrompt,
+                    summary = stringResource(R.string.st_pump_clock_summary),
+                    icon = DsR.drawable.ds_ic_schedule,
+                    modifier = Modifier.testTag("pump-clock-prompt"),
+                )
+            }
         }
 
         SettingsGroup(title = stringResource(R.string.st_pump_active)) {

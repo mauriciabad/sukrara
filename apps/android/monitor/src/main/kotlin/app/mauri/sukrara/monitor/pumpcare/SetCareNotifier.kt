@@ -33,6 +33,8 @@ data class SetCareInputs(
     val refill: Long? = null,
     val units: Double? = null,
     val unitsT: Long? = null,
+    /** The pump's clock from CareLink (the new-time-zone prompt); null = not a CareLink pump, or not known yet. */
+    val clock: PumpClockNow? = null,
 )
 
 /** The settings the notifier plans with: the reminders and THE night (its end is the set day's start). */
@@ -40,9 +42,11 @@ data class SetCareSettings(
     val reminders: SetReminderConfig = SetReminderConfig(),
     val nightFrom: Int = 22 * 60,
     val nightTo: Int = 7 * 60,
+    /** The new-time-zone prompt's switch (`pump.clockPrompt`). */
+    val clockPrompt: Boolean = true,
 )
 
-enum class SetNotice { REMINDER, REFILL }
+enum class SetNotice { REMINDER, REFILL, CLOCK }
 
 /** What the notifier shows (Android: [AndroidSetCarePresenter]; tests: a fake). */
 interface SetCarePresenter {
@@ -60,6 +64,9 @@ interface SetCarePresenter {
         first: RefillFirst,
     )
 
+    /** *Your pump's clock is 6 h behind*: [apartS] = how far behind this phone's (negative: ahead). */
+    fun askClock(apartS: Long)
+
     fun cancel(notice: SetNotice)
 }
 
@@ -70,6 +77,9 @@ interface SetCareActions {
 
     /** The set reminders' switch off (the notification's *Turn off*; the Pump page turns it back on). */
     suspend fun turnOff()
+
+    /** The new-time-zone prompt's switch off (its *Turn off*; Settings › Insulin pump turns it back on). */
+    suspend fun clockOff()
 }
 
 /**
@@ -96,6 +106,9 @@ class SetCareNotifier(
     /** The day whose set-and-sensor hint she closed (docs/54 L3; 0 = none). */
     val sameDayClosed: Flow<Long> = store.data.map { it.sameDayClosed }.distinctUntilChanged()
 
+    /** How far the pump's clock is behind this phone's while they don't match (the Pump page's line), else null. */
+    val clockOff: Flow<Long?> = store.data.map { it.clockOff }.distinctUntilChanged()
+
     /** The hint's close: that day's hint stays away (another shared day shows again). */
     suspend fun closeSameDay(day: Long) = mutex.withLock { store.update { it.copy(sameDayClosed = day) } }
 
@@ -114,6 +127,7 @@ class SetCareNotifier(
             if (PumpSets.jumped(mem.units, u)) mem = mem.copy(jump = ut)
             mem = mem.copy(units = u, unitsT = ut)
         }
+        mem = mem.copy(clockOffset = inputs.clock?.offsetS, clockT = inputs.clock?.t ?: 0)
         val site = inputs.site
         val life = site?.lifeDays ?: 0
         mem =
@@ -156,7 +170,9 @@ class SetCareNotifier(
     suspend fun check() =
         mutex.withLock {
             val before = store.data.first()
-            if (!before.known && before.pendingRefill(clock.now().epochSecond) == null) return@withLock alarm.set(null)
+            if (!before.known && before.pendingRefill(clock.now().epochSecond) == null && before.clock == null) {
+                return@withLock alarm.set(null)
+            }
             apply(before, before, settings(), clock.now().epochSecond, null)
         }
 
@@ -183,6 +199,21 @@ class SetCareNotifier(
         mutex.withLock {
             store.update { it.copy(snooze = 0, wait = 0) }
             presenter.cancel(SetNotice.REMINDER)
+        }
+    }
+
+    /** The new-time-zone prompt swiped away: that mismatch stays quiet (a new one, or a later trip, asks again). */
+    suspend fun clockSeen() =
+        mutex.withLock {
+            store.update { it.copy(clockSeen = it.clockAsked.ifEmpty { it.clockSeen }, clockAsked = "") }
+        }
+
+    /** The new-time-zone prompt's *Turn off*: the switch off, the prompt gone (Settings › Insulin pump turns it on). */
+    suspend fun clockOff() {
+        actions.clockOff()
+        mutex.withLock {
+            store.update { it.copy(clockAsked = "", clockSeen = "", clockApart = 0) }
+            presenter.cancel(SetNotice.CLOCK)
         }
     }
 
@@ -227,7 +258,54 @@ class SetCareNotifier(
             refill != null &&
                 PumpSets.refillAsk(now, refill, mem.siteStart.takeIf { mem.known }, mem.refillAsked.takeIf { it > 0 })
         if (ask) mem = mem.copy(refillAsked = refill!!)
+        // the new-time-zone prompt: the pump's clock against this phone's zone now
+        val phoneOffset =
+            clock.zone.rules
+                .getOffset(java.time.Instant.ofEpochSecond(now))
+                .totalSeconds
+                .toLong()
+        val clockStep = PumpClockPrompt.step(s.clockPrompt, mem.clock, phoneOffset, now, mem.clockAsked, mem.clockSeen)
+        mem =
+            when (clockStep) {
+                is PumpClockPrompt.Step.Ask -> {
+                    mem.copy(clockAsked = clockStep.key, clockSeen = "", clockApart = clockStep.apartS)
+                }
+
+                is PumpClockPrompt.Step.Clear -> {
+                    mem.copy(
+                        clockAsked = "",
+                        clockSeen = if (clockStep.forget) "" else mem.clockSeen,
+                        clockApart = 0,
+                    )
+                }
+
+                PumpClockPrompt.Step.Keep -> {
+                    mem
+                }
+            }.let { m ->
+                // the Pump page's line: the mismatch asked about or swiped, while CareLink still says it
+                val apart = PumpClockPrompt.apart(s.clockPrompt, m.clock, phoneOffset, now)
+                val k = m.clock?.let { PumpClockPrompt.key(it.offsetS, phoneOffset) }
+                m.copy(clockApart = if (apart != null && (k == m.clockAsked || k == m.clockSeen)) apart else 0)
+            }
         store.update { mem }
+        when (clockStep) {
+            is PumpClockPrompt.Step.Ask -> {
+                presenter.askClock(clockStep.apartS)
+            }
+
+            is PumpClockPrompt.Step.Clear -> {
+                if (before.clockAsked.isNotEmpty() ||
+                    m0.clockAsked.isNotEmpty()
+                ) {
+                    presenter.cancel(SetNotice.CLOCK)
+                }
+            }
+
+            PumpClockPrompt.Step.Keep -> {
+                Unit
+            }
+        }
 
         if (p.remind && mem.known && s.reminders.on) {
             presenter.remind(mem.siteStart, mem.type, mem.pod, PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone))

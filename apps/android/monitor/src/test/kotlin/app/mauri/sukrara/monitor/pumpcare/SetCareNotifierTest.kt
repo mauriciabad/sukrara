@@ -43,6 +43,10 @@ class SetCareNotifierTest {
                 shown += "refill:${first.id}"
             }
 
+            override fun askClock(apartS: Long) {
+                shown += "clock:${apartS / 60}"
+            }
+
             override fun cancel(notice: SetNotice) {
                 cancelled += notice
             }
@@ -57,6 +61,10 @@ class SetCareNotifierTest {
             override suspend fun turnOff() {
                 offs++
                 settings = settings.copy(reminders = settings.reminders.copy(on = false))
+            }
+
+            override suspend fun clockOff() {
+                settings = settings.copy(clockPrompt = false)
             }
         }
     private val notifier = SetCareNotifier(store, presenter, { alarm = it }, clock, actions) { settings }
@@ -73,7 +81,16 @@ class SetCareNotifierTest {
         units: Double? = null,
         unitsT: Long? = null,
         wearer: Boolean = true,
-    ) = notifier.update(SetCareInputs(wearer, site, refill, units, unitsT), settings)
+        pumpClock: PumpClockNow? = null,
+    ) = notifier.update(SetCareInputs(wearer, site, refill, units, unitsT, pumpClock), settings)
+
+    /** The pump's clock on UTC[+hours] as CareLink placed it just now. */
+    private fun pumpOn(hours: Int) = PumpClockNow(hours * 3600L, clock.now().epochSecond)
+
+    /** The phone moves to UTC[+hours] (a trip). */
+    private fun phoneOn(hours: Int) {
+        clock.zone = ZoneOffset.ofHours(hours)
+    }
 
     private suspend fun wake() {
         clock.instant = Instant.ofEpochSecond(requireNotNull(alarm))
@@ -132,6 +149,73 @@ class SetCareNotifierTest {
             settings = settings.copy(reminders = settings.reminders.copy(on = true))
             hub()
             assertEquals(t("2026-01-16T20:00:00Z"), alarm)
+        }
+
+    /** The new-time-zone prompt (docs/54 L3): once per mismatch, silent, gone when the clocks match again. */
+    @Test fun aTripAsksOnceToSetThePumpsClockAndItGoesWhenTheyMatch() =
+        runTest {
+            hub(pumpClock = pumpOn(0))
+            assertEquals(emptyList<String>(), shown.filter { it.startsWith("clock") })
+            phoneOn(6) // she landed: the phone took the new zone, the pump kept home time (6 h behind)
+            hub(pumpClock = pumpOn(0))
+            assertEquals(listOf("clock:360"), shown.filter { it.startsWith("clock") })
+            assertEquals(360 * 60L, store.data.first().clockOff)
+            hub(pumpClock = pumpOn(0)) // CareLink says the same again: nothing new
+            assertEquals(1, shown.count { it.startsWith("clock") })
+            hub(pumpClock = pumpOn(6)) // she set the pump
+            assertTrue(SetNotice.CLOCK in cancelled)
+            assertNull(store.data.first().clockOff)
+            phoneOn(0) // home again, the pump still on the trip's time: asks again, 6 h ahead
+            hub(pumpClock = pumpOn(6))
+            assertEquals(listOf("clock:360", "clock:-360"), shown.filter { it.startsWith("clock") })
+        }
+
+    @Test fun aSwipeKeepsThatMismatchQuietButTheStateStaysOnThePumpPage() =
+        runTest {
+            phoneOn(1)
+            hub(pumpClock = pumpOn(0))
+            notifier.clockSeen()
+            hub(pumpClock = pumpOn(0))
+            assertEquals(listOf("clock:60"), shown.filter { it.startsWith("clock") })
+            assertEquals(3600L, store.data.first().clockOff)
+            // CareLink away for a while, then back with the same clocks: the swipe still holds, the line is back
+            hub(pumpClock = null)
+            assertNull(store.data.first().clockOff)
+            hub(pumpClock = pumpOn(0))
+            assertEquals(3600L, store.data.first().clockOff)
+            assertEquals(1, shown.count { it.startsWith("clock") })
+            // a daylight-saving change on top: another mismatch asks
+            phoneOn(2)
+            hub(pumpClock = pumpOn(0))
+            assertEquals(listOf("clock:60", "clock:120"), shown.filter { it.startsWith("clock") })
+        }
+
+    @Test fun turnOffTakesItAwayUntilTheSwitchIsBack() =
+        runTest {
+            phoneOn(-5)
+            hub(pumpClock = pumpOn(1))
+            notifier.clockOff()
+            assertTrue(SetNotice.CLOCK in cancelled)
+            hub(pumpClock = pumpOn(1))
+            assertEquals(1, shown.count { it.startsWith("clock") })
+            settings = settings.copy(clockPrompt = true)
+            hub(pumpClock = pumpOn(1))
+            assertEquals(listOf("clock:-360", "clock:-360"), shown.filter { it.startsWith("clock") })
+        }
+
+    @Test fun drift30MinAwayAndAnOldOrMissingClockNeverAsk() =
+        runTest {
+            phoneOn(0)
+            hub(pumpClock = PumpClockNow(29 * 60L, clock.now().epochSecond))
+            hub(pumpClock = PumpClockNow(3 * 3600L, clock.now().epochSecond - 2 * 3600)) // 2 h old: can't tell now
+            hub(pumpClock = null)
+            assertEquals(emptyList<String>(), shown.filter { it.startsWith("clock") })
+            hub(pumpClock = PumpClockNow(-30 * 60L, clock.now().epochSecond)) // 30 min: a zone (India, Newfoundland)
+            assertEquals(listOf("clock:30"), shown.filter { it.startsWith("clock") })
+            // CareLink gone (no clock): it goes, the page's line too
+            hub(pumpClock = null)
+            assertTrue(SetNotice.CLOCK in cancelled)
+            assertNull(store.data.first().clockOff)
         }
 
     @Test fun aSlotThatPassedBeforeThePlannerKnewItNeverFires() =

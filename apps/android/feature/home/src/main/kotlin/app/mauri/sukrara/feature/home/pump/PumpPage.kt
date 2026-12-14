@@ -134,6 +134,7 @@ fun PumpPage(
     val lines = remember(parts, words) { PumpPartLine.of(parts, words).filter { it.kind != PartKind.Site } }
     SettingsScaffoldPage(stringResource(R.string.home_pump_open), callbacks.onBack, modifier) {
         FooterText(sourceLine(state, words), Modifier.testTag("pump-source"))
+        Reveal(state.clockOff != null) { state.clockOff?.let { ClockLine(it, words) } }
         SetGroup(state, site, logged, callbacks, zone)
         state.reminders?.let { RemindersGroup(it, state, site, callbacks.onReminders, zone) }
         if (lines.isNotEmpty()) {
@@ -333,6 +334,36 @@ private fun SetGroup(
                 }
             },
             confirmButton = { TextButton(onClick = { retyping = false }) { Text(stringResource(R.string.pump_close)) } },
+        )
+    }
+}
+
+/** The new-time-zone prompt's state: "Your pump's clock is 6h behind this phone's: set its time to the phone's". */
+@Composable
+private fun ClockLine(
+    apartS: Long,
+    words: CardWords,
+) {
+    val apart = TreatmentMarks.duration(kotlin.math.abs(apartS), words)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag("pump-clock"),
+    ) {
+        Icon(
+            painterResource(DsR.drawable.ds_ic_schedule),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            stringResource(if (apartS > 0) R.string.pump_page_clock_behind else R.string.pump_page_clock_ahead, apart),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp).weight(1f),
         )
     }
 }

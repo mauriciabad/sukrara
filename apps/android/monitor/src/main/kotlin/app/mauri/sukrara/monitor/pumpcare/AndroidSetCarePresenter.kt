@@ -12,6 +12,7 @@ import android.util.Log
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.RefillFirst
+import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.monitor.R
@@ -27,6 +28,7 @@ import app.mauri.sukrara.monitor.notify.NotificationIds
  * *Turn off*; the prompt's: *Yes, now* and *No, only insulin* in [PumpSets.first]'s order. A tap opens the Pump page,
  * which has the same answers (the way without the notification). The unexplained-high checklist (contracts/alerts/SPEC.md
  * §9) on the same channel: *Set changed*, *Turn off*; its swipe tells the alert runtime (away for the rest of the high).
+ * The new-time-zone prompt ([PumpClockPrompt]) too, silently: *Turn off*; its swipe keeps that mismatch quiet.
  */
 class AndroidSetCarePresenter(
     private val ctx: Context,
@@ -99,12 +101,36 @@ class AndroidSetCarePresenter(
         post(NotificationIds.HIGH_CHECK, b)
     }
 
+    override fun askClock(apartS: Long) {
+        val r = ctx.resources
+        val apart = CardWords.of(r).shortDuration(kotlin.math.abs(apartS))
+        val title = ctx.getString(if (apartS > 0) R.string.pump_clock_behind else R.string.pump_clock_ahead, apart)
+        val b =
+            builder()
+                .setContentTitle(title)
+                .setContentText(ctx.getString(R.string.pump_clock_text))
+                .setStyle(Notification.BigTextStyle().bigText(ctx.getString(R.string.pump_clock_text)))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setContentIntent(pumpPage(REQUEST_OPEN_CLOCK))
+                .setDeleteIntent(broadcast(SetCareReceiver.CLOCK_SEEN, REQUEST_CLOCK_SEEN))
+                .addAction(action(R.string.pump_clock_off, SetCareReceiver.CLOCK_OFF, REQUEST_CLOCK_OFF))
+                // a silent hint (docs/50 "Silent hints"): in the shade, never a sound or a heads-up
+                .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                .setOnlyAlertOnce(true)
+        post(NotificationIds.PUMP_CLOCK, b)
+    }
+
     override fun clear() {
         NotificationGroups.cancel(ctx, NotificationIds.HIGH_CHECK, NotificationGroups.Group.INFO)
     }
 
     override fun cancel(notice: SetNotice) {
-        val id = if (notice == SetNotice.REMINDER) NotificationIds.SET_REMINDER else NotificationIds.SET_REFILL
+        val id =
+            when (notice) {
+                SetNotice.REMINDER -> NotificationIds.SET_REMINDER
+                SetNotice.REFILL -> NotificationIds.SET_REFILL
+                SetNotice.CLOCK -> NotificationIds.PUMP_CLOCK
+            }
         if (runCatching { nm.activeNotifications.none { it.id == id } }.getOrDefault(false)) return
         NotificationGroups.cancel(ctx, id, NotificationGroups.Group.INFO)
     }
@@ -174,5 +200,8 @@ class AndroidSetCarePresenter(
         private const val REQUEST_CHECK_CHANGED = 58
         private const val REQUEST_CHECK_OFF = 59
         private const val REQUEST_CHECK_SEEN = 60
+        private const val REQUEST_OPEN_CLOCK = 61
+        private const val REQUEST_CLOCK_OFF = 62
+        private const val REQUEST_CLOCK_SEEN = 63
     }
 }

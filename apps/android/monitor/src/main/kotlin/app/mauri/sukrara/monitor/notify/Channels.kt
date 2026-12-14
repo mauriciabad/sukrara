@@ -314,6 +314,9 @@ object NotificationIds {
 
     /** The unexplained-high checklist (contracts/alerts/SPEC.md §9). */
     const val HIGH_CHECK = 52
+
+    /** The new-time-zone prompt: set the pump's clock (`pumpcare` PumpClockPrompt). */
+    const val PUMP_CLOCK = 53
     const val PEN_CHECK = 21
 
     /** *Treatment not saved*: what the quick dialog's lock-screen countdown closed on. */

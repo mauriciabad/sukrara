@@ -2163,7 +2163,13 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   20:14* · *Did you change the set too?* with *Yes, now* (a *Set changed* at the refill's time) and *No, only
   insulin* (the set's clock goes on), the likelier first (*Yes* on a set of 3 days or less or with a day or less left,
   else *No*); the Pump page asks the same under the set while it waits. Asked once per refill (a source restating it
-  within the hour is the same refill), never after 12 h.
+  within the hour is the same refill), never after 12 h. **The new-time-zone prompt** (L3, Android; `PumpClockPrompt`,
+  schema `pump.clockPrompt`): a 780G's clock is set by hand and runs its basal pattern, so after a trip or a
+  daylight-saving change it keeps the old time. When CareLink's newest pump clock (`CareLinkAnchor`, heard within the
+  hour) is 30 min or more off this phone's zone, one silent notification on *Pump care* says *Your pump's clock is 6h
+  behind* (or *ahead*) · *Set its time to this phone's: its basal follows its own clock.* with *Turn off*; its tap
+  opens the Pump page, which says the same under the source line while they differ. Once per mismatch (the pair of
+  offsets); CareLink only (where Sukrara learns the pump's clock), the wearer's phone only.
 - **The pump on the Garmin watch** (P3, watch payload 7; Android `WatchPump`, contracts/watchface/payload `pump`): the
   face's and the watch app's payloads carry the pump card's active insulin (exact) with its own time, when it turns
   old and lost (absolute, so the watch strikes it with the phone away), and its first state as the card's slot says
@@ -2265,6 +2271,13 @@ sensor both due Thursday: change them together?" (today / tomorrow / the weekday
 her own sensor ends (a pump day: an end before THE night's end counts for the evening before) and it is today or later.
 Ways out: its ✕ (closed for that day; another shared day shows again; TalkBack reads the line and *Close*), changing
 either (the days no longer match), the day passing. The Mac and a follower don't show it (the phone that reminds does).
+*The new-time-zone prompt* (L3, Android) → its silent *Pump care* notification and the Pump page's line (*Your pump's
+clock is 6h behind this phone's: set its time to the phone's*; TalkBack reads it as text). Ways out: setting the
+pump's time (CareLink's next answer matches: the notification and the line go by themselves), a swipe (that mismatch
+stays quiet; the page's line stays until the clocks match; another mismatch, or a later trip, asks again), *Turn off*
+(the switch off: both go; Settings › Insulin pump › *Pump's clock* turns it on again, shown while the pump comes
+through CareLink), CareLink's pump clock unheard for 12 h or the pump no longer through CareLink (it goes), *Start
+fresh* / another person. The Mac has no *Pump care* notifications (as the set's reminders); a follower never gets it.
 
 ## Metrics beside the value
 

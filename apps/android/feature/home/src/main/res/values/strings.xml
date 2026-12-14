@@ -447,6 +447,9 @@
     <string name="pump_reminder_remove">Remove</string>
     <string name="pump_reminder_duplicate">Already in the list</string>
     <string name="pump_save">Save</string>
+    <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
+    <string name="pump_page_clock_behind">Your pump\'s clock is %1$s behind this phone\'s: set its time to the phone\'s</string>
+    <string name="pump_page_clock_ahead">Your pump\'s clock is %1$s ahead of this phone\'s: set its time to the phone\'s</string>
     <string name="pump_same_day_today">Set and sensor both due today: change them together?</string>
     <string name="pump_same_day_tomorrow">Set and sensor both due tomorrow: change them together?</string>
     <string name="pump_same_day">Set and sensor both due %1$s: change them together?</string>

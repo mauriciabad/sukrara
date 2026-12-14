@@ -167,6 +167,7 @@ class SettingsPagesTest {
             "pump.bands",
             "pump.flow",
             "pump.iobBeside",
+            "pump.clockPrompt",
             // the overview's search: its recent queries
             "settings.searchRecent",
             // Settings › About (the GitHub version's updater, #188)

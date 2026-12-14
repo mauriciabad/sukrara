@@ -14,10 +14,13 @@ import app.mauri.sukrara.graph.PumpPreview
 object PumpScenes {
     const val NOW = 1_761_591_600L
 
-    /** A 780G-like source that tells its automatic boluses apart (so *Automatic corrections* shows). */
+    /**
+     * A 780G through CareLink that tells its automatic boluses apart (so *Automatic corrections* shows, and *Pump's
+     * clock*: CareLink tells the pump's clock).
+     */
     val SOURCE =
         PumpSourceInfo(
-            "synthetic",
+            "minimed",
             "minimed_780g",
             PumpAlgorithm.Pump,
             PumpCaps(

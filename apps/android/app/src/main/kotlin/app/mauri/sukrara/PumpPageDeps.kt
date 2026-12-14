@@ -39,6 +39,7 @@ class PumpPageDeps(
     override val sensorEnd: Flow<Instant?> = flowOf(null),
     override val sameDayClosed: Flow<Long> = flowOf(0L),
     private val closeDay: suspend (Long) -> Unit = {},
+    override val clockOff: Flow<Long?> = flowOf(null),
 ) : PumpDeps {
     override val treatments: Flow<List<Treatment>> = treatments.since(clock.now().minusSeconds(SetCare.RECENT_S))
 

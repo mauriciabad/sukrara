@@ -79,6 +79,9 @@ interface PumpDeps {
     val sameDayClosed: Flow<Long>
 
     suspend fun closeSameDay(day: Long)
+
+    /** How far the pump's clock is behind this phone's (s; negative: ahead) while they don't match, else null. */
+    val clockOff: Flow<Long?>
 }
 
 /** What the Pump page shows now. */
@@ -92,6 +95,7 @@ data class PumpPageState(
     val pendingRefill: Long? = null,
     val sensorEnd: Instant? = null,
     val sameDayClosed: Long = 0,
+    val clockOff: Long? = null,
 )
 
 /**
@@ -118,9 +122,10 @@ class PumpViewModel(
             deps.reminders,
             deps.pendingRefill,
             deps.sensorEnd,
-            deps.sameDayClosed,
-        ) { s, r, refill, end, closed -> s.copy(reminders = r, pendingRefill = refill, sensorEnd = end, sameDayClosed = closed) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PumpPageState(deps.clock.now()))
+            combine(deps.sameDayClosed, deps.clockOff) { closed, clock -> closed to clock },
+        ) { s, r, refill, end, (closed, clock) ->
+            s.copy(reminders = r, pendingRefill = refill, sensorEnd = end, sameDayClosed = closed, clockOff = clock)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PumpPageState(deps.clock.now()))
 
     private val _logged = MutableStateFlow<Treatment?>(null)
 

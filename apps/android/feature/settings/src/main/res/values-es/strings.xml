@@ -1142,6 +1142,8 @@
     <string name="st_pump_how_no_data">Sin datos</string>
     <string name="st_pump_how_footer">El número es tu insulina activa. Debajo, más pequeño: lo que la bomba da por hora.</string>
     <string name="st_pump_how_a11y">El relleno se oscurece con más insulina activa; la punta crece cuando la bomba da más. En pausa y parada son octógonos; sin datos, un contorno discontinuo.</string>
+    <string name="st_pump_clock">Reloj de la bomba</string>
+    <string name="st_pump_clock_summary">Te avisa para ajustarlo cuando va 30 min o más desfasado respecto al móvil</string>
     <string name="st_pump_corrections">Correcciones automáticas</string>
     <string name="st_pump_corrections_on">Cuentan en el ritmo</string>
     <string name="st_pump_corrections_smb">Los SMB cuentan en el ritmo</string>

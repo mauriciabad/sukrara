@@ -36,7 +36,20 @@ data class SetCareMemory(
     val jump: Long = 0,
     /** The day (epoch day) whose set-and-sensor hint she closed on the Pump page (0 = none): it stays closed that day. */
     val sameDayClosed: Long = 0,
+    /** The pump's clock as CareLink last placed it ([PumpClockNow]; null = not known) and when ([clockT]). */
+    val clockOffset: Long? = null,
+    val clockT: Long = 0,
+    /** The new-time-zone prompt: the mismatch up now ("" = none), the one she swiped, and how far apart ([PumpClockPrompt]). */
+    val clockAsked: String = "",
+    val clockSeen: String = "",
+    val clockApart: Long = 0,
 ) {
+    /** The pump's clock as saved, for a check from the saved state alone. */
+    val clock: PumpClockNow? get() = clockOffset?.let { PumpClockNow(it, clockT) }
+
+    /** How far the pump's clock is behind this phone's while they don't match (the Pump page's line), else null. */
+    val clockOff: Long? get() = clockApart.takeIf { it != 0L }
+
     val known: Boolean get() = siteStart > 0
 
     /** The refill asked about and not answered, still worth asking at [now] (the Pump page shows the same question). */

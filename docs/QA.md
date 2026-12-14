@@ -1989,6 +1989,13 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       (a 3-day set logged 2 days ago, the sensor ending tomorrow evening): the Pump page shows "Set and sensor both due
       tomorrow: change them together?" under the set; ✕ closes it (gone after leaving and reopening the page); a set
       logged now (another due day) takes it away. Spanish ("El equipo y el sensor tocan mañana…") and TalkBack.
+- [ ] The new-time-zone prompt (L3, Android; `PumpClockPrompt`): CareLink on `tools/carelink-probe/fake.py` (Q33's
+      `CARELINK` command), the emulator's zone UTC+1 and the fake's `tz=1`: nothing. `curl '…/_fake?tz=-5'` (the pump
+      6 h behind): within a poll a silent *Pump care* notification *Your pump's clock is 6h behind* with *Turn off*
+      (no sound, no heads-up), its tap opens the Pump page, whose line under the source says the same. A swipe: no new notification while the pair stays, the page's line stays. `tz=1` again:
+      the line goes. `tz=3`: *2h ahead*. *Turn off*: both go; Settings › Insulin pump › *Pump's clock* (only with
+      CareLink) turns it back on. Changing the emulator's zone (Settings › System › Date & time) asks too. Spanish
+      (*El reloj de tu bomba va 6 h atrasado*) and TalkBack.
 
 ## Q35 Card guide
 

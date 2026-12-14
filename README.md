@@ -126,7 +126,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Reminds you to change the set (Android): the evening it's due at 20:00 and once more the next evening, with *Changed
   now*, *Snooze 1 h* and *Turn off*; your own reminders on the Pump page. A new reservoir with no set change asks
   once *Did you change the set too?* (*Yes, now* / *No, only insulin*). When the set and the sensor fall due the same
-  day, the Pump page says so ("Set and sensor both due Thursday: change them together?"), with a close.
+  day, the Pump page says so ("Set and sensor both due Thursday: change them together?"), with a close. With a
+  MiniMed through CareLink, a pump clock 30 min or more off the phone's (a trip, a daylight-saving change) gets one
+  silent notification, *Your pump's clock is 6h behind*, and a line on the Pump page until you set it.
 - Asks a pump user to check her set when a high won't come down (both apps): at 250 mg/dL or more, not coming down 90
   min to 4 h after a bolus she gave, on a set past its first day, once per high, at notification volume: the site, the
   tubing or pod, and ketones. Never a dose. *Set changed* and *Turn off* on the notification; Settings › Alerts turns it

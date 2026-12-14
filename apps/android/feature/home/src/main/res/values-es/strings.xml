@@ -416,6 +416,9 @@
     <string name="pump_reminder_remove">Quitar</string>
     <string name="pump_reminder_duplicate">Ya está en la lista</string>
     <string name="pump_save">Guardar</string>
+    <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
+    <string name="pump_page_clock_behind">El reloj de tu bomba va %1$s atrasado respecto al móvil: pon en la bomba la hora del móvil</string>
+    <string name="pump_page_clock_ahead">El reloj de tu bomba va %1$s adelantado respecto al móvil: pon en la bomba la hora del móvil</string>
     <string name="pump_same_day_today">El equipo y el sensor tocan hoy: ¿los cambias a la vez?</string>
     <string name="pump_same_day_tomorrow">El equipo y el sensor tocan mañana: ¿los cambias a la vez?</string>
     <string name="pump_same_day">El equipo y el sensor tocan el %1$s: ¿los cambias a la vez?</string>

@@ -228,4 +228,9 @@
     <string name="high_check_list">Zona: ¿mojada, dolorida, roja o la cánula fuera?\nTubo o pod: ¿aire, un pliegue, una fuga?\nCetonas: mídelas y sigue el plan de tu equipo médico.</string>
     <string name="high_check_changed">Equipo cambiado</string>
     <string name="high_check_off">Desactivar</string>
+    <!-- The new-time-zone prompt (Pump care, silent): %1$s = how far, "6h", "5h 30m" -->
+    <string name="pump_clock_behind">El reloj de tu bomba va %1$s atrasado</string>
+    <string name="pump_clock_ahead">El reloj de tu bomba va %1$s adelantado</string>
+    <string name="pump_clock_text">Pon en la bomba la hora del móvil: su basal sigue su propio reloj.</string>
+    <string name="pump_clock_off">Desactivar</string>
 </resources>

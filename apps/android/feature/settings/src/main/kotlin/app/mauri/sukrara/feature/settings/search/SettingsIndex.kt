@@ -983,6 +983,7 @@ object SettingsIndex {
             pageRow(SettingsRoute.PumpBands, R.string.st_pump_chart, pumpOnly = true)
             rows(pump, R.string.st_pump_chart, R.string.st_pump_flow to null, R.string.st_pump_mute to null, pumpOnly = true)
             rows(pump, null, R.string.st_pump_iob to R.string.st_pump_iob_summary, pumpOnly = true)
+            rows(pump, null, R.string.st_pump_clock to R.string.st_pump_clock_summary, pumpOnly = true)
             rows(SettingsRoute.PumpLine, null, R.string.st_pump_line_icons to null, pumpOnly = true)
             rows(
                 SettingsRoute.PumpLine,

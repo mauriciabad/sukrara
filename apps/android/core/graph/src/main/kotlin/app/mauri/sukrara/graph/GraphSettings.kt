@@ -84,6 +84,9 @@ object GraphSettings {
     object Pump {
         /** She uses an insulin pump (the first-run question, Settings › Pump's switch): not mirrored. */
         val User = SchemaSettings.bool("pump.user", default = false)
+
+        /** The new-time-zone prompt (CareLink's pump clock against this phone's zone): the wearer's phone's own. */
+        val ClockPrompt = SchemaSettings.bool("pump.clockPrompt", default = true)
         val Shape = SchemaSettings.text("pump.shape", PumpShapeKind.DROP.id, SettingsSpec.OPTIONS.getValue("pumpShape").toSet())
         val Corrections = SchemaSettings.bool("pump.rateCorrections", default = PumpLook().corrections)
         val Window = SchemaSettings.number("pump.rateWindow")

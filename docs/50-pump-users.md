@@ -348,6 +348,7 @@ No pill for holding, a mode, a pause with time left, old data or a bolus: the sh
 | Pump › Active insulin | *Time counted* | 15 min · 30 min · 1 h · 30 min | yes |
 | Pump › Active insulin | *Full at* | twice your usual (the value shown) · a fixed rate (NumberDialog, u/h, step 0.05; shows her usual and the pump's maximum, or that the source doesn't send it; pre-filled with twice usual) · twice usual | yes |
 | Pump | *Sets I use*, *A new set is*, set reminders | above | no |
+| Pump | *Pump's clock* (the new-time-zone prompt; CareLink only, Android) | on | no |
 | Pump | Insulin left and battery show | both (units first) · units · time · time first | yes |
 | Pump | *Mode names* | the system's word, short; renamable per mode | yes |
 | Chart › Pump states on the line | *Show icons*, then one switch per kind | all on | yes |
@@ -1060,10 +1061,23 @@ phone, the *Pump care* channel), Mac `SukraraAlerts` `HighCheck` (on the Mac's o
   contracts/pump `cases/days.json` `sameDay`) and it is today or later; ✕ closes it for that day (the `set_care`
   state). No notification: it is planning, not an action now (docs/50 "Notifications": "a silent planning hint"). Not
   on the Mac or a follower: the phone that reminds about the set plans it.
-- **Not yet: the new-time-zone prompt.** CareLink's answers already give the pump clock's offset (`CareLinkAnchor.offsetS`
-  = −the pump's UTC offset; `zoneDiff` ≠ 0 when the pump's clock differs from MiniMed Mobile's phone); the prompt is
-  left for a follow-up (the handoff has the design: once per mismatch of ≥ 30 min against this phone's zone, a *Pump
-  care* notification, CareLink only, where Sukrara can tell).
+- **The new-time-zone prompt (Android, polish round):** CareLink's answers give the pump clock's offset
+  (`CareLinkAnchor.offsetS` = −the pump's UTC offset). When the newest one (heard within the hour) is **30 min or more**
+  off this phone's zone, one **silent** *Pump care* notification per mismatch (the pair of offsets): *Your pump's clock
+  is 6h behind* · "Set its time to this phone's: its basal follows its own clock." with *Turn off* (schema
+  `pump.clockPrompt`, back on in Settings › Insulin pump › *Pump's clock*, shown with CareLink), and the Pump page's
+  line says the same while they differ (the state without the notification). It goes when the clocks match (and a
+  later trip asks again), when CareLink's clock is 12 h old or the pump no longer comes through CareLink. Android
+  `:monitor` `PumpClockPrompt` in the set-care notifier (`PumpClockPromptTest`, `SetCareNotifierTest`). Decided:
+  - **30 min, not any difference:** drift and upload delay are minutes; time zones are whole or half hours (India,
+    Newfoundland), and CareLink's own zone step is a quarter hour. A daylight-saving change counts: the 780G doesn't
+    change by itself either.
+  - **Silent** (docs/50 "Silent hints"): it isn't urgent and the pump keeps working; the shade and the Pump page say it.
+  - **Relative words, not clock times** ("6h behind", not "it's 09:05, here it's 15:05"): a notification that sits in
+    the shade never goes stale.
+  - **Dropped:** the Mac (it has no *Pump care* notifications, as the set's reminders; the phone that travels with her
+    asks); other pumps (Sukrara doesn't know their clock: Nightscout uploaders, Medtrum, Tandem read times in the
+    phone's zone); the times themselves on the notification (above).
 **I1, a Nightscout site's pump (landed; the first pump people reach):** while Nightscout is the source, the site's
 `devicestatus`, treatments and profile become the pump card ([contracts/sources/nightscout](../contracts/sources/nightscout/README.md):
 `devicestatus.json`, `treatments.json` `pump`, built from AAPS's, Loop's, Trio's, oref0's, tconnectsync's and

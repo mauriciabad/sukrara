@@ -152,6 +152,7 @@ class SchemaSearchTest {
             put("pump.bands", R.string.st_pump_band_paused to page(SettingsRoute.PumpBands))
             put("pump.flow", R.string.st_pump_flow to page(SettingsRoute.Pump))
             put("pump.iobBeside", R.string.st_pump_iob to page(SettingsRoute.Pump))
+            put("pump.clockPrompt", R.string.st_pump_clock to page(SettingsRoute.Pump))
             put("pens.reading", R.string.st_pens_reading to page(SettingsRoute.Pens))
             put("pens.notify", R.string.st_pens_notify to page(SettingsRoute.Pens))
             put("pens.primeBelow", R.string.st_pens_prime_below to page(SettingsRoute.PenDetection))

@@ -41,6 +41,8 @@ class SetCareReceiver : BroadcastReceiver() {
                 OFF -> care.turnOff()
                 REFILL_SET -> care.answerRefill(setToo = true)
                 REFILL_ONLY -> care.answerRefill(setToo = false)
+                CLOCK_OFF -> care.clockOff()
+                CLOCK_SEEN -> care.clockSeen()
             }
         }
     }
@@ -53,5 +55,7 @@ class SetCareReceiver : BroadcastReceiver() {
         const val REFILL_ONLY = "app.mauri.sukrara.set.REFILL_ONLY"
         const val HIGH_CHECK_OFF = "app.mauri.sukrara.set.HIGH_CHECK_OFF"
         const val HIGH_CHECK_SEEN = "app.mauri.sukrara.set.HIGH_CHECK_SEEN"
+        const val CLOCK_OFF = "app.mauri.sukrara.set.CLOCK_OFF"
+        const val CLOCK_SEEN = "app.mauri.sukrara.set.CLOCK_SEEN"
     }
 }

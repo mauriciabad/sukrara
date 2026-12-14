@@ -274,7 +274,8 @@ class AlertsModule(
         combine(
             SetReminderSettings.flow(alertSettings),
             store.settings.map { it.night.fromMin to it.night.toMin }.distinctUntilChanged(),
-        ) { r, night -> SetCareSettings(r, night.first, night.second) }
+            alertSettings.flow(GraphSettings.Pump.ClockPrompt),
+        ) { r, night, clockPrompt -> SetCareSettings(r, night.first, night.second, clockPrompt) }
             .distinctUntilChanged()
             .catch {
                 log("set-care settings failed: ${it.javaClass.simpleName}")
@@ -370,6 +371,8 @@ private object NoSetActions : SetCareActions {
     override suspend fun changed(at: Long?) = false
 
     override suspend fun turnOff() = Unit
+
+    override suspend fun clockOff() = Unit
 }
 
 /** No glucose notification to carry the alerts: the presenter shows each as a notification of its own. */
