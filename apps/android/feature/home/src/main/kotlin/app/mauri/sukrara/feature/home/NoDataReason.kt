@@ -469,6 +469,9 @@ sealed interface HomeAction {
      */
     data object ReadMiniMedMobile : HomeAction
 
+    /** The Alert sources tip's *Choose*: Settings › Alerts › Alert sources (SPEC §2). */
+    data object OpenAlertSources : HomeAction
+
     /**
      * *Bring back* on home's history tip: the import from [app.mauri.sukrara.feature.home.banners.HistoryPlace] starts
      * (CareLink, Nightscout) and its page opens (Import history; Settings › Source for Nightscout); LibreView's file opens

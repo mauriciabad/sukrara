@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 
 /**
@@ -260,6 +261,18 @@ class SetupModule(
             text.takeIf { it.isNotEmpty() }?.let { runCatching { Instant.parse(it) }.getOrNull() }
         }
     }
+
+    /** One tick of where her alarms ring (SPEC §2 "Alert sources"), applied to the current alert settings. */
+    suspend fun saveRing(
+        r: app.mauri.sukrara.alerts.AlertRinger,
+        on: Boolean,
+    ) = ringsLock.withLock {
+        val s = alertSettings.settings.first()
+        alertSettings.save(s.copy(rings = if (on) s.rings + r else s.rings - r))
+    }
+
+    /** Two quick ticks never undo each other: each reads what the one before saved. */
+    private val ringsLock = kotlinx.coroutines.sync.Mutex()
 
     /**
      * P4: the shown thresholds become the runtime's (merged into the current settings, so nothing changed meanwhile in

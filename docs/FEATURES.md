@@ -1991,6 +1991,21 @@ the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   *Settings › Pump* rows; her usual and peak come as sent, so a follower who joined today draws the same shape. The
   pump is struck by its own age on the wearer's source's cadence, apart from glucose. Serials, pump settings and the
   source's account never leave the phone; a follower never shares it on. Pump alarms for followers come with P2.
+- **Alert sources: where her alarms ring** (L2, #290; contracts/alerts/SPEC.md §2 "Alert sources", timelines
+  `scenarios/sources.txt`; schema `alerts.rings`): *Where should your alarms ring?* with three check boxes, *Your pump*,
+  *Your pump's app* (the installed app's name on Android: MiniMed Mobile, Omnipod 5, t:slim, CamAPS FX, AAPS) and
+  *Sukrara*, any mix, each tick saved at once (shared `AlertSourcesChoice`: Android designsystem `alerts/AlertSources`,
+  Mac `AlertSourcesSection`). Sukrara's preset follows: not chosen or Sukrara alone = every alert as set; Sukrara with
+  the pump or its app = never like an alarm; the pump or its app without Sukrara = shown without sound or vibration,
+  never on the wrist. Very low, extremely high and no data ring as she set them in every preset; only her own
+  device's sound changes (the rules, the followers' alerts, the escalation, the history stay). Beside a source she
+  unticked, how to quiet it: the pump's own menu (its urgent low usually can't be turned off), the app's notifications
+  (Android: *Open MiniMed Mobile's notifications*, its system notification settings; the Mac says it). Under the boxes,
+  what Sukrara does. Asked in setup's pump step after *Yes, I use one* (then *Continue*), in Settings › Alerts ›
+  *Alert sources* (Android a row above the alerts with the chosen sources, the Mac a section in Settings › Alerts;
+  shown while she uses a pump, one is linked or she answered) and once on home / the Mac's panel when a pump is linked
+  to her own glucose and she hasn't answered (*Where should your alarms ring?*: *Choose* opens the page, close / *Not
+  Now* for good). An alert her preset quiets says *Without sound (Alert sources)* in its row's summary.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
@@ -2031,7 +2046,14 @@ motion is no state of its own (it ends on the new picture; with reduced motion t
 places (S5) follow the same data: the Live Update's timer runs out by itself (a state's end posts again on the pump's
 step), the title's state word leaves with the state, Android 16's second line goes when nothing special is left, and
 active insulin beside the glucose goes when *Active insulin beside the glucose* is turned off (Settings › Insulin pump; the Mac's Pump pane),
-when the pump data is lost or no pump is linked; the chip drops it as soon as the data is old.
+when the pump data is lost or no pump is linked; the chip drops it as soon as the data is old. *Alert sources*: not chosen (every alert as set; nothing ticked), chosen (a preset in force): she sees it on its row's
+summary (the chosen sources), the page's line under the boxes and each quieted alert's summary; she changes it by
+ticking (each tick at once, unticking all = not chosen), and it leaves by unticking or by turning *I use an insulin
+pump* off (Settings › Pump: the answer is cleared, so no preset outlives the row that shows it). The setup step:
+*Continue* (done, also with nothing ticked), *Back* (the Mac's *Skip* too: Finish Setup keeps it). The home tip: *Choose* (the
+page; it goes once she answers), close (for good; Android's *Undo* and Settings › *Show closed tips*), it goes by
+itself once answered; the Mac's *Choose…* (Settings › Alerts) / *Not Now* (for good). TalkBack reads each box as a
+check box with its state and its note; VoiceOver the Mac's check boxes.
 
 ## Metrics beside the value
 

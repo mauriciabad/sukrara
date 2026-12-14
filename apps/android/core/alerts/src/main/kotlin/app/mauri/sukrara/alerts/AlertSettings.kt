@@ -107,6 +107,53 @@ data class NightProfile(
  */
 data class Escalation(val on: Boolean = true, val min: Int = 5, val follow: Boolean = true)
 
+/**
+ * Where her alarms ring (SPEC §2 "Alert sources", docs/50 "Alerts and prompts"): the pump, its official app (MiniMed
+ * Mobile, Omnipod 5, CamAPS FX…), Sukrara. Each device's own answer, never mirrored; none = not answered.
+ */
+enum class AlertRinger(val wire: String) {
+    PUMP("pump"),
+    APP("app"),
+    SUKRARA("sukrara"),
+    ;
+
+    companion object {
+        fun fromWire(w: String): AlertRinger? = entries.firstOrNull { it.wire == w.trim() }
+
+        /** The stored comma list (schema `alerts.rings`): unknown words dropped. */
+        fun parse(text: String): Set<AlertRinger> = text.split(',').mapNotNullTo(LinkedHashSet(), ::fromWire)
+
+        fun wire(rings: Set<AlertRinger>): String = entries.filter { it in rings }.joinToString(",") { it.wire }
+    }
+}
+
+/**
+ * What Sukrara does for a mix of [AlertRinger]s (SPEC §2 "Alert sources"): [AS_SET] (not answered, or Sukrara alone),
+ * [BESIDE] (Sukrara and the pump or its app: never at alarm volume but for the safety net), [QUIET] (the pump or its
+ * app without Sukrara: shown without sound but for the safety net).
+ */
+enum class RingPreset {
+    AS_SET,
+    BESIDE,
+    QUIET,
+    ;
+
+    companion object {
+        fun of(rings: Set<AlertRinger>): RingPreset =
+            when {
+                rings.isEmpty() || rings == setOf(AlertRinger.SUKRARA) -> AS_SET
+                AlertRinger.SUKRARA in rings -> BESIDE
+                else -> QUIET
+            }
+
+        /** The kinds no preset softens: very low, extremely high and no data ring as she set them (SPEC §2). */
+        val SAFETY_NET: Set<AlertKind> = setOf(AlertKind.VERY_LOW, AlertKind.EXTREMELY_HIGH, AlertKind.NO_DATA)
+    }
+}
+
+/** How an alert rings on this device (SPEC §2 "Alert sources"). */
+enum class AlertRing { ALARM, NOTIFICATION, SILENT }
+
 /** Followers: mirror the wearer's `alert` events, or run these rules on the followed data (SPEC §3 `source`). */
 enum class AlertSource(val wire: String) { WEARER("wearer"), OWN("own") }
 
@@ -125,6 +172,8 @@ data class AlertSettings(
     val night: NightProfile = NightProfile(),
     val escalation: Escalation = Escalation(),
     val source: AlertSource = AlertSource.WEARER,
+    /** Where her alarms ring (SPEC §2 "Alert sources"): each device's own, applied on her own devices only. */
+    val rings: Set<AlertRinger> = emptySet(),
     /**
      * A fact of the device running the rules, never stored: this is the wearer's own phone's run. Only there may carbs
      * (#2) and a rise back into range (#193) quiet very low (SPEC §2); its run for the followers, every follower and the
@@ -142,6 +191,31 @@ data class AlertSettings(
         if (!night.active(epoch, zone)) this else copy(rules = AlertKind.entries.associateWith(night::rule))
 
     fun withRule(kind: AlertKind, rule: KindRule): AlertSettings = copy(rules = rules + (kind to rule))
+
+    /** What Sukrara does for [rings] (SPEC §2 "Alert sources"). */
+    val preset: RingPreset get() = RingPreset.of(rings)
+
+    /**
+     * How [kind] rings on her own device under [preset] (SPEC §2 "Alert sources"): the safety net as she set it; else
+     * beside the pump never like an alarm, quiet = shown without sound.
+     */
+    fun ring(kind: AlertKind): AlertRing {
+        val set = if (rule(kind).alarm) AlertRing.ALARM else AlertRing.NOTIFICATION
+        if (kind in RingPreset.SAFETY_NET) return set
+        return when (preset) {
+            RingPreset.AS_SET -> set
+            RingPreset.BESIDE -> AlertRing.NOTIFICATION
+            RingPreset.QUIET -> AlertRing.SILENT
+        }
+    }
+
+    /** These settings as her own device rings them: *like an alarm* only where [ring] says so (the rules untouched). */
+    fun ringing(): AlertSettings =
+        if (preset == RingPreset.AS_SET) {
+            this
+        } else {
+            copy(rules = AlertKind.entries.associateWith { k -> rule(k).copy(alarm = ring(k) == AlertRing.ALARM) })
+        }
 
     /**
      * The treatment whose window quiets [kind] now, or null: its rule is off, or [kind] is never quieted by a

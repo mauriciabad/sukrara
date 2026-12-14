@@ -158,7 +158,7 @@ import Testing
         #expect(
             Set(out.keys) == [
                 "v", "on", "alerts", "muteAfterInsulin", "muteFallingHigh", "muteRisingLow", "muteAfterCarbs", "sounds",
-                "notificationActions", "persistence", "night", "escalation", "source",
+                "notificationActions", "persistence", "night", "escalation", "source", "rings",
             ])
         let alerts = try #require(out["alerts"] as? [String: [String: Any]])
         #expect(Set(alerts.keys) == Set(AlertKind.allCases.map(\.rawValue)))
@@ -184,5 +184,30 @@ import Testing
         #expect(s.relaxChoices == [20, 30, 45, 60, 90, 120])  // slower than the slowest level repeat (high, 15)
         s.notificationActions.muteMin = 45
         #expect(s.muteChoices == [45, 15, 30, 60, 120])
+    }
+
+    /// SPEC §2 "Alert sources": the answer round-trips (unknown words dropped), each preset rings as its table says.
+    @Test func alertSources() {
+        var s = AlertSettings()
+        #expect(s.preset == .asSet)
+        s.rings = [.pump, .sukrara]
+        #expect(AlertSettings.decode(s.encoded()) == s)
+        #expect(String(data: s.encoded(), encoding: .utf8)?.contains("\"rings\":\"pump,sukrara\"") == true)
+        #expect(AlertSettings.decode(Data(#"{"rings":"app,watch"}"#.utf8)).rings == [.app])
+        #expect(RingPreset([.sukrara]) == .asSet)
+        #expect(s.preset == .beside)
+        var quiet = AlertSettings()
+        quiet.rings = [.pump, .app]
+        #expect(quiet.preset == .quiet)
+        let set = AlertSettings()
+        for k in AlertKind.allCases {
+            let net = RingPreset.safetyNet.contains(k)
+            #expect(quiet.ring(k) == (net ? set.ring(k) : .silent), "\(k)")
+            #expect(s.ring(k) == (net ? set.ring(k) : .notification), "\(k)")
+        }
+        quiet[.low].alarm = true
+        #expect(!quiet.ringing()[.low].alarm)
+        #expect(quiet.ringing()[.veryLow].alarm)
+        #expect(quiet.ringing()[.low].threshold == quiet[.low].threshold)
     }
 }

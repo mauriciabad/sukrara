@@ -66,6 +66,7 @@ struct PanelView: View {
                     SetupRows(links: links, needsFollow: model.needsFollow && !linkAction)
                 }
                 if model.showsNotificationsWarning { notificationsWarning }
+                if model.showsRingsTip, let links { ringsTip(links) }
                 if let blocked = model.blocked.first { blockedWarning(blocked) }
                 if let failed = model.alerts?.failedSteps, !failed.isEmpty { alertNotShownWarning(failed) }
                 if let alerts = model.alerts {
@@ -118,6 +119,26 @@ struct PanelView: View {
                         .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
                 }
             }
+    }
+
+    /// A pump linked, Alert sources not answered (SPEC §2): once, *Choose…* opens Settings › Alerts, *Not Now* closes
+    /// it for good.
+    private func ringsTip(_ links: PanelLinks) -> some View {
+        Notice(
+            L10n.t("Where should your alarms ring?"),
+            text: L10n.t(
+                "Your pump, its app and Sukrara can all ring for the same low. Choose where you want to hear it.")
+        ) {
+            HStack {
+                Button(L10n.t("Choose…")) { links.openSettingsPane(.alerts) }
+                Button(L10n.t("Not Now")) {
+                    withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35)) {
+                        model.closeRingsTip()
+                    }
+                }
+            }
+        }
+        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
 
     /// An alert macOS refused (posted again plain, or not at all): said here with *Copy Report* (the steps and macOS's

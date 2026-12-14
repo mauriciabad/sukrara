@@ -173,6 +173,42 @@ public enum AlertSource: String, Codable, Sendable {
     case own
 }
 
+/// Where her alarms ring (SPEC §2 "Alert sources", docs/50 "Alerts and prompts"): the pump, its official app (MiniMed
+/// Mobile, Omnipod 5, CamAPS FX…), Sukrara. Each device's own answer, never mirrored; none = not answered.
+public enum AlertRinger: String, CaseIterable, Codable, Sendable {
+    case pump, app, sukrara
+
+    /// The stored comma list (schema `alerts.rings`): unknown words dropped.
+    public static func parse(_ text: String) -> Set<AlertRinger> {
+        Set(text.split(separator: ",").compactMap { AlertRinger(rawValue: $0.trimmingCharacters(in: .whitespaces)) })
+    }
+
+    public static func wire(_ rings: Set<AlertRinger>) -> String {
+        allCases.filter { rings.contains($0) }.map(\.rawValue).joined(separator: ",")
+    }
+}
+
+/// What Sukrara does for a mix of `AlertRinger`s (SPEC §2 "Alert sources"): `asSet` (not answered, or Sukrara alone),
+/// `beside` (Sukrara and the pump or its app: never like an alarm but for the safety net), `quiet` (the pump or its app
+/// without Sukrara: shown without sound but for the safety net).
+public enum RingPreset: String, Sendable {
+    case asSet, beside, quiet
+
+    public init(_ rings: Set<AlertRinger>) {
+        if rings.isEmpty || rings == [.sukrara] {
+            self = .asSet
+        } else {
+            self = rings.contains(.sukrara) ? .beside : .quiet
+        }
+    }
+
+    /// The kinds no preset softens: very low, extremely high and no data ring as she set them (SPEC §2).
+    public static let safetyNet: Set<AlertKind> = [.veryLow, .extremelyHigh, .noData]
+}
+
+/// How an alert rings on this device (SPEC §2 "Alert sources").
+public enum AlertRing: Sendable { case alarm, notification, silent }
+
 /// The alert settings: SPEC §3 JSON, the same keys on Android and Mac, and the shape the wearer mirrors to followers.
 public struct AlertSettings: Equatable, Sendable {
     public static let formatVersion = 1
@@ -191,6 +227,8 @@ public struct AlertSettings: Equatable, Sendable {
     public var night = NightSettings()
     public var escalation = EscalationSettings()
     public var source = AlertSource.wearer
+    /// Where her alarms ring (SPEC §2 "Alert sources"): each device's own, applied on her own devices only.
+    public var rings: Set<AlertRinger> = []
     /// A fact of the device running the rules, never stored: this is the wearer's own phone's run. Only there may carbs
     /// (#2) and a rise back into range (#193) quiet very low (SPEC §2); the wearer's run for the followers, every
     /// follower and this Mac keep alerting on very low.
@@ -208,6 +246,29 @@ public struct AlertSettings: Equatable, Sendable {
         guard night.isActive(at: t, in: tz) else { return self }
         var s = self
         for k in AlertKind.allCases { s[k] = night[k] }
+        return s
+    }
+
+    /// What Sukrara does for `rings` (SPEC §2 "Alert sources").
+    public var preset: RingPreset { RingPreset(rings) }
+
+    /// How `kind` rings on her own device under `preset` (SPEC §2 "Alert sources"): the safety net as she set it; else
+    /// beside the pump never like an alarm, quiet = shown without sound.
+    public func ring(_ kind: AlertKind) -> AlertRing {
+        let set: AlertRing = self[kind].alarm ? .alarm : .notification
+        if RingPreset.safetyNet.contains(kind) { return set }
+        switch preset {
+        case .asSet: return set
+        case .beside: return .notification
+        case .quiet: return .silent
+        }
+    }
+
+    /// These settings as her own device rings them: *like an alarm* only where `ring` says so (the rules untouched).
+    public func ringing() -> AlertSettings {
+        guard preset != .asSet else { return self }
+        var s = self
+        for k in AlertKind.allCases { s[k].alarm = ring(k) == .alarm }
         return s
     }
 
@@ -263,7 +324,7 @@ extension AlertSettings: Codable {
         case v, on, alerts, muteAfterInsulin, muteFallingHigh, muteRisingLow, muteAfterCarbs, sounds,
             notificationActions
         case persistence
-        case night, escalation, source
+        case night, escalation, source, rings
     }
 
     private struct DynamicKey: CodingKey {
@@ -391,6 +452,7 @@ extension AlertSettings: Codable {
                 follow: e["follow"]?.bool ?? escalation.follow)
         }
         if let s = root["source"]?.string.flatMap(AlertSource.init(rawValue:)) { source = s }
+        if let r = root["rings"]?.string { rings = AlertRinger.parse(r) }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -413,6 +475,7 @@ extension AlertSettings: Codable {
         try c.encode(persistence, forKey: .persistence)
         try c.encode(escalation, forKey: .escalation)
         try c.encode(source, forKey: .source)
+        try c.encode(AlertRinger.wire(rings), forKey: .rings)
     }
 
     private func encodeRule(

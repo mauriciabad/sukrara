@@ -475,7 +475,7 @@ class AlertRuntime(
                     mutedCards.remove(group)
                     val relax = relaxedMin(m, group, now)
                     shownRelax[group] = relax
-                    post(m, group, e.firing, e.silent, relax)
+                    post(m, group, e.firing, e.silent, relax, quiet = e.quiet)
                 }
 
                 // the episode's alert on screen again without sound (a reading back out of range, a milder kind), unless
@@ -552,7 +552,20 @@ class AlertRuntime(
      * exception class) and logged, and none stops what follows. The alert itself is tried again by [retryUnposted]:
      * silently when a stand-in already rang, else as loud as it was meant to be.
      */
-    private suspend fun post(m: AlertMachine, group: AlertGroup, f: Firing, silent: Boolean, relax: Int) {
+    private suspend fun post(
+        m: AlertMachine,
+        group: AlertGroup,
+        f: Firing,
+        silent: Boolean,
+        relax: Int,
+        quiet: Boolean = false,
+    ) {
+        // her Alert sources quiet it (SPEC §2): a new alert, shown without sound and never on the wrist
+        if (quiet) {
+            dismissed.remove(group)
+            onWrist -= group
+            return post(m, group, f, silent = true, relax)
+        }
         // swiped or tapped away: only a ring brings it back
         if (silent && group in dismissed) return
         if (!silent) presenter.beforeRing()

@@ -747,7 +747,7 @@ Tidepool import):** automatic doses never quiet an alert and *Take insulin* hide
   cadence (its own time, else the status's), insulin flowing or held. Limited shows it (Safe Basal, Omnipod 5 Limited:
   no auto corrections), as do manual, off, unknown, a pause and old data: hiding an action on an old or guessed state
   is the riskier mistake. The high alert itself is unchanged; *Enter BG* takes the pill when the pump asks.
-- **Not yet:** where the alarms ring is L2's, the unexplained-high checklist L3's. (Android's widgets, notification and
+- **Not yet:** the unexplained-high checklist (L3's); where the alarms ring is L2's (below). (Android's widgets, notification and
   lock screen, and the glucose alert's notification, hide *Take insulin* too since G7.)
 
 **I2, MiniMed into the pump hub (landed: the first pump source a person reaches, both apps):** each CareLink answer
@@ -894,6 +894,37 @@ alarms, a suspend by hand as a pause, overrides as modes, a loop's active insuli
   other than sleep / exercise / pre-meal (`custom`) are left out.
 - **Left:** without a live pump source nothing pump is drawn (the card's pump part needs a status); the hub keeps 15
   days, so older imported days wait for the stored history's reader; the import's card doesn't count pump rows (logged).
+
+**L2, alert sources (landed; reaches people with MiniMed since I2):** *Where should your alarms ring?* on both
+apps (setup's pump step after a yes, Settings › Alerts › *Alert sources*, a one-time home / panel tip when a pump is
+linked to her own glucose unanswered), presets in [SPEC](../contracts/alerts/SPEC.md) §2 "Alert sources", one timeline
+per preset in `scenarios/sources.txt`. Decided for her:
+
+- **Check boxes, any mix, nothing ticked = not chosen.** Her words are "where do I want to hear it": the pump, its app,
+  Sukrara. Sukrara can't turn the others off, so the pump and the app are intentions with a note on how (the pump's
+  menu; Android opens the app's notification settings, `ACTION_APP_NOTIFICATION_SETTINGS` on the first installed
+  package of `MoveRules.LOOP_APPS`, official apps before AAPS; no new `<queries>`). Not answered = every alert as set
+  ([51](51-minimed-source.md) D6): an answer is never assumed, also not by the setup step's *Continue*.
+- **Three presets, one rule each:** as set (not chosen, Sukrara alone); *beside* (Sukrara and the pump or its app):
+  never like an alarm; *quiet* (the pump or its app, not Sukrara): shown without sound or vibration and never on the
+  wrist, as a new alert (a swipe doesn't hide the next episode). "Beside" changes nothing at the defaults (only very
+  low and extremely high ring like an alarm, and those stay): it takes away alarm volume she added to the others.
+- **The safety net never moves:** very low, extremely high and no data ring as she set them in every preset (the same
+  kinds that never wait, SPEC §1). Urgent low: the 780G's *Low SG* alarm can't be silenced, Dexcom G7 mutes urgent low
+  only by a timed *Silence All*, Guardian Connect still vibrates, Loop keeps it unchanged (SPEC §2 cites them); a second
+  ring there costs less than a missed one, and a silent very low would send her followers false "no response"
+  escalations (she answers the pump, not Sukrara). Silencing it stays her own explicit act on very low's own switch,
+  which already asks and says what it costs: no second, preset-made way. Extremely high: a pump's high alerts are
+  optional (often off) and a failed set at night is the risk. No data: Sukrara losing its data still matters with the
+  pump ringing (followers, watch, Mac lose her glucose; nobody else says it).
+- **Her own devices only:** the wearer's phone's own notifications and the Mac's (each its own answer, never
+  mirrored); the followers' run, the `alert` events and the escalation never read it (followers' pump alarms are P2's,
+  "Followers" above). The rules don't change: episodes, repeats, quiet rules, headlines, history.
+- **No preset outlives its row:** turning *I use an insulin pump* off clears the answer; the row shows while she uses a
+  pump, one is linked or an answer exists, and each quieted alert's own summary says *Without sound (Alert sources)*.
+- **Dropped:** a separate "silence very low too" switch (noise, and the escalation problem above); checking whether the
+  app she ticked is installed before quieting Sukrara (left: the pump rings anyway, and the page names the app it
+  found).
 
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;

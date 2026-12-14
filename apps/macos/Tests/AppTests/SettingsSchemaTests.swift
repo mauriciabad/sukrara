@@ -63,6 +63,7 @@ import Testing
             t("report.days", MacSettings.reportDays),
             t("general.readAloudShortcut", MacSettings.readAloudShortcut), t(json, MacSettings.alerts),
             t("alerts.throughFocus", MacSettings.throughFocus), t("alerts.quietHidden", MacSettings.quietHidden),
+            t("alerts.ringsTipClosed", MacSettings.alertRingsTipClosed),
             t("statusbar.macValue", MacSettings.menubarValue), t("statusbar.macColor", MacSettings.menubarColor),
             t("statusbar.macTrend", MacSettings.menubarTrend),
             t("statusbar.macPillCorners", MacSettings.menubarPillCorners),
@@ -221,6 +222,7 @@ import Testing
             "pumpIcon": PumpLook.iconOptions.map(\.rawValue),
             "pumpBand": PumpLook.bandOptions.map(\.rawValue),
             "pumpMode": PumpLook.modes.map(\.id),
+            "alertRinger": AlertRinger.allCases.map(\.rawValue),
         ]
         var checked = Set(lists.keys)
         for (name, values) in lists { #expect(values == Self.option(name), "\(name)") }

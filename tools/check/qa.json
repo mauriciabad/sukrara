@@ -54,7 +54,11 @@
                "apps/android/share/src/main/kotlin/app/mauri/sukrara/share/pump/*",
                "apps/android/share/src/main/kotlin/app/mauri/sukrara/share/follower/FollowerPump.kt",
                "apps/android/core/protocol/src/main/kotlin/app/mauri/sukrara/protocol/event/Pump.kt",
-               "contracts/protocol/sync/pump.json"],
+               "contracts/protocol/sync/pump.json",
+               "apps/android/core/designsystem/src/main/kotlin/app/mauri/sukrara/designsystem/alerts/AlertSources.kt",
+               "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/AlertSourcesPage.kt",
+               "apps/macos/Sources/SukraraApp/Windows/Settings/AlertSourcesSection.swift",
+               "contracts/alerts/scenarios/sources.txt"],
      "qa": ["Q34 Pump users"]}
   ]
 }

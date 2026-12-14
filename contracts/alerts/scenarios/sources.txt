@@ -1,0 +1,134 @@
+# Alert sources (docs/54 L2, #290; SPEC §2 "Alert sources"): where her alarms ring, and what each mix makes Sukrara do on
+# her own phone. One timeline per preset walks every kind (falling fast, rising fast, low, very low, high, very high,
+# extremely high, no data) with every kind set to ring like an alarm, so each preset's effect shows on each kind.
+# `sound` writes how each ring sounds: `(alarm)` like an alarm, `(silent)` shown without sound, bare = notification volume.
+
+scenario Not answered: Sukrara rings every kind as she set it
+sound
+settings trend=sensor falling_fast=on rising_fast=on falling_fast.alarm=on rising_fast.alarm=on low.alarm=on high.alarm=on very_high.alarm=on no_data.alarm=on
+ 0  glucose 120 rate -3  => Falling fast (alarm)
+ 1  glucose 120 rate 0   => clear falling_fast
+32  glucose 120 rate 3   => Rising fast (alarm)
+33  glucose 120 rate 0   => clear rising_fast
+40  glucose 60           => Low glucose (alarm)
+42  glucose 50           => clear low; Very low glucose (alarm)
+44  glucose 100          => clear very_low
+50  glucose 200          => High glucose (alarm)
+52  glucose 260          => clear high; Very high glucose (alarm)
+54  glucose 310          => clear very_high; Extremely high glucose (alarm)
+56  glucose 120          => clear extremely_high
+60  sensor off
+79                       => No glucose data (alarm)
+80
+
+scenario Sukrara alone: every kind as she set it (the same as not answered)
+sound
+settings rings=sukrara trend=sensor falling_fast=on rising_fast=on falling_fast.alarm=on rising_fast.alarm=on low.alarm=on high.alarm=on very_high.alarm=on no_data.alarm=on
+ 0  glucose 120 rate -3  => Falling fast (alarm)
+ 1  glucose 120 rate 0   => clear falling_fast
+32  glucose 120 rate 3   => Rising fast (alarm)
+33  glucose 120 rate 0   => clear rising_fast
+40  glucose 60           => Low glucose (alarm)
+42  glucose 50           => clear low; Very low glucose (alarm)
+44  glucose 100          => clear very_low
+50  glucose 200          => High glucose (alarm)
+52  glucose 260          => clear high; Very high glucose (alarm)
+54  glucose 310          => clear very_high; Extremely high glucose (alarm)
+56  glucose 120          => clear extremely_high
+60  sensor off
+79                       => No glucose data (alarm)
+80
+
+scenario Beside the pump (the pump, its app and Sukrara): never like an alarm but very low, extremely high and no data
+sound
+settings rings=pump+app+sukrara trend=sensor falling_fast=on rising_fast=on falling_fast.alarm=on rising_fast.alarm=on low.alarm=on high.alarm=on very_high.alarm=on no_data.alarm=on
+ 0  glucose 120 rate -3  => Falling fast
+ 1  glucose 120 rate 0   => clear falling_fast
+32  glucose 120 rate 3   => Rising fast
+33  glucose 120 rate 0   => clear rising_fast
+40  glucose 60           => Low glucose
+42  glucose 50           => clear low; Very low glucose (alarm)
+44  glucose 100          => clear very_low
+50  glucose 200          => High glucose
+52  glucose 260          => clear high; Very high glucose
+54  glucose 310          => clear very_high; Extremely high glucose (alarm)
+56  glucose 120          => clear extremely_high
+60  sensor off
+79                       => No glucose data (alarm)
+80
+
+scenario Quiet (the pump rings, not Sukrara): shown without sound but very low, extremely high and no data
+sound
+settings rings=pump trend=sensor falling_fast=on rising_fast=on falling_fast.alarm=on rising_fast.alarm=on low.alarm=on high.alarm=on very_high.alarm=on no_data.alarm=on
+ 0  glucose 120 rate -3  => Falling fast (silent)
+ 1  glucose 120 rate 0   => clear falling_fast
+32  glucose 120 rate 3   => Rising fast (silent)
+33  glucose 120 rate 0   => clear rising_fast
+40  glucose 60           => Low glucose (silent)
+42  glucose 50           => clear low; Very low glucose (alarm)
+44  glucose 100          => clear very_low
+50  glucose 200          => High glucose (silent)
+52  glucose 260          => clear high; Very high glucose (silent)
+54  glucose 310          => clear very_high; Extremely high glucose (alarm)
+56  glucose 120          => clear extremely_high
+60  sensor off
+79                       => No glucose data (alarm)
+80
+
+scenario Quiet with the official app alone (MiniMed Mobile rings): the same as the pump
+sound
+settings rings=app
+ 0  glucose 60   => Low glucose (silent)
+ 5               => Low glucose (silent)
+ 7  glucose 52   => clear low; Very low glucose (alarm)
+12               => Very low glucose (alarm)
+13
+
+scenario Quiet: the rules don't change, only the sound (the repeats, the quiet after carbs, the end of its window)
+sound
+settings rings=pump+app
+ 0  glucose 65   => Low glucose (silent)
+ 2  carbs 15     => clear low
+17               => Low glucose · eat more (silent)
+22               => Low glucose · eat more (silent)
+23
+
+scenario Quiet: a silent low never goes on the wrist; very low does with the phone locked
+wrist
+sound
+settings rings=pump
+ 0  glucose 60   => Low glucose (silent)
+ 3  glucose 50   => clear low; Very low glucose (alarm); wrist very_low
+ 5  unlock       => wrist none
+ 6
+
+scenario Quiet: the followers get every alert as the rules decide (the preset is her own phone's)
+mirror
+sound
+settings rings=pump
+ 0  glucose 60   => Low glucose (silent); follower Low glucose
+ 5               => Low glucose (silent); follower Low glucose
+ 6  glucose 200  => clear low; High glucose (silent); follower clear low; follower High glucose
+21               => High glucose (silent); follower High glucose
+22
+
+scenario Answered later: a set rings and a mix changes how the next ring sounds, never the episode
+sound
+settings low.alarm=on
+ 0  glucose 60   => Low glucose (alarm)
+ 2  set rings=pump+sukrara
+ 5               => Low glucose
+ 7  set rings=pump
+10               => Low glucose (silent)
+12  set rings=none
+15               => Low glucose (alarm)
+16
+
+scenario Quiet at night: the night set's alarms are softened the same way, very low stays an alarm
+sound
+at 23:00
+settings rings=pump night=on night.low.repeat=10
+ 0  glucose 60   => Low glucose (silent)
+10               => Low glucose (silent)
+12  glucose 50   => clear low; Very low glucose (alarm)
+13

@@ -391,6 +391,10 @@ data class SettingsKey(
                 SettingsRoute.PumpBands
             }
 
+            "sources" -> {
+                SettingsRoute.AlertSources
+            }
+
             else -> {
                 SettingsRoute.Overview
             }
@@ -403,6 +407,7 @@ data class SettingsKey(
                 SettingsRoute.Alerts -> SettingsKey("alerts")
                 is SettingsRoute.AlertKindPage -> SettingsKey("kind", route.kind.wire)
                 SettingsRoute.NightAlerts -> SettingsKey("night")
+                SettingsRoute.AlertSources -> SettingsKey("sources")
                 is SettingsRoute.NightKindPage -> SettingsKey("nightkind", route.kind.wire)
                 is SettingsRoute.QuietRulePage -> SettingsKey("quiet", route.which.name)
                 SettingsRoute.AlertsFineTuning -> SettingsKey("finetuning")
@@ -1285,6 +1290,10 @@ private fun route(
 
         HomeAction.OpenAlertReliability -> {
             backStack.push(SettingsKey.of(SettingsRoute.Reliability))
+        }
+
+        HomeAction.OpenAlertSources -> {
+            backStack.push(SettingsKey.of(SettingsRoute.AlertSources))
         }
 
         HomeAction.EnableBluetooth -> {

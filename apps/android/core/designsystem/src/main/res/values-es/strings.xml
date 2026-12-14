@@ -424,4 +424,20 @@
     <string name="ds_minimed_reduced">Leída de su texto desde la actualización de MiniMed: mientras, la flecha de Sukrara.</string>
     <string name="ds_minimed_checking">Comprobando MiniMed Mobile %1$s…</string>
     <string name="ds_minimed_open">Abrir MiniMed Mobile</string>
+    <!-- Alert sources (contracts/alerts/SPEC.md §2) -->
+    <string name="ds_rings_title">Fuentes de alertas</string>
+    <string name="ds_rings_where">¿Dónde quieres que suenen tus alarmas?</string>
+    <string name="ds_rings_intro">Tu bomba, su app y Sukrara pueden sonar por la misma bajada. Elige dónde quieres oírla y Sukrara se adapta.</string>
+    <string name="ds_rings_pump">Tu bomba</string>
+    <string name="ds_rings_app">La app de tu bomba</string>
+    <string name="ds_rings_sukrara">Sukrara</string>
+    <string name="ds_rings_pump_off">Sonará hasta que apagues sus alertas en su propio menú. Su alarma de bajada urgente no suele poder apagarse.</string>
+    <string name="ds_rings_app_off">Sonará hasta que bajes sus notificaciones.</string>
+    <string name="ds_rings_app_open">Abrir las notificaciones de %1$s</string>
+    <string name="ds_rings_effect_unanswered">Hasta que elijas, Sukrara suena en cada alerta como la configuraste.</string>
+    <string name="ds_rings_effect_as_set">Sukrara suena en cada alerta como la configuraste.</string>
+    <string name="ds_rings_effect_beside">Sukrara suena a su lado como una notificación, nunca como una alarma. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste.</string>
+    <string name="ds_rings_effect_quiet">Sukrara muestra las bajadas, las subidas y los cambios rápidos sin sonido. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste. Quienes te siguen reciben todas las alertas.</string>
+    <string name="ds_rings_not_chosen">Sin elegir</string>
+    <string name="ds_rings_kind_silent">Sin sonido (fuentes de alertas)</string>
 </resources>

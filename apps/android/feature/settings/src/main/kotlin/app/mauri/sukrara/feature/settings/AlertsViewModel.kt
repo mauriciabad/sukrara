@@ -38,6 +38,11 @@ data class AlertsUi(
     val separate: Boolean = false,
     /** This phone reads your glucose first-hand (`SourceSpec.owner`): it has followers to tell. */
     val owner: Boolean = true,
+    /**
+     * Settings › Alerts › *Alert sources* shows (SPEC §2): this phone's own alerts (not a follower's), in a build with
+     * the pump's settings, while she uses a pump, one is linked or she answered (an answer always has its row).
+     */
+    val sources: Boolean = false,
 ) {
     /**
      * The escalation rows only where they act (docs/44 Appendix G finding 9): the wearer's *tell followers* where this
@@ -154,6 +159,13 @@ object AlertEdits {
 class AlertsViewModel(
     private val deps: SettingsDeps,
 ) : ViewModel() {
+    /** She uses a pump or one is linked (Settings › Insulin pump's row shows the same). */
+    private val pumpShown =
+        combine(
+            deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User),
+            deps.pump,
+        ) { user, pump -> user || pump.source != null }
+
     /** Edits go to this phone's own settings; the pages show the ones in use (a follower's mirrored rows). */
     val ui: StateFlow<AlertsUi?> =
         combine(
@@ -175,6 +187,8 @@ class AlertsViewModel(
                     owner =
                         spec?.owner == true,
                 )
+            }.combine(pumpShown) { ui, pump ->
+                ui.copy(sources = deps.pumpOffered && !ui.follower && (pump || ui.settings.rings.isNotEmpty()))
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     fun setSeparate(on: Boolean) {

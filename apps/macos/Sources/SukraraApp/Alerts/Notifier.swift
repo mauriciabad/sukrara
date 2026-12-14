@@ -93,7 +93,8 @@ final class Notifier: AlertNotifying {
     }
 
     func post(_ f: AlertFiring, sound: Bool, category: String, escalated: Bool) {
-        let s = settings()
+        // like an alarm only where her Alert sources leave it (SPEC §2)
+        let s = settings().ringing()
         let content = UNMutableNotificationContent()
         let why = why()
         content.title = text.title(f, escalated: escalated, why: why)

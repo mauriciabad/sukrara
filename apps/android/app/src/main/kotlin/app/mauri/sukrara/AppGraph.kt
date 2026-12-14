@@ -1027,7 +1027,11 @@ class AppGraph(
             // *Do you use an insulin pump?*: only where Settings › Insulin pump exists
             pump =
                 if (PUMP_OFFERED) {
-                    SetupPump(data.settings.flow(GraphSettings.Pump.User)) { on -> GraphSettings.usePump(data.settings, on) }
+                    SetupPump(data.settings.flow(GraphSettings.Pump.User)) { on ->
+                        GraphSettings.usePump(data.settings, on)
+                        // no pump: her Alert sources answer goes too (SPEC §2: no preset outlives its page)
+                        if (!on) alerts.store.updateSettings { it.copy(rings = emptySet()) }
+                    }
                 } else {
                     null
                 },
@@ -1500,6 +1504,20 @@ class AppGraph(
             // your own glucose whose history is kept elsewhere: what setup's *Bring your history back* names; CareLink's
             // and your site's only while their automatic fill can't bring the days by itself (#299: stopped, retrying,
             // signed out, refused)
+            // a pump linked to your own glucose, Alert sources not answered (SPEC §2): home's one-time tip
+            alertSourcesAsk = {
+                if (!PUMP_OFFERED) {
+                    flowOf(false)
+                } else {
+                    combine(spec, monitor.pumpHub.state.map { it.source != null }, alerts.store.settings.map { it.rings.isEmpty() }) {
+                        s,
+                        linked,
+                        open,
+                        ->
+                        s?.person == Person.Yours && linked && open
+                    }.distinctUntilChanged()
+                }
+            },
             historyPlace = {
                 combine(spec, integrations.careLinkFill, integrations.nightscoutSource.view.map { it.fill }) { s, careLink, site ->
                     when {

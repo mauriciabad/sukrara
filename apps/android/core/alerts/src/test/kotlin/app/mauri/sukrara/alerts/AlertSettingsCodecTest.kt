@@ -151,4 +151,32 @@ class AlertSettingsCodecTest {
         assertNull(s.copy(afterCarbs = QuietRule(false, 15)).mutedBy(AlertKind.LOW))
         assertFalse(s.relaxChoices().any { it <= s.relaxFloor() })
     }
+
+    /** SPEC §2 "Alert sources": the answer round-trips; unknown words are dropped; each preset rings as the table says. */
+    @Test fun alertSourcesRoundTripAndRing() {
+        val s = AlertSettings(rings = setOf(AlertRinger.PUMP, AlertRinger.SUKRARA))
+        assertEquals(s, AlertSettingsCodec.decode(AlertSettingsCodec.encode(s)))
+        assertTrue(AlertSettingsCodec.encode(s).contains("\"rings\":\"pump,sukrara\""))
+        assertEquals(setOf(AlertRinger.APP), AlertSettingsCodec.decode("""{"rings":"app,watch"}""")!!.rings)
+        assertEquals(
+            app.mauri.sukrara.settings.SettingsSpec.OPTIONS
+                .getValue("alertRinger"),
+            AlertRinger.entries.map { it.wire },
+        )
+        assertEquals(RingPreset.AS_SET, AlertSettings().preset)
+        assertEquals(RingPreset.AS_SET, AlertSettings(rings = setOf(AlertRinger.SUKRARA)).preset)
+        assertEquals(RingPreset.BESIDE, s.preset)
+        val quiet = AlertSettings(rings = setOf(AlertRinger.PUMP, AlertRinger.APP))
+        assertEquals(RingPreset.QUIET, quiet.preset)
+        for (k in AlertKind.entries) {
+            val net = k in RingPreset.SAFETY_NET
+            assertEquals(k.name, if (net) AlertSettings().ring(k) else AlertRing.SILENT, quiet.ring(k))
+            assertEquals(k.name, if (net) AlertSettings().ring(k) else AlertRing.NOTIFICATION, s.ring(k))
+        }
+        // like an alarm stays only where the preset leaves it; the rules themselves are untouched
+        val alarmed = quiet.withRule(AlertKind.LOW, quiet.rule(AlertKind.LOW).copy(alarm = true))
+        assertFalse(alarmed.ringing().rule(AlertKind.LOW).alarm)
+        assertTrue(alarmed.ringing().rule(AlertKind.VERY_LOW).alarm)
+        assertEquals(alarmed.rule(AlertKind.LOW).threshold, alarmed.ringing().rule(AlertKind.LOW).threshold, 0.0)
+    }
 }

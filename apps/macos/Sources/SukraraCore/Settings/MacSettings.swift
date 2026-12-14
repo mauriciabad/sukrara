@@ -103,6 +103,8 @@ public enum MacSettings {
     public static let menubarTrend = SettingSpec(key: SettingsSpec.Keys.menubarTrend, defaultValue: "arrowSparkRight")
     /// The quiet-alerts warning hidden for what was off then (`QuietWarning`, comma-separated); empty = not hidden.
     public static let quietHidden = SettingSpec(key: SettingsSpec.Keys.quietHidden, defaultValue: "")
+    /// The panel's one-time *Where should your alarms ring?* tip was closed (Not Now; contracts/alerts/SPEC.md §2).
+    public static let alertRingsTipClosed = SettingSpec(key: SettingsSpec.Keys.alertRingsTipClosed, defaultValue: false)
     /// Where it comes from (`SourceKind`: another Sukrara, or Juggluco on the home network); empty = not answered yet.
     public static let sourceKind = SettingSpec(key: SettingsSpec.Keys.sourceKind, defaultValue: "")
     /// Juggluco's address ("192.168.1.23" or with ":port"); blank = find it on this Mac's networks.

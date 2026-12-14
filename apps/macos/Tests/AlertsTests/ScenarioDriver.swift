@@ -29,6 +29,9 @@ struct Scenario: CustomTestStringConvertible, Sendable {
     var at: Int? = nil
     /// `wrist`: also compare what each phone's watches say (`wrist <kinds>` / `wrist none`, SPEC §1 "On the wrist").
     var wrist = false
+    /// `sound`: also compare how each of the wearer's rings sounds (SPEC §2 "Alert sources"): `<headline> (alarm)` like
+    /// an alarm, `<headline> (silent)` shown without sound, the bare headline at notification volume.
+    var sound = false
 
     var testDescription: String { "\(file): \(title)" }
 
@@ -60,12 +63,13 @@ struct Scenario: CustomTestStringConvertible, Sendable {
         var shows = false
         var at: Int?
         var wrist = false
+        var sound = false
         func flush() {
             guard let t = title else { return }
             out.append(
                 Scenario(
                     file: file, title: t, settings: settings, lines: lines, end: end ?? lines.map(\.minute).max() ?? 0,
-                    mirror: mirror, shows: shows, at: at, wrist: wrist))
+                    mirror: mirror, shows: shows, at: at, wrist: wrist, sound: sound))
             title = nil
             settings = []
             lines = []
@@ -74,6 +78,7 @@ struct Scenario: CustomTestStringConvertible, Sendable {
             shows = false
             at = nil
             wrist = false
+            sound = false
         }
         for raw in text.components(separatedBy: "\n") {
             let l = trim(raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
@@ -91,6 +96,8 @@ struct Scenario: CustomTestStringConvertible, Sendable {
                 shows = true
             } else if l == "wrist" {
                 wrist = true
+            } else if l == "sound" {
+                sound = true
             } else if l.hasPrefix("at ") {
                 at = clockMinutes(String(l.dropFirst(3)))
             } else {
@@ -186,6 +193,12 @@ func applySetting(_ s: inout AlertSettings, _ kv: String) throws {
     case "night.from", "night.to":
         guard let m = Scenario.clockMinutes(v) else { throw ScenarioError.bad("not a time: \(kv)") }
         if k == "night.from" { s.night.from = m } else { s.night.to = m }
+    // SPEC §2 "Alert sources": where her alarms ring, joined by `+` (`none` = not answered)
+    case "rings":
+        let words = v == "none" ? [] : v.split(separator: "+").map(String.init)
+        let rings = Set(words.compactMap(AlertRinger.init(rawValue:)))
+        guard rings.count == words.count else { throw ScenarioError.bad("unknown rings \(kv)") }
+        s.rings = rings
     default:
         let night = k.hasPrefix("night.")
         let parts = (night ? String(k.dropFirst(6)) : k).split(separator: ".", maxSplits: 1).map(String.init)
@@ -201,6 +214,8 @@ func applySetting(_ s: inout AlertSettings, _ kv: String) throws {
             }
         } else if parts[1] == "repeat" {
             r.repeatMin = try int()
+        } else if parts[1] == "alarm" {
+            r.alarm = v == "on"
         } else {
             throw ScenarioError.bad("unknown setting \(kv)")
         }
@@ -288,8 +303,10 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         for e in effects {
             switch e {
             case .fire(let f):
-                wearerWrist.rang(f.kind)
-                record(label(f))
+                // her own device rings as her Alert sources ask (SPEC §2): a quiet one is shown without sound
+                let ring = s.at(clock, in: utc).ring(f.kind)
+                if ring == .silent { wearerWrist.shown(f.kind) } else { wearerWrist.rang(f.kind) }
+                record(label(f) + (!sc.sound ? "" : ring == .silent ? " (silent)" : ring == .alarm ? " (alarm)" : ""))
             case .show(let f):
                 wearerWrist.shown(f.kind)
                 shown(f, "")

@@ -49,6 +49,16 @@ struct AlertsRangesPane: View {
                 }
             }
             if let controller { ActiveNowSection(alerts: controller) }
+            // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): this Mac's own answer
+            if SettingsModel.pumpOffered
+                && (model.pumpUser || model.pumpState().source != nil || !model.alerts.settings.rings.isEmpty)
+            {
+                Section {
+                    AlertSourcesChoice(rings: model.alerts.settings.rings) { r in model.alerts.update { $0.rings = r } }
+                } header: {
+                    Text(L10n.t("Where should your alarms ring?"))
+                }
+            }
             nightSection
             // #39: the wearer's very low nobody answered on its phone, escalated to this Mac: only while their settings
             // apply (the wearer's alerts are mirrored), never where it does nothing (Appendix G finding 9)
@@ -247,9 +257,13 @@ struct AlertsRangesPane: View {
             }
         let repeats = r.repeatMin == 0 ? L10n.t("once") : L10n.t("every \(Durations.text(r.repeatMin))")
         let pack = s.soundPack(for: kind)
+        // her Alert sources (SPEC §2): a kind they quiet says so instead of its sound; like an alarm only where it stays
+        let ring = s.ring(kind)
         return [
-            r.on ? nil : L10n.t("Off"), when, repeats, pack == "none" ? L10n.t("silent") : packName(pack),
-            r.alarm ? L10n.t("like an alarm") : nil,
+            r.on ? nil : L10n.t("Off"), when, repeats,
+            ring == .silent
+                ? L10n.t("without sound (Alert sources)") : pack == "none" ? L10n.t("silent") : packName(pack),
+            ring == .alarm ? L10n.t("like an alarm") : nil,
         ]
         .compactMap { $0 }
         .joined(separator: " · ")

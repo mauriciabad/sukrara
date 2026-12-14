@@ -97,6 +97,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   (*Resumes in*) or count-up (*Paused for*, *Stopped for* in red); Android 16's adds active insulin after the glucose
   and a line for a pause, a stop, a mode or a bolus. *Active insulin beside the glucose* puts it in the chip, the root
   status bar text and the Mac's menu bar ("124 2.4u").
+- Asks a pump user where her alarms should ring (the pump, its app, Sukrara, any mix: in setup, in Settings › Alerts ›
+  Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
+  without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and
+  followers get every alert. On Android a button opens the pump app's notification settings.
 - Everything stays on your phone by default.
 - [Planned]: Define a formal open standard for sharing glucose over Nostr.
 

@@ -386,11 +386,15 @@ final class AlertController {
 
     /// Posts `f` (`sound` false: a resume, a silent show or an action's re-post): a silent one never brings back what
     /// the person dismissed; a ring does. A level or rate alert shows the newest reading (#195).
-    private func present(_ f: AlertFiring, sound: Bool, category: String, escalated: Bool = false) {
+    private func present(_ f: AlertFiring, sound wanted: Bool, category: String, escalated: Bool = false) {
         let g = f.kind.group
-        if !sound && dismissed.contains(g) { return }
-        if sound {
+        if !wanted && dismissed.contains(g) { return }
+        // her Alert sources (SPEC §2): a ring they quiet is a new alert shown without sound
+        let sound = wanted && settings.at(clock.now, in: .current).ring(f.kind) != .silent
+        if wanted {
             dismissed.remove(g)
+        }
+        if sound {
             rangAt[g] = clock.now
         }
         var shown = f

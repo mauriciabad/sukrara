@@ -52,6 +52,7 @@ import app.mauri.sukrara.feature.settings.AboutUpdates
 import app.mauri.sukrara.feature.settings.AlertKindActions
 import app.mauri.sukrara.feature.settings.AlertKindContent
 import app.mauri.sukrara.feature.settings.AlertPlayback
+import app.mauri.sukrara.feature.settings.AlertSourcesContent
 import app.mauri.sukrara.feature.settings.AlertThresholdReviewContent
 import app.mauri.sukrara.feature.settings.AlertsActions
 import app.mauri.sukrara.feature.settings.AlertsSettingsContent
@@ -247,6 +248,18 @@ class SettingsIndexTest {
                     AlertsActions(),
                 ) {
                 }
+            },
+            // a pump user's Alerts page: its Alert sources row (SPEC §2), and the page with every note showing
+            Scene("alerts (pump user)", SearchTarget.Page(SettingsRoute.Alerts)) {
+                AlertsSettingsContent(AlertsUi(AlertSettings(), AlertUiState(), sources = true), null, clock, AlertsActions()) {}
+            },
+            Scene("alert sources", SearchTarget.Page(SettingsRoute.AlertSources)) {
+                AlertSourcesContent(
+                    AlertsUi(AlertSettings(rings = setOf(app.mauri.sukrara.alerts.AlertRinger.SUKRARA)), AlertUiState()),
+                    {},
+                    {},
+                    app = null,
+                )
             },
             *AlertKind.entries
                 .map { kind ->

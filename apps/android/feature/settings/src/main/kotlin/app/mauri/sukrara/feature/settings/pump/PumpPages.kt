@@ -150,6 +150,8 @@ class PumpViewModel(
     pump: Flow<PumpState>,
     private val clock: Clock,
     readOnly: Flow<Boolean>,
+    /** She no longer uses a pump: her Alert sources answer goes too (SPEC §2: no preset outlives its page). */
+    private val forgetRings: suspend () -> Unit = {},
 ) : ViewModel() {
     private val p = GraphSettings.Pump
 
@@ -192,7 +194,12 @@ class PumpViewModel(
 
     val actions =
         PumpActions(
-            user = { on -> viewModelScope.launch { GraphSettings.usePump(settings, on) } },
+            user = { on ->
+                viewModelScope.launch {
+                    GraphSettings.usePump(settings, on)
+                    if (!on) forgetRings()
+                }
+            },
             shape = { set(p.Shape, it.id) },
             corrections = { set(p.Corrections, it) },
             window = { set(p.Window, it) },

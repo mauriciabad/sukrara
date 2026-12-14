@@ -93,6 +93,14 @@ enum class BannerKind(val safety: Boolean) {
     FinishSetup(safety = false),
 
     /**
+     * A pump is linked after setup and she hasn't said where her alarms ring ([HomeEnvironment.alertSourcesAsk],
+     * contracts/alerts/SPEC.md §2 "Alert sources"): *Choose* opens Settings › Alerts › Alert sources; it goes for good
+     * once she answers there or closes it (Undo, Settings › *Show closed tips*). Right after setup: until she chooses,
+     * up to three things ring for one low.
+     */
+    AlertSources(safety = false),
+
+    /**
      * The GitHub version's daily update check is off and was never answered (it is opt-in): *Turn on* / *Not now*,
      * equal. Above the other tips: an old version can stop sharing, and one tap answers it for good.
      */
@@ -185,6 +193,8 @@ data class HomeEnvironment(
     val hiddenCountdowns: HiddenCountdowns = HiddenCountdowns(),
     /** Where the source's own history can be brought back from (your glucose only); null = nowhere this source has. */
     val historyPlace: HistoryPlace? = null,
+    /** A pump is linked to your own glucose and *Alert sources* isn't answered (SPEC §2): home asks once. */
+    val alertSourcesAsk: Boolean = false,
 ) {
     /** The Garmin tip while one of the apps found isn't closed ([GarminTip.keys]). */
     fun garminShown(memory: BannerMemory): GarminTip? = garminOff?.takeIf { t -> t.keys.any { !memory.dismissedKey(it) } }
@@ -422,6 +432,10 @@ object HomeBanners {
 
                     BannerKind.FinishSetup -> {
                         env.nextSetupStep != null
+                    }
+
+                    BannerKind.AlertSources -> {
+                        env.alertSourcesAsk
                     }
 
                     BannerKind.TurnOnUpdates -> {

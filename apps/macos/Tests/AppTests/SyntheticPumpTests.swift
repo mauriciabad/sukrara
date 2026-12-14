@@ -91,6 +91,16 @@ import Testing
         #expect(SyntheticPump(env: "auto@watch") == nil)
     }
 
+    /// The panel's one-time Alert sources tip (SPEC §2): only with a pump linked and no answer; closed = for good.
+    @Test func theRingsTipAsksOnceWithAPumpLinked() {
+        #expect(AppModel.ringsTip(offered: true, closed: false, linked: true, rings: []))
+        #expect(!AppModel.ringsTip(offered: true, closed: false, linked: false, rings: []))
+        #expect(!AppModel.ringsTip(offered: true, closed: true, linked: true, rings: []))
+        #expect(!AppModel.ringsTip(offered: true, closed: false, linked: true, rings: [.sukrara]))
+        #expect(!AppModel.ringsTip(offered: false, closed: false, linked: true, rings: []))
+        #expect(!AppModel.ringsTip(offered: true, closed: false, linked: true, rings: nil))
+    }
+
     /// The model's pump hub: a source attached feeds `pump`, the same id again replaces it, detached it goes. Offline:
     /// a plan with no service, a fake clock.
     @MainActor @Test func theModelsPumpHubFollowsItsSources() async {

@@ -76,6 +76,11 @@ object AlertScenarios {
         val at: Int? = null,
         /** `wrist`: also compare what each phone's watches say (`wrist <kinds>` / `wrist none`, SPEC §1 "On the wrist"). */
         val wrist: Boolean = false,
+        /**
+         * `sound`: also compare how each of the wearer's rings sounds (SPEC §2 "Alert sources"): `<headline> (alarm)`
+         * like an alarm, `<headline> (silent)` shown without sound, the bare headline at notification volume.
+         */
+        val sound: Boolean = false,
     )
 
     /** A whole minute. */
@@ -108,10 +113,11 @@ object AlertScenarios {
         var shows = false
         var at: Int? = null
         var wrist = false
+        var sound = false
 
         fun flush() {
             val t = title ?: return
-            out += Scenario(file, t, settings, lines, end ?: lines.maxOf { it.minute }, mirror, shows, at, wrist)
+            out += Scenario(file, t, settings, lines, end ?: lines.maxOf { it.minute }, mirror, shows, at, wrist, sound)
             title = null
             settings = emptyList()
             lines = mutableListOf()
@@ -120,6 +126,7 @@ object AlertScenarios {
             shows = false
             at = null
             wrist = false
+            sound = false
         }
         for (raw in text.lines()) {
             val l = raw.substringBefore('#').trim()
@@ -148,6 +155,10 @@ object AlertScenarios {
 
                 l == "wrist" -> {
                     wrist = true
+                }
+
+                l == "sound" -> {
+                    sound = true
                 }
 
                 l.startsWith("at ") -> {
@@ -251,6 +262,13 @@ object AlertScenarios {
                 s.copy(night = s.night.copy(toMin = clockMinutes(v)))
             }
 
+            // SPEC §2 "Alert sources": where her alarms ring, joined by `+` (`none` = not answered)
+            "rings" -> {
+                val rings = if (v == "none") emptySet() else AlertRinger.parse(v.replace('+', ','))
+                require(v == "none" || rings.size == v.split('+').size) { "unknown rings $v" }
+                s.copy(rings = rings)
+            }
+
             else -> {
                 val night = k.startsWith("night.")
                 val key = k.removePrefix("night.")
@@ -268,6 +286,10 @@ object AlertScenarios {
 
                         "repeat" -> {
                             r.copy(repeatMin = v.toInt())
+                        }
+
+                        "alarm" -> {
+                            r.copy(alarm = v == "on")
                         }
 
                         else -> {
@@ -454,13 +476,22 @@ object AlertScenarios {
 
         fun wearer(input: AlertInput) = wearer.handle(input, wall(), t)
 
+        // `sound`: how the wearer's own phone rings it (SPEC §2 "Alert sources")
+        fun ringWord(e: AlertEffect.Fire): String =
+            when {
+                !sc.sound -> ""
+                e.quiet -> " (silent)"
+                s.at(wall(), ZoneOffset.UTC).ring(e.firing.kind) == AlertRing.ALARM -> " (alarm)"
+                else -> ""
+            }
+
         fun wearerDid(effects: List<AlertEffect>) =
             effects.forEach { e ->
                 when (e) {
                     is AlertEffect.Fire -> {
-                        if (e.silent) wristOf.getValue("").shown(e.firing) else wristOf.getValue("").rang(e.firing)
+                        if (e.silent || e.quiet) wristOf.getValue("").shown(e.firing) else wristOf.getValue("").rang(e.firing)
                         when {
-                            !e.silent -> note(Headlines.english(e.firing.kind, e.firing.treated))
+                            !e.silent -> note(Headlines.english(e.firing.kind, e.firing.treated) + ringWord(e))
                             sc.shows || e.firing.id !in silent -> note("resume ${e.firing.kind.wire}")
                         }
                     }

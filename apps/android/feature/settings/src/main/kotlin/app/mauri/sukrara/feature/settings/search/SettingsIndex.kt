@@ -178,6 +178,7 @@ object SettingsIndex {
             is SettingsRoute.AlertKindPage -> kindNames.getValue(route.kind)
             is SettingsRoute.NightKindPage -> kindNames.getValue(route.kind)
             SettingsRoute.NightAlerts -> R.string.st_night_title
+            SettingsRoute.AlertSources -> DsR.string.ds_rings_title
             SettingsRoute.AlertsFineTuning -> R.string.st_finetune_title
             is SettingsRoute.QuietRulePage -> quietName(route.which)
             SettingsRoute.Readings -> R.string.st_readings_title
@@ -211,6 +212,7 @@ object SettingsIndex {
         when (route) {
             is SettingsRoute.AlertKindPage,
             SettingsRoute.NightAlerts,
+            SettingsRoute.AlertSources,
             SettingsRoute.ThresholdReview,
             SettingsRoute.AlertsFineTuning,
             is SettingsRoute.QuietRulePage,
@@ -612,6 +614,16 @@ object SettingsIndex {
 
             val alerts = SettingsRoute.Alerts
             rows(alerts, null, R.string.st_alerts_main to null, R.string.st_mute_all to null)
+            // a pump user's Alert sources (SPEC §2): its row, then its check boxes on its page
+            pageRow(SettingsRoute.AlertSources, null, pumpOnly = true)
+            rows(
+                SettingsRoute.AlertSources,
+                DsR.string.ds_rings_where,
+                DsR.string.ds_rings_pump to null,
+                DsR.string.ds_rings_app to null,
+                DsR.string.ds_rings_sukrara to null,
+                pumpOnly = true,
+            )
             // each alert's row opens its page
             for ((kind, group) in kindGroups) pageRow(SettingsRoute.AlertKindPage(kind), group)
             pageRow(SettingsRoute.NightAlerts, null, R.string.st_night_use_summary)

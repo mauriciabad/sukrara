@@ -50,8 +50,11 @@ sealed interface AlertInput {
 
 /** What the runtime does, in order; [Schedule] is always the last effect of a call. */
 sealed interface AlertEffect {
-    /** Post [firing]'s notification ([silent]: shown again after a restart, no sound). */
-    data class Fire(val firing: Firing, val silent: Boolean = false) : AlertEffect
+    /**
+     * Post [firing]'s notification ([silent]: shown again after a restart, no sound). [quiet]: a new alert shown
+     * without sound or vibration and never on the wrist, as her *Alert sources* ask (SPEC §2): the pump rings for it.
+     */
+    data class Fire(val firing: Firing, val silent: Boolean = false, val quiet: Boolean = false) : AlertEffect
 
     /** Show [firing] without sound: the episode's alert on screen again between its alerts (SPEC §1 "Showing an alert"). */
     data class Show(val firing: Firing) : AlertEffect
@@ -132,8 +135,24 @@ class AlertMachine(
         )
     }
 
-    /** The settings with the rules in force at [now] (the night set inside its window): what an alert rings with. */
-    fun settingsAt(now: Long): AlertSettings = settings.at(now, zone()).copy(wearersOwn = role == AlertRole.WEARER)
+    /**
+     * The settings with the rules in force at [now] (the night set inside its window): what an alert rings with. The
+     * wearer's own phone rings as her *Alert sources* ask (SPEC §2: like an alarm only where [AlertSettings.ring] says).
+     */
+    fun settingsAt(now: Long): AlertSettings =
+        settings.at(now, zone()).let { if (role == AlertRole.WEARER) it.ringing() else it }.copy(wearersOwn = role == AlertRole.WEARER)
+
+    /**
+     * The wearer's own rings her *Alert sources* quiet (SPEC §2): shown without sound. Only this phone's own
+     * notifications: the followers' run, its events and the escalation stay as the rules decide.
+     */
+    private fun rang(effects: List<AlertEffect>, now: Long): List<AlertEffect> {
+        if (role != AlertRole.WEARER || settings.preset != RingPreset.QUIET) return effects
+        val inForce = settings.at(now, zone())
+        return effects.map { e ->
+            if (e is AlertEffect.Fire && !e.silent && inForce.ring(e.firing.kind) == AlertRing.SILENT) e.copy(quiet = true) else e
+        }
+    }
 
     val engine: AlertEngine get() = local
     val wearerMirror: WearerMirror? get() = mirror
@@ -162,7 +181,7 @@ class AlertMachine(
         local.seed(seed?.notAfter(now))
         shared?.seed(seed?.notAfter(now))
         // what came due while the process was down (no data, a repeat, a mute's end) alerts now; stale readings can't
-        return shown.map { AlertEffect.Fire(it, silent = true) } + reevaluate(now) + schedule(now)
+        return rang(shown.map { AlertEffect.Fire(it, silent = true) } + reevaluate(now), now) + schedule(now)
     }
 
     /**
@@ -289,7 +308,7 @@ class AlertMachine(
         // a follower's Mute all over by its time (the timer, or any input that comes first): the wearer's newest alert
         // still up shows at once — after the input, so a firing arriving at that moment shows once
         mirror?.let { m -> m.expire(now).forEach { out += AlertEffect.Fire(it) } }
-        return out + schedule(now)
+        return rang(out, now) + schedule(now)
     }
 
     private fun reevaluate(now: Long): List<AlertEffect> =

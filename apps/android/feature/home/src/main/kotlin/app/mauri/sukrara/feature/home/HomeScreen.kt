@@ -1721,6 +1721,20 @@ private fun banner(
             )
         }
 
+        // a pump linked after setup, Alert sources not answered: *Choose* opens its page (SPEC §2)
+        BannerKind.AlertSources -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_dia_pump,
+                stringResource(R.string.banner_rings_title),
+                stringResource(R.string.banner_rings_text),
+                stringResource(R.string.banner_rings_action),
+                open(HomeAction.OpenAlertSources),
+                dismiss,
+                severity,
+            )
+        }
+
         // CareLink alone while MiniMed Mobile is here: *Set up* reads its notification too (the step allows the access)
         BannerKind.ReadMiniMedMobile -> {
             Banner(

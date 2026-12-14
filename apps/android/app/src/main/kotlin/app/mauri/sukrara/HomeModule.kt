@@ -137,6 +137,8 @@ class HomeModule(
     private val miniMedMobileUnread: () -> Flow<Boolean> = { flowOf(false) },
     /** *Set up* on that tip: the notification is read too (THE switch's way on, [AppGraph.readMiniMedNotification]). */
     private val readMiniMedMobile: suspend () -> Unit = {},
+    /** A pump is linked to your own glucose and Alert sources isn't answered (home's one-time tip, SPEC §2). */
+    private val alertSourcesAsk: () -> Flow<Boolean> = { flowOf(false) },
     /** Where your glucose's history can be brought back from for the source in use (home's history tip), else null. */
     private val historyPlace: () -> Flow<HistoryPlace?> = { flowOf(null) },
     /** *Bring back* on that tip: CareLink's import or the Nightscout source's read-back starts (LibreView: nothing to start). */
@@ -248,6 +250,7 @@ class HomeModule(
         scope.launch { miniMed().collect { m -> env.update { it.copy(miniMed = m) } } }
         scope.launch { miniMedMobileUnread().collect { u -> env.update { it.copy(miniMedMobileUnread = u) } } }
         scope.launch { historyPlace().collect { h -> env.update { it.copy(historyPlace = h) } } }
+        scope.launch { alertSourcesAsk().collect { a -> env.update { it.copy(alertSourcesAsk = a) } } }
         // Juggluco missing says so (not "no readings from the sensor"); else what its web server answers
         scope.launch {
             combine(appInstalled, phoneAppLink()) { installed, link -> if (installed) link else PhoneAppProblem.Missing }

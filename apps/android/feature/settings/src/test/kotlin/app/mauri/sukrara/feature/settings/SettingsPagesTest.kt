@@ -109,6 +109,7 @@ class SettingsPagesTest {
             "alerts.sounds.pack",
             "alerts.sounds.shuffle",
             "alerts.separate",
+            "alerts.rings",
             "alerts.thresholdsConfirmedAt",
             // Settings › Source (the app joins it: whose glucose and where from, setup's two steps in place)
             "source.person",

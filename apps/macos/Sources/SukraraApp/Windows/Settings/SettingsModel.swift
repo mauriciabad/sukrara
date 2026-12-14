@@ -237,6 +237,8 @@ public final class SettingsModel {
             store.set(
                 PumpLook.marks(MarkShow.parseSettings(store.value(MacSettings.marks)), pump: newValue).settingsText,
                 for: MacSettings.marks)
+            // no pump: her Alert sources answer goes too (SPEC §2: no preset outlives the row that shows it)
+            if !newValue && !alerts.settings.rings.isEmpty { alerts.update { $0.rings = [] } }
             revision += 1
         }
     }

@@ -321,6 +321,30 @@ public final class AppModel {
     /// The panel's notifications warning: notifications off, or turned down in a way the person didn't hide.
     var showsNotificationsWarning: Bool { notificationPermission.needsAttention(hidden: quietHidden) }
 
+    /// The panel's one-time *Where should your alarms ring?* tip was closed (schema `alerts.ringsTipClosed`).
+    var ringsTipClosed = false
+    /// Stores that it was closed (the app's settings store).
+    @ObservationIgnored var onRingsTipClosed: (() -> Void)?
+
+    /// A pump is linked and Alert sources isn't answered (contracts/alerts/SPEC.md §2): the panel asks once, with
+    /// *Choose…* (Settings › Alerts) and *Not Now* (for good).
+    var showsRingsTip: Bool {
+        Self.ringsTip(
+            offered: SettingsModel.pumpOffered, closed: ringsTipClosed, linked: pump.source != nil,
+            rings: alerts?.settings.rings)
+    }
+
+    /// The tip's rule: in a build with the pump, not closed, a pump linked, this Mac's alerts with no answer yet.
+    static func ringsTip(offered: Bool, closed: Bool, linked: Bool, rings: Set<AlertRinger>?) -> Bool {
+        offered && !closed && linked && rings?.isEmpty == true
+    }
+
+    /// *Not Now* on the tip: closed for good (choosing in Settings › Alerts ends it too).
+    func closeRingsTip() {
+        ringsTipClosed = true
+        onRingsTipClosed?()
+    }
+
     /// *Hide Warning* (for what is down now) / *Show Warning* (Settings › Alerts).
     func hideQuietWarning(_ hide: Bool) {
         quietHidden = hide ? notificationPermission.down : []

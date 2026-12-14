@@ -68,6 +68,7 @@ object AlertSettingsCodec {
                 put("marginMgdl", s.persistence.marginMgdl)
             }
             put("source", s.source.wire)
+            put("rings", AlertRinger.wire(s.rings))
         }
 
     fun fromJson(j: JsonObject): AlertSettings {
@@ -137,6 +138,7 @@ object AlertSettingsCodec {
                     marginMgdl = persist("marginMgdl", AlertLimits.PERSIST_MARGIN, d.persistence.marginMgdl),
                 ),
             source = AlertSource.entries.firstOrNull { it.wire == j.str("source") } ?: d.source,
+            rings = j.str("rings")?.let(AlertRinger::parse) ?: d.rings,
         )
     }
 

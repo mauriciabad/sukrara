@@ -226,6 +226,46 @@ words), so a dose without a flag is hers. The alerts themselves don't change wit
 pump corrects (the card hides *Take insulin* then, contracts/graph/status.json, but the alert is the same). Timelines:
 `scenarios/pump.txt`.
 
+**Alert sources** (#290, docs/50 "Alerts and prompts", docs/54 L2; timelines `scenarios/sources.txt`). A pump user
+often has three things ringing for the same low: the pump, its official app (MiniMed Mobile mirrors every pump alert
+and repeats it each minute) and Sukrara; 37 % of automated-delivery users often ignore alarms (docs/50), and alarm
+fatigue is why people turn alarms off (§1 "Waiting before the first alert"). So she says **where her alarms ring**
+(`rings`: the pump, the official app, Sukrara, any mix of them) and Sukrara adapts how **her own device** rings:
+
+| Her answer | Preset | very low, extremely high, no data | low, high, very high, falling fast, rising fast |
+|---|---|---|---|
+| not answered, or Sukrara alone | as set | as set | as set |
+| Sukrara with the pump or its app | beside | as set | never like an alarm (notification volume) |
+| the pump or its app, not Sukrara | quiet | as set | shown without sound or vibration, never on the wrist |
+
+- **The safety net is never softened by a preset**: very low, extremely high and no data ring exactly as she set them,
+  *like an alarm* included, in every preset (the kinds that never wait either, §1). An urgent low is silenced only by
+  her own explicit choice on very low's own switch (Settings › Alerts; Android asks first and says what it costs). Why: the pump's own
+  urgent-low alarm can't be turned off or silenced (MiniMed 780G: *Low SG* below 54 / 64 mg/dL; its *Alert Silence*
+  covers the optional high and low alerts only, [Medtronic](https://www.minimed.com/en-us/support/product-support/780g/silencing-alerts),
+  [780G technical guide](https://www.medtronicdiabetes.com/sites/default/files/library/download-library/user-guides/MiniMed-780G-system-technical-guide.pdf)),
+  nor can Dexcom G7's urgent low except by a timed *Silence All* (≤ 6 h, [G7 user guide](https://dexcompdf.s3.us-west-2.amazonaws.com/en-us/G7-CGM-Users-Guide.pdf)),
+  Guardian Connect's *Mute All* still vibrates for it ([Medtronic FAQ](https://www.minimed.com/en-us/support/product-support/guardian-connect/faq))
+  and Loop keeps urgent low unchanged when it reworks its alarms ([Loop #2591](https://github.com/LoopKit/Loop/pull/2591));
+  a second ring at the most dangerous moment costs less than a missed one, and a silent very low would send the
+  followers a false "no response" (§4: she answers the pump, not Sukrara). Extremely high: a pump's high alerts are
+  optional (often off) and a failed set at night is the risk. **No data** stays: when the pump rings, Sukrara losing
+  its data still matters (her followers, her watch and the Mac lose her glucose; the link to the pump's app or cloud
+  broke) and nobody else says it.
+- **Only the sound changes, never the rules**: episodes, repeats, the quiet rules, the headline, the pill, the history
+  and *Alerts lately* are the same; a quiet ring is a new alert (it comes back after a swipe, as a ring does) shown on
+  the glucose notification / the Mac's notification without sound, never on the wrist (§1 "On the wrist").
+- **Her own devices only**: the wearer's own phone (its own run) and the Mac (each its own answer, never mirrored).
+  The wearer's run for the followers, its `alert` events and the escalation (§4) never read it, so a follower hears
+  what the rules decide (followers' pump alarms: docs/50, P2).
+- **What AAPS's docs say** for its CGM app: use one app's alarms, not two
+  ([AAPS preferences](https://androidaps.readthedocs.io/en/3.1/Configuration/Preferences.html)); Sukrara can't turn
+  another app's alarms off, so beside each source she unticked the page says how (Android: a button opens that app's
+  notification settings; the pump: its own menu), never more.
+- **Leaving it**: change the answer (Settings › Alerts › *Alert sources*); saying she no longer uses a pump (Settings ›
+  Pump's switch) clears it, so no preset outlives the page that shows it. Not answered = as set: an answer is never
+  assumed (docs/51 D6).
+
 **Clear move in the readings** (#193; one function per platform, `TrendRate.clear` on Android and the Mac, both quiet
 rules; it reads the readings themselves, never the trend setting): the sensor's own rate lags by many minutes. On the owner's evening (#193, scenario `user.txt`) the values climbed 1–3
 mg/dL a minute from 20:27 while the sensor's rate stayed negative until 20:35 and turned positive only at 20:38; a fall
@@ -439,7 +479,8 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
       "rising_fast":  {"on": false, "rate": 2.0, "repeatMin": 30, "alarm": false},
       "no_data":      {"on": true,  "min": 20,   "repeatMin": 60, "alarm": false}
     }},
-  "source": "wearer"
+  "source": "wearer",
+  "rings": ""
 }
 ```
 
@@ -466,6 +507,8 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
   on all of them; the settings offer only presets slower than every enabled level alert's repeat); `backMgdl` (0–50,
   default 10) and `backMin` (0–60, default 10) = the margin that ends Mute and Remind less (§2). Mute all's state is not a
   setting: the engine keeps it (snapshot) on that device.
+- `rings` (§2 "Alert sources"; each device's own, never mirrored): where her alarms ring, the words `pump`, `app`,
+  `sukrara` comma-separated; `""` = not answered (every alert as set).
 - `source` (followers only): `"wearer"` (default) = alert exactly when the wearer's app does (mirror its `alert`
   events, §4); `"own"` = run these rules locally on the followed readings and treatments. **Not chosen on its own**
   (round f28): it is derived from the follower's *Settings from* (`follower.settingsFrom`, spikes/settings/settings.json):
@@ -607,6 +650,9 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   phone locked; a silent show puts it up unless swiped, never on the wrist; an unlock takes every one off the wrist; a
   clear, a mute or a swipe takes it away; a restart changes nothing); the Android runtime answers with its own
   (`wristKinds`).
+- `sound` (a line of its own, like `settings`; §2 "Alert sources"): also compare how each of the wearer's rings
+  sounds on her own phone: `<headline> (alarm)` like an alarm, `<headline> (silent)` shown without sound, the bare
+  headline at notification volume. The follower's rings stay bare.
 - `at HH:MM` (a line of its own, like `settings`): the wearer's local time at minute 0 (the drivers run in UTC on the
   same day; without it minute 0 is 08:54), for the night window.
 - `mirror` (a line of its own, like `settings`): also run a follower (a phone or the Mac) that mirrors the wearer:
@@ -623,7 +669,8 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   `carbs.mute|insulin.mute|falling.mute|rising.mute=off|<min>`, `mute.min=<min>`, `relax.min=<min>`, `back.mgdl=<mg/dL>`,
   `back.min=<min>`, `persist.low=<min>`, `persist.high=<min>`, `persist.margin=<mg/dL>`, `night=on|off`,
   `night.from=HH:MM`, `night.to=HH:MM`, `night.<kind>=on|off|<threshold>`, `night.<kind>.repeat=<min>`,
-  `escalate=off|<min>` (the wearer's), `follower.escalate=on|off` (the follower's opt-in).
+  `escalate=off|<min>` (the wearer's), `follower.escalate=on|off` (the follower's opt-in), `<kind>.alarm=on|off`
+  (like an alarm), `rings=<words joined by +>|none` (§2 "Alert sources": `rings=pump+sukrara`).
 - Expectations: the fired headline (§1; a follower's escalated very low is `Very low glucose · no response`, #39; the timelines keep their own words,
   `Low glucose`, `No glucose data`, apart from the notification's copy),
   `clear <kind>`, `back <side>` (the side's Mute / Remind less ended: back by the margin), `follower answered <kind>`

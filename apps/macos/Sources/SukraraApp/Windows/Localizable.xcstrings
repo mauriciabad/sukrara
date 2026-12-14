@@ -16644,6 +16644,230 @@
           }
         }
       }
+    },
+    "Choose…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir…"
+          }
+        }
+      }
+    },
+    "It rings on your phone until you turn its notifications down there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It rings on your phone until you turn its notifications down there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonará en tu teléfono hasta que bajes allí sus notificaciones."
+          }
+        }
+      }
+    },
+    "It rings until you turn its alerts off in its own menu. Its urgent low alarm usually can't be turned off." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It rings until you turn its alerts off in its own menu. Its urgent low alarm usually can't be turned off."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonará hasta que apagues sus alertas en su propio menú. Su alarma de bajada urgente no suele poder apagarse."
+          }
+        }
+      }
+    },
+    "Sukrara" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara"
+          }
+        }
+      }
+    },
+    "Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara rings beside them as a notification, never like an alarm. Very low, extremely high and no data still ring as you set them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara suena a su lado como una notificación, nunca como una alarma. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste."
+          }
+        }
+      }
+    },
+    "Sukrara rings every alert as you set it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara rings every alert as you set it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara suena en cada alerta como la configuraste."
+          }
+        }
+      }
+    },
+    "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara muestra las bajadas, las subidas y los cambios rápidos sin sonido. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste. Quienes te siguen reciben todas las alertas."
+          }
+        }
+      }
+    },
+    "Until you choose, Sukrara rings every alert as you set it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until you choose, Sukrara rings every alert as you set it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que elijas, Sukrara suena en cada alerta como la configuraste."
+          }
+        }
+      }
+    },
+    "Where should your alarms ring?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where should your alarms ring?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dónde quieres que suenen tus alarmas?"
+          }
+        }
+      }
+    },
+    "Your pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba"
+          }
+        }
+      }
+    },
+    "Your pump's app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump's app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app de tu bomba"
+          }
+        }
+      }
+    },
+    "Your pump, its app and Sukrara can all ring for the same low. Choose where you want to hear it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump, its app and Sukrara can all ring for the same low. Choose where you want to hear it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba, su app y Sukrara pueden sonar por la misma bajada. Elige dónde quieres oírla."
+          }
+        }
+      }
+    },
+    "Your pump, its app and Sukrara can all ring for the same low. Pick where you want to hear it, and Sukrara adapts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump, its app and Sukrara can all ring for the same low. Pick where you want to hear it, and Sukrara adapts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba, su app y Sukrara pueden sonar por la misma bajada. Elige dónde quieres oírla y Sukrara se adapta."
+          }
+        }
+      }
+    },
+    "without sound (Alert sources)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "without sound (Alert sources)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin sonido (fuentes de alertas)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

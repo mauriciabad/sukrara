@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertRing
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.AlertUiState
@@ -35,6 +36,8 @@ import app.mauri.sukrara.designsystem.alerts.QuietExits
 import app.mauri.sukrara.designsystem.alerts.QuietRow
 import app.mauri.sukrara.designsystem.alerts.rememberAlertWords
 import app.mauri.sukrara.designsystem.alerts.rememberCountdownNow
+import app.mauri.sukrara.designsystem.alerts.rememberPumpApp
+import app.mauri.sukrara.designsystem.alerts.ringsSummary
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
@@ -75,6 +78,8 @@ class AlertsActions(
     val openQuiet: (QuietKind) -> Unit = {},
     /** *Separate alert notifications* (docs/36). */
     val setSeparate: (Boolean) -> Unit = {},
+    /** Settings › Alerts › Alert sources (SPEC §2): where her alarms ring, for a pump user. */
+    val openSources: () -> Unit = {},
 )
 
 /** The alert rows' groups: lows, highs, rates, signal. */
@@ -99,7 +104,10 @@ fun kindSummary(
         } else {
             stringResource(R.string.st_repeat_every, numberLabel(SchemaPrefs.RepeatSpec, rule.repeatMin.toDouble()))
         }
-    return listOf(thresholdSentence(kind, rule.threshold), repeat, packName(s.sounds.soundOf(kind))).joinToString(" · ")
+    // her Alert sources quiet it (SPEC §2): said instead of the sound it doesn't play
+    val sound =
+        if (s.ring(kind) == AlertRing.SILENT) stringResource(DsR.string.ds_rings_kind_silent) else packName(s.sounds.soundOf(kind))
+    return listOf(thresholdSentence(kind, rule.threshold), repeat, sound).joinToString(" · ")
 }
 
 /**
@@ -185,6 +193,18 @@ fun AlertsSettingsContent(
             )
         }
         AlertsLately(ui.alerts.lately, clock)
+        // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): above the alerts it changes
+        if (ui.sources) {
+            SettingsGroup {
+                NavigationRow(
+                    stringResource(DsR.string.ds_rings_title),
+                    actions.openSources,
+                    summary = ringsSummary(s.rings, rememberPumpApp()) ?: stringResource(DsR.string.ds_rings_not_chosen),
+                    icon = DsR.drawable.ds_ic_dia_pump,
+                    enabled = s.on,
+                )
+            }
+        }
         // each alert: the row opens its page, the switch turns it on or off (very low / no data off asks first)
         for ((title, kinds) in KindGroups) {
             SettingsGroup(title = stringResource(title)) {

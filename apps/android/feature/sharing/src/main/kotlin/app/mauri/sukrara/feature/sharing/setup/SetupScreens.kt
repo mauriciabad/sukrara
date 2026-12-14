@@ -69,6 +69,9 @@ import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.UnlockedSound
+import app.mauri.sukrara.designsystem.alerts.AlertSourcesChoice
+import app.mauri.sukrara.designsystem.alerts.PumpApps
+import app.mauri.sukrara.designsystem.alerts.rememberPumpApp
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
@@ -272,6 +275,9 @@ data class SetupActions(
     val setUpRest: () -> Unit = {},
     /** *Yes* / *No* on *Do you use an insulin pump?*. */
     val answerPump: (Boolean) -> Unit = {},
+    /** A tick on *Where should your alarms ring?* (saved at once), and *Continue* under it (the step done). */
+    val setRing: (app.mauri.sukrara.alerts.AlertRinger, Boolean) -> Unit = { _, _ -> },
+    val completePump: () -> Unit = {},
     /** *Read my pens* / *I don't use a smart pen* on the pens step. */
     val readPens: () -> Unit = {},
     val completePens: () -> Unit = {},
@@ -370,6 +376,8 @@ private fun SetupViewModel.actions(
             readPens = ::readPens,
             completePens = ::completePens,
             answerPump = ::answerPump,
+            setRing = ::setRing,
+            completePump = ::completePump,
             openHistoryImport = { openHistoryImport(onOpenHistoryImport) },
             checkRoot = ::checkRoot,
             completeRoot = ::completeRoot,
@@ -1010,8 +1018,10 @@ private fun ColumnScope.PensStep(
 
 /**
  * *Do you use an insulin pump?* (docs/50 "Settings"; her own glucose, in a build with the pump's settings): what Sukrara
- * shows for a pump, *Yes, I use one* (the pump defaults; Settings › Insulin pump shows) or *No* (nothing changes). Both
- * are final here and equal in effort; Settings › Insulin pump's switch changes it later (the search finds it after a no).
+ * shows for a pump, *Yes, I use one* (the pump defaults; Settings › Insulin pump shows) or *No* (nothing changes, the
+ * step done). After a yes the same step asks *Where should your alarms ring?* (contracts/alerts/SPEC.md §2 "Alert
+ * sources": the pump, its app, Sukrara, each tick saved; *Continue* is done, nothing ticked = not chosen). Settings ›
+ * Insulin pump's switch and Settings › Alerts › Alert sources change them later.
  */
 @Composable
 private fun ColumnScope.PumpStep(
@@ -1019,6 +1029,19 @@ private fun ColumnScope.PumpStep(
     actions: SetupActions,
 ) {
     StepCircle(DsR.drawable.ds_ic_dia_pump)
+    if (u.facts.pump == true) {
+        val context = LocalContext.current
+        StepHeader(stringResource(DsR.string.ds_rings_where), stringResource(DsR.string.ds_rings_intro))
+        AlertSourcesChoice(
+            u.rings,
+            actions.setRing,
+            rememberPumpApp(),
+            onOpenApp = { runCatching { context.startActivity(PumpApps.notificationSettings(it.pkg)) } },
+            title = null,
+        )
+        StepButtons(stringResource(R.string.sh_setup_continue), actions.completePump, enabled = !u.busy)
+        return
+    }
     StepHeader(stringResource(R.string.sh_setup_pump_title), stringResource(R.string.sh_setup_pump_body))
     StepButtons(
         stringResource(R.string.sh_setup_pump_yes),

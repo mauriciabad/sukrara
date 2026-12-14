@@ -1858,6 +1858,17 @@ CareLink (`tools/carelink-probe/fake.py`).
       alarm), *Import history* › Tidepool, then the synthetic pump attached: the imported days before the pump's own
       data show their floor line (temp, suspend, automated), the dual wave's slow part, the alarm icon; nothing after
       the pump's first data; importing again changes nothing; the automated bolus is no treatment.
+- [ ] Alert sources (L2): the timelines `scenarios/sources.txt` pass on both apps (`./gradlew :core:alerts:test`,
+      `swift test --filter ScenarioTests`): each preset's effect on every kind. On the emulator with the synthetic
+      pump: setup's pump step (*Yes, I use one* → *Where should your alarms ring?*: three boxes, the note beside an
+      unticked source, the line under them changing with each tick, *Continue*); Settings › Alerts › *Alert sources*
+      (its row's summary, the page, *Open …'s notifications* with MiniMed Mobile installed, unticking all = *Not
+      chosen*; a quieted alert's row says *Without sound (Alert sources)*); home's tip after `PUMP` attaches with no
+      answer (*Choose* opens the page and the tip goes once answered; close, *Undo*, *Show closed tips*). With *the
+      pump* only and a fake low: the low shows on the notification without sound or vibration, very low rings at
+      alarm volume, a follower rings both; turning *I use an insulin pump* off clears the answer. TalkBack reads each
+      check box with its note; the Mac's Settings › Alerts section and the panel's tip (`SUKRARA_PUMP=auto`) the same
+      with VoiceOver, in Spanish too.
 
 ## Q29 Website
 

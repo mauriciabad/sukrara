@@ -208,6 +208,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.quietHidden = hidden
         windows.settings.quietHidden = hidden
         model.onQuietHidden = { [weak self] in self?.storeQuietHidden($0) }
+        // the one-time Alert sources tip (SPEC §2): closed for good with Not Now
+        model.ringsTipClosed = store.value(MacSettings.alertRingsTipClosed)
+        model.onRingsTipClosed = { [weak self] in self?.store.set(true, for: MacSettings.alertRingsTipClosed) }
         windows.settings.showQuietWarning = { [weak model] in model?.hideQuietWarning(false) }
         services.permissionChanged = { [weak self] in self?.refreshNotificationPermission() }
         observeSystemTime()

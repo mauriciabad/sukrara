@@ -113,6 +113,8 @@ data class LinkChange(
 /** Everything one setup screen shows. [step] null = setup is over: go home. */
 data class SetupUi(
     val step: SetupStep?,
+    /** Where her alarms ring (the pump step's second question, contracts/alerts/SPEC.md §2 "Alert sources"). */
+    val rings: Set<app.mauri.sukrara.alerts.AlertRinger> = emptySet(),
     /** 1-based position and the number of steps in [step]'s part ("Step 3 of 5", "Optional step 1 of 3"); 0 = Ready. */
     val index: Int,
     val count: Int,
@@ -320,6 +322,7 @@ class SetupViewModel(
             val place = step?.takeIf { mode != Mode.Visit }?.let { SetupMachine.place(it, facts) }
             SetupUi(
                 step = step,
+                rings = i.answers.alerts.rings,
                 index = place?.first ?: 0,
                 count = place?.second ?: 0,
                 facts = facts,
@@ -1077,12 +1080,24 @@ class SetupViewModel(
             write(SetupMachine::completePens)
         }
 
-    /** *Yes* / *No* on *Do you use an insulin pump?*: stored with the pump defaults, the step done. */
+    /**
+     * *Yes* / *No* on *Do you use an insulin pump?*: stored with the pump defaults. *No* is the step done; *Yes* asks
+     * where her alarms ring next, on the same step (*Continue* is done).
+     */
     fun answerPump(on: Boolean) =
         act {
             m.pump?.answer?.invoke(on)
-            write(SetupMachine::completePump)
+            if (!on) write(SetupMachine::completePump)
         }
+
+    /** A tick on *Where should your alarms ring?* (SPEC §2 "Alert sources"): saved at once, as in Settings. */
+    fun setRing(
+        r: app.mauri.sukrara.alerts.AlertRinger,
+        on: Boolean,
+    ) = act { m.saveRing(r, on) }
+
+    /** *Continue* under *Where should your alarms ring?*: the pump step done (an untouched choice = not chosen). */
+    fun completePump() = record(SetupMachine::completePump)
 
     /** *I don't use a smart pen* (final: a pen tap still asks), or *Continue* once pens are read: the pens step is done. */
     fun completePens() = record(SetupMachine::completePens)

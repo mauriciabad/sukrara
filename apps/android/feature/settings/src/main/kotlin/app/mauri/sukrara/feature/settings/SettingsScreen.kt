@@ -87,6 +87,9 @@ sealed interface SettingsRoute {
     /** Settings › Alerts › Night alerts (#38). */
     data object NightAlerts : SettingsRoute
 
+    /** Settings › Alerts › Alert sources (contracts/alerts/SPEC.md §2): where a pump user's alarms ring. */
+    data object AlertSources : SettingsRoute
+
     /** Settings › Alerts › Night alerts › one alert's night rule. */
     data class NightKindPage(val kind: AlertKind) : SettingsRoute
 
@@ -348,6 +351,7 @@ private fun SettingsPages(
                         openReadings = { navigate(SettingsRoute.Readings) },
                         openQuiet = { q -> navigate(SettingsRoute.QuietRulePage(q)) },
                         setSeparate = vm::setSeparate,
+                        openSources = { navigate(SettingsRoute.AlertSources) },
                     ),
                     header = { SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
                     onBack = onBack,
@@ -416,6 +420,12 @@ private fun SettingsPages(
                     onBack = onBack,
                 )
             }
+        }
+
+        SettingsRoute.AlertSources -> {
+            val vm = alertsViewModel(deps)
+            val ui by vm.ui.collectAsStateWithLifecycle()
+            ui?.let { AlertSourcesContent(it, vm::edit, onBack) }
         }
 
         is SettingsRoute.NightKindPage -> {
@@ -547,6 +557,7 @@ private fun SettingsPages(
                         deps.pump,
                         deps.clock,
                         deps.settingsFrom.state.map { it.readOnly },
+                        forgetRings = { deps.alertSettings.update { it.copy(rings = emptySet()) } },
                     )
                 }
             val ui by vm.ui.collectAsStateWithLifecycle()

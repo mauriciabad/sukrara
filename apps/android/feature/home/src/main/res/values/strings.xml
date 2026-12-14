@@ -352,4 +352,7 @@
     <string name="reason_minimed_allow">Allow</string>
     <string name="reason_minimed_open">Open MiniMed Mobile</string>
     <string name="reason_minimed_notifications">Its notifications</string>
+    <string name="banner_rings_title">Where should your alarms ring?</string>
+    <string name="banner_rings_text">Your pump, its app and Sukrara can all ring for the same low. Choose where you want to hear it.</string>
+    <string name="banner_rings_action">Choose</string>
 </resources>

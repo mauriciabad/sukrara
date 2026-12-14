@@ -165,6 +165,23 @@ class BannerSlotTest {
         assertNull(pick(env = HomeEnvironment(miniMedMobileUnread = false)))
     }
 
+    @Test fun `a pump linked after setup asks once where the alarms ring, until answered or closed for good`() {
+        val env = HomeEnvironment(alertSourcesAsk = true, backedUp = false)
+        // above the other tips (until she chooses, up to three things ring for one low), below finishing setup
+        assertEquals(BannerKind.AlertSources, pick(env = env))
+        assertEquals(BannerKind.FinishSetup, pick(env = env.copy(nextSetupStep = "Alerts")))
+        assertEquals(BannerKind.AlertsUnreliable, pick(readiness = broken, env = env))
+        // answered (Settings › Alerts › Alert sources): gone
+        assertEquals(BannerKind.NotBackedUp, pick(env = env.copy(alertSourcesAsk = false)))
+        // closed: for good, also days later; Show closed tips brings it back while still unanswered
+        val closed = BannerMemory().dismiss(BannerKind.AlertSources, NOW)
+        assertEquals(BannerKind.NotBackedUp, pick(env = env, memory = closed))
+        assertEquals(BannerKind.NotBackedUp, pick(env = env, memory = closed, at = NOW.plus(Duration.ofDays(30))))
+        assertEquals(1, closed.closed)
+        assertEquals(BannerKind.AlertSources, pick(env = env, memory = closed.restore(BannerKind.AlertSources)))
+        assertEquals(BannerKind.AlertSources, pick(env = env, memory = closed.restoreAll()))
+    }
+
     @Test fun `the history tip shows while the main metric lacks readings, above the other tips, until closed or filled`() {
         val env = HomeEnvironment(historyPlace = HistoryPlace.CareLink, backedUp = false, widgetPlaced = false)
 
