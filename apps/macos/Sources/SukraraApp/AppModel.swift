@@ -1087,7 +1087,8 @@ public final class AppModel {
         CardData(
             readings: cardReadings,
             marks: marks, sensor: sensor,
-            alerts: cardAlerts, now: now.timeIntervalSince1970, slots: slots, pause: cardPause)
+            alerts: cardAlerts, now: now.timeIntervalSince1970, slots: slots, pause: cardPause,
+            pump: PumpCard.of(pump, now: Int64(now.timeIntervalSince1970)))
     }
 
     /// The card's alert decision: the engine's state, or while mirroring the wearer's alerts the same rules over the

@@ -191,6 +191,10 @@ data class CardStyle(
     val unit: GlucoseUnit,
     /** How the trend arrow is drawn ([GraphConfig.arrows], `graph.arrowStyle`). */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
+    /** A pump card's shape body (Settings › Pump › Shape; S1 adds the setting). */
+    val pumpShape: PumpShapeKind = PumpShapeKind.DROP,
+    /** *Full at*: a fixed rate (u/h), null = twice her usual ([app.mauri.sukrara.core.model.pump.PumpUsual.full]). */
+    val pumpFullFixed: Double? = null,
 )
 
 /**

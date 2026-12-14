@@ -41,6 +41,18 @@ class CardWords private constructor(
     val waitingReading: String = r.getString(R.string.card_waiting_reading)
     val maintenance: String = r.getString(R.string.card_maintenance)
 
+    /** The active-insulin shape alone and stopped ([PumpFace]). */
+    val pumpStopped: String = r.getString(R.string.pump_stopped)
+
+    /** The shape with no pump data. */
+    val pumpNoData: String = r.getString(R.string.pump_no_data)
+
+    /** A bolus going in on the shape: "of 6.5u". */
+    fun pumpOf(amount: String): String = r.getString(R.string.pump_bolus_of, amount)
+
+    /** Old pump data: "22m ago", [ageS] seconds. */
+    fun pumpAgo(ageS: Long): String = r.getString(R.string.pump_ago, shortDuration(ageS))
+
     /** *until 23:00*: the end of LibreView's maintenance under *LibreView maintenance* ([clock] = `ClockText`). */
     fun until(clock: String): String = r.getString(R.string.card_maintenance_until, clock)
 

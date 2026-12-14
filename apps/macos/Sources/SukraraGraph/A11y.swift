@@ -42,6 +42,10 @@ public struct CardWords: Sendable {
         let appLibre, appJuggluco, appIts: String
         /// MiniMed's pump starts the new sensor: whole sentences ("on", not the app template's "in").
         let replaceOnPump, sensorEndedOnPump: String
+        /// The active-insulin shape (`PumpShape`): alone and stopped; no pump data; a bolus's "of 6.5u"; old data's
+        /// "22m ago".
+        let pumpStopped, pumpNoData: String
+        let pumpOf, pumpAgo: @Sendable (String) -> String
 
         /// The app `renew` names; nil = Sukrara itself (or the pump: its own sentences).
         func app(_ renew: SensorRenew) -> String? {
@@ -126,7 +130,8 @@ public struct CardWords: Sendable {
             readyAt: { "Ready at \($0)" }, maintenance: "LibreView maintenance", until: { "until \($0)" },
             replaceInApp: { "Replace in \($0)" },
             sensorEndedInApp: { "Ended · Replace in \($0)" }, appLibre: "Libre app", appJuggluco: "Juggluco",
-            appIts: "its app", replaceOnPump: "Replace on your pump", sensorEndedOnPump: "Ended · Replace on your pump"),
+            appIts: "its app", replaceOnPump: "Replace on your pump", sensorEndedOnPump: "Ended · Replace on your pump",
+            pumpStopped: "stopped", pumpNoData: "no data", pumpOf: { "of \($0)" }, pumpAgo: { "\($0) ago" }),
         unit: ("milligrams per decilitre", "millimoles per litre"),
         below: { "below \($0)" }, above: { "above \($0)" }, old: "old reading", inRange: "in range",
         justNow: "just now", ago: { "\($0) ago" },
@@ -174,7 +179,8 @@ public struct CardWords: Sendable {
             maintenance: "Mantenimiento de LibreView", until: { "hasta las \($0)" },
             replaceInApp: { "Cambiar en \($0)" }, sensorEndedInApp: { "Terminado · Cambiar en \($0)" },
             appLibre: "la app Libre", appJuggluco: "Juggluco", appIts: "su app", replaceOnPump: "Cambiar en tu bomba",
-            sensorEndedOnPump: "Terminado · Cambiar en tu bomba"),
+            sensorEndedOnPump: "Terminado · Cambiar en tu bomba", pumpStopped: "parada", pumpNoData: "sin datos",
+            pumpOf: { "de \($0)" }, pumpAgo: { "hace \($0)" }),
         unit: ("miligramos por decilitro", "milimoles por litro"),
         below: { "por debajo de \($0)" }, above: { "por encima de \($0)" }, old: "lectura antigua",
         inRange: "en rango", justNow: "ahora mismo", ago: { "hace \($0)" },
@@ -449,6 +455,9 @@ enum A11y {
             return metric(spec.kind, spec.range, window: spec.window, text: text, words: w)
         case let .last(info):
             return last(info, now: now, words: w)
+        case .pump:
+            // the shape's sentence is G7's (contracts/graph/spoken); no slot list holds it yet
+            return nil
         }
     }
 

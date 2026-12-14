@@ -27,7 +27,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   Connect IQ simulator instead of Garmin Connect: Q27), `GARMIN_FAKE --es apps aura,app,field|none|off` (a
   made-up Garmin Connect with one connected watch that has those Sukrara apps: home's Garmin tip, setup's Garmin step,
   the store links, #199), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp,
-  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; no surface draws it yet). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
+  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; the app panel's active-insulin shape draws it). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
   stage, sensor family or pen model is reached through the app's own flows.
   **These fake commands exist only in the emulator's debug build**: the release app never shows a glucose value, an
   alert, a treatment or a sensor state that isn't real (a release build has no DebugReceiver).
@@ -1684,6 +1684,22 @@ once).
       signed in → *Also saved on this phone › Sign out of CareLink*.
 - [ ] Spanish, dark theme, TalkBack: the sign-in, *Whose glucose?*, the status line (a polite live region) and the
       treatment rows.
+
+## Q34 Pump users
+
+docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: the debug synthetic pump (Android
+`PUMP --es state …`, Mac `SUKRARA_PUMP=…` on a fixture run; docs/DEVELOPMENT.md "The synthetic pump").
+
+- [ ] The goldens `apps/android/core/graph` `pump-states-<drop|cookie>-<theme>`, `pump-intensity-<theme>`,
+      `pump-card-<theme>` (`./gradlew :core:graph:testDebugUnitTest --tests '*PumpShapeShotsTest'` →
+      `build/goldens/`) and the Mac's (`PUMP_SHAPE_OUT=<dir> swift test --filter PumpShapeRenders`): every state of
+      docs/50's table, light and dark, drop and cookie, next to the prototype's `shape-drop3`, `shape-cookie3`,
+      `iob-intensity`, `shape-alone-rule`, `opt-q12-1` pictures; the drop's tip stays sharp, the bolus ring starts on the
+      apex with a round cap, no double opacity anywhere.
+- [ ] The synthetic pump's states (`auto`, `holding`, `pause`, `pause-over`, `stopped`, `less`, `more`, `bolus`,
+      `extended`, `old`, `lost`, both kinds): Android's app panel and the Mac's panel and widgets show the shape as the
+      main slot, rightmost, each as docs/50's table says; `PUMP --ez on false` / no pump: the card as before. The rate
+      shortens ("0.57/h") then goes on the smallest slot; old pump data strikes on its own clock, not glucose's.
 
 ## Q29 Website
 

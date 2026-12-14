@@ -355,7 +355,8 @@ object GlucoseCard {
         dedicated: Boolean,
     ): Float {
         val extra = st.last != LastPlace.OFF && (last != null || st.lastElse != null)
-        if (st.rings.isEmpty() && !extra) return 0f
+        val pump = pumpItem(st, model, pal)
+        if (st.rings.isEmpty() && !extra && pump == null) return 0f
         val size = if (st.slotDisc != null) min(box.height(), 84 * d) else min(box.height() * 0.96f, 84 * d)
         if (size < 30 * d) return 0f
         val gap = if (st.slotDisc != null) 6 * d else size * 0.14f
@@ -363,13 +364,19 @@ object GlucoseCard {
         val fit = ((box.width() * (if (dedicated) 1f else 0.55f) + gap) / (size + gap)).toInt().coerceAtMost(st.maxSlots)
         if (fit < 1) return 0f
         val (rings, fallback) = slotInputs(st, last, model, bands)
-        var items = Slots.arrange(rings, st.last, last, fallback, fit, st.unit)
+
+        // a pump card: the active-insulin shape is the main slot, the rightmost; the others share what is left
+        fun arranged(n: Int): List<SlotItem> {
+            val rest = Slots.arrange(rings, st.last, last, fallback, if (pump == null) n else n - 1, st.unit)
+            return if (pump == null) rest else listOf(pump) + rest
+        }
+        var items = arranged(fit)
         // in a box of their own every slot fits whole, the laurels' extra room included
         if (dedicated) {
             while (items.isNotEmpty() &&
                 items.size * size + (items.size - 1) * gap + Slots.extraWidth(items, size / 2) > box.width() + 0.5f
             ) {
-                items = Slots.arrange(rings, st.last, last, fallback, items.size - 1, st.unit)
+                items = arranged(items.size - 1)
             }
         }
         if (items.isEmpty()) return 0f
@@ -417,5 +424,25 @@ object GlucoseCard {
         rec.add("slots.box", box, exact = true)
         // a laurel on the leftmost slot reaches past its ring: what is left of the slots keeps clear of it too
         return box.right - (cx.last() - size / 2) + gap + Slots.leftInset(items, ringR)
+    }
+
+    /**
+     * The active-insulin shape's slot for a pump card ([CardModel.pump]); null = no pump, or a source that sends no
+     * active insulin (iLet: the rings take the places). The slots beside it show no pump state yet (G2): the shape
+     * carries every state itself, as when it is alone.
+     */
+    private fun pumpItem(
+        st: CardStyle,
+        model: CardModel,
+        pal: GraphPalette,
+    ): SlotItem.Pump? {
+        val p = model.pump ?: return null
+        val full =
+            app.mauri.sukrara.core.model.pump.PumpUsual
+                .full(p.usual, st.pumpFullFixed)
+        val face = PumpFace.of(p, st.pumpShape, model.nowS, full, emptySet(), model.words) ?: return null
+        // what the shape's colours are blended over: the surface's own ground (or its slot disc), else the card
+        val ground = PumpRgb.of(st.slotDisc ?: st.ground ?: pal.bg.takeIf { it ushr 24 == 0xFF } ?: GraphPalette.of(pal.dark).bg)
+        return SlotItem.Pump(face, PumpInks.of(face, p.peak, ground, pal))
     }
 }

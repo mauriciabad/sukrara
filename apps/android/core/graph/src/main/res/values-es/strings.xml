@@ -47,6 +47,11 @@
     <string name="card_no_reading_since">Sin lecturas desde</string>
     <string name="card_maintenance">Mantenimiento de LibreView</string>
     <string name="card_maintenance_until">hasta las %1$s</string>
+    <!-- The active-insulin shape (PumpShape): alone and stopped; no pump data; a bolus going in, "of 6.5u"; old pump data, "22m ago" -->
+    <string name="pump_stopped">parada</string>
+    <string name="pump_no_data">sin datos</string>
+    <string name="pump_bolus_of">de %1$s</string>
+    <string name="pump_ago">hace %1$s</string>
     <string name="card_sensor_ended">Sensor terminado</string>
     <string name="card_warming_up">Calentando</string>
     <string name="card_ready_at">Listo a las %1$s</string>

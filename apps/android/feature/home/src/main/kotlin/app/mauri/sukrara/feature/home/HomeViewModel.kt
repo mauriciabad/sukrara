@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
@@ -172,6 +173,9 @@ interface HomeDeps {
      * confirmed on a real sensor); null otherwise. Home asks the wearer for feedback while it is set.
      */
     val untestedSensor: Flow<String?> get() = flowOf(null)
+
+    /** THE pump hub's state (`PumpHub.state`): the panel's active-insulin shape; nothing attached = no pump. */
+    val pump: Flow<PumpState> get() = flowOf(PumpState())
 
     /** Which of [ids] came from an insulin pen (their rows say *from the pen* and open the pen entry sheet). */
     suspend fun penEntries(ids: Collection<String>): Set<String> = emptySet()
@@ -568,6 +572,9 @@ class HomeViewModel(
 
     /** The blocked features' checklist (*Allow* asks through it). */
     val featureChecks: FeatureChecksSource get() = deps.featureChecks
+
+    /** The pump hub's state for the panel's active-insulin shape (its own clock: the panel's `now` reads it). */
+    val pump: StateFlow<PumpState> = deps.pump.stateIn(viewModelScope, SharingStarted.Eagerly, PumpState())
 
     /** *Turn off* on a blocked feature's banner: its own switch goes off; the banner goes with it. */
     fun turnOff(feature: BlockedFeature) = deps.featureChecks.turnOff(feature)

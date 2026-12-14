@@ -194,7 +194,8 @@ public enum GlucoseCard {
         rec: CardLayout, dedicated: Bool
     ) -> CGFloat {
         let extra = st.last != .off && (last != nil || st.lastElse != nil)
-        guard !st.rings.isEmpty || extra else { return 0 }
+        let pump = pumpItem(st, now: now, pal)
+        guard !st.rings.isEmpty || extra || pump != nil else { return 0 }
         let size = min(box.height * 0.96, 84 * d)
         guard size >= 30 * d else { return 0 }
         let gap = size * 0.14
@@ -203,14 +204,20 @@ public enum GlucoseCard {
         guard fit >= 1 else { return 0 }
         let (rings, fallback) = slotInputs(st, last, bands, metricsOf)
         let x = box.maxX
-        var items = Slots.arrange(rings, place: st.last, last: last, fallback: fallback, max: fit)
+        // a pump card: the active-insulin shape is the main slot, the rightmost; the others share what is left
+        func arranged(_ n: Int) -> [SlotItem] {
+            let rest = Slots.arrange(
+                rings, place: st.last, last: last, fallback: fallback, max: pump == nil ? n : n - 1)
+            return pump.map { [$0] + rest } ?? rest
+        }
+        var items = arranged(fit)
         // in a box of its own every slot fits whole, the laurels' extra room included
         if dedicated {
             while !items.isEmpty
                 && CGFloat(items.count) * size + CGFloat(items.count - 1) * gap + Slots.extraWidth(items, r: size / 2)
                     > box.width + 0.5
             {
-                items = Slots.arrange(rings, place: st.last, last: last, fallback: fallback, max: items.count - 1)
+                items = arranged(items.count - 1)
             }
         }
         guard !items.isEmpty else { return 0 }
@@ -239,6 +246,23 @@ public enum GlucoseCard {
         rec.add("slots.box", box)
         // a laurel on the leftmost slot reaches past its ring: what is left of the slots keeps clear of it too
         return cx.last.map { x - ($0 - size / 2) + gap + Slots.leftInset(items, r: size / 2) } ?? 0
+    }
+
+    /// The active-insulin shape's slot for a pump card (`CardStyle.pump`); nil = no pump, or a source that sends no
+    /// active insulin (iLet: the rings take the places). The slots beside it show no pump state yet (G2): the shape
+    /// carries every state itself, as when it is alone.
+    static func pumpItem(_ st: CardStyle, now: TimeInterval, _ pal: GraphPalette) -> SlotItem? {
+        guard let p = st.pump else { return nil }
+        let full = PumpUsual.full(usual: p.usual, fixed: st.pumpFullFixed)
+        guard let face = PumpFace.of(p, kind: st.pumpShape, now: Int64(now), full: full, shown: [], words: st.words)
+        else { return nil }
+        return .pump(face, PumpInks.of(face, peak: p.peak, ground: pumpGround(st, pal), pal))
+    }
+
+    /// What the shape's colours are blended over: the surface's own ground, else the palette's card (opaque).
+    static func pumpGround(_ st: CardStyle, _ pal: GraphPalette) -> PumpRgb {
+        if let g = st.ground { return PumpRgb(g) }
+        return PumpRgb(pal.bg.alpha > 0.99 ? pal.bg : GraphPalette.of(dark: pal.dark).bg)
     }
 
     /// A card without a value: the reading's time centred over the top of the chart's `plot` on a background pill,
@@ -883,11 +907,14 @@ public struct CardData: Sendable, Equatable, Codable {
     /// The slots' numbers counted over the stored history (`SlotNumbers.of`), so every surface shows the same 7 / 14 /
     /// 30-day rings whatever stretch of `readings` it draws; nil = counted from `readings`.
     public var slots: SlotNumbers?
+    /// A pump card's active insulin and state (`PumpCard.of`): the shape takes the main slot; nil = no pump.
+    public var pump: PumpCard?
 
     public init(
         readings: [GraphReading], marks: [GraphMark] = [], sensor: SensorInfo? = nil, alerts: CardAlerts = .none,
-        now: TimeInterval, slots: SlotNumbers? = nil, pause: CardPause? = nil
+        now: TimeInterval, slots: SlotNumbers? = nil, pause: CardPause? = nil, pump: PumpCard? = nil
     ) {
+        self.pump = pump
         self.readings = readings
         self.marks = marks
         self.sensor = sensor
@@ -995,7 +1022,8 @@ extension GlucoseCard {
             tinted
             ? Self.palette(surface, dark: true, contrast: contrast).tinted()
             : Self.palette(surface, dark: dark, contrast: contrast)
-        var style = surface.style(config, overrides, sensor: data.sensor, pause: data.pause, words: words)
+        var style = surface.style(
+            config, overrides, sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
         style.unit = unit
         let img = image(
             size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style, palette,
@@ -1023,7 +1051,8 @@ extension GlucoseCard {
                 surface: surface, size: size, config: config, overrides: overrides, data: data, unit: unit,
                 dark: dark, tinted: true, scale: scale, overflow: overflow, words: words)
         }
-        var style = surface.style(config, overrides, sensor: data.sensor, pause: data.pause, words: words)
+        var style = surface.style(
+            config, overrides, sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
         style.unit = unit
         return image(
             size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style,
@@ -1087,7 +1116,8 @@ extension GlucoseCard {
         surface: CardSurface, size: CGSize, config: GraphConfig, data: CardData, unit: GlucoseUnit, dark: Bool,
         scale: CGFloat = 2, view: ChartView? = nil, contrast: Bool = false, words: CardWords = .current
     ) -> Picture {
-        var style = surface.style(config, PlaceOverrides(), sensor: data.sensor, pause: data.pause, words: words)
+        var style = surface.style(
+            config, PlaceOverrides(), sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
         style.unit = unit
         let r = render(
             size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style,
@@ -1119,7 +1149,8 @@ extension GlucoseCard {
         overrides: PlaceOverrides = PlaceOverrides(), data: CardData, unit: GlucoseUnit, dark: Bool,
         words: CardWords = .current
     ) {
-        var style = surface.style(config, overrides, sensor: data.sensor, pause: data.pause, words: words)
+        var style = surface.style(
+            config, overrides, sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
         style.unit = unit
         draw(
             ctx, size: size, readings: data.readings, marks: data.marks, now: data.now, style,
@@ -1150,6 +1181,7 @@ extension GlucoseCard {
     ) -> String {
         A11y.card(
             data, unit: unit, surface: surface,
-            style: surface.style(config, overrides, sensor: data.sensor, pause: data.pause, words: words), words: words)
+            style: surface.style(
+                config, overrides, sensor: data.sensor, pause: data.pause, pump: data.pump, words: words), words: words)
     }
 }

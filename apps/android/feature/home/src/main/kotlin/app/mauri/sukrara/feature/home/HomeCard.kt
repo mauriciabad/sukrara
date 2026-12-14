@@ -94,6 +94,7 @@ import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.GraphPlace
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.SensorBadge
 import app.mauri.sukrara.graph.SensorInfo
 import app.mauri.sukrara.graph.SensorLife
@@ -155,6 +156,7 @@ internal fun panelModel(
     words: CardWords,
     sensor: SensorInfo? = glucose.sensor.cardSensor(now, SensorRenew.of(glucose.spec)),
     older: List<GlucosePoint> = emptyList(),
+    pump: PumpCard? = null,
 ): CardModel =
     CardModel(
         readings = points,
@@ -167,6 +169,7 @@ internal fun panelModel(
         // each slot's window counted once per reading, not per scrolled frame (a window past the 31 days with the older)
         metricsOf = MetricsCache(points, now.epochSecond, older),
         pause = glucose.cardPause(),
+        pump = pump,
     )
 
 /**
@@ -200,6 +203,8 @@ fun PanelCard(
     height: Dp = CARD_HEIGHT,
     /** The stored days before [history] (up to 90): a metric set over more than 31 days counts them. */
     older: List<GlucosePoint> = emptyList(),
+    /** A pump card's active insulin and state ([PumpCard.of]): the shape in the main slot; null = no pump. */
+    pump: PumpCard? = null,
 ) {
     val resources = LocalContext.current.resources
     val words = remember(resources) { CardWords.of(resources) }
@@ -212,8 +217,8 @@ fun PanelCard(
     val quiet = glucose.alerts.treatmentQuiet
     val sensor = glucose.sensor.cardSensor(now, SensorRenew.of(glucose.spec))
     val model =
-        remember(points, treatments, nowS, words, status, quiet, sensor, older) {
-            panelModel(glucose, points, treatments, now, words, sensor, older)
+        remember(points, treatments, nowS, words, status, quiet, sensor, older, pump) {
+            panelModel(glucose, points, treatments, now, words, sensor, older, pump)
         }
     val style = remember(config) { config.appPanelStyle() }
     val description = remember(model, style) { A11y.card(model, style, CardSurface.APP_PANEL) }

@@ -346,6 +346,12 @@ struct CardStyle {
     /// The language the card's words are drawn in (the pill, the slots' periods, the value's place); the chart's are
     /// `graph.words`, set together by `speaking`.
     var words: CardWords = .en
+    /// A pump card's active insulin and state (`CardData.pump`): the shape takes the main slot; nil = no pump.
+    var pump: PumpCard? = nil
+    /// The shape's body (Settings › Pump › Shape; S1 adds the setting).
+    var pumpShape: PumpShapeKind = .drop
+    /// *Full at*: a fixed rate (u/h), nil = twice her usual (`PumpUsual.full`).
+    var pumpFullFixed: Double? = nil
 
     /// This style drawing its words (the card's and its chart's) in `w`.
     func speaking(_ w: CardWords) -> CardStyle {

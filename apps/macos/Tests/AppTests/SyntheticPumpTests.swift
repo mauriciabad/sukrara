@@ -103,12 +103,16 @@ import Testing
         for _ in 0..<500 where model.pump.status == nil { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(model.pump.source?.id == SyntheticPump.id)
         #expect(model.pump.now(now, params: params)?.rate.flow == .paused)
+        // the card's main slot takes the hub's pump (docs/54 G1)
+        #expect(model.cardData.pump?.flow == .paused)
         model.attachPump(SyntheticPump(states: ["bolus"], clock: { at }))
         for _ in 0..<500 where model.pump.status?.bolus == nil { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(model.pump.now(now, params: params)?.overrides.first?.kind == .bolus)
+        #expect(model.cardData.pump?.bolus != nil)
         #expect(model.pump.attached == [SyntheticPump.id])
         model.detachPump(SyntheticPump.id)
         #expect(model.pump == .none)
+        #expect(model.cardData.pump == nil)
         await model.stop()
     }
 }

@@ -1387,6 +1387,7 @@ class AppGraph(
             clock = clock,
             scope = scope,
             glucose = monitor.hub.state,
+            pump = monitor.pumpHub.state,
             graphConfig = graphConfig,
             storedHistory = monitor.storedHistory,
             olderHistory = monitor.olderHistory,

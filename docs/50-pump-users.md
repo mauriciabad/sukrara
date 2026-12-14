@@ -443,6 +443,29 @@ hub"). The debug builds' synthetic pump drives every state (`synthetic.json`). D
 - **15 days in memory** per source (her typical peak looks back 14), each part's newest session always; A3 stores them.
 - **Defaults until S1:** window 30 min, corrections on, *Full at* = twice her usual, the day from 07:00.
 
+**G1, the active-insulin shape (landed, reachable through the debug synthetic pump):** Android `:core:graph` and Mac
+`SukraraGraph` draw the drop / cookie from `PumpCard` (the renderer's pump input, built from the pump hub's state by
+`PumpCard.of`; Android's app panel and every Mac card read it) in the card's main slot, the rightmost, with every state of the table above; both decide every
+case of [`contracts/graph/pump/shape.json`](../contracts/graph/pump/shape.json) the same (tone, contrast, faces).
+Details decided for her:
+
+- **Old and lost:** the hub's freshness (A2): struck with "22m ago" once old, "no data" once lost (1 h by default):
+  a struck number from hours ago says nothing safe about insulin aboard now.
+- **No live rate vs no scale:** no live rate takes the neutral form and drops the rate line; a known rate with no
+  *Full at* yet (under a day of data, no fixed rate) keeps the neutral form but shows the rate, since the number is
+  still true.
+- **Alone until G2:** no slot shows a pump state yet, so the shape carries every state itself (the octagons' fills,
+  "stopped", a mode's icon, a bolus's outside ring). The icon of a mode alone sits over the number in place of the
+  rate line, as the prototype draws it; its ink fits 0.5 R.
+- **Icons:** Material Symbols Rounded, filled, on both apps (pause, `directions_run`, `front_hand`, `bedtime`,
+  `rocket_launch`, a half-filled `shield`), so the two apps draw the same marks; drawn by their ink.
+- **The bolus's number** keeps one decimal ("3.0"), the pump's own count-up; "of 6.5u" is written as active insulin.
+- **Words** ("stopped", "no data", "of 6.5u", "22m ago") are the card's (`words.json`, en / es: "parada", "sin
+  datos", "de 6,5u", "hace 22 min").
+- **Not yet:** the rate shortening on the smallest slots is drawn but not pinned (font-dependent); the shape isn't in
+  the spoken sentence or the Live Update's texts (G7, S5); Android's widgets, notification and lock screen don't read
+  the hub yet (G7).
+
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
 alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the

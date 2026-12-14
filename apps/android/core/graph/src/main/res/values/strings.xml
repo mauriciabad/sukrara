@@ -52,6 +52,11 @@
     <string name="card_maintenance">LibreView maintenance</string>
     <!-- %1$s = its end as a clock time (23:00) -->
     <string name="card_maintenance_until">until %1$s</string>
+    <!-- The active-insulin shape (PumpShape): alone and stopped; no pump data; a bolus going in, "of 6.5u"; old pump data, "22m ago" -->
+    <string name="pump_stopped">stopped</string>
+    <string name="pump_no_data">no data</string>
+    <string name="pump_bolus_of">of %1$s</string>
+    <string name="pump_ago">%1$s ago</string>
     <string name="card_sensor_ended">Sensor ended</string>
     <string name="card_warming_up">Warming up</string>
     <string name="card_ready_at">Ready at %1$s</string>

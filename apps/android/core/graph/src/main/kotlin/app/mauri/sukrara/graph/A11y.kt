@@ -252,6 +252,11 @@ object A11y {
             is SlotItem.Last -> {
                 last(item.info, now, w)
             }
+
+            // the shape's sentence is G7's (contracts/graph/spoken); no slot list holds it yet
+            is SlotItem.Pump -> {
+                null
+            }
         }
 
     /**

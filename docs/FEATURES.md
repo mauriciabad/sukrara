@@ -1730,6 +1730,31 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 
 **States and exits**: *scrolled into the past* (Android panel, Mac dropdown) → the **Now** pill (tap / click; Android also a TalkBack action) eases back to now; the Mac dropdown opens at now again. *A muted level alert* → the tonal pill opens its ways out (Alerts › States and exits). *Eat carbs* / *Take insulin* (where this device can add treatments) → the pill opens Add treatment (THE kinds' order's field focused); Cancel, back or Escape closes it with nothing saved, back where the user was (TalkBack / VoiceOver: a button). *Sensor ended* → the *Replace sensor* pill opens the new-sensor flow (wearer).
 
+## Insulin pump (both apps)
+
+docs/50 (the design), docs/54 (the plan, milestone by milestone). No person reaches this yet: no pump source exists
+until I1 (Nightscout) and I2 (MiniMed). Debug builds draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic
+pump"): the pump hub feeds Android's app panel and every Mac card (the other Android surfaces follow in G7).
+
+- **The active-insulin shape** (G1, Android `:core:graph` `PumpShape`, Mac `SukraraGraph` `PumpShape`): on a card
+  with pump data the main slot, the rightmost, is a drop (the default) or a cookie: the number is the pump's own
+  active insulin (2 decimals under 1u, 1 from 1u, the source's minus), the fill is that insulin on a log curve
+  (her typical daily peak's scale, full at 2.5 × it), the point (drop) or the ruffle (cookie) is what goes in now
+  against *Full at* (twice her usual), and the line under the number is that rate ("0.57u/h", its units a step
+  quieter). Text is navy or white by APCA, with WCAG floors (number 3:1, digits 4.5:1, units 2.5:1). States: 0u and a
+  minus hollow; the pump holding basal back a round body with "0u/h"; paused / stopped an octagon ("0u/h" beside its
+  slot, alone the grey octagon with ❙❙ or the red octagon with "stopped"); a mode alone its icon over the number;
+  old data grey and struck with "22m ago"; no data one dashed ring with "--"; no live rate the neutral form with no
+  rate line; a bolus alone the outside ring filling with "3.0 of 6.5u"; an extended bolus alone the outside ring with
+  its time left; iLet (no active insulin sent) no shape. The other slots keep their order beside it (G2 adds the
+  pump's own). Shape and *Full at* are renderer inputs (`CardStyle.pumpShape` / `pumpFullFixed`); their settings come
+  with S1 / S2.
+
+**States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
+(the shape follows the data; nothing to dismiss). *Old* / *no data* leave as soon as fresh pump data arrives. The
+shape's body changes with *Shape* (S2). With no pump source attached the card is the glucose card it always was; the
+debug synthetic pump and later the integrations (I1, I2) attach one.
+
 ## Metrics beside the value
 
 <p>

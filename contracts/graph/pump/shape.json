@@ -1,0 +1,1389 @@
+{
+ "about": "The active-insulin shape (docs/50 \"The active-insulin shape\", docs/54 G1), run by Android's PumpShapeFixtureTest (:core:graph) and the Mac's PumpShapeFixtureTests (GraphTests). tone: the log fill of active insulin v over the card's ground for her typical peak, its L*, the text picked by APCA (navy #02060D-ish or white) and the WCAG ratios / APCA Lc of the number, the rate's digits and its unit (floors: number >= 3:1, digits >= 4.5:1 or Lc 60, units >= 2.5:1 or Lc 45; each app also sweeps 0-15u). border: the low fill's border weight. size: the number's size x the text radius by its length. faces: a card (times in seconds before now; old from 300 s and lost from 3600 s, PumpFresh's defaults; flow and overrides are contracts/pump/model.json ids; bolus = [delivered, programmed]; extended = [seconds left, length]) with the shape kind, *Full at*'s fixed rate (else twice usual), the pump states a slot beside shows (shown) and the language -> what the shape shows (null = no shape).",
+ "grounds": {
+  "light": "#FFFFFF",
+  "dark": "#1C1C1E"
+ },
+ "base": "#1A62D6",
+ "tone": [
+  {
+   "theme": "light",
+   "peak": 5,
+   "v": 0,
+   "strength": 0,
+   "lstar": 100.0,
+   "fill": "#FFFFFF",
+   "ink": "navy",
+   "inkHex": "#02060D",
+   "rate": "#5A5D62",
+   "unit": "#A0A2A4",
+   "ratio": {
+    "number": 20.32,
+    "rate": 6.6,
+    "unit": 2.57
+   },
+   "lc": {
+    "number": 106.0,
+    "rate": 82.7,
+    "unit": 50.3
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 5,
+   "v": 0.25,
+   "strength": 0.1244,
+   "lstar": 92.9,
+   "fill": "#E3EBFA",
+   "ink": "navy",
+   "inkHex": "#02060D",
+   "rate": "#505660",
+   "unit": "#8E95A1",
+   "ratio": {
+    "number": 17.0,
+    "rate": 6.16,
+    "unit": 2.51
+   },
+   "lc": {
+    "number": 93.9,
+    "rate": 73.6,
+    "unit": 44.7
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 5,
+   "v": 0.5,
+   "strength": 0.2127,
+   "lstar": 87.9,
+   "fill": "#CEDEF6",
+   "ink": "navy",
+   "inkHex": "#02060D",
+   "rate": "#49515F",
+   "unit": "#7C8799",
+   "ratio": {
+    "number": 14.88,
+    "rate": 5.83,
+    "unit": 2.65
+   },
+   "lc": {
+    "number": 85.7,
+    "rate": 67.3,
+    "unit": 43.5
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 5,
+   "v": 1,
+   "strength": 0.3372,
+   "lstar": 80.8,
+   "fill": "#B2CAF1",
+   "ink": "navy",
+   "inkHex": "#02060D",
+   "rate": "#3F4B5D",
+   "unit": "#6B7C96",
+   "ratio": {
+    "number": 12.21,
+    "rate": 5.34,
+    "unit": 2.56
+   },
+   "lc": {
+    "number": 74.5,
+    "rate": 58.9,
+    "unit": 38.0
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 5,
+   "v": 2,
+   "strength": 0.494,
+   "lstar": 71.8,
+   "fill": "#8EB1EB",
+   "ink": "navy",
+   "inkHex": "#02060D",
+   "rate": "#33425B",
+   "unit": "#52698C",
+   "ratio": {
+    "number": 9.36,
+    "rate": 4.68,
+    "unit": 2.58
+   },
+   "lc": {
+    "number": 61.2,
+    "rate": 48.8,
+    "unit": 33.3
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 5,
+   "v": 4,
+   "strength": 0.6744,
+   "lstar": 61.5,
+   "fill": "#6595E3",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#FBFCFE",
+   "unit": "#E4ECFA",
+   "ratio": {
+    "number": 3.01,
+    "rate": 2.94,
+    "unit": 2.54
+   },
+   "lc": {
+    "number": 62.1,
+    "rate": 60.2,
+    "unit": 49.5
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 5,
+   "v": 8,
+   "strength": 0.8696,
+   "lstar": 50.7,
+   "fill": "#3876DB",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#E1EBFA",
+   "unit": "#AFC8F1",
+   "ratio": {
+    "number": 4.37,
+    "rate": 3.62,
+    "unit": 2.58
+   },
+   "lc": {
+    "number": 75.3,
+    "rate": 61.5,
+    "unit": 40.1
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 5,
+   "v": 12.6,
+   "strength": 1,
+   "lstar": 44.0,
+   "fill": "#1A62D6",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#E2EBFA",
+   "unit": "#8DB1EB",
+   "ratio": {
+    "number": 5.58,
+    "rate": 4.67,
+    "unit": 2.54
+   },
+   "lc": {
+    "number": 82.5,
+    "rate": 69.2,
+    "unit": 33.7
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 2,
+   "v": 0.5,
+   "strength": 0.3845,
+   "lstar": 78.1,
+   "fill": "#A7C3EF",
+   "ink": "navy",
+   "inkHex": "#02060D",
+   "rate": "#3B485C",
+   "unit": "#657795",
+   "ratio": {
+    "number": 11.29,
+    "rate": 5.14,
+    "unit": 2.52
+   },
+   "lc": {
+    "number": 70.4,
+    "rate": 55.8,
+    "unit": 35.9
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 2,
+   "v": 3,
+   "strength": 0.851,
+   "lstar": 51.7,
+   "fill": "#3C79DC",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#E2EBFA",
+   "unit": "#B1CAF1",
+   "ratio": {
+    "number": 4.22,
+    "rate": 3.51,
+    "unit": 2.52
+   },
+   "lc": {
+    "number": 74.2,
+    "rate": 60.6,
+    "unit": 39.6
+   }
+  },
+  {
+   "theme": "light",
+   "peak": 12,
+   "v": 6,
+   "strength": 0.5499,
+   "lstar": 68.6,
+   "fill": "#81A9E8",
+   "ink": "navy",
+   "inkHex": "#02060D",
+   "rate": "#2B3B54",
+   "unit": "#4B638B",
+   "ratio": {
+    "number": 8.47,
+    "rate": 4.73,
+    "unit": 2.52
+   },
+   "lc": {
+    "number": 56.8,
+    "rate": 46.9,
+    "unit": 30.9
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 5,
+   "v": 0,
+   "strength": 0,
+   "lstar": 10.3,
+   "fill": "#1C1C1E",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#B0B0B0",
+   "unit": "#606062",
+   "ratio": {
+    "number": 17.01,
+    "rate": 7.81,
+    "unit": 2.71
+   },
+   "lc": {
+    "number": 106.3,
+    "rate": 57.7,
+    "unit": 19.0
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 5,
+   "v": 0.25,
+   "strength": 0.1244,
+   "lstar": 14.4,
+   "fill": "#1C2535",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#AFB3B8",
+   "unit": "#606672",
+   "ratio": {
+    "number": 15.43,
+    "rate": 7.31,
+    "unit": 2.68
+   },
+   "lc": {
+    "number": 105.0,
+    "rate": 58.0,
+    "unit": 20.1
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 5,
+   "v": 0.5,
+   "strength": 0.2127,
+   "lstar": 17.4,
+   "fill": "#1C2B45",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#AFB5BE",
+   "unit": "#606B7D",
+   "ratio": {
+    "number": 14.2,
+    "rate": 6.88,
+    "unit": 2.62
+   },
+   "lc": {
+    "number": 103.8,
+    "rate": 57.9,
+    "unit": 20.6
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 5,
+   "v": 1,
+   "strength": 0.3372,
+   "lstar": 21.7,
+   "fill": "#1B345C",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#AFB8C6",
+   "unit": "#60718D",
+   "ratio": {
+    "number": 12.45,
+    "rate": 6.22,
+    "unit": 2.5
+   },
+   "lc": {
+    "number": 101.6,
+    "rate": 57.2,
+    "unit": 21.0
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 5,
+   "v": 2,
+   "strength": 0.494,
+   "lstar": 27.1,
+   "fill": "#1B3F79",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#AFBCD0",
+   "unit": "#6B82A8",
+   "ratio": {
+    "number": 10.38,
+    "rate": 5.39,
+    "unit": 2.66
+   },
+   "lc": {
+    "number": 97.8,
+    "rate": 55.5,
+    "unit": 25.1
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 5,
+   "v": 4,
+   "strength": 0.6744,
+   "lstar": 33.2,
+   "fill": "#1B4B9A",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#AFC0DC",
+   "unit": "#708FC0",
+   "ratio": {
+    "number": 8.32,
+    "rate": 4.52,
+    "unit": 2.52
+   },
+   "lc": {
+    "number": 92.9,
+    "rate": 52.9,
+    "unit": 26.3
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 5,
+   "v": 8,
+   "strength": 0.8696,
+   "lstar": 39.7,
+   "fill": "#1A59BE",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#CCDAF0",
+   "unit": "#81A4DB",
+   "ratio": {
+    "number": 6.54,
+    "rate": 4.61,
+    "unit": 2.57
+   },
+   "lc": {
+    "number": 86.9,
+    "rate": 62.2,
+    "unit": 31.1
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 5,
+   "v": 12.6,
+   "strength": 1,
+   "lstar": 44.0,
+   "fill": "#1A62D6",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#E2EBFA",
+   "unit": "#8DB1EB",
+   "ratio": {
+    "number": 5.58,
+    "rate": 4.67,
+    "unit": 2.54
+   },
+   "lc": {
+    "number": 82.5,
+    "rate": 69.2,
+    "unit": 33.7
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 2,
+   "v": 0.5,
+   "strength": 0.3845,
+   "lstar": 23.3,
+   "fill": "#1B3765",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#AFB9C9",
+   "unit": "#657897",
+   "ratio": {
+    "number": 11.8,
+    "rate": 5.96,
+    "unit": 2.63
+   },
+   "lc": {
+    "number": 100.5,
+    "rate": 56.7,
+    "unit": 23.2
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 2,
+   "v": 3,
+   "strength": 0.851,
+   "lstar": 39.1,
+   "fill": "#1A58BB",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#C6D5EE",
+   "unit": "#81A3D9",
+   "ratio": {
+    "number": 6.69,
+    "rate": 4.51,
+    "unit": 2.6
+   },
+   "lc": {
+    "number": 87.5,
+    "rate": 60.1,
+    "unit": 31.3
+   }
+  },
+  {
+   "theme": "dark",
+   "peak": 12,
+   "v": 6,
+   "strength": 0.5499,
+   "lstar": 29.0,
+   "fill": "#1B4283",
+   "ink": "white",
+   "inkHex": "#FFFFFF",
+   "rate": "#AFBDD4",
+   "unit": "#6B84AF",
+   "ratio": {
+    "number": 9.7,
+    "rate": 5.1,
+    "unit": 2.57
+   },
+   "lc": {
+    "number": 96.3,
+    "rate": 54.8,
+    "unit": 24.9
+   }
+  }
+ ],
+ "border": [
+  {
+   "v": 0,
+   "weight": 1
+  },
+  {
+   "v": 0.1,
+   "weight": 0.8738
+  },
+  {
+   "v": 0.25,
+   "weight": 0.417
+  },
+  {
+   "v": 0.4,
+   "weight": 0.0343
+  },
+  {
+   "v": 0.45,
+   "weight": 0
+  },
+  {
+   "v": 2,
+   "weight": 0
+  }
+ ],
+ "size": [
+  {
+   "text": "0",
+   "size": 0.98
+  },
+  {
+   "text": "−1",
+   "size": 0.86
+  },
+  {
+   "text": "2.4",
+   "size": 0.74
+  },
+  {
+   "text": "0.25",
+   "size": 0.62
+  },
+  {
+   "text": "12.6",
+   "size": 0.62
+  },
+  {
+   "text": "−0.25",
+   "size": 0.52
+  },
+  {
+   "text": "123.4",
+   "size": 0.52
+  }
+ ],
+ "faces": [
+  {
+   "name": "fresh: the fill, the point at her usual, the rate",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "cookie: the same states, only the outline",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "kind": "cookie",
+   "expect": {
+    "outline": "cookie",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "low active insulin: the border fades in under 0.45u",
+   "card": {
+    "iob": 0.25,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "fade",
+    "main": "0.25",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "0u: hollow, the band in the insulin tone",
+   "card": {
+    "iob": 0,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "ground",
+    "border": "band",
+    "main": "0",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "negative: hollow with the source's minus",
+   "card": {
+    "iob": -0.3,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "ground",
+    "border": "band",
+    "main": "−0.3",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "a lot going in: the point full at twice her usual",
+   "card": {
+    "iob": 2.4,
+    "rate": 1.4,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 1,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": "1.4u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "half her usual",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.285,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.25,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": "0.29u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "Full at a fixed rate",
+   "card": {
+    "iob": 2.4,
+    "rate": 1,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "fixed": 4,
+   "expect": {
+    "outline": "drop",
+    "level": 0.25,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": "1u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "no live rate: the neutral form, no rate line",
+   "card": {
+    "iob": 2.4,
+    "rate": null,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": null,
+    "underKind": "none",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "no usual yet: the neutral form keeps the rate",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": null,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "holding: the round body, 0u/h, no icon",
+   "card": {
+    "iob": 1.8,
+    "rate": 0,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "holding"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0,
+    "body": "insulin",
+    "border": "none",
+    "main": "1.8",
+    "under": "0u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "old: grey, struck, 22m ago",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 1320,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "old",
+    "border": "none",
+    "main": "2.4",
+    "under": "22m ago",
+    "underKind": "word",
+    "strike": true,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "old in Spanish",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 1320,
+    "flow": "flowing"
+   },
+   "locale": "es",
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "old",
+    "border": "none",
+    "main": "2,4",
+    "under": "hace 22 min",
+    "underKind": "word",
+    "strike": true,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "shown": []
+  },
+  {
+   "name": "no data: one dashed ring, --",
+   "card": {
+    "iob": null,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "missing",
+    "border": "dashed",
+    "main": "--",
+    "under": "no data",
+    "underKind": "word",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "no data once lost (1 h by default)",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 3600,
+    "flow": "flowing"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "missing",
+    "border": "dashed",
+    "main": "--",
+    "under": "no data",
+    "underKind": "word",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "iLet sends no active insulin: no shape",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "sendsIob": false
+   },
+   "expect": null,
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "paused alone: the grey octagon, the pause icon",
+   "card": {
+    "iob": 0.9,
+    "rate": 0,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "paused",
+    "overrides": [
+     "paused"
+    ]
+   },
+   "expect": {
+    "outline": "octagon",
+    "level": 0,
+    "body": "paused",
+    "border": "none",
+    "main": "0.9",
+    "under": null,
+    "underKind": "none",
+    "icon": "paused",
+    "strike": false,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "paused beside its slot: the octagon on the insulin fill, 0u/h",
+   "card": {
+    "iob": 0.9,
+    "rate": 0,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "paused",
+    "overrides": [
+     "paused"
+    ]
+   },
+   "shown": [
+    "paused"
+   ],
+   "expect": {
+    "outline": "octagon",
+    "level": 0,
+    "body": "insulin",
+    "border": "none",
+    "main": "0.9",
+    "under": "0u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en"
+  },
+  {
+   "name": "stopped alone: the red octagon, stopped",
+   "card": {
+    "iob": 1.8,
+    "rate": 0,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "stopped",
+    "overrides": [
+     "stopped"
+    ]
+   },
+   "expect": {
+    "outline": "octagon",
+    "level": 0,
+    "body": "stopped",
+    "border": "none",
+    "main": "1.8",
+    "under": "stopped",
+    "underKind": "word",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "pause over alone: as stopped",
+   "card": {
+    "iob": 0.6,
+    "rate": 0,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "pauseOver",
+    "overrides": [
+     "pauseOver"
+    ]
+   },
+   "expect": {
+    "outline": "octagon",
+    "level": 0,
+    "body": "stopped",
+    "border": "none",
+    "main": "0.6",
+    "under": "stopped",
+    "underKind": "word",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "stopped beside its slot: the insulin fill, 0u/h",
+   "card": {
+    "iob": 1.8,
+    "rate": 0,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "stopped",
+    "overrides": [
+     "stopped"
+    ]
+   },
+   "shown": [
+    "stopped"
+   ],
+   "expect": {
+    "outline": "octagon",
+    "level": 0,
+    "body": "insulin",
+    "border": "none",
+    "main": "1.8",
+    "under": "0u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en"
+  },
+  {
+   "name": "stopped and old: old data's grey drop",
+   "card": {
+    "iob": 2.4,
+    "rate": 0,
+    "usual": 0.57,
+    "age": 1320,
+    "flow": "stopped"
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0,
+    "body": "old",
+    "border": "none",
+    "main": "2.4",
+    "under": "22m ago",
+    "underKind": "word",
+    "strike": true,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "a mode alone: its icon on the insulin fill, no rate line",
+   "card": {
+    "iob": 0.3,
+    "rate": 0.34,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "overrides": [
+     "less"
+    ]
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.3,
+    "body": "insulin",
+    "border": "fade",
+    "main": "0.3",
+    "under": null,
+    "underKind": "none",
+    "icon": "less",
+    "strike": false,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "a mode beside its slot: no icon",
+   "card": {
+    "iob": 0.3,
+    "rate": 0.34,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "overrides": [
+     "less"
+    ]
+   },
+   "shown": [
+    "less"
+   ],
+   "expect": {
+    "outline": "drop",
+    "level": 0.3,
+    "body": "insulin",
+    "border": "fade",
+    "main": "0.3",
+    "under": "0.34u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en"
+  },
+  {
+   "name": "more insulin alone: the rocket",
+   "card": {
+    "iob": 2.2,
+    "rate": 0.91,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "overrides": [
+     "more"
+    ]
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.8,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.2",
+    "under": null,
+    "underKind": "none",
+    "icon": "more",
+    "strike": false,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "a logged treatment beside doesn't count as a pump state",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "overrides": [
+     "limited"
+    ]
+   },
+   "shown": [
+    "treatment"
+   ],
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": null,
+    "underKind": "none",
+    "icon": "limited",
+    "strike": false,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en"
+  },
+  {
+   "name": "a bolus alone: A · outside, 3.0 of 6.5u",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "bolus": [
+     3,
+     6.5
+    ],
+    "overrides": [
+     "bolus"
+    ]
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "ring",
+    "main": "3.0",
+    "under": "of 6.5u",
+    "underKind": "word",
+    "ring": 0.4615,
+    "strike": false,
+    "icon": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "a bolus in its slot: the shape keeps active insulin",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "bolus": [
+     3,
+     6.5
+    ],
+    "overrides": [
+     "bolus"
+    ]
+   },
+   "shown": [
+    "bolus"
+   ],
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.4",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en"
+  },
+  {
+   "name": "an extended bolus alone: the outside ring with the time left",
+   "card": {
+    "iob": 2.7,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "extended": [
+     3720,
+     7200
+    ],
+    "overrides": [
+     "extended"
+    ]
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "ring",
+    "main": "2.7",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "ring": 0.5167,
+    "strike": false,
+    "icon": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
+  },
+  {
+   "name": "an extended bolus in its slot",
+   "card": {
+    "iob": 2.7,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "extended": [
+     3720,
+     7200
+    ],
+    "overrides": [
+     "extended"
+    ]
+   },
+   "shown": [
+    "extended"
+   ],
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "none",
+    "main": "2.7",
+    "under": "0.57u/h",
+    "underKind": "rate",
+    "strike": false,
+    "icon": null,
+    "ring": null
+   },
+   "kind": "drop",
+   "locale": "en"
+  },
+  {
+   "name": "a bolus in Spanish",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "bolus": [
+     3,
+     6.5
+    ]
+   },
+   "locale": "es",
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "ring",
+    "main": "3,0",
+    "under": "de 6,5u",
+    "underKind": "word",
+    "ring": 0.4615,
+    "strike": false,
+    "icon": null
+   },
+   "kind": "drop",
+   "shown": []
+  }
+ ]
+}

@@ -35,6 +35,8 @@ data class CardModel(
     val metricsOf: ((RingSpec, Bands) -> GlucoseMetrics)? = null,
     /** The source waits for LibreView's maintenance to end (contracts/graph/layout/scenes.json `pause`); null = it doesn't. */
     val pause: CardPause? = null,
+    /** A pump card's active insulin and state ([PumpCard.of]): the shape takes the main slot; null = no pump. */
+    val pump: PumpCard? = null,
 ) {
     val latest: GlucosePoint? by lazy { readings.maxByOrNull { it.t } }
 

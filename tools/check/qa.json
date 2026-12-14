@@ -46,6 +46,9 @@
                "apps/android/feature/sharing/src/main/kotlin/app/mauri/sukrara/feature/sharing/setup/MiniMed*",
                "apps/android/app/src/main/kotlin/app/mauri/sukrara/AppCareLink.kt",
                "contracts/sources/minimed/*", "tools/minimed-fake/*"],
-     "qa": ["Q33 MiniMed source"]}
+     "qa": ["Q33 MiniMed source"]},
+    {"paths": ["apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/Pump*",
+               "apps/macos/Sources/SukraraGraph/Pump*", "contracts/graph/pump/*"],
+     "qa": ["Q34 Pump users"]}
   ]
 }

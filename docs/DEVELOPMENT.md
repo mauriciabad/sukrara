@@ -401,7 +401,7 @@ loopback (any stub answering Nightscout's API); such a run keeps its accounts in
 **The synthetic pump** (docs/54 A2, [`contracts/pump/synthetic.json`](../contracts/pump/synthetic.json)): nine
 made-up days ending now, as a dose-only pump-run 780G-like source (`pump`) or a phone-run loop reporting rates
 (`loop`), with any of its 32 states on top (comma-separated; every delivery, automation, mode, bolus, link and part
-state). It feeds the pump hub only: no surface draws it yet. Android: `PUMP --es state bolus,set-late [--es kind
+state). It feeds the pump hub; the active-insulin shape draws it on Android's app panel and every Mac card (G1). Android: `PUMP --es state bolus,set-late [--es kind
 loop]` attaches it until `PUMP --ez on false` or the process ends, and every `PUMP` logs the hub's state (`PUMP --ez
 dump true` only logs it): `adb logcat -s SukraraDebug`. Mac: `sukrara-snap pump <dir>` writes every state of both
 kinds as the hub reads it (`pump.txt`), and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1 SUKRARA_PUMP=pause@loop` feeds a fixture

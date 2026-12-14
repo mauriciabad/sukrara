@@ -102,6 +102,7 @@ import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.designsystem.alerts.MuteAllState
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -148,6 +149,7 @@ import app.mauri.sukrara.graph.A11y
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GlucoseLook
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.SensorRenew
 import app.mauri.sukrara.graph.StatusBadge
 import app.mauri.sukrara.graph.TreatmentKindMark
@@ -173,6 +175,7 @@ fun HomeScreen(
     val penQuestions by viewModel.penQuestions.collectAsStateWithLifecycle()
     val penRead by viewModel.penRead.collectAsStateWithLifecycle()
     val report by viewModel.report.collectAsStateWithLifecycle()
+    val pump by viewModel.pump.collectAsStateWithLifecycle()
     val allowFeature = rememberAllowFeature(viewModel.featureChecks)
     HomeContent(
         state = state,
@@ -181,6 +184,7 @@ fun HomeScreen(
         penQuestions = penQuestions,
         penRead = penRead,
         report = report,
+        pump = pump,
         callbacks =
             HomeCallbacks(
                 onAction = onAction,
@@ -270,6 +274,8 @@ fun HomeContent(
     penQuestions: List<PenQuestionInfo> = emptyList(),
     penRead: PenRead? = null,
     report: HomeReport = HomeReport(),
+    /** The pump hub's state: the panel's active-insulin shape (none attached = no pump). */
+    pump: PumpState = PumpState(),
 ) {
     val haptics = rememberHaptics()
     val snackbar = remember { SnackbarHostState() }
@@ -380,7 +386,7 @@ fun HomeContent(
                     bottom = padding.calculateBottomPadding(),
                 ).fillMaxSize(),
         ) {
-            HomeColumn(state, callbacks, scroll, top, safetyBanner, infoBanner, maxHeight - top, penQuestions, penRead, report) {
+            HomeColumn(state, callbacks, scroll, top, safetyBanner, infoBanner, maxHeight - top, penQuestions, penRead, report, pump) {
                 muteDialog = true
             }
         }
@@ -475,6 +481,7 @@ private fun HomeColumn(
     penQuestions: List<PenQuestionInfo>,
     penRead: PenRead?,
     report: HomeReport,
+    pump: PumpState,
     onMuteAll: () -> Unit,
 ) {
     val haptics = rememberHaptics()
@@ -486,7 +493,7 @@ private fun HomeColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // glucose first: the card (or, before any reading, why there is none) is always at the top
-        GlucoseSection(state, callbacks, safetyBanner, viewport, onMuteAll)
+        GlucoseSection(state, callbacks, safetyBanner, viewport, onMuteAll, pump)
         // a pen dose waiting to be named sits right under the card (never above it: glucose stays first)
         PenQuestionCard(penQuestions, { ClockText.time(it) }, callbacks.pen.answer, Modifier.padding(horizontal = 16.dp))
         BannerSlot(infoBanner)
@@ -665,6 +672,7 @@ private fun GlucoseSection(
     safetyBanner: Banner?,
     viewport: Dp,
     onMuteAll: () -> Unit,
+    pump: PumpState,
 ) {
     val resources = LocalContext.current.resources
     val density = LocalDensity.current
@@ -707,6 +715,7 @@ private fun GlucoseSection(
                     )
                 PanelCard(
                     glucose = state.glucose,
+                    pump = remember(pump, state.now) { PumpCard.of(pump, state.now.epochSecond) },
                     history = state.history,
                     older = state.older,
                     treatments = state.chartTreatments,

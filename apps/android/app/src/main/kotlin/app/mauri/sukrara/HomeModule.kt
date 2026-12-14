@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
@@ -162,6 +163,8 @@ class HomeModule(
     /** The sensor countdowns a swipe hid (#226), and bringing them back (home's *Show countdown*). */
     private val hiddenCountdowns: () -> Flow<HiddenCountdowns> = { flowOf(HiddenCountdowns()) },
     private val showCountdowns: suspend () -> Unit = {},
+    /** THE pump hub's state (the panel's active-insulin shape). */
+    override val pump: Flow<PumpState> = flowOf(PumpState()),
 ) : HomeDeps {
     override val treatments: TreatmentsRepository get() = data.treatments
 

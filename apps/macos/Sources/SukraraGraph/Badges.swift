@@ -179,6 +179,8 @@ public enum LastPlace: String, Codable, CaseIterable, Sendable {
 enum SlotItem: Equatable {
     case metric(RingSpec, GlucoseMetrics, emphasis: CGFloat)
     case last(LastTreatment.Info)
+    /// The active-insulin shape (a pump card's main slot): what it shows and its inks (`PumpShape`).
+    case pump(PumpFace, PumpInks)
 }
 
 enum Slots {
@@ -272,6 +274,8 @@ enum Slots {
             if mk != .none { out += " \(mk.rawValue)" }
         case let .last(info):
             out = "LAST \(info.tr.k)" + (info.carbs.map { "+\($0.info.tr.k)" } ?? "")
+        case let .pump(face, _):
+            out = "PUMP \(face.describe)"
         }
         if main { out += " [main]" }
         if countdown != nil { out += " [countdown]" }
@@ -362,6 +366,9 @@ enum Slots {
                 ctx, center: c, radius: radius, m: m, spec: spec, pal, emphasis: e, d: d, glucose: unit, words: w)
         case let .last(info):
             LastSlot.draw(ctx, center: c, radius: radius, info: info, now: now, pal, d: d, words: w, rec: rec)
+        case let .pump(face, inks):
+            let text = PumpShape.draw(ctx, face, inks, center: c, radius: radius, d: d, words: w)
+            rec?.add("slot.pump", nil, text)
         }
         SensorBadge.drawCountdown(ctx, center: c, radius: radius, countdown, pal)
         return nil

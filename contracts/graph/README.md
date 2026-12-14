@@ -319,3 +319,24 @@ inside the ring, at every font scale) pin instead.
   (`true` / `false` for cards, `glyph`), `graph`, `labels`, `side`, `hours`, `sensorTime`, `badge` (the card style),
   `rings` (`KIND:window:RANGE:marks,…|lastPlace|lastElse`), `chart` (`WxH` dp), `pctWide` (chart ≥ 240 dp), `lane2`,
   `sensorShown`, `part` and `box` (the part and box the slots were laid out in).
+
+## The active-insulin shape (`pump/shape.json`)
+
+A pump card's main slot (docs/50 "The active-insulin shape", docs/54 G1), run by Android `PumpShapeFixtureTest`
+(`:core:graph`) and Mac `PumpShapeFixtureTests` (GraphTests). The card's pump input is `PumpCard` on both apps (built
+from the pump hub's state by `PumpCard.of`); the renderer decides `PumpFace` (what it shows) and `PumpInks` (its colours).
+
+- `tone`: for active insulin `v`, her typical `peak` and the card's ground (`grounds`), the log fill's `strength`, its
+  `lstar`, the `fill`, the text picked by APCA (`ink`: `navy` / `white`, `inkHex`), the rate's digits and unit
+  (`rate`, `unit`), and their WCAG `ratio` / APCA `lc` (`#RRGGBB` exact, ratios ± 0.006). Each app also sweeps 0–15u
+  at three peaks in both themes and checks the floors: number ≥ 3:1, digits ≥ 4.5:1 or Lc 60, units ≥ 2.5:1 or Lc 45.
+- `border`: the low fill's border weight, 1 − smoothstep(v ÷ 0.45u).
+- `size`: the number's size × the text radius by its length (the fitting to the shape's width and the shrink ladder,
+  0.42 R before the rate goes, are font-dependent and checked by eye in the goldens).
+- `faces`: a `card` (`iob` null = no data; `age` s; `rate` u/h, null = no live rate; `usual`; `flow` and `overrides`
+  as contracts/pump/model.json ids; `bolus` `[delivered, programmed]`; `extended` `[seconds left, length]`;
+  `sendsIob`), the shape `kind`, *Full at*'s `fixed` rate (else twice `usual`), the pump states a slot beside shows
+  (`shown`) and the `locale` → `expect`: `outline` (`drop` / `cookie` / `octagon`), `level` (the point, 0–1), `body`
+  (`insulin`, `ground`, `paused`, `stopped`, `old`, `missing`), `border` (`none`, `band`, `fade`, `dashed`, `ring`),
+  `ring` (the outside ring's share), `main`, `under` and `underKind` (`rate` / `word` / `none`), `icon` (a state's on
+  the shape alone), `strike`; `expect` null = no shape (iLet).

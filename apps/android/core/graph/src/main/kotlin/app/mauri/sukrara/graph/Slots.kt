@@ -30,6 +30,14 @@ sealed interface SlotItem {
     ) : SlotItem {
         override val emphasis = 1f
     }
+
+    /** The active-insulin shape (a pump card's main slot): what it shows and its inks ([PumpShape]). */
+    data class Pump internal constructor(
+        internal val face: PumpFace,
+        internal val inks: PumpInks,
+    ) : SlotItem {
+        override val emphasis = 1f
+    }
 }
 
 /** The slots beside the value: which show (priority when room is short), where, and how they are drawn. */
@@ -113,6 +121,10 @@ object Slots {
                     append("LAST ").append(item.info.tr.k)
                     item.info.carbs?.let { append('+').append(it.tr.k) }
                 }
+
+                is SlotItem.Pump -> {
+                    append("PUMP ").append(item.face.describe)
+                }
             }
             if (main) append(" [main]")
             if (countdown != null) append(" [countdown]")
@@ -151,6 +163,11 @@ object Slots {
 
             is SlotItem.Last -> {
                 w.shortDuration(now - item.info.tr.t) to lastLabel(item.info, w)
+            }
+
+            // the shape's words are S5's (the Live Update) and G7's (TalkBack); no slot list holds it yet
+            is SlotItem.Pump -> {
+                null
             }
         }
 
@@ -343,6 +360,10 @@ object Slots {
 
             item is SlotItem.Last -> {
                 LastSlot.draw(cv, cx, cy, radius, item.info, nowS, pal, d, w, rec)
+            }
+
+            item is SlotItem.Pump -> {
+                rec?.add("slot.pump", info = PumpShape.draw(cv, item.face, item.inks, cx, cy, radius, d))
             }
         }
         SensorBadge.drawCountdown(cv, cx, cy, radius, countdown, pal)
