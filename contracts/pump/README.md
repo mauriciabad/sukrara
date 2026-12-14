@@ -137,7 +137,8 @@ asks it before an insulin record becomes a treatment. Automatic doses (auto basa
 boluses) are never treatments: a pump source sends them as `AutoDose`s to the hub, and no alert rule reads the hub, so
 they never quiet an alert. A bolus she gave becomes a read-only treatment (*From your pump*) and quiets highs as rapid
 insulin she logs. Per source: CareLink's `activationType` `RECOMMENDED` / `MANUAL`, the CSV's *Bolus Source* in
-`contracts/history/carelink-csv.json` `manualSources`, Tidepool's `subType` `normal` / `square` / `dual/square` are hers,
+`contracts/history/carelink-csv.json` `manualSources`, Tidepool's `subType` `normal` / `square` / `dual/square`, Tandem Source's bolus `options` (`LID_BOLUS_REQUESTED_MSG2`)
+standard, extended, quick, from the phone and late (0, 1, 2, 4, 5, 7, 8) are hers,
 anything else (an unknown or missing type too) is automatic; Nightscout's dose is automatic when flagged (`isSMB`,
 `type: SMB`, an `SMB` / `Temp Basal` / `Temporary Basal` event, Loop's `automatic: true`, tconnectsync's *Automatic
 Bolus* notes), else hers; `hub` (a pump source's `AutoDose`) and a source the guard doesn't know are automatic.

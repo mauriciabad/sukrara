@@ -962,6 +962,7 @@ class AppGraph(
             libreLinkUpServer = BuildVariant.libreLinkUpServer(app),
             miniMedPackage = BuildVariant.miniMedPackage(app),
             careLinkServer = BuildVariant.careLinkServer(app),
+            tandemServer = BuildVariant.tandemServer(app),
             importedPump = { info, u -> monitor.pumpHubImpl.imported(info, u) },
             careLinkWebView = BuildVariant.careLinkWebView(app),
             libreViewWeb = BuildVariant.libreViewWeb(app),

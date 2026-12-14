@@ -35,6 +35,10 @@ internal object BuildVariant {
     @Suppress("UNUSED_PARAMETER")
     fun careLinkServer(context: Context): Pair<String, String>? = null
 
+    /** Tandem Source is always Tandem's (https, `*.tandemdiabetes.com`). */
+    @Suppress("UNUSED_PARAMETER")
+    fun tandemServer(context: Context): Pair<String, String>? = null
+
     /** CareLink's sign-in opens in the browser's Auth Tab wherever it can (the WebView only where it can't). */
     @Suppress("UNUSED_PARAMETER")
     fun careLinkWebView(context: Context): Boolean = false

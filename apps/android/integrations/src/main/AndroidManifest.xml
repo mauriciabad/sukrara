@@ -92,6 +92,13 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@style/Theme.Sukrara.Window.Overlay" />
+        <!-- Tandem Source's sign-in page in Import history (history/TandemSignInActivity, docs/54 I6): Tandem's page in a
+             WebView; the redirect back to Tandem Source is caught before it loads. Not exported -->
+        <activity
+            android:name=".history.TandemSignInActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.Sukrara.Window.Overlay" />
         <!-- LibreView's site in Import history (history/LibreViewDownloadActivity, docs/52 "LibreView in Sukrara"): the
              person signs in and downloads; their download comes straight to the import. Not exported; it keeps the page
              (and the captcha the person is on) through a rotation or a dark mode switch -->

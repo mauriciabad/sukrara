@@ -37,6 +37,9 @@ internal object BuildVariant {
     /** The `CARELINK` command's local fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), or null: Medtronic's. */
     fun careLinkServer(context: Context): Pair<String, String>? = DebugFakes.careLinkServer(context)
 
+    /** The `TANDEM` command's local fake Tandem Source (scheme to host:port), or null: Tandem's hosts. */
+    fun tandemServer(context: Context): Pair<String, String>? = DebugFakes.tandemServer(context)
+
     /** The `CARELINK` command's `webview` choice: the sign-in's WebView even where an Auth Tab could open. */
     fun careLinkWebView(context: Context): Boolean = DebugFakes.careLinkWebView(context)
 

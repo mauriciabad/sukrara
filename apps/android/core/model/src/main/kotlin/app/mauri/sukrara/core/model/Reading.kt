@@ -143,7 +143,7 @@ value class SourceId(val id: String) {
         val Relayed: Set<SourceId> = setOf(Relay, Nearby)
 
         /**
-         * History brought back by Import history (`storage.ImportSource`: LibreView, Tidepool, CareLink, a file): the person's own
+         * History brought back by Import history (`storage.ImportSource`: LibreView, Tidepool, CareLink, Tandem Source, a file): the person's own
          * past readings, never this phone's sensor (no live reading, no restore gate) and never uploaded.
          */
         val Imported: Set<SourceId> =
@@ -152,6 +152,7 @@ value class SourceId(val id: String) {
                 SourceId("import-tidepool"),
                 SourceId("import-file"),
                 SourceId("import-carelink"),
+                SourceId("import-tandem"),
             )
     }
 }

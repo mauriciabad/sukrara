@@ -83,7 +83,16 @@ class CareLinkSignInActivity : ComponentActivity() {
                 tab.launch(authTab, Uri.parse(url), scheme)
             }
         } else {
-            setContent { SukraraTheme { WebSignIn(url, scheme, ::done) } }
+            setContent {
+                SukraraTheme {
+                    WebSignIn(
+                        url,
+                        stringResource(R.string.in_carelink_signin_title),
+                        { it.scheme.equals(scheme, ignoreCase = true) },
+                        ::done,
+                    )
+                }
+            }
         }
     }
 
@@ -164,12 +173,17 @@ class CareLinkSignInActivity : ComponentActivity() {
     }
 }
 
-/** The WebView fallback: Medtronic's page with a close button; the redirect to [scheme] caught before it loads. */
+/**
+ * A sign-in page in a WebView (CareLink's fallback, Tandem Source's page): the service's page under [title] with a close
+ * button; the redirect [catches] is caught before it loads and handed to [done] (null: closed). Its cookies and storage
+ * are cleared before and after: nothing of the service's page is kept.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WebSignIn(
+internal fun WebSignIn(
     url: String,
-    scheme: String,
+    title: String,
+    catches: (Uri) -> Boolean,
     done: (String?) -> Unit,
 ) {
     val holder = remember { arrayOfNulls<WebView>(1) }
@@ -187,7 +201,7 @@ private fun WebSignIn(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.in_carelink_signin_title)) },
+                title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = { done(null) }) {
                         Icon(
@@ -207,7 +221,7 @@ private fun WebSignIn(
                     .consumeWindowInsets(padding)
                     .imePadding()
                     .fillMaxSize(),
-            factory = { context -> signInWebView(context, url, scheme, done).also { holder[0] = it } },
+            factory = { context -> signInWebView(context, url, catches, done).also { holder[0] = it } },
         )
     }
 }
@@ -216,13 +230,13 @@ private fun WebSignIn(
 private fun signInWebView(
     context: Context,
     url: String,
-    scheme: String,
+    catches: (Uri) -> Boolean,
     done: (String?) -> Unit,
 ): WebView =
     WebView(context).apply {
         // a fresh sign-in: nothing left from an earlier one
         CareLinkSignInActivity.clear(this)
-        // Medtronic's page (Auth0, its captcha) needs JavaScript and storage; nothing of Sukrara's is exposed to it
+        // the service's page (Medtronic's Auth0, Tandem's sign-in) needs JavaScript and storage; nothing of Sukrara's is exposed to it
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
@@ -234,7 +248,7 @@ private fun signInWebView(
                     request: WebResourceRequest,
                 ): Boolean {
                     val u = request.url
-                    if (u.scheme.equals(scheme, ignoreCase = true)) {
+                    if (catches(u)) {
                         done(u.toString())
                         return true
                     }

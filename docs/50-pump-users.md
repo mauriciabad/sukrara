@@ -930,6 +930,40 @@ alarms, a suspend by hand as a pause, overrides as modes, a loop's active insuli
 - **Left:** without a live pump source nothing pump is drawn (the card's pump part needs a status); the hub keeps 15
   days, so older imported days wait for the stored history's reader; the import's card doesn't count pump rows (logged).
 
+**I6, Tandem Source (landed, Android: the Mac has no Import history):** *Import history* › *Tandem Source* brings a
+t:slim X2 or Mobi pump's history back, as [tconnectsync](https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/api/tandemsource.py) reads it (MIT): a note
+first, then Tandem's own sign-in page in Sukrara, then the pump log
+([`contracts/history/tandem-source.json`](../contracts/history/tandem-source.json), made-up events in the shape of
+tconnectsync's [event models](https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/eventparser/events.json) and its
+[end-to-end slice](https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tests/sync/tandemsource/test_e2e_process.py)). Decided for her:
+
+- **Said before linking, in one note:** what comes back, that it is history (the pump uploads a few times a day or when
+  the Tandem app syncs), and Tandem's terms of use, which forbid "unauthorized third-party applications" and bots
+  ([terms](https://www.tandemdiabetes.com/legal/terms-of-use)): Tandem could block her account. Opt-in: nothing happens
+  until she taps *Sign in to Tandem*.
+- **Browser sign-in, nothing kept:** tconnectsync posts the password to Tandem's login API; Sukrara instead opens
+  Tandem's own page (OpenID Connect with PKCE and a state, [Tandem Source's web client and redirect](https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/api/tandemsource.py#L194-L217))
+  and catches the redirect in a WebView (an Auth Tab can't catch another domain's https address). No refresh token: the
+  access token lives in memory for one download, so there is nothing to unlink; imported data stays like any import's.
+  Unverified: that Tandem's sign-in page completes the authorize redirect in a WebView (no real account was used).
+- **Events read** ([events.json](https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/eventparser/events.json)): CGM 256 / 399 / 372 → readings
+  (`import-tandem`, deduplicated by THE import path); bolus 64–66 + 20 / 21 by `bolusId` → her boluses (rapid insulin,
+  an extended bolus's two parts as one with its minutes and how it ended, carbs beside) or, when `options` is
+  Control-IQ's automatic bolus (3), Eating Soon (6) or missing, automatic doses (the guard, `AutomaticDose.tandem`,
+  cases in `contracts/pump/cases/automatic.json`, both apps); 279 → basal intervals (until the next record); 11 / 12 → a
+  suspend's why and her stop as a pause; 33 / 61 / 63 → parts (fills within an hour one set change); 5 / 28 and the
+  low insulin / low power alerts 4 / 26 → alarms ([names](https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/eventparser/static_dicts.py); the resume
+  reminder isn't one, as tconnectsync); 229 → Sleep / Exercise (timed: its end) / Eating Soon as modes.
+- **Discarded:** `LID_BASAL_RATE_CHANGE` (3) and its `maxBasalRate` (docs/54 "Risks": not known to be the pump's
+  maximum; 279 carries the same rates); Control-IQ's state changes (230); active insulin at each bolus (sparse points
+  draw a false curve, as Tidepool's calculator points); the battery (once a day); the pump's settings; the CGM `rate`
+  (its unit isn't documented).
+- **Times:** the pump's clock has no zone ([raw_event.py](https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/eventparser/raw_event.py)): read in the
+  phone's zone, its daylight-saving rule per date. A pump clock set to another zone would shift everything; unverified
+  on a real log.
+- **Left:** a bolus Sukrara also got through Nightscout (tconnectsync stamps it at its end, Sukrara at its start) may
+  count twice when the two are over 2 minutes apart; the Mac reads none of it (no Import history).
+
 **L2, alert sources (landed; reaches people with MiniMed since I2):** *Where should your alarms ring?* on both
 apps (setup's pump step after a yes, Settings › Alerts › *Alert sources*, a one-time home / panel tip when a pump is
 linked to her own glucose unanswered), presets in [SPEC](../contracts/alerts/SPEC.md) §2 "Alert sources", one timeline

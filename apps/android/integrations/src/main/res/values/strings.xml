@@ -365,7 +365,7 @@
     <!-- Import history (Settings › Share with apps › Import history, setup's Bring your history back) -->
     <string name="in_import_title">Import history</string>
     <string name="in_import_row_summary">Everything from Tidepool, LibreView or a file; CareLink keeps 90 days</string>
-    <string name="in_import_intro">Sukrara starts with an empty history. Bring it back from where it already is: everything Tidepool, LibreView or a file has, and CareLink\'s last 90 days. Nothing is added twice: what is on this phone wins, and importing again only adds what is missing.</string>
+    <string name="in_import_intro">Sukrara starts with an empty history. Bring it back from where it already is: everything Tidepool, Tandem Source, LibreView or a file has, and CareLink\'s last 90 days. Nothing is added twice: what is on this phone wins, and importing again only adds what is missing.</string>
     <string name="in_import_follower">Your history is the person you follow\'s: it comes from their phone, so there is nothing to import here.</string>
     <!-- Import history before setup is answered (no source yet) -->
     <string name="in_import_setup_first">Set up Sukrara first: it imports history only for your own glucose.</string>
@@ -606,4 +606,18 @@
         <item quantity="one">%d reading from the last 24 hours</item>
         <item quantity="other">%d readings from the last 24 hours</item>
     </plurals>
+    <!-- Import history: Tandem Source (docs/54 I6) -->
+    <string name="in_tandem_title" translatable="false">Tandem Source</string>
+    <string name="in_import_tandem_summary">History of a t:slim X2 or Mobi pump</string>
+    <string name="in_tandem_intro_body">Brings back what your pump sent to Tandem Source: the pump\'s sensor readings, your boluses and carbs, basal, Control-IQ\'s automatic boluses, Sleep and Exercise, cartridge and site changes, and alarms.\n\nHistory only, never live: the pump uploads a few times a day, or when the Tandem app syncs, so the last hours may be missing.</string>
+    <string name="in_tandem_intro_terms">Tandem\'s terms of use don\'t allow other apps to read Tandem Source, so Tandem could block your account. You sign in on Tandem\'s own page: Sukrara never sees your password and keeps no sign-in.</string>
+    <string name="in_tandem_region">Your Tandem account</string>
+    <string name="in_tandem_region_us">United States</string>
+    <string name="in_tandem_region_eu">Outside the United States</string>
+    <string name="in_tandem_sign_in">Sign in to Tandem</string>
+    <string name="in_import_running_tandem">Importing from Tandem Source…</string>
+    <string name="in_import_done_tandem">Imported from Tandem Source</string>
+    <string name="in_import_err_tandem_signed_out">The Tandem sign-in didn\'t finish. Sign in again: what was added stays.</string>
+    <string name="in_import_err_tandem_refused">Tandem Source doesn\'t let Sukrara download your history right now. Tandem may have changed it: try again after a Sukrara update.</string>
+    <string name="in_import_err_tandem_unavailable">Tandem Source isn\'t answering. What was added stays: import again later.</string>
 </resources>

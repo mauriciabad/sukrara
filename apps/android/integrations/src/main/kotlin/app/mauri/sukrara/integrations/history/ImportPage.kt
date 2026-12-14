@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +52,8 @@ import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.carelink.CareLinkParse
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.ImportSource
+import app.mauri.sukrara.designsystem.dialog.DialogButtons
+import app.mauri.sukrara.designsystem.dialog.DialogRadio
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
@@ -64,6 +70,9 @@ import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.ui.dayWithYear
+import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.widget.dialog.SettingsDialog
+import com.android.settingslib.spa.widget.ui.SettingsBody
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,6 +113,8 @@ data class ImportUi(
     val setUp: Boolean = true,
     /** The last import's outcome (kept after its card's *OK* and the app's restart), null before any. */
     val last: LastImport? = null,
+    /** Tandem Source's row (docs/54 I6): its account's region as last chosen, else the phone's country's; null: no row. */
+    val tandem: TandemRegion? = null,
 ) {
     val running: Boolean get() = state is ImportState.Running
 }
@@ -123,6 +134,8 @@ class ImportActions(
     val openCareLink: () -> Unit = {},
     /** The system picker, several files at once. */
     val chooseFile: () -> Unit = {},
+    /** Tandem's sign-in page in Sukrara for the account in [TandemRegion] (after the row's note); the download follows. */
+    val signInTandem: (TandemRegion) -> Unit = {},
     val stop: () -> Unit = {},
     val dismiss: () -> Unit = {},
     /** *Report the problem*: a file's dates weren't read; gets the first one's layout ([FileDates.shape]). */
@@ -145,7 +158,17 @@ class ImportViewModel(
     setUp: Flow<Boolean> = flowOf(true),
     /** A CSV opened with Sukrara ([OpenedFile]), until this page takes it ([takeOpened]). */
     private val openedFile: MutableStateFlow<Uri?> = MutableStateFlow(null),
+    /** Tandem Source's sign-in (docs/54 I6); null: no Tandem Source row. */
+    private val tandem: TandemSource? = null,
+    /** The phone's country: the Tandem account's region until the person picks one. */
+    country: String = Locale.getDefault().country,
 ) : ViewModel() {
+    /** The region of the last Tandem sign-in started (this page's life), else the phone's country's. */
+    private val tandemRegion = MutableStateFlow(TandemRegion.of(country))
+
+    /** The Tandem sign-in on its way (memory only: a process that ends under it drops it, nothing is kept). */
+    private var tandemSignIn: TandemSignIn? = null
+
     val ui: StateFlow<ImportUi?> =
         combine(
             combine(wearer, importer.state, tidepool, libreView, setUp) { w, s, tp, lv, set -> listOf(w, s, tp, lv, set) },
@@ -168,7 +191,8 @@ class ImportViewModel(
                 set as Boolean,
                 last,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        }.combine(tandemRegion) { ui, region -> ui.copy(tandem = region.takeIf { tandem != null }) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** A file opened with Sukrara that this page hasn't taken yet. */
     val opened: StateFlow<Uri?> = openedFile.asStateFlow()
@@ -248,6 +272,19 @@ class ImportViewModel(
 
     fun importCareLink() = importer.launchCareLink()
 
+    /** Starts a Tandem sign-in in [region]: the page to open (null: no Tandem Source here). */
+    fun beginTandem(region: TandemRegion): TandemSignIn? {
+        tandemRegion.value = region
+        return tandem?.begin(region)?.also { tandemSignIn = it }
+    }
+
+    /** Tandem's page came back at [callback] (null: closed): the download starts; a closed page changes nothing. */
+    fun tandemBack(callback: String?) {
+        val signIn = tandemSignIn ?: return
+        tandemSignIn = null
+        if (callback != null) importer.launchTandem(signIn, callback)
+    }
+
     fun stop() = importer.stop()
 
     fun dismiss() = importer.dismiss()
@@ -290,6 +327,8 @@ fun ImportPage(
                 LibreViewDownloadActivity.Result.Closed -> Unit
             }
         }
+    val tandemPage =
+        rememberLauncherForActivityResult(TandemSignInActivity.Contract()) { callback -> viewModel.tandemBack(callback) }
     val openLibreView = {
         libreView.launch(LibreViewDownloadActivity.Page(ui?.libreViewEmail.orEmpty(), viewModel.libreViewFake))
     }
@@ -316,6 +355,7 @@ fun ImportPage(
                 openLibreViewBrowser = { open(context, LibreViewWeb.SITE) },
                 openCareLink = { open(context, careLinkSite(Locale.getDefault().country)) },
                 chooseFile = { picker.launch(FILE_TYPES) },
+                signInTandem = { region -> viewModel.beginTandem(region)?.let(tandemPage::launch) },
                 stop = viewModel::stop,
                 dismiss = viewModel::dismiss,
                 report = { shape ->
@@ -412,9 +452,14 @@ fun ImportContent(
         return@Column
     }
     var careLink by rememberSaveable { mutableStateOf(false) }
-    // an import that starts (a file opened with Sukrara from the browser) puts the CareLink steps away
+    // Tandem Source's note before its sign-in (what comes back, the delay, the terms, the account's region)
+    var tandem by rememberSaveable { mutableStateOf(false) }
+    // an import that starts (a file opened with Sukrara from the browser) puts the CareLink steps and Tandem's note away
     LaunchedEffect(ui.running) {
-        if (ui.running) careLink = false
+        if (ui.running) {
+            careLink = false
+            tandem = false
+        }
     }
     SettingsIntro(stringResource(R.string.in_import_intro))
     // a wearer's opened file is refused only while another import runs (its card below)
@@ -422,7 +467,7 @@ fun ImportContent(
         SettingsGroup { CardRow { RefusalCard(OpenedFile.Refusal.Busy, dismissRefusal) } }
     }
     Reveal(ui.state !is ImportState.Idle) {
-        SettingsGroup { CardRow { ImportStatus(ui, actions) } }
+        SettingsGroup { CardRow { ImportStatus(ui, actions, openTandem = { tandem = true }) } }
     }
     // once its card is put away (or the app restarted), the last import's outcome stays here
     val last = ui.last
@@ -501,6 +546,15 @@ fun ImportContent(
                 )
             }
         }
+        // history only, after a note and Tandem's own sign-in page (docs/54 I6)
+        if (ui.tandem != null) {
+            ActionRow(
+                stringResource(R.string.in_tandem_title),
+                { tandem = true },
+                summary = stringResource(R.string.in_import_tandem_summary),
+                enabled = !ui.running,
+            )
+        }
     }
     SettingsGroup(title = stringResource(R.string.in_apps_files_group)) {
         ActionRow(
@@ -537,6 +591,17 @@ fun ImportContent(
             dismissButton = { TextButton(onClick = closeLibreViewSteps) { Text(stringResource(R.string.in_import_cancel)) } },
         )
     }
+    val region = ui.tandem
+    if (tandem && region != null) {
+        TandemNote(
+            region,
+            close = { tandem = false },
+            signIn = {
+                tandem = false
+                actions.signInTandem(it)
+            },
+        )
+    }
     if (careLink) {
         val from =
             remember(ui.periodStart) {
@@ -560,11 +625,51 @@ fun ImportContent(
     }
 }
 
+/**
+ * Tandem Source's note before its sign-in (docs/54 I6): what comes back, that it is history (the pump's upload delay),
+ * Tandem's terms, and the account's region; *Sign in to Tandem* opens Tandem's page, *Cancel* (or Back) leaves.
+ */
+@Composable
+private fun TandemNote(
+    region: TandemRegion,
+    close: () -> Unit,
+    signIn: (TandemRegion) -> Unit,
+) {
+    var chosen by rememberSaveable(region) { mutableStateOf(region) }
+    SettingsDialog(title = stringResource(R.string.in_tandem_title), onDismissRequest = close) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.padding(SettingsDimension.dialogItemPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsBody(stringResource(R.string.in_tandem_intro_body))
+                SettingsBody(stringResource(R.string.in_tandem_intro_terms))
+                Text(
+                    stringResource(R.string.in_tandem_region),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            Column(Modifier.selectableGroup()) {
+                for ((r, label) in listOf(
+                    TandemRegion.US to R.string.in_tandem_region_us,
+                    TandemRegion.EU to R.string.in_tandem_region_eu,
+                )) {
+                    DialogRadio(stringResource(label), null, chosen == r, enabled = true) { chosen = r }
+                }
+            }
+            DialogButtons(
+                dismiss = stringResource(R.string.in_import_cancel),
+                onDismiss = close,
+                confirm = stringResource(R.string.in_tandem_sign_in),
+            ) { signIn(chosen) }
+        }
+    }
+}
+
 /** The running import (progress, what it added so far, *Stop*) or how it ended (*OK*). */
 @Composable
 private fun ImportStatus(
     ui: ImportUi,
     actions: ImportActions,
+    openTandem: () -> Unit,
 ) {
     val haptics = rememberHaptics()
     val state = ui.state
@@ -647,7 +752,15 @@ private fun ImportStatus(
                     if (state.tally.added > 0) Text(addedText(state.tally), style = MaterialTheme.typography.bodyMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val why = state.why
-                        if (why == ImportFailure.SignedOut && state.source == ImportSource.CareLink) {
+                        if (state.source == ImportSource.Tandem) {
+                            // signed out, refused or not answering: its note again (the account's region, Sign in)
+                            if (why != ImportFailure.Refused) {
+                                Button(onClick = {
+                                    actions.dismiss()
+                                    openTandem()
+                                }) { Text(stringResource(R.string.in_tandem_sign_in)) }
+                            }
+                        } else if (why == ImportFailure.SignedOut && state.source == ImportSource.CareLink) {
                             // the source's own sign-in (never one of the import's)
                             Button(onClick = {
                                 actions.dismiss()
@@ -659,7 +772,7 @@ private fun ImportStatus(
                                 actions.openTidepool()
                             }) { Text(stringResource(R.string.in_import_tidepool_sign_in_action)) }
                         }
-                        if (why == ImportFailure.Refused) {
+                        if (why == ImportFailure.Refused && state.source == ImportSource.CareLink) {
                             Button(onClick = actions.openCareLink) { Text(stringResource(R.string.in_import_carelink_open)) }
                             OutlinedButton(onClick = {
                                 actions.dismiss()
@@ -862,16 +975,28 @@ private fun failureText(
 
         ImportFailure.SignedOut -> {
             stringResource(
-                if (source == ImportSource.CareLink) R.string.in_import_err_carelink_signed_out else R.string.in_import_err_signed_out,
+                when (source) {
+                    ImportSource.CareLink -> R.string.in_import_err_carelink_signed_out
+                    ImportSource.Tandem -> R.string.in_import_err_tandem_signed_out
+                    else -> R.string.in_import_err_signed_out
+                },
             )
         }
 
         ImportFailure.Refused -> {
-            stringResource(R.string.in_import_err_refused)
+            stringResource(if (source == ImportSource.Tandem) R.string.in_import_err_tandem_refused else R.string.in_import_err_refused)
         }
 
         ImportFailure.Unavailable -> {
-            stringResource(R.string.in_import_err_unavailable)
+            stringResource(
+                if (source ==
+                    ImportSource.Tandem
+                ) {
+                    R.string.in_import_err_tandem_unavailable
+                } else {
+                    R.string.in_import_err_unavailable
+                },
+            )
         }
 
         ImportFailure.TooSlow -> {
@@ -888,6 +1013,7 @@ private fun runningTitle(s: ImportSource): Int =
         ImportSource.Tidepool -> R.string.in_import_running_tidepool
         ImportSource.LibreView -> R.string.in_import_running_libreview
         ImportSource.CareLink -> R.string.in_import_running_carelink
+        ImportSource.Tandem -> R.string.in_import_running_tandem
         ImportSource.File -> R.string.in_import_running_file
     }
 
@@ -896,6 +1022,7 @@ private fun doneTitle(s: ImportSource): Int =
         ImportSource.Tidepool -> R.string.in_import_done_tidepool
         ImportSource.LibreView -> R.string.in_import_done_libreview
         ImportSource.CareLink -> R.string.in_import_done_carelink
+        ImportSource.Tandem -> R.string.in_import_done_tandem
         ImportSource.File -> R.string.in_import_done_file
     }
 

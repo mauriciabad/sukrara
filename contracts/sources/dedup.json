@@ -22,7 +22,8 @@
     "nightscout": "online", "librelinkup": "online", "carelink": "online",
     "librelinkup-graph": "onlineHistory",
     "relay": "sukrara", "nearby": "sukrara",
-    "import-libreview": "imported", "import-tidepool": "imported", "import-file": "imported", "import-carelink": "imported"
+    "import-libreview": "imported", "import-tidepool": "imported", "import-file": "imported", "import-carelink": "imported",
+    "import-tandem": "imported"
   },
   "cases": [
     {"name": "the sensor replaces the relayed copy of the same measurement", "stored": [[0, "relay", 100]], "incoming": [[30, "libre3", 101]], "kept": [[30, "libre3", 101]]},

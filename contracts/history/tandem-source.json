@@ -1,0 +1,228 @@
+{
+  "_about": [
+    "Import history's Tandem Source download (docs/54 I6): a window of Tandem Source's pump log -> readings, her boluses",
+    "and carbs (THE import path) and the pump's imported history (Android TandemHistory.parse; TandemHistoryTest in",
+    ":integrations; Android only: the Mac has no Import history). Each event is in the shape GET",
+    "api/reports/bff/pump-logs/{deviceAssignmentId} answers (`events[]`: eventCode, pumpDateTime on the pump's clock with",
+    "no zone, eventProperties already decoded), its codes and fields as tconnectsync documents them (`docs`); every value",
+    "is made up (never real data). `zone` places the pump's clock; `keep` (optional, inclusive) is the window's own days.",
+    "Each case: the events, then the rows expected; a kind of row not listed = none. Times in `expect` are UTC; an",
+    "interval or a mode is [start, end]; a reading is [t, mg/dL or HI / LO]; a treatment [kind, amount, at]; a bolus",
+    "detail's treatment is the rapid insulin made of the same bolus. Edit by hand (the generator was a one-off)."
+  ],
+  "docs": {
+    "client": "https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/api/tandemsource.py",
+    "events": "https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/eventparser/events.json",
+    "alarm and alert names": "https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/eventparser/static_dicts.py",
+    "the log's JSON shape (a real, redacted slice)": "https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tests/sync/tandemsource/test_e2e_process.py",
+    "time and egvTimeStamp": "https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/eventparser/raw_event.py"
+  },
+  "zone": "America/New_York",
+  "cases": [
+    {
+      "name": "a bolus she gave from the phone, with its carbs, and the pump's sensor readings (the shape of tconnectsync's end-to-end slice)",
+      "events": [
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 399, "sequenceGroup": 0, "sequenceNumber": 100001, "pumpDateTime": "2026-11-10T08:01:31", "eventProperties": {"glucoseValueStatus": 0, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 167, "egvTimeStamp": 595152088, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-10T08:01:31Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 399, "sequenceGroup": 0, "sequenceNumber": 100002, "pumpDateTime": "2026-11-10T08:06:31", "eventProperties": {"glucoseValueStatus": 0, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 149, "egvTimeStamp": 595152388, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-10T08:06:31Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 399, "sequenceGroup": 0, "sequenceNumber": 100003, "pumpDateTime": "2026-11-10T08:11:31", "eventProperties": {"glucoseValueStatus": 6, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 0, "egvTimeStamp": 595152688, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-10T08:11:31Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 256, "sequenceGroup": 0, "sequenceNumber": 100004, "pumpDateTime": "2026-11-10T08:16:31", "eventProperties": {"glucoseValueStatus": 1, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 0, "egvTimeStamp": 595152988, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-10T08:16:31Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 372, "sequenceGroup": 0, "sequenceNumber": 100005, "pumpDateTime": "2026-11-10T08:21:31", "eventProperties": {"glucoseValueStatus": 2, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 0, "egvTimeStamp": 595153288, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-10T08:21:31Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 372, "sequenceGroup": 0, "sequenceNumber": 100006, "pumpDateTime": "2026-11-10T08:26:31", "eventProperties": {"glucoseValueStatus": 0, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 61, "egvTimeStamp": 595153588, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-10T08:26:31Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 64, "sequenceGroup": 0, "sequenceNumber": 100007, "pumpDateTime": "2026-11-10T11:02:20", "eventProperties": {"bolusId": 1583, "bolusType": 3, "correctionBolusIncluded": 0, "carbAmount": 20, "bg": 116, "iob": 0, "carbRatio": 0}, "estimatedDateTime": "2026-11-10T11:02:20Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 65, "sequenceGroup": 0, "sequenceNumber": 100008, "pumpDateTime": "2026-11-10T11:02:20", "eventProperties": {"bolusId": 1583, "options": 4, "standardPercent": 100, "duration": 0, "spareB6": 0, "isf": 0, "targetBg": 0, "userOverride": 0, "declinedCorrection": 0, "selectedIob": 1}, "estimatedDateTime": "2026-11-10T11:02:20Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 66, "sequenceGroup": 0, "sequenceNumber": 100009, "pumpDateTime": "2026-11-10T11:02:20", "eventProperties": {"bolusId": 1583, "spareA2": 0, "foodBolusSize": 3.33, "correctionBolusSize": 0.2, "totalBolusSize": 3.53}, "estimatedDateTime": "2026-11-10T11:02:20Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 55, "sequenceGroup": 0, "sequenceNumber": 100010, "pumpDateTime": "2026-11-10T11:02:35", "eventProperties": {"bolusId": 1583, "selectedIob": 1, "spareA3": 0, "iob": 0, "bolusSize": 3.53}, "estimatedDateTime": "2026-11-10T11:02:35Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 280, "sequenceGroup": 0, "sequenceNumber": 100011, "pumpDateTime": "2026-11-10T11:02:35", "eventProperties": {"bolusId": 1583, "bolusDeliveryStatus": 1, "bolusType": [0, 3, 4], "bolusSource": 8, "remoteId": 47, "requestedNow": 3530, "requestedLater": 0, "correction": 200, "extendedDurationRequested": 0, "deliveredTotal": 0}, "estimatedDateTime": "2026-11-10T11:02:35Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 280, "sequenceGroup": 0, "sequenceNumber": 100012, "pumpDateTime": "2026-11-10T11:04:18", "eventProperties": {"bolusId": 1583, "bolusDeliveryStatus": 0, "bolusType": [0, 3, 4], "bolusSource": 8, "remoteId": 47, "requestedNow": 3530, "requestedLater": 0, "correction": 200, "extendedDurationRequested": 0, "deliveredTotal": 3530}, "estimatedDateTime": "2026-11-10T11:04:18Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100013, "pumpDateTime": "2026-11-10T11:04:18", "eventProperties": {"completionStatus": 3, "bolusId": 1583, "iob": 3.53, "insulinDelivered": 3.53, "insulinRequested": 3.53}, "estimatedDateTime": "2026-11-10T11:04:18Z"}
+      ],
+      "expect": {
+        "readings": [
+          ["2026-11-10T13:01:28Z", 167],
+          ["2026-11-10T13:06:28Z", 149],
+          ["2026-11-10T13:16:28Z", "HI"],
+          ["2026-11-10T13:21:28Z", "LO"],
+          ["2026-11-10T13:26:28Z", 61]
+        ],
+        "treatments": [
+          ["RapidInsulin", 3.53, "2026-11-10T16:02:20Z"],
+          ["Carbs", 20.0, "2026-11-10T16:02:20Z"]
+        ],
+        "boluses": [
+          {"t": "2026-11-10T16:02:20Z", "delivered": 3.53, "programmed": 3.53, "ended": "completed"}
+        ]
+      }
+    },
+    {
+      "name": "Control-IQ's automatic boluses, the Eating Soon one and a bolus without its request are automatic doses; a rejected bolus is nothing",
+      "events": [
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 64, "sequenceGroup": 0, "sequenceNumber": 100014, "pumpDateTime": "2026-11-10T12:00:00", "eventProperties": {"bolusId": 1600, "bolusType": 2, "correctionBolusIncluded": 0, "carbAmount": 0, "bg": 0, "iob": 0, "carbRatio": 0}, "estimatedDateTime": "2026-11-10T12:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 65, "sequenceGroup": 0, "sequenceNumber": 100015, "pumpDateTime": "2026-11-10T12:00:00", "eventProperties": {"bolusId": 1600, "options": 3, "standardPercent": 100, "duration": 0, "spareB6": 0, "isf": 0, "targetBg": 0, "userOverride": 0, "declinedCorrection": 0, "selectedIob": 1}, "estimatedDateTime": "2026-11-10T12:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100016, "pumpDateTime": "2026-11-10T12:00:40", "eventProperties": {"completionStatus": 3, "bolusId": 1600, "iob": 0.0, "insulinDelivered": 0.45, "insulinRequested": 0.45}, "estimatedDateTime": "2026-11-10T12:00:40Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100017, "pumpDateTime": "2026-11-10T12:30:10", "eventProperties": {"completionStatus": 3, "bolusId": 1601, "iob": 0.0, "insulinDelivered": 0.3, "insulinRequested": 0.3}, "estimatedDateTime": "2026-11-10T12:30:10Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 65, "sequenceGroup": 0, "sequenceNumber": 100018, "pumpDateTime": "2026-11-10T13:00:00", "eventProperties": {"bolusId": 1602, "options": 6, "standardPercent": 100, "duration": 0, "spareB6": 0, "isf": 0, "targetBg": 0, "userOverride": 0, "declinedCorrection": 0, "selectedIob": 1}, "estimatedDateTime": "2026-11-10T13:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100019, "pumpDateTime": "2026-11-10T13:00:30", "eventProperties": {"completionStatus": 3, "bolusId": 1602, "iob": 0.0, "insulinDelivered": 0.8, "insulinRequested": 0.8}, "estimatedDateTime": "2026-11-10T13:00:30Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 65, "sequenceGroup": 0, "sequenceNumber": 100020, "pumpDateTime": "2026-11-10T13:30:00", "eventProperties": {"bolusId": 1603, "options": 0, "standardPercent": 100, "duration": 0, "spareB6": 0, "isf": 0, "targetBg": 0, "userOverride": 0, "declinedCorrection": 0, "selectedIob": 1}, "estimatedDateTime": "2026-11-10T13:30:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100021, "pumpDateTime": "2026-11-10T13:30:00", "eventProperties": {"completionStatus": 5, "bolusId": 1603, "iob": 0.0, "insulinDelivered": 0.0, "insulinRequested": 2.0}, "estimatedDateTime": "2026-11-10T13:30:00Z"}
+      ],
+      "expect": {
+        "doses": [
+          ["2026-11-10T17:00:00Z", 0.45],
+          ["2026-11-10T17:30:10Z", 0.3],
+          ["2026-11-10T18:00:00Z", 0.8]
+        ]
+      }
+    },
+    {
+      "name": "an extended bolus whole (both parts, its minutes), one she stopped, one an alarm ended: delivered of programmed",
+      "events": [
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 64, "sequenceGroup": 0, "sequenceNumber": 100022, "pumpDateTime": "2026-11-10T14:00:00", "eventProperties": {"bolusId": 1700, "bolusType": 0, "correctionBolusIncluded": 0, "carbAmount": 60, "bg": 0, "iob": 0, "carbRatio": 0}, "estimatedDateTime": "2026-11-10T14:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 65, "sequenceGroup": 0, "sequenceNumber": 100023, "pumpDateTime": "2026-11-10T14:00:00", "eventProperties": {"bolusId": 1700, "options": 1, "standardPercent": 50, "duration": 120, "spareB6": 0, "isf": 0, "targetBg": 0, "userOverride": 0, "declinedCorrection": 0, "selectedIob": 1}, "estimatedDateTime": "2026-11-10T14:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100024, "pumpDateTime": "2026-11-10T14:01:00", "eventProperties": {"completionStatus": 3, "bolusId": 1700, "iob": 0.0, "insulinDelivered": 2.0, "insulinRequested": 2.0}, "estimatedDateTime": "2026-11-10T14:01:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 21, "sequenceGroup": 0, "sequenceNumber": 100025, "pumpDateTime": "2026-11-10T16:00:00", "eventProperties": {"completionStatus": 3, "bolusId": 1700, "iob": 0.0, "insulinDelivered": 2.0, "insulinRequested": 2.0}, "estimatedDateTime": "2026-11-10T16:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 65, "sequenceGroup": 0, "sequenceNumber": 100026, "pumpDateTime": "2026-11-10T17:00:00", "eventProperties": {"bolusId": 1701, "options": 0, "standardPercent": 100, "duration": 0, "spareB6": 0, "isf": 0, "targetBg": 0, "userOverride": 0, "declinedCorrection": 0, "selectedIob": 1}, "estimatedDateTime": "2026-11-10T17:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100027, "pumpDateTime": "2026-11-10T17:00:40", "eventProperties": {"completionStatus": 0, "bolusId": 1701, "iob": 0.0, "insulinDelivered": 1.2, "insulinRequested": 3.0}, "estimatedDateTime": "2026-11-10T17:00:40Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 65, "sequenceGroup": 0, "sequenceNumber": 100028, "pumpDateTime": "2026-11-10T18:00:00", "eventProperties": {"bolusId": 1702, "options": 5, "standardPercent": 33, "duration": 90, "spareB6": 0, "isf": 0, "targetBg": 0, "userOverride": 0, "declinedCorrection": 0, "selectedIob": 1}, "estimatedDateTime": "2026-11-10T18:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100029, "pumpDateTime": "2026-11-10T18:00:30", "eventProperties": {"completionStatus": 3, "bolusId": 1702, "iob": 0.0, "insulinDelivered": 1.0, "insulinRequested": 1.0}, "estimatedDateTime": "2026-11-10T18:00:30Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 21, "sequenceGroup": 0, "sequenceNumber": 100030, "pumpDateTime": "2026-11-10T18:40:00", "eventProperties": {"completionStatus": 1, "bolusId": 1702, "iob": 0.0, "insulinDelivered": 0.5, "insulinRequested": 2.0}, "estimatedDateTime": "2026-11-10T18:40:00Z"}
+      ],
+      "expect": {
+        "treatments": [
+          ["RapidInsulin", 4.0, "2026-11-10T19:00:00Z"],
+          ["Carbs", 60.0, "2026-11-10T19:00:00Z"],
+          ["RapidInsulin", 1.2, "2026-11-10T22:00:00Z"],
+          ["RapidInsulin", 1.5, "2026-11-10T23:00:00Z"]
+        ],
+        "boluses": [
+          {"t": "2026-11-10T19:00:00Z", "delivered": 4.0, "programmed": 4.0, "extUnits": 2.0, "extMinutes": 120, "ended": "completed"},
+          {"t": "2026-11-10T22:00:00Z", "delivered": 1.2, "programmed": 3.0, "ended": "cancelled"},
+          {"t": "2026-11-10T23:00:00Z", "delivered": 1.5, "programmed": 3.0, "extUnits": 0.5, "extMinutes": 90, "ended": "alarm"}
+        ]
+      }
+    },
+    {
+      "name": "basal: each delivery record until the next, by its source; a stop's why from its suspend record; a stop she started is a pause until it resumed",
+      "events": [
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100031, "pumpDateTime": "2026-11-10T08:00:00", "eventProperties": {"commandedRateSource": 3, "reservedA2": 3, "spareA3": 0, "commandedRate": 1279, "profileBasalRate": 1000, "algorithmRate": 1279, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T08:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100032, "pumpDateTime": "2026-11-10T08:05:00", "eventProperties": {"commandedRateSource": 1, "reservedA2": 3, "spareA3": 0, "commandedRate": 1000, "profileBasalRate": 1000, "algorithmRate": 1000, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T08:05:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100033, "pumpDateTime": "2026-11-10T08:35:00", "eventProperties": {"commandedRateSource": 2, "reservedA2": 3, "spareA3": 0, "commandedRate": 500, "profileBasalRate": 1000, "algorithmRate": 500, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T08:35:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 11, "sequenceGroup": 0, "sequenceNumber": 100034, "pumpDateTime": "2026-11-10T09:00:00", "eventProperties": {"preSuspendState": 0, "insulinAmount": 150, "suspendReason": 0, "rpaTimeout": 0}, "estimatedDateTime": "2026-11-10T09:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100035, "pumpDateTime": "2026-11-10T09:00:00", "eventProperties": {"commandedRateSource": 0, "reservedA2": 3, "spareA3": 0, "commandedRate": 0, "profileBasalRate": 1000, "algorithmRate": 0, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T09:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 12, "sequenceGroup": 0, "sequenceNumber": 100036, "pumpDateTime": "2026-11-10T09:30:00", "eventProperties": {"preResumeState": 0, "insulinAmount": 150}, "estimatedDateTime": "2026-11-10T09:30:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100037, "pumpDateTime": "2026-11-10T09:30:00", "eventProperties": {"commandedRateSource": 4, "reservedA2": 3, "spareA3": 0, "commandedRate": 800, "profileBasalRate": 1000, "algorithmRate": 800, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T09:30:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 11, "sequenceGroup": 0, "sequenceNumber": 100038, "pumpDateTime": "2026-11-10T10:00:00", "eventProperties": {"preSuspendState": 0, "insulinAmount": 148, "suspendReason": 6, "rpaTimeout": 0}, "estimatedDateTime": "2026-11-10T10:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100039, "pumpDateTime": "2026-11-10T10:00:01", "eventProperties": {"commandedRateSource": 0, "reservedA2": 3, "spareA3": 0, "commandedRate": 0, "profileBasalRate": 1000, "algorithmRate": 0, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T10:00:01Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 12, "sequenceGroup": 0, "sequenceNumber": 100040, "pumpDateTime": "2026-11-10T10:20:00", "eventProperties": {"preResumeState": 0, "insulinAmount": 148}, "estimatedDateTime": "2026-11-10T10:20:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100041, "pumpDateTime": "2026-11-10T10:20:00", "eventProperties": {"commandedRateSource": 9, "reservedA2": 3, "spareA3": 0, "commandedRate": 1000, "profileBasalRate": 1000, "algorithmRate": 1000, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T10:20:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100042, "pumpDateTime": "2026-11-10T10:40:00", "eventProperties": {"commandedRateSource": 3, "reservedA2": 3, "spareA3": 0, "commandedRate": 900, "profileBasalRate": 1000, "algorithmRate": 900, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T10:40:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 399, "sequenceGroup": 0, "sequenceNumber": 100043, "pumpDateTime": "2026-11-10T10:45:00", "eventProperties": {"glucoseValueStatus": 0, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 120, "egvTimeStamp": 595161900, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-10T10:45:00Z"}
+      ],
+      "expect": {
+        "readings": [
+          ["2026-11-10T15:45:00Z", 120]
+        ],
+        "intervals": [
+          {"kind": "automated", "span": ["2026-11-10T13:00:00Z", "2026-11-10T13:05:00Z"], "rate": 1.279},
+          {"kind": "scheduled", "span": ["2026-11-10T13:05:00Z", "2026-11-10T13:35:00Z"], "rate": 1.0},
+          {"kind": "temp", "span": ["2026-11-10T13:35:00Z", "2026-11-10T14:00:00Z"], "rate": 0.5},
+          {"kind": "suspended", "span": ["2026-11-10T14:00:00Z", "2026-11-10T14:30:00Z"], "why": "person"},
+          {"kind": "automated", "span": ["2026-11-10T14:30:00Z", "2026-11-10T15:00:01Z"], "rate": 0.8},
+          {"kind": "suspended", "span": ["2026-11-10T15:00:01Z", "2026-11-10T15:20:00Z"], "why": "low"},
+          {"kind": "unknown", "span": ["2026-11-10T15:20:00Z", "2026-11-10T15:40:00Z"], "rate": 1.0},
+          {"kind": "automated", "span": ["2026-11-10T15:40:00Z", "2026-11-10T15:45:00Z"], "rate": 0.9}
+        ],
+        "modes": [
+          {"kind": "pause", "span": ["2026-11-10T14:00:00Z", "2026-11-10T14:30:00Z"], "by": "person"}
+        ]
+      }
+    },
+    {
+      "name": "parts: a cartridge, a set's tubing and cannula fills once, a cannula fill she stopped is nothing; alarms and the alerts that are alarm kinds, cleared when the log says",
+      "events": [
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 33, "sequenceGroup": 0, "sequenceNumber": 100044, "pumpDateTime": "2026-11-11T07:00:00", "eventProperties": {"insulinVolume": 180, "v2Volume": 0}, "estimatedDateTime": "2026-11-11T07:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 63, "sequenceGroup": 0, "sequenceNumber": 100045, "pumpDateTime": "2026-11-11T07:01:00", "eventProperties": {"primeSize": -1, "completionStatus": 3, "position": 547509}, "estimatedDateTime": "2026-11-11T07:01:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 61, "sequenceGroup": 0, "sequenceNumber": 100046, "pumpDateTime": "2026-11-11T07:03:00", "eventProperties": {"primeSize": 0.3, "completionStatus": 3, "infusionSetType": 0}, "estimatedDateTime": "2026-11-11T07:03:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 61, "sequenceGroup": 0, "sequenceNumber": 100047, "pumpDateTime": "2026-11-14T07:00:00", "eventProperties": {"primeSize": 0.3, "completionStatus": 0, "infusionSetType": 0}, "estimatedDateTime": "2026-11-14T07:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 61, "sequenceGroup": 0, "sequenceNumber": 100048, "pumpDateTime": "2026-11-14T07:05:00", "eventProperties": {"primeSize": 0.3, "completionStatus": 3, "infusionSetType": 2}, "estimatedDateTime": "2026-11-14T07:05:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 5, "sequenceGroup": 0, "sequenceNumber": 100049, "pumpDateTime": "2026-11-11T09:00:00", "eventProperties": {"alarmId": 2, "faultLocatorData": 0, "param1": 0, "param2": 0}, "estimatedDateTime": "2026-11-11T09:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 28, "sequenceGroup": 0, "sequenceNumber": 100050, "pumpDateTime": "2026-11-11T09:02:00", "eventProperties": {"alarmId": 2}, "estimatedDateTime": "2026-11-11T09:02:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 5, "sequenceGroup": 0, "sequenceNumber": 100051, "pumpDateTime": "2026-11-11T10:00:00", "eventProperties": {"alarmId": 8, "faultLocatorData": 0, "param1": 0, "param2": 0}, "estimatedDateTime": "2026-11-11T10:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 5, "sequenceGroup": 0, "sequenceNumber": 100052, "pumpDateTime": "2026-11-11T10:30:00", "eventProperties": {"alarmId": 18, "faultLocatorData": 8311, "param1": 5228339, "param2": 0}, "estimatedDateTime": "2026-11-11T10:30:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 5, "sequenceGroup": 0, "sequenceNumber": 100053, "pumpDateTime": "2026-11-11T10:40:00", "eventProperties": {"alarmId": 25, "faultLocatorData": 0, "param1": 0, "param2": 0}, "estimatedDateTime": "2026-11-11T10:40:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 5, "sequenceGroup": 0, "sequenceNumber": 100054, "pumpDateTime": "2026-11-11T10:50:00", "eventProperties": {"alarmId": 13, "faultLocatorData": 0, "param1": 0, "param2": 0}, "estimatedDateTime": "2026-11-11T10:50:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 4, "sequenceGroup": 0, "sequenceNumber": 100055, "pumpDateTime": "2026-11-11T11:00:00", "eventProperties": {"alertId": 0, "faultLocatorData": 0, "param1": 0, "param2": 0}, "estimatedDateTime": "2026-11-11T11:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 26, "sequenceGroup": 0, "sequenceNumber": 100056, "pumpDateTime": "2026-11-11T11:30:00", "eventProperties": {"alertId": 0, "faultLocatorData": 0}, "estimatedDateTime": "2026-11-11T11:30:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 4, "sequenceGroup": 0, "sequenceNumber": 100057, "pumpDateTime": "2026-11-11T12:00:00", "eventProperties": {"alertId": 2, "faultLocatorData": 0, "param1": 0, "param2": 0}, "estimatedDateTime": "2026-11-11T12:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 4, "sequenceGroup": 0, "sequenceNumber": 100058, "pumpDateTime": "2026-11-11T12:30:00", "eventProperties": {"alertId": 6, "faultLocatorData": 0, "param1": 0, "param2": 0}, "estimatedDateTime": "2026-11-11T12:30:00Z"}
+      ],
+      "expect": {
+        "parts": [
+          ["insulin", "2026-11-11T12:00:00Z"],
+          ["site", "2026-11-11T12:01:00Z"],
+          ["site", "2026-11-14T12:05:00Z"]
+        ],
+        "alarms": [
+          ["occlusion", null, "2026-11-11T14:00:00Z", "2026-11-11T14:02:00Z"],
+          ["insulin_empty", null, "2026-11-11T15:00:00Z", "2026-11-11T15:00:00Z"],
+          ["other", "CARTRIDGE_REMOVED_ALARM", "2026-11-11T15:40:00Z", "2026-11-11T15:40:00Z"],
+          ["insulin_low", null, "2026-11-11T16:00:00Z", "2026-11-11T16:30:00Z"],
+          ["battery_low", null, "2026-11-11T17:00:00Z", "2026-11-11T17:00:00Z"]
+        ]
+      }
+    },
+    {
+      "name": "Control-IQ's modes: Sleep she started, Exercise timed (its end) and stopped early, Sleep by its schedule, Eating Soon; each until the next change",
+      "events": [
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 229, "sequenceGroup": 0, "sequenceNumber": 100059, "pumpDateTime": "2026-11-11T22:00:00", "eventProperties": {"currentUserMode": 1, "previousUserMode": 0, "requestedAction": 1, "spareA3": 0, "sleepStartedByGui": 1, "activeSleepSchedule": [0], "spareB6": 0, "exerciseStoppedByTimer": 0, "exerciseChoice": 0, "exerciseTime": 0, "eatingSoonStoppedByTimer": 0}, "estimatedDateTime": "2026-11-11T22:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 229, "sequenceGroup": 0, "sequenceNumber": 100060, "pumpDateTime": "2026-11-12T06:30:00", "eventProperties": {"currentUserMode": 0, "previousUserMode": 1, "requestedAction": 2, "spareA3": 0, "sleepStartedByGui": 1, "activeSleepSchedule": [0], "spareB6": 0, "exerciseStoppedByTimer": 0, "exerciseChoice": 0, "exerciseTime": 0, "eatingSoonStoppedByTimer": 0}, "estimatedDateTime": "2026-11-12T06:30:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 229, "sequenceGroup": 0, "sequenceNumber": 100061, "pumpDateTime": "2026-11-12T17:00:00", "eventProperties": {"currentUserMode": 2, "previousUserMode": 0, "requestedAction": 3, "spareA3": 0, "sleepStartedByGui": 1, "activeSleepSchedule": [0], "spareB6": 0, "exerciseStoppedByTimer": 0, "exerciseChoice": 1, "exerciseTime": 60, "eatingSoonStoppedByTimer": 0}, "estimatedDateTime": "2026-11-12T17:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 229, "sequenceGroup": 0, "sequenceNumber": 100062, "pumpDateTime": "2026-11-12T17:45:00", "eventProperties": {"currentUserMode": 0, "previousUserMode": 2, "requestedAction": 4, "spareA3": 0, "sleepStartedByGui": 1, "activeSleepSchedule": [0], "spareB6": 0, "exerciseStoppedByTimer": 0, "exerciseChoice": 0, "exerciseTime": 0, "eatingSoonStoppedByTimer": 0}, "estimatedDateTime": "2026-11-12T17:45:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 229, "sequenceGroup": 0, "sequenceNumber": 100063, "pumpDateTime": "2026-11-12T23:00:00", "eventProperties": {"currentUserMode": 1, "previousUserMode": 0, "requestedAction": 0, "spareA3": 0, "sleepStartedByGui": 0, "activeSleepSchedule": [0], "spareB6": 0, "exerciseStoppedByTimer": 0, "exerciseChoice": 0, "exerciseTime": 0, "eatingSoonStoppedByTimer": 0}, "estimatedDateTime": "2026-11-12T23:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 229, "sequenceGroup": 0, "sequenceNumber": 100064, "pumpDateTime": "2026-11-13T07:00:00", "eventProperties": {"currentUserMode": 3, "previousUserMode": 1, "requestedAction": 6, "spareA3": 0, "sleepStartedByGui": 1, "activeSleepSchedule": [0], "spareB6": 0, "exerciseStoppedByTimer": 0, "exerciseChoice": 0, "exerciseTime": 0, "eatingSoonStoppedByTimer": 0}, "estimatedDateTime": "2026-11-13T07:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 229, "sequenceGroup": 0, "sequenceNumber": 100065, "pumpDateTime": "2026-11-13T08:00:00", "eventProperties": {"currentUserMode": 0, "previousUserMode": 3, "requestedAction": 7, "spareA3": 0, "sleepStartedByGui": 1, "activeSleepSchedule": [0], "spareB6": 0, "exerciseStoppedByTimer": 0, "exerciseChoice": 0, "exerciseTime": 0, "eatingSoonStoppedByTimer": 0}, "estimatedDateTime": "2026-11-13T08:00:00Z"}
+      ],
+      "expect": {
+        "modes": [
+          {"kind": "sleep", "span": ["2026-11-12T03:00:00Z", "2026-11-12T11:30:00Z"], "by": "person"},
+          {"kind": "less", "span": ["2026-11-12T22:00:00Z", "2026-11-12T22:45:00Z"], "expectedEnd": "2026-11-12T23:00:00Z", "by": "person"},
+          {"kind": "sleep", "span": ["2026-11-13T04:00:00Z", "2026-11-13T12:00:00Z"], "by": "pump"},
+          {"kind": "more", "span": ["2026-11-13T12:00:00Z", "2026-11-13T13:00:00Z"], "by": "person"}
+        ]
+      }
+    },
+    {
+      "name": "a window keeps what starts on its days (asked for with a day more on each side): a bolus, a basal record and a mode crossing its edges are read whole, once",
+      "keep": ["2026-11-10", "2026-11-10"],
+      "events": [
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100066, "pumpDateTime": "2026-11-09T23:55:00", "eventProperties": {"commandedRateSource": 3, "reservedA2": 3, "spareA3": 0, "commandedRate": 700, "profileBasalRate": 1000, "algorithmRate": 700, "tempRate": 65535}, "estimatedDateTime": "2026-11-09T23:55:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 399, "sequenceGroup": 0, "sequenceNumber": 100067, "pumpDateTime": "2026-11-09T23:58:00", "eventProperties": {"glucoseValueStatus": 0, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 101, "egvTimeStamp": 595123080, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-09T23:58:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 65, "sequenceGroup": 0, "sequenceNumber": 100068, "pumpDateTime": "2026-11-09T23:58:00", "eventProperties": {"bolusId": 1800, "options": 0, "standardPercent": 100, "duration": 0, "spareB6": 0, "isf": 0, "targetBg": 0, "userOverride": 0, "declinedCorrection": 0, "selectedIob": 1}, "estimatedDateTime": "2026-11-09T23:58:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 229, "sequenceGroup": 0, "sequenceNumber": 100069, "pumpDateTime": "2026-11-09T23:59:00", "eventProperties": {"currentUserMode": 1, "previousUserMode": 0, "requestedAction": 1, "spareA3": 0, "sleepStartedByGui": 1, "activeSleepSchedule": [0], "spareB6": 0, "exerciseStoppedByTimer": 0, "exerciseChoice": 0, "exerciseTime": 0, "eatingSoonStoppedByTimer": 0}, "estimatedDateTime": "2026-11-09T23:59:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100070, "pumpDateTime": "2026-11-10T00:00:00", "eventProperties": {"commandedRateSource": 3, "reservedA2": 3, "spareA3": 0, "commandedRate": 600, "profileBasalRate": 1000, "algorithmRate": 600, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T00:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100071, "pumpDateTime": "2026-11-10T00:00:30", "eventProperties": {"completionStatus": 3, "bolusId": 1800, "iob": 0.0, "insulinDelivered": 1.0, "insulinRequested": 1.0}, "estimatedDateTime": "2026-11-10T00:00:30Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 399, "sequenceGroup": 0, "sequenceNumber": 100072, "pumpDateTime": "2026-11-10T00:03:00", "eventProperties": {"glucoseValueStatus": 0, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 102, "egvTimeStamp": 595123380, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-10T00:03:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 229, "sequenceGroup": 0, "sequenceNumber": 100073, "pumpDateTime": "2026-11-10T06:00:00", "eventProperties": {"currentUserMode": 0, "previousUserMode": 1, "requestedAction": 2, "spareA3": 0, "sleepStartedByGui": 1, "activeSleepSchedule": [0], "spareB6": 0, "exerciseStoppedByTimer": 0, "exerciseChoice": 0, "exerciseTime": 0, "eatingSoonStoppedByTimer": 0}, "estimatedDateTime": "2026-11-10T06:00:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 65, "sequenceGroup": 0, "sequenceNumber": 100074, "pumpDateTime": "2026-11-10T23:59:00", "eventProperties": {"bolusId": 1801, "options": 0, "standardPercent": 100, "duration": 0, "spareB6": 0, "isf": 0, "targetBg": 0, "userOverride": 0, "declinedCorrection": 0, "selectedIob": 1}, "estimatedDateTime": "2026-11-10T23:59:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100075, "pumpDateTime": "2026-11-10T23:59:30", "eventProperties": {"commandedRateSource": 1, "reservedA2": 3, "spareA3": 0, "commandedRate": 1000, "profileBasalRate": 1000, "algorithmRate": 1000, "tempRate": 65535}, "estimatedDateTime": "2026-11-10T23:59:30Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 20, "sequenceGroup": 0, "sequenceNumber": 100076, "pumpDateTime": "2026-11-11T00:00:30", "eventProperties": {"completionStatus": 3, "bolusId": 1801, "iob": 0.0, "insulinDelivered": 2.0, "insulinRequested": 2.0}, "estimatedDateTime": "2026-11-11T00:00:30Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 279, "sequenceGroup": 0, "sequenceNumber": 100077, "pumpDateTime": "2026-11-11T00:05:00", "eventProperties": {"commandedRateSource": 1, "reservedA2": 3, "spareA3": 0, "commandedRate": 1000, "profileBasalRate": 1000, "algorithmRate": 1000, "tempRate": 65535}, "estimatedDateTime": "2026-11-11T00:05:00Z"},
+        {"deviceAssignmentId": "fixture-pump", "eventCode": 399, "sequenceGroup": 0, "sequenceNumber": 100078, "pumpDateTime": "2026-11-11T00:06:00", "eventProperties": {"glucoseValueStatus": 0, "cgmDataType": [0], "rate": -6, "algorithmState": 32, "rssi": -78, "currentGlucoseDisplayValue": 103, "egvTimeStamp": 595209960, "egvInfoBitmask": [0, 5], "interval": 0, "reservedD15": 0}, "estimatedDateTime": "2026-11-11T00:06:00Z"}
+      ],
+      "expect": {
+        "readings": [
+          ["2026-11-10T05:03:00Z", 102]
+        ],
+        "treatments": [
+          ["RapidInsulin", 2.0, "2026-11-11T04:59:00Z"]
+        ],
+        "boluses": [
+          {"t": "2026-11-11T04:59:00Z", "delivered": 2.0, "programmed": 2.0, "ended": "completed"}
+        ],
+        "intervals": [
+          {"kind": "automated", "span": ["2026-11-10T05:00:00Z", "2026-11-11T04:59:30Z"], "rate": 0.6},
+          {"kind": "scheduled", "span": ["2026-11-11T04:59:30Z", "2026-11-11T05:05:00Z"], "rate": 1.0}
+        ]
+      }
+    }
+  ]
+}

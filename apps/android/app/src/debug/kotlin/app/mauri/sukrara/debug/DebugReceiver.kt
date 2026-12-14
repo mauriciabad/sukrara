@@ -66,6 +66,7 @@ object DebugFakes {
             PREFIX + "LIBRELINKUP" to ::libreLinkUp,
             PREFIX + "MINIMED" to ::miniMed,
             PREFIX + "CARELINK" to ::careLink,
+            PREFIX + "TANDEM" to ::tandem,
             PREFIX + "CARELINK_REPORT" to ::careLinkReport,
             PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
             PREFIX + "HISTORY_BENCH" to HistoryBench::run,
@@ -430,6 +431,45 @@ object DebugFakes {
         context.userUnlocked && context.getSharedPreferences(CARELINK_PREFS, Context.MODE_PRIVATE).getBoolean("webview", false)
 
     private const val CARELINK_PREFS = "debug_carelink"
+
+    /**
+     * `TANDEM --es server http://127.0.0.1:8771|off`: Import history's Tandem Source (docs/54 I6: the sign-in page, the
+     * token, the pumper and the pump log) goes to a local fake (synthetic data; `adb reverse tcp:8771 tcp:8771` and
+     * 127.0.0.1): only the scheme, host and port of Tandem's URLs are swapped, so the paths and the redirect check run as
+     * in a release build. Saved, then the app process ends: open the app. `off` = Tandem's hosts. Release builds have no
+     * such choice.
+     */
+    private fun tandem(
+        context: Context,
+        intent: Intent,
+    ) {
+        val server = intent.getStringExtra("server")?.trim().orEmpty()
+        val prefs = context.getSharedPreferences(TANDEM_PREFS, Context.MODE_PRIVATE)
+        if (server == "off") {
+            prefs.edit(commit = true) { clear() }
+        } else {
+            // cleartext reaches 10.0.2.2 / loopback only (the debug network security config)
+            val url = server.toHttpUrlOrNull()
+            if (url == null || url.encodedPath != "/" || url.query != null || url.host !in setOf("127.0.0.1", "localhost", "10.0.2.2")) {
+                Log.w("SukraraDebug", "TANDEM: '$server' isn't off or a loopback server URL such as http://127.0.0.1:8771; nothing changed")
+                return
+            }
+            prefs.edit(commit = true) { putString("server", server) }
+        }
+        Log.i("SukraraDebug", "TANDEM: $server from the next start; ending the app process now")
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    /** The `TANDEM` command's fake (scheme to host:port, BuildVariant), or null: Tandem's hosts. */
+    fun tandemServer(context: Context): Pair<String, String>? {
+        // its preferences are credential-encrypted: none before the first unlock
+        if (!context.userUnlocked) return null
+        val server = context.getSharedPreferences(TANDEM_PREFS, Context.MODE_PRIVATE).getString("server", null)
+        val url = server?.toHttpUrlOrNull() ?: return null
+        return url.scheme to "${url.host}:${url.port}"
+    }
+
+    private const val TANDEM_PREFS = "debug_tandem"
 
     /**
      * `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off`: Import history's LibreView page (docs/52 "LibreView in

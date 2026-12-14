@@ -69,6 +69,7 @@ import app.mauri.sukrara.integrations.history.InMemoryLastImport
 import app.mauri.sukrara.integrations.history.InMemoryProgress
 import app.mauri.sukrara.integrations.history.LastImport
 import app.mauri.sukrara.integrations.history.OnlineProgress
+import app.mauri.sukrara.integrations.history.TandemSource
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.librelinkup.LluSourceConfig
@@ -226,6 +227,8 @@ class IntegrationsModule(
     miniMedPackage: String? = null,
     /** A debug build's fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), null = Medtronic's hosts (release: always). */
     careLinkServer: Pair<String, String>? = null,
+    /** A debug build's fake Tandem Source (scheme to host:port, the `TANDEM` command), null = Tandem's hosts (release: always). */
+    tandemServer: Pair<String, String>? = null,
     /** Import history's pump rows to the pump hub's imported history (`PumpHubImpl.imported`). */
     importedPump: suspend (PumpSourceInfo, PumpUpdate) -> Unit = { _, _ -> },
     /** A debug build's choice: CareLink's sign-in in the WebView even where an Auth Tab could open (release: never). */
@@ -338,6 +341,9 @@ class IntegrationsModule(
 
     /** The MiniMed source's CareLink sign-in (the secure store only) and Medtronic's client (https, its hosts only). */
     val careLinkAccount = CareLinkAccount(secure, CareLink(http, careLinkServer), clock)
+
+    /** Tandem Source's sign-in and pump log for Import history (docs/54 I6): nothing kept between downloads. */
+    private val tandem = TandemSource(http, appVersion, tandemServer)
 
     /** The MiniMed source's CareLink channel (docs/51 "CareLink on Android"): reads while MiniMed is the source and signed in. */
     val careLinkChannel: CareLinkChannel =
@@ -500,6 +506,7 @@ class IntegrationsModule(
             appVersion = appVersion,
             last = lastImport,
             pump = importedPump,
+            tandem = tandem,
             leftOut = {
                 careLinkState.data
                     .first()
@@ -680,6 +687,7 @@ class IntegrationsModule(
                         libreViewWeb,
                         setUp,
                         openedFile,
+                        tandem,
                     )
                 }
             }

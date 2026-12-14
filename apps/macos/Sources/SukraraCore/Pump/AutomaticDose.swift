@@ -10,7 +10,7 @@ import Foundation
 /// (only a treatment does: `muteAfterInsulin`); a pump source sends it to the pump hub as an `AutoDose` instead. A bolus
 /// she gave on the pump is a read-only treatment and quiets highs like rapid insulin she logged.
 ///
-/// Where a source names every delivery type (CareLink, its CSV, Tidepool) only the types she gives are boluses: an
+/// Where a source names every delivery type (CareLink, its CSV, Tidepool, Tandem Source) only the types she gives are boluses: an
 /// unknown or missing type counts as automatic, because a bolus missing from the chart costs her less than a high alert
 /// silenced by a dose she never gave. Nightscout only flags the loop's doses, so a dose without a flag is hers.
 public enum AutomaticDose {
@@ -23,6 +23,10 @@ public enum AutomaticDose {
     ]
     /// Tidepool's bolus `subType` of a bolus she gave (`automated` is the loop's).
     public static let tidepoolGiven: Set<String> = ["normal", "square", "dual/square"]
+    /// Tandem Source's bolus `options` (`LID_BOLUS_REQUESTED_MSG2`, tconnectsync events.json) of a bolus she gave:
+    /// standard, extended, quick, from the phone (standard, extended, with Control-IQ's suggestion) and late. Control-IQ's
+    /// automatic bolus (3) and the Eating Soon automatic bolus (6) are the pump's.
+    public static let tandemGiven: Set<Int> = [0, 1, 2, 4, 5, 7, 8]
     /// Nightscout events that are the loop's insulin whatever else they say.
     public static let nightscoutEvents: Set<String> = ["SMB", "Temp Basal", "Temporary Basal"]
     /// tconnectsync's words for Control-IQ's automatic boluses ("Automatic Bolus", "Eating Soon Automatic Bolus").
@@ -37,6 +41,9 @@ public enum AutomaticDose {
     /// A Tidepool `bolus` with `subType`: automatic unless she gave it.
     public static func tidepool(subType: String?) -> Bool { !tidepoolGiven.contains(subType ?? "") }
 
+    /// A Tandem Source bolus with `options`: automatic unless she gave it (a bolus without its request is automatic).
+    public static func tandem(options: Int?) -> Bool { !tandemGiven.contains(options ?? -1) }
+
     /// A Nightscout treatment: automatic when the loop flagged it (`isSMB`, `type: SMB`, an SMB or temp basal event,
     /// Loop's `automatic: true`) or its uploader's words say so (tconnectsync's "Automatic Bolus" notes).
     public static func nightscout(
@@ -47,7 +54,7 @@ public enum AutomaticDose {
     }
 
     /// The guard by source family and the record's marks as strings (the cases' and the alert timelines' form):
-    /// `carelink`, `carelink-csv`, `tidepool`, `nightscout`; `hub` (a pump source's `AutoDose`) and any other source are
+    /// `carelink`, `carelink-csv`, `tidepool`, `tandem`, `nightscout`; `hub` (a pump source's `AutoDose`) and any other source are
     /// automatic.
     public static func of(source: String, fields: [String: String]) -> Bool {
         func bool(_ k: String) -> Bool? { fields[k] == "true" ? true : fields[k] == "false" ? false : nil }
@@ -55,6 +62,7 @@ public enum AutomaticDose {
         case "carelink": return careLink(activationType: fields["activationType"])
         case "carelink-csv": return careLinkCsv(bolusSource: fields["bolusSource"])
         case "tidepool": return tidepool(subType: fields["subType"])
+        case "tandem": return tandem(options: fields["options"].flatMap { Int($0) })
         case "nightscout":
             return nightscout(
                 eventType: fields["eventType"], isSMB: bool("isSMB"), type: fields["type"],

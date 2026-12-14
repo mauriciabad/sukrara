@@ -361,7 +361,7 @@
     <!-- Import history (Ajustes › Compartir con apps › Importar historial, y el paso de la configuración) -->
     <string name="in_import_title">Importar historial</string>
     <string name="in_import_row_summary">Todo desde Tidepool, LibreView o un archivo; CareLink guarda 90 días</string>
-    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: todo lo que tienen Tidepool, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
+    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: todo lo que tienen Tidepool, Tandem Source, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
     <string name="in_import_follower">Tu historial es el de la persona a la que sigues: llega desde su móvil, así que aquí no hay nada que importar.</string>
     <string name="in_import_setup_first">Configura Sukrara primero: solo importa el historial de tu propia glucosa.</string>
     <string name="in_import_opened_title">No se importó el archivo</string>
@@ -595,4 +595,17 @@
         <item quantity="one">%d lectura de las últimas 24 horas</item>
         <item quantity="other">%d lecturas de las últimas 24 horas</item>
     </plurals>
+    <!-- Import history: Tandem Source (docs/54 I6) -->
+    <string name="in_import_tandem_summary">Historial de una bomba t:slim X2 o Mobi</string>
+    <string name="in_tandem_intro_body">Recupera lo que tu bomba envió a Tandem Source: las lecturas del sensor de la bomba, tus bolos y carbohidratos, la basal, los bolos automáticos de Control-IQ, Sueño y Ejercicio, los cambios de cartucho y de cánula, y las alarmas.\n\nSolo historial, nunca en directo: la bomba sube datos unas pocas veces al día, o cuando la app de Tandem se sincroniza, así que pueden faltar las últimas horas.</string>
+    <string name="in_tandem_intro_terms">Las condiciones de uso de Tandem no permiten que otras apps lean Tandem Source, así que Tandem podría bloquear tu cuenta. Inicias sesión en la propia página de Tandem: Sukrara nunca ve tu contraseña y no guarda ninguna sesión.</string>
+    <string name="in_tandem_region">Tu cuenta de Tandem</string>
+    <string name="in_tandem_region_us">Estados Unidos</string>
+    <string name="in_tandem_region_eu">Fuera de Estados Unidos</string>
+    <string name="in_tandem_sign_in">Iniciar sesión en Tandem</string>
+    <string name="in_import_running_tandem">Importando desde Tandem Source…</string>
+    <string name="in_import_done_tandem">Importado desde Tandem Source</string>
+    <string name="in_import_err_tandem_signed_out">El inicio de sesión en Tandem no terminó. Inicia sesión otra vez: lo añadido se queda.</string>
+    <string name="in_import_err_tandem_refused">Ahora mismo Tandem Source no deja que Sukrara descargue tu historial. Puede que Tandem lo haya cambiado: inténtalo otra vez tras una actualización de Sukrara.</string>
+    <string name="in_import_err_tandem_unavailable">Tandem Source no responde. Lo añadido se queda: importa otra vez más tarde.</string>
 </resources>

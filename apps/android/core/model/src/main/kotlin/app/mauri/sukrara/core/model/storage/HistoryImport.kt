@@ -37,6 +37,12 @@ enum class ImportSource(
      * the wizard's carbs. Its entries are also pump entries ([TreatmentRecord.fromPump]: read-only, *From your pump*).
      */
     CareLink("carelink"),
+
+    /**
+     * Tandem Source (docs/54 I6, contracts/history/tandem-source.json): a t:slim X2 or Mobi pump's history, downloaded
+     * once after a sign-in on Tandem's page; history only, never live.
+     */
+    Tandem("tandem"),
     ;
 
     val readings: SourceId get() = SourceId("import-$id")

@@ -1855,6 +1855,12 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   chart's floor line, area and marks before the live pump source's first data (`PumpHistory`, contracts/pump "Imported
   history"), so nothing counts twice, and importing again changes nothing. Without a live pump source nothing pump is
   drawn yet (the card needs a status). The hub keeps 15 days, so older days wait for the stored history's reader.
+  Import history's **Tandem Source** download (I6, `TandemHistory`, contracts/history/tandem-source.json) is a second
+  imported pump source (`tandem-source`, Control-IQ on the pump): its basal records as intervals (Control-IQ's
+  automated, profile scheduled, temp, suspended with why: hers, an alarm, a predicted low), Control-IQ's automatic
+  boluses as automatic doses, her boluses' details (an extended bolus whole, how it ended), cartridge and set fills as
+  parts, alarms and the low insulin / low power alerts, a stop of hers as a pause, Sleep / Exercise / Eating Soon as
+  modes. Never Tandem's `maxBasalRate` (not known to be the pump's maximum) and no active-insulin series.
 
 - **Every card is a pump card** (G7; every card surface of contracts/graph/surfaces/surfaces.json): Android's app panel,
   the three home-screen widgets at every size, the notification's card and the lock-screen widget (each from the pump
@@ -3148,7 +3154,8 @@ The new apps are a fresh start (the owner, 2026-11-10: "a new app and a fresh st
 features"): no database, file or setting of an earlier version is read (a database of another version is replaced by
 an empty one, docs/ARCHITECTURE.md). The history comes back from where it already is, never twice.
 
-- Android, wearer only (`:integrations` `history/`: `HistoryImporter`, `HistoryCsv`, `CareLinkCsv`, `TidepoolHistory`, `ImportPage`;
+- Android, wearer only (`:integrations` `history/`: `HistoryImporter`, `HistoryCsv`, `CareLinkCsv`, `TidepoolHistory`,
+  `TandemSource`, `TandemHistory`, `ImportPage`;
   the shared rules `HistoryImport` in `:core:model`, stored by `RoomHistoryImport` in one transaction per week).
   Settings → Share with apps → *Files* → *Import history* (its summary says what is running or how the last import
   ended), setup's last step *Bring your history back* (below), and a CSV opened with Sukrara from another app (below). A follower has nothing to import: their history is
@@ -3282,6 +3289,34 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   CareLink by themselves…", *Continue* only: nothing to choose); otherwise it says where the rest is ("Your last 24
   hours came with CareLink. For more…", or with the notification only "MiniMed Mobile's notification brings what comes
   from now on…") with *Bring back 90 days from CareLink* (Import history).
+- **From Tandem Source** (docs/54 I6; `TandemSource`, `TandemHistory`, `TandemSignInActivity`,
+  contracts/history/tandem-source.json; a t:slim X2 or Mobi pump's history, as tconnectsync reads it): opt-in, nothing
+  happens until the person asks. The *Tandem Source* row ("History of a t:slim X2 or Mobi pump") opens a note first:
+  what comes back (the pump's sensor readings, her boluses and carbs, basal, Control-IQ's automatic boluses, Sleep and
+  Exercise, cartridge and site changes, alarms), that it is history only, never live (the pump uploads a few times a day,
+  or when the Tandem app syncs: the last hours may be missing), and Tandem's terms ("Tandem's terms of use don't allow
+  other apps to read Tandem Source, so Tandem could block your account. You sign in on Tandem's own page: Sukrara never
+  sees your password and keeps no sign-in."), with the account's region (*United States* / *Outside the United States*,
+  the phone's country first) and *Sign in to Tandem* / *Cancel*. *Sign in to Tandem* opens Tandem's own sign-in page
+  in Sukrara (OpenID Connect with PKCE and a state, Tandem Source's own web client and redirect: an Auth Tab can't catch
+  Tandem's https redirect, so the WebView catches it before it loads; close (X) or Back on its first page = nothing
+  happens); its cookies and storage are cleared before and after. The code is exchanged once for a token kept in memory
+  for this download only (no refresh token: nothing is kept, the next download signs in again; nothing to unlink). Then
+  the account's pumps (`api/reports/bff/pumper`), and each pump's log (`api/reports/bff/pump-logs`, only the events read)
+  from its last day back to its first, 26 days at a time with a day more on each side (a bolus, basal record or mode
+  across the edge is read whole, kept on its own window's days), newest first, one second apart, each window stored as it
+  comes. The pump's clock (no zone) is read in the phone's time zone. **Kept**: G6 / G7 / Libre 2 readings from the
+  pump (`import-tandem`; Tandem's high / low as HI / LO), her boluses as rapid insulin (delivered, an extended bolus's
+  two parts together; at its first record) with their carbs, imported entries like Tidepool's; the pump's rows to the
+  imported pump history ([Insulin pump](#insulin-pump-both-apps) "Imported pump history"). **Never** a treatment:
+  Control-IQ's automatic boluses, the Eating Soon bolus or a bolus whose request isn't in the log (the automatic-dose
+  guard, `AutomaticDose.tandem`). Not read: Control-IQ's state changes, active insulin at each bolus, battery,
+  settings, finger-sticks. A 401, or a sign-in that came back without its code or with another state → "The Tandem
+  sign-in didn't finish. Sign in again: what was added stays." (*Sign in to Tandem*: the note again); 403 / 404 / an
+  answer that isn't the API's shape → "Tandem Source doesn't let Sukrara download your history right now…" (*OK*);
+  a 429 / 503 waits for `Retry-After` (30 s without, at most 2 min), three times, then, like another 5xx or a page
+  that isn't JSON, "Tandem Source isn't answering. What was added stays: import again later." (*Sign in to Tandem*);
+  no network → the plain reason. The log says counts only.
 - **From a file** (*Choose a file*, the system picker): a file in LibreView's "Glucose Data" layout (contracts/export):
   Sukrara's own export, the earlier app's *Export data* (All time) or LibreView's file, read by column position (so its
   translated headers work), the unit from the glucose column's header (mmol/L with `.` or `,`), the time from Sukrara's
@@ -3330,14 +3365,14 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   again never brings it back; the switch does bring back the imported pump entries it hid). An imported CareLink
   reading ranks lowest (`import-carelink`, contracts/sources/dedup.json): CareLink's and the notification's copies win.
 - **Marked and kept local**: imported readings have their own sources (`import-libreview`, `import-tidepool`,
-  `import-file`, `import-carelink`), imported treatments their origin (`importedFrom`, kept through an edit). They show on the graph, in
+  `import-file`, `import-carelink`, `import-tandem`), imported treatments their origin (`importedFrom`, kept through an edit). They show on the graph, in
   reports and the export (home's older days are read again as soon as an import that added something ends, not at
   their next hourly reload), and reach followers like the rest (treatments of the last 30 days). They are never uploaded to
   LibreView, Tidepool, Nightscout or Health Connect: those have them already or got them from the same place, and a
   second copy (new ids, new record numbers) would count twice.
 - **Progress**: the page shows the running import in a card above the sources: *Importing from Tidepool…* (or
-  *…LibreView's file…*, *…from CareLink…*, *…the file…*), a progress bar (a file: through both passes over it;
-  Tidepool: a moving bar and "Back to 22 Sep 2025", the day it got back to; online CareLink: by window, with
+  *…LibreView's file…*, *…from CareLink…*, *…from Tandem Source…*, *…the file…*), a progress bar (a file: through both
+  passes over it; Tidepool and Tandem Source: a moving bar and "Back to 22 Sep 2025", the day it got back to; online CareLink: by window, with
   "42 of 91 days", CareLink's first day and what it is doing: "Asking CareLink for 30 Nov – 13 Dec", "CareLink is
   preparing 30 Nov – 13 Dec…", "Waiting for the internet…", "CareLink is busy: trying again in a moment"; it slides;
   snaps with reduced motion), "Added N readings and M treatments" counting up (the numbers roll to each new total;
@@ -3356,7 +3391,12 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
 
 **States and exits**: *no import yet* → a source row (Tidepool when signed in, *Choose a file*, *LibreView*: its
 page, the CareLink steps dialog: *Open CareLink* (the browser, Back returns) / *Choose the file* / *Cancel*); Tidepool
-signed out → *Sign in to Tidepool first* (the Tidepool page, Back returns). *LibreView's page* (from the row, setup's
+signed out → *Sign in to Tidepool first* (the Tidepool page, Back returns). *Tandem Source* → its note (what comes back,
+history only, Tandem's terms, the account's region; *Cancel* / Back / outside = nothing happens) → *Sign in to Tandem* →
+Tandem's page in Sukrara (close (X) or Back on its first page = nothing happens, Import history as it was) → its
+redirect caught → the import's card (*Importing from Tandem Source…*, "Back to …", *Stop*) → *Imported* / *Stopped* +
+*OK*; *Couldn't import*: the sign-in didn't finish or Tandem isn't answering → *Sign in to Tandem* (the note again) +
+*OK*, refused → *OK*. No Tandem session is kept, so there is nothing to unlink; what came in stays like any import. *LibreView's page* (from the row, setup's
 or home's *Bring back your history from LibreView*) → signing in (LibreView's own steps; Back goes back a page, then closes)
 → *LibreView is preparing your file…* (from the page's export request; back to the guide line after 2 min without a
 download; close (X) as always) → *Bringing your file in…* → the page closes onto the import's card; *not glucose data* / *didn't come through* (the
@@ -4636,7 +4676,7 @@ Wearer only (`sensorend/`; rules in `SensorEndPlan`, tests `SensorEndPlanTest`);
   *Start fresh* or leaving the role forgets it). Tests `SensorEndNotifierTest` (a restart, a swipe through a restart,
   a post killed half way).
 - Settings export / import / reset include the reminders, the first-unlock and evening switches, the night window, both countdown switches, the countdown hours and *Remind again*.
-- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and what `CareLinkCsv` reads from the CSV (counts per device) under `Sukrara.CareLinkProbe`; stores nothing), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens `tools/librelinkup-probe/fake.py`'s synthetic download step instead of www.libreview.com, and that page's origin may hand over its download: [Import history](#import-history) "From LibreView"), `HISTORY_BENCH [--ei treatmentsPerDay 10 --ei days 1095]` (times every read of the stored history and logs it under `SukraraBench`, after `SYNTHETIC --ei history 1095` stored three years and, with the extras, as many made-up treatments a day: docs/ARCHITECTURE.md "A history with no time limit"). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). `PUMP --es state … [--es kind loop] [--ez on false] [--ez dump true]` feeds the pump hub with the synthetic pump (the app panel's active-insulin shape draws it; docs/DEVELOPMENT.md "Debug and test code"); the hub stores what it sends in the pump stores (`pump.db`, contracts/pump/README.md "The stores"), so after a restart it replays the same day until `--ez on false` detaches it. `AAPS …` hands AAPS's own broadcast extras, typed as AAPS puts them (docs/53 §3.2), to its receiver's read without the AAPS-installed check (no AAPS on an emulator; docs/54 I3). The Mac's: `sukrara-snap card|windows|shell|pump <dir>` (`-es` for Spanish) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
+- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page, token and pump log go to the local fake `tools/tandem-probe/fake.py`, synthetic: [Import history](#import-history)), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and what `CareLinkCsv` reads from the CSV (counts per device) under `Sukrara.CareLinkProbe`; stores nothing), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens `tools/librelinkup-probe/fake.py`'s synthetic download step instead of www.libreview.com, and that page's origin may hand over its download: [Import history](#import-history) "From LibreView"), `HISTORY_BENCH [--ei treatmentsPerDay 10 --ei days 1095]` (times every read of the stored history and logs it under `SukraraBench`, after `SYNTHETIC --ei history 1095` stored three years and, with the extras, as many made-up treatments a day: docs/ARCHITECTURE.md "A history with no time limit"). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). `PUMP --es state … [--es kind loop] [--ez on false] [--ez dump true]` feeds the pump hub with the synthetic pump (the app panel's active-insulin shape draws it; docs/DEVELOPMENT.md "Debug and test code"); the hub stores what it sends in the pump stores (`pump.db`, contracts/pump/README.md "The stores"), so after a restart it replays the same day until `--ez on false` detaches it. `AAPS …` hands AAPS's own broadcast extras, typed as AAPS puts them (docs/53 §3.2), to its receiver's read without the AAPS-installed check (no AAPS on an emulator; docs/54 I3). The Mac's: `sukrara-snap card|windows|shell|pump <dir>` (`-es` for Spanish) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
 
 **States and exits** (wearer; followers get none of these): *Reminder shown* (days before, the evening before a
 night-time end, the last day) → tap opens the app, swipe removes it; the next one replaces it; turning its switch off

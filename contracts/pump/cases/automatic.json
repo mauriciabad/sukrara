@@ -2,7 +2,7 @@
   "_about": [
     "The automatic-dose guard (README 'Automatic doses', contracts/alerts/SPEC.md §2 'Automatic doses'): an insulin record from a pump or a loop -> whether the pump or the loop gave it by itself (automatic: never a treatment, so it never quiets an alert) or she gave it (a bolus: a read-only treatment that quiets highs like rapid insulin).",
     "Each case: the source family and the record's marks as the source writes them (`fields`, strings; Nightscout booleans as true / false), then `automatic`.",
-    "Sources that name every delivery type (CareLink's activationType, CareLink's CSV Bolus Source, Tidepool's bolus subType) keep only the types she gives: an unknown or missing type is automatic. Nightscout only flags the loop's doses: a dose without a flag is hers.",
+    "Sources that name every delivery type (CareLink's activationType, CareLink's CSV Bolus Source, Tidepool's bolus subType, Tandem Source's bolus options) keep only the types she gives: an unknown or missing type is automatic. Nightscout only flags the loop's doses: a dose without a flag is hers.",
     "Android AutomaticDoseTest (:core:model) and Mac PumpTests run every case; the alert timelines run some through the alert engine (scenarios/pump.txt)."
   ],
   "cases": [
@@ -27,6 +27,13 @@
     {"name": "Tidepool: a dual wave", "source": "tidepool", "fields": {"subType": "dual/square"}, "automatic": false},
     {"name": "Tidepool: Loop's or Control-IQ's automatic bolus", "source": "tidepool", "fields": {"subType": "automated"}, "automatic": true},
     {"name": "Tidepool: no subType is automatic", "source": "tidepool", "fields": {}, "automatic": true},
+    {"name": "Tandem Source: a standard bolus on the pump", "source": "tandem", "fields": {"options": "0"}, "automatic": false},
+    {"name": "Tandem Source: an extended bolus", "source": "tandem", "fields": {"options": "1"}, "automatic": false},
+    {"name": "Tandem Source: a bolus from the phone", "source": "tandem", "fields": {"options": "4"}, "automatic": false},
+    {"name": "Tandem Source: a phone bolus with Control-IQ's suggestion", "source": "tandem", "fields": {"options": "8"}, "automatic": false},
+    {"name": "Tandem Source: Control-IQ's automatic bolus", "source": "tandem", "fields": {"options": "3"}, "automatic": true},
+    {"name": "Tandem Source: the Eating Soon automatic bolus", "source": "tandem", "fields": {"options": "6"}, "automatic": true},
+    {"name": "Tandem Source: a bolus without its request is automatic", "source": "tandem", "fields": {}, "automatic": true},
 
     {"name": "Nightscout: a correction bolus she gave", "source": "nightscout", "fields": {"eventType": "Correction Bolus"}, "automatic": false},
     {"name": "Nightscout: a meal bolus from AndroidAPS", "source": "nightscout", "fields": {"eventType": "Meal Bolus", "enteredBy": "AndroidAPS"}, "automatic": false},

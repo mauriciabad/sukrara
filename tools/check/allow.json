@@ -167,7 +167,7 @@
     },
     {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/minimed/CareLinkSignInActivity.kt",
-      "reason": "CareLink's sign-in page (docs/51 D5): Medtronic's page from the channel's discovery in the browser's Auth Tab, else a WebView that loads https only (http only to this phone's loopback or the emulator's host: a debug build's CARELINK fake) and catches the redirect to com.medtronic.carepartner: itself; its cookies and storage cleared after"
+      "reason": "CareLink's sign-in page (docs/51 D5): Medtronic's page from the channel's discovery in the browser's Auth Tab, else a WebView that loads https only (http only to this phone's loopback or the emulator's host: a debug build's CARELINK fake) and catches the redirect to com.medtronic.carepartner: itself; its cookies and storage cleared after. The same WebView (WebSignIn) is Tandem Source's sign-in page (history/TandemSignInActivity, docs/54 I6): Tandem's authorize page on *.tandemdiabetes.com (https only; a debug build's TANDEM fake on loopback), the redirect to Tandem Source's callback caught before it loads"
     },
     {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/history/LibreViewDownloadActivity.kt",
@@ -208,6 +208,10 @@
     {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/localserver/LocalHttpServer.kt",
       "reason": "xDrip+ server for Garmin watches: listens (never connects) on 127.0.0.1 only; bounded pool, request head and deadline; off by default"
+    },
+    {
+      "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/history/TandemSource.kt",
+      "reason": "Import history's Tandem Source download (docs/54 I6): the sign-in's token exchange (connect/token) and the pump log (api/reports/bff/pumper, pump-logs), every URL https on *.tandemdiabetes.com (TandemSource.hostOk before every call; the region's fixed URLs from tconnectsync), redirects never followed, no cookies, the token in memory only for one download and never in logs or messages; another scheme or host only from tests (MockWebServer on loopback) or a debug build's TANDEM command (src/debug, loopback)"
     },
     {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/tidepool/TidepoolClient.kt",

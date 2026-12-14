@@ -142,7 +142,7 @@ sealed interface ImportState {
 
 /**
  * Import history (Settings › Share with apps › Import history, and setup's *Bring your history back*): everything
- * Tidepool's data API, LibreView's file, CareLink's export ([CareLinkCsv]: several files at once, each pump placed on
+ * Tidepool's data API, Tandem Source's pump log ([importTandem]), LibreView's file, CareLink's export ([CareLinkCsv]: several files at once, each pump placed on
  * its own clock) or a Sukrara export holds (#302), through THE import path ([HistoryImportStore]), one week per
  * transaction. A file is read a record at a time from its spool ([ImportText]), twice for LibreView's layout (its dates
  * first, [HistoryCsv.scan]): years of history never sit in memory. CareLink's boluses and meals are left out (counted) while *Boluses and meals from the pump* is off
@@ -188,6 +188,8 @@ class HistoryImporter(
      * where the live pump source has nothing yet.
      */
     private val pump: suspend (PumpSourceInfo, PumpUpdate) -> Unit = { _, _ -> },
+    /** Tandem Source (docs/54 I6): the sign-in's code exchanged, then the pump log; null: no Tandem import (tests of other paths). */
+    private val tandem: TandemSource? = null,
 ) {
     private val mutableState = MutableStateFlow<ImportState>(ImportState.Idle)
     val state: StateFlow<ImportState> = mutableState.asStateFlow()
@@ -242,6 +244,15 @@ class HistoryImporter(
 
     /** Starts the Tidepool download; ignored while an import runs. */
     fun launchTidepool() = launch { importTidepool() }
+
+    /**
+     * Starts the Tandem Source download with the sign-in that came back at [callback] (`TandemSignInActivity`); ignored
+     * while an import runs.
+     */
+    fun launchTandem(
+        signIn: TandemSignIn,
+        callback: String,
+    ) = launch { importTandem(signIn, callback) }
 
     /**
      * Starts (or continues) the online CareLink import, the person's ask (*Continue*, *Bring back 90 days*, setup, home's
@@ -656,6 +667,82 @@ class HistoryImporter(
         log("import tidepool: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, $pumpTotal pump rows")
     }
 
+    /**
+     * Tandem Source (docs/54 I6): the sign-in's code for a session (memory only: dropped when this ends), the account's
+     * pumps, then each pump's log from its last day back to its first, [TANDEM_DAYS] at a time, newest first, each asked
+     * for with a day more on either side (a bolus, a basal record or a mode crossing the edge read whole once: kept on the
+     * days of the window), one [pauseMs] apart; each window stored as it comes (*Stop* keeps them). Readings, her boluses
+     * and carbs go through THE import path; basal, automatic doses, bolus details, parts, alarms and modes to the pump
+     * hub's imported history. The pump's clock is read in the phone's time zone.
+     */
+    suspend fun importTandem(
+        signIn: TandemSignIn,
+        callback: String,
+    ) {
+        val source = ImportSource.Tandem
+        val client = tandem ?: return
+        val sink = Sink(ImportTally())
+        var pumpTotal = 0
+        mutableState.value = ImportState.Running(source, 0, 0, sink.tally, reached = clock.now())
+        try {
+            runSteps(source, { sink.tally }) {
+                val session = tandemPolitely { client.session(signIn, callback) }
+                val pumps = tandemPolitely { client.pumps(session) }
+                val zone = clock.zone
+                var i = 0
+                for (p in pumps) {
+                    var to = p.last
+                    while (to >= p.first) {
+                        if (i++ > 0) pause(pauseMs)
+                        val from = maxOf(to.minusDays(TANDEM_DAYS - 1), p.first)
+                        val data = tandemPolitely { client.logs(session, p, from.minusDays(1), to.plusDays(1)) }
+                        val parsed = withContext(io) { TandemHistory.parse(data, zone, from..to) }
+                        if (parsed.pumpRows > 0) {
+                            pump(TandemHistory.INFO, parsed.pump)
+                            pumpTotal += parsed.pumpRows
+                        }
+                        sink.readings(parsed.readings)
+                        sink.flush()
+                        sink.treatments(parsed.treatments)
+                        mutableState.value =
+                            ImportState.Running(source, i, 0, sink.tally, reached = from.atStartOfDay(zone).toInstant())
+                        to = from.minusDays(1)
+                    }
+                }
+            }
+        } catch (e: TandemFailure) {
+            log("import tandem: ${e.message}")
+            val why =
+                when {
+                    e.signedOut -> ImportFailure.SignedOut
+                    e.busy || e.down -> ImportFailure.Unavailable
+                    e.code == 0 && e.message?.endsWith("not JSON") == true -> ImportFailure.Unavailable
+                    else -> ImportFailure.Refused
+                }
+            fail(source, why, sink.tally)
+        } catch (e: IOException) {
+            log("import tandem: ${e.javaClass.simpleName}")
+            fail(source, ImportFailure.Network(UserErrors.of(e)), sink.tally)
+        }
+        val tally = sink.tally
+        log("import tandem: ${tally.readings} readings, ${tally.entries} entries, ${tally.alreadyHere} here, $pumpTotal pump rows")
+    }
+
+    /** One blocking Tandem Source request on [io], tried again after a 429 / 503 as Tandem asks. */
+    private suspend fun <T> tandemPolitely(request: () -> T): T {
+        var tries = 0
+        while (true) {
+            try {
+                return withContext(io) { request() }
+            } catch (e: TandemFailure) {
+                if (!e.busy || ++tries > RETRIES) throw e
+                val waitS = (e.retryAfterS ?: busyWaitS).coerceIn(1, MAX_WAIT_S)
+                log("import tandem: busy (${e.code}), waiting ${waitS}s")
+                pause(waitS * 1000)
+            }
+        }
+    }
+
     private fun pumpRows(u: PumpUpdate) =
         u.iob.size + u.doses.size + u.intervals.size + u.modes.size + u.parts.size + u.alarms.size + u.boluses.size
 
@@ -928,6 +1015,9 @@ class HistoryImporter(
 
         /** Tidepool's data asked for at once. */
         val TIDEPOOL_WINDOW: Duration = Duration.ofDays(28)
+
+        /** Days of a Tandem Source window (asked for with one more on each side: Tandem answers at most about four weeks). */
+        const val TANDEM_DAYS = 26L
 
         /** Tidepool windows in a row with nothing (about a year) end the walk back: the account's data starts after them. */
         const val TIDEPOOL_EMPTY = 13
