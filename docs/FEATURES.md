@@ -2250,7 +2250,8 @@ main thread (`HomeViewModel.report`: once per 5-minute step, period, range chang
 days of 1-minute readings are about 130,000: 4.6 ms on the JVM, `ReportCardTest.ninetyDaysOfMinuteReadingsAreCheap`): up to 30 days over home's stored 31 days, 90 days with the stored days
 before them read from the history (`HomeDeps.readings`, only while 90 days is chosen, again when home's stored days are
 re-read: hourly and after an import). While a new period is counted the last numbers stay, faded (snaps with reduced
-motion). The stacked bar of the six bands beside time very high / high / above range, in range / very good, low / very
+motion); home coming back (from another page or the background) keeps the last numbers while they are counted again, so
+the card never empties and grows back (`HomeViewModelTest`). The stacked bar of the six bands beside time very high / high / above range, in range / very good, low / very
 low / below range, each with its share (`ShareText`) and, where the international consensus sets one, its goal as a
 chip (green with a check when met, orange when not); average glucose (< 154 mg/dL), GMI in % and mmol/mol (< 7 % / < 53
 mmol/mol) and CV (≤ 36 %); a note when readings cover less than 70 % of the period (the same rule for every period: a

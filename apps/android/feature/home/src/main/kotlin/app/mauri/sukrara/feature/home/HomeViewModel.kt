@@ -63,7 +63,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -453,22 +452,24 @@ class HomeViewModel(
     }
 
     /**
-     * The glucose report card: the chosen period at once, its numbers counted off the main thread (90 days of 1-minute
-     * readings are about 130,000) once per 5-minute step, period, range change or re-read of the stored days (90 days:
-     * home's history with the [HomeUiState.older] days before it).
+     * The report's numbers last counted, with their period: off the main thread (90 days of 1-minute readings are about
+     * 130,000) once per 5-minute step, period, range change or re-read of the stored days (90 days: home's history with
+     * the [HomeUiState.older] days before it). Null only before the first count: home coming back keeps the last numbers
+     * until they are counted again (the card never empties and grows back).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
+    private val counted: StateFlow<Pair<Int, GlucoseMetrics>?> =
+        combine(reportDays, deps.storedHistory, state) { days, stored, s ->
+            ReportInput(days, s.now.epochSecond, s.config.bands, s.older, stored, s.history)
+        }.distinctUntilChanged { a, b ->
+            a.days == b.days && Report.end(a.nowS) == Report.end(b.nowS) && a.bands == b.bands &&
+                a.older === b.older && a.stored === b.stored && a.history.firstOrNull()?.t == b.history.firstOrNull()?.t
+        }.mapLatest { withContext(compute) { it.days to it.count() } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The glucose report card: the chosen period at once, the numbers [counted] for it (or the last ones, faded). */
     val report: StateFlow<HomeReport> =
-        combine(
-            reportDays,
-            combine(reportDays, deps.storedHistory, state) { days, stored, s ->
-                ReportInput(days, s.now.epochSecond, s.config.bands, s.older, stored, s.history)
-            }.distinctUntilChanged { a, b ->
-                a.days == b.days && Report.end(a.nowS) == Report.end(b.nowS) && a.bands == b.bands &&
-                    a.older === b.older && a.stored === b.stored && a.history.firstOrNull()?.t == b.history.firstOrNull()?.t
-            }.mapLatest<ReportInput, Pair<Int, GlucoseMetrics>?> { withContext(compute) { it.days to it.count() } }
-                .onStart { emit(null) },
-        ) { days, counted -> HomeReport(days, counted?.second, counted?.first ?: days) }
+        combine(reportDays, counted) { days, c -> HomeReport(days, c?.second, c?.first ?: days) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeReport())
 
     /** What the report counts: home's history with the older stored days before it, over the period chosen. */

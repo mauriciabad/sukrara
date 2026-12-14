@@ -52,6 +52,7 @@ import app.mauri.sukrara.designsystem.rows.RowIconRes
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.HomeCallbacks
 import app.mauri.sukrara.feature.home.HomeContent
+import app.mauri.sukrara.feature.home.HomeReport
 import app.mauri.sukrara.feature.home.HomeUiState
 import app.mauri.sukrara.feature.home.NoDataReason
 import app.mauri.sukrara.feature.home.banners.BannerKind
@@ -66,6 +67,7 @@ import app.mauri.sukrara.feature.settings.pens.PensUi
 import app.mauri.sukrara.feature.settings.pens.PensViewModel
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.stats.Bands
+import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.pen.engine.Ledger
 import app.mauri.sukrara.pen.engine.PdDose
 import app.mauri.sukrara.pen.engine.Pen
@@ -92,6 +94,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.util.Locale
 import java.util.TimeZone
+import app.mauri.sukrara.graph.stats.Report as GlucoseReport
 
 /**
  * Goldens of the pen screens (synthetic pens only): Settings › Insulin pens (empty, pens, taps blocked, NFC off,
@@ -403,12 +406,19 @@ class PenShotsTest {
         )
     }
 
+    /** Home's glucose report as the app shows it once counted (the view model counts it off the main thread). */
+    private fun report(h: HomeUiState) =
+        HomeReport(metrics = GlucoseReport.metrics(h.history.map { it.toPoint() }, now, GlucoseReport.OPENS, h.config.bands))
+
     @Test fun homeQuestionAndBlockedTaps() {
-        scene("home-question") { HomeContent(home(), HomeCallbacks(), penQuestions = listOf(doses, same)) }
+        scene("home-question") { HomeContent(home(), HomeCallbacks(), penQuestions = listOf(doses, same), report = report(home())) }
         scene("home-question-same") {
             Box(Modifier.padding(16.dp)) { PenQuestionCard(listOf(same), { ClockText.time(it) }, onAnswer = { _, _ -> }) }
         }
-        scene("home-taps-blocked") { HomeContent(home(taps = BlockedTaps(pen = true)), HomeCallbacks()) }
+        scene("home-taps-blocked") {
+            val h = home(taps = BlockedTaps(pen = true))
+            HomeContent(h, HomeCallbacks(), report = report(h))
+        }
     }
 
     /** The read's moments: a state over home (blurred, as the window's blur shows it; the solid fallback once). */
@@ -427,7 +437,7 @@ class PenShotsTest {
         val fields = if (m.stage == PenMoment.Stage.Dose) PenMoment.fields(m.penKind, KindOrder.USUAL) else emptyList()
         scene("moment-$name", screen = true) {
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().blur(24.dp)) { HomeContent(home(), HomeCallbacks()) }
+                Box(Modifier.fillMaxSize().blur(24.dp)) { HomeContent(home(), HomeCallbacks(), report = report(home())) }
                 PenMomentScreen(
                     m = m,
                     text = text,

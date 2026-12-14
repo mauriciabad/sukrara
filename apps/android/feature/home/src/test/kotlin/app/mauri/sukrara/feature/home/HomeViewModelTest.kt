@@ -241,6 +241,26 @@ class HomeViewModelTest {
             assertEquals("not a period: ignored", 90, vm.report.value.days)
         }
 
+    @Test fun `home coming back keeps the report's numbers while they are counted again`() =
+        runTest(dispatcher) {
+            val deps = Deps()
+            deps.stored.value =
+                (0 until 14 * 288).map { Reading(Samples.NOW - Duration.ofMinutes(5L * it), 120, null, SourceId.Libre3) }.reversed()
+            deps.glucose.value = deps.glucose.value.copy(recent = emptyList())
+            val vm = HomeViewModel(deps, compute = dispatcher)
+            val shown = backgroundScope.launch { vm.report.collect {} }
+            runCurrent()
+            val counted = vm.report.value.metrics
+            assertTrue(counted != null && !counted.empty)
+            // home left long enough for its flows to stop (the app in the background), then shown again
+            shown.cancel()
+            advanceTimeBy(20_000)
+            val seen = mutableListOf<HomeReport>()
+            backgroundScope.launch { vm.report.collect { seen += it } }
+            runCurrent()
+            assertTrue("the card never empties: $seen", seen.isNotEmpty() && seen.all { it.metrics != null })
+        }
+
     @Test fun `injected hint shows after carbs without rapid insulin near them, for an hour`() {
         val now = Samples.NOW
         val carbs = Samples.treatment(id = "c", minutesAgo = 10).copy(kind = app.mauri.sukrara.core.model.TreatmentKind.Carbs)
