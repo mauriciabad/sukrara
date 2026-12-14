@@ -81,6 +81,9 @@ final class AlertController {
     /// SPEC §9: the unexplained-high checklist on her own Mac, and her pump's set (nil = she uses no pump).
     @ObservationIgnored private var highCheck = HighCheck()
     @ObservationIgnored private var pumpSet: PumpSetNow?
+    /// Whether `pumpSet` was heard since launch: until then the checklist keeps what it showed instead of reading
+    /// "no pump" and taking it away (a relaunch's readings can come before the pump).
+    @ObservationIgnored private var pumpSetHeard = false
 
     init(
         settings: AlertSettings, clock: any TimeSource, store: any AlertStateStoring, notifier: any AlertNotifying,
@@ -169,8 +172,9 @@ final class AlertController {
 
     /// Her pump's set (nil = she uses no pump): `AppDelegate` from *I use an insulin pump*, the pump and the set log.
     func setPumpSet(_ p: PumpSetNow?) {
-        guard p != pumpSet else { return }
+        guard p != pumpSet || !pumpSetHeard else { return }
         pumpSet = p
+        pumpSetHeard = true
         evaluateHigh()
     }
 
@@ -182,6 +186,7 @@ final class AlertController {
 
     /// On this Mac's own rules only (a Mac that mirrors the wearer leaves it to her phone): her boluses, its Mute all.
     private func evaluateHigh() {
+        guard pumpSetHeard else { return }
         let boluses = engine.context.treatments.filter { $0.kind == .rapidInsulin }.map(\.at)
         let effects = highCheck.evaluate(
             settings, pump: mirroring ? nil : pumpSet, boluses: boluses, muteAllUntil: engine.muteAllEnd(at: clock.now),

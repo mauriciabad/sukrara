@@ -129,10 +129,15 @@ final class RecordingWake: WakeScheduling {
         clock.advance(by: 300)
         c.reading(reading(282))
         #expect(notifier.highCalls == [true])  // once per high
-        _ = controller()
+        let relaunched = controller()
         #expect(notifier.highCalls == [true, false])  // a relaunch: again without sound
-        clock.advance(by: 300)
-        c.reading(reading(150))
+        clock.advance(by: 60)
+        relaunched.reading(reading(283))
+        #expect(notifier.highCalls == [true, false])  // a reading before the pump is heard keeps it
+        relaunched.setPumpSet(PumpSetNow(start: clock.now.addingTimeInterval(-3 * 86400)))
+        relaunched.treatments([AlertTreatment(kind: .rapidInsulin, at: clock.now.addingTimeInterval(-96 * 60))])
+        clock.advance(by: 240)
+        relaunched.reading(reading(150))
         #expect(notifier.highCalls == [true, false, nil])  // the high is over
     }
 

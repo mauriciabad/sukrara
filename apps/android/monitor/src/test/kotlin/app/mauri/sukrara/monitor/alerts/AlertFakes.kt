@@ -106,6 +106,19 @@ class FakePresenter : AlertPresenter {
     }
 }
 
+/** The checklist's notification (SPEC §9): `true` a post with sound, `false` without, null a clear. */
+class FakeHighCheck : HighCheckPresenter {
+    val calls = mutableListOf<Boolean?>()
+
+    override fun ask(silent: Boolean) {
+        calls += !silent
+    }
+
+    override fun clear() {
+        calls += null
+    }
+}
+
 class FakeAlarm : AlertAlarm {
     var at: Long? = null
 
@@ -121,6 +134,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
     val store = AlertStateStore(settingsRepo, record)
     val presenter = FakePresenter()
     val alarm = FakeAlarm()
+    val highCheck = FakeHighCheck()
     val treatments = MutableStateFlow<List<Treatment>>(emptyList())
     var published = AlertUiState()
 
@@ -148,6 +162,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
             elapsed = { elapsed },
             zone = { ZoneOffset.UTC },
             locked = { locked },
+            highCheckPresenter = highCheck,
         )
 
     fun reading(mgdl: Int, at: Instant = clock.now()) = Reading(at, mgdl, null, SourceId.Libre3)

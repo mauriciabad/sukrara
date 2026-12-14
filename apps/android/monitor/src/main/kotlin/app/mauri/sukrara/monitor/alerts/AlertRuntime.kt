@@ -180,6 +180,12 @@ class AlertRuntime(
     private var highCheck = HighCheck()
     private var pumpSet: PumpSetNow? = null
 
+    /**
+     * Whether [pumpSet] was heard in this run: until then (a restart, the alarm receiver with the service dead) the
+     * checklist keeps what it showed instead of reading "no pump" and taking it away.
+     */
+    private var pumpSetHeard = false
+
     /** An update held back by the guard after a ring: when it may be posted (the runtime wakes then). */
     private var deferredAt: Long? = null
 
@@ -403,6 +409,7 @@ class AlertRuntime(
         mutex.withLock {
             ensureStarted()
             pumpSet = set
+            pumpSetHeard = true
             highStep(now())
             attempt(Step.Save) { save() }
         }
@@ -424,6 +431,7 @@ class AlertRuntime(
     private suspend fun highStep(now: Long) {
         val m = machine ?: return
         latest?.let(highCheck::reading)
+        if (!pumpSetHeard) return
         val set = pumpSet.takeIf { m.role == AlertRole.WEARER }
         applyHigh(highCheck.evaluate(own, set, doses.rapid, m.uiState(now).muteAllUntil, now, zone()))
     }
