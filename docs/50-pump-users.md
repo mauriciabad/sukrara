@@ -553,7 +553,7 @@ her:
   pump cards); S1 makes them settings.
 - **VoiceOver / TalkBack** add "Active insulin 6.2 units, pump holding insulin back" after the chart's summary.
 - **Not yet:** the bands (G4), the alert icons and the ball pile on the treatment row (G5), the badge stack and the
-  dent (G6, the area's fade-in at the dent's edge comes with it), Android's widgets reading the hub (G7).
+  dent (G6, landed below, with the area's fade-in at the dent's edge), Android's widgets reading the hub (G7).
 
 **G4, the mode bands (landed, reachable through the debug synthetic pump):** both apps tint the chart's background
 over each state's time as the bands table says, deciding every case of
@@ -580,6 +580,39 @@ the switches, the bands' place on the plot, the blended colours). Details decide
   faint warm wash. The rocket on the floor line and in the slot, and the words, carry it, as decided; the red of a
   stop also nears the rows' olive under deutan, where the octagon carries it. Nothing changed.
 - **Switches:** `GraphStyle.pumpBands` on both apps (defaults above); S1 makes them settings.
+
+**G6, the badge stack and the dent (landed, reachable through the debug synthetic pump):** both apps stack the
+parts on the sensor badge (`PumpCard.parts` from the hub, `PumpBadges`, `PumpDent`), deciding every case of
+[`contracts/graph/pump/badges.json`](../contracts/graph/pump/badges.json) (items, order, texts in English and Spanish,
+colours, fills, spoken words) and the `dent` cases of [`place.json`](../contracts/graph/place/place.json) the same; a
+pump card's hour-row label slides clear of the sensor badge (`labels.json`, `hourDent`). Details decided for her:
+
+- **Thresholds:** the pump's own alarm sets the colour where it fires (`insulin_low` / `battery_low` a warning,
+  `insulin_empty` / `battery_empty` / `pod_expired` an error); otherwise Sukrara's: insulin at 20u or under a day left,
+  a battery at 20 % or under a day left (warning), empty or 5 % (error). A charging battery never warns: it's being
+  fixed. The sensor badge has no thresholds of its own (only *ended*), so these follow the prototype's numbers; S1
+  can make them settings if a pump's own aren't sent.
+- **Texts:** insulin in whole units rounded down ("112u" for 112.7: never more than is there), its time only beside
+  an amount the pump sent (">50u" says nothing about time) and none once empty ("0u"); a battery's level in the card's
+  percent ("80%", Spanish "80 %", as the floor line writes "50 %"); the set's days in the card's duration words, so
+  Spanish writes "−1 d" as the sensor badge writes "13 d".
+- **Time left:** insulin from the status's own time (an old status counts down), her average daily dose counting the
+  boluses on the card; a battery's drop from the part's start (a new or charged battery is full then), read as a
+  straight line inside the 72 h the rule looks back, since the hub keeps only the newest level.
+- **The drop's fill** is the time left over a reservoir's usual 3 days (no source sends the reservoir's size); a
+  battery's is its level.
+- **Room from the geometry alone:** a pump card with badges keeps its marker row (as the band's rule assumes), so the
+  stack's rows never come and go with the treatments; three rows over the sensor badge with the band, one without (one
+  more with no sensor badge), four items at most. Widths are the text model's (as the sensor badge's room), so both
+  apps dent the same.
+- **The phone that runs the loop** shows only at 20 % or less and not charging, after the battery; with four items
+  already, the least urgent goes.
+- **Spoken:** every item after the sensor's sentence, also those a small widget has no row for (TalkBack and VoiceOver
+  read the card's facts, not its layout).
+- **Tapping:** the stack does what the chart does today; its box is in the layout record (`chart.pump.badges`), where
+  S3's Pump page will open.
+- **Not yet:** Android's widgets, notification and lock screen don't read the hub (G7); the reminders, *Changed now* and
+  the Pump page (S3); a setting for what the drop and battery say (S1).
 
 **L1, automatic doses and *Take insulin* (landed; the guard reaches people now through MiniMed, Nightscout and the
 Tidepool import):** automatic doses never quiet an alert and *Take insulin* hides while the pump corrects

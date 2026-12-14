@@ -463,9 +463,14 @@ enum A11y {
                     && SensorLife.countdownFraction(end: s.end, now: now, hours: style.countdownHours) != nil)
                 ? sensorLeft(s.end - now, words: w) : nil
         }
+        // the pump's parts where the chart's hour row shows their stack: one sentence per badge, after the sensor's
+        let parts =
+            style.graph?.axisLabels == true
+            ? data.pump.map { PumpBadges.items($0.parts, words: w).map(\.spoken) } ?? [] : []
         let chart = style.graph.map { chart(data, $0, words: w) }
         let pump = style.graph == nil ? nil : data.pump.flatMap { PumpArea.spoken($0, now: Int64(now), words: w) }
-        return sentences([first].compactMap { $0 } + spoken + [life, chart, pump].compactMap { $0 }, w)
+        return sentences(
+            [first].compactMap { $0 } + spoken + [life].compactMap { $0 } + parts + [chart, pump].compactMap { $0 }, w)
     }
 
     /// A card without a value says how old its chart is, as the picture does (`Freshness.AgeMark`): "last reading

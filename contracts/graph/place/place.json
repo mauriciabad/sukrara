@@ -1,5 +1,5 @@
 {
- "about": "Where the sensor's time left goes on a card (GlucoseCard.sensorSpot) and its box in the chart (left edge, GlucoseGraph.sensorTop, SENSOR_DP tall), plus the room it keeps free of treatment labels (sensorWidth). One decision for every surface; shared by Android (GraphFixtureTest.place) and Mac (-graphselftest). Format: ../README.md.",
+ "about": "Where the sensor's time left goes on a card (GlucoseCard.sensorSpot) and its box in the chart (left edge, GlucoseGraph.sensorTop, SENSOR_DP tall), plus the room it keeps free of treatment labels (sensorWidth). One decision for every surface; shared by Android (GraphFixtureTest.place) and Mac (-graphselftest). Format: ../README.md. `dent` (docs/50 'The chart', the dent): a pump card's badge stack over the sensor badge (PumpDent.of; `parts` as in ../pump/badges.json, `sensor` = the badge's label or absent, `lane1` = the second label lane's height, `fontScale`; the band from the chart's height, PumpArea.fits): `expect` `band`, `room` (the rows the bottom part holds), `rows` ([text, top] bottom up, dp ± 0.05) and `x` ([band, marker lane, hour row]: where each dented layer starts again, dp from the chart's left, null = not dented). Run by PumpBadgesFixtureTest (Android) and PumpBadgesFixtureTests (Mac).",
  "rooms": [
   {
    "label": "13d",
@@ -221,6 +221,325 @@
    "age": 60,
    "expect": {
     "spot": "none"
+   }
+  }
+ ],
+ "dent": [
+  {
+   "name": "the panel with its band: the sensor and three rows; the top two dent the band, the lowest the marker lane",
+   "chart": {
+    "w": 340,
+    "h": 180
+   },
+   "sensor": "11d",
+   "parts": [
+    {
+     "kind": "site",
+     "look": "set",
+     "days": 3
+    },
+    {
+     "kind": "insulin",
+     "units": 112,
+     "leftS": 180000
+    },
+    {
+     "kind": "battery",
+     "pct": 80,
+     "leftS": 352800
+    }
+   ],
+   "expect": {
+    "band": true,
+    "room": 3,
+    "rows": [
+     [
+      "3d",
+      156.4
+     ],
+     [
+      "112u · 2d",
+      143.4
+     ],
+     [
+      "80% · 4d",
+      130.4
+     ]
+    ],
+    "x": [
+     67.6,
+     33.3,
+     35.1
+    ]
+   }
+  },
+  {
+   "name": "no sensor badge: the first row takes the hour row, four rows",
+   "chart": {
+    "w": 340,
+    "h": 180
+   },
+   "parts": [
+    {
+     "kind": "site",
+     "look": "set",
+     "days": 3
+    },
+    {
+     "kind": "insulin",
+     "units": 112,
+     "leftS": 180000
+    },
+    {
+     "kind": "battery",
+     "pct": 80,
+     "leftS": 352800
+    },
+    {
+     "kind": "controller",
+     "pct": 9
+    }
+   ],
+   "expect": {
+    "band": true,
+    "room": 4,
+    "rows": [
+     [
+      "3d",
+      169.4
+     ],
+     [
+      "112u · 2d",
+      156.4
+     ],
+     [
+      "80% · 4d",
+      143.4
+     ],
+     [
+      "9%",
+      130.4
+     ]
+    ],
+    "x": [
+     64.6,
+     67.6,
+     33.3
+    ]
+   }
+  },
+  {
+   "name": "the small widget (no band): one row over the sensor, the most urgent",
+   "chart": {
+    "w": 300,
+    "h": 70
+   },
+   "sensor": "11d",
+   "parts": [
+    {
+     "kind": "site",
+     "look": "set",
+     "days": 3
+    },
+    {
+     "kind": "insulin",
+     "units": 18,
+     "leftS": 32400
+    },
+    {
+     "kind": "battery",
+     "pct": 80,
+     "leftS": 352800
+    }
+   ],
+   "expect": {
+    "band": false,
+    "room": 1,
+    "rows": [
+     [
+      "18u · 9h",
+      46.4
+     ]
+    ],
+    "x": [
+     null,
+     60.7,
+     35.1
+    ]
+   }
+  },
+  {
+   "name": "the small widget without the sensor badge: two rows",
+   "chart": {
+    "w": 300,
+    "h": 70
+   },
+   "parts": [
+    {
+     "kind": "site",
+     "look": "set",
+     "days": 3
+    },
+    {
+     "kind": "insulin",
+     "units": 18,
+     "leftS": 32400
+    },
+    {
+     "kind": "battery",
+     "pct": 80,
+     "leftS": 352800
+    }
+   ],
+   "expect": {
+    "band": false,
+    "room": 2,
+    "rows": [
+     [
+      "3d",
+      59.4
+     ],
+     [
+      "18u · 9h",
+      46.4
+     ]
+    ],
+    "x": [
+     null,
+     60.7,
+     33.3
+    ]
+   }
+  },
+  {
+   "name": "a second label lane moves the stack and the layers up together",
+   "chart": {
+    "w": 340,
+    "h": 180
+   },
+   "lane1": 13,
+   "sensor": "11d",
+   "parts": [
+    {
+     "kind": "site",
+     "look": "set",
+     "days": 3
+    },
+    {
+     "kind": "insulin",
+     "units": 112,
+     "leftS": 180000
+    },
+    {
+     "kind": "battery",
+     "pct": 80,
+     "leftS": 352800
+    }
+   ],
+   "expect": {
+    "band": true,
+    "room": 3,
+    "rows": [
+     [
+      "3d",
+      143.4
+     ],
+     [
+      "112u · 2d",
+      130.4
+     ],
+     [
+      "80% · 4d",
+      117.4
+     ]
+    ],
+    "x": [
+     67.6,
+     33.3,
+     35.1
+    ]
+   }
+  },
+  {
+   "name": "a pump card with the sensor only: the hour row keeps the sensor badge's room for labels to slide clear of",
+   "chart": {
+    "w": 340,
+    "h": 180
+   },
+   "sensor": "11d",
+   "parts": [],
+   "expect": {
+    "band": true,
+    "room": 3,
+    "rows": [],
+    "x": [
+     null,
+     null,
+     35.1
+    ]
+   }
+  },
+  {
+   "name": "a large system font: the rows grow, two fit, the most urgent first",
+   "chart": {
+    "w": 340,
+    "h": 200
+   },
+   "fontScale": 1.3,
+   "sensor": "13d",
+   "parts": [
+    {
+     "kind": "site",
+     "look": "set",
+     "days": 3
+    },
+    {
+     "kind": "insulin",
+     "units": 18,
+     "leftS": 32400
+    },
+    {
+     "kind": "battery",
+     "pct": 80,
+     "leftS": 352800
+    }
+   ],
+   "expect": {
+    "band": true,
+    "room": 2,
+    "rows": [
+     [
+      "3d",
+      170.8
+     ],
+     [
+      "18u · 9h",
+      154.8
+     ]
+    ],
+    "x": [
+     77.5,
+     41.8,
+     45.1
+    ]
+   }
+  },
+  {
+   "name": "nothing to stack and no sensor badge: no dent",
+   "chart": {
+    "w": 340,
+    "h": 180
+   },
+   "parts": [],
+   "expect": {
+    "band": true,
+    "room": 4,
+    "rows": [],
+    "x": [
+     null,
+     null,
+     null
+    ]
    }
   }
  ]

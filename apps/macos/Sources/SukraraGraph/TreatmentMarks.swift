@@ -145,7 +145,8 @@ enum TreatmentMarks {
     /// `textScale` = the chart's text scale (`GlucoseGraph.textScale`): the labels' size, not the markers' spacing.
     static func layout(
         _ marks: [GraphMark], x: (TimeInterval) -> CGFloat, now: TimeInterval?, minX: CGFloat, maxX: CGFloat,
-        lanes: Int, d: CGFloat, show: MarkShow = .defaults, words: CardWords, textScale: CGFloat = 1
+        lanes: Int, d: CGFloat, show: MarkShow = .defaults, words: CardWords, textScale: CGFloat = 1,
+        reserve: CGFloat? = nil
     ) -> Layout {
         let items = marks.filter { hasAmount($0) && order[$0.k] != nil && show.label($0.k) }
             .sorted { ($0.t, order[$0.k]!, $0.a, $0.id) < ($1.t, order[$1.k]!, $1.a, $1.id) }
@@ -158,7 +159,8 @@ enum TreatmentMarks {
             }
         }
         let size = labelSize * d * textScale, gap = labelGap * d
-        var taken: [[(CGFloat, CGFloat)]] = [[], []]
+        // a pump card's hour row up to `reserve` is the badge stack's (PumpDent.hourX): a label there slides clear of it
+        var taken: [[(CGFloat, CGFloat)]] = [reserve.map { [(minX - gap, $0)] } ?? [], []]
         var labels: [Label] = [], dropped: [[GraphMark]] = []
         for g in groups.sorted(by: { $0.last!.t > $1.last!.t }) {
             let members = g.sorted { (order[$0.k]!, $0.t, $0.a, $0.id) < (order[$1.k]!, $1.t, $1.a, $1.id) }

@@ -367,6 +367,7 @@ class GraphFixtureTest {
                     w,
                     marksOf(c),
                     scale,
+                    reserve = c["hourDent"].double()?.toFloat(),
                 )
             val e = c["expect"]!!.jsonObject
             val plot = e["plot"]!!.jsonArray.map { it.double()!! }

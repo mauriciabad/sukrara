@@ -142,7 +142,14 @@ object A11y {
                             SensorLife.countdownFraction(s.end, now, model.countdownHours) != null
                     )
             }
-        val parts = listOfNotNull(first) + spoken + listOfNotNull(life?.let { sensorLeft(it.end - now, w) })
+        // the pump's parts where the chart's hour row shows their stack: one sentence per badge, after the sensor's
+        val badges =
+            model.pump
+                ?.takeIf { style.graph?.axisLabels == true }
+                ?.let { p ->
+                    PumpBadges.items(p.parts, w).map { it.spoken }
+                }.orEmpty()
+        val parts = listOfNotNull(first) + spoken + listOfNotNull(life?.let { sensorLeft(it.end - now, w) }) + badges
         val pump = model.pump?.takeIf { style.graph != null }?.let { PumpArea.spoken(it, now, w) }
         return sentences(w, parts + listOfNotNull(style.graph?.let { chart(model, it) }, pump))
     }

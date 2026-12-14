@@ -5,10 +5,13 @@ package app.mauri.sukrara.graph
 
 import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import app.mauri.sukrara.core.graph.R
@@ -102,6 +105,7 @@ object PumpArea {
         flow: Boolean,
         words: CardWords,
         rec: CardLayout,
+        dentX: Float? = null,
     ): Drawn {
         val dark = pal.dark
         val insulin = PumpRgb.of(TreatmentMarks.color(TreatmentMarks.palette(dark), "rapid"))
@@ -121,23 +125,45 @@ object PumpArea {
             val run = runs.lastOrNull()
             if (run != null && p.t - run.last().t <= gapS) run += p else runs += mutableListOf(p)
         }
+        // the badge stack's dent ([PumpDent.bandX]): the area starts there, fading in over [PumpDent.FADE_DP]
+        val bl = max(left, dentX ?: left)
+        val fade = if (bl > left) PumpDent.FADE_DP * d else 0f
+
+        fun faded(draw: () -> Unit) {
+            if (fade <= 0f) return draw()
+            val layer = cv.saveLayer(bl - 1 * d, plotBottom, right + 1 * d, bandBot + 2 * d, null)
+            draw()
+            cv.drawRect(
+                bl - 1 * d,
+                plotBottom,
+                bl + fade,
+                bandBot + 2 * d,
+                Paint().apply {
+                    shader = LinearGradient(bl, 0f, bl + fade, 0f, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+                    blendMode = BlendMode.DST_OUT
+                },
+            )
+            cv.restoreToCount(layer)
+        }
         cv.save()
-        cv.clipRect(left, plotBottom, right, bandBot + 1 * d)
+        cv.clipRect(bl, plotBottom, right, bandBot + 1 * d)
         val fill =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = insulin.argb
                 alpha = if (dark) 0x3D else 0x29
             }
-        for (run in runs) {
-            val area = Path()
-            area.moveTo(x(run.first().t), bandBot)
-            for (p in run) area.lineTo(x(p.t), y(p.units))
-            area.lineTo(x(run.last().t), bandBot)
-            area.close()
-            cv.drawPath(area, fill)
+        faded {
+            for (run in runs) {
+                val area = Path()
+                area.moveTo(x(run.first().t), bandBot)
+                for (p in run) area.lineTo(x(p.t), y(p.units))
+                area.lineTo(x(run.last().t), bandBot)
+                area.close()
+                cv.drawPath(area, fill)
+            }
         }
         // the band's floor, so the row under it stays apart
-        cv.drawRect(left, bandBot, right, bandBot + 1 * d, Paint().apply { color = pal.grid })
+        cv.drawRect(bl, bandBot, right, bandBot + 1 * d, Paint().apply { color = pal.grid })
         val line =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
@@ -146,10 +172,12 @@ object PumpArea {
                 strokeCap = Paint.Cap.ROUND
                 color = PumpTone.over(insulin, 0.75, ground).argb
             }
-        for (run in runs) {
-            val p = Path()
-            run.forEachIndexed { i, q -> if (i == 0) p.moveTo(x(q.t), y(q.units)) else p.lineTo(x(q.t), y(q.units)) }
-            cv.drawPath(p, line)
+        faded {
+            for (run in runs) {
+                val p = Path()
+                run.forEachIndexed { i, q -> if (i == 0) p.moveTo(x(q.t), y(q.units)) else p.lineTo(x(q.t), y(q.units)) }
+                cv.drawPath(p, line)
+            }
         }
         cv.restore()
         rec.add("chart.pump.band", RectF(left, bandTop, right, bandBot), "${runs.size} runs", exact = true)

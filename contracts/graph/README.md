@@ -30,7 +30,7 @@ width of each label fits the width model. A case: `name`; optional `locale` (`es
 (`k`: rapid | long | carbs | note; times relative to "now"). Optional `marks` (Treatments on the graph): absent = the defaults (carbs: point
 only), `"all"` = every part of every kind, or `{kind: [point, line, amount, time]}` (missing kinds = their default). Optional
 `fontScale` (the system font size, absent = 1): the chart's text scale is it capped to 1…1.3 (`GlucoseGraph.textScale`):
-the labels, their rows and the side columns' widest labels grow by it; the geometry (marker spacing, the gap between labels, the 90 dp second-row threshold) doesn't. The file's `pctLabel` and `valueLabel` stand in for the widest
+the labels, their rows and the side columns' widest labels grow by it; the geometry (marker spacing, the gap between labels, the 90 dp second-row threshold) doesn't. Optional `hourDent` (a pump card: `PumpDent.hourX`, dp): the axis row up to it is the badge stack's, so a label there slides clear of it instead of being cut. The file's `pctLabel` and `valueLabel` stand in for the widest
 % label and the widest value on the right (dp; the real ones are measured with the drawing font): each side column is
 it plus the gap of `layout/rules.json` on each side. `expect`:
 
@@ -61,6 +61,15 @@ label lane). `tools/check` (`graph-surface`) makes every surface go through this
 
 The badge takes no room in the label lanes: it is drawn last, over the time row, with its outline erased from what
 passes under it, so it never moves a label or adds the second row (`layout/rules.json` `badge`, below).
+
+On a pump card the badge stack (`pump/badges.json`, below) sits on it, and `dent` pins the dent: `PumpDent.of` takes
+the chart's height (the band from `PumpArea.fits`), the sensor badge's `label` or none, `lane1`, `fontScale` and the
+card's `parts`; `expect` `band`, `room` (the rows the bottom part holds: three with the band, one without; one more
+without a sensor badge; four items at most), `rows` (`[text, top]` bottom up, dp ± 0.05) and `x` (`[band, marker lane,
+hour row]`: where each dented layer starts again, the row's `TextModel` room + the erased outline + 3 dp; null = not
+dented). The plot and its % column keep their left edge; a pump card's hour row is dented by the sensor badge too, so
+its treatment labels slide clear (`labels/*.json` `hourDent`). Run by `PumpBadgesFixtureTest` (Android) and
+`PumpBadgesFixtureTests` (Mac).
 
 ## Sensor life (`sensor/*.json`)
 
@@ -365,6 +374,17 @@ shape is given the states a slot shows (`shown`).
   mute's countdown. *Take insulin* never shows while the pump corrects by itself (`StatusBadge.automatic`: automation
   `automatic`, fresh by the source's cadence, insulin flowing or held; ../alerts/SPEC.md §2 "Automatic doses"); the
   alert's status stays `needed` (the alert still rings). `spoken/slots.json` cases with `state` say one state's slot.
+
+## The pump's badge stack (`pump/badges.json`)
+
+The parts she looks after (docs/50 "Badges and parts"): `PumpCard.parts` (built by `PumpCard.of` from the hub: the
+site's whole days, insulin left and its time, a battery's level, time and charging, the pump's own level from its
+alarms) → `PumpBadges.items` (bottom up: set D or Pod A, the drop, Battery A, the controller phone only when low) →
+`PumpBadges.pick` (where `room` rows fit: the most urgent, ties set, insulin, battery, in their order). Each item's
+`text` ("3d", "−1d", "112u · 2d", ">50u", "80% · 4d"; `es` "−1 d", "80 % · 4 d"), `level` (ok soft ink, warning, error:
+Sukrara's thresholds, insulin ≤ 20 u or under a day, a battery ≤ 20 % or under a day and ≤ 5 % empty, the pump's own
+alarm when worse; charging never warns), `charging` (the icon in calm cyan), `fill`, and `spoken` (en / es). Run by
+`PumpBadgesFixtureTest` (Android) and `PumpBadgesFixtureTests` (Mac).
 
 ## The pump's band and floor line (`pump/floor.json`)
 

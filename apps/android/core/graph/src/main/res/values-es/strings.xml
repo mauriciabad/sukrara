@@ -199,4 +199,25 @@
     <string name="a11y_floor_less">menos insulina</string>
     <string name="a11y_floor_sleep">modo sueño</string>
     <string name="a11y_floor_extended">bolo extendido en curso</string>
+    <plurals name="a11y_part_set_left">
+        <item quantity="one">Equipo de infusión, queda %1$s</item>
+        <item quantity="other">Equipo de infusión, quedan %1$s</item>
+    </plurals>
+    <plurals name="a11y_part_pod_left">
+        <item quantity="one">Pod, queda %1$s</item>
+        <item quantity="other">Pod, quedan %1$s</item>
+    </plurals>
+    <string name="a11y_part_set_due">Equipo de infusión: cambiar hoy</string>
+    <string name="a11y_part_pod_due">Pod: cambiar hoy</string>
+    <string name="a11y_part_set_late">Equipo de infusión, %1$s de retraso</string>
+    <string name="a11y_part_pod_late">Pod, %1$s de retraso</string>
+    <string name="a11y_part_insulin">Insulina restante %1$s</string>
+    <string name="a11y_part_over">más de %1$s</string>
+    <string name="a11y_part_pump_battery">Batería de la bomba %1$s</string>
+    <string name="a11y_part_phone_battery">Batería del teléfono %1$s</string>
+    <plurals name="a11y_part_left">
+        <item quantity="one">queda %1$s</item>
+        <item quantity="other">quedan %1$s</item>
+    </plurals>
+    <string name="a11y_part_charging">cargando</string>
 </resources>

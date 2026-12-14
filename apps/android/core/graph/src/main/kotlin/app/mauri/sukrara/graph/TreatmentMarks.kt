@@ -337,6 +337,7 @@ object TreatmentMarks {
         w: CardWords,
         show: MarkShow = MarkShow.DEFAULT,
         textScale: Float = 1f,
+        reserve: Float? = null,
     ): Layout {
         val items =
             list
@@ -356,6 +357,8 @@ object TreatmentMarks {
         val size = LABEL_DP * d * textScale
         val gap = LABEL_GAP_DP * d
         val taken = List(2) { ArrayList<Pair<Float, Float>>() }
+        // a pump card's hour row up to [reserve] is the badge stack's ([PumpDent.hourX]): a label there slides clear of it
+        reserve?.let { taken[0] += (minX - gap) to it }
         val labels = ArrayList<Label>()
         val dropped = ArrayList<List<Treatment>>()
         for (g in groups.sortedByDescending { it.last().t }) {

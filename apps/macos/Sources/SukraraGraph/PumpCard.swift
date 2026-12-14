@@ -59,6 +59,40 @@ public struct PumpCard: Sendable, Equatable, Codable {
         }
     }
 
+    /// A part she looks after, as the badge stack shows it (docs/50 "Badges and parts"; `PumpBadges` decides the text,
+    /// the colour and the order): the set or pod's whole days left (day 0 = the day it went in), insulin left and its
+    /// time, a battery's level and time; `alarm` = the pump's own level for it (its low / empty / expired alarm).
+    public struct Part: Sendable, Equatable, Codable {
+        public var kind: PartKind
+        /// The site's icon: set D or Pod A.
+        public var look: SiteLook?
+        /// The site's whole days left ("3d" … "0d" … "−1d").
+        public var days: Int?
+        /// Insulin left (units) or only a floor the source says (">50u").
+        public var units: Double?
+        public var atLeast: Double?
+        /// A battery's level (%), charging.
+        public var pct: Double?
+        public var charging: Bool
+        /// Time left (s): insulin's supply or own life, a battery's drop; nil = not known.
+        public var leftS: Int64?
+        public var alarm: CareLevel?
+        public init(
+            kind: PartKind, look: SiteLook? = nil, days: Int? = nil, units: Double? = nil, atLeast: Double? = nil,
+            pct: Double? = nil, charging: Bool = false, leftS: Int64? = nil, alarm: CareLevel? = nil
+        ) {
+            self.kind = kind
+            self.look = look
+            self.days = days
+            self.units = units
+            self.atLeast = atLeast
+            self.pct = pct
+            self.charging = charging
+            self.leftS = leftS
+            self.alarm = alarm
+        }
+    }
+
     /// The pump data's own time (its active insulin's), epoch s: struck separately from glucose.
     public var t: Int64
     /// The pump's own active insulin (a minus only when the source sends one); nil = no data.
@@ -91,12 +125,14 @@ public struct PumpCard: Sendable, Equatable, Codable {
     /// and fresh the pump corrects highs itself, so the card hides *Take insulin* (`StatusBadge.card`).
     public var automation: Automation?
     public var automationT: Int64?
+    /// The parts she looks after (the badge stack over the sensor badge, `PumpBadges`).
+    public var parts: [Part]
 
     public init(
         t: Int64, iob: Double?, sendsIob: Bool = true, rate: Double?, flow: PumpFlow = .flowing, usual: Double? = nil,
         peak: Double = PumpPeak.untilWeek, bolus: Bolus? = nil, extended: Extended? = nil,
         states: [State] = [], alarm: AlarmKind? = nil, stale: Int64 = PumpFresh.floorS, lost: Int64 = PumpFresh.lostS,
-        chart: PumpChart? = nil, automation: Automation? = nil, automationT: Int64? = nil
+        chart: PumpChart? = nil, automation: Automation? = nil, automationT: Int64? = nil, parts: [Part] = []
     ) {
         self.t = t
         self.iob = iob
@@ -114,11 +150,16 @@ public struct PumpCard: Sendable, Equatable, Codable {
         self.chart = chart
         self.automation = automation
         self.automationT = automationT
+        self.parts = parts
     }
 
     /// The card's pump input from the pump hub's state at `now` (`PumpState.now`: the rate and flow, her usual, her
-    /// typical peak, the overrides, the bolus now, the source's freshness); nil = no pump source, or nothing heard yet.
-    public static func of(_ state: PumpState, now: Int64, params: PumpParams = PumpParams()) -> PumpCard? {
+    /// typical peak, the overrides, the bolus now, the source's freshness, the parts); nil = no pump source, or nothing
+    /// heard yet. `boluses` = her boluses (time, units) of the last 7 days: insulin's time left counts them in her
+    /// average daily dose.
+    public static func of(
+        _ state: PumpState, now: Int64, params: PumpParams = PumpParams(), boluses: [(t: Int64, units: Double)] = []
+    ) -> PumpCard? {
         guard let src = state.source, let st = state.status, let n = state.now(now, params: params) else { return nil }
         let b = n.bolus
         let bolus: Bolus? =
@@ -144,7 +185,70 @@ public struct PumpCard: Sendable, Equatable, Codable {
             usual: n.usual, peak: n.peak, bolus: bolus, extended: extended,
             states: n.overrides.map { Self.state($0, modes: n.modes, automation: st.automation?.name) },
             alarm: n.alarm?.kind, stale: stale, lost: PumpFresh.lostAfterS(stale),
-            chart: PumpFloor.chart(state, now: now), automation: st.automation?.state, automationT: st.automation?.t)
+            chart: PumpFloor.chart(state, now: now), automation: st.automation?.state, automationT: st.automation?.t,
+            parts: parts(state, now: now, params: params, boluses: boluses))
+    }
+
+    /// The parts as the badge stack shows them (docs/50 "Badges and parts"; Android `PumpCard.parts` the same): the
+    /// site's days (its type's life from the day it went in, `PumpDays`), insulin left with the sooner of her supply at
+    /// her average daily dose and its own life (a cartridge's, else a pod's), the pump's battery with its drop since the
+    /// part's start (a new or charged battery is full), the controller phone's battery; each with the pump's own level
+    /// from its uncleared alarms. Insulin's and the battery's time count from the status's own time.
+    public static func parts(
+        _ state: PumpState, now: Int64, params: PumpParams = PumpParams(), boluses: [(t: Int64, units: Double)] = []
+    ) -> [Part] {
+        guard let st = state.status else { return [] }
+        var newest: [PartKind: PumpPart] = [:]
+        for p in state.parts where p.start <= now && p.start >= (newest[p.kind]?.start ?? .min) { newest[p.kind] = p }
+        let alarms = Set(state.alarms.filter { $0.cleared == nil && $0.t <= now }.map(\.kind))
+        func own(_ error: [AlarmKind], _ warning: [AlarmKind]) -> CareLevel? {
+            error.contains(where: alarms.contains) ? .error : warning.contains(where: alarms.contains) ? .warning : nil
+        }
+        var out: [Part] = []
+        let site = newest[.site]
+        if let site, let life = site.lifeDays {
+            out.append(
+                Part(
+                    kind: .site, look: site.look ?? .set,
+                    days: PumpDays.left(
+                        start: site.start, lifeDays: life, now: now, dayStartMin: params.dayStartMin, zone: params.zone),
+                    alarm: own([.podExpired, .siteDetached], [])))
+        }
+        if let ins = st.insulin {
+            let mine = newest[.insulin]
+            let ownEnd: Int64? =
+                mine?.lifeDays.map { mine!.start + Int64($0) * 86_400 }
+                ?? (site?.look == .pod ? site?.lifeDays.map { site!.start + Int64($0) * 86_400 } : nil)
+            let daily = PumpUsual.daily(now, slots: state.slots, intervals: state.intervals, boluses: boluses)
+            let left = PumpTimeLeft.insulin(units: ins.units, dailyUnits: daily, ownEnd: ownEnd, now: ins.t)
+                .map { max(0, $0 - max(0, now - ins.t)) }
+            out.append(
+                Part(
+                    kind: .insulin, units: ins.units, atLeast: ins.atLeast, leftS: left,
+                    alarm: own([.insulinEmpty], [.insulinLow])))
+        }
+        if let b = st.battery {
+            let charging = b.charging == true
+            // the drop since it was new or charged (full then), read as a straight line inside the 72 h it looks back
+            let look = b.t - PumpTimeLeft.batteryLookbackS + 60
+            let since: [(t: Int64, pct: Double)] =
+                newest[.battery].flatMap { p in
+                    guard p.start < b.t, b.pct < 100 else { return nil }
+                    let t0 = max(p.start, look)
+                    return [(t: t0, pct: 100 - (100 - b.pct) * Double(t0 - p.start) / Double(b.t - p.start))]
+                } ?? []
+            let left = PumpTimeLeft.battery(
+                since + [(t: b.t, pct: b.pct)], now: b.t, charging: charging, typicalH: nil
+            ).map { max(0, $0 - max(0, now - b.t)) }
+            out.append(
+                Part(
+                    kind: .battery, pct: b.pct, charging: charging, leftS: left,
+                    alarm: own([.batteryEmpty], [.batteryLow])))
+        }
+        if let c = st.controller {
+            out.append(Part(kind: .controller, pct: c.pct, charging: c.charging == true))
+        }
+        return out
     }
 
     /// A slot's state with the running mode's own words (its name, target, percent) when one of its kind runs.

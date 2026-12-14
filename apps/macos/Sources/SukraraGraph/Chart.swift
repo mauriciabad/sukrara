@@ -67,13 +67,21 @@ enum GlucoseGraph {
         let strip = band ? PumpArea.stripDp * d : 0
         let muteUntil: ((GraphMark) -> TimeInterval?)? = alerts.muteUntil
         func mutes(_ m: GraphMark) -> Bool { show.has(m.k, MarkShow.line) && muteUntil?(m) != nil }
-        let shownMarks =
+        let shownMarks0 =
             st.treatments
             ? marks.filter { m in
                 m.t >= from && m.t <= end && show.any(m.k)
                     && (show.has(m.k, MarkShow.point) || show.label(m.k) && TreatmentMarks.hasAmount(m) || mutes(m))
             } : []
-        let lane = shownMarks.contains { show.has($0.k, MarkShow.point) || mutes($0) }
+        // the pump's parts stacked on the sensor badge, and the dent they take from the bottom part (`PumpDent`): a
+        // pump card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
+        let partItems = labels ? pump.map { PumpBadges.items($0.parts, words: st.words) } ?? [] : []
+        let lane = shownMarks0.contains { show.has($0.k, MarkShow.point) || mutes($0) } || !partItems.isEmpty
+        let dent: PumpDent? =
+            pump != nil && labels
+            ? PumpDent.of(
+                partItems, minX: area.minX, maxY: area.maxY, lane1: 0, band: band, sensor: sensor?.label, d: d, ts: ts)
+            : nil
         // The y range of the window (`yRange`); a scrolling surface animates it towards that and passes the current one.
         let own = yRange(pts, bands: b)
         let yMin = view?.y?.lowerBound ?? own.lowerBound, yMax = view?.y?.upperBound ?? own.upperBound
@@ -101,18 +109,22 @@ enum GlucoseGraph {
         struct Geo {
             var valW: CGFloat; var left: CGFloat; var right: CGFloat; var layout: TreatmentMarks.Layout?
             var lane1: CGFloat; var top: CGFloat; var bottom: CGFloat; var plotBottom: CGFloat
-            var values: [(Int, CGFloat)]
+            var values: [(Int, CGFloat)]; var marks: [GraphMark]
         }
         func geo(_ valW: CGFloat) -> Geo {
             let (left, right) = plotX(
                 area.minX, area.maxX, pct: st.side && !tir.empty, labels: labels, d: d, pctW: pctLabelW, valW: valW)
+            // an entry whose marker falls in the marker lane's dent is left out with its label (never moved off its time)
+            let shownMarks = shownMarks0.filter {
+                dent?.clearOfLane(left + CGFloat(($0.t - from) / st.window) * (right - left), d: d) ?? true
+            }
             let layout =
                 shownMarks.isEmpty
                 ? nil
                 : TreatmentMarks.layout(
                     shownMarks, x: { left + CGFloat(($0 - from) / st.window) * (right - left) }, now: now,
                     minX: area.minX, maxX: area.maxX, lanes: lanes(area.height, d: d), d: d, show: show,
-                    words: st.words, textScale: ts)
+                    words: st.words, textScale: ts, reserve: dent?.hourX)
             let lane1: CGFloat = layout?.twoLanes == true ? TreatmentMarks.laneH * t : 0
             let textRow = labels || !(layout?.labels.isEmpty ?? true)
             let top = area.minY + 3 * d
@@ -120,7 +132,7 @@ enum GlucoseGraph {
             let plotBottom = (lane ? bottom - 12 * d : bottom) - strip
             return Geo(
                 valW: valW, left: left, right: right, layout: layout, lane1: lane1, top: top, bottom: bottom,
-                plotBottom: plotBottom, values: axisValues(top, plotBottom))
+                plotBottom: plotBottom, values: axisValues(top, plotBottom), marks: shownMarks)
         }
         var g = geo(valuesW(candidates))
         for _ in 0..<3 {
@@ -128,7 +140,7 @@ enum GlucoseGraph {
             if w == g.valW { break }
             g = geo(w)
         }
-        let left = g.left, right = g.right, layout = g.layout, top = g.top
+        let left = g.left, right = g.right, layout = g.layout, top = g.top, shownMarks = g.marks
         // A scrolling surface eases the plot's bottom (the treatment lane and the second label row come and go with the
         // marks in the window and the zoom) instead of letting the plot jump: `view.plotInset` is the distance from the
         // area's bottom it draws at; the marker lane and the label rows follow it (GlucoseGraph.kt).
@@ -213,8 +225,11 @@ enum GlucoseGraph {
         // the sensor badge as drawn (at the chart's text size), with its erased outline, at the start of the hour row:
         // an hour label or a first-row treatment label the outline would cut into is left out (never a cut "…5u" for
         // 1.95u, #216)
+        // (a pump card's: the dent's hour row, the badge stack's room)
         let badgeEnd: CGFloat? =
-            labels ? sensor.map { area.minX + SensorBadge.width($0, h: Self.sensorDp * t) + Self.badgeCut * d } : nil
+            labels
+            ? dent.map(\.hourX)
+                ?? sensor.map { area.minX + SensorBadge.width($0, h: Self.sensorDp * t) + Self.badgeCut * d } : nil
         while hour.timeIntervalSince1970 <= end {
             let gx = x(hour.timeIntervalSince1970)
             if gx > left + sideW * 0.6 {
@@ -417,7 +432,7 @@ enum GlucoseGraph {
                 ctx, card: pump, chart: pumpChart, from: Int64(from), end: Int64(end), left: left, right: right,
                 plotBottom: plotBottom, valuesX: right + Self.sideGap * d, areaRight: area.maxX,
                 axisBottom: values.map { $0.1 + 10 * t / 3 }.max(), pal, ground: ground, d: d, t: t, flow: st.pumpFlow,
-                words: st.words, rec: rec)
+                words: st.words, rec: rec, dentX: dent?.bandX)
         } else if pumpChart != nil {
             rec.add("chart.pump.band", nil, "(no room)")
         }
@@ -434,6 +449,16 @@ enum GlucoseGraph {
             c[2] = max(c[2], c[1] + lh)
             c[0] = max(c[0], area.minY + lh * 0.5)
             c[2] = min(c[2], area.maxY - lh * 0.4)
+            // over the badge stack the lowest label stays inside the plot (the others move up with it): none hangs
+            // beside the stack's rows
+            if !(dent?.rows.isEmpty ?? true) {
+                let lim = plotBottom - 1 * d - 13 * t * 0.36
+                if c[2] > lim {
+                    c[2] = lim
+                    c[1] = min(c[1], c[2] - lh)
+                    c[0] = min(c[0], c[1] - lh)
+                }
+            }
             for (v, cy) in zip([p.2, p.1, p.0], c) {
                 let s = "\(v)"
                 let w = pctW(v)
@@ -521,6 +546,52 @@ enum GlucoseGraph {
             // the badge as drawn (the font's width, not the room it keeps free): what an hour label may not touch
             rec.add("chart.sensor.drawn", CGRect(x: area.minX, y: sy, width: drawnW, height: sensorDp * t))
         }
+        if let dent, !dent.rows.isEmpty {
+            Self.drawStack(
+                ctx, dent, minX: area.minX, lane1: lane1, plotBottom: plotBottom, laneTop: lane ? bottom - 12 * d : nil,
+                bottom: bottom, strip: strip, pal, ground: ground, d: d, t: t, rec: rec)
+        }
+    }
+
+    /// The pump's badge stack (`PumpDent`), drawn last over the bottom part: the dent's notch in the band and the marker
+    /// lane erased (whatever reached into it: grid lines, the floor line, a mute line), then each row with its erased
+    /// outline. `chart.pump.badges` is the stack's box (the Pump page opens from it, S3).
+    static func drawStack(
+        _ ctx: CGContext, _ dent: PumpDent, minX: CGFloat, lane1: CGFloat, plotBottom: CGFloat, laneTop: CGFloat?,
+        bottom: CGFloat, strip: CGFloat, _ pal: GraphPalette, ground: PumpRgb, d: CGFloat, t: CGFloat, rec: CardLayout
+    ) {
+        let h = sensorDp * t, c = badgeCut * d
+        ctx.saveGState()
+        ctx.setBlendMode(.destinationOut)
+        ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+        if let bx = dent.bandX, strip > 0 {
+            ctx.fill(CGRect(x: minX - 6 * d, y: plotBottom + 0.5 * d, width: bx - minX + 6 * d, height: strip))
+        }
+        if let lx = dent.laneX, let laneTop {
+            ctx.fill(CGRect(x: minX - 6 * d, y: laneTop, width: lx - minX + 6 * d, height: bottom - laneTop))
+        }
+        for row in dent.rows {
+            let box = CGRect(x: minX, y: row.y - lane1, width: PumpBadges.width(row.item, h: h), height: h)
+                .insetBy(dx: -c, dy: -c)
+            ctx.addPath(
+                CGPath(roundedRect: box, cornerWidth: box.height / 2, cornerHeight: box.height / 2, transform: nil))
+            ctx.fillPath()
+        }
+        ctx.restoreGState()
+        var all = CGRect.null
+        for row in dent.rows {
+            let y = row.y - lane1
+            let w = PumpBadges.draw(ctx, row.item, x: minX, y: y, h: h, pal, ground: ground)
+            let box = CGRect(x: minX, y: y, width: w, height: h)
+            rec.add("chart.pump.badge", box, row.item.text)
+            all = all.union(box)
+        }
+        rec.add(
+            "chart.pump.badges", all,
+            dent.rows.map(\.item.text).joined(separator: " | ") + " [room \(dent.room)"
+                + (dent.bandX.map { " band " + CardLayout.dp($0 - minX, d) } ?? "")
+                + (dent.laneX.map { " lane " + CardLayout.dp($0 - minX, d) } ?? "")
+                + (dent.hourX.map { " hour " + CardLayout.dp($0 - minX, d) } ?? "") + "]")
     }
 
     /// The longest window whose treatment marks get labels (layout/rules.json "treatmentLabels"; GlucoseGraph.kt `LABELS_MAX_S`).

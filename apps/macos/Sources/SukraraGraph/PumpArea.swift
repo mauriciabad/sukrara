@@ -47,11 +47,12 @@ enum PumpArea {
 
     /// Draws the band under the plot ending at `plotBottom`, over `left`…`right` for the window `from`…`end`: the area
     /// from `card`'s stored series, the band's floor, the floor line, its icons, the extended stretches, and the value at
-    /// `valuesX` (pushed under the values column's lowest label, `axisBottom`, never under the band).
+    /// `valuesX` (pushed under the values column's lowest label, `axisBottom`, never under the band). `dentX` = where
+    /// the badge stack's dent ends (`PumpDent.bandX`): the area starts there, fading in over `PumpDent.fadeDp`.
     static func draw(
         _ ctx: CGContext, card: PumpCard, chart: PumpChart, from: Int64, end: Int64, left: CGFloat, right: CGFloat,
         plotBottom: CGFloat, valuesX: CGFloat, areaRight: CGFloat, axisBottom: CGFloat?, _ pal: GraphPalette,
-        ground: PumpRgb, d: CGFloat, t: CGFloat, flow: Bool, words: CardWords, rec: CardLayout
+        ground: PumpRgb, d: CGFloat, t: CGFloat, flow: Bool, words: CardWords, rec: CardLayout, dentX: CGFloat? = nil
     ) {
         let dark = pal.dark
         let insulin = PumpRgb(TreatmentMarks.color("rapid", dark: dark))
@@ -67,34 +68,56 @@ enum PumpArea {
         for p in pts {
             if let l = runs.last?.last, p.t - l.t <= gap { runs[runs.count - 1].append(p) } else { runs.append([p]) }
         }
+        let bl = max(left, dentX ?? left), fade = bl > left ? PumpDent.fadeDp * d : 0
+        /// The dent's edge: what `draw` puts down fades in from `bl` over `fade` (one layer, its start erased).
+        func faded(_ draw: () -> Void) {
+            guard fade > 0 else { return draw() }
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            draw()
+            ctx.saveGState()
+            ctx.setBlendMode(.destinationOut)
+            ctx.clip(
+                to: CGRect(x: bl - 1 * d, y: plotBottom, width: fade + 1 * d, height: bandBot + 1 * d - plotBottom))
+            let g = CGGradient(
+                colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+                colors: [CGColor(gray: 0, alpha: 1), CGColor(gray: 0, alpha: 0)] as CFArray, locations: [0, 1])!
+            ctx.drawLinearGradient(
+                g, start: CGPoint(x: bl, y: 0), end: CGPoint(x: bl + fade, y: 0), options: [.drawsBeforeStartLocation])
+            ctx.restoreGState()
+            ctx.endTransparencyLayer()
+        }
         ctx.saveGState()
-        ctx.clip(to: CGRect(x: left, y: plotBottom, width: right - left, height: bandBot + 1 * d - plotBottom))
-        ctx.setFillColor(insulin.cg.a(dark ? 0x3D : 0x29))
-        for run in runs {
-            guard let f = run.first, let l = run.last else { continue }
-            let p = CGMutablePath()
-            p.move(to: CGPoint(x: x(f.t), y: bandBot))
-            for q in run { p.addLine(to: CGPoint(x: x(q.t), y: y(q.units))) }
-            p.addLine(to: CGPoint(x: x(l.t), y: bandBot))
-            p.closeSubpath()
-            ctx.addPath(p)
-            ctx.fillPath()
+        ctx.clip(to: CGRect(x: bl, y: plotBottom, width: right - bl, height: bandBot + 1 * d - plotBottom))
+        faded {
+            ctx.setFillColor(insulin.cg.a(dark ? 0x3D : 0x29))
+            for run in runs {
+                guard let f = run.first, let l = run.last else { continue }
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: x(f.t), y: bandBot))
+                for q in run { p.addLine(to: CGPoint(x: x(q.t), y: y(q.units))) }
+                p.addLine(to: CGPoint(x: x(l.t), y: bandBot))
+                p.closeSubpath()
+                ctx.addPath(p)
+                ctx.fillPath()
+            }
         }
         // the band's floor, so the row under it stays apart
         ctx.setFillColor(pal.grid)
-        ctx.fill(CGRect(x: left, y: bandBot, width: right - left, height: 1 * d))
-        ctx.setStrokeColor(PumpTone.over(insulin, 0.75, ground).cg)
-        ctx.setLineWidth(1.1 * d)
-        ctx.setLineJoin(.round)
-        ctx.setLineCap(.round)
-        for run in runs {
-            let p = CGMutablePath()
-            for (i, q) in run.enumerated() {
-                let pt = CGPoint(x: x(q.t), y: y(q.units))
-                if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        ctx.fill(CGRect(x: bl, y: bandBot, width: right - bl, height: 1 * d))
+        faded {
+            ctx.setStrokeColor(PumpTone.over(insulin, 0.75, ground).cg)
+            ctx.setLineWidth(1.1 * d)
+            ctx.setLineJoin(.round)
+            ctx.setLineCap(.round)
+            for run in runs {
+                let p = CGMutablePath()
+                for (i, q) in run.enumerated() {
+                    let pt = CGPoint(x: x(q.t), y: y(q.units))
+                    if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                }
+                ctx.addPath(p)
+                ctx.strokePath()
             }
-            ctx.addPath(p)
-            ctx.strokePath()
         }
         ctx.restoreGState()
         rec.add(

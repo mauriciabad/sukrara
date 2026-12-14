@@ -1748,6 +1748,17 @@ docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: t
 - [ ] On the emulator, the synthetic pump's `less`, `more`, `pause`, `stopped`, `pause-over`, `limited`, `manual` and
       `sleep` on Android's app panel: each band as above (sleep none: off by default), a pause inside sport shows the
       pause; switching back to `auto` ends the band where the state ended.
+- [ ] The badge stack and the dent: the goldens `pump-badges-panel-<theme>`, `pump-badges-widget-<theme>`
+      (`./gradlew :core:graph:testDebugUnitTest --tests '*PumpBadgesShotsTest'`) and the Mac's (`PUMP_BADGE_OUT=<dir>
+      PUMP_CHART_OUT=<dir> swift test --filter PumpBadgeRenders`), light and dark, next to the prototype's `dent-counts`,
+      `dent-w138`, `glyphs-parts`, `set-*` pictures: 1–4 items over the sensor badge, set D / Pod A / the drop /
+      Battery A drawn opaque and centred, "−1d" red, "0d" and "18u · 9h" amber, the charging bolt cyan; the band fades in
+      at the dent, nothing drawn in the notch, the plot's left edge and % column where they are without a pump, the
+      lowest % inside the plot; one row (the most urgent) on the 332×138 / 320×170 widget.
+- [ ] On the emulator, the synthetic pump's `set-late`, `set-due`, `insulin-low`, `insulin-floor`, `battery-low`,
+      `charging`, `controller-low` and `--es kind loop` (a pod) on Android's app panel: each badge's text and colour as
+      docs/50 says; a treatment label near the left edge slides clear of the sensor badge; TalkBack reads one sentence
+      per badge after the sensor's.
 - [ ] *Take insulin* and automatic doses (L1): with the glucose high (a fake source above 180) and the synthetic pump
       `auto`, the high alert rings and the card shows no *Take insulin* (TalkBack / VoiceOver don't say it either);
       `manual`, `limited`, `pause`, `old` and no pump (`--ez on false`) bring it back; `enter-bg` shows *Enter BG*.

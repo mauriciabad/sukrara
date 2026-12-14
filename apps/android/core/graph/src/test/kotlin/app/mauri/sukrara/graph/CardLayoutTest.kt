@@ -496,6 +496,85 @@ class CardLayoutTest {
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
+    /**
+     * The badge stack and the dent on every registered card surface size (docs/50 "The dent"): the plot keeps its left
+     * edge and its width with the stack as without it, the stack's rows sit under the plot, inside the chart, at most
+     * four items with the sensor badge, and one row where the band gives way.
+     */
+    @Test
+    fun pumpBadgesKeepThePlotsLeftEdgeOnEverySurface() {
+        val sc = scenes().first { it.id == "live" }
+        val iob =
+            (0..144).map {
+                app.mauri.sukrara.core.model.pump
+                    .IobPoint(now - it * 300L, 1.0 + it % 7)
+            }
+        val bare = PumpCard(now, 2.4, rate = 0.5, chart = PumpChart(iob, emptyList()))
+        val parts =
+            listOf(
+                PumpCard.Part(app.mauri.sukrara.core.model.pump.PartKind.Site, app.mauri.sukrara.core.model.pump.SiteLook.Set, days = -1),
+                PumpCard.Part(app.mauri.sukrara.core.model.pump.PartKind.Insulin, units = 112.0, leftS = 180_000L),
+                PumpCard.Part(app.mauri.sukrara.core.model.pump.PartKind.Battery, pct = 80.0, leftS = 352_800L),
+            )
+        val problems = ArrayList<String>()
+        var stacks = 0
+        val cfg = GraphConfig()
+        for (shape in shapes().filter { it.id !in coverageOnly }) {
+            val st = shape.style(cfg)
+            for ((w, h) in shape.sizes) {
+                val boxes = shape.boxes?.invoke(w, h)?.toMap()
+                for ((part, ph) in shape.parts) {
+                    val box = if (boxes != null) boxes[part] ?: continue else null
+                    val bw = box?.width()?.div(d) ?: w
+                    val bh = box?.height()?.div(d) ?: if (ph > 0) ph else h
+
+                    fun draw(p: PumpCard): CardLayout {
+                        val bmp = Bitmap.createBitmap((bw * d).toInt(), (bh * d).toInt(), Bitmap.Config.ARGB_8888)
+                        val m = CardModel(sc.readings, sc.treatments, now, Scenes.words(), sensor = sc.sensor, pump = p)
+                        return GlucoseCard
+                            .draw(
+                                Canvas(bmp),
+                                bw * d,
+                                bh * d,
+                                m,
+                                st,
+                                GraphPalette.of(false),
+                                d,
+                                CardSurface.TEST,
+                                part,
+                            ).also {
+                                bmp.recycle()
+                            }
+                    }
+                    val a = draw(bare)
+                    val b = draw(bare.copy(parts = parts))
+                    val name = "${shape.id} ${w.toInt()}x${h.toInt()} $part"
+                    val pa = a.first("chart.plot")?.box ?: continue
+                    val pb = b.first("chart.plot")?.box
+                    if (pb == null || abs(pa.left - pb.left) > 0.01f || abs(pa.right - pb.right) > 0.01f) {
+                        problems += "$name: plot $pa with the stack $pb"
+                        continue
+                    }
+                    val chart = b.first("chart")?.box ?: continue
+                    val rows = b.all("chart.pump.badge").mapNotNull { it.box }
+                    if (rows.isEmpty()) continue
+                    stacks++
+                    val sensor = b.first("chart.sensor")?.box != null
+                    if (rows.size + (if (sensor) 1 else 0) > PumpBadges.MAX_ITEMS) problems += "$name: ${rows.size} rows"
+                    for (r in rows) {
+                        if (r.top < pb.bottom + 1 * d) problems += "$name: a row at ${r.top} reaches the plot (${pb.bottom})"
+                        if (r.bottom > chart.bottom + 0.01f || r.left < chart.left - 0.01f) problems += "$name: a row outside the chart"
+                    }
+                    if (b.first("chart.pump.band")?.box == null && rows.size > 1 + (if (sensor) 0 else 1)) {
+                        problems += "$name: ${rows.size} rows without the band"
+                    }
+                }
+            }
+        }
+        assertTrue("no surface drew the stack", stacks > 0)
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
     private fun strip(info: String) = info.replace(Regex("\\s*\\[[^]]*]"), "").replace(Regex("\\s*\\(no room\\)"), "").trim()
 
     private fun wh(

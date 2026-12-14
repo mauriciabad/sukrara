@@ -126,6 +126,7 @@ object GlucoseGraph {
 
     /** The plot's geometry for one candidate values-column width (the values shown depend on the plot's height). */
     private class Geo(
+        val marks: List<Treatment>,
         val left: Float,
         val right: Float,
         val layout: TreatmentMarks.Layout?,
@@ -203,8 +204,18 @@ object GlucoseGraph {
                         )
                 }
             }
-        val marks = shown.isNotEmpty()
-        val lane = shown.any { show.has(it.k, MarkShow.POINT) || (show.has(it.k, MarkShow.LINE) && muteUntil?.invoke(it) != null) }
+        // the pump's parts stacked on the sensor badge, and the dent they take from the bottom part ([PumpDent]): a pump
+        // card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
+        val partItems = if (labels) input.pump?.let { PumpBadges.items(it.parts, input.words) }.orEmpty() else emptyList()
+        val lane =
+            shown.any { show.has(it.k, MarkShow.POINT) || (show.has(it.k, MarkShow.LINE) && muteUntil?.invoke(it) != null) } ||
+                partItems.isNotEmpty()
+        val dent =
+            if (input.pump != null && labels) {
+                PumpDent.of(partItems, area.left, area.bottom, 0f, band, sensor?.label, d, textScale(fontScale))
+            } else {
+                null
+            }
         val natural = yRange(pts, from, b)
         val (yMin, yMax) = view?.y ?: natural
         rec.add("chart.y", info = "${natural.first.roundToInt()}-${natural.second.roundToInt()}", exact = true)
@@ -239,10 +250,19 @@ object GlucoseGraph {
 
         fun geo(valW: Float): Geo {
             val (left, right) = plotX(area.left, area.right, st.side && !tir.empty, labels, d, pctLabelW, valW)
+            // an entry whose marker falls in the marker lane's dent is left out with its label (never moved off its time)
+            val kept =
+                if (dent?.laneX ==
+                    null
+                ) {
+                    shown
+                } else {
+                    shown.filter { dent.clearOfLane(left + (it.t - from).toFloat() / st.windowS * (right - left), d) }
+                }
             val layout =
-                if (marks) {
+                if (kept.isNotEmpty()) {
                     TreatmentMarks.layout(
-                        shown,
+                        kept,
                         { t -> left + (t - from).toFloat() / st.windowS * (right - left) },
                         nowS,
                         area.left,
@@ -252,6 +272,7 @@ object GlucoseGraph {
                         input.words,
                         show,
                         textScale(fontScale),
+                        reserve = dent?.hourX,
                     )
                 } else {
                     null
@@ -261,7 +282,7 @@ object GlucoseGraph {
             val top = area.top + 3 * d
             val bottom = area.bottom - (if (textRow) TEXT_ROW_DP * t else 0f) - lane1
             val plotBottom = (if (lane) bottom - 12 * d else bottom) - strip
-            return Geo(left, right, layout, lane1, textRow, top, bottom, plotBottom, axisValues(top, plotBottom), valW)
+            return Geo(kept, left, right, layout, lane1, textRow, top, bottom, plotBottom, axisValues(top, plotBottom), valW)
         }
         // settle on the values actually written (one or two more rounds at most)
         var g = geo(valuesW(candidates))
@@ -271,6 +292,8 @@ object GlucoseGraph {
         }
         val left = g.left
         val right = g.right
+        val shownMarks = g.marks
+        val marks = shownMarks.isNotEmpty()
         val pctCol = left - area.left
 
         fun x(t: Long) = left + (t - from).toFloat() / st.windowS * (right - left)
@@ -327,7 +350,14 @@ object GlucoseGraph {
         // the sensor badge as drawn (at the chart's text size), with its erased outline, at the start of the hour row:
         // an hour label or a first-row treatment label the outline would cut into is left out (never a cut "…5u" for
         // 1.95u, #216)
-        val badgeEnd = if (sensor != null && labels) area.left + SensorBadge.width(sensor, SENSOR_DP * t) + BADGE_CUT_DP * d else null
+        // (a pump card's: the dent's hour row, the badge stack's room)
+        val badgeEnd =
+            when {
+                !labels -> null
+                dent != null -> dent.hourX
+                sensor != null -> area.left + SensorBadge.width(sensor, SENSOR_DP * t) + BADGE_CUT_DP * d
+                else -> null
+            }
         drawHours(
             cv,
             from,
@@ -439,6 +469,7 @@ object GlucoseGraph {
                 st.pumpFlow,
                 input.words,
                 rec,
+                dent?.bandX,
             )
         } else if (pumpChart != null) {
             rec.add("chart.pump.band", info = "(no room)", exact = true)
@@ -463,14 +494,15 @@ object GlucoseGraph {
                 d,
                 rec,
                 ::y,
+                keepIn = dent?.rows?.isNotEmpty() == true,
             )
         }
         if (marks) {
-            rec.add("chart.markers", info = "${shown.count { show.has(it.k, MarkShow.POINT) }}", exact = true)
+            rec.add("chart.markers", info = "${shownMarks.count { show.has(it.k, MarkShow.POINT) }}", exact = true)
             rec.add(
                 "chart.marks",
                 info =
-                    shown.sortedBy { it.id }.joinToString(" ") { tr ->
+                    shownMarks.sortedBy { it.id }.joinToString(" ") { tr ->
                         tr.id + ":" +
                             MarkShow
                                 .parts(tr.k)
@@ -492,7 +524,7 @@ object GlucoseGraph {
             }
             TreatmentMarks.draw(
                 cv,
-                shown,
+                shownMarks,
                 ::x,
                 left,
                 right,
@@ -528,7 +560,75 @@ object GlucoseGraph {
             // the badge as drawn (the font's width, not the room it keeps free): what an hour label may not touch
             rec.add("chart.sensor.drawn", RectF(area.left, sy, area.left + drawnW, sy + SENSOR_DP * t))
         }
+        if (dent != null && dent.rows.isNotEmpty()) {
+            drawStack(
+                cv,
+                dent,
+                area.left,
+                lane1,
+                plotBottom,
+                if (lane) bottom - 12 * d else null,
+                bottom,
+                strip,
+                pal,
+                PumpRgb.of(input.ground),
+                d,
+                t,
+                rec,
+            )
+        }
         cv.restoreToCount(chartLayer)
+    }
+
+    /**
+     * The pump's badge stack ([PumpDent]), drawn last over the bottom part: the dent's notch in the band and the marker
+     * lane erased (whatever reached into it: grid lines, the floor line, a mute line), then each row with its erased
+     * outline. `chart.pump.badges` is the stack's box (the Pump page opens from it, S3).
+     */
+    private fun drawStack(
+        cv: Canvas,
+        dent: PumpDent,
+        minX: Float,
+        lane1: Float,
+        plotBottom: Float,
+        laneTop: Float?,
+        bottom: Float,
+        strip: Float,
+        pal: GraphPalette,
+        ground: PumpRgb,
+        d: Float,
+        t: Float,
+        rec: CardLayout,
+    ) {
+        val h = SENSOR_DP * t
+        val c = BADGE_CUT_DP * d
+        val erase = Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = BlendMode.DST_OUT }
+        val bx = dent.bandX
+        if (bx != null && strip > 0) cv.drawRect(minX - 6 * d, plotBottom + 0.5f * d, bx, plotBottom + 0.5f * d + strip, erase)
+        val lx = dent.laneX
+        if (lx != null && laneTop != null) cv.drawRect(minX - 6 * d, laneTop, lx, bottom, erase)
+        for (row in dent.rows) {
+            val y = row.y - lane1
+            val box = RectF(minX - c, y - c, minX + PumpBadges.width(row.item, h) + c, y + h + c)
+            cv.drawRoundRect(box, box.height() / 2, box.height() / 2, erase)
+        }
+        val all = RectF()
+        for ((i, row) in dent.rows.withIndex()) {
+            val y = row.y - lane1
+            val w = PumpBadges.draw(cv, row.item, minX, y, h, pal, ground)
+            val box = RectF(minX, y, minX + w, y + h)
+            rec.add("chart.pump.badge", box, row.item.text)
+            if (i == 0) all.set(box) else all.union(box)
+        }
+        rec.add(
+            "chart.pump.badges",
+            all,
+            dent.rows.joinToString(" | ") { it.item.text } + " [room ${dent.room}" +
+                (dent.bandX?.let { " band " + CardLayout.dp(it - minX, d) } ?: "") +
+                (dent.laneX?.let { " lane " + CardLayout.dp(it - minX, d) } ?: "") +
+                (dent.hourX?.let { " hour " + CardLayout.dp(it - minX, d) } ?: "") + "]",
+            exact = true,
+        )
     }
 
     /**
@@ -750,11 +850,20 @@ object GlucoseGraph {
         d: Float,
         rec: CardLayout,
         y: (Float) -> Float,
+        keepIn: Boolean = false,
     ) {
         val gap = pctBig.textSize * 1.05f
-        val cIn = (y(b.high.toFloat()) + y(b.low.toFloat())) / 2
-        val cHi = min((top + y(b.high.toFloat())) / 2, cIn - gap)
-        val cLo = max((y(b.low.toFloat()) + plotBottom) / 2, cIn + gap)
+        var cIn = (y(b.high.toFloat()) + y(b.low.toFloat())) / 2
+        var cHi = min((top + y(b.high.toFloat())) / 2, cIn - gap)
+        var cLo = max((y(b.low.toFloat()) + plotBottom) / 2, cIn + gap)
+        // over the badge stack the lowest label stays inside the plot (the others move up with it): none hangs beside
+        // the stack's rows
+        val lim = plotBottom - 1 * d - pctBig.textSize * 0.36f
+        if (keepIn && cLo > lim) {
+            cLo = lim
+            cIn = min(cIn, cLo - gap)
+            cHi = min(cHi, cIn - gap)
+        }
 
         fun label(
             v: Int,

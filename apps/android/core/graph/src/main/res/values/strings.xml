@@ -214,4 +214,26 @@
     <string name="a11y_floor_less">less insulin</string>
     <string name="a11y_floor_sleep">sleep mode</string>
     <string name="a11y_floor_extended">extended bolus going in</string>
+    <!-- The pump's parts in the badge stack, spoken (PumpBadges): %1$s = days ("3 days"), a time ("5 h"), an amount -->
+    <plurals name="a11y_part_set_left">
+        <item quantity="one">Infusion set, %1$s left</item>
+        <item quantity="other">Infusion set, %1$s left</item>
+    </plurals>
+    <plurals name="a11y_part_pod_left">
+        <item quantity="one">Pod, %1$s left</item>
+        <item quantity="other">Pod, %1$s left</item>
+    </plurals>
+    <string name="a11y_part_set_due">Infusion set due today</string>
+    <string name="a11y_part_pod_due">Pod due today</string>
+    <string name="a11y_part_set_late">Infusion set %1$s late</string>
+    <string name="a11y_part_pod_late">Pod %1$s late</string>
+    <string name="a11y_part_insulin">Insulin left %1$s</string>
+    <string name="a11y_part_over">over %1$s</string>
+    <string name="a11y_part_pump_battery">Pump battery %1$s</string>
+    <string name="a11y_part_phone_battery">Phone battery %1$s</string>
+    <plurals name="a11y_part_left">
+        <item quantity="one">%1$s left</item>
+        <item quantity="other">%1$s left</item>
+    </plurals>
+    <string name="a11y_part_charging">charging</string>
 </resources>

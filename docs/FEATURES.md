@@ -1838,6 +1838,23 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   stopped, limited, manual; sleep and holding off (`GraphStyle.pumpBands`; S1 makes each a setting under Chart). The
   blends are computed on each range area's colour and drawn at its own opacity, so they look the same on any
   background; a Mac tinted widget (a mask) gets a plain tint for less / more.
+- **The parts she looks after, stacked on the sensor badge** (G6, `PumpBadges` / `PumpDent` on both apps;
+  contracts/graph/pump/badges.json, place.json `dent`): bottom up over the sensor badge in the chart's hour row, set D
+  (or Pod A for a pod or patch) with its whole days ("3d" … "0d" on the due day in the warning colour, then "−1d",
+  "−2d" in the error colour; day 0 is the day it went in, a day starts when the night window ends), the drop with
+  insulin left and its time ("112u · 2d", hours under a day, minutes under an hour; ">50u" alone when that's all the
+  pump says), Battery A with its level and time ("80% · 4d"; the bolt in calm cyan and no time while it charges), and
+  the phone that runs the loop only when its battery is low. Warning at the pump's own low alarm, or at 20u / 20 % /
+  under a day left; error when late, empty or at 5 %. Up to four items with the sensor's; where fewer rows fit (no
+  band: the 332×138 widget, the notification's chart: one row) the most urgent keep them, ties set, insulin, battery.
+  The stack takes room only from the bottom part (the band, the marker row, the hour row), each as far as the widest
+  row beside it, the band fading in at its edge; the plot and its % column keep their left edge (the lowest % stays
+  inside the plot), a marker under the stack is left out, and on a pump card a treatment label in the hour row slides
+  clear of the sensor badge instead of being cut. A pump card with badges keeps its marker row, so the stack never
+  jumps with the data. Icons in opaque colours, centred by their ink. TalkBack / VoiceOver say one sentence per badge
+  after the sensor's ("Infusion set 1 day late", "Insulin left 112 units, 2 days", "Pump battery 40%, charging").
+  Tapping the stack does what tapping the chart does today; its box (`chart.pump.badges`) is where S3's Pump page
+  will open.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
@@ -1852,7 +1869,9 @@ synthetic pump and later the integrations (I1, I2) attach one. *Take insulin* is
 automatic and that is fresh: it comes back by itself when automation leaves automatic (manual, limited, off), insulin
 pauses or stops, or the pump data or its automation state gets old; the high alert itself rings throughout and keeps its
 Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;
-*Unmute* / *Alert me anyway* lift it); automatic doses have no quiet to leave.
+*Unmute* / *Alert me anyway* lift it); automatic doses have no quiet to leave. A badge's warning or error leaves when the part changes: a new set or pod (the pump's
+change event; S3 adds *Changed now*), a full reservoir, a charged or new battery; a charging battery is never a warning.
+Until then the badge only says it (no pill, no prompt; the reminders are S3's).
 
 ## Metrics beside the value
 

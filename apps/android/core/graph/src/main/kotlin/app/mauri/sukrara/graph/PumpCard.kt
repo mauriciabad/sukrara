@@ -6,14 +6,21 @@ package app.mauri.sukrara.graph
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.Automation
 import app.mauri.sukrara.core.model.pump.BolusPhase
+import app.mauri.sukrara.core.model.pump.CareLevel
 import app.mauri.sukrara.core.model.pump.ModeKind
 import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PartKind
+import app.mauri.sukrara.core.model.pump.PumpDays
 import app.mauri.sukrara.core.model.pump.PumpFlow
 import app.mauri.sukrara.core.model.pump.PumpFresh
 import app.mauri.sukrara.core.model.pump.PumpMode
 import app.mauri.sukrara.core.model.pump.PumpParams
+import app.mauri.sukrara.core.model.pump.PumpPart
 import app.mauri.sukrara.core.model.pump.PumpPeak
 import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.PumpTimeLeft
+import app.mauri.sukrara.core.model.pump.PumpUsual
+import app.mauri.sukrara.core.model.pump.SiteLook
 
 /**
  * The active-insulin shape's body (Settings › Pump › Shape, not mirrored): the same states and layers, only the outline
@@ -43,7 +50,8 @@ enum class PumpShapeKind(
  * ([PumpFresh.lostAfterS]); [chart] = what the chart draws under its plot ([PumpChart]: the stored active insulin, the
  * floor line; null = none); [automation] = the automation level the source said (null = it says none) and
  * [automationT] its own time (null = [t]): while it is automatic and fresh the pump corrects highs itself, so the card
- * hides *Take insulin* ([StatusBadge.card]).
+ * hides *Take insulin* ([StatusBadge.card]); [parts] = the parts she looks after (the badge stack over the sensor
+ * badge, [PumpBadges]).
  */
 data class PumpCard(
     val t: Long,
@@ -62,6 +70,7 @@ data class PumpCard(
     val chart: PumpChart? = null,
     val automation: Automation? = null,
     val automationT: Long? = null,
+    val parts: List<Part> = emptyList(),
 ) {
     /** The kinds of [states], most important first. */
     val overrides: List<OverrideKind> get() = states.map { it.kind }
@@ -78,6 +87,24 @@ data class PumpCard(
         val name: String? = null,
         val target: Double? = null,
         val percent: Double? = null,
+    )
+
+    /**
+     * A part she looks after, as the badge stack shows it (docs/50 "Badges and parts"; [PumpBadges] decides the text,
+     * the colour and the order): the set or pod's whole [days] left (day 0 = the day it went in), insulin left
+     * ([units], or only [atLeast], ">50u") and its time, a battery's level ([pct]) and time, [charging]; [leftS] = time
+     * left (s, null = not known); [alarm] = the pump's own level for it (its low / empty / expired alarm).
+     */
+    data class Part(
+        val kind: PartKind,
+        val look: SiteLook? = null,
+        val days: Int? = null,
+        val units: Double? = null,
+        val atLeast: Double? = null,
+        val pct: Double? = null,
+        val charging: Boolean = false,
+        val leftS: Long? = null,
+        val alarm: CareLevel? = null,
     )
 
     /** A bolus going in: delivered of programmed (units). */
@@ -99,12 +126,15 @@ data class PumpCard(
     companion object {
         /**
          * The card's pump input from the pump hub's [state] at [now] ([PumpState.now]: the rate and flow, her usual, her
-         * typical peak, the overrides, the bolus now, the source's freshness); null = no pump source, or nothing heard.
+         * typical peak, the overrides, the bolus now, the source's freshness, the parts); null = no pump source, or
+         * nothing heard. [boluses] = her boluses (time, units) of the last 7 days: insulin's time left counts them in her
+         * average daily dose.
          */
         fun of(
             state: PumpState,
             now: Long,
             params: PumpParams = PumpParams(),
+            boluses: List<Pair<Long, Double>> = emptyList(),
         ): PumpCard? {
             val src = state.source ?: return null
             val st = state.status ?: return null
@@ -140,7 +170,94 @@ data class PumpCard(
                 chart = PumpFloor.chart(state, now),
                 automation = st.automation?.state,
                 automationT = st.automation?.t,
+                parts = parts(state, now, params, boluses),
             )
+        }
+
+        /**
+         * The parts as the badge stack shows them (docs/50 "Badges and parts"; the Mac's `PumpCard.parts` the same): the
+         * site's days (its type's life from the day it went in, [PumpDays]), insulin left with the sooner of her supply
+         * at her average daily dose and its own life (a cartridge's, else a pod's), the pump's battery with its drop
+         * since the part's start (a new or charged battery is full), the controller phone's battery; each with the
+         * pump's own level from its uncleared alarms. Insulin's and the battery's time count from the status's own time.
+         */
+        fun parts(
+            state: PumpState,
+            now: Long,
+            params: PumpParams = PumpParams(),
+            boluses: List<Pair<Long, Double>> = emptyList(),
+        ): List<Part> {
+            val st = state.status ?: return emptyList()
+            val newest = HashMap<PartKind, PumpPart>()
+            for (p in state.parts) {
+                if (p.start <= now && p.start >= (newest[p.kind]?.start ?: Long.MIN_VALUE)) newest[p.kind] = p
+            }
+            val alarms =
+                state.alarms
+                    .filter { it.cleared == null && it.t <= now }
+                    .map { it.kind }
+                    .toSet()
+
+            fun own(
+                error: List<AlarmKind>,
+                warning: List<AlarmKind>,
+            ): CareLevel? =
+                when {
+                    error.any { it in alarms } -> CareLevel.Error
+                    warning.any { it in alarms } -> CareLevel.Warning
+                    else -> null
+                }
+            val out = ArrayList<Part>()
+            val site = newest[PartKind.Site]
+            val siteLife = site?.lifeDays
+            if (site != null && siteLife != null) {
+                out +=
+                    Part(
+                        PartKind.Site,
+                        look = site.look ?: SiteLook.Set,
+                        days = PumpDays.left(site.start, siteLife, now, params.dayStartMin, params.zone),
+                        alarm = own(listOf(AlarmKind.PodExpired, AlarmKind.SiteDetached), emptyList()),
+                    )
+            }
+            st.insulin?.let { ins ->
+                val mine = newest[PartKind.Insulin]
+                val ownEnd =
+                    mine?.lifeDays?.let { mine.start + it * 86_400L }
+                        ?: siteLife?.takeIf { site.look == SiteLook.Pod }?.let { site.start + it * 86_400L }
+                val daily = PumpUsual.daily(now, state.slots, state.intervals, boluses)
+                val left = PumpTimeLeft.insulin(ins.units, daily, ownEnd, ins.t)?.let { maxOf(0L, it - maxOf(0L, now - ins.t)) }
+                out +=
+                    Part(
+                        PartKind.Insulin,
+                        units = ins.units,
+                        atLeast = ins.atLeast,
+                        leftS = left,
+                        alarm = own(listOf(AlarmKind.InsulinEmpty), listOf(AlarmKind.InsulinLow)),
+                    )
+            }
+            st.battery?.let { b ->
+                val charging = b.charging == true
+                // the drop since it was new or charged (full then), read as a straight line inside the 72 h it looks back
+                val look = b.t - PumpTimeLeft.BATTERY_LOOKBACK_S + 60
+                val since =
+                    newest[PartKind.Battery]
+                        ?.takeIf { it.start < b.t && b.pct < 100 }
+                        ?.let { p ->
+                            val t0 = maxOf(p.start, look)
+                            listOf(t0 to 100 - (100 - b.pct) * (t0 - p.start).toDouble() / (b.t - p.start))
+                        }.orEmpty()
+                val left = PumpTimeLeft.battery(since + (b.t to b.pct), b.t, charging, null)?.let { maxOf(0L, it - maxOf(0L, now - b.t)) }
+                out +=
+                    Part(
+                        PartKind.Battery,
+                        pct = b.pct,
+                        charging = charging,
+                        leftS = left,
+                        alarm = own(listOf(AlarmKind.BatteryEmpty), listOf(AlarmKind.BatteryLow)),
+                    )
+            }
+            st.controller?.let { out += Part(PartKind.Controller, pct = it.pct, charging = it.charging == true) }
+            return out
         }
 
         /** A slot's state with the running mode's own words (its name, target, percent) when one of its kind runs. */
