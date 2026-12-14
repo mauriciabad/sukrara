@@ -7,11 +7,12 @@ package app.mauri.sukrara.core.model.minimed
  * The diagnostic log's line for a post of MiniMed Mobile that Sukrara doesn't recognise (#288): its channel id, title,
  * text and every text it shows by MiniMed's view id, so the next real alert captures itself and an exported log
  * confirms or corrects the alert table (alerts.json). Every run of digits is masked as `#` (the diagnostic log's rule:
- * never a glucose value); the words, the channel id and the view ids stay. Local: the log leaves the phone only when
+ * never a glucose value, in any script's digits); the words, the channel id and the view ids stay. Local: the log leaves the phone only when
  * the person sends it.
  */
 object MiniMedDiagnostic {
-    private val DIGITS = Regex("[0-9]+")
+    /** Any script's digits (an Arabic-language MiniMed Mobile writes its numbers in its own): never a value in the log. */
+    private val DIGITS = Regex("\\p{Nd}+")
     private val BREAKS = Regex("[\\r\\n]+")
 
     /** Longest text kept per field. */
