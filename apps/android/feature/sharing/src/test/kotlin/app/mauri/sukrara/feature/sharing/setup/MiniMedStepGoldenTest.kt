@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.sharing.setup
 
 import android.content.res.Configuration
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.Person
@@ -36,7 +37,8 @@ import java.util.TimeZone
 /**
  * Goldens of *Read MiniMed Mobile* (docs/51 M2): access on, MiniMed Mobile checked, waiting for its next reading with
  * MiniMed's own message quoted, Developer options on (the warning with *Turn off*); and the alerts step's line for
- * MiniMed (D6). Light and dark, reduced motion (the path's drop stands still). Synthetic: the fake's version 1.0.
+ * MiniMed (D6). Light and dark, reduced motion (the path's drop stands still), the app icons loaded before the shot.
+ * Synthetic: the fake's version 1.0.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -104,8 +106,12 @@ class MiniMedStepGoldenTest {
                 uiMode(if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
             }
         captureRoboImage("build/goldens/$name.png", GOLDEN, options) {
-            SukraraTheme(dark = dark, dynamic = false) {
-                CompositionLocalProvider(LocalReducedMotion provides true) { SetupContent(ui(step, restricted), SetupActions()) }
+            // app icons load off the main thread (AppIcons), so a shot could catch MiniMed Mobile's icon before or after it
+            // came (#300): inspection mode loads them at once, as the person sees the screen a moment later
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = dark, dynamic = false) {
+                    CompositionLocalProvider(LocalReducedMotion provides true) { SetupContent(ui(step, restricted), SetupActions()) }
+                }
             }
         }
     }
