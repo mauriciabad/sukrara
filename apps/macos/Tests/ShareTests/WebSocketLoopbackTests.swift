@@ -149,13 +149,23 @@ final class LoopbackRelay: Sendable {
             completion: .contentProcessed { _ in then() })
     }
 
+    /// Sends back each text message. A ping is answered by `autoReplyPing`, which also hands it to this receive: the
+    /// relay goes on listening. (It used to close on anything but text: when that close beat the automatic pong, the
+    /// ping went unanswered and failed after 60 s with ECONNABORTED, "Software caused connection abort": #300.)
     private static func echo(_ connection: NWConnection) {
         connection.receiveMessage { content, context, _, error in
-            guard error == nil, let content,
+            guard error == nil,
                 let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition)
-                    as? NWProtocolWebSocket.Metadata, metadata.opcode == .text
+                    as? NWProtocolWebSocket.Metadata
             else { return connection.cancel() }
-            send(String(decoding: content, as: UTF8.self), on: connection) { echo(connection) }
+            switch metadata.opcode {
+            case .text:
+                send(String(decoding: content ?? Data(), as: UTF8.self), on: connection) { echo(connection) }
+            case .ping, .pong:
+                echo(connection)
+            default:
+                connection.cancel()
+            }
         }
     }
 }
