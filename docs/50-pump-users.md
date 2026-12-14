@@ -930,7 +930,14 @@ alarms, a suspend by hand as a pause, overrides as modes, a loop's active insuli
 - **Left:** without a live pump source nothing pump is drawn (the card's pump part needs a status); the hub keeps 15
   days, so older imported days wait for the stored history's reader; the import's card doesn't count pump rows (logged).
 
-**I6, Tandem Source (landed, Android: the Mac has no Import history):** *Import history* › *Tandem Source* brings a
+**I6, Tandem Source (built, withheld: not offered until the owner decides; Android: the Mac has no Import history).**
+Withheld because of two problems, the same reason Glooko isn't planned ("never a login that impersonates its app",
+docs/54): Tandem's [terms of use](https://www.tandemdiabetes.com/legal/terms-of-use) forbid "unauthorized third-party
+applications", bots and scraping, and the sign-in borrows Tandem Source's own web client id and redirect. The code,
+fixtures, tests, the debug `TANDEM` command and `tools/tandem-probe/fake.py` stay and run; no build shows the row
+(Android `AppGraph.TANDEM_OFFERED = false`), and README, the website and the release notes don't mention it. The way
+back is that one switch (and the name "Tandem Source" in `in_import_intro` / `in_import_row_summary`), plus a change
+file. As built: *Import history* › *Tandem Source* brings a
 t:slim X2 or Mobi pump's history back, as [tconnectsync](https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/tconnectsync/api/tandemsource.py) reads it (MIT): a note
 first, then Tandem's own sign-in page in Sukrara, then the pump log
 ([`contracts/history/tandem-source.json`](../contracts/history/tandem-source.json), made-up events in the shape of

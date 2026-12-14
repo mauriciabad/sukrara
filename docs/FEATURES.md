@@ -1874,7 +1874,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   chart's floor line, area and marks before the live pump source's first data (`PumpHistory`, contracts/pump "Imported
   history"), so nothing counts twice, and importing again changes nothing. Without a live pump source nothing pump is
   drawn yet (the card needs a status). The hub keeps 15 days, so older days wait for the stored history's reader.
-  Import history's **Tandem Source** download (I6, `TandemHistory`, contracts/history/tandem-source.json) is a second
+  Import history's **Tandem Source** download (I6, `TandemHistory`, contracts/history/tandem-source.json; withheld:
+  not offered until the owner decides on Tandem's terms, [Import history](#import-history)) is a second
   imported pump source (`tandem-source`, Control-IQ on the pump): its basal records as intervals (Control-IQ's
   automated, profile scheduled, temp, suspended with why: hers, an alarm, a predicted low), Control-IQ's automatic
   boluses as automatic doses, her boluses' details (an extended bolus whole, how it ended), cartridge and set fills as
@@ -3327,7 +3328,7 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   hours came with CareLink. For more…", or with the notification only "MiniMed Mobile's notification brings what comes
   from now on…") with *Bring back 90 days from CareLink* (Import history).
 - **From Tandem Source** (docs/54 I6; `TandemSource`, `TandemHistory`, `TandemSignInActivity`,
-  contracts/history/tandem-source.json; a t:slim X2 or Mobi pump's history, as tconnectsync reads it): opt-in, nothing
+  contracts/history/tandem-source.json; a t:slim X2 or Mobi pump's history, as tconnectsync reads it). **Withheld: not offered until the owner decides on Tandem's terms** (docs/54 I6: Tandem's terms forbid unauthorized third-party applications, and the sign-in borrows Tandem Source's own web client id and redirect). Android `AppGraph.TANDEM_OFFERED` is off: no build shows the row, nothing opens the sign-in page (not exported), so none of this reaches a person; the code, fixtures and tests stay and run. As built: opt-in, nothing
   happens until the person asks. The *Tandem Source* row ("History of a t:slim X2 or Mobi pump") opens a note first:
   what comes back (the pump's sensor readings, her boluses and carbs, basal, Control-IQ's automatic boluses, Sleep and
   Exercise, cartridge and site changes, alarms), that it is history only, never live (the pump uploads a few times a day,
@@ -3428,7 +3429,8 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
 
 **States and exits**: *no import yet* → a source row (Tidepool when signed in, *Choose a file*, *LibreView*: its
 page, the CareLink steps dialog: *Open CareLink* (the browser, Back returns) / *Choose the file* / *Cancel*); Tidepool
-signed out → *Sign in to Tidepool first* (the Tidepool page, Back returns). *Tandem Source* → its note (what comes back,
+signed out → *Sign in to Tidepool first* (the Tidepool page, Back returns). *Tandem Source* (withheld while
+`TANDEM_OFFERED` is off: no row, so none of its states can be entered; when on:) → its note (what comes back,
 history only, Tandem's terms, the account's region; *Cancel* / Back / outside = nothing happens) → *Sign in to Tandem* →
 Tandem's page in Sukrara (close (X) or Back on its first page = nothing happens, Import history as it was) → its
 redirect caught → the import's card (*Importing from Tandem Source…*, "Back to …", *Stop*) → *Imported* / *Stopped* +

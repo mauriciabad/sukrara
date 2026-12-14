@@ -364,8 +364,8 @@
     <string name="in_lv_interval">Upload every</string>
     <!-- Import history (Settings › Share with apps › Import history, setup's Bring your history back) -->
     <string name="in_import_title">Import history</string>
-    <string name="in_import_row_summary">Everything from Tidepool, Tandem Source, LibreView or a file; CareLink keeps 90 days</string>
-    <string name="in_import_intro">Sukrara starts with an empty history. Bring it back from where it already is: everything Tidepool, Tandem Source, LibreView or a file has, and CareLink\'s last 90 days. Nothing is added twice: what is on this phone wins, and importing again only adds what is missing.</string>
+    <string name="in_import_row_summary">Everything from Tidepool, LibreView or a file; CareLink keeps 90 days</string>
+    <string name="in_import_intro">Sukrara starts with an empty history. Bring it back from where it already is: everything Tidepool, LibreView or a file has, and CareLink\'s last 90 days. Nothing is added twice: what is on this phone wins, and importing again only adds what is missing.</string>
     <string name="in_import_follower">Your history is the person you follow\'s: it comes from their phone, so there is nothing to import here.</string>
     <!-- Import history before setup is answered (no source yet) -->
     <string name="in_import_setup_first">Set up Sukrara first: it imports history only for your own glucose.</string>
