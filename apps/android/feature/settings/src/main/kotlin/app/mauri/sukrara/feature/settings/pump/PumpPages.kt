@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -142,6 +143,8 @@ class PumpActions(
     val iobBeside: (Boolean) -> Unit = {},
     val openLine: () -> Unit = {},
     val openBands: () -> Unit = {},
+    /** The Pump page: the set's types and reminders live there. */
+    val openPumpPage: () -> Unit = {},
 )
 
 /** The pump pages' state and edits: [GraphSettings.Pump]'s settings over the pump hub's [pump] state. */
@@ -353,6 +356,16 @@ fun PumpContent(
             }
         }
         if (!ui.on) return@SettingsPage
+
+        SettingsGroup {
+            NavigationRow(
+                stringResource(R.string.st_pump_sets),
+                actions.openPumpPage,
+                summary = stringResource(R.string.st_pump_sets_summary),
+                icon = DsR.drawable.ds_ic_notifications,
+                modifier = Modifier.testTag("pump-open-page"),
+            )
+        }
 
         SettingsGroup(title = stringResource(R.string.st_pump_active)) {
             val tiles =

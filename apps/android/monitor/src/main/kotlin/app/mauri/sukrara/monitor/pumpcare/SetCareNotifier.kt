@@ -1,0 +1,238 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.pumpcare
+
+import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.pump.PumpDays
+import app.mauri.sukrara.core.model.pump.PumpPart
+import app.mauri.sukrara.core.model.pump.PumpSets
+import app.mauri.sukrara.core.model.pump.RefillFirst
+import app.mauri.sukrara.core.model.pump.SetReminderConfig
+import app.mauri.sukrara.core.model.pump.SetReminderPlan
+import app.mauri.sukrara.core.model.pump.SiteLook
+import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.monitor.alerts.AlertAlarm
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.math.abs
+
+/**
+ * What the set-care notifier is told (`:app` builds it from the pump hub, the entries and the settings): [wearer] =
+ * this phone reads its own glucose (only it reminds, as the sensor's reminders); [site] = the set now (the card's,
+ * `PumpCard.site`); [refill] = the pump's newest refill event (an insulin part it reported); [units] at [unitsT] = the
+ * insulin left the pump last said (a jump is a refill for a source without refill events).
+ */
+data class SetCareInputs(
+    val wearer: Boolean,
+    val site: PumpPart?,
+    val refill: Long? = null,
+    val units: Double? = null,
+    val unitsT: Long? = null,
+)
+
+/** The settings the notifier plans with: the reminders and THE night (its end is the set day's start). */
+data class SetCareSettings(
+    val reminders: SetReminderConfig = SetReminderConfig(),
+    val nightFrom: Int = 22 * 60,
+    val nightTo: Int = 7 * 60,
+)
+
+enum class SetNotice { REMINDER, REFILL }
+
+/** What the notifier shows (Android: [AndroidSetCarePresenter]; tests: a fake). */
+interface SetCarePresenter {
+    /** The set's reminder: [left] whole days (0 = due today, below 0 late). */
+    fun remind(
+        start: Long,
+        type: String?,
+        pod: Boolean,
+        left: Int,
+    )
+
+    /** *New reservoir: did you change the set too?* about the [refill]; [first] = the button that comes first. */
+    fun askRefill(
+        refill: Long,
+        first: RefillFirst,
+    )
+
+    fun cancel(notice: SetNotice)
+}
+
+/** The writes the notifier's answers make (`:app`: the treatments log and the settings). */
+interface SetCareActions {
+    /** A *Set changed* entry at [at] (null = now); false = nothing logged (the log is locked, no pump). */
+    suspend fun changed(at: Long?): Boolean
+
+    /** The set reminders' switch off (the notification's *Turn off*; the Pump page turns it back on). */
+    suspend fun turnOff()
+}
+
+/**
+ * The set's reminders and the reservoir-jump prompt for the wearer (docs/50 "The infusion set"; [SetCarePlan] has
+ * the timing). Like the sensor's notifier, every trigger recomputes what shows **now** and sets one alarm:
+ * - [update]: the set, the refills and the settings while the app runs;
+ * - [check]: the alarm, boot, app update, time change (from the saved set alone);
+ * - the notification's answers: [changedNow], [snooze], [turnOff], [answerRefill] (also the Pump page's).
+ * The memory is saved before anything is posted, so a process killed in between never shows the same thing twice.
+ */
+class SetCareNotifier(
+    private val store: StateStore<SetCareMemory>,
+    private val presenter: SetCarePresenter,
+    private val alarm: AlertAlarm,
+    private val clock: Clock,
+    private val actions: SetCareActions,
+    private val settings: suspend () -> SetCareSettings,
+) {
+    private val mutex = Mutex()
+
+    /** The refill the prompt asks about and she hasn't answered (the Pump page asks the same), or null. */
+    val pendingRefill: Flow<Long?> = store.data.map { it.pendingRefill(clock.now().epochSecond) }.distinctUntilChanged()
+
+    suspend fun update(
+        inputs: SetCareInputs,
+        s: SetCareSettings,
+    ) = mutex.withLock {
+        val now = clock.now().epochSecond
+        val before = store.data.first()
+        if (!inputs.wearer) return@withLock forget(before)
+        var mem = before
+        // the pump's insulin rising by a refill's worth (a source without refill events)
+        val u = inputs.units
+        val ut = inputs.unitsT
+        if (u != null && ut != null && ut > mem.unitsT) {
+            if (PumpSets.jumped(mem.units, u)) mem = mem.copy(jump = ut)
+            mem = mem.copy(units = u, unitsT = ut)
+        }
+        val site = inputs.site
+        val life = site?.lifeDays ?: 0
+        mem =
+            when {
+                site == null || life <= 0 -> {
+                    if (mem.known) presenter.cancel(SetNotice.REMINDER)
+                    mem.copy(siteStart = 0, lifeDays = 0, type = null, lastSlot = 0, snooze = 0, wait = 0)
+                }
+
+                !mem.known || abs(site.start - mem.siteStart) > PumpSets.SAME_CHANGE_S -> {
+                    // a new set: the old one's reminder goes, the new one's past slots never fire
+                    if (mem.known) presenter.cancel(SetNotice.REMINDER)
+                    mem.copy(
+                        siteStart = site.start,
+                        lifeDays = life,
+                        type = site.type,
+                        pod = site.look == SiteLook.Pod,
+                        since = now,
+                        config = s.reminders.hashCode(),
+                        lastSlot = 0,
+                        snooze = 0,
+                        wait = 0,
+                    )
+                }
+
+                else -> {
+                    // the same change told again (the pump's time for her tap, a time picked): the slots move with it
+                    mem.copy(siteStart = site.start, lifeDays = life, type = site.type, pod = site.look == SiteLook.Pod)
+                }
+            }
+        // one refill told again within the hour (a source restating it) is the one already asked about
+        val refill =
+            listOfNotNull(inputs.refill, mem.jump.takeIf { it > 0 })
+                .maxOrNull()
+                ?.takeUnless { mem.refillAsked > 0 && abs(it - mem.refillAsked) <= PumpSets.WITH_REFILL_S }
+        apply(mem, before, s, now, refill)
+    }
+
+    /** Re-plans from the saved set now (alarm, boot, time change). */
+    suspend fun check() =
+        mutex.withLock {
+            val before = store.data.first()
+            if (!before.known && before.pendingRefill(clock.now().epochSecond) == null) return@withLock alarm.set(null)
+            apply(before, before, settings(), clock.now().epochSecond, null)
+        }
+
+    /** *Changed now* (the reminder's button): the entry; the new set takes the reminder away. */
+    suspend fun changedNow() {
+        if (actions.changed(null)) mutex.withLock { presenter.cancel(SetNotice.REMINDER) }
+    }
+
+    /** *Snooze*: back in an hour (at the night's end if that falls in the night). */
+    suspend fun snooze() =
+        mutex.withLock {
+            val s = settings()
+            val now = clock.now().epochSecond
+            val until = SetCarePlan.snoozeUntil(now, s.nightFrom, s.nightTo, clock.zone)
+            store.update { it.copy(snooze = until) }
+            presenter.cancel(SetNotice.REMINDER)
+            val mem = store.data.first()
+            apply(mem, mem, s, now, null)
+        }
+
+    /** *Turn off*: the set's reminders off (the Pump page turns them on again). */
+    suspend fun turnOff() {
+        actions.turnOff()
+        mutex.withLock {
+            store.update { it.copy(snooze = 0, wait = 0) }
+            presenter.cancel(SetNotice.REMINDER)
+        }
+    }
+
+    /**
+     * The reservoir prompt's answer: [setToo] = *Yes, now* logs the set at the refill's time (she changed both then);
+     * *No, only insulin* keeps the set's clock. Either way never asked again for this refill.
+     */
+    suspend fun answerRefill(setToo: Boolean) {
+        val refill = mutex.withLock { store.data.first().refillAsked }
+        if (refill <= 0) return
+        if (setToo && !actions.changed(refill)) return
+        mutex.withLock {
+            store.update { it.copy(refillAnswered = refill) }
+            presenter.cancel(SetNotice.REFILL)
+        }
+    }
+
+    private suspend fun forget(before: SetCareMemory) {
+        SetNotice.entries.forEach(presenter::cancel)
+        if (before != SetCareMemory()) store.update { SetCareMemory() }
+        alarm.set(null)
+    }
+
+    private suspend fun apply(
+        m0: SetCareMemory,
+        before: SetCareMemory,
+        s: SetCareSettings,
+        now: Long,
+        refill: Long?,
+    ) {
+        var mem = m0
+        // edited reminders: the slots already past never fire
+        val cfg = s.reminders.hashCode()
+        if (mem.known && mem.config != cfg) mem = mem.copy(config = cfg, since = now, snooze = 0, wait = 0)
+        if (!s.reminders.on && before.known) presenter.cancel(SetNotice.REMINDER)
+        val slots =
+            if (mem.known) SetReminderPlan.slots(mem.siteStart, mem.lifeDays, s.reminders, s.nightTo, clock.zone) else emptyList()
+        val p = SetCarePlan.plan(mem, slots, now, s.nightFrom, s.nightTo, clock.zone)
+        mem = p.mem
+        // the reservoir prompt: once per refill, while no set went in with it
+        val ask =
+            refill != null &&
+                PumpSets.refillAsk(now, refill, mem.siteStart.takeIf { mem.known }, mem.refillAsked.takeIf { it > 0 })
+        if (ask) mem = mem.copy(refillAsked = refill!!)
+        store.update { mem }
+
+        if (p.remind && mem.known && s.reminders.on) {
+            presenter.remind(mem.siteStart, mem.type, mem.pod, PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone))
+        }
+        if (ask) {
+            val left = if (mem.known) PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone) else null
+            presenter.askRefill(refill!!, PumpSets.first(mem.lifeDays.takeIf { mem.known }, left))
+        } else if (before.pendingRefill(now) != null && mem.pendingRefill(now) == null) {
+            // a set logged otherwise (or too late to ask): the question goes
+            presenter.cancel(SetNotice.REFILL)
+        }
+        alarm.set(listOfNotNull(p.next, mem.pendingRefill(now)?.let { it + PumpSets.ASK_WITHIN_S }).minOrNull())
+    }
+}

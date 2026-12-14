@@ -1240,4 +1240,6 @@
     <string name="st_guide_chart_bands">Tras la curva, el rayado es una pausa y el tinte, un modo.</string>
     <string name="st_guide_chart_pump_marks">En la fila de tratamientos: las bolas son un bolo que la bomba no confirmó; un plato, una comida anunciada por tamaño; un icono, una alarma de la bomba.</string>
     <string name="st_guide_chart_parts">Las piezas de tu bomba sobre los días del sensor: batería, insulina restante y días del set.</string>
+    <string name="st_pump_sets">Equipos y recordatorios</string>
+    <string name="st_pump_sets_summary">Los equipos que usas y cuándo cambiarlos</string>
 </resources>

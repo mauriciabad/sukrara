@@ -408,4 +408,25 @@
     <string name="banner_guide_title">Learn what the card shows</string>
     <string name="banner_guide_text">One example of every mark on the card and the graph.</string>
     <string name="banner_guide_action">Open guide</string>
+    <string name="pump_refill">New reservoir at %1$s: did you change the set too?</string>
+    <string name="pump_refill_yes">Yes, now</string>
+    <string name="pump_refill_no">No, only insulin</string>
+    <string name="pump_reminders">Reminders</string>
+    <string name="pump_reminders_on">Remind me to change it</string>
+    <string name="pump_reminder_next">Next: %1$s</string>
+    <string name="pump_reminder_due_day">On the due day</string>
+    <plurals name="pump_reminder_days_before">
+        <item quantity="one">%d day before</item>
+        <item quantity="other">%d days before</item>
+    </plurals>
+    <string name="pump_reminder_again">Once more the next day</string>
+    <string name="pump_reminder_again_summary">If it\'s still late, at the same time</string>
+    <string name="pump_reminder_add">Add reminder</string>
+    <string name="pump_reminder_new">New reminder</string>
+    <string name="pump_reminder_edit">Edit reminder</string>
+    <string name="pump_reminder_day">Day</string>
+    <string name="pump_reminder_time">Time</string>
+    <string name="pump_reminder_remove">Remove</string>
+    <string name="pump_reminder_duplicate">Already in the list</string>
+    <string name="pump_save">Save</string>
 </resources>

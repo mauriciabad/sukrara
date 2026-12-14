@@ -518,6 +518,8 @@ fun SukraraNavigation(
     onHealthConnectShow: () -> Unit = {},
     openAbout: Boolean = false,
     onAboutShow: () -> Unit = {},
+    openPump: Boolean = false,
+    onPumpShow: () -> Unit = {},
     /** A CSV opened with Sukrara (MainActivity's [OpenedFile]), until it is handed to Import history. */
     openFile: Uri? = null,
     onFileShow: () -> Unit = {},
@@ -540,6 +542,13 @@ fun SukraraNavigation(
         val about = SettingsKey("about")
         if (backStack.last() != about) backStack.add(about)
         aboutShown()
+    }
+    // the set's reminder and the reservoir prompt (their tap): the Pump page on top of what is open; Back returns there
+    val pumpShown by rememberUpdatedState(onPumpShow)
+    LaunchedEffect(openPump) {
+        if (!openPump) return@LaunchedEffect
+        if (backStack.last() != PumpRoute) backStack.add(PumpRoute)
+        pumpShown()
     }
     // a CSV opened with Sukrara (Chrome's Open, Files' Open with, #299): Import history on top of what is open (Back
     // returns there), which imports it at once or says why not; before setup, over setup (Back returns to it)
@@ -673,6 +682,8 @@ fun SukraraNavigation(
                                 onRetype = vm::retype,
                                 onUndo = vm::undo,
                                 onConfig = vm::setConfig,
+                                onReminders = vm::setReminders,
+                                onRefill = vm::answerRefill,
                                 onSettings = { backStack.push(SettingsKey("pump")) },
                             ),
                         )
@@ -908,6 +919,8 @@ fun SukraraNavigation(
                             onBack = { backStack.pop(key) },
                             openSensor = { backStack.push(SensorSettingsKey) },
                             openSource = { backStack.push(SourceKey) },
+                            // Settings › Insulin pump's *Sets and reminders*: the Pump page (the set's home)
+                            openPumpPage = { backStack.push(PumpRoute) },
                             // Settings › Sharing: share / QR, followers, requests (no identity yet: its Set up opens setup)
                             openSharing = { backStack.push(SharingRoute) },
                             openApps = { backStack.push(AppsRoute) },

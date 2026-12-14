@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.SetChoice
 import app.mauri.sukrara.core.model.pump.SetConfig
+import app.mauri.sukrara.core.model.pump.SetReminderConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +60,17 @@ interface PumpDeps {
 
     /** Writes her set settings (Sets I use, her own length, *A new set is*, the default). */
     suspend fun setConfig(config: SetConfig)
+
+    /** The set's reminders; null = this phone doesn't remind (a follower's: the wearer's phone does). */
+    val reminders: Flow<SetReminderConfig?>
+
+    suspend fun setReminders(config: SetReminderConfig)
+
+    /** The refill the reservoir prompt asks about and she hasn't answered (epoch s), or null. */
+    val pendingRefill: Flow<Long?>
+
+    /** The reservoir prompt's answer: *Yes, now* ([setToo]) or *No, only insulin*. */
+    suspend fun answerRefill(setToo: Boolean)
 }
 
 /** What the Pump page shows now. */
@@ -68,6 +80,8 @@ data class PumpPageState(
     val treatments: List<Treatment> = emptyList(),
     val params: PumpParams = PumpParams(),
     val choice: SetChoice? = null,
+    val reminders: SetReminderConfig? = null,
+    val pendingRefill: Long? = null,
 )
 
 /**
@@ -86,10 +100,15 @@ class PumpViewModel(
         }
 
     val state: StateFlow<PumpPageState> =
-        combine(ticks, deps.pump, deps.treatments, deps.params, deps.choice) { _, pump, tr, params, choice ->
-            // the clock at each change, not the last tick's: a change logged a second ago already counts
-            PumpPageState(deps.clock.now(), pump, tr, params, choice)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PumpPageState(deps.clock.now()))
+        combine(
+            combine(ticks, deps.pump, deps.treatments, deps.params, deps.choice) { _, pump, tr, params, choice ->
+                // the clock at each change, not the last tick's: a change logged a second ago already counts
+                PumpPageState(deps.clock.now(), pump, tr, params, choice)
+            },
+            deps.reminders,
+            deps.pendingRefill,
+        ) { s, r, refill -> s.copy(reminders = r, pendingRefill = refill) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PumpPageState(deps.clock.now()))
 
     private val _logged = MutableStateFlow<Treatment?>(null)
 
@@ -115,6 +134,14 @@ class PumpViewModel(
 
     fun setConfig(config: SetConfig) {
         viewModelScope.launch { deps.setConfig(config) }
+    }
+
+    fun setReminders(config: SetReminderConfig) {
+        viewModelScope.launch { deps.setReminders(config) }
+    }
+
+    fun answerRefill(setToo: Boolean) {
+        viewModelScope.launch { deps.answerRefill(setToo) }
     }
 
     companion object {

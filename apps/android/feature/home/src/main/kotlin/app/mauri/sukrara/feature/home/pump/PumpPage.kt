@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.model.SensorReminder
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.pump.IobCounts
 import app.mauri.sukrara.core.model.pump.PartBy
@@ -44,11 +45,17 @@ import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpDays
 import app.mauri.sukrara.core.model.pump.PumpPart
 import app.mauri.sukrara.core.model.pump.PumpSets
+import app.mauri.sukrara.core.model.pump.RefillFirst
 import app.mauri.sukrara.core.model.pump.SetConfig
 import app.mauri.sukrara.core.model.pump.SetNew
+import app.mauri.sukrara.core.model.pump.SetReminderConfig
+import app.mauri.sukrara.core.model.pump.SetReminderPlan
 import app.mauri.sukrara.core.model.pump.SiteLook
+import app.mauri.sukrara.designsystem.dialog.DialogButtons
+import app.mauri.sukrara.designsystem.dialog.DialogValue
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
+import app.mauri.sukrara.designsystem.dialog.TimeDialog
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.rows.CardRow
@@ -56,8 +63,11 @@ import app.mauri.sukrara.designsystem.rows.CheckboxRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.RadioRow
+import app.mauri.sukrara.designsystem.rows.SectionButton
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
+import app.mauri.sukrara.designsystem.rows.SwitchRow
+import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.feature.home.R
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
@@ -68,6 +78,8 @@ import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.TreatmentKindMark
 import app.mauri.sukrara.graph.TreatmentMarks
 import app.mauri.sukrara.settings.SettingsSpec
+import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.widget.dialog.SettingsDialog
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -81,6 +93,9 @@ data class PumpCallbacks(
     val onRetype: (String) -> Unit = {},
     val onUndo: () -> Unit = {},
     val onConfig: (SetConfig) -> Unit = {},
+    val onReminders: (SetReminderConfig) -> Unit = {},
+    /** The reservoir prompt's answer: *Yes, now* (true) or *No, only insulin*. */
+    val onRefill: (Boolean) -> Unit = {},
     /** Settings › Pump (the source, active insulin, the badges); null = not on this build yet. */
     val onSettings: (() -> Unit)? = null,
 )
@@ -112,6 +127,7 @@ fun PumpPage(
     SettingsScaffoldPage(stringResource(R.string.home_pump_open), callbacks.onBack, modifier) {
         FooterText(sourceLine(state, words), Modifier.testTag("pump-source"))
         SetGroup(state, site, logged, callbacks, zone)
+        state.reminders?.let { RemindersGroup(it, state, site, callbacks.onReminders, zone) }
         if (lines.isNotEmpty()) {
             SettingsGroup(title = stringResource(R.string.pump_parts)) {
                 for (l in lines) {
@@ -215,6 +231,10 @@ private fun SetGroup(
                         )
                     }
                 }
+            }
+            val refill = state.pendingRefill?.takeIf { state.now.epochSecond - it < PumpSets.ASK_WITHIN_S }
+            if (refill != null && choice != null) {
+                RefillQuestion(refill, state, site, zone, callbacks.onRefill)
             }
             if (choice != null) {
                 Button(
@@ -394,5 +414,193 @@ private fun SetsGroup(
             label = { res.getQuantityString(R.plurals.pump_days, it.toInt(), it.toInt()) },
             onClose = { ownDialog = false },
         ) { callbacks.onConfig(config.copy(ownDays = it.toInt())) }
+    }
+}
+
+/**
+ * The reservoir prompt on the page (the way without the notification): *New reservoir at 20:14: did you change the set
+ * too?* with *Yes, now* and *No, only insulin*, the likelier first ([PumpSets.first]).
+ */
+@Composable
+private fun RefillQuestion(
+    refill: Long,
+    state: PumpPageState,
+    site: PumpPart?,
+    zone: ZoneId,
+    onAnswer: (Boolean) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val left = site?.lifeDays?.let { PumpDays.left(site.start, it, state.now.epochSecond, state.params.dayStartMin, zone) }
+    val siteFirst = PumpSets.first(site?.lifeDays, left) == RefillFirst.Site
+    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("pump-refill")) {
+        Text(
+            stringResource(R.string.pump_refill, ClockText.time(refill)),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val yes: @Composable () -> Unit = {
+                TextButton(onClick = {
+                    haptics.confirm()
+                    onAnswer(true)
+                }, modifier = Modifier.testTag("pump-refill-yes")) { Text(stringResource(R.string.pump_refill_yes)) }
+            }
+            val no: @Composable () -> Unit = {
+                TextButton(onClick = {
+                    haptics.tick()
+                    onAnswer(false)
+                }, modifier = Modifier.testTag("pump-refill-no")) { Text(stringResource(R.string.pump_refill_no)) }
+            }
+            if (siteFirst) {
+                yes()
+                no()
+            } else {
+                no()
+                yes()
+            }
+        }
+    }
+}
+
+/** "On the due day" / "1 day before". */
+@Composable
+private fun reminderDay(d: Int): String =
+    if (d == 0) stringResource(R.string.pump_reminder_due_day) else pluralStringResource(R.plurals.pump_reminder_days_before, d, d)
+
+/**
+ * The set's reminders (the sensor's reminder list reused): the switch with the next one, the rows (a row opens its
+ * dialog with *Remove*), *Add reminder* under the list up to six, and *Once more the next day* while it's late.
+ */
+@Composable
+private fun RemindersGroup(
+    config: SetReminderConfig,
+    state: PumpPageState,
+    site: PumpPart?,
+    onChange: (SetReminderConfig) -> Unit,
+    zone: ZoneId,
+) {
+    // null = closed; -1 = a new reminder
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    val next =
+        site?.lifeDays?.let { life ->
+            SetReminderPlan
+                .slots(site.start, life, config, state.params.dayStartMin, zone)
+                .firstOrNull { it > state.now.epochSecond }
+        }
+    SettingsGroup(title = stringResource(R.string.pump_reminders)) {
+        SwitchRow(
+            stringResource(R.string.pump_reminders_on),
+            config.on,
+            { onChange(config.copy(on = it)) },
+            summary = next?.let { stringResource(R.string.pump_reminder_next, ClockText.dayTime(it, zone = zone)) },
+            icon = DsR.drawable.ds_ic_notifications,
+            modifier = Modifier.testTag("pump-reminders-on"),
+        )
+        if (config.on) {
+            config.reminders.forEachIndexed { i, r ->
+                ValueRow(reminderDay(r.daysBefore), ClockText.minuteOfDay(r.minuteOfDay), { editing = i })
+            }
+            SwitchRow(
+                stringResource(R.string.pump_reminder_again),
+                config.again,
+                { onChange(config.copy(again = it)) },
+                summary = stringResource(R.string.pump_reminder_again_summary),
+            )
+        }
+    }
+    if (config.on && config.reminders.size < SetReminderConfig.MAX) {
+        SectionButton(DsR.drawable.ds_ic_add, stringResource(R.string.pump_reminder_add), { editing = -1 })
+    }
+    editing?.let { i ->
+        val r = config.reminders.getOrNull(i)
+        SetReminderDialog(
+            r,
+            others = config.reminders.filterIndexed { j, _ -> j != i },
+            onClose = { editing = null },
+            onRemove = { onChange(config.copy(reminders = config.reminders.filterIndexed { j, _ -> j != i })) },
+        ) { new ->
+            val list = if (r == null) config.reminders + new else config.reminders.mapIndexed { j, o -> if (j == i) new else o }
+            onChange(config.copy(reminders = list).normalized())
+        }
+    }
+}
+
+/**
+ * A set reminder's dialog (the sensor's, a day at a time): the day (the due day or 1–14 days before, the one number
+ * input) and the time; *Remove* (an existing one, in the error colour), *Cancel*, *Save* (off for one already listed).
+ */
+@Composable
+private fun SetReminderDialog(
+    r: SensorReminder?,
+    others: List<SensorReminder>,
+    onClose: () -> Unit,
+    onRemove: () -> Unit,
+    onSave: (SensorReminder) -> Unit,
+) {
+    var days by rememberSaveable { mutableStateOf(r?.daysBefore ?: 0) }
+    var minute by rememberSaveable { mutableStateOf(r?.minuteOfDay ?: SetReminderConfig.EVENING) }
+    var picking by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    val res = LocalContext.current.resources
+    val candidate = SensorReminder(days, minute)
+    val duplicate = candidate in others
+    SettingsDialog(
+        title = stringResource(if (r == null) R.string.pump_reminder_new else R.string.pump_reminder_edit),
+        onDismissRequest = onClose,
+    ) {
+        Column {
+            DialogValue(stringResource(R.string.pump_reminder_day), reminderDay(days), { choosing = true })
+            DialogValue(stringResource(R.string.pump_reminder_time), ClockText.minuteOfDay(minute), { picking = true })
+            if (duplicate) {
+                Text(
+                    stringResource(R.string.pump_reminder_duplicate),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(SettingsDimension.dialogItemPadding),
+                )
+            }
+            DialogButtons(
+                dismiss = stringResource(R.string.pump_cancel),
+                onDismiss = onClose,
+                confirm = stringResource(R.string.pump_save),
+                confirmEnabled = !duplicate,
+                onConfirm = {
+                    haptics.confirm()
+                    onSave(candidate)
+                    onClose()
+                },
+                other = r?.let { stringResource(R.string.pump_reminder_remove) },
+                otherDanger = true,
+                onOther = {
+                    onRemove()
+                    onClose()
+                },
+            )
+        }
+    }
+    if (picking) {
+        TimeDialog(stringResource(R.string.pump_reminder_time), minute, ClockText.hour24, onClose = { picking = false }) {
+            minute =
+                it
+        }
+    }
+    if (choosing) {
+        NumberDialog(
+            stringResource(R.string.pump_reminder_day),
+            NumberInput(SettingsSpec.REMINDER_DAYS),
+            days.toDouble(),
+            {
+                val d = it.toInt()
+                if (d ==
+                    0
+                ) {
+                    res.getString(R.string.pump_reminder_due_day)
+                } else {
+                    res.getQuantityString(R.plurals.pump_reminder_days_before, d, d)
+                }
+            },
+            { choosing = false },
+        ) { days = it.toInt() }
     }
 }

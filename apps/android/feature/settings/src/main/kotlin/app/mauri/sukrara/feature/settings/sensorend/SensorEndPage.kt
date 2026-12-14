@@ -438,29 +438,15 @@ private fun currentSensor(
         }
     }
 
-/** The M3 time picker in a dialog (a reminder's time, bedtime, wake-up, the night alerts' hours). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The time picker dialog (designsystem's [app.mauri.sukrara.designsystem.dialog.TimeDialog]) in the phone's 24-hour setting. */
 @Composable
 internal fun TimeDialog(
     title: String,
     minute: Int,
     onClose: () -> Unit,
     onPick: (Int) -> Unit,
-) {
-    val state = rememberTimePickerState(minute / 60, minute % 60, is24Hour = ClockText.hour24)
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(title) },
-        text = { TimePicker(state) },
-        confirmButton = {
-            TextButton(onClick = {
-                onPick(state.hour * 60 + state.minute)
-                onClose()
-            }) { Text(stringResource(R.string.st_sensorend_ok)) }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.st_sensorend_cancel)) } },
-    )
-}
+) = app.mauri.sukrara.designsystem.dialog
+    .TimeDialog(title, minute, ClockText.hour24, onClose, onPick)
 
 /** What the reminder dialog says about this sensor: its [end] (null = not known), [now], the end countdown's [countdownHours] (0 = off). */
 internal data class ReminderSensor(
@@ -607,20 +593,11 @@ private fun ReminderDialog(
     }
 }
 
-/** A dialog row with its value under it that opens a picker (the reminder's day, hours, time). */
+/** A dialog row with its value under it that opens a picker (designsystem's, shared with the set's reminders). */
 @Composable
 private fun DialogValue(
     title: String,
     value: String,
     onClick: () -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(SettingsDimension.dialogItemPadding),
-    ) {
-        SettingsDialogItem(title)
-        SettingsBody(value)
-    }
-}
+) = app.mauri.sukrara.designsystem.dialog
+    .DialogValue(title, value, onClick = onClick)

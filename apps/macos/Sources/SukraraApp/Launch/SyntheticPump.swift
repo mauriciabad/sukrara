@@ -26,7 +26,7 @@
             "less", "more", "sleep", "pause", "pause-open", "pause-over", "stopped",
             "bolus-starting", "bolus", "extended", "dual", "bolus-finished", "bolus-cancelled", "bolus-uncertain",
             "old", "lost",
-            "set-new", "set-due", "set-late", "insulin-low", "insulin-floor", "battery-low", "charging",
+            "set-new", "set-due", "set-late", "refill", "insulin-low", "insulin-floor", "battery-low", "charging",
             "controller-low", "meal-less", "meal-usual", "meal-more", "signal-lost",
         ]
 
@@ -382,6 +382,14 @@
                         guard $0.kind == .site || $0.kind == .insulin else { return $0 }
                         var p = $0
                         p.start = start
+                        return p
+                    }
+                case "refill":
+                    // a new reservoir without a set change: the insulin part only
+                    parts = parts.map {
+                        guard $0.kind == .insulin else { return $0 }
+                        var p = $0
+                        p.start = last - 20 * minute
                         return p
                     }
                 case "insulin-low":

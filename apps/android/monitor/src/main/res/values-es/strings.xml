@@ -190,4 +190,37 @@
     <string name="monitor_pump_until">%1$s hasta %2$s</string>
     <string name="monitor_pump_since">%1$s desde %2$s</string>
     <string name="monitor_pump_bolus">Bolo %1$s</string>
+    <string name="monitor_channel_pump_care">Cuidado de la bomba</string>
+    <string name="set_reminder_today">Toca cambiar el equipo hoy</string>
+    <string name="set_reminder_tomorrow">Toca cambiar el equipo mañana</string>
+    <plurals name="set_reminder_in">
+        <item quantity="one">Toca cambiar el equipo en %d día</item>
+        <item quantity="many">Toca cambiar el equipo en %d días</item>
+        <item quantity="other">Toca cambiar el equipo en %d días</item>
+    </plurals>
+    <plurals name="set_reminder_late">
+        <item quantity="one">Cambio de equipo con %d día de retraso</item>
+        <item quantity="many">Cambio de equipo con %d días de retraso</item>
+        <item quantity="other">Cambio de equipo con %d días de retraso</item>
+    </plurals>
+    <string name="pod_reminder_today">Toca cambiar el pod hoy</string>
+    <string name="pod_reminder_tomorrow">Toca cambiar el pod mañana</string>
+    <plurals name="pod_reminder_in">
+        <item quantity="one">Toca cambiar el pod en %d día</item>
+        <item quantity="many">Toca cambiar el pod en %d días</item>
+        <item quantity="other">Toca cambiar el pod en %d días</item>
+    </plurals>
+    <plurals name="pod_reminder_late">
+        <item quantity="one">Cambio de pod con %d día de retraso</item>
+        <item quantity="many">Cambio de pod con %d días de retraso</item>
+        <item quantity="other">Cambio de pod con %d días de retraso</item>
+    </plurals>
+    <string name="set_reminder_text">%1$s, puesto %2$s</string>
+    <string name="set_reminder_changed">Cambiado ahora</string>
+    <string name="set_reminder_snooze">Posponer 1 h</string>
+    <string name="set_reminder_off">Desactivar</string>
+    <string name="refill_title">Reservorio nuevo a las %1$s</string>
+    <string name="refill_text">¿Has cambiado también el equipo?</string>
+    <string name="refill_yes">Sí, ahora</string>
+    <string name="refill_no">No, solo insulina</string>
 </resources>

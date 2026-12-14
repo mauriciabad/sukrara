@@ -1,0 +1,227 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.pumpcare
+
+import app.mauri.sukrara.core.model.SensorReminder
+import app.mauri.sukrara.core.model.pump.PartBy
+import app.mauri.sukrara.core.model.pump.PartKind
+import app.mauri.sukrara.core.model.pump.PumpPart
+import app.mauri.sukrara.core.model.pump.RefillFirst
+import app.mauri.sukrara.core.model.pump.SetReminderConfig
+import app.mauri.sukrara.core.model.pump.SetReminderPlan
+import app.mauri.sukrara.core.model.pump.SiteLook
+import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.core.testing.InMemoryStateStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneOffset
+
+/** The set's reminders and the reservoir prompt on virtual time (UTC, the day starting at 07:00). */
+class SetCareNotifierTest {
+    private val clock = FakeClock(Instant.parse("2026-01-15T12:00:00Z"))
+    private val store = InMemoryStateStore(SetCareMemory())
+    private val shown = mutableListOf<String>()
+    private val cancelled = mutableListOf<SetNotice>()
+    private val logged = mutableListOf<Long?>()
+    private var offs = 0
+    private var alarm: Long? = null
+    private var settings = SetCareSettings()
+
+    private val presenter =
+        object : SetCarePresenter {
+            override fun remind(start: Long, type: String?, pod: Boolean, left: Int) {
+                shown += "remind:$left"
+            }
+
+            override fun askRefill(refill: Long, first: RefillFirst) {
+                shown += "refill:${first.id}"
+            }
+
+            override fun cancel(notice: SetNotice) {
+                cancelled += notice
+            }
+        }
+    private val actions =
+        object : SetCareActions {
+            override suspend fun changed(at: Long?): Boolean {
+                logged += at
+                return true
+            }
+
+            override suspend fun turnOff() {
+                offs++
+                settings = settings.copy(reminders = settings.reminders.copy(on = false))
+            }
+        }
+    private val notifier = SetCareNotifier(store, presenter, { alarm = it }, clock, actions) { settings }
+
+    /** A 3-day set from Jan 12 18:00: due Jan 15 (its day 0 is Jan 12). */
+    private val start = Instant.parse("2026-01-12T18:00:00Z").epochSecond
+    private val set3 = PumpPart(PartKind.Site, SiteLook.Set, "set3", 3, start, PartBy.Person)
+
+    private fun t(s: String) = Instant.parse(s).epochSecond
+
+    private suspend fun hub(
+        site: PumpPart? = set3,
+        refill: Long? = null,
+        units: Double? = null,
+        unitsT: Long? = null,
+        wearer: Boolean = true,
+    ) = notifier.update(SetCareInputs(wearer, site, refill, units, unitsT), settings)
+
+    private suspend fun wake() {
+        clock.instant = Instant.ofEpochSecond(requireNotNull(alarm))
+        notifier.check()
+    }
+
+    @Test fun theDueEveningAt20AndOnceMoreTheNextEvening() =
+        runTest {
+            hub()
+            assertEquals(t("2026-01-15T20:00:00Z"), alarm)
+            wake()
+            assertEquals(listOf("remind:0"), shown)
+            hub() // new data shows nothing again
+            assertEquals(listOf("remind:0"), shown)
+            assertEquals(t("2026-01-16T20:00:00Z"), alarm)
+            wake()
+            assertEquals(listOf("remind:0", "remind:-1"), shown)
+            // then only the badge
+            assertNull(alarm)
+        }
+
+    @Test fun changedNowLogsAndTheNewSetTakesTheReminderAway() =
+        runTest {
+            hub()
+            wake()
+            notifier.changedNow()
+            assertEquals(listOf<Long?>(null), logged)
+            assertTrue(SetNotice.REMINDER in cancelled)
+            // the entry comes back as the new set: its reminders plan from it, nothing old fires
+            hub(set3.copy(start = clock.now().epochSecond))
+            assertEquals(t("2026-01-18T20:00:00Z"), alarm)
+        }
+
+    @Test fun snoozeBringsItBackInAnHourOrAtTheNightsEnd() =
+        runTest {
+            hub()
+            wake()
+            notifier.snooze()
+            assertEquals(t("2026-01-15T21:00:00Z"), alarm)
+            wake()
+            assertEquals(listOf("remind:0", "remind:0"), shown)
+            clock.instant = Instant.parse("2026-01-15T21:30:00Z")
+            notifier.snooze() // 22:30 is in the night (22:00–07:00): the morning
+            assertEquals(t("2026-01-16T07:00:00Z"), alarm)
+        }
+
+    @Test fun turnOffStopsTheRemindersUntilTheSwitchIsBack() =
+        runTest {
+            hub()
+            wake()
+            notifier.turnOff()
+            assertEquals(1, offs)
+            assertTrue(SetNotice.REMINDER in cancelled)
+            hub()
+            assertNull(alarm)
+            settings = settings.copy(reminders = settings.reminders.copy(on = true))
+            hub()
+            assertEquals(t("2026-01-16T20:00:00Z"), alarm)
+        }
+
+    @Test fun aSlotThatPassedBeforeThePlannerKnewItNeverFires() =
+        runTest {
+            clock.instant = Instant.parse("2026-01-15T20:30:00Z")
+            hub()
+            assertEquals(emptyList<String>(), shown)
+            assertEquals(t("2026-01-16T20:00:00Z"), alarm)
+        }
+
+    @Test fun aMissedReminderShowsLateButNeverInTheNight() =
+        runTest {
+            hub()
+            clock.instant = Instant.parse("2026-01-15T23:00:00Z") // the phone was off at 20:00
+            notifier.check()
+            assertEquals(emptyList<String>(), shown)
+            assertEquals(t("2026-01-16T07:00:00Z"), alarm)
+            wake()
+            assertEquals(listOf("remind:-1"), shown)
+        }
+
+    @Test fun theSameChangeToldAgainKeepsTheReminders() =
+        runTest {
+            hub()
+            hub(set3.copy(start = start - 3600)) // the pump's time for her tap: an hour earlier
+            assertEquals(t("2026-01-15T20:00:00Z"), alarm)
+            assertEquals(emptyList<SetNotice>(), cancelled)
+        }
+
+    @Test fun editedRemindersAndAFollower() =
+        runTest {
+            settings = settings.copy(reminders = SetReminderConfig(reminders = listOf(SensorReminder(1, 9 * 60)), again = false))
+            hub()
+            assertEquals(null, alarm) // the day before at 09:00 (Jan 14) already passed
+            hub(wearer = false)
+            assertEquals(SetCareMemory(), store.data.first())
+        }
+
+    @Test fun theReservoirPromptAsksOncePerRefill() =
+        runTest {
+            val refill = clock.now().epochSecond - 600
+            hub(refill = refill)
+            assertEquals(listOf("refill:site"), shown) // a 3-day set: *Yes, now* first
+            hub(refill = refill)
+            hub(refill = refill + 60) // the source restating it
+            assertEquals(1, shown.size)
+            assertEquals(refill, notifier.pendingRefill.first())
+            notifier.answerRefill(setToo = true)
+            assertEquals(listOf<Long?>(refill), logged)
+            assertNull(notifier.pendingRefill.first())
+            assertTrue(SetNotice.REFILL in cancelled)
+        }
+
+    @Test fun onlyInsulinKeepsTheSetsClock() =
+        runTest {
+            val refill = clock.now().epochSecond - 600
+            hub(refill = refill)
+            notifier.answerRefill(setToo = false)
+            assertEquals(emptyList<Long?>(), logged)
+            assertEquals(start, store.data.first().siteStart)
+            assertNull(notifier.pendingRefill.first())
+        }
+
+    @Test fun anExtendedSetWithDaysLeftAsksOnlyTheReservoirFirst() =
+        runTest {
+            val ext = PumpPart(PartKind.Site, SiteLook.Set, "extended", 7, start, PartBy.Person)
+            hub(ext, refill = clock.now().epochSecond - 600)
+            assertEquals(listOf("refill:reservoir"), shown)
+        }
+
+    @Test fun aSetChangedWithTheRefillAsksNothing() =
+        runTest {
+            val now = clock.now().epochSecond
+            hub(set3.copy(start = now - 300), refill = now - 600)
+            assertEquals(emptyList<String>(), shown)
+        }
+
+    @Test fun unitsJumpingAreARefill() =
+        runTest {
+            val now = clock.now().epochSecond
+            hub(units = 12.0, unitsT = now - 3600)
+            hub(units = 290.0, unitsT = now - 60)
+            assertEquals(listOf("refill:site"), shown)
+            assertEquals(now - 60, store.data.first().jump)
+        }
+
+    @Test fun theSlotsFollowTheDaysStart() {
+        // a set put in at 00:47 counts as the evening before (day 0 = Jan 11): due Jan 14 at 20:00
+        val slots =
+            SetReminderPlan.slots(t("2026-01-12T00:47:00Z"), 3, SetReminderConfig(), 7 * 60, ZoneOffset.UTC)
+        assertEquals(listOf(t("2026-01-14T20:00:00Z"), t("2026-01-15T20:00:00Z")), slots)
+    }
+}

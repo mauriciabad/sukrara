@@ -66,6 +66,9 @@ object Channels {
      */
     const val ALERT_PUMP = "alert.pump"
 
+    /** The set's reminders and the reservoir prompt (docs/50 "The infusion set"): one sound, no heads-up. */
+    const val PUMP_CARE = "pump.care"
+
     /** LibreView's maintenance ahead (docs/45): one silent heads-up an hour before a window stops LibreLinkUp. */
     const val MAINTENANCE = "libreview.maintenance"
 
@@ -150,6 +153,7 @@ object Channels {
                 Kind.INFO,
                 silent = true,
             ),
+            Spec(PUMP_CARE, R.string.monitor_channel_pump_care, NotificationManager.IMPORTANCE_DEFAULT, Group.INFO, Kind.INFO),
             Spec(PEN_RESULTS, R.string.monitor_channel_pen_results, NotificationManager.IMPORTANCE_DEFAULT, Group.INFO, Kind.INFO),
             Spec(PEN_CHECK, R.string.monitor_channel_pen_check, NotificationManager.IMPORTANCE_DEFAULT, Group.INFO, Kind.INFO),
             // *Treatment not saved* (the lock-screen countdown kept a draft): seen after the unlock, never a sound (the
@@ -303,6 +307,10 @@ object NotificationIds {
     const val SENSOR_WARMUP = 13
     const val SENSOR_READY = 14
     const val PEN_RESULTS = 20
+
+    /** The set's reminder and the reservoir prompt (`pumpcare`). */
+    const val SET_REMINDER = 50
+    const val SET_REFILL = 51
     const val PEN_CHECK = 21
 
     /** *Treatment not saved*: what the quick dialog's lock-screen countdown closed on. */

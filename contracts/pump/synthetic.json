@@ -316,6 +316,17 @@
       }
     },
     {
+      "id": "refill",
+      "about": "a new reservoir 20 min ago, no set change (the reservoir prompt; the set's clock keeps going)",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh",
+        "siteLeft": 6
+      }
+    },
+    {
       "id": "insulin-low",
       "about": "8u left, the pump's low-insulin alert",
       "expect": {

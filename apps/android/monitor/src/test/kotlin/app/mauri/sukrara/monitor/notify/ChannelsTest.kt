@@ -24,6 +24,7 @@ class ChannelsTest {
                 "pen.results",
                 "pen.check",
                 "treatment.draft",
+                "pump.care",
                 "libreview.maintenance",
                 // a follower's pump alarms (contracts/alerts/SPEC.md §8)
                 "alert.pump",

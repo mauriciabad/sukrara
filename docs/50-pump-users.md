@@ -1052,8 +1052,7 @@ rows; the help guide.
 | A dashed ▼ outline for an unconfirmed bolus; a plate with a portion dot, dots at three sizes, a bowl for meal sizes | the pile reads as "not one dose yet"; "usual" equalled a normal carbs dot, the bowl was unreadable at chart size (the owner picked the level) |
 | Alert ticks or icons along the plot's top edge, every alert by severity | only what the curve can't show, on the treatment row where the eye already looks for events |
 
-**S3, the set (part one landed: the treatment kind, *Changed now*, the Pump page; reminders and the reservoir prompt
-still to come):** *Set changed* is a treatment kind (`site`, with `st` the type and `sd` its length in days:
+**S3, the set:** *Set changed* is a treatment kind (`site`, with `st` the type and `sd` its length in days:
 [SPEC §1](../contracts/treatments/SPEC.md), treatment format 2 on both apps); the set's rules are
 [`sets.json`](../contracts/pump/sets.json) and [`cases/sets.json`](../contracts/pump/cases/sets.json) on both apps;
 the Pump page opens from the card's shape and badges. Decided for her:
@@ -1076,9 +1075,21 @@ the Pump page opens from the card's shape and badges. Decided for her:
 - **A follower allowed to add treatments** gets the *Set changed* chip while the wearer's pump is shared (P1) or once
   the wearer's log has a set change; the entry syncs back like any writer's, and every follower's badge (P1's pump
   card) counts from it.
-- **Not yet:** the set's reminders (the sensor's list reused: the due evening at 20:00 and once more the next evening,
-  each with *Changed now*, snooze and turn off), the reservoir-jump prompt (`refill`, `first` and `jump` in the cases are
-  ready for it), and the Mac's prompt once it has a pump source.
+- **The set's reminders (S3 part two, Android):** the sensor's reminder list reused on the Pump page (a day at a time:
+  the due day or N days before, at a time; *Once more the next day*; a switch), default the due day at 20:00 and once
+  more the next evening, then only the badge. The notification's *Changed now*, *Snooze 1 h* and *Turn off*; its tap
+  and the page are the ways back. Added: a late or snoozed reminder that would land in THE night waits for its end (the
+  sensor's reminders keep the night too); a missed one still shows within 16 h; the same change told again (her tap
+  then the pump's time, within 6 h) keeps the plan. Left out: hour-based set reminders (a set has a due day, not an
+  end time) and reminders on the Mac (it never reminds the wearer, as with the sensor: it logs a change from its menu).
+- **The reservoir prompt (Android):** a refill (the pump's own event, or the insulin left rising 10 u between two
+  statuses, which CareLink needs) with no set from the hour before it asks once *New reservoir at 20:14* · *Did you
+  change the set too?*, *Yes, now* / *No, only insulin* (the brief's words), the likelier first (`first`). *Yes, now*
+  logs the set at the **refill's** time, not the tap's: she changed both then, and a late answer (the next morning)
+  must not move the due day. A source restating the same refill within the hour is not a new one. The Pump page asks
+  the same while it waits (the way without the notification). Left out: the Mac (the wearer's phone asks; two devices
+  asking the same question would be noise).
+- **Settings › Insulin pump › *Sets and reminders*** opens the Pump page (the page linked back already).
 
 ## Decisions for the owner
 

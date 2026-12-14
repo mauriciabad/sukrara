@@ -205,6 +205,8 @@ fun SettingsScreen(
     dataRows: @Composable () -> Unit = {},
     /** Settings › Source (the app's page: it holds another Sukrara's follow too). */
     openSource: () -> Unit = {},
+    /** The Pump page (the set's types and reminders), from Settings › Insulin pump. */
+    openPumpPage: () -> Unit = {},
 ) {
     // the pages are drawn in SPA's SettingsTheme; the glucose card keeps the app's theme (the one renderer, its colours)
     val cardPreview: @Composable () -> Unit = { SukraraTheme { preview() } }
@@ -229,6 +231,7 @@ fun SettingsScreen(
             cardPreview,
             dataRows,
             openSource,
+            openPumpPage,
         )
     }
 }
@@ -253,6 +256,7 @@ private fun SettingsPages(
     cardPreview: @Composable () -> Unit,
     dataRows: @Composable () -> Unit,
     openSource: () -> Unit,
+    openPumpPage: () -> Unit,
 ) {
     val clock = deps.clock
     when (route) {
@@ -581,6 +585,7 @@ private fun SettingsPages(
                     iobBeside = vm.actions.iobBeside,
                     openLine = { navigate(SettingsRoute.PumpLine) },
                     openBands = { navigate(SettingsRoute.PumpBands) },
+                    openPumpPage = openPumpPage,
                 )
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
             ui?.let {

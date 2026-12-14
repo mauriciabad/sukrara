@@ -198,6 +198,9 @@ class AndroidAlarms(
         const val SENSOR_END_CHECK = 2
         const val LOCKED_BOOT = 3
         const val SENSOR_END_TICK = 4
+
+        /** The set's reminders and the reservoir prompt's end (`pumpcare`). */
+        const val SET_CARE_CHECK = 5
     }
 }
 

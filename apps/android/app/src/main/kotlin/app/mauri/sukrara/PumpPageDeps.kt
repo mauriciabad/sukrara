@@ -3,12 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara
 
+import app.mauri.sukrara.core.data.settings.SetReminderSettings
+import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.SetChoice
 import app.mauri.sukrara.core.model.pump.SetConfig
+import app.mauri.sukrara.core.model.pump.SetReminderConfig
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.feature.home.pump.PumpDeps
@@ -16,6 +19,7 @@ import app.mauri.sukrara.feature.treatments.SetCare
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 
@@ -27,6 +31,10 @@ class PumpPageDeps(
     config: Flow<GraphConfig>,
     private val sets: SetCare,
     private val settings: SettingsRepository,
+    /** This phone reads its own glucose: only it reminds (the set's reminders are the wearer's). */
+    wearer: Flow<Boolean>,
+    override val pendingRefill: Flow<Long?>,
+    private val answer: suspend (Boolean) -> Unit,
 ) : PumpDeps {
     override val treatments: Flow<List<Treatment>> = treatments.since(clock.now().minusSeconds(SetCare.RECENT_S))
 
@@ -45,6 +53,13 @@ class PumpPageDeps(
     ): Treatment? = sets.retype(entry, type)
 
     override suspend fun undo(entry: Treatment): Boolean = sets.undo(entry)
+
+    override val reminders: Flow<SetReminderConfig?> =
+        combine(wearer, SetReminderSettings.flow(settings)) { w, r -> r.takeIf { w } }
+
+    override suspend fun setReminders(config: SetReminderConfig) = SetReminderSettings.set(settings, config)
+
+    override suspend fun answerRefill(setToo: Boolean) = answer(setToo)
 
     override suspend fun setConfig(config: SetConfig) {
         settings.set(GraphSettings.Pump.Sets, config.chosen.joinToString(","))

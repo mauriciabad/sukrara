@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.designsystem.dialog
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,13 +19,17 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -287,5 +292,52 @@ fun NumberDialog(
                 onConfirm = ::save,
             )
         }
+    }
+}
+
+/**
+ * The M3 time picker in a dialog: a reminder's time (the sensor's and the set's), bedtime, wake-up, the night alerts'
+ * hours. [minute] of the day in, the picked one out; [is24Hour] = the phone's setting (`ClockText.hour24`).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeDialog(
+    title: String,
+    minute: Int,
+    is24Hour: Boolean,
+    onClose: () -> Unit,
+    onPick: (Int) -> Unit,
+) {
+    val state = rememberTimePickerState(minute / 60, minute % 60, is24Hour = is24Hour)
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = { TimePicker(state) },
+        confirmButton = {
+            TextButton(onClick = {
+                onPick(state.hour * 60 + state.minute)
+                onClose()
+            }) { Text(stringResource(R.string.ds_ok)) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.ds_cancel)) } },
+    )
+}
+
+/** A dialog row with its value under it that opens a picker (a reminder's day, hours, time). */
+@Composable
+fun DialogValue(
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(SettingsDimension.dialogItemPadding),
+    ) {
+        SettingsDialogItem(title)
+        SettingsBody(value)
     }
 }

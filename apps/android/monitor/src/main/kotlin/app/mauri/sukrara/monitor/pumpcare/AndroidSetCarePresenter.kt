@@ -1,0 +1,148 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.pumpcare
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.core.model.pump.PumpSets
+import app.mauri.sukrara.core.model.pump.RefillFirst
+import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.SetText
+import app.mauri.sukrara.monitor.R
+import app.mauri.sukrara.monitor.notify.AppActivities
+import app.mauri.sukrara.monitor.notify.Channels
+import app.mauri.sukrara.monitor.notify.NotificationGroups
+import app.mauri.sukrara.monitor.notify.NotificationIds
+
+/**
+ * The set's reminder and the reservoir prompt: plain notifications on channel `pump.care` (default importance: one
+ * sound, no heads-up) in the `info` group, never an alarm. The reminder's buttons: *Changed now*, *Snooze 1 h*,
+ * *Turn off*; the prompt's: *Yes, now* and *No, only insulin* in [PumpSets.first]'s order. A tap opens the Pump page,
+ * which has the same answers (the way without the notification).
+ */
+class AndroidSetCarePresenter(
+    private val ctx: Context,
+) : SetCarePresenter {
+    private val nm = ctx.getSystemService(NotificationManager::class.java)
+
+    override fun remind(
+        start: Long,
+        type: String?,
+        pod: Boolean,
+        left: Int,
+    ) {
+        val r = ctx.resources
+        val title =
+            when {
+                left > 1 -> r.getQuantityString(if (pod) R.plurals.pod_reminder_in else R.plurals.set_reminder_in, left, left)
+                left == 1 -> ctx.getString(if (pod) R.string.pod_reminder_tomorrow else R.string.set_reminder_tomorrow)
+                left == 0 -> ctx.getString(if (pod) R.string.pod_reminder_today else R.string.set_reminder_today)
+                else -> r.getQuantityString(if (pod) R.plurals.pod_reminder_late else R.plurals.set_reminder_late, -left, -left)
+            }
+        val text = ctx.getString(R.string.set_reminder_text, SetText.name(r, type), ClockText.dayTime(start))
+        val b =
+            builder()
+                .setContentTitle(title)
+                .setContentText(text)
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setContentIntent(pumpPage(REQUEST_OPEN))
+                .addAction(action(R.string.set_reminder_changed, SetCareReceiver.CHANGED, REQUEST_CHANGED))
+                .addAction(action(R.string.set_reminder_snooze, SetCareReceiver.SNOOZE, REQUEST_SNOOZE))
+                .addAction(action(R.string.set_reminder_off, SetCareReceiver.OFF, REQUEST_OFF))
+                .setAutoCancel(true)
+        post(NotificationIds.SET_REMINDER, b)
+    }
+
+    override fun askRefill(
+        refill: Long,
+        first: RefillFirst,
+    ) {
+        val yes = action(R.string.refill_yes, SetCareReceiver.REFILL_SET, REQUEST_REFILL_SET)
+        val no = action(R.string.refill_no, SetCareReceiver.REFILL_ONLY, REQUEST_REFILL_ONLY)
+        val b =
+            builder()
+                .setContentTitle(ctx.getString(R.string.refill_title, ClockText.time(refill)))
+                .setContentText(ctx.getString(R.string.refill_text))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setContentIntent(pumpPage(REQUEST_OPEN_REFILL))
+                .addAction(if (first == RefillFirst.Site) yes else no)
+                .addAction(if (first == RefillFirst.Site) no else yes)
+                // no longer worth asking: it goes by itself (the Pump page stops asking then too)
+                .setTimeoutAfter(((refill + PumpSets.ASK_WITHIN_S) * 1000 - System.currentTimeMillis()).coerceAtLeast(1))
+                .setAutoCancel(true)
+        post(NotificationIds.SET_REFILL, b)
+    }
+
+    override fun cancel(notice: SetNotice) {
+        val id = if (notice == SetNotice.REMINDER) NotificationIds.SET_REMINDER else NotificationIds.SET_REFILL
+        if (runCatching { nm.activeNotifications.none { it.id == id } }.getOrDefault(false)) return
+        NotificationGroups.cancel(ctx, id, NotificationGroups.Group.INFO)
+    }
+
+    private fun post(
+        id: Int,
+        b: Notification.Builder,
+    ) {
+        runCatching {
+            NotificationGroups.post(
+                ctx,
+                id,
+                b.setGroup(NotificationGroups.Group.INFO.key).build(),
+                NotificationGroups.Group.INFO,
+                Channels.PUMP_CARE,
+            )
+        }.onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
+    }
+
+    @Volatile private var channelsReady = false
+
+    private fun builder(): Notification.Builder {
+        if (!channelsReady) {
+            Channels.createCore(ctx) // idempotent; the alarm receiver may post before the app made them
+            channelsReady = true
+        }
+        return Notification
+            .Builder(ctx, Channels.PUMP_CARE)
+            .setSmallIcon(app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara)
+    }
+
+    private fun action(
+        label: Int,
+        what: String,
+        request: Int,
+    ): Notification.Action {
+        val pi =
+            PendingIntent.getBroadcast(
+                ctx,
+                request,
+                Intent(ctx, SetCareReceiver::class.java).setAction(what),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        return Notification.Action.Builder(null, ctx.getString(label), pi).build()
+    }
+
+    private fun pumpPage(request: Int): PendingIntent =
+        PendingIntent.getActivity(
+            ctx,
+            request,
+            AppActivities.launch(ctx).setAction(NavTargets.ACTION_PUMP_PAGE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    companion object {
+        private const val TAG = "Sukrara.setCare"
+        private const val REQUEST_OPEN = 50
+        private const val REQUEST_CHANGED = 51
+        private const val REQUEST_SNOOZE = 52
+        private const val REQUEST_OFF = 53
+        private const val REQUEST_REFILL_SET = 54
+        private const val REQUEST_REFILL_ONLY = 55
+        private const val REQUEST_OPEN_REFILL = 56
+    }
+}

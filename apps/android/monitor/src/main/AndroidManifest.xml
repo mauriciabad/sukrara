@@ -115,6 +115,10 @@
             android:name=".AlertActionReceiver"
             android:directBootAware="true"
             android:exported="false" />
+        <!-- the set reminder's and the reservoir prompt's buttons (they log to the credential-encrypted treatments) -->
+        <receiver
+            android:name=".pumpcare.SetCareReceiver"
+            android:exported="false" />
         <!-- System UI opens the channel sounds from here (no permission possible); it serves only bundled sounds.
              directBootAware: the alerts before the first unlock play their sounds too (it reads only device-protected
              storage then). -->

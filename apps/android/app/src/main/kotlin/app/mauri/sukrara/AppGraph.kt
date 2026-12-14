@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
+import app.mauri.sukrara.core.data.settings.SetReminderSettings
 import app.mauri.sukrara.core.data.settings.SettingsFrom
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.data.userUnlocked
@@ -40,6 +41,8 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.pump.PartBy
+import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
@@ -77,12 +80,14 @@ import app.mauri.sukrara.feature.treatments.AndroidDraftNotice
 import app.mauri.sukrara.feature.treatments.DialogPen
 import app.mauri.sukrara.feature.treatments.DraftNotificationPorts
 import app.mauri.sukrara.feature.treatments.FromWatch
+import app.mauri.sukrara.feature.treatments.SetCare
 import app.mauri.sukrara.feature.treatments.TreatmentDraft
 import app.mauri.sukrara.feature.treatments.TreatmentsModule
 import app.mauri.sukrara.feature.treatments.UndoFromWatch
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.IntegrationsModule
 import app.mauri.sukrara.integrations.broadcasts.BcState
@@ -128,6 +133,9 @@ import app.mauri.sukrara.monitor.notify.MaintenanceNotice
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.SharingLine
+import app.mauri.sukrara.monitor.pumpcare.SetCareActions
+import app.mauri.sukrara.monitor.pumpcare.SetCareInputs
+import app.mauri.sukrara.monitor.pumpcare.SetCareMemory
 import app.mauri.sukrara.monitor.sensorend.CalendarRecord
 import app.mauri.sukrara.monitor.sensorend.SensorCalendar
 import app.mauri.sukrara.monitor.sensorend.SensorEndMemory
@@ -622,8 +630,51 @@ class AppGraph(
             canLogTreatments = { userUnlocked() && runCatching { treatments.canAdd() }.getOrDefault(false) },
             // the glucose notification IS the alert while one is up (docs/36), unless *Separate alert notifications*
             glucose = monitor.notification,
+            // the set's reminders and the reservoir prompt: inputs once the stores are open (the pump hub replayed, the
+            // log unlocked), so a restart never takes the set for a new one
+            setCareRecord = data.typedStore("set_care", SetCareMemory.serializer(), SetCareMemory(), SetCareMemory()),
+            setCareInputs =
+                flow {
+                    ready.await()
+                    emitAll(setCareInputs())
+                },
+            setCareActions =
+                object : SetCareActions {
+                    override suspend fun changed(at: Long?) = treatments.sets.changed(at?.let(Instant::ofEpochSecond)) != null
+
+                    override suspend fun turnOff() {
+                        val c = SetReminderSettings.flow(data.settings).first()
+                        SetReminderSettings.set(data.settings, c.copy(on = false))
+                    }
+                },
         )
     }
+
+    /** What the set's reminders plan with: the wearer's set now (the card's), the pump's refills and insulin left. */
+    private fun setCareInputs(): Flow<SetCareInputs> =
+        combine(
+            monitor.hub.state
+                .map { it.spec?.owner == true }
+                .distinctUntilChanged(),
+            monitor.pumpHub.state,
+            data.treatments.since(clock.now().minusSeconds(SetCare.RECENT_S)),
+            graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
+        ) { owner, pump, tr, params ->
+            val now = clock.now().epochSecond
+            val entries = PumpCard.siteEntries(tr)
+            val site = if (pump.source == null && entries.none { !it.deleted }) null else PumpCard.site(pump, now, params, entries)
+            SetCareInputs(
+                wearer = owner,
+                site = site,
+                refill =
+                    pump.parts
+                        .filter {
+                            it.kind == PartKind.Insulin && it.by == PartBy.Pump && it.start <= now
+                        }.maxOfOrNull { it.start },
+                units = pump.status?.insulin?.units,
+                unitsT = pump.status?.insulin?.t,
+            )
+        }
 
     /**
      * A follower's *Settings from*: the settings the cards, the notification and the alerts use (the wearer's, the
@@ -1444,7 +1495,22 @@ class AppGraph(
     }
 
     /** The Pump page (S3): the pump hub, the set's changes, the card's pump settings. */
-    val pumpPage by lazy { PumpPageDeps(clock, monitor.pumpHub.state, data.treatments, graphConfig, treatments.sets, data.settings) }
+    val pumpPage by lazy {
+        PumpPageDeps(
+            clock,
+            monitor.pumpHub.state,
+            data.treatments,
+            graphConfig,
+            treatments.sets,
+            data.settings,
+            wearer =
+                monitor.hub.state
+                    .map { it.spec?.owner == true }
+                    .distinctUntilChanged(),
+            pendingRefill = flow { emitAll(alerts.setCare?.pendingRefill ?: flowOf(null)) },
+            answer = { alerts.setCare?.answerRefill(it) },
+        )
+    }
 
     val home by lazy {
         HomeModule(

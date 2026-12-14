@@ -375,4 +375,26 @@
     <string name="banner_guide_title">Aprende qué muestra la tarjeta</string>
     <string name="banner_guide_text">Un ejemplo de cada marca de la tarjeta y la gráfica.</string>
     <string name="banner_guide_action">Abrir guía</string>
+    <string name="pump_refill">Reservorio nuevo a las %1$s: ¿has cambiado también el equipo?</string>
+    <string name="pump_refill_yes">Sí, ahora</string>
+    <string name="pump_refill_no">No, solo insulina</string>
+    <string name="pump_reminders">Recordatorios</string>
+    <string name="pump_reminders_on">Recordarme cambiarlo</string>
+    <string name="pump_reminder_next">Próximo: %1$s</string>
+    <string name="pump_reminder_due_day">El día del cambio</string>
+    <plurals name="pump_reminder_days_before">
+        <item quantity="one">%d día antes</item>
+        <item quantity="many">%d días antes</item>
+        <item quantity="other">%d días antes</item>
+    </plurals>
+    <string name="pump_reminder_again">Una vez más al día siguiente</string>
+    <string name="pump_reminder_again_summary">Si sigue pendiente, a la misma hora</string>
+    <string name="pump_reminder_add">Añadir recordatorio</string>
+    <string name="pump_reminder_new">Nuevo recordatorio</string>
+    <string name="pump_reminder_edit">Editar recordatorio</string>
+    <string name="pump_reminder_day">Día</string>
+    <string name="pump_reminder_time">Hora</string>
+    <string name="pump_reminder_remove">Quitar</string>
+    <string name="pump_reminder_duplicate">Ya está en la lista</string>
+    <string name="pump_save">Guardar</string>
 </resources>

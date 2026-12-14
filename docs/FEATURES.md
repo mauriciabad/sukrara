@@ -2052,6 +2052,24 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   *Sets I use* (the pump maker's types, then her own with its length: one type is never asked), *A new set is* (the
   same as last time / always the default, and the default). The confirmation under *Changed now* names the time and
   type ("Set changed 20:14 · Extended, 7 days") with *Change* (two or more types) and *Undo*.
+- **The set's reminders and the reservoir prompt** (S3, Android `:monitor` `pumpcare/SetCareNotifier`; the wearer's
+  phone only, as the sensor's reminders: the Mac has none and logs a change from its menu). The Pump page's
+  *Reminders* (the sensor's reminder list reused; schema `pump.setReminders`): *Remind me to change it* (with *Next:
+  15 Jan 20:00*), the rows (*On the due day* / *N days before* · a time; a row's dialog: the day through the one
+  number input, the time picker, *Remove*, *Cancel*, *Save*; up to six, *Add reminder* under the list) and *Once more
+  the next day* (while late, at the due day's time). Default: the due day at 20:00 and once more the next evening, then
+  only the badge (changes happen mostly in the evening, docs/50). The due day is the set's day 0 + its days (a day
+  starts at THE night's end). The notification (channel *Pump care*: one sound, no heads-up) says "Set change due
+  today" / "due tomorrow" / "1 day late" (a pod: "Pod change …") and "Extended, in since Mon 20:14", with *Changed now*
+  (logs the set now, as the page's button), *Snooze 1 h* and *Turn off*; its tap opens the Pump page. A reminder
+  missed while the phone was off shows late (within 16 h), but a late one or a snooze that would land in THE night
+  waits for its end; slots that passed before Sukrara knew the set (a new set, edited reminders) never fire. **The
+  reservoir prompt**: the pump reports a new reservoir (its own refill event, or the insulin left rising 10 u or more
+  between two statuses: CareLink) and no set went in from the hour before it: one notification *New reservoir at
+  20:14* · *Did you change the set too?* with *Yes, now* (a *Set changed* at the refill's time) and *No, only
+  insulin* (the set's clock goes on), the likelier first (*Yes* on a set of 3 days or less or with a day or less left,
+  else *No*); the Pump page asks the same under the set while it waits. Asked once per refill (a source restating it
+  within the hour is the same refill), never after 12 h.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
@@ -2091,8 +2109,14 @@ pauses or stops, or the pump data or its automation state gets old; the high ale
 Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;
 *Unmute* / *Alert me anyway* lift it); automatic doses have no quiet to leave. A badge's warning or error leaves when the part changes: a new set or pod (the pump's
 change event, or *Changed now* / *Set changed* from any of its places), a full reservoir, a charged or new battery; a
-charging battery is never a warning. Until then the badge only says it (no pill; the set's reminders and the
-reservoir-jump prompt are still to come). A logged set change leaves with *Undo* on its confirmation, a swipe or
+charging battery is never a warning. Until then the badge only says it (no pill). *A set reminder showing* →
+*Changed now* (the new set takes it away), *Snooze 1 h* (back in an hour, or at the night's end), *Turn off* (the
+reminders' switch off: the Pump page's *Remind me to change it* turns them on again), a swipe (seen: the next slot
+still comes), or a set change from any place (the reminder goes). *Reminders* on the Pump page → each row's dialog
+(*Remove*, *Cancel*, *Save*), *Add reminder*, the two switches, back. *The reservoir prompt* → *Yes, now* (the set
+change it logs has the list's *Undo*, swipe and edit), *No, only insulin*, a swipe (the Pump page still asks, until
+answered, a set logged otherwise or 12 h), or the page's own two buttons. TalkBack reads the prompt on the page as
+it appears; every row and button has its label. A follower has neither: the wearer's phone reminds. A logged set change leaves with *Undo* on its confirmation, a swipe or
 *Delete* in the treatment lists (the set's clock goes back to the change before), *Change* or the entry's edit sheet
 (its type and time; *Edit set change*); *Sets I use* and *A new set is* change only what the next change records (a
 logged change keeps the length it had). No pump known (no source, *I use an insulin pump* off, no set change in the

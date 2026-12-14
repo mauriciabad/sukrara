@@ -1250,4 +1250,6 @@
     <string name="st_guide_chart_bands">Behind the curve, hatching is a pause and a tint is a mode.</string>
     <string name="st_guide_chart_pump_marks">On the treatment row: balls are a bolus the pump didn\'t confirm, a plate a meal announced by size, an icon a pump alarm.</string>
     <string name="st_guide_chart_parts">Your pump\'s parts over the sensor\'s days: battery, insulin left and the set\'s days.</string>
+    <string name="st_pump_sets">Sets and reminders</string>
+    <string name="st_pump_sets_summary">The sets you use and when to change them</string>
 </resources>

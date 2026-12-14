@@ -144,6 +144,7 @@ class SyntheticPump(
                 "set-new",
                 "set-due",
                 "set-late",
+                "refill",
                 "insulin-low",
                 "insulin-floor",
                 "battery-low",
@@ -683,6 +684,11 @@ class SyntheticPump(
                             }
                         val changed = setOf(PartKind.Site, PartKind.Insulin)
                         parts = parts.map { if (it.kind in changed) it.copy(start = start) else it }.toMutableList()
+                    }
+
+                    "refill" -> {
+                        // a new reservoir without a set change: the insulin part only
+                        parts = parts.map { if (it.kind == PartKind.Insulin) it.copy(start = last - 20 * MIN) else it }.toMutableList()
                     }
 
                     "insulin-low" -> {

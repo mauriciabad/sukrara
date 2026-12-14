@@ -9,6 +9,7 @@ import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.SoundSettings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
+import app.mauri.sukrara.core.data.settings.SetReminderSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.AlertHold
@@ -31,6 +32,12 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
+import app.mauri.sukrara.monitor.pumpcare.AndroidSetCarePresenter
+import app.mauri.sukrara.monitor.pumpcare.SetCareActions
+import app.mauri.sukrara.monitor.pumpcare.SetCareInputs
+import app.mauri.sukrara.monitor.pumpcare.SetCareMemory
+import app.mauri.sukrara.monitor.pumpcare.SetCareNotifier
+import app.mauri.sukrara.monitor.pumpcare.SetCareSettings
 import app.mauri.sukrara.monitor.readiness.AndroidAlertReadiness
 import app.mauri.sukrara.monitor.readiness.NotificationCooldown
 import app.mauri.sukrara.monitor.sensorend.AndroidSensorEndPresenter
@@ -91,6 +98,10 @@ class AlertsModule(
      * as a notification of its own (as with *Separate alert notifications*).
      */
     glucose: GlucoseAlertSink? = null,
+    /** The set's reminders and the reservoir prompt (docs/50 "The infusion set"): their memory, inputs and writes. */
+    setCareRecord: StateStore<SetCareMemory>? = null,
+    private val setCareInputs: Flow<SetCareInputs> = emptyFlow(),
+    setCareActions: SetCareActions = NoSetActions,
 ) {
     /** Every line to logcat too ([alertsLog]). */
     private val log: (String) -> Unit = alertsLog(diagLog)
@@ -248,6 +259,29 @@ class AlertsModule(
             clock,
         ) { sensorEndSettings.first() }
 
+    private val setCareSettings: Flow<SetCareSettings> =
+        combine(
+            SetReminderSettings.flow(alertSettings),
+            store.settings.map { it.night.fromMin to it.night.toMin }.distinctUntilChanged(),
+        ) { r, night -> SetCareSettings(r, night.first, night.second) }
+            .distinctUntilChanged()
+            .catch {
+                log("set-care settings failed: ${it.javaClass.simpleName}")
+                emit(SetCareSettings())
+            }
+
+    /** The set's reminders and the reservoir prompt (null in tests that don't wire them). */
+    val setCare: SetCareNotifier? =
+        setCareRecord?.let {
+            SetCareNotifier(
+                it,
+                AndroidSetCarePresenter(ctx),
+                alarms.alertCheck(AndroidAlarms.SET_CARE_CHECK, clock),
+                clock,
+                setCareActions,
+            ) { setCareSettings.first() }
+        }
+
     /**
      * Evaluates alerts and the sensor end now, from the saved state (the alert alarm, boot, app update, clock change):
      * also with the monitoring service dead. Each part runs on its own, so a broken sensor-end store never costs the
@@ -256,6 +290,7 @@ class AlertsModule(
     suspend fun check() {
         step("alert check") { runtime.tick() }
         step("sensor end check") { sensorEnd.check() }
+        step("set care check") { setCare?.check() }
     }
 
     private suspend fun step(name: String, block: suspend () -> Unit) {
@@ -307,7 +342,23 @@ class AlertsModule(
             ) { (wearer, sensor, latest), s -> SensorEndInputs(wearer, sensor, latest, s) }
                 .collect { sensorEnd.update(it.wearer, it.sensor, it.latestS, it.settings) }
         }
+        setCare?.let { care ->
+            scope.launch {
+                combine(setCareInputs.distinctUntilChanged(), setCareSettings) { i, s -> i to s }
+                    .catch { log("set care failed: ${it.javaClass.simpleName}") }
+                    .collect { (i, s) ->
+                        runCatching { care.update(i, s) }.onFailure { log("set care failed: ${it.javaClass.simpleName}") }
+                    }
+            }
+        }
     }
+}
+
+/** No treatments log wired: the set's answers change nothing. */
+private object NoSetActions : SetCareActions {
+    override suspend fun changed(at: Long?) = false
+
+    override suspend fun turnOff() = Unit
 }
 
 /** No glucose notification to carry the alerts: the presenter shows each as a notification of its own. */

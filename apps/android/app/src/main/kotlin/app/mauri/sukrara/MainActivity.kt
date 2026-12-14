@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
 
     /** The update notification asked for Settings › About, until the navigation has opened it. */
     private var openAbout by mutableStateOf(false)
+    private var openPump by mutableStateOf(false)
 
     /** A CSV opened with Sukrara ([OpenedFile]: checked, never its extras), until the navigation has handed it over. */
     private var openFile by mutableStateOf<Uri?>(null)
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
             openPen = penPage(intent)
             openHealth = healthRationale(intent)
             openAbout = intent?.action == NavTargets.ACTION_ABOUT_PAGE
+            openPump = intent?.action == NavTargets.ACTION_PUMP_PAGE
             openFile = OpenedFile.of(this, intent)
             updateSukrara(intent)
         }
@@ -86,6 +88,8 @@ class MainActivity : ComponentActivity() {
                         onHealthConnectShow = { openHealth = false },
                         openAbout = openAbout,
                         onAboutShow = { openAbout = false },
+                        openPump = openPump,
+                        onPumpShow = { openPump = false },
                         openFile = openFile,
                         onFileShow = { openFile = null },
                     )
@@ -102,6 +106,7 @@ class MainActivity : ComponentActivity() {
         penPage(intent)?.let { openPen = it }
         if (healthRationale(intent)) openHealth = true
         if (intent.action == NavTargets.ACTION_ABOUT_PAGE) openAbout = true
+        if (intent.action == NavTargets.ACTION_PUMP_PAGE) openPump = true
         OpenedFile.of(this, intent)?.let { openFile = it }
         updateSukrara(intent)
     }

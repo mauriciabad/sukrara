@@ -231,4 +231,33 @@
     <string name="monitor_pump_since">%1$s since %2$s</string>
     <!-- %1$s = delivered of programmed ("4.0 of 6.5u") -->
     <string name="monitor_pump_bolus">Bolus %1$s</string>
+    <string name="monitor_channel_pump_care">Pump care</string>
+    <string name="set_reminder_today">Set change due today</string>
+    <string name="set_reminder_tomorrow">Set change due tomorrow</string>
+    <plurals name="set_reminder_in">
+        <item quantity="one">Set change due in %d day</item>
+        <item quantity="other">Set change due in %d days</item>
+    </plurals>
+    <plurals name="set_reminder_late">
+        <item quantity="one">Set change %d day late</item>
+        <item quantity="other">Set change %d days late</item>
+    </plurals>
+    <string name="pod_reminder_today">Pod change due today</string>
+    <string name="pod_reminder_tomorrow">Pod change due tomorrow</string>
+    <plurals name="pod_reminder_in">
+        <item quantity="one">Pod change due in %d day</item>
+        <item quantity="other">Pod change due in %d days</item>
+    </plurals>
+    <plurals name="pod_reminder_late">
+        <item quantity="one">Pod change %d day late</item>
+        <item quantity="other">Pod change %d days late</item>
+    </plurals>
+    <string name="set_reminder_text">%1$s, in since %2$s</string>
+    <string name="set_reminder_changed">Changed now</string>
+    <string name="set_reminder_snooze">Snooze 1 h</string>
+    <string name="set_reminder_off">Turn off</string>
+    <string name="refill_title">New reservoir at %1$s</string>
+    <string name="refill_text">Did you change the set too?</string>
+    <string name="refill_yes">Yes, now</string>
+    <string name="refill_no">No, only insulin</string>
 </resources>
