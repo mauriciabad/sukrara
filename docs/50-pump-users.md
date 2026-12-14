@@ -283,10 +283,10 @@ rocket and the hue band carry it. [53](53-more-pumps.md) §1.2 has each system's
   small balls** (radius 0.25 of the marker's) in the rapid colour, labelled "1.5u?", **an icon of the treatment set** beside the ▼ and the carbs dot
   (not a one-off). It never counts as delivered or as nothing.
 - **Meals announced by size** (iLet, Medtrum, Diabeloop: "less", "usual", "more"): **an icon per size** with the word
-  as its label. The icon is **a plate** (round 17's pick): a plate ring in the carbs colour holding a small, medium
-  or full portion. It reads on its own, says "announced, not grams", and stays inside the marker's box. The
-  alternatives drawn (one dot at three sizes, a dot filled from the bottom, a bowl) lost: "usual" equalled a normal
-  carbs dot, or the bowl was unreadable at chart size. The owner may still pick another.
+  as its label. The icon is **the level** (the owner's pick, 2026-12-14): a plate ring in the carbs colour, filled
+  from the bottom a third ("less"), two thirds ("usual") or full ("more"). It says "announced, not grams" and stays
+  inside the marker's box. Drawn and not picked: a plate with a portion dot, one dot at three sizes ("usual" equalled
+  a normal carbs dot), a bowl (unreadable at chart size).
 - **Carbs for a low** use the normal carbs dot.
 - **An extended bolus** (part now, part over time, e.g. 3u now + 3u over 2h for pizza): one marker with the total, a
   floor-line stretch for the slow part, and the slot-2 ring while it runs (round 17).
@@ -430,7 +430,7 @@ rows; the help guide.
 ## Decisions for the owner
 
 None open. Round 17 settled the last ones (the boluses in slot 2, the extended bolus's floor stretch, the meal-size
-plate, the smaller balls). In dark the more-insulin ring (#FFD045) sits near a logged-carbs ring (#FFB74D, ΔE00 ≈ 10);
+level icon, the smaller balls). In dark the more-insulin ring (#FFD045) sits near a logged-carbs ring (#FFB74D, ΔE00 ≈ 10);
 the rocket against the carbs dot tells them apart.
 
 ## Research
