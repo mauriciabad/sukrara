@@ -593,6 +593,9 @@ class AppGraph(
                         )
                     }
                 }.mapNotNull { AlertEvent.decode(AlertCodec.encode(it)) },
+            // the wearer's pump alarms from the newest pump event (contracts/alerts/SPEC.md §8): this phone's to ring
+            // only while it follows someone
+            pumpAlarms = onceUnlocked { flow { emitAll(follower.engine.pumpAlarms) } },
             // the wearer's `alert` events (what its rules decide without this phone's actions, escalations included) to
             // every follower at once, over the relays and Bluetooth (PROTOCOL-v2 "Alerts"); none before the unlock (the
             // sharing identity is credential-encrypted): followers then get the readings at the unlock

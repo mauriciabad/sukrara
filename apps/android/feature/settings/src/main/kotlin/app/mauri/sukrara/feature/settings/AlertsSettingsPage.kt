@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertRing
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.Clock
@@ -271,6 +272,21 @@ fun AlertsSettingsContent(
             }
             FooterText(stringResource(R.string.st_escalation_footer))
         }
+        // the wearer's pump alarms this phone sounds (SPEC §8): each phone's own, only while it follows someone
+        if (ui.follower) {
+            SettingsGroup(title = stringResource(R.string.st_pump_alarms_title)) {
+                for (kind in PumpAlertKind.entries) {
+                    SwitchRow(
+                        stringResource(pumpAlarmName(kind)),
+                        kind in s.pump,
+                        { on -> actions.edit(AlertEdits.pumpAlarm(kind, on)) },
+                        summary = if (kind == PumpAlertKind.STOPPED) stringResource(R.string.st_pump_alarm_pump_stopped_summary) else null,
+                        enabled = s.on,
+                    )
+                }
+            }
+            FooterText(stringResource(R.string.st_pump_alarms_footer))
+        }
         // the review edits the thresholds: only where this phone's own are in use
         if (!ui.mirrored) {
             SettingsGroup {
@@ -497,3 +513,16 @@ internal val WATCH_APPS =
         "com.google.android.apps.wear.companion",
         "com.samsung.android.app.watchmanager",
     )
+
+/** A pump alarm kind's row title (SPEC §8: its headline). */
+@StringRes
+internal fun pumpAlarmName(kind: PumpAlertKind): Int =
+    when (kind) {
+        PumpAlertKind.STOPPED -> R.string.st_pump_alarm_pump_stopped
+        PumpAlertKind.BLOCKED -> R.string.st_pump_alarm_pump_blocked
+        PumpAlertKind.EMPTY -> R.string.st_pump_alarm_pump_empty
+        PumpAlertKind.INSULIN_LOW -> R.string.st_pump_alarm_pump_insulin_low
+        PumpAlertKind.BATTERY_LOW -> R.string.st_pump_alarm_pump_battery_low
+        PumpAlertKind.AUTOMATION -> R.string.st_pump_alarm_pump_automation
+        PumpAlertKind.BG -> R.string.st_pump_alarm_pump_bg
+    }

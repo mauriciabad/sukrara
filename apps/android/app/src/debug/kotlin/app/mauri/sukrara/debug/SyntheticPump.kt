@@ -60,6 +60,8 @@ class SyntheticPump(
     private val clock: Clock,
     val kind: Kind = Kind.Pump,
     val states: Set<String> = emptySet(),
+    /** The alarms the previous made-up state left open: a real pump ends them when they stop, so this one does. */
+    private val closing: List<PumpAlarm> = emptyList(),
 ) : PumpSource {
     /** [Pump]: a pump-run, dose-only system (a 780G-like day); [Loop]: a phone-run loop that reports rates (AAPS-like). */
     enum class Kind(
@@ -81,8 +83,27 @@ class SyntheticPump(
 
     override val updates: Flow<PumpUpdate> =
         flow {
+            // a real alarm keeps its start (the hub keys alarms by kind and time; a follower rings once per alarm,
+            // contracts/alerts/SPEC.md §8): each open alarm's first start stays, and the previous state's ones end now
+            var since: Map<AlarmKind, Long>? = null
+            var closedAt: Long? = null
             while (true) {
-                emit(day(clock.now().epochSecond, kind, states))
+                val now = clock.now().epochSecond
+                val u = day(now, kind, states)
+                val first =
+                    since ?: u.alarms
+                        .filter { it.cleared == null }
+                        .associate { it.kind to it.t }
+                        .also { since = it }
+                val ended = closedAt ?: now.also { closedAt = it }
+
+                fun stable(a: PumpAlarm) = if (a.cleared == null) first[a.kind]?.let { a.copy(t = it) } ?: a else a
+                emit(
+                    u.copy(
+                        status = u.status?.let { st -> st.copy(alarm = st.alarm?.let(::stable)) },
+                        alarms = u.alarms.map(::stable) + closing.map { it.copy(cleared = ended) },
+                    ),
+                )
                 emitted.complete(Unit)
                 delay(60_000)
             }

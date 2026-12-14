@@ -468,6 +468,7 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
   "notificationActions": {"muteMin": 30, "relaxMin": 30, "backMgdl": 10, "backMin": 10},
   "persistence": {"lowMin": 0, "highMin": 0, "marginMgdl": 0},
   "escalation": {"on": true, "min": 5, "follow": true},
+  "pump": "pump_stopped,pump_blocked,pump_empty",
   "night": {"on": false, "from": 1320, "to": 420,
     "alerts": {
       "very_low":     {"on": true,  "mgdl": 55,  "repeatMin": 5,  "alarm": true},
@@ -491,6 +492,8 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
 - `escalation` (#39, §4 "No answer to a very low"; each device's, never mirrored): `on` and `min` (5–30, default 5)
   are the wearer's (tell the followers when nobody answers a very low on this phone, after `min` minutes), `follow` a
   follower's (show those escalations here; default on).
+- `pump` (docs/54 P2, §8; a follower's, each device's own, never mirrored): the wearer's pump alarms this device sounds,
+  comma-separated kinds of §8; the three that stop insulin by default.
 - `persistence` (#37, §1 "Waiting before the first alert", "Back by the margin"; rules like the thresholds, so the
   wearer's run for the followers uses them and a follower in *Wearer* mode shows them): `lowMin` (0–15) for low,
   `highMin` (0–240) for high and very high, `marginMgdl` (0–20, both sides).
@@ -684,3 +687,81 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   Actions are compared per minute.
 - A follower's Mute all that ends at its time shows the wearer's newest alert still up at once, on its timer or on the
   first input at or after its end, whichever comes first (scenarios `devices.txt`).
+- **Pump alarms for followers** (§8; scenarios `pump-followers.txt`): events `alarm <alarm> [started <min>]` (the
+  wearer's pump raises an alarm, a contracts/pump `alarm` id, that began `<min>` minutes ago; default now) and `alarm
+  <alarm> cleared`; `pump on` (the wearer's pump event reaches the follower now and every minute after, its `t` the
+  minute it was sent; an `alarm` before any `pump` line turns it on too), `pump stops` (no more events: the follower
+  keeps the last one, old 5 min after its `t`: the driver's source sends every 60 s, `PumpFresh.staleAfterS`), `pump
+  late <min>` (the events flow, each arriving `<min>` minutes after its `t`, with the alarms the pump had by then),
+  `pump none` (`{"v":4,"type":"pump"}`: the wearer has no pump
+  any more); `follower restart` (the follower's process restarts: it resumes from what it saved), `follower swipe
+  <pump kind>`, and `follower mute all …` / `follower unmute all` (also without `mirror`) reach the follower's pump
+  alerts. Settings keys `<pump kind>=on|off` (`pump_insulin_low=on`); `alerts=off` turns them off too. Expectations:
+  `follower <headline>` (a ring: `follower Insulin flow blocked`), `follower clear <pump kind>`, `follower resume <pump
+  kind>` (a restart shows it again without sound) and, with `shows`, `follower show <headline>` (another cause of the
+  kind, without sound). The wearer never shows one: any pump alert of the wearer's fails the strict comparison. The
+  follower's pump alerts run in every scenario with an `alarm` or `pump` line, after the minute's other events.
+
+## 8. Pump alarms for followers (docs/54 P2)
+
+The wearer's pump already rings its alarms, and its app repeats them; the people who follow her hear nothing (docs/50
+"The person's life": CareLink Connect logs out at night, Omnipod 5 has no follower). So a follower's device rings the
+wearer's pump alarms that mean **insulin isn't going in**, and keeps the rest as choices that start off (docs/50 E7).
+The wearer's own phone never rings them again (her pump and its app do).
+
+| `k` | The pump's alarms ([model.json](../pump/model.json) `alarm`) | Default | Headline (en / es) |
+|---|---|---|---|
+| `pump_stopped` | `delivery_stopped`, `battery_empty`, `pod_expired`, `site_detached` | on | Insulin stopped / Insulina detenida |
+| `pump_blocked` | `occlusion` | on | Insulin flow blocked / Flujo de insulina bloqueado |
+| `pump_empty` | `insulin_empty` | on | No insulin left / Sin insulina |
+| `pump_insulin_low` | `insulin_low` | off | Insulin low / Queda poca insulina |
+| `pump_battery_low` | `battery_low` | off | Pump battery low / Batería de la bomba baja |
+| `pump_automation` | `automation_exit` | off | Automation off / Modo automático desactivado |
+| `pump_bg` | `bg_required` | off | Fingerstick needed / Hace falta una glucemia capilar |
+
+- **Why these defaults.** E7 (docs/50 "Alerts and prompts"): only delivery stopped, flow blocked and no insulin sound
+  for followers; device status and reminders stay off. The FDA's CGM rules treat a secondary display's alarms as a
+  notice beside the device's own, never a replacement ([Federal Register 2021-07860](https://public-inspection.federalregister.gov/2021-07860.pdf),
+  docs/53), so a follower is told what needs a person now and nothing that only adds noise (alarm fatigue: §1
+  "Waiting before the first alert"). An empty battery, an expired pod and a set that came off stop insulin too, so they
+  ring as *Insulin stopped* with their cause in the body (the chart's red alarm icon groups the same alarms, docs/50
+  G5). Not followed: `pump_link_lost` and `sensor_signal` (the follower's own no data and the card's old pump data say
+  it already) and `other` (it names nothing a follower can act on).
+- **What it reads**: the wearer's newest pump event (PROTOCOL-v2 "Pump"): its alarms open now (`rows.alarm` and the
+  status's `alarm` without `clr`), its `t` and the source's cadence (`src.every`, `src.delay`: old from
+  `PumpFresh.staleAfterS`, the moment the card strikes the pump). The newest event is the whole truth of now: an alarm
+  it doesn't list as open is over. Only a device that follows someone runs these (either *Settings from*: they are no
+  glucose rules, so a follower with its own rules gets them too); the wearer's phone and every other source never do.
+- **Ring**: a kind that is on, whose alarm is open in fresh pump data and isn't up yet, rings once, on this device's
+  sound. No repeats: the pump repeats its own alarm, and the notice stays on screen until the alarm ends. An alarm
+  that began long ago and is still open when the follower first hears of it (a reconnect, a new follower) rings: insulin
+  still isn't going in.
+- **The same alarm never rings twice**: an alarm is its pump kind and start `t`; the same alarm in every event, after
+  a restart or a reconnect stays as it is. A new alarm of the kind after the earlier ones ended (none of the alarms that
+  rang is still open) rings again, also when the follower never saw the end. Another cause of a kind already up (an
+  empty battery after delivery stopped) shows its words without sound.
+- **Clear**: fresh pump data without an open alarm of the kind takes its notification away. So does turning the kind
+  off, turning the alerts off, the wearer's pump going away (`{"v":4,"type":"pump"}`), and this device no longer
+  following that person (*Stop following*, another person).
+- **Old pump data never rings and never clears.** While the pump data is old (the card strikes it), nothing changes:
+  an alarm first seen in old data doesn't ring (it rings once fresh data still has it), and one that is up stays up
+  as it was, without sound, however long the data stays old. The safe side: insulin may still not be going in, and a
+  notice that went away would read as fixed. The card says the data's age, and the follower's own no data says when
+  nothing arrives at all. Fresh data decides: the alarm still open, nothing new; ended, it goes.
+- **Mute all** quiets them as every alert on that device (§2): nothing rings while it lasts; when it ends (at its time
+  or *Unmute*), what is still up and hasn't rung rings at once. An alarm that started and ended inside it never rings.
+  A side's Mute, *Remind less*, the night rules and the escalation are glucose rules: they don't apply.
+- **Seen**: a swipe or a click takes it away until the alarm's next ring (a new alarm, or Mute all ending). A restart
+  shows what is still up again without sound, unless it was swiped away.
+- **Settings**: `pump` (§3), on each device, never mirrored (docs/50 Settings, "Following"): Android Settings ›
+  Alerts › *Their pump*, the Mac Settings › Alerts › *Their Pump*, one switch per kind, shown while following someone. A
+  kind turned on while its alarm is up rings at once (a settings change counts at once, §1); turned off, it goes.
+- **Where it shows**: Android a notification of its own per kind on the channel *Pump alarms* (`alert.pump`: heads-up,
+  notification volume, the sound pack's no-data sound and vibration; Do Not Disturb as the person set it), never
+  through the glucose notification (it is about the pump, not the glucose value); the Mac a notification per kind
+  (`.active`, the pack's no-data sound). Both show when the alarm began; the tap opens the app, whose card shows the
+  pump's state. No actions: nothing on this device answers a pump alarm (the wearer acts on the pump).
+- **Copy**: `copy.json` `pump_headline` (the table) and `pump_body` (what the wearer does on the pump, per alarm),
+  en + es; checked by Android `AlertCopyTest` and the Mac `AlertCopyTests`.
+- **One place each**: Android `:core:alerts` `PumpAlerts` (the rules, run by the alert runtime and the scenario
+  driver), Mac `SukraraAlerts` `PumpAlerts`. The wearer's phone shares its alarms in the pump event and never runs it.

@@ -206,6 +206,9 @@ internal class AlertActions(
         /** The lengths sheet's request codes, one per kind. */
         private const val SHEET_REQUEST = 3100
 
+        /** A pump alarm's swipe (SPEC §8), one per pump kind. */
+        const val PUMP_SEEN_REQUEST = 3300
+
         /** *Update*'s request code (one: it does the same for every kind). */
         private const val UPDATE_REQUEST = 3200
 

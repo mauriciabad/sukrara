@@ -74,6 +74,10 @@ final class AlertController {
     @ObservationIgnored private var engineWake: Date?
     /// An update held back by the guard after a ring: when it may be posted (the Mac wakes then).
     @ObservationIgnored private var deferredAt: Date?
+    /// SPEC §8: the wearer's pump alarms on this follower (`pumpAlarms`), and whether this Mac follows someone now (only
+    /// then do they run).
+    @ObservationIgnored private var pumpAlerts = PumpAlerts()
+    @ObservationIgnored private var pumpFollowing = false
 
     init(
         settings: AlertSettings, clock: any TimeSource, store: any AlertStateStoring, notifier: any AlertNotifying,
@@ -95,7 +99,12 @@ final class AlertController {
         fence = saved?.fence
         latest = engine.context.latest
         dismissed = saved?.dismissed ?? []
+        pumpAlerts = PumpAlerts(saved?.pump)
+        // what was up was a follow's: it ends only when the follow's state says this Mac no longer follows
+        pumpFollowing = !(saved?.pump?.up.isEmpty ?? true)
         run(effects)
+        // what was up shows again without sound (unless dismissed)
+        presentPump(pumpAlerts.resume())
     }
 
     var settings: AlertSettings { engine.settings }
@@ -136,6 +145,7 @@ final class AlertController {
     func settings(_ s: AlertSettings) {
         guard s != engine.settings else { return }
         handle(.settings(s))
+        evaluatePump()
     }
 
     /// Following a wearer whose alerts this Mac mirrors (settings source "wearer"): only no-data runs here.
@@ -148,6 +158,57 @@ final class AlertController {
             mirrored = [:]
         }
         handle(.scope(on ? .noDataOnly : .all))
+    }
+
+    // MARK: the wearer's pump alarms (SPEC §8)
+
+    /// Whether this Mac follows a Sukrara now: only then do the wearer's pump alarms ring here. Stopping (or another
+    /// person, `resetMonitoring`) takes every one away.
+    func setPumpFollowing(_ on: Bool) {
+        guard on != pumpFollowing else { return }
+        pumpFollowing = on
+        if !on { presentPump(pumpAlerts.clearAll()) }
+        save()
+    }
+
+    /// The wearer's newest pump event as alarms open now (`.noPump`: the wearer has no pump any more).
+    func pumpAlarms(_ now: PumpAlarmsNow) {
+        guard pumpFollowing else { return }
+        pumpAlerts.feed(now)
+        evaluatePump()
+    }
+
+    /// The person dismissed or clicked away the pump alarm of `kind`: it stays away until its next ring.
+    func pumpSeen(_ kind: PumpAlertKind) {
+        pumpAlerts.seen(kind)
+        save()
+    }
+
+    /// The kinds this Mac sounds now (none while its alerts are off), with its Mute all.
+    private func evaluatePump() {
+        guard pumpFollowing else { return }
+        let now = Int64(clock.now.timeIntervalSince1970)
+        let kinds = settings.on ? settings.pump : []
+        presentPump(pumpAlerts.evaluate(kinds: kinds, muteAllUntil: pumpMuteAll, now: now))
+        scheduleWake()
+        save()
+    }
+
+    /// This Mac's Mute all end as epoch s (0 = off; `Int64.max` = until turned off), the rules' or the mirror's.
+    private var pumpMuteAll: Int64 {
+        let end = [engine.muteAllEnd(at: clock.now), mirror.muteAllEnd(at: clock.now)].compactMap { $0 }.max()
+        guard let end else { return 0 }
+        return end >= muteAllForever ? Int64.max : Int64(end.timeIntervalSince1970)
+    }
+
+    private func presentPump(_ effects: [PumpAlertEffect]) {
+        for e in effects {
+            switch e {
+            case .ring(let k, let cause): notifier.postPump(k, cause: cause, sound: true)
+            case .show(let k, let cause): notifier.postPump(k, cause: cause, sound: false)
+            case .clear(let k): notifier.clearPump(k)
+            }
+        }
     }
 
     /// An alert event of the wearer's phone (PROTOCOL-v2 "Alerts"). No data is always this Mac's own.
@@ -227,9 +288,12 @@ final class AlertController {
         case .muteAll(let until):
             for g in mirror.muteAll(until: until) { remove(g) }
             handle(.muteAll(until: until))
+            evaluatePump()
         case .unmuteAll:
             for id in mirror.unmuteAll(at: now) { showAgain(id) }
             handle(.unmuteAll)
+            // a pump alarm Mute all held rings now (SPEC §8)
+            evaluatePump()
         case .reshow(let side):
             reshow(side)
         case .treatment(let side):
@@ -306,6 +370,7 @@ final class AlertController {
         let (fresh, effects) = AlertEngine.restore(
             snapshot, context: AlertContext(settings: settings, scope: engine.context.scope), at: clock.now)
         engine = fresh
+        presentPump(pumpAlerts.clearAll())
         mirror = AlertMirror()
         mirrored = [:]
         muteAllSeen = nil
@@ -318,6 +383,7 @@ final class AlertController {
     func tick() {
         handle(.tick)
         refreshValues()
+        evaluatePump()
     }
 
     /// Quitting: no timer outlives the controller.
@@ -379,7 +445,10 @@ final class AlertController {
                 ? AlertLiveValue.nextStep(r, now: clock.now, stale: stale) : nil
         }
         let held = deferredAt.flatMap { $0 > clock.now ? $0 : nil }
-        let at = [engineWake, step, held].compactMap { $0 }.min()
+        // a pump alarm held by Mute all rings when it ends (SPEC §8)
+        let pump = pumpAlerts.nextCheckAt(muteAllUntil: pumpMuteAll, now: Int64(clock.now.timeIntervalSince1970))
+            .map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        let at = [engineWake, step, held, pump].compactMap { $0 }.min()
         nextWake = at
         wake.schedule(at: at) { [weak self] in self?.tick() }
     }
@@ -492,7 +561,8 @@ final class AlertController {
         store.save(
             AlertState(
                 engine: engine.snapshot, mirror: mirror, mirrored: mirrored, fence: fence,
-                dismissed: dismissed.isEmpty ? nil : dismissed))
+                dismissed: dismissed.isEmpty ? nil : dismissed,
+                pump: pumpAlerts.snapshot.up.isEmpty ? nil : pumpAlerts.snapshot))
     }
 }
 

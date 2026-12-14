@@ -18,12 +18,14 @@ import app.mauri.sukrara.core.model.pump.ModeKind
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
 import app.mauri.sukrara.core.model.pump.PumpAutomation
 import app.mauri.sukrara.core.model.pump.PumpBattery
 import app.mauri.sukrara.core.model.pump.PumpBolus
 import app.mauri.sukrara.core.model.pump.PumpCaps
 import app.mauri.sukrara.core.model.pump.PumpDeliveryNow
+import app.mauri.sukrara.core.model.pump.PumpFresh
 import app.mauri.sukrara.core.model.pump.PumpInsulin
 import app.mauri.sukrara.core.model.pump.PumpIob
 import app.mauri.sukrara.core.model.pump.PumpMode
@@ -109,6 +111,9 @@ object PumpWire {
                     ivl = state.intervals.filter { (it.end ?: Long.MAX_VALUE) >= from }.map(::interval),
                     mode = running.map(::mode),
                     part = newestParts.map(::part),
+                    // every alarm open now and those that ended in these 75 min: a follower's pump alarms read the
+                    // open ones (contracts/alerts/SPEC.md §8), the chart its icons
+                    alarm = state.alarms.filter { (it.cleared ?: Long.MAX_VALUE) >= from }.map(::alarm),
                 ),
         )
     }
@@ -232,6 +237,22 @@ object PumpWire {
             delayS = s.delay.coerceIn(0, DELAY_MAX),
             bolusWindowMin = s.bw?.takeIf { it in 1..BW_MAX },
         )
+    }
+
+    /**
+     * What [p] says of the pump's alarms now (contracts/alerts/SPEC.md §8): the alarms open at its status's `t` (its rows'
+     * and the status's own), old from the source's cadence; [PumpAlarmsNow.NoPump] for a "no pump" event. The newest
+     * event is the whole truth of now.
+     */
+    fun alarmsNow(p: PumpPayload): PumpAlarmsNow {
+        val i = info(p) ?: return PumpAlarmsNow.NoPump
+        val st = p.status ?: return PumpAlarmsNow.NoPump
+        val open =
+            (p.rows.alarm + listOfNotNull(st.alarm))
+                .filter { it.clr == null }
+                .mapNotNull(::alarm)
+                .distinctBy { it.kind to it.t }
+        return PumpAlarmsNow(st.t, PumpFresh.staleAfterS(i.everyS, i.delayS), open)
     }
 
     /** One pump event as one update: the status replaced (with her usual and peak as sent), its rows upserted. */

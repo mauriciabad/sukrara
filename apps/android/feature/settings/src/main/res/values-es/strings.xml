@@ -64,6 +64,17 @@
     <string name="st_escalation_follow">Si no responde a una muy baja</string>
     <string name="st_escalation_follow_summary">Avisarme, también si he silenciado aquí, si nadie la responde en su teléfono</string>
     <string name="st_escalation_footer">Responder es tocar o deslizar la alerta, abrir la app, usar uno de sus botones, Silenciar alertas o anotar hidratos.</string>
+    <!-- a follower's pump alarms (contracts/alerts/SPEC.md §8) -->
+    <string name="st_pump_alarms_title">Su bomba</string>
+    <string name="st_pump_alarms_footer">Su bomba ya les avisa. Estas te avisan aquí; las tres primeras significan que no entra insulina.</string>
+    <string name="st_pump_alarm_pump_stopped">Insulina detenida</string>
+    <string name="st_pump_alarm_pump_stopped_summary">También batería agotada, pod caducado o set suelto</string>
+    <string name="st_pump_alarm_pump_blocked">Flujo de insulina bloqueado</string>
+    <string name="st_pump_alarm_pump_empty">Sin insulina</string>
+    <string name="st_pump_alarm_pump_insulin_low">Queda poca insulina</string>
+    <string name="st_pump_alarm_pump_battery_low">Batería de la bomba baja</string>
+    <string name="st_pump_alarm_pump_automation">Modo automático desactivado</string>
+    <string name="st_pump_alarm_pump_bg">Hace falta una glucemia capilar</string>
     <string name="st_actions_title">Botones de la notificación</string>
     <string name="st_action_mute">Silenciar durante</string>
     <string name="st_action_relax">Recordar menos: cada</string>

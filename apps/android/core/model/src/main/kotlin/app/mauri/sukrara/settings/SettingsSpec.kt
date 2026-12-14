@@ -179,6 +179,7 @@ object SettingsSpec {
         SettingInfo("alerts.escalation.on", "bool", null, false, null, "alerts:alerts", "", "escalation.on", "android", "Only the wearer's phone sends alert events (and escalates them); the Mac only follows", listOf()),
         SettingInfo("alerts.escalation.min", "number", "escalateMin", false, null, "alerts:alerts", "", "escalation.min", "android", "Only the wearer's phone sends alert events (and escalates them); the Mac only follows", listOf()),
         SettingInfo("alerts.escalation.follow", "bool", null, false, null, "alerts:alerts", "defaults:alerts", "escalation.follow", null, null, listOf()),
+        SettingInfo("alerts.pump", "set", null, false, null, "alerts:alerts", "defaults:alerts", "pump", null, null, listOf()),
         SettingInfo("alerts.night.on", "bool", null, true, "alerts.night.on", "alerts:alerts", "defaults:alerts", "night.on", null, null, listOf()),
         SettingInfo("alerts.night.from", "time", null, true, "alerts.night.from", "alerts:alerts", "defaults:alerts", "night.from", null, null, listOf()),
         SettingInfo("alerts.night.to", "time", null, true, "alerts.night.to", "alerts:alerts", "defaults:alerts", "night.to", null, null, listOf()),

@@ -65,6 +65,19 @@ object AlertChannels {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
+    /**
+     * The pump alarms' channel (SPEC §8): the sound pack's no-data sound (the device-problem one) and its vibration at
+     * notification volume, never overriding Do Not Disturb by itself.
+     */
+    fun configurePump(channel: NotificationChannel, ctx: Context) =
+        channel.apply {
+            setSound(soundUri(ctx, AlertKind.NO_DATA), audioAttributes(alarm = false))
+            enableVibration(true)
+            vibrationEffect = AlertHaptics.effect(ctx, AlertKind.NO_DATA)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
     /** Creates the app's channels (registry, idempotent), the alert ones with [configure]. */
     fun ensure(ctx: Context) = Channels.create(ctx)
 

@@ -38,6 +38,8 @@ object AlertMirror {
             actions = own.actions,
             // whether this phone takes the wearer's escalations is its own choice (#39)
             escalation = own.escalation,
+            // which of the wearer's pump alarms ring here is this phone's own (SPEC §8)
+            pump = own.pump,
             source = own.source,
         )
     }

@@ -835,8 +835,43 @@ any source and draw the same pump card on every surface. Decided for her:
   start); following someone else forgets the pump stores, *Stop following* without the history too.
 - **Versions:** sharing 3 → 4 (and the alert event's `v`, which follows it): an older app meeting 4, or a 4 meeting 3,
   names the app to update; Android and the Mac release together (`tools/formats/release_check.py`).
-- **Not yet:** pump alarms that ring on followers (P2, new kinds through the alert event: the alarm rows already ride
-  for the chart's icons); the Garmin payload's active insulin and mode (P3).
+- **Not yet:** the Garmin payload's active insulin and mode (P3). (Pump alarms on followers: P2 below.)
+
+**P2, pump alarms for followers (landed; [alerts SPEC](../contracts/alerts/SPEC.md) §8, scenarios
+`pump-followers.txt`):** a phone or Mac that follows someone rings the wearer's pump alarms that stop insulin (E7):
+*Insulin stopped* (delivery stopped; an empty battery, an expired pod and a set that came off too, the cause in the
+body), *Insulin flow blocked*, *No insulin left*, each once with what the wearer does on the pump; *Insulin low*,
+*Pump battery low*, *Automation off* and *Fingerstick needed* exist off (Settings › Alerts › *Their pump*, each device's
+own, never mirrored). Decided for her:
+
+- **From the pump event, not the alert event** (the plan said new alert kinds through the alert event): the alert
+  event is ephemeral (relays don't keep it, a follower ignores one older than 10 min, one with its own rules ignores
+  them all), so a follower that connects during an occlusion would never hear of it; the pump event is replaceable,
+  carries the pump's own time and already rode to every follower (P1). It now also lists every alarm open (and those
+  ended in the last 75 min) in its `rows`, and the newest event is the whole truth of now: an alarm it doesn't list
+  as open is over, so a clear the follower missed can't leave a notice up for good. The wearer's phone sends them and
+  never rings them; the follower's settings decide (either *Settings from*).
+- **One ring per alarm, no repeats:** an alarm is its kind and start; the same one in every event, after a restart
+  or a reconnect never rings again, a new one after it does (also when the end was missed). The pump repeats its own
+  alarm; the follower's notice stays until it ends. Another cause while one is up only changes its words.
+- **Old pump data never rings and never clears** (the safe option): an alarm up when the data goes old stays as it was,
+  without sound, until fresh data says it ended; one first seen in old data doesn't ring until fresh data still has it.
+  Clearing would read as fixed while insulin may still not be going in; ringing on old data could be an alarm already
+  dealt with. The card says the data's age; the follower's own no data says when nothing arrives.
+- **Grouped by what the follower needs to know:** an empty battery, an expired pod and a detached set stop insulin, so
+  they ring as *Insulin stopped* (the chart's red icon groups the same alarms, G5); a lost pump link and the sensor's
+  signal aren't followed (the card's old pump data and the follower's no data say them), nor `other` (nothing to act on).
+- **Its own notification:** Android a notification per kind on *Pump alarms* (notification volume, the pack's no-data
+  sound until the packs get a pump sound; Do Not Disturb as the person sets it), never through the glucose
+  notification; the Mac a notification per kind. Mute all holds them (what is still up rings when it ends); a swipe
+  keeps one away until its next ring. No actions: the wearer acts on the pump.
+- **Discarded:** repeats (the pump repeats; a follower's notice that stays is enough, and alarm fatigue is why people
+  stop wearing devices), alarm volume (a follower's notice beside the pump's own alarm, as the FDA treats a CGM's
+  secondary display), and the wearer's name in the body (the follower follows one person; the notification's sub text
+  names them on Android).
+- **Not yet:** the debug pump's own alarms now keep their start and end when its state changes (a real pump does);
+  a Mac following its owner's own phone is a follower and rings by default (turn them off in its *Their Pump*: Sukrara
+  can't tell her Mac from a parent's).
 
 **S5, the Live Update and the glance text (landed; reaches people with I2's MiniMed source):** one decision for
 every place that only writes text, `GlucoseCard.pumpGlance` (Android `:core:graph` `PumpGlance`, Mac `SukraraGraph`

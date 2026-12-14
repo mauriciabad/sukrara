@@ -190,6 +190,14 @@ func applySetting(_ s: inout AlertSettings, _ kv: String) throws {
         if v == "off" { s.escalation.on = false } else { s.escalation.on = true; s.escalation.min = try int() }
     case "follower.escalate": s.escalation.follow = v == "on"
     case "night": s.night.on = v == "on"
+    // a follower's pump alarm kind (SPEC §8): `pump_blocked=off`
+    case _ where PumpAlertKind(rawValue: k) != nil:
+        let pk = PumpAlertKind(rawValue: k)!
+        switch v {
+        case "on": s.pump.insert(pk)
+        case "off": s.pump.remove(pk)
+        default: throw ScenarioError.bad("unknown setting \(kv)")
+        }
     case "night.from", "night.to":
         guard let m = Scenario.clockMinutes(v) else { throw ScenarioError.bad("not a time: \(kv)") }
         if k == "night.from" { s.night.from = m } else { s.night.to = m }
@@ -411,6 +419,60 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         published.values.filter { $0.kind.group == g }.max { $0.at < $1.at }?.kind
     }
 
+    // SPEC §8: the wearer's pump (its alarms, whether its events flow and how late) and the follower's pump alerts, run
+    // in every scenario that has an `alarm` or `pump` line (its own Mute all: `follower mute all`)
+    let pumpEveryS: Int64 = 60
+    var pumpAlarms: [PumpAlarm] = []
+    var pumpFlow = false
+    var pumpSaid = false
+    var pumpGone = false
+    var pumpLate: Int64 = 0
+    var nextPumpEvent: Int?
+    var pumpMuteAll: Int64 = 0
+    var pumpAlerts = PumpAlerts()
+    func pumpHeadline(_ k: PumpAlertKind) -> String {
+        switch k {
+        case .stopped: "Insulin stopped"
+        case .blocked: "Insulin flow blocked"
+        case .empty: "No insulin left"
+        case .insulinLow: "Insulin low"
+        case .batteryLow: "Pump battery low"
+        case .automation: "Automation off"
+        case .bg: "Fingerstick needed"
+        }
+    }
+    func pumpSaw(_ effects: [PumpAlertEffect]) {
+        for e in effects {
+            switch e {
+            case .ring(let k, _): record("follower \(pumpHeadline(k))")
+            case .show(let k, _): if sc.shows { record("follower show \(pumpHeadline(k))") }
+            case .clear(let k): record("follower clear \(k.rawValue)")
+            }
+        }
+    }
+    func pumpEvaluate(_ t: Int) {
+        pumpSaw(pumpAlerts.evaluate(kinds: s.on ? s.pump : [], muteAllUntil: pumpMuteAll, now: Int64(t)))
+    }
+    /// The wearer's pump event reaching the follower now: the alarms the pump had at its `t`.
+    func pumpSend(_ t: Int) {
+        let at = Int64(t) - pumpLate * 60
+        if pumpGone {
+            pumpAlerts.feed(.noPump)
+        } else {
+            let open = pumpAlarms.filter { $0.t <= at && ($0.cleared ?? Int64.max) > at }.map {
+                var a = $0
+                a.cleared = nil
+                return a
+            }
+            pumpAlerts.feed(
+                PumpAlarmsNow(t: at, staleS: PumpFresh.staleAfterS(everyS: pumpEveryS, delayS: 0), open: open))
+        }
+        pumpEvaluate(t)
+        nextPumpEvent = pumpFlow && !pumpGone ? t + Int(pumpEveryS) : nil
+    }
+    /// The follower's Mute all end as an epoch s (`muteAllForever` = never ends).
+    func epoch(_ d: Date) -> Int64 { d == muteAllForever ? Int64.max : Int64(d.timeIntervalSince1970) }
+
     var glucose = 0.0
     /// `moving`: mg/dL a minute from `movingFrom` (scenario s) on.
     var moving: Double?
@@ -476,6 +538,43 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             case "carbs", "insulin":
                 treatments.append((w[0] == "carbs" ? .carbs : .rapidInsulin, clock, false))
                 both(.treatments(live()))
+            case "pump" where w.count > 1 && ["on", "stops", "late", "none"].contains(w[1]):
+                pumpSaid = true
+                switch w[1] {
+                case "on":
+                    pumpFlow = true
+                    pumpLate = 0
+                case "late":
+                    guard w.count > 2, let m = Int64(w[2]) else { throw ScenarioError.bad("unknown event: \(ev)") }
+                    pumpFlow = true
+                    pumpLate = m
+                case "stops":
+                    pumpFlow = false
+                    nextPumpEvent = nil
+                default:
+                    pumpFlow = false
+                    pumpGone = true
+                }
+                if pumpFlow || pumpGone { pumpSend(t) }
+            // the wearer's pump raises or clears an alarm (SPEC §8): sent at once while its events flow
+            case "alarm":
+                guard w.count > 1, let kind = AlarmKind(rawValue: w[1]) else {
+                    throw ScenarioError.bad("unknown pump alarm: \(ev)")
+                }
+                if w.count > 2 && w[2] == "cleared" {
+                    guard let i = pumpAlarms.lastIndex(where: { $0.kind == kind && $0.cleared == nil }) else {
+                        throw ScenarioError.bad("no open alarm to clear: \(ev)")
+                    }
+                    pumpAlarms[i].cleared = Int64(t)
+                } else {
+                    let ago = w.count > 3 && w[2] == "started" ? Int64(w[3]) ?? 0 : 0
+                    pumpAlarms.append(PumpAlarm(kind: kind, code: kind.rawValue, t: Int64(t) - ago * 60))
+                }
+                if !pumpSaid {
+                    pumpSaid = true
+                    pumpFlow = true
+                }
+                if pumpFlow { pumpSend(t) }
             case "pump":
                 // `pump <u> <source> [<field>=<value>…]`: an insulin record from a pump or a loop through the
                 // automatic-dose guard: a bolus she gave is logged as rapid insulin, an automatic dose never reaches
@@ -521,11 +620,20 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             case "ack": share([], answer: try side(w[1]) == .low)
             case "follower":
                 switch (w[1], w.count > 2 ? w[2] : "") {
+                // the follower's pump alerts (SPEC §8), also without `mirror`
+                case ("restart", _):
+                    let data = try JSONEncoder().encode(pumpAlerts.snapshot)
+                    pumpAlerts = PumpAlerts(try JSONDecoder().decode(PumpAlerts.State.self, from: data))
+                    for e in pumpAlerts.resume() { record("follower resume \(e.kind.rawValue)") }
+                case ("swipe", let k) where PumpAlertKind(rawValue: k) != nil:
+                    pumpAlerts.seen(PumpAlertKind(rawValue: k)!)
                 case ("lock", _), ("unlock", _): followerWrist.lock(w[1] == "lock")
                 case ("swipe", let k):
                     guard let kind = AlertKind(rawValue: k) else { throw ScenarioError.bad("unknown event: \(ev)") }
                     followerWrist.swipe(kind)
                 case ("mute", "all"):
+                    pumpMuteAll = epoch(try allEnd(w, 3, from: real))
+                    pumpEvaluate(t)
                     for g in follower.muteAll(until: try allEnd(w, 3, from: real)) {
                         followerWrist.gone(group: g)
                         record("follower clear \(newestKind(g)?.rawValue ?? g.rawValue)")
@@ -538,7 +646,10 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                         record("follower clear \(k)")
                     }
                 case ("relax", let k): follower.remindLess(try side(k), relaxMin: s.notificationActions.relaxMin)
-                case ("unmute", "all"): for id in follower.unmuteAll(at: real) { followerShow(id) }
+                case ("unmute", "all"):
+                    pumpMuteAll = 0
+                    pumpEvaluate(t)
+                    for id in follower.unmuteAll(at: real) { followerShow(id) }
                 case ("unmute", let k): followerShow(follower.unmute(try side(k), at: real))
                 case ("unrelax", let k): followerShow(follower.remindAsUsual(try side(k), at: real))
                 default: throw ScenarioError.bad("unknown event: \(ev)")
@@ -546,6 +657,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             case "set":
                 for kv in w.dropFirst() where try !setTrend(kv) { try applySetting(&s, kv) }
                 both(.settings(s))
+                pumpEvaluate(t)
             case "restart":
                 let (restarted, resumed) = AlertEngine.restore(
                     AlertEngine.Snapshot.decode(wearer.snapshot.encoded()), context: wearer.context, at: clock)
@@ -558,6 +670,11 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                     ).0
             default: throw ScenarioError.bad("unknown event: \(ev)")
             }
+        }
+        if let p = nextPumpEvent, p <= t {
+            pumpSend(t)
+        } else if let c = pumpAlerts.nextCheckAt(muteAllUntil: pumpMuteAll, now: Int64(t) - 1), c <= Int64(t) {
+            pumpEvaluate(t)
         }
         if sensorOn, let r = nextReading, r <= t {
             // stamped by the wearer's clock; the follower gets it with the wearer's own time
@@ -591,8 +708,11 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         followerTimer =
             sc.mirror ? follower.nextCheck(after: real).map { Int($0.timeIntervalSince1970.rounded(.up)) } : nil
         guard
-            let next = [byTime.keys.filter({ $0 > t }).min(), sensorOn ? nextReading : nil, timer, followerTimer]
-                .compactMap({ $0 }).filter({ $0 > t }).min()
+            let next = [
+                byTime.keys.filter({ $0 > t }).min(), sensorOn ? nextReading : nil, timer, followerTimer, nextPumpEvent,
+                pumpAlerts.nextCheckAt(muteAllUntil: pumpMuteAll, now: Int64(t)).map { Int($0) },
+            ]
+            .compactMap({ $0 }).filter({ $0 > t }).min()
         else {
             break
         }

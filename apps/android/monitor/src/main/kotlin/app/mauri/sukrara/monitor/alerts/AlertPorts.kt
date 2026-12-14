@@ -8,7 +8,9 @@ import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.model.pump.PumpAlarm
 
 /*
  * What the alert runtime drives. The Android implementations are AlertNotifier, AndroidAlarms.alertCheck and the module's
@@ -58,6 +60,15 @@ interface AlertPresenter {
     fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long)
 
     fun clear(group: AlertGroup)
+
+    /**
+     * A follower's pump alarm (SPEC §8): [kind]'s own notification on *Pump alarms*, worded by [cause] (the pump's alarm
+     * its body names, began at its `t`), [who] the followed person; [silent]: shown again without sound. Never through
+     * the glucose notification: it is about the pump, not the glucose value.
+     */
+    fun showPump(kind: PumpAlertKind, cause: PumpAlarm, who: String?, silent: Boolean) = Unit
+
+    fun clearPump(kind: PumpAlertKind) = Unit
 }
 
 /** The one exact wake-up of the alert runtime: [AlertRuntime.tick] at [at] (epoch s); null = none needed. */

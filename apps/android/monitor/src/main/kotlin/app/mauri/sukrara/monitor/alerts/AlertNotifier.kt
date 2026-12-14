@@ -18,6 +18,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.MuteLine
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseRange
@@ -26,6 +27,7 @@ import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
 import app.mauri.sukrara.graph.ClockText
@@ -385,6 +387,51 @@ class AlertNotifier(
     /** The body with its stale value struck through (the card's look from 5 min). */
     private fun struck(body: AlertBody): CharSequence =
         SpannableString(body.text).apply { setSpan(StrikethroughSpan(), 0, body.strikeTo, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+
+    /**
+     * SPEC §8: the wearer's pump alarm [kind] on *Pump alarms* ([Channels.ALERT_PUMP]: notification volume, the pack's
+     * no-data sound), one notification per kind in the alerts group: the headline, what the wearer does on the pump,
+     * the followed person, when the alarm began. The tap opens the app (the card shows the pump); no actions; a swipe
+     * keeps it away until its next ring.
+     */
+    override fun showPump(kind: PumpAlertKind, cause: PumpAlarm, who: String?, silent: Boolean) {
+        val w = words()
+        val body = AlertCopy.pumpBody(cause.kind, w)
+        val b =
+            Notification
+                .Builder(ctx, Channels.ALERT_PUMP)
+                .setSmallIcon(ctx.applicationInfo.icon)
+                .setCategory(AlertCategory.of(alarm = false, AlertCategory.Dnd.of(nm)))
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(openApp())
+                .setDeleteIntent(pumpSeen(kind))
+                .setContentTitle(AlertCopy.pumpHeadline(kind, w))
+                .setContentText(body)
+                .setStyle(Notification.BigTextStyle().bigText(body))
+                .setWhen(cause.t * 1000)
+                .setShowWhen(true)
+                .setOnlyAlertOnce(silent)
+                .setGroup(NotificationGroups.Group.ALERTS.key)
+                .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
+        who?.let(b::setSubText)
+        post(NotificationIds.pumpAlert(kind.ordinal), b.build(), Channels.ALERT_PUMP)
+        if (!silent) runCatching { SoundGap.shared.alertRang() }
+    }
+
+    override fun clearPump(kind: PumpAlertKind) {
+        NotificationGroups.cancel(ctx, NotificationIds.pumpAlert(kind.ordinal), NotificationGroups.Group.ALERTS)
+    }
+
+    /** The swipe of [kind]'s pump alarm: seen, it stays away until its next ring. */
+    private fun pumpSeen(kind: PumpAlertKind): PendingIntent =
+        PendingIntent.getBroadcast(
+            ctx,
+            AlertActions.PUMP_SEEN_REQUEST + kind.ordinal,
+            Intent(ctx, AlertActionReceiver::class.java)
+                .setAction(AlertActionReceiver.PUMP_SEEN)
+                .putExtra(AlertActionReceiver.KIND, kind.wire),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     override fun isShowing(group: AlertGroup): Boolean = nm.activeNotifications.any { it.id == idOf(group) }
 

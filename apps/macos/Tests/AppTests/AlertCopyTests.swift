@@ -24,6 +24,8 @@ import Testing
         var ageS: Int?
         var unit: String?
         var action: String?
+        /// `pump_body`: the pump's alarm (contracts/pump model.json `alarm`).
+        var alarm: String?
         var platform: String?
         var device: String?
         var en: String
@@ -40,7 +42,7 @@ import Testing
     nonisolated struct File: Decodable { var cases: [Case] }
 
     nonisolated static let notification: Set<String> = [
-        "headline", "headline_escalated", "body", "action", "test_title", "all_scope",
+        "headline", "headline_escalated", "body", "action", "test_title", "all_scope", "pump_headline", "pump_body",
     ]
 
     nonisolated static func cases() -> [Case] {
@@ -95,6 +97,9 @@ import Testing
         case "headline_escalated": return firing().map { text.title($0, escalated: true) }
         case "body": return firing().map { text.body($0, now: at, why: why) }
         case "test_title": return firing().map(text.testTitle)
+        // SPEC §8: a follower's notification for the wearer's pump alarm
+        case "pump_headline": return c.kind.flatMap(PumpAlertKind.init(rawValue:)).map(text.pumpHeadline)
+        case "pump_body": return c.alarm.flatMap(AlarmKind.init(rawValue:)).flatMap(text.pumpBody)
         case "all_scope": return try catalog("Very low and no data included, on this Mac only", lang.rawValue)
         case "action":
             switch c.action {
@@ -113,6 +118,18 @@ import Testing
     }
 
     @Test func copyFileIsFound() { #expect(Self.cases().count >= 30) }
+
+    /// Settings › Alerts › Their Pump names each kind by its notification's headline, in both languages.
+    @Test func theirPumpRowsAreTheHeadlines() throws {
+        for k in PumpAlertKind.allCases {
+            let name = AlertsRangesPane.pumpKindName(k)
+            #expect(
+                name == AlertText(language: .en).pumpHeadline(k) || name == AlertText(language: .es).pumpHeadline(k))
+            #expect(
+                try Self.catalog(AlertText(language: .en).pumpHeadline(k), "es")
+                    == AlertText(language: .es).pumpHeadline(k))
+        }
+    }
 
     @Test(arguments: cases())
     func copy(_ c: Case) throws {

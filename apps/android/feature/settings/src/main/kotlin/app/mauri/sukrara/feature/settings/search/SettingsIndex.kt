@@ -651,6 +651,19 @@ object SettingsIndex {
                 R.string.st_escalation_follow to R.string.st_escalation_follow_summary,
                 seen = Seen.TheirSettings,
             )
+            // a follower's pump alarms (SPEC §8)
+            rows(
+                alerts,
+                R.string.st_pump_alarms_title,
+                R.string.st_pump_alarm_pump_stopped to R.string.st_pump_alarm_pump_stopped_summary,
+                R.string.st_pump_alarm_pump_blocked to null,
+                R.string.st_pump_alarm_pump_empty to null,
+                R.string.st_pump_alarm_pump_insulin_low to null,
+                R.string.st_pump_alarm_pump_battery_low to null,
+                R.string.st_pump_alarm_pump_automation to null,
+                R.string.st_pump_alarm_pump_bg to R.string.st_pump_alarms_footer,
+                seen = Seen.Linked,
+            )
             pageRow(SettingsRoute.ThresholdReview, null)
             // each quiet rule's row opens its page: its switch and its length are there
             for (which in QuietKind.entries) pageRow(SettingsRoute.QuietRulePage(which), R.string.st_quiet_title)

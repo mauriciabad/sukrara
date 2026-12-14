@@ -1040,6 +1040,9 @@ the local test relay; no public relay is involved (docs/DEVELOPMENT.md "Relays i
 11. The pump (P1, sharing format 4): wearer `PUMP --es state auto` (and later `pause`): the relay logs a kind 30078
     event at once (the pump) and the next hour chunk carries pump rows; the follower's home shows the wearer's pump
     card (Q34 *Followers*). A follower of another sharing version (an older build) says which app to update instead.
+12. Pump alarms (P2, SPEC §8): wearer `PUMP --es state stopped`: the follower rings *Insulin flow blocked* once
+    within seconds (a notification of its own; the wearer's phone rings nothing), `PUMP --es state auto` takes it
+    away (Q34 *Pump alarms for followers*).
 
 - [ ] **Where the readings stopped** (#265, PROTOCOL-v2 "Source status", `contracts/sources/status.json`; the pair of
       Q22 or a test Mac following the emulator wearer): the relay logs a kind 30078 status event at the wearer's start and
@@ -1819,6 +1822,17 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       changes nothing; both go on to the alerts; *Skip* leaves no banner. An install that finished setup before isn't
       asked. The Mac: the same step after Follow / Connect (`sukrara-snap windows` → `setup-pump`), the Pump pane in
       the toolbar with its switch.
+- [ ] Pump alarms for followers (P2; SPEC §8): the timelines `scenarios/pump-followers.txt` pass on both apps
+      (`AlertScenarioTest`, `AlertsTests`). On the Q22 pair (wearer + follower over the local relay), the wearer's
+      synthetic pump `PUMP --es state stopped` (flow blocked): within seconds the follower rings *Insulin flow blocked*
+      once (its own notification on *Pump alarms*, *Check glucose and change the set or pod*, the start time, the
+      wearer's name), the wearer's phone rings nothing; it stays without repeats; `PUMP --es state auto` takes it away.
+      `old` while it is up: it stays (no sound, no clear); `PUMP --ez on false`: it goes. Settings › Alerts › *Their
+      pump* on the follower (not on the wearer): the switches, *Insulin flow blocked* off → the next `stopped` stays
+      quiet; on again while it is open → it rings at once. Mute all on the follower holds it until it ends. A swipe keeps
+      it away (also after `am force-stop` and reopening). TalkBack reads the notification and the switches. Spanish.
+      The Mac (fixture run following the same wearer, or `AlertControllerTests`): the same notification and *Their
+      Pump* section.
 - [ ] MiniMed through the fake CareLink (I2; `tools/carelink-probe/fake.py`, synthetic data only, never a real
       account): Android emulator (`adb reverse tcp:8767 tcp:8767`, `CARELINK --es server http://127.0.0.1:8767`) and the
       Mac (`SUKRARA_DEV_CARELINK=http://127.0.0.1:8767`), MiniMed as the source and signed in: the 780G card on the panel

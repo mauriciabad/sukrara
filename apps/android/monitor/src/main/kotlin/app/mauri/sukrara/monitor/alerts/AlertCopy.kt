@@ -6,9 +6,11 @@ package app.mauri.sukrara.monitor.alerts
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
 import app.mauri.sukrara.graph.CardSurface
@@ -112,7 +114,39 @@ object AlertCopy {
             "alert_kind_falling_fast" to R.string.alert_kind_falling_fast,
             "alert_kind_rising_fast" to R.string.alert_kind_rising_fast,
             "alert_kind_no_data" to R.string.alert_kind_no_data,
+            "alert_headline_pump_stopped" to R.string.alert_headline_pump_stopped,
+            "alert_headline_pump_blocked" to R.string.alert_headline_pump_blocked,
+            "alert_headline_pump_empty" to R.string.alert_headline_pump_empty,
+            "alert_headline_pump_insulin_low" to R.string.alert_headline_pump_insulin_low,
+            "alert_headline_pump_battery_low" to R.string.alert_headline_pump_battery_low,
+            "alert_headline_pump_automation" to R.string.alert_headline_pump_automation,
+            "alert_headline_pump_bg" to R.string.alert_headline_pump_bg,
+            "alert_pump_delivery_stopped" to R.string.alert_pump_delivery_stopped,
+            "alert_pump_battery_empty" to R.string.alert_pump_battery_empty,
+            "alert_pump_pod_expired" to R.string.alert_pump_pod_expired,
+            "alert_pump_site_detached" to R.string.alert_pump_site_detached,
+            "alert_pump_occlusion" to R.string.alert_pump_occlusion,
+            "alert_pump_insulin_empty" to R.string.alert_pump_insulin_empty,
+            "alert_pump_insulin_low" to R.string.alert_pump_insulin_low,
+            "alert_pump_battery_low" to R.string.alert_pump_battery_low,
+            "alert_pump_automation_exit" to R.string.alert_pump_automation_exit,
+            "alert_pump_bg_required" to R.string.alert_pump_bg_required,
         )
+
+    /** A follower's pump alarm (SPEC §8): the title is the kind, what happened (copy.json `pump_headline`). */
+    fun pumpHeadline(
+        kind: PumpAlertKind,
+        w: AlertWords,
+    ): String = w.get("alert_headline_${kind.wire}")
+
+    /**
+     * Its body: what the wearer does on the pump for [alarm], its cause when the kind groups several (copy.json
+     * `pump_body`); empty for an alarm no kind follows.
+     */
+    fun pumpBody(
+        alarm: AlarmKind,
+        w: AlertWords,
+    ): String = if (PumpAlertKind.of(alarm) == null) "" else w.get("alert_pump_${alarm.id}")
 
     /**
      * The title (SPEC §1 "Headline"): the kind, and for a level alert the answering treatments logged in the episode

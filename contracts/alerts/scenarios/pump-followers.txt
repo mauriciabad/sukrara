@@ -1,0 +1,119 @@
+# Pump alarms for followers (docs/54 P2, SPEC §8; format and driver SPEC §7 "Pump alarms for followers"): the wearer's
+# pump alarms reach the people who follow her through the pump event; only what stops insulin sounds by default (docs/50
+# E7), old pump data never rings nor clears, and the wearer's own phone never rings them again.
+
+scenario Insulin flow blocked: the follower hears it once and it goes when the pump clears it; the wearer's phone stays quiet
+ 0  pump on
+ 5  alarm occlusion                => follower Insulin flow blocked
+30                                 # the same alarm in every event: no repeat
+40  alarm occlusion cleared        => follower clear pump_blocked
+45
+
+scenario The wearer's own phone never rings her pump's alarms (her pump and its app do): only the follower hears it
+mirror
+ 0  glucose 120, alarm occlusion   => follower Insulin flow blocked
+20  alarm occlusion cleared        => follower clear pump_blocked
+25
+
+scenario By default only what stops insulin sounds: insulin low, battery low, automation off and BG required stay quiet
+ 0  alarm insulin_low, alarm battery_low
+ 5  alarm automation_exit, alarm bg_required
+10  alarm delivery_stopped         => follower Insulin stopped
+15  alarm insulin_empty            => follower No insulin left
+20  alarm occlusion                => follower Insulin flow blocked
+25
+
+scenario An empty battery, an expired pod and a set that came off stop insulin too: they ring as Insulin stopped, once
+shows
+ 0  alarm battery_empty            => follower Insulin stopped
+ 5  alarm pod_expired              => follower show Insulin stopped    # another cause while it is up: its words, no sound
+10  alarm battery_empty cleared                                        # the pod is still expired: it stays
+15  alarm pod_expired cleared      => follower clear pump_stopped
+20  alarm site_detached            => follower Insulin stopped
+25
+
+scenario Flow blocked turned off: that alarm stays quiet; turned on while it is up, it rings at once; off again, it goes
+settings pump_blocked=off
+ 0  glucose 120, alarm occlusion   # readings flow (no data stays quiet on the wearer's runtime)
+10  set pump_blocked=on            => follower Insulin flow blocked
+20  set pump_blocked=off           => follower clear pump_blocked
+25  alarm delivery_stopped         => follower Insulin stopped         # the other kinds stay on
+30
+
+scenario Insulin low and battery low turned on: each rings when it starts and goes when it ends
+settings pump_insulin_low=on pump_battery_low=on
+ 0  alarm insulin_low              => follower Insulin low
+ 5  alarm battery_low              => follower Pump battery low
+20  alarm insulin_low cleared      => follower clear pump_insulin_low
+25
+
+scenario Alerts turned off: no pump alarm either; turned on with the alarm still open, it rings at once
+settings alerts=off
+ 0  alarm occlusion
+10  set alerts=on                  => follower Insulin flow blocked
+15
+
+scenario The pump data goes old in the middle of an alarm: it stays up without sound until fresh data says it ended
+ 0  alarm delivery_stopped         => follower Insulin stopped
+ 5  pump stops
+30                                 # old since minute 9: nothing changes
+40  alarm delivery_stopped cleared # the pump cleared it; nothing reaches the follower yet
+55  pump on                        => follower clear pump_stopped
+60
+
+scenario Old pump data, then fresh data with the alarm still open: the same alarm, nothing new
+ 0  alarm occlusion                => follower Insulin flow blocked
+ 5  pump stops
+40  pump on
+45
+
+scenario An alarm first seen in old pump data never rings; fresh data that still has it does
+ 0  pump late 15, alarm delivery_stopped started 20
+10                                 # every event arrives 15 min after its time: old
+12  pump late 0                    => follower Insulin stopped
+15
+
+scenario An alarm that started and ended while the pump data was old never rings
+ 0  pump on
+ 5  pump stops
+20  alarm occlusion
+30  alarm occlusion cleared
+40  pump on
+45
+
+scenario A new alarm after one that ended while the follower heard nothing rings again
+ 0  alarm occlusion                => follower Insulin flow blocked
+ 5  pump stops
+10  alarm occlusion cleared
+20  alarm occlusion                # a new one: the new set is blocked too
+25  pump on                        => follower Insulin flow blocked
+30
+
+scenario An alarm that began long ago and is still open rings when the follower first hears of it; a restart shows it again without sound
+ 0  alarm insulin_empty started 90 => follower No insulin left
+10  follower restart               => follower resume pump_empty
+20
+
+scenario Swiped away, it stays away: a restart doesn't bring it back, a new alarm does
+ 0  alarm occlusion                => follower Insulin flow blocked
+ 2  follower swipe pump_blocked
+10  follower restart
+20  alarm occlusion cleared        => follower clear pump_blocked
+25  alarm occlusion                => follower Insulin flow blocked
+30
+
+scenario The wearer's pump goes away: what is up goes with it
+ 0  alarm occlusion                => follower Insulin flow blocked
+10  pump none                      => follower clear pump_blocked
+15
+
+scenario Mute all on the follower: nothing rings while it lasts, what is still up rings when it ends, what ended inside it never rings
+ 0  follower mute all 30
+ 5  alarm occlusion
+10  alarm battery_empty
+12  alarm battery_empty cleared
+30                                 => follower Insulin flow blocked
+35  follower mute all never
+40  alarm delivery_stopped
+50  follower unmute all            => follower Insulin stopped
+55

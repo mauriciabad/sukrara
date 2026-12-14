@@ -34,6 +34,10 @@ public enum AlertNotificationIDs {
     /// One delivered notification per group (a new alert of the group replaces the previous one).
     public static func notificationID(_ group: AlertGroup) -> String { "app.mauri.sukrara.alert.\(group.rawValue)" }
     public static func mutedNotificationID(_ side: AlertSide) -> String { "app.mauri.sukrara.muted.\(side.rawValue)" }
+    /// A follower's notification for the wearer's pump alarm of `kind` (SPEC §8): one per kind, no actions.
+    public static func pumpNotificationID(_ kind: PumpAlertKind) -> String { "app.mauri.sukrara.pump.\(kind.rawValue)" }
+    /// The pump alarms' category: no actions, its dismissal reaches the app (dismissed = seen until its next ring).
+    public static let pumpCategory = "app.mauri.sukrara.pump"
 
     /// The category an alert of `kind` posts with; `canLog` = this Mac can add entries now.
     public static func category(for kind: AlertKind, _ s: AlertSettings, relaxed: Bool, canLog: Bool = false) -> String

@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.UnlockedSound
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphSettings
@@ -79,6 +80,8 @@ class AlertsModule(
     events: AlertEventSink = AlertEventSink { },
     private val wearerSettings: Flow<AlertSettings?> = flowOf(null),
     private val remoteEvents: Flow<AlertEvent> = emptyFlow(),
+    /** A follower's: the wearer's pump alarms from the newest pump event (SPEC §8); null = none heard in this run. */
+    private val pumpAlarms: Flow<PumpAlarmsNow?> = emptyFlow(),
     /** The diagnostic log (`DiagLog`, behind *Copy report*): what failed and its exception class, never values. */
     diagLog: (String) -> Unit = {},
     /** Whether this phone can add entries now (the quick treatment dialog opens): an alert offers *Treatment*. */
@@ -283,7 +286,7 @@ class AlertsModule(
     fun attach(scope: CoroutineScope) {
         AlertChannels.ensure(ctx)
         // the wrist (#248): an unlock takes what is up off the watches
-        runtime.observe(scope, hub.state, wearerSettings, remoteEvents, PhoneLock(ctx).locked)
+        runtime.observe(scope, hub.state, wearerSettings, remoteEvents, PhoneLock(ctx).locked, pumpAlarms)
         scope.launch {
             // *Separate alert notifications* switched: what is up shows again, silently, on the other side
             separateNow.drop(1).distinctUntilChanged().collect {

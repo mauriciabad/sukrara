@@ -148,6 +148,16 @@ final class AppServices: ServiceStarting {
                 notifier: notifier, wake: TaskWake())
             alerts = controller
             responder.handle = { [weak self] actionID, side, typed, firing in
+                // a pump alarm (SPEC §8): dismissed or clicked = seen until its next ring; a click opens the panel
+                if let pump = side.flatMap(PumpAlertKind.init(rawValue:)) {
+                    if actionID == UNNotificationDismissActionIdentifier
+                        || actionID == UNNotificationDefaultActionIdentifier
+                    {
+                        self?.alerts?.pumpSeen(pump)
+                    }
+                    if actionID == UNNotificationDefaultActionIdentifier { self?.openPanel?() }
+                    return
+                }
                 // #195: an alert clicked or dismissed is seen: it stays away until its next ring
                 if let firing, let side = side.flatMap(AlertSide.init(rawValue:)),
                     actionID == UNNotificationDefaultActionIdentifier
@@ -308,7 +318,9 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         let actionID = response.actionIdentifier
-        let side = response.notification.request.content.userInfo[Notifier.sideKey] as? String
+        // a pump alarm's kind (SPEC §8) rides in the side's place: its ids (`pump_…`) are no side's
+        let info = response.notification.request.content.userInfo
+        let side = (info[Notifier.sideKey] as? String) ?? (info[Notifier.pumpKey] as? String)
         let typed = (response as? UNTextInputNotificationResponse)?.userText
         let firing = response.notification.request.content.userInfo[Notifier.firingKey] as? String
         await MainActor.run { handle?(actionID, side, typed, firing) }

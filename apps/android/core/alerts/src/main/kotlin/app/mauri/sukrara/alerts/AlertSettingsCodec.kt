@@ -56,6 +56,7 @@ object AlertSettingsCodec {
                 put("min", s.escalation.min)
                 put("follow", s.escalation.follow)
             }
+            put("pump", PumpAlertKind.encode(s.pump))
             putJsonObject("night") {
                 put("on", s.night.on)
                 put("from", s.night.fromMin)
@@ -120,6 +121,7 @@ object AlertSettingsCodec {
                     min = AlertLimits.ESCALATE_MIN.coerce(escalation?.num("min")?.toInt() ?: d.escalation.min),
                     follow = escalation?.bool("follow") ?: d.escalation.follow,
                 ),
+            pump = j.str("pump")?.let(PumpAlertKind::decode) ?: d.pump,
             night =
                 NightProfile(
                     on = night?.bool("on") ?: d.night.on,

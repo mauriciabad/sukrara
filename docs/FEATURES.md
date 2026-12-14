@@ -2005,7 +2005,20 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   draws the same pump card on every surface (panel, widgets, notification, menu bar), worked out with the mirrored
   *Settings › Pump* rows; her usual and peak come as sent, so a follower who joined today draws the same shape. The
   pump is struck by its own age on the wearer's source's cadence, apart from glucose. Serials, pump settings and the
-  source's account never leave the phone; a follower never shares it on. Pump alarms for followers come with P2.
+  source's account never leave the phone; a follower never shares it on.
+- **Their pump's alarms on a follower** (P2; contracts/alerts/SPEC.md §8, scenarios `pump-followers.txt`; Android
+  `:core:alerts` `PumpAlerts` run by the alert runtime, Mac `SukraraAlerts` `PumpAlerts` run by the alert controller):
+  a phone or Mac that follows someone rings the wearer's pump alarms that stop insulin, each once: *Insulin stopped*
+  (delivery stopped; an empty battery, an expired pod or a set that came off too, its cause in the body), *Insulin flow
+  blocked* and *No insulin left*, with what the wearer does on the pump (*Check glucose and change the set or pod*) and
+  when it began; *Insulin low*, *Pump battery low*, *Automation off* and *Fingerstick needed* are there off.
+  Settings › Alerts › *Their pump* (Mac *Their Pump*), shown while following someone: one switch per kind, each
+  device's own (never mirrored), off with the alerts switch. Read from the newest pump event, whose rows now list every
+  alarm open, so a follower that connects during an alarm still hears it; the same alarm never rings twice (each
+  event, a restart, a reconnect), a new one does. Old pump data never rings or clears it. Mute all holds them (what is
+  still up rings when it ends). Android: a notification of its own per kind on the channel *Pump alarms* (notification
+  volume, the pack's no-data sound), never through the glucose notification; the Mac a notification per kind. The
+  wearer's own phone never rings them: her pump and its app do.
 - **Alert sources: where her alarms ring** (L2, #290; contracts/alerts/SPEC.md §2 "Alert sources", timelines
   `scenarios/sources.txt`; schema `alerts.rings`): *Where should your alarms ring?* with three check boxes, *Your pump*,
   *Your pump's app* (the installed app's name on Android: MiniMed Mobile, Omnipod 5, t:slim, CamAPS FX, AAPS) and
@@ -2067,7 +2080,12 @@ a follower on *Their settings* sees the mirrored rows read-only (Settings from �
 The setup question's answer is the same switch. On a follower the card is the wearer's and so are its
 exits (on their pump); the pump card leaves when the wearer's phone says it has no pump source any more, when the
 follower stops following (its pump rows stay with the history it keeps, or go with it) and when it follows someone
-else (forgotten with the readings); old / no data leave when the wearer's phone sends again. *Take insulin* is hidden only while the pump says it is
+else (forgotten with the readings); old / no data leave when the wearer's phone sends again. A follower's pump alarm
+(P2) is up while fresh pump data has it open: it goes when fresh data says it ended, when its switch (Settings › Alerts
+› *Their pump*) or the alerts switch is turned off, when the wearer's pump goes away, on *Stop following* or following
+someone else; a swipe or click takes it away until a new alarm rings; Mute all holds it until it ends (then it rings);
+old pump data keeps it as it was (the card says the data's age) until fresh data decides. Its real way out is on the
+wearer's pump. *Take insulin* is hidden only while the pump says it is
 automatic and that is fresh: it comes back by itself when automation leaves automatic (manual, limited, off), insulin
 pauses or stops, or the pump data or its automation state gets old; the high alert itself rings throughout and keeps its
 Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;

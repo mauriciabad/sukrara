@@ -8,6 +8,10 @@ import SukraraCore
 
 /// What the alert controller asks of the notification layer.
 protocol AlertNotifying {
+    /// A follower's notification for the wearer's pump alarm (SPEC §8): `kind`'s headline, `cause`'s words; `sound` false
+    /// = shown again without sound (another cause, a relaunch).
+    func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool)
+    func clearPump(_ kind: PumpAlertKind)
     /// Posts `firing`, replacing its group's notification. `sound` false = a silent re-show after a relaunch.
     /// `escalated` (#39): the wearer's very low nobody answered there: "· no response", Time Sensitive when entitled.
     func post(_ firing: AlertFiring, sound: Bool, category: String, escalated: Bool)
@@ -49,6 +53,8 @@ protocol NotificationPosting {
 final class Notifier: AlertNotifying {
     nonisolated static let sideKey = "side"
     nonisolated static let firingKey = "firing"
+    /// A pump alarm's notification: its kind (`PumpAlertKind`).
+    nonisolated static let pumpKey = "pump"
     /// The one "Sukrara stopped monitoring" note (a new one replaces it).
     nonisolated static let monitoringStoppedID = "app.mauri.sukrara.monitoring-stopped"
 
@@ -288,6 +294,30 @@ final class Notifier: AlertNotifying {
         eventLog?.write("maintenance heads-up scheduled")
     }
 
+    /// A follower's notification for the wearer's pump alarm (SPEC §8): its own per kind, never through the glucose
+    /// alerts' slots; `.active` (a ring) or `.passive` (shown again), the pack's no-data sound, no actions (the wearer
+    /// acts on the pump); its dismissal reaches the app (`pumpCategory`). The click opens the panel.
+    func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {
+        let content = UNMutableNotificationContent()
+        content.title = text.pumpHeadline(kind)
+        content.body = text.pumpBody(cause.kind) ?? ""
+        content.categoryIdentifier = AlertNotificationIDs.pumpCategory
+        content.threadIdentifier = AlertNotificationIDs.pumpCategory
+        content.userInfo = [Self.pumpKey: kind.rawValue]
+        content.interruptionLevel = sound ? .active : .passive
+        content.sound = sound ? notificationSound(.noData, settings()) : nil
+        add(
+            UNNotificationRequest(
+                identifier: AlertNotificationIDs.pumpNotificationID(kind), content: content, trigger: nil),
+            "pump alarm")
+        eventLog?.write("pump alarm \(kind.rawValue) \(cause.kind.rawValue) \(sound ? "posted" : "shown silently")")
+    }
+
+    func clearPump(_ kind: PumpAlertKind) {
+        eventLog?.write("pump alarm \(kind.rawValue) cleared")
+        center.removeDelivered(ids: [AlertNotificationIDs.pumpNotificationID(kind)])
+    }
+
     /// The heads-up's ids start with this (one per window, by its start).
     nonisolated static let maintenanceID = "app.mauri.sukrara.maintenance-ahead"
 
@@ -328,27 +358,35 @@ final class Notifier: AlertNotifying {
             (AlertNotificationIDs.alertMuteOnlyCategory, [mute]),
             (AlertNotificationIDs.mutedCategory, [unmute]),
         ]
+        // a pump alarm (SPEC §8): no actions, its dismissal reaches the app
+        let pump = UNNotificationCategory(
+            identifier: AlertNotificationIDs.pumpCategory, actions: [], intentIdentifiers: [],
+            options: [.customDismissAction])
         return Set(
-            plain.flatMap { id, actions in
-                // an alert's dismissal reaches the app (#195: dismissed, it stays away until its next ring)
-                let options: UNNotificationCategoryOptions =
-                    id == AlertNotificationIDs.mutedCategory ? [] : [.customDismissAction]
-                let firsts: [(String, UNNotificationAction?)] =
-                    [("", nil), (AlertNotificationIDs.treatmentSuffix, treatment)]
-                    + (id == AlertNotificationIDs.mutedCategory ? [] : [(AlertNotificationIDs.updateSuffix, update)])
-                return firsts.map { suffix, first in
-                    UNNotificationCategory(
-                        identifier: id + suffix, actions: [first].compactMap { $0 } + actions,
-                        intentIdentifiers: [], options: options)
-                }
-            })
+            [pump]
+                + plain.flatMap { id, actions in
+                    // an alert's dismissal reaches the app (#195: dismissed, it stays away until its next ring)
+                    let options: UNNotificationCategoryOptions =
+                        id == AlertNotificationIDs.mutedCategory ? [] : [.customDismissAction]
+                    let firsts: [(String, UNNotificationAction?)] =
+                        [("", nil), (AlertNotificationIDs.treatmentSuffix, treatment)]
+                        + (id == AlertNotificationIDs.mutedCategory
+                            ? [] : [(AlertNotificationIDs.updateSuffix, update)])
+                    return firsts.map { suffix, first in
+                        UNNotificationCategory(
+                            identifier: id + suffix, actions: [first].compactMap { $0 } + actions,
+                            intentIdentifiers: [], options: options)
+                    }
+                })
     }
 
     /// How a notification shows while Sukrara is in front: an alert posted again without sound (its value updated,
     /// shown again silently, #195: passive) goes to the list only, never a banner again; everything else as always. Not
     /// by its sound: a ringing alert whose sound is None has none, and must still show.
     nonisolated static func presentation(_ content: UNNotificationContent) -> UNNotificationPresentationOptions {
-        let silentAlert = content.interruptionLevel == .passive && content.userInfo[firingKey] != nil
+        let silentAlert =
+            content.interruptionLevel == .passive
+            && (content.userInfo[firingKey] != nil || content.userInfo[pumpKey] != nil)
         return silentAlert ? [.list] : [.banner, .sound, .list]
     }
 

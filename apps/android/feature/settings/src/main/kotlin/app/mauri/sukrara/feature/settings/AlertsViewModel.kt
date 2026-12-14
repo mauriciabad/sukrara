@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.QuietRule
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.AlertQuietSide
@@ -102,6 +103,12 @@ object AlertEdits {
         val i = LevelOrder.indexOf(kind)
         return if (i < 0) null else BandOrder.conflict(LevelOrder.map { s.rule(it).threshold }, i, value)
     }
+
+    /** A follower's pump alarm [kind] on or off (SPEC §8). */
+    fun pumpAlarm(
+        kind: PumpAlertKind,
+        on: Boolean,
+    ): (AlertSettings) -> AlertSettings = { s -> s.copy(pump = if (on) s.pump + kind else s.pump - kind) }
 
     fun repeat(
         kind: AlertKind,

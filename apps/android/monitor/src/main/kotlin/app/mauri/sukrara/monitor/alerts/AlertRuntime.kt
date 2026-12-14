@@ -18,6 +18,9 @@ import app.mauri.sukrara.alerts.AlertState
 import app.mauri.sukrara.alerts.AlertStatus
 import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.PumpAlertEffect
+import app.mauri.sukrara.alerts.PumpAlertKind
+import app.mauri.sukrara.alerts.PumpAlerts
 import app.mauri.sukrara.alerts.QuietReason
 import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.alerts.SensorWindow
@@ -36,6 +39,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.toPoint
@@ -160,6 +164,13 @@ class AlertRuntime(
     /** When each group's alert was last posted (a notification Android hasn't listed yet isn't gone). */
     private val postedAt = HashMap<AlertGroup, Long>()
 
+    /**
+     * SPEC §8: a follower's alerts for the wearer's pump alarms, and the newest pump event's alarms as last heard (null:
+     * none in this run, which changes nothing).
+     */
+    private var pumpAlerts = PumpAlerts()
+    private var pumpFeed: PumpAlarmsNow? = null
+
     /** An update held back by the guard after a ring: when it may be posted (the runtime wakes then). */
     private var deferredAt: Long? = null
 
@@ -175,6 +186,7 @@ class AlertRuntime(
         wearerSettings: Flow<AlertSettings?>,
         remoteEvents: Flow<AlertEvent>,
         phoneLocked: Flow<Boolean> = emptyFlow(),
+        pumpAlarms: Flow<PumpAlarmsNow?> = emptyFlow(),
     ) {
         scope.launch { store.settings.collect { safely { onSettings(it) } } }
         scope.launch { wearerSettings.collect { safely { onWearerSettings(it) } } }
@@ -184,6 +196,7 @@ class AlertRuntime(
         scope.launch { state.map(AlertFeed::of).distinctUntilChanged().collect { safely { onFeed(it) } } }
         scope.launch { remoteEvents.collect { safely { process(AlertInput.Remote(it)) } } }
         scope.launch { phoneLocked.filter { !it }.collect { safely { unlocked() } } }
+        scope.launch { pumpAlarms.distinctUntilChanged().collect { safely { onPumpAlarms(it) } } }
     }
 
     /**
@@ -208,6 +221,9 @@ class AlertRuntime(
         mutex.withLock {
             started = true
             (firing.keys + mutedCards.keys).forEach { g -> attempt(Step.Notify, g) { presenter.clear(g) } }
+            applyPump(pumpAlerts.clearAll())
+            pumpAlerts = PumpAlerts()
+            pumpFeed = null
             firing.clear()
             lastFired.clear()
             mutedCards.clear()
@@ -359,6 +375,58 @@ class AlertRuntime(
         }
     }
 
+    /** The wearer's pump alarms as the newest pump event says them (SPEC §8): a follower's pump alerts. */
+    internal suspend fun onPumpAlarms(feed: PumpAlarmsNow?) {
+        mutex.withLock {
+            ensureStarted()
+            pumpFeed = feed
+            pumpAlerts.feed(feed)
+            pumpStep(now())
+            attempt(Step.Save) { save() }
+        }
+    }
+
+    /** The person swiped a pump alarm away (SPEC §8): it stays away until its next ring. */
+    suspend fun pumpSeen(kind: String) {
+        mutex.withLock {
+            ensureStarted()
+            pumpAlerts.seen(PumpAlertKind.fromWire(kind) ?: return)
+            attempt(Step.Save) { save() }
+        }
+    }
+
+    /**
+     * SPEC §8 at [now]: a follower's pump alerts with this phone's own kinds (none while its alerts are off) and its Mute
+     * all; on the wearer's phone none (what was up goes). Before a role is known nothing changes (a restart resumes),
+     * unless the pump went away.
+     */
+    private suspend fun pumpStep(now: Long) {
+        val m = machine
+        if (m == null && pumpFeed?.pump != false) return
+        val follower = m != null && m.role != AlertRole.WEARER
+        val kinds = if (follower && own.on) own.pump else emptySet()
+        applyPump(pumpAlerts.evaluate(kinds, m?.uiState(now)?.muteAllUntil ?: 0, now))
+    }
+
+    private suspend fun applyPump(effects: List<PumpAlertEffect>) {
+        for (e in effects) {
+            when (e) {
+                is PumpAlertEffect.Ring -> {
+                    presenter.beforeRing()
+                    attempt(Step.Notify) { presenter.showPump(e.kind, e.cause, who, silent = false) }
+                }
+
+                is PumpAlertEffect.Show -> {
+                    attempt(Step.Notify) { presenter.showPump(e.kind, e.cause, who, silent = true) }
+                }
+
+                is PumpAlertEffect.Clear -> {
+                    attempt(Step.Notify) { presenter.clearPump(e.kind) }
+                }
+            }
+        }
+    }
+
     /** Runs [input] and returns the effects applied (the scenario tests read them). */
     internal suspend fun process(input: AlertInput): List<AlertEffect> =
         mutex.withLock {
@@ -396,6 +464,9 @@ class AlertRuntime(
         // unlocked meanwhile (the process was dead): seen
         if (locked()) onWrist += record.wrist
         sensor = record.sensor?.window
+        // a follower's pump alarms still up show again without sound (a swiped one stays away)
+        pumpAlerts = PumpAlerts(record.pump)
+        applyPump(pumpAlerts.resume())
         val saved = record.machine ?: return emptyList()
         latest = saved.local.last
         role = if (saved.role == AlertRole.WEARER) AlertSide.Wearer else AlertSide.Stream
@@ -412,6 +483,7 @@ class AlertRuntime(
         }
         // a new role: the old role's notifications go; the machine drops a saved state of another role
         firing.keys.toList().forEach { g -> attempt(Step.Notify, g) { presenter.clear(g) } }
+        if (alertRole == AlertRole.WEARER) applyPump(pumpAlerts.clearAll())
         firing.clear()
         lastFired.clear()
         mutedCards.clear()
@@ -535,6 +607,8 @@ class AlertRuntime(
         refreshRelaxed(m, now)
         refreshValues(m, now)
         reconcileMutedCards(now)
+        // the pump alarms with this input's settings and Mute all (its end wakes the engine: SPEC §8)
+        pumpStep(now)
         // a value on screen that turns late or stale needs a wake before the engine's own next check
         if (scheduled.isNotEmpty()) {
             val want = earliest(scheduled.last().at, valueStepAt(now))
@@ -816,6 +890,7 @@ class AlertRuntime(
                 muteAllUntil = muteAllSeen,
                 dismissed = dismissed.toSet(),
                 wrist = onWrist.toSet(),
+                pump = pumpAlerts.snapshot(),
             )
         }
         // the machine's settings already have no data off before monitoring started

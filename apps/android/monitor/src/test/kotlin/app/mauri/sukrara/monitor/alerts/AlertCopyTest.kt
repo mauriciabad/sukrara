@@ -7,11 +7,13 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.MuteLine
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.alerts.TreatmentKind
 import app.mauri.sukrara.core.model.DurationWords
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -243,6 +245,15 @@ class AlertCopyTest {
         return when (c.str("state")) {
             "headline" -> {
                 AlertCopy.headline(kind(), c.long("treated").toInt(), w, why = c["why"]?.jsonPrimitive?.content?.let(WHYS::getValue))
+            }
+
+            // a follower's pump alarm (SPEC §8)
+            "pump_headline" -> {
+                AlertCopy.pumpHeadline(PumpAlertKind.fromWire(c.str("kind"))!!, w)
+            }
+
+            "pump_body" -> {
+                AlertCopy.pumpBody(AlarmKind.of(c.str("alarm"))!!, w)
             }
 
             "headline_escalated" -> {

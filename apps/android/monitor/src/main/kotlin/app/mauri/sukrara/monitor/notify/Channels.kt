@@ -36,7 +36,8 @@ object Channels {
         INFO("info", R.string.monitor_group_info),
     }
 
-    enum class Kind { ALERT, ALARM, INFO }
+    /** [PUMP]: a follower's pump alarms (SPEC §8), one channel for every kind. */
+    enum class Kind { ALERT, ALARM, INFO, PUMP }
 
     data class Spec(
         val id: String,
@@ -58,6 +59,12 @@ object Channels {
     const val PEN_RESULTS = "pen.results"
     const val PEN_CHECK = "pen.check"
     const val TREATMENT_DRAFT = "treatment.draft"
+
+    /**
+     * A follower's alarms of the wearer's pump (contracts/alerts/SPEC.md §8): heads-up, notification volume, the sound
+     * pack's no-data sound; Do Not Disturb as the person sets it.
+     */
+    const val ALERT_PUMP = "alert.pump"
 
     /** LibreView's maintenance ahead (docs/45): one silent heads-up an hour before a window stops LibreLinkUp. */
     const val MAINTENANCE = "libreview.maintenance"
@@ -164,6 +171,7 @@ object Channels {
                 Kind.INFO,
                 silent = true,
             ),
+            Spec(ALERT_PUMP, R.string.monitor_channel_alert_pump, NotificationManager.IMPORTANCE_HIGH, Group.ALERTS, Kind.PUMP),
         ) +
             ALERT_KINDS.map { Spec(alert(it), alertName(it), NotificationManager.IMPORTANCE_HIGH, Group.ALERTS, Kind.ALERT, it) } +
             ALERT_KINDS.map { Spec(alarm(it), alarmName(it), NotificationManager.IMPORTANCE_HIGH, Group.ALERTS_ALARM, Kind.ALARM, it) }
@@ -240,6 +248,10 @@ object Channels {
                 }
             }
 
+            Kind.PUMP -> {
+                AlertChannels.configurePump(this, context)
+            }
+
             Kind.ALERT, Kind.ALARM -> {
                 AlertChannels.configure(this, context, AlertKind.fromWire(spec.alertKind!!)!!, spec.kind == Kind.ALARM, bypassDnd)
             }
@@ -312,6 +324,11 @@ object NotificationIds {
     /** Alerts: the `alerts` notification group's summary, then one slot per alert group (level, rate, no data). */
     const val ALERTS_SUMMARY = 1000
     const val ALERTS_BASE = 1001
+
+    /** A follower's pump alarms (SPEC §8): one slot per kind ([pumpAlert]). */
+    const val PUMP_ALERTS_BASE = 1020
+
+    fun pumpAlert(ordinal: Int) = PUMP_ALERTS_BASE + ordinal
 
     /** Settings › an alert › *Send a test alert*: its own slot, so a test never replaces (or is replaced by) a real alert. */
     const val ALERT_TEST = 1010

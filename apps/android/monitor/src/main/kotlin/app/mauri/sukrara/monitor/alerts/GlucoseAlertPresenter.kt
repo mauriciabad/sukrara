@@ -10,7 +10,9 @@ import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.notify.GlucoseAlert
 
@@ -87,6 +89,12 @@ class GlucoseAlertPresenter(
 
     /** Whether the last decision was the watch's: a switch moves what is up to the other side. */
     private var watchMode: Boolean? = null
+
+    // a pump alarm is always a notification of its own (SPEC §8)
+    override fun showPump(kind: PumpAlertKind, cause: PumpAlarm, who: String?, silent: Boolean) =
+        separate.showPump(kind, cause, who, silent)
+
+    override fun clearPump(kind: PumpAlertKind) = separate.clearPump(kind)
 
     @Synchronized
     override fun show(

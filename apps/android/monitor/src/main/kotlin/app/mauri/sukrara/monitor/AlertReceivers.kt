@@ -68,6 +68,11 @@ class AlertActionReceiver : BroadcastReceiver() {
                     runtime.unmute(kind)
                 }
 
+                // a follower's pump alarm swiped away (SPEC §8): it stays away until its next ring
+                PUMP_SEEN -> {
+                    runtime.pumpSeen(kind)
+                }
+
                 TIDY -> {
                     // a swipe is an answer on this phone (#39) and keeps the alert away until its next ring (#195);
                     // the glucose notification that carried it comes back at once without it (silently), a separate
@@ -89,7 +94,8 @@ class AlertActionReceiver : BroadcastReceiver() {
         const val REMIND_AS_USUAL = "app.mauri.sukrara.alert.REMIND_AS_USUAL"
         const val UNMUTE = "app.mauri.sukrara.alert.UNMUTE"
         const val TIDY = "app.mauri.sukrara.alert.TIDY"
-        val ACTIONS = listOf(MUTE, REMIND_LESS, REMIND_AS_USUAL, UNMUTE, TIDY)
+        const val PUMP_SEEN = "app.mauri.sukrara.alert.PUMP_SEEN"
+        val ACTIONS = listOf(MUTE, REMIND_LESS, REMIND_AS_USUAL, UNMUTE, TIDY, PUMP_SEEN)
         const val KIND = "kind"
 
         /** The swiped notification's firing (its delete intent's own): a swipe of an older one changes nothing. */

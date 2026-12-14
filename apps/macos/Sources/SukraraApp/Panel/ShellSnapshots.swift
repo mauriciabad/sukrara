@@ -540,6 +540,8 @@
         func postTest(_ kind: AlertKind) {}
         func log(_ line: String) {}
         func monitoringStopped(_ reason: String?) {}
+        func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {}
+        func clearPump(_ kind: PumpAlertKind) {}
     }
 
     private struct NoWake: WakeScheduling {

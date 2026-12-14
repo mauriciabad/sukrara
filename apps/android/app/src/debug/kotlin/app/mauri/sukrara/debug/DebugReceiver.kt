@@ -165,6 +165,9 @@ object DebugFakes {
             // the pump stores are open (their replay in the hub) once the graph is ready
             graph.ready.await()
             if (!dump) {
+                // what the previous made-up state left open ends now, as on a real pump (read before it leaves the hub)
+                val before = hub.state.value
+                val open = if (before.source?.id == SyntheticPump.ID) before.alarms.filter { it.cleared == null } else emptyList()
                 pumpJob?.cancelAndJoin()
                 pumpJob = null
                 // replayed from an earlier run, not attached in this one
@@ -187,7 +190,7 @@ object DebugFakes {
                         )
                         return@launch
                     }
-                    val source = SyntheticPump(graph.clock, kind, asked)
+                    val source = SyntheticPump(graph.clock, kind, asked, open)
                     pumpJob = graph.scope.launch { hub.attach(source) }
                     // the hub has merged an update once the source's emit returns
                     kotlinx.coroutines.withTimeoutOrNull(10_000) { source.emitted.await() }

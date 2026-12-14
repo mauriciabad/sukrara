@@ -16645,6 +16645,166 @@
         }
       }
     },
+    "Their Pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Their Pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su bomba"
+          }
+        }
+      }
+    },
+    "Insulin stopped" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin stopped"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina detenida"
+          }
+        }
+      }
+    },
+    "Insulin flow blocked" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin flow blocked"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flujo de insulina bloqueado"
+          }
+        }
+      }
+    },
+    "No insulin left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No insulin left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin insulina"
+          }
+        }
+      }
+    },
+    "Insulin low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin low"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queda poca insulina"
+          }
+        }
+      }
+    },
+    "Pump battery low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pump battery low"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería de la bomba baja"
+          }
+        }
+      }
+    },
+    "Automation off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automation off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo automático desactivado"
+          }
+        }
+      }
+    },
+    "Fingerstick needed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fingerstick needed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hace falta una glucemia capilar"
+          }
+        }
+      }
+    },
+    "Also an empty battery, an expired pod or a set that came off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also an empty battery, an expired pod or a set that came off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También batería agotada, pod caducado o set suelto"
+          }
+        }
+      }
+    },
+    "Their pump already alerts them. These alert you here; the first three mean insulin isn't going in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Their pump already alerts them. These alert you here; the first three mean insulin isn't going in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su bomba ya les avisa. Estas te avisan aquí; las tres primeras significan que no entra insulina."
+          }
+        }
+      }
+    },
     "Choose…" : {
       "localizations" : {
         "en" : {

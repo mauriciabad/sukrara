@@ -51,9 +51,18 @@ final class FakeCenter: NotificationPosting {
             "app.mauri.sukrara.alert", "app.mauri.sukrara.alert.relaxed", "app.mauri.sukrara.alert.muteOnly",
             "app.mauri.sukrara.muted",
         ]
-        #expect(ids == Set(plain + plain.map { $0 + ".treatment" } + plain.dropLast().map { $0 + ".update" }))
+        // and the wearer's pump alarms' (SPEC §8): no actions, its dismissal reaches the app
+        #expect(
+            ids
+                == Set(
+                    plain + plain.map { $0 + ".treatment" } + plain.dropLast().map { $0 + ".update" }
+                        + [AlertNotificationIDs.pumpCategory]))
         let categories = Notifier.categories(AlertText(language: .en))
         func actions(_ id: String) -> [String]? { categories.first { $0.identifier == id }?.actions.map(\.identifier) }
+        #expect(actions(AlertNotificationIDs.pumpCategory) == [])
+        #expect(
+            categories.first { $0.identifier == AlertNotificationIDs.pumpCategory }?.options.contains(
+                .customDismissAction) == true)
         // the order everywhere: Remind less / as usual, then Mute; the muted note only Unmute (no Change time)
         #expect(
             actions("app.mauri.sukrara.alert") == [

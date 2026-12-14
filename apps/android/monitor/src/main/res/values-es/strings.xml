@@ -22,6 +22,24 @@
     <string name="alert_headline_falling_fast">Bajada rápida</string>
     <string name="alert_headline_rising_fast">Subida rápida</string>
     <string name="alert_headline_no_data">Sin datos</string>
+    <!-- the wearer's pump alarms on a follower (contracts/alerts/SPEC.md §8, copy.json pump_headline / pump_body) -->
+    <string name="alert_headline_pump_stopped">Insulina detenida</string>
+    <string name="alert_headline_pump_blocked">Flujo de insulina bloqueado</string>
+    <string name="alert_headline_pump_empty">Sin insulina</string>
+    <string name="alert_headline_pump_insulin_low">Queda poca insulina</string>
+    <string name="alert_headline_pump_battery_low">Batería de la bomba baja</string>
+    <string name="alert_headline_pump_automation">Modo automático desactivado</string>
+    <string name="alert_headline_pump_bg">Hace falta una glucemia capilar</string>
+    <string name="alert_pump_delivery_stopped">Hay que reanudarla en la bomba</string>
+    <string name="alert_pump_battery_empty">Batería agotada · hay que cambiarla o cargarla</string>
+    <string name="alert_pump_pod_expired">Pod caducado · hay que cambiar el pod</string>
+    <string name="alert_pump_site_detached">El set se ha soltado · hay que cambiar el set</string>
+    <string name="alert_pump_occlusion">Hay que revisar la glucosa y cambiar el set o el pod</string>
+    <string name="alert_pump_insulin_empty">Hay que rellenar el reservorio o cambiar el pod</string>
+    <string name="alert_pump_insulin_low">Pronto habrá que rellenar el reservorio o cambiar el pod</string>
+    <string name="alert_pump_battery_low">Pronto habrá que cambiarla o cargarla</string>
+    <string name="alert_pump_automation_exit">Hay que reactivarlo en la bomba</string>
+    <string name="alert_pump_bg_required">Hay que introducirla en la bomba para seguir en automático</string>
     <string name="alert_headline_with_context">%1$s · %2$s</string>
     <string name="alert_context_eat_more">come más</string>
     <string name="alert_context_no_response">sin respuesta</string>
@@ -111,6 +129,7 @@
     <string name="monitor_channel_alarm_falling_fast">Bajando rápido (alarma)</string>
     <string name="monitor_channel_alarm_rising_fast">Subiendo rápido (alarma)</string>
     <string name="monitor_channel_alarm_no_data">Sin datos (alarma)</string>
+    <string name="monitor_channel_alert_pump">Alarmas de la bomba</string>
 
     <string name="monitor_notif_value">%1$s %2$s</string>
     <string name="monitor_notif_value_range">%1$s %2$s · %3$s</string>

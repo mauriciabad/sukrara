@@ -154,6 +154,51 @@ struct AlertText: Equatable {
         return base + (f.treated == 1 ? " · sigue tras la insulina" : " · sigue tras más insulina")
     }
 
+    /// A follower's notification title for the wearer's pump alarm (SPEC §8, copy.json `pump_headline`).
+    func pumpHeadline(_ k: PumpAlertKind) -> String {
+        let en = language == .en
+        switch k {
+        case .stopped: return en ? "Insulin stopped" : "Insulina detenida"
+        case .blocked: return en ? "Insulin flow blocked" : "Flujo de insulina bloqueado"
+        case .empty: return en ? "No insulin left" : "Sin insulina"
+        case .insulinLow: return en ? "Insulin low" : "Queda poca insulina"
+        case .batteryLow: return en ? "Pump battery low" : "Batería de la bomba baja"
+        case .automation: return en ? "Automation off" : "Modo automático desactivado"
+        case .bg: return en ? "Fingerstick needed" : "Hace falta una glucemia capilar"
+        }
+    }
+
+    /// Its body: what the wearer does on the pump, per pump alarm (copy.json `pump_body`; nil = not one a follower
+    /// hears).
+    func pumpBody(_ alarm: AlarmKind) -> String? {
+        let en = language == .en
+        switch alarm {
+        case .deliveryStopped: return en ? "Restart it on the pump" : "Hay que reanudarla en la bomba"
+        case .batteryEmpty:
+            return en ? "Battery empty · change or charge it" : "Batería agotada · hay que cambiarla o cargarla"
+        case .podExpired: return en ? "Pod expired · change the pod" : "Pod caducado · hay que cambiar el pod"
+        case .siteDetached:
+            return en ? "The set came off · change the set" : "El set se ha soltado · hay que cambiar el set"
+        case .occlusion:
+            return en
+                ? "Check glucose and change the set or pod" : "Hay que revisar la glucosa y cambiar el set o el pod"
+        case .insulinEmpty:
+            return en
+                ? "Refill the reservoir or change the pod" : "Hay que rellenar el reservorio o cambiar el pod"
+        case .insulinLow:
+            return en
+                ? "Refill the reservoir or change the pod soon"
+                : "Pronto habrá que rellenar el reservorio o cambiar el pod"
+        case .batteryLow: return en ? "Change or charge it soon" : "Pronto habrá que cambiarla o cargarla"
+        case .automationExit: return en ? "Turn it back on at the pump" : "Hay que reactivarlo en la bomba"
+        case .bgRequired:
+            return en
+                ? "Enter it on the pump to stay automatic"
+                : "Hay que introducirla en la bomba para seguir en automático"
+        case .pumpLinkLost, .sensorSignal, .other: return nil
+        }
+    }
+
     /// The muted note: "Lows muted" / "Until 10:42" (`MuteCopy`, contracts/alerts/copy.json).
     func mutedTitle(_ side: AlertSide) -> String { MuteCopy.notificationTitle(side, language) }
 

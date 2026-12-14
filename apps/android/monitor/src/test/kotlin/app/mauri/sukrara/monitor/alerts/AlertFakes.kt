@@ -8,6 +8,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
@@ -18,6 +19,8 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
@@ -84,6 +87,22 @@ class FakePresenter : AlertPresenter {
     override fun clear(group: AlertGroup) {
         slots.remove(group)
         log += "clear ${group.wire}"
+    }
+
+    /** The pump alarms' notifications (SPEC §8): what each kind shows, its posts and whose they were. */
+    val pump = linkedMapOf<PumpAlertKind, AlarmKind>()
+    val pumpLog = mutableListOf<String>()
+    val pumpWho = mutableListOf<String?>()
+
+    override fun showPump(kind: PumpAlertKind, cause: PumpAlarm, who: String?, silent: Boolean) {
+        pump[kind] = cause.kind
+        pumpLog += (if (silent) "show " else "ring ") + kind.wire
+        pumpWho += who
+    }
+
+    override fun clearPump(kind: PumpAlertKind) {
+        pump.remove(kind)
+        pumpLog += "clear ${kind.wire}"
     }
 }
 

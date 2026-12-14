@@ -25,6 +25,24 @@
     <string name="alert_headline_falling_fast">Falling fast</string>
     <string name="alert_headline_rising_fast">Rising fast</string>
     <string name="alert_headline_no_data">No data</string>
+    <!-- the wearer's pump alarms on a follower (contracts/alerts/SPEC.md §8, copy.json pump_headline / pump_body) -->
+    <string name="alert_headline_pump_stopped">Insulin stopped</string>
+    <string name="alert_headline_pump_blocked">Insulin flow blocked</string>
+    <string name="alert_headline_pump_empty">No insulin left</string>
+    <string name="alert_headline_pump_insulin_low">Insulin low</string>
+    <string name="alert_headline_pump_battery_low">Pump battery low</string>
+    <string name="alert_headline_pump_automation">Automation off</string>
+    <string name="alert_headline_pump_bg">Fingerstick needed</string>
+    <string name="alert_pump_delivery_stopped">Restart it on the pump</string>
+    <string name="alert_pump_battery_empty">Battery empty · change or charge it</string>
+    <string name="alert_pump_pod_expired">Pod expired · change the pod</string>
+    <string name="alert_pump_site_detached">The set came off · change the set</string>
+    <string name="alert_pump_occlusion">Check glucose and change the set or pod</string>
+    <string name="alert_pump_insulin_empty">Refill the reservoir or change the pod</string>
+    <string name="alert_pump_insulin_low">Refill the reservoir or change the pod soon</string>
+    <string name="alert_pump_battery_low">Change or charge it soon</string>
+    <string name="alert_pump_automation_exit">Turn it back on at the pump</string>
+    <string name="alert_pump_bg_required">Enter it on the pump to stay automatic</string>
     <string name="alert_headline_with_context">%1$s · %2$s</string>
     <string name="alert_context_eat_more">eat more</string>
     <string name="alert_context_no_response">no response</string>
@@ -133,6 +151,7 @@
     <string name="monitor_channel_alarm_falling_fast">Falling fast (alarm)</string>
     <string name="monitor_channel_alarm_rising_fast">Rising fast (alarm)</string>
     <string name="monitor_channel_alarm_no_data">No data (alarm)</string>
+    <string name="monitor_channel_alert_pump">Pump alarms</string>
 
     <!-- the glucose notification: %1$s = the value as the card shows it (number, LO or HI), %2$s = the trend arrow; no unit (the owner: obvious) -->
     <string name="monitor_notif_value">%1$s %2$s</string>

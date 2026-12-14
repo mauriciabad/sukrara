@@ -92,7 +92,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   gave stay read-only treatments with their exact amounts (and quiet highs as a logged dose); a bolus the pump can't say
   you gave shows as a pile of balls with "?" and never counts; automatic doses never become treatments and never quiet
   an alert. Settings › Insulin pump changes the shape, the rate's window, the badges, mode names, the line's icons and
-  the bands. The people who follow you (phone or Mac) see the same pump card, struck by the pump's own age.
+  the bands. The people who follow you (phone or Mac) see the same pump card, struck by the pump's own age, and hear
+  its alarms that stop insulin (delivery stopped, flow blocked, no insulin left), once each; insulin low, battery low,
+  automation off and fingerstick needed if they turn them on. Your own phone never rings them again.
   Android 17's Live Update shows active insulin with its rate and the pump's state as a live countdown
   (*Resumes in*) or count-up (*Paused for*, *Stopped for* in red); Android 16's adds active insulin after the glucose
   and a line for a pause, a stop, a mode or a bolus. *Active insulin beside the glucose* puts it in the chip, the root

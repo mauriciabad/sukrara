@@ -226,6 +226,8 @@ public struct AlertSettings: Equatable, Sendable {
     public var persistence = PersistenceSettings()
     public var night = NightSettings()
     public var escalation = EscalationSettings()
+    /// A follower's: the wearer's pump alarms this device sounds (SPEC §8; each device's own, never mirrored).
+    public var pump: Set<PumpAlertKind> = PumpAlertKind.defaults
     public var source = AlertSource.wearer
     /// Where her alarms ring (SPEC §2 "Alert sources"): each device's own, applied on her own devices only.
     public var rings: Set<AlertRinger> = []
@@ -324,7 +326,7 @@ extension AlertSettings: Codable {
         case v, on, alerts, muteAfterInsulin, muteFallingHigh, muteRisingLow, muteAfterCarbs, sounds,
             notificationActions
         case persistence
-        case night, escalation, source, rings
+        case night, escalation, pump, source, rings
     }
 
     private struct DynamicKey: CodingKey {
@@ -451,6 +453,7 @@ extension AlertSettings: Codable {
                 min: e["min"]?.number.map { Int(SettingsSpec.escalateMin.coerce($0)) } ?? escalation.min,
                 follow: e["follow"]?.bool ?? escalation.follow)
         }
+        if let p = root["pump"]?.string { pump = PumpAlertKind.decode(p) }
         if let s = root["source"]?.string.flatMap(AlertSource.init(rawValue:)) { source = s }
         if let r = root["rings"]?.string { rings = AlertRinger.parse(r) }
     }
@@ -474,6 +477,7 @@ extension AlertSettings: Codable {
         try encodeRules(into: &n, { night[$0] })
         try c.encode(persistence, forKey: .persistence)
         try c.encode(escalation, forKey: .escalation)
+        try c.encode(PumpAlertKind.encode(pump), forKey: .pump)
         try c.encode(source, forKey: .source)
         try c.encode(AlertRinger.wire(rings), forKey: .rings)
     }

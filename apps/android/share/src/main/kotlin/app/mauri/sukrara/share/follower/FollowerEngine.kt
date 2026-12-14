@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.WearerSource
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
@@ -232,6 +233,9 @@ class FollowerEngine(
      * until the alert runtime (one collector) takes them.
      */
     private val _alerts = Channel<AlertPayload>(Channel.UNLIMITED)
+
+    /** The wearer's pump alarms from the newest pump event, for this phone's pump alerts (contracts/alerts/SPEC.md §8). */
+    val pumpAlarms: StateFlow<PumpAlarmsNow?> get() = pump.alarms
 
     /** The wearer's `alert` events, for the follower's own alert runtime (which keeps its mute to itself). One collector. */
     val alerts: Flow<AlertPayload> = _alerts.receiveAsFlow()
@@ -681,6 +685,8 @@ class FollowerEngine(
         }
 
     private suspend fun wipeData(history: Boolean = true) {
+        // their pump's alarms are no longer this phone's to ring (contracts/alerts/SPEC.md §8)
+        pump.forget()
         if (history) {
             readingsRepo.deleteAll()
             treatments.deleteAll()

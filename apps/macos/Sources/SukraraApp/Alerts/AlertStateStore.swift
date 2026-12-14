@@ -21,6 +21,8 @@ struct AlertState: Codable, Equatable {
     /// #195: the groups whose alert the person dismissed or clicked away: they stay away until a ring, also after a
     /// relaunch (nil = none).
     var dismissed: Set<AlertGroup>?
+    /// SPEC §8: the follower's pump alerts up (what rang, what was dismissed), nil = none.
+    var pump: PumpAlerts.State?
 }
 
 /// Loads and saves `AlertState` (tests use an in-memory one).

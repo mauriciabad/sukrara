@@ -76,6 +76,8 @@ struct AlertsRangesPane: View {
                     .formFooter()
                 }
             }
+            // SPEC §8: the wearer's pump alarms that ring here, this Mac's own (never mirrored), while it follows someone
+            if model.linkSource { theirPumpSection }
             // each quiet rule: its switch and what it is set to; Details… opens its length and what it does
             Section(L10n.t("Quiet times")) {
                 ForEach(QuietRuleKind.allCases, id: \.self) { quietRow($0) }
@@ -147,6 +149,54 @@ struct AlertsRangesPane: View {
                 model: model, kind: kind, controller: controller,
                 readOnly: model.alertsMirrored && kind != .noData
             ) { editing = nil }
+        }
+    }
+
+    /// *Their Pump* (SPEC §8): one switch per kind of the wearer's pump alarms, titled by its notification's headline;
+    /// the first three (insulin isn't going in) are on by default.
+    @ViewBuilder private var theirPumpSection: some View {
+        Section {
+            ForEach(PumpAlertKind.allCases, id: \.self) { kind in
+                Toggle(isOn: pumpBinding(kind)) {
+                    Text(Self.pumpKindName(kind))
+                    if kind == .stopped {
+                        Text(L10n.t("Also an empty battery, an expired pod or a set that came off"))
+                    }
+                }
+                .disabled(!model.alerts.settings.on)
+            }
+        } header: {
+            Text(L10n.t("Their Pump"))
+        } footer: {
+            Text(
+                L10n.t(
+                    "Their pump already alerts them. These alert you here; the first three mean insulin isn't going in."
+                )
+            )
+            .formFooter()
+        }
+    }
+
+    private func pumpBinding(_ kind: PumpAlertKind) -> Binding<Bool> {
+        Binding(
+            get: { model.alerts.settings.pump.contains(kind) },
+            set: { on in
+                model.alerts.update { s in
+                    if on { s.pump.insert(kind) } else { s.pump.remove(kind) }
+                }
+            })
+    }
+
+    /// A pump alarm kind's name: its notification's headline (contracts/alerts/copy.json `pump_headline`).
+    static func pumpKindName(_ k: PumpAlertKind) -> String {
+        switch k {
+        case .stopped: L10n.t("Insulin stopped")
+        case .blocked: L10n.t("Insulin flow blocked")
+        case .empty: L10n.t("No insulin left")
+        case .insulinLow: L10n.t("Insulin low")
+        case .batteryLow: L10n.t("Pump battery low")
+        case .automation: L10n.t("Automation off")
+        case .bg: L10n.t("Fingerstick needed")
         }
     }
 

@@ -417,7 +417,9 @@ the hub's own rows: an interval keeps its rate (the floor line) where a 5-minute
   today lacks the week behind them, so it takes them as sent and draws the same shape.
 - `rows`: what the card needs now, in the chunk rows' shapes (below): `dose` and `ivl` of the last 75 min (the rate's
   longest window and holding's 15 min), `mode` the modes running then (or ended in those 75 min), `part` each kind's
-  newest session. With them a
+  newest session, `alarm` every alarm open now and those that ended in those 75 min (the newest event is the whole
+  truth of now: an alarm it doesn't list as open is over; a follower's pump alarms, [alerts SPEC](../alerts/SPEC.md)
+  §8). With them a
   follower works out the rate, holding and the slots with its own (mirrored) settings, before any chunk arrives.
 - `{"v":4,"type":"pump"}` (no `src`): the wearer has no pump source any more; followers drop the pump card (its rows
   stay in their history).
@@ -455,8 +457,12 @@ hour at most every *Upload interval*).
   update covering its hour. It stores them like any source ([contracts/pump](../pump/README.md) "The stores") and
   keeps the newest event across restarts; a change of whose glucose forgets them.
 - The card is the wearer's: the same renderer, struck by the pump's own age; the mirrored *Settings › Pump* rows
-  ([Settings](#settings--v2-addition-2026-10-21-round-f28)) apply with *Settings from: Wearer*. Pump alarms for
-  followers come later through the alert event (docs/54 P2), as new kinds.
+  ([Settings](#settings--v2-addition-2026-10-21-round-f28)) apply with *Settings from: Wearer*.
+- **Pump alarms** (docs/54 P2, [alerts SPEC](../alerts/SPEC.md) §8): the follower reads them from the newest pump
+  event (its open `alarm` rows and the status's `alarm`, judged old by `src` from `t`), never from the `alert` event:
+  the pump event is replaceable (a follower that connects later still learns of an alarm that is going on; an `alert`
+  event is ephemeral and ignored after 10 min) and carries the pump's own time, so old pump data is judged as the card
+  strikes it. The wearer's phone sends them and never rings them; each follower's own settings decide what sounds.
 
 ## Version notice — frozen, 2026-11-23 (#262)
 

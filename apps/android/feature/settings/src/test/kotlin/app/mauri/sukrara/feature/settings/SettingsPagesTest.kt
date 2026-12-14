@@ -83,6 +83,8 @@ class SettingsPagesTest {
             "alerts.escalation.on",
             "alerts.escalation.min",
             "alerts.escalation.follow",
+            // Settings › Alerts › Their pump (a follower's, SPEC §8)
+            "alerts.pump",
             // Settings › Alerts › Night alerts and each alert's night page (#38)
             "alerts.night.on",
             "alerts.night.from",

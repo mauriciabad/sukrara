@@ -64,6 +64,17 @@
     <string name="st_escalation_follow">When they don\'t answer a very low</string>
     <string name="st_escalation_follow_summary">Alert me, also when muted here, if nobody answers it on their phone</string>
     <string name="st_escalation_footer">An answer is a tap or a swipe on the alert, opening the app, a button on it, Mute all or carbs logged.</string>
+    <!-- a follower's pump alarms (contracts/alerts/SPEC.md §8) -->
+    <string name="st_pump_alarms_title">Their pump</string>
+    <string name="st_pump_alarms_footer">Their pump already alerts them. These alert you here; the first three mean insulin isn\'t going in.</string>
+    <string name="st_pump_alarm_pump_stopped">Insulin stopped</string>
+    <string name="st_pump_alarm_pump_stopped_summary">Also an empty battery, an expired pod or a set that came off</string>
+    <string name="st_pump_alarm_pump_blocked">Insulin flow blocked</string>
+    <string name="st_pump_alarm_pump_empty">No insulin left</string>
+    <string name="st_pump_alarm_pump_insulin_low">Insulin low</string>
+    <string name="st_pump_alarm_pump_battery_low">Pump battery low</string>
+    <string name="st_pump_alarm_pump_automation">Automation off</string>
+    <string name="st_pump_alarm_pump_bg">Fingerstick needed</string>
     <string name="st_actions_title">Notification buttons</string>
     <string name="st_action_mute">Mute for</string>
     <string name="st_action_relax">Remind less: every</string>

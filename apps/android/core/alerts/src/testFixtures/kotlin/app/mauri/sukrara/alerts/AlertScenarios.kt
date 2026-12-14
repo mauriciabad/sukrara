@@ -7,7 +7,11 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendRate
 import app.mauri.sukrara.core.model.TrendSetting
+import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.AutomaticDose
+import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
+import app.mauri.sukrara.core.model.pump.PumpFresh
 import app.mauri.sukrara.core.testing.Contracts
 import java.io.File
 import java.time.Instant
@@ -82,6 +86,9 @@ object AlertScenarios {
          */
         val sound: Boolean = false,
     )
+
+    /** The scenarios' pump source sends every minute (SPEC §7): its data is old 5 min after its `t`. */
+    private const val PUMP_EVERY_S = 60L
 
     /** A whole minute. */
     private const val T0 = 1_760_000_040L
@@ -270,6 +277,17 @@ object AlertScenarios {
             }
 
             else -> {
+                // a follower's pump alarm kind (SPEC §8): `pump_blocked=off`
+                PumpAlertKind.fromWire(k)?.let { pk ->
+                    return s.copy(
+                        pump =
+                            when (v) {
+                                "on" -> s.pump + pk
+                                "off" -> s.pump - pk
+                                else -> error("unknown setting $kv")
+                            },
+                    )
+                }
                 val night = k.startsWith("night.")
                 val key = k.removePrefix("night.")
                 val kind = requireNotNull(AlertKind.fromWire(key.substringBefore('.'))) { "unknown setting $kv" }
@@ -410,6 +428,48 @@ object AlertScenarios {
                 val kinds = AlertKind.entries.filter { it.wire in now }.joinToString("+") { it.wire }
                 note(prefix + "wrist " + kinds.ifEmpty { "none" })
             }
+        }
+
+        // SPEC §8: the wearer's pump (its alarms, whether its events flow and how late) and the follower's pump alerts,
+        // run in every scenario that has an `alarm` or `pump` line (its own Mute all: `follower mute all`)
+        val pumpAlarms = mutableListOf<PumpAlarm>()
+        var pumpFlow = false
+        var pumpSaid = false
+        var pumpGone = false
+        var pumpLate = 0L
+        var nextPumpEvent: Long? = null
+        var pumpMuteAll = 0L
+        var pumpAlerts = PumpAlerts()
+
+        fun pumpSaw(effects: List<PumpAlertEffect>) =
+            effects.forEach { e ->
+                when (e) {
+                    is PumpAlertEffect.Ring -> note("follower ${Headlines.pump(e.kind)}")
+                    is PumpAlertEffect.Show -> if (sc.shows) note("follower show ${Headlines.pump(e.kind)}")
+                    is PumpAlertEffect.Clear -> note("follower clear ${e.kind.wire}")
+                }
+            }
+
+        fun pumpKinds() = if (s.on) s.pump else emptySet()
+
+        fun pumpEvaluate() = pumpSaw(pumpAlerts.evaluate(pumpKinds(), pumpMuteAll, t))
+
+        // the wearer's pump event reaching the follower now: the alarms the pump had at its `t`
+        fun pumpSend() {
+            val at = t - pumpLate * 60
+            pumpAlerts.feed(
+                if (pumpGone) {
+                    PumpAlarmsNow.NoPump
+                } else {
+                    PumpAlarmsNow(
+                        at,
+                        PumpFresh.staleAfterS(PUMP_EVERY_S, 0),
+                        pumpAlarms.filter { it.t <= at && (it.cleared ?: Long.MAX_VALUE) > at }.map { it.copy(cleared = null) },
+                    )
+                },
+            )
+            pumpEvaluate()
+            nextPumpEvent = if (pumpFlow && !pumpGone) t + PUMP_EVERY_S else null
         }
 
         // the follower's own no_data isn't run (SPEC §7)
@@ -620,6 +680,32 @@ object AlertScenarios {
                     }
 
                     "pump" -> {
+                        if (w[1] in setOf("on", "stops", "late", "none")) {
+                            pumpSaid = true
+                            when (w[1]) {
+                                "on" -> {
+                                    pumpFlow = true
+                                    pumpLate = 0
+                                }
+
+                                "late" -> {
+                                    pumpFlow = true
+                                    pumpLate = w[2].toLong()
+                                }
+
+                                "stops" -> {
+                                    pumpFlow = false
+                                    nextPumpEvent = null
+                                }
+
+                                "none" -> {
+                                    pumpFlow = false
+                                    pumpGone = true
+                                }
+                            }
+                            if (pumpFlow || pumpGone) pumpSend()
+                            return@forEach
+                        }
                         // `pump <u> <source> [<field>=<value>…]`: an insulin record from a pump or a loop through the
                         // automatic-dose guard: a bolus she gave is logged as rapid insulin, an automatic dose never
                         // reaches the treatment log (SPEC §2 "Automatic doses")
@@ -628,6 +714,24 @@ object AlertScenarios {
                             doses += TreatmentKind.RAPID to wall()
                             wearerDid(wearer(AlertInput.Treatments(doses())))
                         }
+                    }
+
+                    // the wearer's pump raises or clears an alarm (SPEC §8): sent at once while its events flow
+                    "alarm" -> {
+                        val kind = requireNotNull(AlarmKind.of(w[1])) { "unknown pump alarm: $ev" }
+                        if (w.getOrNull(2) == "cleared") {
+                            val i = pumpAlarms.indexOfLast { it.kind == kind && it.cleared == null }
+                            require(i >= 0) { "no open alarm to clear: $ev" }
+                            pumpAlarms[i] = pumpAlarms[i].copy(cleared = t)
+                        } else {
+                            val ago = if (w.getOrNull(2) == "started") w[3].toLong() else 0L
+                            pumpAlarms += PumpAlarm(kind, kind.id, t - ago * 60)
+                        }
+                        if (!pumpSaid) {
+                            pumpSaid = true
+                            pumpFlow = true
+                        }
+                        if (pumpFlow) pumpSend()
                     }
 
                     "delete" -> {
@@ -679,6 +783,31 @@ object AlertScenarios {
                     }
 
                     "follower" -> {
+                        // the follower's pump alerts (SPEC §8), also without `mirror`
+                        when {
+                            w[1] == "restart" -> {
+                                val saved = PumpAlerts.decode(PumpAlerts.encode(pumpAlerts.snapshot()))
+                                pumpAlerts = PumpAlerts(saved)
+                                pumpAlerts.resume().forEach { note("follower resume ${it.kind.wire}") }
+                                return@forEach
+                            }
+
+                            w[1] == "swipe" && PumpAlertKind.fromWire(w[2]) != null -> {
+                                pumpAlerts.seen(PumpAlertKind.fromWire(w[2])!!)
+                                return@forEach
+                            }
+
+                            w[1] == "mute" && w[2] == "all" -> {
+                                pumpMuteAll = allEnd(w, 3, t)
+                                pumpEvaluate()
+                            }
+
+                            w[1] == "unmute" && w[2] == "all" -> {
+                                pumpMuteAll = 0
+                                pumpEvaluate()
+                            }
+                        }
+                        if (!sc.mirror && w[1] in setOf("mute", "unmute") && w[2] == "all") return@forEach
                         require(sc.mirror) { "follower event without mirror: $ev" }
                         when (w[1]) {
                             "lock", "unlock" -> {
@@ -728,6 +857,7 @@ object AlertScenarios {
                         s = w.drop(1).filterNot(::annotates).fold(s) { acc, kv -> set(acc, kv) }
                         follow(AlertInput.Settings(followerSettings()))
                         wearerDid(wearer(AlertInput.Settings(s)))
+                        pumpEvaluate()
                     }
 
                     // the process restarts: the device resumes from its saved state and last reading
@@ -739,6 +869,11 @@ object AlertScenarios {
                         error("unknown event: $ev")
                     }
                 }
+            }
+            if (nextPumpEvent.let { it != null && it <= t }) {
+                pumpSend()
+            } else if (pumpAlerts.nextCheckAt(pumpMuteAll, t - 1).let { it != null && it <= t }) {
+                pumpEvaluate()
             }
             val due = nextReading
             if (sensorOn && due != null && due <= t) {
@@ -763,6 +898,8 @@ object AlertScenarios {
                     nextReading?.takeIf { sensorOn },
                     timer,
                     followerTimer?.takeIf { sc.mirror },
+                    nextPumpEvent,
+                    pumpAlerts.nextCheckAt(pumpMuteAll, t),
                 ).filter { it > t }.minOrNull()
                     ?: break
         }
@@ -796,6 +933,18 @@ object Headlines {
             AlertKind.FALLING_FAST -> "Falling fast"
             AlertKind.RISING_FAST -> "Rising fast"
             AlertKind.NO_DATA -> "No data"
+        }
+
+    /** SPEC §8's English headlines of the follower's pump alarms. */
+    fun pump(k: PumpAlertKind): String =
+        when (k) {
+            PumpAlertKind.STOPPED -> "Insulin stopped"
+            PumpAlertKind.BLOCKED -> "Insulin flow blocked"
+            PumpAlertKind.EMPTY -> "No insulin left"
+            PumpAlertKind.INSULIN_LOW -> "Insulin low"
+            PumpAlertKind.BATTERY_LOW -> "Pump battery low"
+            PumpAlertKind.AUTOMATION -> "Automation off"
+            PumpAlertKind.BG -> "Fingerstick needed"
         }
 
     fun english(k: AlertKind, treated: Int, escalated: Boolean = false): String {

@@ -43,6 +43,17 @@ final class RecordingNotifier: AlertNotifying {
     /// The "stopped monitoring" notes, in order (nil = removed).
     var monitoring: [String?] = []
     func monitoringStopped(_ reason: String?) { monitoring.append(reason) }
+    /// The pump alarms' posts and clears (SPEC §8), in order: `ring` / `show` with the cause, `clear`.
+    enum PumpCall: Equatable {
+        case ring(PumpAlertKind, AlarmKind)
+        case show(PumpAlertKind, AlarmKind)
+        case clear(PumpAlertKind)
+    }
+    var pumpCalls: [PumpCall] = []
+    func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {
+        pumpCalls.append(sound ? .ring(kind, cause.kind) : .show(kind, cause.kind))
+    }
+    func clearPump(_ kind: PumpAlertKind) { pumpCalls.append(.clear(kind)) }
 }
 
 final class MemoryAlertStore: AlertStateStoring {

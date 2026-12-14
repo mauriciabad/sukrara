@@ -7,6 +7,7 @@ import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.alerts.AlertState
+import app.mauri.sukrara.alerts.PumpAlertsState
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.storage.SettingSpec
@@ -39,6 +40,8 @@ data class AlertRecord(
     val dismissed: Set<AlertGroup> = emptySet(),
     /** #248: the groups on the wrist (their last ring found the phone locked, no unlock since), also after a restart. */
     val wrist: Set<AlertGroup> = emptySet(),
+    /** A follower's pump alarms up (SPEC §8): the same alarm never rings twice, a swiped one stays away. */
+    val pump: PumpAlertsState? = null,
 )
 
 /** [SensorWindow] as saved. */

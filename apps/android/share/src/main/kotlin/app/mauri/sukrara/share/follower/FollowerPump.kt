@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.share.follower
 
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
@@ -13,6 +14,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
@@ -39,6 +43,14 @@ class FollowerPump(private val hub: PumpAttach) {
     private var updates: Channel<PumpUpdate>? = null
     private var job: Job? = null
     private val waiting = ArrayDeque<PumpUpdate>()
+    private val _alarms = MutableStateFlow<PumpAlarmsNow?>(null)
+
+    /**
+     * The wearer's pump alarms as the newest pump event says them (contracts/alerts/SPEC.md §8): what this phone's pump
+     * alerts read; null = no pump event heard in this run (nothing changes). [stop] keeps it (a connection that ends
+     * says nothing about the pump); [forget] drops it.
+     */
+    val alarms: StateFlow<PumpAlarmsNow?> = _alarms.asStateFlow()
 
     /** Hosted in [scope] (the connection's): [newest] (the record's newest pump event) brings the source back. */
     fun start(
@@ -56,7 +68,13 @@ class FollowerPump(private val hub: PumpAttach) {
         waiting.clear()
     }
 
+    /** Another person, or *Stop following*: their pump's alarms are no longer this phone's to ring. */
+    fun forget() {
+        _alarms.value = null
+    }
+
     fun onPump(p: PumpPayload) {
+        _alarms.value = PumpWire.alarmsNow(p)
         val i = PumpWire.info(p)
         val u = PumpWire.update(p)
         if (i == null || u == null) {

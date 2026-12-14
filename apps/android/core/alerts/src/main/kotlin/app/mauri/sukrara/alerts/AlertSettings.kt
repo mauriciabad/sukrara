@@ -171,6 +171,8 @@ data class AlertSettings(
     val persistence: Persistence = Persistence(),
     val night: NightProfile = NightProfile(),
     val escalation: Escalation = Escalation(),
+    /** A follower's: the wearer's pump alarms this device sounds (SPEC §8; each device's own, never mirrored). */
+    val pump: Set<PumpAlertKind> = PumpAlertKind.DEFAULTS,
     val source: AlertSource = AlertSource.WEARER,
     /** Where her alarms ring (SPEC §2 "Alert sources"): each device's own, applied on her own devices only. */
     val rings: Set<AlertRinger> = emptySet(),

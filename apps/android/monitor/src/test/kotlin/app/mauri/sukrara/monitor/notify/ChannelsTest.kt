@@ -25,6 +25,8 @@ class ChannelsTest {
                 "pen.check",
                 "treatment.draft",
                 "libreview.maintenance",
+                // a follower's pump alarms (contracts/alerts/SPEC.md §8)
+                "alert.pump",
             ) +
                 Channels.ALERT_KINDS.map { "alert.$it" } + Channels.ALERT_KINDS.map { "alert_alarm.$it" }
         assertEquals(expected.sorted(), ids.sorted())
@@ -68,6 +70,7 @@ class ChannelsTest {
                 Channels.Kind.ALERT -> assertEquals(spec.id, Channels.Group.ALERTS, spec.group)
                 Channels.Kind.ALARM -> assertEquals(spec.id, Channels.Group.ALERTS_ALARM, spec.group)
                 Channels.Kind.INFO -> assertEquals(spec.id, Channels.Group.INFO, spec.group)
+                Channels.Kind.PUMP -> assertEquals(spec.id, Channels.Group.ALERTS, spec.group)
             }
         }
         assertEquals(listOf("alerts", "alerts_alarm", "info"), Channels.Group.entries.map { it.id })

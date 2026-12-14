@@ -580,18 +580,32 @@ public final class AppModel {
             followPump = (info, u)
             followPumpSource = nil
             syncFollowPump()
+            syncPumpAlarms()
         case .update(let u):
             if u.status != nil, let info = followPump?.info { followPump = (info, u) }
             followPumpSource?.send(u)
+            if u.status != nil { syncPumpAlarms() }
         case .detach:
             followPump = nil
             dropFollowPump()
+            // the wearer has no pump any more: what is up goes (SPEC §8)
+            if followsSource { alerts?.pumpAlarms(.noPump) }
         case .forget:
             followPump = nil
             dropFollowPump()
+            alerts?.setPumpFollowing(false)
             // another person's pump: its rows go (Android's `PumpHubImpl.forget`), unless this Mac reads a pump of its own
             if pumpHub.feeds.isEmpty, let store = pumpStore { Task { try? await store.removeAll() } }
         }
+    }
+
+    /// SPEC §8: the wearer's pump alarms ring here only while this Mac follows a Sukrara (the link is the source and
+    /// following); the newest pump event's open alarms feed them.
+    private func syncPumpAlarms() {
+        // only once the follow's state is known: a pump event before the first snapshot never ends what was up
+        guard let alerts, followerKnown else { return }
+        alerts.setPumpFollowing(followMonitoring)
+        if let pump = followPump, let now = PumpAlarmsNow.of(pump.latest, info: pump.info) { alerts.pumpAlarms(now) }
     }
 
     /// The follow's pump source is in the hub exactly while the link is the source and the wearer has a pump.
@@ -730,6 +744,7 @@ public final class AppModel {
         syncLibreLinkUp()
         syncCareLink()
         syncFollowPump()
+        syncPumpAlarms()
         monitoringChanged(from: wasMonitoring)
         if let alerts { alerts.setMirroring(followMonitoring && alerts.settings.source == .wearer) }
         applyTreatments()
