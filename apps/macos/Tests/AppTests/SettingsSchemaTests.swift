@@ -66,6 +66,13 @@ import Testing
             t("statusbar.macValue", MacSettings.menubarValue), t("statusbar.macColor", MacSettings.menubarColor),
             t("statusbar.macTrend", MacSettings.menubarTrend),
             t("statusbar.macPillCorners", MacSettings.menubarPillCorners),
+            t("pump.user", MacSettings.pumpUser), t("pump.shape", MacSettings.pumpShape),
+            t("pump.rateCorrections", MacSettings.pumpCorrections), n(MacSettings.pumpWindow),
+            t("pump.rateFull", MacSettings.pumpFull), n(MacSettings.pumpFixed),
+            t("pump.badgeFormat", MacSettings.pumpBadges), t("pump.modeNames", MacSettings.pumpModeNames),
+            t("pump.lineIcons", MacSettings.pumpIcons), t("pump.lineIconKinds", MacSettings.pumpIconKinds),
+            t("pump.bands", MacSettings.pumpBands), t("pump.flow", MacSettings.pumpFlow),
+            t("pump.iobBeside", MacSettings.menubarPumpIob),
         ]
 
     /// The schema's rows as JSON (the defaults and values the generated spec doesn't carry), by id.
@@ -137,6 +144,8 @@ import Testing
             {
                 if info.type == "order" {
                     #expect(Set(v.split(separator: ",").map(String.init)) == Set(values), "\(t.id)")
+                } else if info.type == "set" {
+                    #expect(Set(v.split(separator: ",").map(String.init)).isSubset(of: Set(values)), "\(t.id)")
                 } else {
                     #expect(values.contains(v), "\(t.id) default \(v)")
                 }
@@ -206,6 +215,12 @@ import Testing
             "placeOverride": PlaceOverride.allCases.map(\.rawValue),
             "markKind": MarkShow.kinds,
             "markPart": MarkShow.allParts,
+            "pumpShape": PumpShapeKind.allCases.map(\.rawValue),
+            "pumpFull": ["usual", "fixed"],
+            "pumpBadges": BadgeFormat.allCases.map(\.rawValue),
+            "pumpIcon": PumpLook.iconOptions.map(\.rawValue),
+            "pumpBand": PumpLook.bandOptions.map(\.rawValue),
+            "pumpMode": PumpLook.modes.map(\.id),
         ]
         var checked = Set(lists.keys)
         for (name, values) in lists { #expect(values == Self.option(name), "\(name)") }
@@ -222,6 +237,8 @@ import Testing
             Self.rows["graph.lastPlace"]?["values"] as? [String]
                 == LastPlace.allCases.filter { $0 != .off }.map(\.rawValue))
         #expect(Self.rows["general.unit"]?["values"] as? [String] == GlucoseUnit.allCases.map(\.rawValue))
+        #expect(MacSettings.pumpIconKinds.defaultValue == PumpLook.kindsText(PumpLook.icons))
+        #expect(MacSettings.pumpBands.defaultValue == PumpLook.bandsText(PumpBands.defaults))
         #expect(Self.rows["graph.sensorTime.place"]?["values"] as? [String] == PlaceOverride.allCases.map(\.rawValue))
         // the places that can differ from the menu bar (docs/38): the widgets alone
         for id in ["graph.hours.place", "graph.sensorTime.place"] {

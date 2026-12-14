@@ -1776,8 +1776,8 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   slot, alone the grey octagon with ❙❙ or the red octagon with "stopped"); a mode alone its icon over the number;
   old data grey and struck with "22m ago"; no data one dashed ring with "--"; no live rate the neutral form with no
   rate line; a bolus alone the outside ring filling with "3.0 of 6.5u"; an extended bolus alone the outside ring with
-  its time left; iLet (no active insulin sent) no shape. Shape and *Full at* are renderer inputs
-  (`CardStyle.pumpShape` / `pumpFullFixed`); their settings come with S1 / S2.
+  its time left; iLet (no active insulin sent) no shape. Shape and *Full at* are settings (`pump.shape`,
+  `pump.rateFull` / `pump.rateFixed`; the page comes with S2).
 - **The pump's states in the header slots** (G2, `PumpSlots` on both apps; contracts/graph/pump/slots.json): beside
   the shape, slot 2 shows the most important state, else her main metric (the 7-day ring) at full strength; slot 3
   (only where three fit: the 332×138 widget; the panel and the notification fit two) the second state, else the
@@ -1822,8 +1822,10 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   dots, the half-shield), manual (grey, the hand, a manual temp basal's "50%"), more insulin (amber, the rocket), less
   insulin (violet, the runner), sleep (indigo, the moon); an extended bolus's slow part as a 2 dp insulin-blue stretch
   from its ▼, a chevron at the plot's edge while it runs, a tick where it ended. A mode resuming after a pause inside
-  it shows no second icon. Insulin flowing normally is a thin line only with `GraphStyle.pumpFlow` (off; S1 adds the
-  setting), and a pump card's treatments draw no mute line (`pumpMuteLines` off, docs/50; S1). The band gives way
+  it shows no second icon. Insulin flowing normally is a thin line only with `pump.flow` (off); each state's icon
+  shows while `pump.lineIcons` and its kind in `pump.lineIconKinds` are on (all by default); a pump user's
+  treatments draw no mute line because the pump defaults take every kind's line off in *Treatments on the graph*
+  (`graph.marks`, docs/50). The band gives way
   where the plot would drop under 56 dp (the 332×138 combined widget, the notification's chart; decided from the size
   alone, floor.json `surfaces`): the shape keeps the number. Automatic doses are never marks. TalkBack / VoiceOver add
   "Active insulin 6.2 units, pump holding insulin back" (and "extended bolus going in") after the chart's summary.
@@ -1835,7 +1837,7 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   then red); automation limited and manual lay a fine hexagonal dot screen in each area's colour (no tint, no fade:
   insulin still flows); sleep a faint indigo; the pump holding basal back half the pause's fade. Where states overlap
   the highest shows: stopped, paused, limited, manual, more, less, sleep, holding. On by default: less, more, paused,
-  stopped, limited, manual; sleep and holding off (`GraphStyle.pumpBands`; S1 makes each a setting under Chart). The
+  stopped, limited, manual; sleep and holding off (`pump.bands`, one setting per state, paused and stopped together). The
   blends are computed on each range area's colour and drawn at its own opacity, so they look the same on any
   background; a Mac tinted widget (a mask) gets a plain tint for less / more.
 - **The parts she looks after, stacked on the sensor badge** (G6, `PumpBadges` / `PumpDent` on both apps;
@@ -1854,7 +1856,8 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   jumps with the data. Icons in opaque colours, centred by their ink. TalkBack / VoiceOver say one sentence per badge
   after the sensor's ("Infusion set 1 day late", "Insulin left 112 units, 2 days", "Pump battery 40%, charging").
   Tapping the stack does what tapping the chart does today; its box (`chart.pump.badges`) is where S3's Pump page
-  will open.
+  will open. What insulin and battery say is `pump.badgeFormat`: both (units first, the default), units, time left,
+  or both with the time first ("2d · 112u"); a badge with only one of them says that one.
 - **The treatment row's pump marks** (G5, `PumpMarks` on both apps; contracts/graph/pump/marks.json, labels/labels.json):
   on a pump card the treatment row also carries the pump's own entries and alarms, none of them a treatment (never
   counted, never in the last-treatment slot, never quiets an alert, no mute line). A bolus the pump doesn't know went
@@ -1874,6 +1877,14 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   the window ("pump alarm: insulin stopped"). The entries come from the pump's status (its current or last bolus: S4 /
   I2 bring older ones with the stored bolus details); the debug pump's `bolus-uncertain`, `meal-less|usual|more`,
   `signal-lost`, `stopped` and `enter-bg` draw them.
+- **Settings › Pump** (S1, contracts/settings/settings.json section `pump`; Android `GraphSettings.Pump` →
+  `GraphConfig.pump` (`PumpLook`), Mac `MacSettings.pump*` → `GraphConfig.pump`): the shape, *Automatic corrections*,
+  *Time counted* (15 / 30 / 60 min), *Full at* (twice her usual or a fixed rate), the badge format, her names for the
+  modes (a slot shows hers instead of her system's word when the mode has no value), the floor line's icons (all, and
+  one per state), the bands per state, insulin flowing, active insulin beside the glucose (S5 shows it) and *I use an
+  insulin pump* (whose yes takes every treatment's mute line off). Every card reads them through its config and the
+  pump logic through `PumpParams` (the day starting at `alerts.night.to`); the mirrored ones follow *Settings from*
+  (PROTOCOL-v2 "Settings"). The page itself comes with S2.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which

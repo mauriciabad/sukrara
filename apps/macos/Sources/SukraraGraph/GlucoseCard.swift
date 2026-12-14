@@ -273,7 +273,7 @@ public enum GlucoseCard {
         guard let p = st.pump else { return [] }
         let total = pill ? min(n, 2) : n
         let ground = pumpGround(st, pal)
-        let states = PumpSlots.of(p, now: Int64(now), unit: st.unit, words: st.words)
+        let states = PumpSlots.of(p, now: Int64(now), unit: st.unit, words: st.words, names: st.pumpModeNames)
         let logged = st.last == .off ? nil : pumpLast(last)
         var ringItems: [SlotItem] = rings.map { (i, s, m) in .metric(s, m, emphasis: Slots.emphasis(i, s)) }
         if logged == nil, st.last != .off, let (s, m) = fallback {

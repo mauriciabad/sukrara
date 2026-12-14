@@ -70,7 +70,7 @@ enum PumpBadges {
     }
 
     /// Every part with something to show, bottom up (site, insulin, battery, the controller phone only when low).
-    static func items(_ parts: [PumpCard.Part], words w: CardWords) -> [Item] {
+    static func items(_ parts: [PumpCard.Part], words w: CardWords, format: BadgeFormat = .both) -> [Item] {
         let pw = w.parts
         let dw = w.drawn.durations
         var out: [Item] = []
@@ -92,7 +92,7 @@ enum PumpBadges {
                 let time =
                     (p.units ?? 1) > 0 && (p.units != nil || p.atLeast == nil)
                     ? p.leftS.map { Durations.whole(Int($0 / 60), dw) } : nil
-                let text = [amount, time].compactMap { $0 }.joined(separator: " · ")
+                let text = format.text(amount, time)
                 guard !text.isEmpty else { continue }
                 let fill =
                     p.leftS.map { min(1, Double($0) / Double(fullS)) } ?? p.units.map { min(1, $0 / 200) } ?? 0.5
@@ -108,7 +108,7 @@ enum PumpBadges {
                 out.append(
                     Item(
                         kind: kind, icon: kind == .battery ? .battery : .phone,
-                        text: [level, time].compactMap { $0 }.joined(separator: " · "), level: lv,
+                        text: format.text(level, time), level: lv,
                         fill: min(1, max(0, pct / 100)), charging: p.charging, spoken: pw.battery(p, w)))
             }
         }

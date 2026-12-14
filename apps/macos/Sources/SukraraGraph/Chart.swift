@@ -56,11 +56,8 @@ enum GlucoseGraph {
         // is there only when a point or a mute line is drawn in it.
         // A window longer than `labelsMaxS` (zoomed far out, a long widget) shows no treatment labels: they would be
         // meaningless crowds (the user, 2026-10-21); points and mute lines follow the settings as always.
-        let show0 = st.window > Self.labelsMaxS ? st.marks.withoutLabels() : st.marks
-        // a pump user's treatments draw no mute line by default: the active-insulin area says the same (docs/50)
-        let show =
-            pump != nil && !st.pumpMuteLines
-            ? MarkShow.kinds.reduce(show0) { $0.with($1, MarkShow.line, false) } : show0
+        // (a pump user's mute lines are off by her settings: the pump defaults take them off, `PumpLook.marks`)
+        let show = st.window > Self.labelsMaxS ? st.marks.withoutLabels() : st.marks
         // the pump's band under the plot, where the plot keeps PumpArea.minPlotDp beside it (decided from the size)
         let pumpChart = pump?.chart
         let band = pumpChart != nil && PumpArea.fits(area.height, d: d, t: t)
@@ -79,7 +76,8 @@ enum GlucoseGraph {
             } : []
         // the pump's parts stacked on the sensor badge, and the dent they take from the bottom part (`PumpDent`): a
         // pump card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
-        let partItems = labels ? pump.map { PumpBadges.items($0.parts, words: st.words) } ?? [] : []
+        let partItems =
+            labels ? pump.map { PumpBadges.items($0.parts, words: st.words, format: st.pumpBadges) } ?? [] : []
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         let alarms = (pumpChart?.alarms ?? []).filter { TimeInterval($0.t) >= from && TimeInterval($0.t) <= end }
         let lane =
@@ -440,7 +438,7 @@ enum GlucoseGraph {
                 ctx, card: pump, chart: pumpChart, from: Int64(from), end: Int64(end), left: left, right: right,
                 plotBottom: plotBottom, valuesX: right + Self.sideGap * d, areaRight: area.maxX,
                 axisBottom: values.map { $0.1 + 10 * t / 3 }.max(), pal, ground: ground, d: d, t: t, flow: st.pumpFlow,
-                words: st.words, rec: rec, dentX: dent?.bandX)
+                icons: st.pumpIcons, words: st.words, rec: rec, dentX: dent?.bandX)
         } else if pumpChart != nil {
             rec.add("chart.pump.band", nil, "(no room)")
         }

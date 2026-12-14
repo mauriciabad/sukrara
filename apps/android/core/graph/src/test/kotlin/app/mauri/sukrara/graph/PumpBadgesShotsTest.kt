@@ -133,7 +133,7 @@ class PumpBadgesShotsTest {
 
     @Test
     fun panel() {
-        val st = GraphConfig().appPanelStyle()
+        val st = PumpDayScene.CONFIG.appPanelStyle()
         sheet("pump-badges-panel", 379f, 200f) { m, pal ->
             GlucoseCard.image(379f, 200f, d, m, st, pal, CardSurface.APP_PANEL, CardPart.GRAPH)
         }
@@ -141,7 +141,7 @@ class PumpBadgesShotsTest {
 
     @Test
     fun widget() {
-        val st = widgetCardStyle(CardSurface.WIDGET_COMBINED, GraphConfig())
+        val st = widgetCardStyle(CardSurface.WIDGET_COMBINED, PumpDayScene.CONFIG)
         sheet("pump-badges-widget", 320f, 170f) { m, pal ->
             GlucoseCard.image(320f, 170f, d, m, st, pal, CardSurface.WIDGET_COMBINED)
         }

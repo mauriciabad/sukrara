@@ -93,7 +93,17 @@ data class GraphConfig(
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
     /** *Arrow style* (`graph.arrowStyle`, mirrored, #295): how every surface draws the trend arrow; only the look. */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
+    /** Settings › Pump (schema section `pump`): the shape, the rate, the badges, the mode names, the chart's marks. */
+    val pump: PumpLook = PumpLook(),
+    /**
+     * When a day starts, minutes after midnight (`alerts.night.to`, THE night window's end): the pump's set days and her
+     * typical peak count from it. Not a graph setting: the app puts the alert settings' value here.
+     */
+    val dayStartMin: Int = DAY_START_MIN,
 ) {
+    /** The pump logic's settings ([PumpLook.params]) with this config's day start. */
+    fun pumpParams() = pump.params(dayStartMin)
+
     fun sensorTime(p: GraphPlace) = sensorPlace[p] ?: appSensorTime
 
     /** The place's window; 0 in the schema means "same as the app". */
@@ -119,6 +129,10 @@ data class GraphConfig(
             crown = columnCrown,
             marks = marks,
             unit = unit,
+            pumpFlow = pump.flow,
+            pumpBands = pump.bands,
+            pumpIcons = pump.icons,
+            pumpBadges = pump.badges,
         )
 
     /** The app's home panel: the app's window and sensor time, the rings and last-treatment slot. */
@@ -132,9 +146,15 @@ data class GraphConfig(
             bands = bands,
             unit = unit,
             arrows = arrows,
+            pumpShape = pump.shape,
+            pumpFullFixed = pump.fullFixed,
+            pumpModeNames = pump.modeNames,
         )
 
     companion object {
+        /** THE night window's default end (alerts SPEC §3 `night.to`, 07:00). */
+        const val DAY_START_MIN = 420
+
         /** The chart's extra lines: 100 mg/dL unless the user changes them. */
         val DEFAULT_LINES = listOf(SettingsSpec.LINE.default.toInt())
 

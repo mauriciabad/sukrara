@@ -112,13 +112,15 @@ struct GraphStyle {
     var unit: GlucoseUnit = .mgdl
     /// The language the chart's words are drawn in (the labels' times, the Now pill).
     var words: CardWords = .en
-    /// A pump card's floor line draws insulin flowing normally too (off by default; S1 adds the setting).
+    /// A pump card's floor line draws insulin flowing normally too (`pump.flow`, off by default).
     var pumpFlow = false
-    /// A pump card's treatments draw their mute lines (off by default for pump users, docs/50; S1 adds the setting).
-    var pumpMuteLines = false
-    /// The pump states whose band a pump card's chart draws (docs/50's defaults: sleep and holding off; S1 adds the
-    /// settings). Android `GraphStyle.pumpBands`.
+    /// The pump states whose band a pump card's chart draws (`pump.bands`; docs/50's defaults: sleep and holding off).
+    /// Android `GraphStyle.pumpBands`.
     var pumpBands = PumpBands.defaults
+    /// The floor line's states that show their icon (`pump.lineIcons` + `pump.lineIconKinds`; empty = none).
+    var pumpIcons = PumpLook.icons
+    /// What the insulin and battery badges say (`pump.badgeFormat`).
+    var pumpBadges = BadgeFormat.both
 }
 
 /// Which parts of each kind's marks the chart draws (Settings › Graph › Treatments on the graph; schema `graph.marks`,
@@ -355,10 +357,12 @@ struct CardStyle {
     var words: CardWords = .en
     /// A pump card's active insulin and state (`CardData.pump`): the shape takes the main slot; nil = no pump.
     var pump: PumpCard? = nil
-    /// The shape's body (Settings › Pump › Shape; S1 adds the setting).
+    /// The shape's body (`pump.shape`, Settings › Pump › Shape).
     var pumpShape: PumpShapeKind = .drop
     /// *Full at*: a fixed rate (u/h), nil = twice her usual (`PumpUsual.full`).
     var pumpFullFixed: Double? = nil
+    /// Her names for the modes (`pump.modeNames`): a slot shows hers instead of her system's word.
+    var pumpModeNames: [OverrideKind: String] = [:]
 
     /// This style drawing its words (the card's and its chart's) in `w`.
     func speaking(_ w: CardWords) -> CardStyle {
@@ -400,6 +404,8 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     public var trend = TrendSetting.balanced
     /// *Arrow style* (`graph.arrowStyle`, mirrored, #295): Sukrara's turning arrow or stacked arrows; only the look.
     public var arrows = ArrowStyle.turning
+    /// Settings › Pump (schema section `pump`): the shape, the rate, the badges, the mode names, the chart's marks.
+    public var pump = PumpLook()
 
     /// Today's time in range: the metrics show the week and the month (#282).
     static let defaultLastElse = RingSpec(window: 86400)
@@ -412,10 +418,14 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     }
     /// The card style of a surface with a value: the rings, the last-treatment slot and its fallback.
     func cardStyle(graph g: GraphStyle?, rings: [RingSpec]? = nil) -> CardStyle {
-        CardStyle(
+        var st = CardStyle(
             graph: g, rings: rings ?? self.rings, value: true, last: lastPlace, lastElse: lastElseRing,
             countdownHours: countdownHours,
             sensorTime: sensorTime, bands: bands)
+        st.pumpShape = pump.shape
+        st.pumpFullFixed = pump.fullFixed
+        st.pumpModeNames = pump.modeNames
+        return st
     }
 
     static let defaultLines = [100]
@@ -437,7 +447,7 @@ public struct GraphConfig: Codable, Equatable, Sendable {
         GraphStyle(
             window: TimeInterval((h ?? hours) * 3600), bands: bands, side: side, crown: columnCrown, lines: lines,
             gridHours: gridHours,
-            marks: marks)
+            marks: marks, pumpFlow: pump.flow, pumpBands: pump.bands, pumpIcons: pump.icons, pumpBadges: pump.badges)
     }
     public init() {}
 }

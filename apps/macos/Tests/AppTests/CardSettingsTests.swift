@@ -176,6 +176,38 @@ import Testing
         #expect(MacSettings.lines.defaultValue == GraphConfig.linesText([100]))
     }
 
+    /// Settings › Pump (`pump.*`): every key lands in `GraphConfig.pump`; the shape stays this Mac's while the rest
+    /// follows Settings from.
+    @Test func thePumpKeysRoundTrip() {
+        let s = custom()
+        #expect(GraphConfig.load(from: s, wearer: nil).pump == PumpLook())
+        s.set("cookie", for: MacSettings.pumpShape)
+        s.set(false, for: MacSettings.pumpCorrections)
+        s.setNumber(60, for: MacSettings.pumpWindow)
+        s.set("fixed", for: MacSettings.pumpFull)
+        s.setNumber(1.5, for: MacSettings.pumpFixed)
+        s.set("timeFirst", for: MacSettings.pumpBadges)
+        s.set(#"{"less":"Gym"}"#, for: MacSettings.pumpModeNames)
+        s.set("paused,less", for: MacSettings.pumpIconKinds)
+        s.set("paused,sleep", for: MacSettings.pumpBands)
+        s.set(true, for: MacSettings.pumpFlow)
+        var l = GraphConfig.load(from: s, wearer: nil).pump
+        #expect(l.shape == .cookie && !l.corrections && l.windowMin == 60 && l.fullFixed == 1.5)
+        #expect(l.badges == .timeFirst && l.modeNames == [.less: "Gym"] && l.icons == [.paused, .less] && l.flow)
+        #expect(l.bands == [.paused, .stopped, .sleep], "paused takes the pump stopping along")
+        s.set(false, for: MacSettings.pumpIcons)
+        s.set("usual", for: MacSettings.pumpFull)
+        l = GraphConfig.load(from: s, wearer: nil).pump
+        #expect(l.icons.isEmpty && l.fullFixed == nil)
+        // a follower on Their settings: the wearer's mirrored rows, this Mac's own shape
+        let f = InMemorySettingsStore()
+        f.set("cookie", for: MacSettings.pumpShape)
+        let w = WearerSettings(
+            json: #"{"graph":{"pumpWindow":15,"pumpBadges":"units","pumpFlow":true}}"#, wearer: "Ana")
+        let fl = GraphConfig.load(from: f, wearer: w).pump
+        #expect(fl.shape == .cookie && fl.windowMin == 15 && fl.badges == .units && fl.flow)
+    }
+
     @Test func everyKeyRoundTrips() {
         let s = custom()
         s.setNumber(160, for: MacSettings.bandTight)

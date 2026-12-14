@@ -183,10 +183,8 @@ object GlucoseGraph {
         fun pctW(v: Int) = pctBig.measureText("$v") + pctSmall.measureText("%")
         val pctLabelW = maxOf(pctW(lo), pctW(inr), pctW(hi))
         // labels only up to LABELS_MAX_S (zoomed far out they'd be crowds); points and mute lines follow the settings
-        val show0 = if (st.windowS > LABELS_MAX_S) st.marks.withoutLabels() else st.marks
-        // a pump user's treatments draw no mute line by default: the active-insulin area says the same (docs/50)
-        val show =
-            if (input.pump != null && !st.pumpMuteLines) MarkShow.KINDS.fold(show0) { m, k -> m.with(k, MarkShow.LINE, false) } else show0
+        // (a pump user's mute lines are off by her settings: the pump defaults take them off, PumpLook.defaults)
+        val show = if (st.windowS > LABELS_MAX_S) st.marks.withoutLabels() else st.marks
         // the pump's band under the plot, where the plot keeps PumpArea.MIN_PLOT_DP beside it (decided from the size)
         val pumpChart = input.pump?.chart
         val band = pumpChart != null && PumpArea.fits(area.height(), d, t)
@@ -212,7 +210,7 @@ object GlucoseGraph {
         // card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         val alarms = pumpChart?.alarms.orEmpty().filter { it.t in from..end }
-        val partItems = if (labels) input.pump?.let { PumpBadges.items(it.parts, input.words) }.orEmpty() else emptyList()
+        val partItems = if (labels) input.pump?.let { PumpBadges.items(it.parts, input.words, st.pumpBadges) }.orEmpty() else emptyList()
         val lane =
             shown.any { show.has(it.k, MarkShow.POINT) || (show.has(it.k, MarkShow.LINE) && muteUntil?.invoke(it) != null) } ||
                 partItems.isNotEmpty() ||
@@ -475,6 +473,7 @@ object GlucoseGraph {
                 d,
                 t,
                 st.pumpFlow,
+                st.pumpIcons,
                 input.words,
                 rec,
                 dent?.bandX,

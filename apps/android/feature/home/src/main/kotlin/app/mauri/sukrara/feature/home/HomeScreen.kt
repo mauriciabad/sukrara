@@ -716,10 +716,16 @@ private fun GlucoseSection(
                 PanelCard(
                     glucose = state.glucose,
                     pump =
-                        remember(pump, state.now, state.chartTreatments) {
-                            // her boluses count in insulin's time left (her average daily dose)
+                        remember(pump, state.now, state.chartTreatments, state.config) {
+                            // her boluses count in insulin's time left (her average daily dose); Settings › Pump decides
+                            // how the rate counts
                             val boluses = state.chartTreatments.filter { it.kind == TreatmentKind.RapidInsulin && !it.deleted }
-                            PumpCard.of(pump, state.now.epochSecond, boluses = boluses.map { it.at.epochSecond to it.amount })
+                            PumpCard.of(
+                                pump,
+                                state.now.epochSecond,
+                                state.config.pumpParams(),
+                                boluses = boluses.map { it.at.epochSecond to it.amount },
+                            )
                         },
                     history = state.history,
                     older = state.older,

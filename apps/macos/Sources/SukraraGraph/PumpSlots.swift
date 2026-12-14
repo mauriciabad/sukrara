@@ -39,8 +39,16 @@ enum PumpSlots {
     static func live(_ p: PumpCard, now: Int64) -> Bool { now - p.t < p.stale }
 
     /// `p`'s states as slots, most important first; none while its data is old (`live`).
-    static func of(_ p: PumpCard, now: Int64, unit: GlucoseUnit, words w: CardWords) -> [PumpSlot] {
-        live(p, now: now) ? p.states.compactMap { one($0, p, now: now, unit: unit, w) } : []
+    static func of(
+        _ p: PumpCard, now: Int64, unit: GlucoseUnit, words w: CardWords, names: [OverrideKind: String] = [:]
+    ) -> [PumpSlot] {
+        guard live(p, now: now) else { return [] }
+        // her own name for a mode (`pump.modeNames`) takes the place of her system's word
+        return p.states.compactMap { s in
+            var s = s
+            if let name = names[s.kind], !name.trimmingCharacters(in: .whitespaces).isEmpty { s.name = name }
+            return one(s, p, now: now, unit: unit, w)
+        }
     }
 
     private static func whole(_ v: Double) -> Int { Int(v.rounded(.toNearestOrAwayFromZero)) }

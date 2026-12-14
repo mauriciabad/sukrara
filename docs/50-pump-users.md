@@ -638,7 +638,29 @@ deciding every case of [`contracts/graph/pump/marks.json`](../contracts/graph/pu
 - **VoiceOver / TalkBack** add the newest unconfirmed bolus and the most serious alarm in the chart's window.
 - **Not yet:** older unconfirmed boluses and meals need the stored bolus details (S4 / I2); CareLink's unknown-type
   boluses stay off the chart until I2 shows them as piles (an `UNDETERMINED` record becomes an entry, never a
-  treatment); the mute-line setting comes with S1.
+  treatment).
+
+**S1, the settings schema and its plumbing (landed, no page yet):** the `pump` section of
+[`settings.json`](../contracts/settings/settings.json) holds every row of "Settings" above, both apps read it into
+their card config (`PumpLook`) and the pump logic's `PumpParams`, and every setting changes the card or the rate on
+both (`PumpSettingsTest(s)`). Decided for her:
+
+- **The mute line is the one she already has.** *Treatments on the graph* (`graph.marks`) keeps it; the pump defaults
+  (her yes to *Do you use an insulin pump?*, or later a pump linked) take every kind's line off, and a no puts them
+  back as Sukrara starts them. The renderer's own pump switch (G3's `pumpMuteLines`) is gone: two settings for one line
+  would make the Treatments page lie on a pump card.
+- **Paused and stopped are one band switch** (the bands table has one row for them); the stored list keeps `paused`
+  and the renderer adds the pump stopping.
+- **Mode names per kind** (less insulin, more insulin, sleep): a slot shows her name where her system's word would
+  show; a mode's value ("150", "+35%") still wins, as the owner asked. Limited and manual keep their words: they are
+  states of the pump, not modes she sets.
+- **Badges:** *units* and *time* fall back to the other when a badge has only one ("0u", "12%" while charging); the
+  spoken words always say both.
+- **Mirrored as the table says;** the shape, *I use an insulin pump* and active insulin beside the glucose are each
+  device's own. Wire keys in PROTOCOL-v2 "Settings".
+- **Not yet:** time in automation as a metric kind. A ring needs the automation history over the ring's period (7–90
+  days) and the pump hub keeps 15 days; it comes with the stored history's reader (with S5 or a metrics milestone),
+  not as a setting that offers a ring nobody can fill.
 
 **L1, automatic doses and *Take insulin* (landed; the guard reaches people now through MiniMed, Nightscout and the
 Tidepool import):** automatic doses never quiet an alert and *Take insulin* hides while the pump corrects

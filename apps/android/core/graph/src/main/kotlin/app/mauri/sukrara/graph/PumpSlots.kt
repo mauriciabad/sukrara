@@ -55,7 +55,14 @@ internal object PumpSlots {
         now: Long,
         unit: GlucoseUnit,
         w: CardWords,
-    ): List<PumpSlot> = if (!live(p, now)) emptyList() else p.states.mapNotNull { one(it, p, now, unit, w) }
+        names: Map<OverrideKind, String> = emptyMap(),
+    ): List<PumpSlot> =
+        if (!live(p, now)) {
+            emptyList()
+        } else {
+            // her own name for a mode (`pump.modeNames`) takes the place of her system's word
+            p.states.mapNotNull { s -> one(names[s.kind]?.takeIf { it.isNotBlank() }?.let { s.copy(name = it) } ?: s, p, now, unit, w) }
+        }
 
     private fun one(
         s: PumpCard.State,

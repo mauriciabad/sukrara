@@ -171,7 +171,26 @@ class SchemaSearchTest {
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
-        )
+        ) + PUMP_ROWS.associateWith { "Settings › Pump comes with docs/54 S2 (the schema and its plumbing landed first, S1)" }
+
+    private companion object {
+        val PUMP_ROWS =
+            listOf(
+                "pump.user",
+                "pump.shape",
+                "pump.rateCorrections",
+                "pump.rateWindow",
+                "pump.rateFull",
+                "pump.rateFixed",
+                "pump.badgeFormat",
+                "pump.modeNames",
+                "pump.lineIcons",
+                "pump.lineIconKinds",
+                "pump.bands",
+                "pump.flow",
+                "pump.iobBeside",
+            )
+    }
 
     /** The pages a schema `section` may be on (the section of the overview row the page is under). */
     private val sections: Map<String, Set<Section>> =

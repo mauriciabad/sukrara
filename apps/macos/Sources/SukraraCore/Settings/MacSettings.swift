@@ -58,6 +58,33 @@ public enum MacSettings {
     public static let trend = SettingSpec(key: SettingsSpec.Keys.trend, defaultValue: TrendSetting.balanced.rawValue)
     /// *Arrow style* (schema `graph.arrowStyle`, mirrored): Sukrara's turning arrow or stacked arrows (#295).
     public static let arrowStyle = SettingSpec(key: SettingsSpec.Keys.arrowStyle, defaultValue: "turning")
+    // Settings › Pump (schema section `pump`; read into `PumpLook` by `GraphConfig.load`)
+    /// She uses an insulin pump (the first-run question, the Pump pane's switch): each device's own.
+    public static let pumpUser = SettingSpec(key: SettingsSpec.Keys.pumpUser, defaultValue: false)
+    /// The active-insulin shape: `drop` or `cookie` (options `pumpShape`); not mirrored.
+    public static let pumpShape = SettingSpec(key: SettingsSpec.Keys.pumpShape, defaultValue: "drop")
+    /// *Automatic corrections* counted in the rate.
+    public static let pumpCorrections = SettingSpec(key: SettingsSpec.Keys.pumpCorrections, defaultValue: true)
+    /// *Time counted*, minutes.
+    public static let pumpWindow = number("pump.rateWindow", SettingsSpec.Keys.pumpWindow, SettingsSpec.rateWindow)
+    /// *Full at*: `usual` (twice her usual) or `fixed` (`pumpFixed`), options `pumpFull`.
+    public static let pumpFull = SettingSpec(key: SettingsSpec.Keys.pumpFull, defaultValue: "usual")
+    public static let pumpFixed = number("pump.rateFixed", SettingsSpec.Keys.pumpFixed, SettingsSpec.rateFixed)
+    /// What the insulin and battery badges say (options `pumpBadges`).
+    public static let pumpBadges = SettingSpec(key: SettingsSpec.Keys.pumpBadges, defaultValue: "both")
+    /// Her names for the modes, JSON `{"less":"Gym"}` ("" = the systems' words).
+    public static let pumpModeNames = SettingSpec(key: SettingsSpec.Keys.pumpModeNames, defaultValue: "")
+    /// The floor line's icons, and the states whose icon shows (options `pumpIcon`, comma-separated).
+    public static let pumpIcons = SettingSpec(key: SettingsSpec.Keys.pumpIcons, defaultValue: true)
+    public static let pumpIconKinds = SettingSpec(
+        key: SettingsSpec.Keys.pumpIconKinds, defaultValue: "holding,paused,stopped,limited,manual,less,more,sleep")
+    /// The chart's bands per state (options `pumpBand`, comma-separated).
+    public static let pumpBands = SettingSpec(
+        key: SettingsSpec.Keys.pumpBands, defaultValue: "less,more,paused,limited,manual")
+    /// Insulin flowing as a line.
+    public static let pumpFlow = SettingSpec(key: SettingsSpec.Keys.pumpFlow, defaultValue: false)
+    /// Active insulin beside the glucose in the menu bar ("124 2.4u"): this Mac's own.
+    public static let menubarPumpIob = SettingSpec(key: SettingsSpec.Keys.menubarPumpIob, defaultValue: false)
     /// *Read Glucose Aloud* from any app with Control-Shift-Command-G (on by default; off when another app needs the keys).
     public static let readAloudShortcut = SettingSpec(key: SettingsSpec.Keys.readAloudShortcut, defaultValue: true)
     /// Let Sukrara through a Focus: alarm-level alerts post Time Sensitive (off by default; #184).

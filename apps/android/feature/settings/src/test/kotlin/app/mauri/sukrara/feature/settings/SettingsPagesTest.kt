@@ -182,7 +182,7 @@ class SettingsPagesTest {
             "lock.hideNotification",
             "lock.background",
             "lock.appearance",
-        )
+        ) + SettingsSpec.SETTINGS.map { it.id }.filter { it.startsWith("pump.") } // Settings › Pump: docs/54 S2
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

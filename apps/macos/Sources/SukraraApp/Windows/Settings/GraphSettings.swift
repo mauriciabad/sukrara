@@ -83,6 +83,28 @@ extension GraphConfig {
         c.countdownHours = n(MacSettings.countdownHours)
         c.trend = TrendSetting(stored: src.string("glucose.trend", MacSettings.trend))
         c.arrows = ArrowStyle(stored: src.string("graph.arrowStyle", MacSettings.arrowStyle))
+        c.pump = PumpLook.load(src)
         return c
+    }
+}
+
+extension PumpLook {
+    /// Settings › Pump as stored (`pump.*`): the shape is this Mac's own; the rest follows Settings from like the
+    /// card's other mirrored rows.
+    static func load(_ src: GraphSource) -> PumpLook {
+        var l = PumpLook()
+        l.shape = PumpShapeKind(rawValue: src.store.value(MacSettings.pumpShape)) ?? .drop
+        l.corrections = src.bool("pump.rateCorrections", MacSettings.pumpCorrections)
+        l.windowMin = Int(src.number(MacSettings.pumpWindow).rounded())
+        l.fullFixed =
+            src.string("pump.rateFull", MacSettings.pumpFull) == "fixed" ? src.number(MacSettings.pumpFixed) : nil
+        l.badges = BadgeFormat(stored: src.string("pump.badgeFormat", MacSettings.pumpBadges))
+        l.modeNames = PumpLook.modeNames(src.string("pump.modeNames", MacSettings.pumpModeNames))
+        l.icons =
+            src.bool("pump.lineIcons", MacSettings.pumpIcons)
+            ? PumpLook.kinds(src.string("pump.lineIconKinds", MacSettings.pumpIconKinds)) : []
+        l.bands = PumpLook.bands(src.string("pump.bands", MacSettings.pumpBands))
+        l.flow = src.bool("pump.flow", MacSettings.pumpFlow)
+        return l
     }
 }

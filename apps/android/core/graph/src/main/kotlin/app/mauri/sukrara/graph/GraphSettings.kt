@@ -77,6 +77,83 @@ object GraphSettings {
             SchemaSettings.textAt("graph.sensorTime.place", placeIndex(it), PlaceOverride.SAME.key, PlaceOverride.keys)
         }
 
+    /** Settings › Pump (schema section `pump`): read into [PumpLook] by [pumpLook]. */
+    object Pump {
+        /** She uses an insulin pump (the first-run question, Settings › Pump's switch): not mirrored. */
+        val User = SchemaSettings.bool("pump.user", default = false)
+        val Shape = SchemaSettings.text("pump.shape", PumpShapeKind.DROP.id, SettingsSpec.OPTIONS.getValue("pumpShape").toSet())
+        val Corrections = SchemaSettings.bool("pump.rateCorrections", default = PumpLook().corrections)
+        val Window = SchemaSettings.number("pump.rateWindow")
+        val Full = SchemaSettings.text("pump.rateFull", FULL_USUAL, SettingsSpec.OPTIONS.getValue("pumpFull").toSet())
+        val Fixed = SchemaSettings.number("pump.rateFixed")
+        val Badges = SchemaSettings.text("pump.badgeFormat", BadgeFormat.BOTH.id, SettingsSpec.OPTIONS.getValue("pumpBadges").toSet())
+        val ModeNames = SchemaSettings.text("pump.modeNames", "")
+        val Icons = SchemaSettings.bool("pump.lineIcons", default = true)
+        val IconKinds = SchemaSettings.text("pump.lineIconKinds", PumpLook.kindsText(PumpLook.ICONS))
+        val Bands = SchemaSettings.text("pump.bands", PumpLook.bandsText(PumpBands.DEFAULTS))
+        val Flow = SchemaSettings.bool("pump.flow", default = PumpLook().flow)
+
+        /** Active insulin beside the glucose in the chip and the status bar (S5 shows it; each device's own). */
+        val IobBeside = SchemaSettings.bool("pump.iobBeside", default = false)
+
+        const val FULL_USUAL = "usual"
+        const val FULL_FIXED = "fixed"
+
+        /** The mirrored rows (what a follower takes from the wearer; [User], [Shape] and [IobBeside] are each device's). */
+        val MIRRORED: List<Setting<*>> = listOf(Corrections, Window, Full, Fixed, Badges, ModeNames, Icons, IconKinds, Bands, Flow)
+    }
+
+    /**
+     * *Do you use an insulin pump?* (setup) or Settings › Pump's switch: stores the answer and sets the pump defaults.
+     * Yes takes every treatment's mute line off (the active-insulin area says the same, docs/50 "The chart"); no puts
+     * them back as Sukrara starts them. The bands are on by default already.
+     */
+    suspend fun usePump(
+        settings: SettingsRepository,
+        on: Boolean,
+    ) {
+        settings.set(Pump.User, on)
+        settings.update(Marks) { text -> pumpMarks(MarkShow.parse(text), on).text }
+    }
+
+    /** [m] with every kind's mute line as a pump user ([pump]: off) or as Sukrara starts them. */
+    fun pumpMarks(
+        m: MarkShow,
+        pump: Boolean,
+    ): MarkShow =
+        MarkShow.KINDS.filter { MarkShow.LINE in MarkShow.parts(it) }.fold(m) { acc, k ->
+            acc.with(k, MarkShow.LINE, !pump && MarkShow.DEFAULT.has(k, MarkShow.LINE))
+        }
+
+    /** Settings › Pump as the renderer and the pump logic read it, a new [PumpLook] on every change. */
+    fun pumpLook(settings: SettingsRepository): Flow<PumpLook> {
+        val rate =
+            combine(settings.flow(Pump.Corrections), settings.flow(Pump.Window), settings.flow(Pump.Full), settings.flow(Pump.Fixed)) {
+                corrections,
+                window,
+                full,
+                fixed,
+                ->
+                Triple(corrections, window.toInt(), if (full == Pump.FULL_FIXED) fixed else null)
+            }
+        val look =
+            combine(settings.flow(Pump.Shape), settings.flow(Pump.Badges), settings.flow(Pump.ModeNames)) { shape, badges, names ->
+                Triple(PumpShapeKind.of(shape), BadgeFormat.of(badges), PumpLook.modeNames(names))
+            }
+        val chart =
+            combine(settings.flow(Pump.Icons), settings.flow(Pump.IconKinds), settings.flow(Pump.Bands), settings.flow(Pump.Flow)) {
+                icons,
+                kinds,
+                bands,
+                flow,
+                ->
+                Triple(if (icons) PumpLook.kinds(kinds) else emptySet(), PumpLook.bands(bands), flow)
+            }
+        return combine(rate, look, chart) { (corrections, window, fixed), (shape, badges, names), (icons, bands, flow) ->
+            PumpLook(shape, corrections, window, fixed, badges, names, icons, bands, flow)
+        }.distinctUntilChanged()
+    }
+
     /** A place's key in a per-place setting's comma list: its position in the schema's `places.android`, by name. */
     private fun placeIndex(p: GraphPlace): Int = GraphPlace.OWN_NAMES.indexOf(p.name).also { require(it >= 0) { "$p has no own value" } }
 
@@ -112,13 +189,23 @@ object GraphSettings {
             }
         val sensor = combine(settings.flow(SensorTime), sensorOwn) { app, own -> app to own }
         val places = combine(hours, sensor, settings.flow(GlucoseUnitSetting)) { h, s, u -> Triple(h, s, GlucoseUnit.of(u)) }
-        return combine(bands, numbers, switches, combine(enums, texts) { e, t -> e to t }, places) {
+        return combine(
+            bands,
+            numbers,
+            switches,
+            combine(enums, texts) { e, t -> e to t },
+            combine(places, pumpLook(settings)) { p, l ->
+                p to
+                    l
+            },
+        ) {
             b,
             (appHours, grid, last),
             (side, crown, marks),
             (e, t),
-            (placeHours, sensor, unit),
+            (places, pump),
             ->
+            val (placeHours, sensor, unit) = places
             GraphConfig(
                 bands = b,
                 appHours = appHours,
@@ -141,6 +228,7 @@ object GraphSettings {
                 marks = MarkShow.parse(t[4]),
                 unit = unit,
                 arrows = ArrowStyle.of(e.third),
+                pump = pump,
             )
         }.distinctUntilChanged()
     }

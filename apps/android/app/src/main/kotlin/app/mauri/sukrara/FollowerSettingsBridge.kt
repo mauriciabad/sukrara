@@ -160,7 +160,7 @@ class FollowerSettingsBridge(
                     GraphSettings.Marks,
                     SurfaceSettings.CountdownHours,
                     TrendReadings.TrendArrow,
-                )
+                ) + GraphSettings.Pump.MIRRORED
 
         fun sourceOf(from: SettingsFrom): AlertSource = if (from == SettingsFrom.Wearer) AlertSource.WEARER else AlertSource.OWN
 

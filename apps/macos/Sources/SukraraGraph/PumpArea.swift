@@ -52,7 +52,8 @@ enum PumpArea {
     static func draw(
         _ ctx: CGContext, card: PumpCard, chart: PumpChart, from: Int64, end: Int64, left: CGFloat, right: CGFloat,
         plotBottom: CGFloat, valuesX: CGFloat, areaRight: CGFloat, axisBottom: CGFloat?, _ pal: GraphPalette,
-        ground: PumpRgb, d: CGFloat, t: CGFloat, flow: Bool, words: CardWords, rec: CardLayout, dentX: CGFloat? = nil
+        ground: PumpRgb, d: CGFloat, t: CGFloat, flow: Bool, icons: Set<FloorKind> = PumpLook.icons, words: CardWords,
+        rec: CardLayout, dentX: CGFloat? = nil
     ) {
         let dark = pal.dark
         let insulin = PumpRgb(TreatmentMarks.color("rapid", dark: dark))
@@ -130,7 +131,7 @@ enum PumpArea {
         drawStretches(
             ctx, PumpFloor.stretches(chart.extended, from: from, end: end, left: left, right: right, d: d), ly: ly,
             insulin: insulin, ground: ground, d: d)
-        drawIcons(ctx, drawn, ly: ly, pal, d: d, words: words)
+        drawIcons(ctx, drawn, ly: ly, pal, d: d, words: words, icons: icons)
         if !drawn.isEmpty {
             rec.add(
                 "chart.pump.floor", nil,
@@ -240,14 +241,16 @@ enum PumpArea {
 
     /// Each segment's icon over its start, its ink centred in its box; a manual temp's % after the hand.
     private static func drawIcons(
-        _ ctx: CGContext, _ drawn: [PumpFloor.Drawn], ly: CGFloat, _ pal: GraphPalette, d: CGFloat, words: CardWords
+        _ ctx: CGContext, _ drawn: [PumpFloor.Drawn], ly: CGFloat, _ pal: GraphPalette, d: CGFloat, words: CardWords,
+        icons: Set<FloorKind>
     ) {
         let tt = PumpFloor.thickDp * d, gh = PumpFloor.iconDp * d
         let top = ly - tt / 2 - gh - 1 * d
         let dark = pal.dark, soft = PumpRgb(pal.inkSoft).cg
         var lastEnd = -CGFloat.infinity
         for s in drawn {
-            if let gx = s.iconX {
+            // her settings choose which states show their icon (the segment and a manual temp's % stay)
+            if let gx = s.iconX, icons.contains(s.kind) {
                 let box = CGRect(x: gx, y: top, width: gh, height: gh)
                 switch s.kind {
                 case .holding: autoGlyph(ctx, box: box, s: gh * 0.85, color: soft, d: d)

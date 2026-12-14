@@ -61,7 +61,7 @@ class PumpBadgesFixtureTest {
         c: JsonObject,
         w: CardWords,
     ): List<PumpBadges.Item> {
-        val all = PumpBadges.items(c["parts"]!!.jsonArray.map { part(it.jsonObject) }, w)
+        val all = PumpBadges.items(c["parts"]!!.jsonArray.map { part(it.jsonObject) }, w, BadgeFormat.of(c["format"].str()))
         return c["room"].long()?.let { PumpBadges.pick(all, it.toInt()) } ?: all
     }
 

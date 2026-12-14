@@ -458,7 +458,7 @@ object GlucoseCard {
         val p = model.pump ?: return emptyList()
         val total = if (pill) min(n, 2) else n
         val ground = ground(st, pal)
-        val states = PumpSlots.of(p, model.nowS, st.unit, model.words)
+        val states = PumpSlots.of(p, model.nowS, st.unit, model.words, st.pumpModeNames)
         val logged = if (st.last == LastPlace.OFF) null else pumpLast(last)
         val ringItems =
             rings.map { (i, s, m) -> SlotItem.Metric(s, m, Slots.emphasis(i, s), st.unit) } +

@@ -104,6 +104,7 @@ object PumpArea {
         d: Float,
         t: Float,
         flow: Boolean,
+        icons: Set<FloorKind>,
         words: CardWords,
         rec: CardLayout,
         dentX: Float? = null,
@@ -187,7 +188,7 @@ object PumpArea {
         val drawn = PumpFloor.layout(chart.floor, from, end, left, right, d, flow)
         drawSegments(cv, drawn, ly, pal, ground, insulin, d)
         drawStretches(cv, PumpFloor.stretches(chart.extended, from, end, left, right, d), ly, insulin, ground, d)
-        drawIcons(cv, drawn, ly, pal, d, words)
+        drawIcons(cv, drawn, ly, pal, d, words, icons)
         if (drawn.isNotEmpty()) {
             rec.add(
                 "chart.pump.floor",
@@ -336,6 +337,7 @@ object PumpArea {
         pal: GraphPalette,
         d: Float,
         words: CardWords,
+        icons: Set<FloorKind>,
     ) {
         val tt = PumpFloor.THICK_DP * d
         val gh = PumpFloor.ICON_DP * d
@@ -344,7 +346,8 @@ object PumpArea {
         val soft = PumpRgb.of(pal.inkSoft).argb
         var lastEnd = Float.NEGATIVE_INFINITY
         for (s in drawn) {
-            val gx = s.iconX
+            // her settings choose which states show their icon (the segment and a manual temp's % stay)
+            val gx = s.iconX?.takeIf { s.kind in icons }
             if (gx != null) {
                 val box = RectF(gx, top, gx + gh, top + gh)
                 when (s.kind) {

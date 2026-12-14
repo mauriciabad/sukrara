@@ -294,7 +294,11 @@ per-place windows and sensor time, the alerts main switch) is per device and nev
   (`"100,120"`), `gridHours` (h, 0 = off), `last` (bool: the last treatment beside the value), `lastPlace` (`NEAR_VALUE` / `END`),
   `lastElse` (one metric, its last field on / off), plus `countdownHours` (the sensor countdown, h) and `trend` (the *Trend arrow* setting, #204: `quick` /
   `balanced` / `smooth` / `sensor`, [contracts/trend](../trend/README.md)). Each device works the trend out from the
-  readings it has with this setting (the wire's `r` / `rate100` stay the sensor's own rate).
+  readings it has with this setting (the wire's `r` / `rate100` stay the sensor's own rate). Settings › Pump's mirrored
+  rows (docs/50 "Settings"): `pumpCorrections` (bool), `pumpWindow` (min: 15 / 30 / 60), `pumpFull` (`usual` /
+  `fixed`), `pumpFixed` (u/h), `pumpBadges` (`both` / `units` / `time` / `timeFirst`), `pumpModeNames` (a JSON object
+  as text, `{"less":"Gym"}`), `pumpIcons` (bool), `pumpIconKinds` and `pumpBands` (state ids comma-separated) and
+  `pumpFlow` (bool); the shape, *I use an insulin pump* and active insulin in the menu bar are each device's own.
 - `alerts`: the [alerts SPEC §3](../alerts/SPEC.md) shape with only `alerts.<kind>.{on, mgdl|rate, repeatMin}` for the 7
   kinds other than `no_data`, `muteAfterInsulin`, `muteFallingHigh`, `muteRisingLow` (#193), `muteAfterCarbs`
   (`{on, min}`), `persistence` (`{lowMin, highMin, marginMgdl}`, #37) and `night` (`{on, from, to, alerts.<kind>.{on,

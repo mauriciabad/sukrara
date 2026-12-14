@@ -193,6 +193,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -1350,7 +1351,16 @@ class AppGraph(
 
     /** The person's graph settings: THE [GraphConfig] every card surface draws with (home, widgets). */
     val graphConfig: Flow<GraphConfig> by lazy {
-        GraphSettings.config(followerSettings.settings).shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
+        // the pump's days start when THE night window ends (alerts.night.to, docs/50 "The infusion set")
+        // (the default until the alert settings are read: the card never waits for them)
+        val dayStart =
+            flow { emitAll(alerts.store.settings) }
+                .map { it.night.toMin }
+                .onStart { emit(GraphConfig.DAY_START_MIN) }
+                .distinctUntilChanged()
+        combine(GraphSettings.config(followerSettings.settings), dayStart) { c, d -> c.copy(dayStartMin = d) }
+            .distinctUntilChanged()
+            .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
     }
 
     /**

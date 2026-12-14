@@ -169,7 +169,7 @@ class PumpSlotsShotsTest {
     @Test
     fun slotCounts() {
         val words = Scenes.words()
-        val cfg = GraphConfig()
+        val cfg = PumpDayScene.CONFIG
         val two = pump(state(OverrideKind.Less, -90, 75, "Activity", 150.0), state(OverrideKind.Limited, -35))
 
         fun count(

@@ -85,7 +85,7 @@ class PumpChartShotsTest {
 
     @Test
     fun panel() {
-        val st = GraphConfig().appPanelStyle()
+        val st = PumpDayScene.CONFIG.appPanelStyle()
         for (dark in listOf(false, true)) {
             val pal = GraphPalette.of(dark)
             val m = model(setOf("extended"))
@@ -103,7 +103,7 @@ class PumpChartShotsTest {
 
     @Test
     fun widgets() {
-        val st = widgetCardStyle(CardSurface.WIDGET_COMBINED, GraphConfig())
+        val st = widgetCardStyle(CardSurface.WIDGET_COMBINED, PumpDayScene.CONFIG)
         for (dark in listOf(false, true)) {
             val pal = GraphPalette.of(dark)
             val big = GlucoseCard.image(400f, 250f, d, model(setOf("holding")), st, pal, CardSurface.WIDGET_COMBINED)
@@ -121,7 +121,7 @@ class PumpChartShotsTest {
     @Test
     fun floorStates() {
         val states = listOf("holding", "pause", "stopped", "less", "more", "limited", "temp", "sleep", "extended")
-        val cfg = GraphConfig()
+        val cfg = PumpDayScene.CONFIG
         val st = cfg.appPanelStyle().let { s -> s.copy(graph = s.graph?.copy(windowS = 4 * 3600L)) }
         val rowH = 150f
         for (dark in listOf(false, true)) {
@@ -147,7 +147,7 @@ class PumpChartShotsTest {
     fun bands() {
         val states = listOf("less", "more", "pause", "stopped", "over", "limited", "temp", "sleep", "holding")
         val all = PumpBands.DEFAULTS + FloorKind.SLEEP + FloorKind.HOLDING
-        val st = GraphConfig().appPanelStyle().let { s -> s.copy(graph = s.graph?.copy(windowS = 4 * 3600L, pumpBands = all)) }
+        val st = PumpDayScene.CONFIG.appPanelStyle().let { s -> s.copy(graph = s.graph?.copy(windowS = 4 * 3600L, pumpBands = all)) }
         val rowH = 150f
         for (dark in listOf(false, true)) {
             val pal = GraphPalette.of(dark)
@@ -170,7 +170,7 @@ class PumpChartShotsTest {
 
     @Test
     fun marks() {
-        val st = GraphConfig().appPanelStyle().let { s -> s.copy(graph = s.graph?.copy(windowS = 4 * 3600L)) }
+        val st = PumpDayScene.CONFIG.appPanelStyle().let { s -> s.copy(graph = s.graph?.copy(windowS = 4 * 3600L)) }
         // the 13:55 meal's carbs with its bolus: they ride on its ▼; a snack alone keeps its dot
         val carbs =
             listOf(5 * 3600L + 5 * 60 to 60.0, 3 * 3600L + 40 * 60 to 15.0).map { (ago, g) ->

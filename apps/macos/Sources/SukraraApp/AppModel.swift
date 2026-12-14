@@ -1138,8 +1138,14 @@ public final class AppModel {
             marks: marks, sensor: sensor,
             alerts: cardAlerts, now: now.timeIntervalSince1970, slots: slots, pause: cardPause,
             pump: PumpCard.of(
-                pump, now: Int64(now.timeIntervalSince1970),
+                pump, now: Int64(now.timeIntervalSince1970), params: pumpParams,
                 boluses: marks.filter { $0.k == "rapid" }.map { (t: Int64($0.t), units: $0.a) }))
+    }
+
+    /// The pump logic's settings: Settings › Pump's (`GraphConfig.pump`), the day starting when THE night window ends
+    /// (`alerts.night.to`, docs/50 "The infusion set").
+    var pumpParams: PumpParams {
+        graph.pump.params(dayStartMin: alerts?.settings.night.to ?? NightSettings.defaultTo)
     }
 
     /// The card's alert decision: the engine's state, or while mirroring the wearer's alerts the same rules over the

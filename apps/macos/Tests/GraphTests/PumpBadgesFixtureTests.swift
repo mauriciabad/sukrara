@@ -23,7 +23,8 @@ import Testing
 
     static func items(_ c: JSON, _ w: CardWords) -> [PumpBadges.Item] {
         let parts = (c["parts"] as? [[String: Any]] ?? []).map(part)
-        let all = PumpBadges.items(parts, words: w)
+        let all = PumpBadges.items(
+            parts, words: w, format: BadgeFormat(stored: c["format"] as? String ?? "both"))
         return c.number("room").map { PumpBadges.pick(all, room: Int($0)) } ?? all
     }
 

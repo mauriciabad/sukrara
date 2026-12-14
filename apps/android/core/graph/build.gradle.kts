@@ -23,6 +23,8 @@ dependencies {
     implementation(project(":core:data"))
     // ColorUtils, PathParser for the Canvas drawing
     implementation(libs.androidx.core.ktx)
+    // Settings › Pump's mode names are a JSON object (PumpLook.modeNames)
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(project(":core:testing"))
     testImplementation(libs.kotlinx.serialization.json)
     // Robolectric resources (CardWords en + es) and the card's screenshots

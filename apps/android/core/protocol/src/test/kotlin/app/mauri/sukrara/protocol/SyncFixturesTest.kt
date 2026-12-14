@@ -478,7 +478,9 @@ class SyncFixturesTest {
                "slots":"TIR:86400:1:1,TIR:604800:1:1,GMI:1209600:1:0","ringRange":"TIGHT","ringOrder":"TIGHT,TARGET,HIGH,VERY_HIGH,VERY_LOW,LOW",
                "ringMarks":true,"side":false,"marks":"rapid:point+line+amount+time,long:point+amount+time,carbs:point,note:point",
                "columnCrown":true,"lines":"100,120","gridHours":3,"last":true,"lastPlace":"END","lastElse":"GMI:1209600:1:1","countdownHours":8,
-               "trend":"quick","arrowStyle":"stacked"}""",
+               "trend":"quick","arrowStyle":"stacked","pumpCorrections":false,"pumpWindow":15,"pumpFull":"fixed","pumpFixed":1.25,
+               "pumpBadges":"timeFirst","pumpModeNames":"{\"less\":\"Gym\"}","pumpIcons":true,"pumpIconKinds":"paused,stopped,less",
+               "pumpBands":"less,more,paused","pumpFlow":true}""",
                 ).jsonObject
         val alerts =
             Json
