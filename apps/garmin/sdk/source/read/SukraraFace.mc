@@ -199,11 +199,12 @@ module SukraraFace {
         if (f == 0) {
             return s;
         }
-        var d = f.format("%03d");
-        while (d.substring(d.length() - 1, d.length()).equals("0")) {
-            d = d.substring(0, d.length() - 1);
+        var n = 3;
+        while (f % 10 == 0) {
+            f /= 10;
+            n -= 1;
         }
-        return s + "." + d;
+        return s + "." + f.format("%0" + n + "d");
     }
 
     // Active insulin as Sukrara writes it, without its unit ("0.25", "2.4", "12", "-0.3"): two decimals under 1, one

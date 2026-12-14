@@ -30,6 +30,7 @@ import app.mauri.sukrara.core.model.pump.SetChoice
 import app.mauri.sukrara.core.model.pump.SetConfig
 import app.mauri.sukrara.core.model.pump.SetReminderConfig
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.graph.RoundedFont
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -41,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
@@ -66,6 +68,8 @@ class PumpPageGoldenTest {
     fun setUp() {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         Locale.setDefault(Locale.US)
+        // the parts' badges in the app's rounded face, not the system sans another test's init may or may not leave
+        RoundedFont.init(RuntimeEnvironment.getApplication())
     }
 
     @After

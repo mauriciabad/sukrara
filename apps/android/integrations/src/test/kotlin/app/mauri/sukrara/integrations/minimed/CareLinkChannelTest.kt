@@ -433,20 +433,10 @@ class CareLinkChannelTest {
                 }
                 val logged = repo.changedSince(Instant.EPOCH).filter { it.fromPump }.map { it.treatment }
                 assertEquals(listOf(2.1, 6.5, 55.0), logged.map { it.amount }.sorted())
-                assertEquals(
-                    4.0,
-                    c.pumpEntries
-                        .first()
-                        .values
-                        .single { it.amount == 2.1 }
-                        .programmed,
-                )
-                assertTrue(
-                    c.pumpEntries
-                        .first()
-                        .values
-                        .none { it.kind == CareLinkTreatment.Kind.Rapid && it.amount == 0.6 },
-                )
+                // the log is told before the store remembers (at-least-once): wait for the store's copy
+                val kept = withTimeout(10_000) { c.pumpEntries.first { m -> m.values.any { it.amount == 2.1 } } }.values
+                assertEquals(4.0, kept.single { it.amount == 2.1 }.programmed)
+                assertTrue(kept.none { it.kind == CareLinkTreatment.Kind.Rapid && it.amount == 0.6 })
             } finally {
                 scope.cancel()
             }
