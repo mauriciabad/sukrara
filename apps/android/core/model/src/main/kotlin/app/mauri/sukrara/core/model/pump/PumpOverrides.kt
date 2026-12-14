@@ -55,9 +55,19 @@ object PumpOverrides {
         val b = status.bolus
         if (b != null && (flow == null || flow == PumpFlow.Holding)) {
             when (b.phase) {
-                BolusPhase.Starting, BolusPhase.Delivering -> out += PumpOverride(OverrideKind.Bolus, null, null)
-                BolusPhase.Extended -> if (b.end == null || b.end > now) out += PumpOverride(OverrideKind.Extended, null, b.end)
-                else -> Unit
+                BolusPhase.Starting, BolusPhase.Delivering -> {
+                    out += PumpOverride(OverrideKind.Bolus, null, null)
+                    // a dual wave: its slow part to come takes its own place (until its end, when the source says it)
+                    if ((b.extUnits ?: 0.0) > 0 && (b.extMinutes ?: 0) > 0) out += PumpOverride(OverrideKind.Extended, null, b.end)
+                }
+
+                BolusPhase.Extended -> {
+                    if (b.end == null || b.end > now) out += PumpOverride(OverrideKind.Extended, null, b.end)
+                }
+
+                else -> {
+                    Unit
+                }
             }
         }
         for (m in running) {

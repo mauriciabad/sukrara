@@ -90,7 +90,8 @@ import UniformTypeIdentifiers
         return PumpCard(
             t: now - Int64(num("age") ?? 0), iob: num("iob"), sendsIob: c.bool("sendsIob") ?? true, rate: num("rate"),
             flow: PumpFlow(rawValue: c.string("flow") ?? "flowing")!, usual: num("usual"), bolus: bolus,
-            extended: ext, overrides: (c["overrides"] as? [String] ?? []).map { OverrideKind(rawValue: $0)! })
+            extended: ext,
+            states: (c["overrides"] as? [String] ?? []).map { PumpCard.State(OverrideKind(rawValue: $0)!) })
     }
 
     @Test(arguments: list("faces")) func face(_ j: JSON) {
@@ -168,7 +169,7 @@ import UniformTypeIdentifiers
     ) -> PumpCard {
         PumpCard(
             t: now - age, iob: iob, sendsIob: sends, rate: rate, flow: flow, usual: 0.57, bolus: bolus, extended: ext,
-            overrides: overrides)
+            states: overrides.map { PumpCard.State($0) })
     }
 
     static let states: [(String, PumpCard, Set<OverrideKind>)] = [

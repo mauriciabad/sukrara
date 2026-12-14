@@ -64,6 +64,26 @@ import Testing
         case "pump_no_data": d.pumpNoData
         case "pump_bolus_of": d.pumpOf("X")
         case "pump_ago": d.pumpAgo("X")
+        case "pump_slot_paused": d.pump.paused
+        case "pump_slot_limited": d.pump.limited
+        case "pump_slot_manual": d.pump.manual
+        case "pump_slot_extended": d.pump.extended
+        case "pump_mode_boost": d.pump.modes["boost"]
+        case "pump_mode_pre_meal": d.pump.modes["premeal"]
+        case "pump_mode_temp_target": d.pump.modes["temptarget"]
+        case "pump_mode_activity": d.pump.modes["activity"]
+        case "pump_mode_exercise": d.pump.modes["exercise"]
+        case "pump_mode_ease_off": d.pump.modes["easeoff"]
+        case "pump_mode_sleep": d.pump.modes["sleep"]
+        case "pump_pill_delivery_stopped": d.pump.deliveryStopped
+        case "pump_pill_flow_blocked": d.pump.flowBlocked
+        case "pump_pill_insulin_stopped": d.pump.insulinStopped
+        case "pump_pill_stopped_short": d.pump.stoppedShort
+        case "pump_pill_blocked_short": d.pump.blockedShort
+        case "pump_pill_enter_bg": d.pump.enterBg
+        case "pump_pill_enter_bg_short": d.pump.enterBgShort
+        case "pump_pill_limited": d.pump.limitedPill
+        case "pump_pill_limited_short": d.pump.limitedShort
         case "card_range_very_low": w.rangeWord(.veryLow)
         case "card_range_low": w.rangeWord(.low)
         case "card_range_high": w.rangeWord(.high)

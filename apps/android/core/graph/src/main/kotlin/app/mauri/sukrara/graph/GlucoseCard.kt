@@ -62,8 +62,10 @@ object GlucoseCard {
         val spot = sensorSpot(st, sl, fr)
         val countdown = SensorBadge.ring(sl, model.sensor, nowS, model.countdownHours)
         val value = ValueFace(model, fr, bands, pal, d, sl, rec, motion)
+        // the pill under the value: an alert's or the pump's (a pump card's third slot gives way to it)
+        val look = if (st.badge) StatusBadge.card(model.status, model.pump, nowS, model.words) else null
         if (part == CardPart.SLOTS) {
-            drawSlots(cv, RectF(0f, 0f, w, h), st, last, model, bands, pal, d, countdown, rec, dedicated = true)
+            drawSlots(cv, RectF(0f, 0f, w, h), st, last, model, bands, pal, d, countdown, rec, dedicated = true, pill = false)
             return rec.also { observer?.invoke(it) }
         }
         val sideBySide = part == CardPart.ALL && graph != null && st.value && h < 100 * d && w > 2.6f * h
@@ -119,9 +121,8 @@ object GlucoseCard {
                 ) {
                     0f
                 } else {
-                    drawSlots(cv, box, st, last, model, bands, pal, d, countdown, rec, dedicated = false)
+                    drawSlots(cv, box, st, last, model, bands, pal, d, countdown, rec, dedicated = false, pill = look != null)
                 }
-            val look = if (st.badge) StatusBadge.look(model.status, nowS, model.words) else null
             value.draw(cv, if (stacked) chart else RectF(box.left, box.top, box.right - slotsW, box.bottom), look, st.valueInk)
         }
         return rec.also { observer?.invoke(it) }
@@ -332,6 +333,10 @@ object GlucoseCard {
         val bands = st.bands.sane()
         val last = if (st.last != LastPlace.OFF) LastTreatment.of(model.treatments, model.muteRule, model.status, model.nowS) else null
         val (rings, fallback) = slotInputs(st, last, model, bands)
+        if (model.pump != null) {
+            val pill = st.badge && StatusBadge.card(model.status, model.pump, model.nowS, model.words) != null
+            return pumpArranged(st, model, last, rings, fallback, max.coerceAtMost(st.maxSlots), pill, GraphPalette.of(false))
+        }
         val items = Slots.arrange(rings, st.last, last, fallback, max.coerceAtMost(st.maxSlots), st.unit)
         val main = Slots.mainIndex(items)
         return if (main > 0) listOf(items[main]) + items.filterIndexed { i, _ -> i != main } else items
@@ -353,9 +358,10 @@ object GlucoseCard {
         countdown: Double?,
         rec: CardLayout,
         dedicated: Boolean,
+        pill: Boolean,
     ): Float {
         val extra = st.last != LastPlace.OFF && (last != null || st.lastElse != null)
-        val pump = pumpItem(st, model, pal)
+        val pump = model.pump
         if (st.rings.isEmpty() && !extra && pump == null) return 0f
         val size = if (st.slotDisc != null) min(box.height(), 84 * d) else min(box.height() * 0.96f, 84 * d)
         if (size < 30 * d) return 0f
@@ -365,11 +371,14 @@ object GlucoseCard {
         if (fit < 1) return 0f
         val (rings, fallback) = slotInputs(st, last, model, bands)
 
-        // a pump card: the active-insulin shape is the main slot, the rightmost; the others share what is left
-        fun arranged(n: Int): List<SlotItem> {
-            val rest = Slots.arrange(rings, st.last, last, fallback, if (pump == null) n else n - 1, st.unit)
-            return if (pump == null) rest else listOf(pump) + rest
-        }
+        // a pump card: the active-insulin shape is the main slot, the rightmost; the pump's states and the rings share
+        // what is left
+        fun arranged(n: Int): List<SlotItem> =
+            if (pump == null) {
+                Slots.arrange(rings, st.last, last, fallback, n, st.unit)
+            } else {
+                pumpArranged(st, model, last, rings, fallback, n, pill, pal)
+            }
         var items = arranged(fit)
         // in a box of their own every slot fits whole, the laurels' extra room included
         if (dedicated) {
@@ -427,22 +436,84 @@ object GlucoseCard {
     }
 
     /**
+     * A pump card's slots, at most [n] (docs/50 "Slots and their priority"; contracts/graph/pump/slots.json): the
+     * active-insulin shape rightmost (none when the source sends no active insulin: iLet), then slot 2 the most
+     * important pump state, else the user's first metric at full strength; slot 3 the second state, else the metric
+     * slot 2 gave up, else the next one (dimmed). The treatment logged in Sukrara is a state between less insulin and
+     * sleep, never the pump's own boluses (the shape covers them). A pill under the value takes slot 3's room ([pill]).
+     * The shape shows only what no slot beside it says (`shown`).
+     */
+    internal fun pumpArranged(
+        st: CardStyle,
+        model: CardModel,
+        last: LastTreatment.Info?,
+        rings: List<Triple<Int, RingSpec, GlucoseMetrics>>,
+        fallback: Pair<RingSpec, GlucoseMetrics>?,
+        n: Int,
+        pill: Boolean,
+        pal: GraphPalette,
+    ): List<SlotItem> {
+        val p = model.pump ?: return emptyList()
+        val total = if (pill) min(n, 2) else n
+        val ground = ground(st, pal)
+        val states = PumpSlots.of(p, model.nowS, st.unit, model.words)
+        val logged = if (st.last == LastPlace.OFF) null else pumpLast(last)
+        val ringItems =
+            rings.map { (i, s, m) -> SlotItem.Metric(s, m, Slots.emphasis(i, s), st.unit) } +
+                listOfNotNull(
+                    fallback?.takeIf { logged == null && st.last != LastPlace.OFF }?.let { (s, m) ->
+                        SlotItem.Metric(s, m, if (s.faded && rings.isNotEmpty()) Slots.FALLBACK_EMPHASIS else 1f, st.unit)
+                    },
+                )
+        val shape = p.sendsIob
+        val picks = PumpSlots.order(states, logged != null, ringItems.size, total - if (shape) 1 else 0)
+        val chosen =
+            picks.map {
+                when (it) {
+                    is PumpSlots.Pick.State -> SlotItem.State(it.slot, PumpSlots.inks(it.slot.kind, pal, ground))
+                    PumpSlots.Pick.Treatment -> SlotItem.Last(checkNotNull(logged))
+                    is PumpSlots.Pick.Ring -> ringItems[it.i]
+                }
+            }
+        val shown = picks.filterIsInstance<PumpSlots.Pick.State>().map { it.slot.kind }.toSet()
+        val face = pumpItem(st, model, pal, shown, ground)?.takeIf { total >= 1 }
+        return listOfNotNull(face) + chosen
+    }
+
+    /**
+     * The treatment a pump card's slot shows: one she logged in Sukrara, never rapid insulin (her boluses are the
+     * pump's: the shape covers them); running insulin's carbs riding along take its place.
+     */
+    internal fun pumpLast(last: LastTreatment.Info?): LastTreatment.Info? =
+        when {
+            last == null -> null
+            last.tr.k == "rapid" -> last.carbs?.let { LastTreatment.Info(it.tr, it.until) }
+            else -> last
+        }
+
+    /** What a pump card's colours are blended over: the surface's own ground (or its slot disc), else the card. */
+    private fun ground(
+        st: CardStyle,
+        pal: GraphPalette,
+    ) = PumpRgb.of(st.slotDisc ?: st.ground ?: pal.bg.takeIf { it ushr 24 == 0xFF } ?: GraphPalette.of(pal.dark).bg)
+
+    /**
      * The active-insulin shape's slot for a pump card ([CardModel.pump]); null = no pump, or a source that sends no
-     * active insulin (iLet: the rings take the places). The slots beside it show no pump state yet (G2): the shape
-     * carries every state itself, as when it is alone.
+     * active insulin (iLet: the rings take the places). [shown] = the pump states the slots beside it show: the shape
+     * carries the rest itself (alone, every one).
      */
     private fun pumpItem(
         st: CardStyle,
         model: CardModel,
         pal: GraphPalette,
+        shown: Set<app.mauri.sukrara.core.model.pump.OverrideKind>,
+        ground: PumpRgb,
     ): SlotItem.Pump? {
         val p = model.pump ?: return null
         val full =
             app.mauri.sukrara.core.model.pump.PumpUsual
                 .full(p.usual, st.pumpFullFixed)
-        val face = PumpFace.of(p, st.pumpShape, model.nowS, full, emptySet(), model.words) ?: return null
-        // what the shape's colours are blended over: the surface's own ground (or its slot disc), else the card
-        val ground = PumpRgb.of(st.slotDisc ?: st.ground ?: pal.bg.takeIf { it ushr 24 == 0xFF } ?: GraphPalette.of(pal.dark).bg)
+        val face = PumpFace.of(p, st.pumpShape, model.nowS, full, shown, model.words) ?: return null
         return SlotItem.Pump(face, PumpInks.of(face, p.peak, ground, pal))
     }
 }

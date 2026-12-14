@@ -79,6 +79,8 @@ public enum AlarmKind: String, CaseIterable, Sendable, Codable {
     case automationExit = "automation_exit"
     case podExpired = "pod_expired"
     case pumpLinkLost = "pump_link_lost"
+    /// A fingerstick restores automation (the 780G's "BG required" in Safe Basal).
+    case bgRequired = "bg_required"
     case other
 }
 

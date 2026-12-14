@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseStats
 import app.mauri.sukrara.graph.stats.TirRange
@@ -75,7 +76,11 @@ object A11y {
                     ).joinToString(", ")
                 }
             }
-        val alert = status(model.status, now, w).takeIf { badge && face.state == GlucoseLook.State.VALUE }
+        // the pill the card draws: an alert's, or the pump's action pill in its own words (StatusBadge.card)
+        val pill = StatusBadge.card(model.status, model.pump, now, w)
+        val alert =
+            (if (pill?.kind?.startsWith("pump-") == true) pill.text else status(model.status, now, w))
+                .takeIf { badge && face.state == GlucoseLook.State.VALUE }
         // a sensor past its end whose readings keep arriving: its pill's words after the value (#3)
         val ended = w.sensorEndedSpoken(face.renew).takeIf { face.ended && age }
         return sentences(w, listOfNotNull(glucose, alert, ended))
@@ -257,7 +262,62 @@ object A11y {
             is SlotItem.Pump -> {
                 null
             }
+
+            is SlotItem.State -> {
+                pumpState(item.slot, w)
+            }
         }
+
+    /**
+     * A pump state's slot (contracts/graph/spoken/slots.json `state`): the state, its value or word, then its time left
+     * ("Less insulin, 150, 1 h 30 min left") or since ("Insulin paused for 15 min"); a bolus by its count-up ("Bolus
+     * going in, 3.0 of 6.5 units"); an extended bolus with what is still to come.
+     */
+    internal fun pumpState(
+        s: PumpSlot,
+        w: CardWords,
+    ): String {
+        fun units(n: String) = w.plural(R.plurals.a11y_units, if (n == "1") 1 else 2, n)
+        val title =
+            when (s.kind) {
+                OverrideKind.Stopped -> w.string(R.string.a11y_pump_stopped)
+                OverrideKind.PauseOver -> w.string(R.string.a11y_pump_pause_over)
+                OverrideKind.Paused -> w.string(R.string.a11y_pump_paused)
+                OverrideKind.Bolus -> return sentence(w, w.string(R.string.a11y_pump_bolus, s.detail ?: s.main, units(s.dose ?: "")))
+                OverrideKind.Extended -> w.string(R.string.a11y_pump_extended)
+                OverrideKind.Limited -> w.string(R.string.a11y_pump_limited)
+                OverrideKind.Manual -> w.string(R.string.a11y_pump_manual)
+                OverrideKind.More -> w.string(R.string.a11y_pump_more)
+                OverrideKind.Less -> w.string(R.string.a11y_pump_less)
+                OverrideKind.Sleep -> w.string(R.string.a11y_pump_sleep)
+                OverrideKind.Treatment -> return ""
+            }
+        val detail =
+            when {
+                s.kind == OverrideKind.Extended -> s.detail?.let { w.string(R.string.a11y_pump_to_come, units(it)) }
+                s.detail == null || s.detail.equals(title, ignoreCase = true) -> null
+                else -> s.detail
+            }
+        val head = listOfNotNull(title, detail).joinToString(", ")
+        val left = s.leftS
+        val since = s.sinceS
+        val text =
+            when {
+                left != null -> {
+                    val min = (left + 59) / 60
+                    w.plural(R.plurals.a11y_pump_left, Durations.textQuantity(min), head, Durations.text(min, w.durations))
+                }
+
+                since != null && since >= 60 -> {
+                    w.string(R.string.a11y_pump_for, head, Durations.text(since / 60, w.durations))
+                }
+
+                else -> {
+                    head
+                }
+            }
+        return sentence(w, text)
+    }
 
     /**
      * A report slot by the number it draws ([text]: "86", "6.7"): "86% in range over 1 day", "GMI 6.7% over 14

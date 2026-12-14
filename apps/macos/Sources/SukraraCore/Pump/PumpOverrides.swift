@@ -46,7 +46,12 @@ public enum PumpOverrides {
         // a stop or a pause cancels any bolus on every pump: a bolus only beside insulin that flows
         if let b = status.bolus, flow == nil || flow == .holding {
             switch b.phase {
-            case .starting, .delivering: out.append(PumpOverride(kind: .bolus, since: nil, end: nil))
+            case .starting, .delivering:
+                out.append(PumpOverride(kind: .bolus, since: nil, end: nil))
+                // a dual wave: its slow part to come takes its own place (until its end, when the source says it)
+                if (b.extUnits ?? 0) > 0, (b.extMinutes ?? 0) > 0 {
+                    out.append(PumpOverride(kind: .extended, since: nil, end: b.end))
+                }
             case .extended:
                 if b.end.map({ $0 > now }) ?? true { out.append(PumpOverride(kind: .extended, since: nil, end: b.end)) }
             default: break

@@ -13,7 +13,7 @@
     "modeBy": {"about": "who turned the mode on", "values": ["person", "pump", "automation"]},
     "bolusPhase": {"about": "the bolus now (docs/53 §1.4)", "values": ["none", "starting", "delivering", "extended", "finished", "uncertain"]},
     "bolusEnd": {"about": "how a bolus ended", "values": ["completed", "cancelled", "alarm", "uncertain"]},
-    "alarm": {"about": "the pump alarm kinds (docs/53 §5.3) plus other: the pump's own code is kept beside", "values": ["delivery_stopped", "occlusion", "insulin_low", "insulin_empty", "battery_low", "battery_empty", "site_detached", "automation_exit", "pod_expired", "pump_link_lost", "other"]},
+    "alarm": {"about": "the pump alarm kinds (docs/53 §5.3) plus other: the pump's own code is kept beside", "values": ["delivery_stopped", "occlusion", "insulin_low", "insulin_empty", "battery_low", "battery_empty", "site_detached", "automation_exit", "pod_expired", "pump_link_lost", "bg_required", "other"]},
     "flow": {"about": "derived: what the insulin is doing now (cases/holding.json); the shape's rate is 0 for every value but flowing", "values": ["flowing", "holding", "paused", "pauseOver", "stopped"]},
     "override": {"about": "derived: the states that take a header slot, most important first (docs/50 'Slots and their priority'; cases/overrides.json); bolus and extended come from the status's bolus; treatment is the last treatment logged in Sukrara, passed in by the caller", "values": ["stopped", "pauseOver", "paused", "bolus", "extended", "limited", "manual", "more", "less", "treatment", "sleep"]},
     "level": {"about": "a badge's colour: normal, warning (the due day), error (late)", "values": ["ok", "warning", "error"]},

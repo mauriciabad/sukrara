@@ -106,8 +106,14 @@ class SpokenFixtureTest {
             for ((lang, locale) in languages) {
                 val w = Scenes.words(locale)
                 val s = c["slot"]?.jsonObject
+                val state = c["state"]?.jsonObject
                 val got =
-                    if (s != null) {
+                    if (state != null) {
+                        A11y.pumpState(
+                            PumpSlots.of(PumpFixture.card(state, now), now, app.mauri.sukrara.core.model.GlucoseUnit.MGDL, w).single(),
+                            w,
+                        )
+                    } else if (s != null) {
                         A11y.metric(
                             SlotKind.valueOf(s["kind"].str()!!),
                             TirRange.valueOf(s["range"].str() ?: "IN_RANGE"),

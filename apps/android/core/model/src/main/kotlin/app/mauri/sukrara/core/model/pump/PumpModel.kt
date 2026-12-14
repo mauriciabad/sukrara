@@ -205,6 +205,9 @@ enum class AlarmKind(
     AutomationExit("automation_exit"),
     PodExpired("pod_expired"),
     PumpLinkLost("pump_link_lost"),
+
+    /** A fingerstick restores automation (the 780G's "BG required" in Safe Basal). */
+    BgRequired("bg_required"),
     Other("other"),
     ;
 

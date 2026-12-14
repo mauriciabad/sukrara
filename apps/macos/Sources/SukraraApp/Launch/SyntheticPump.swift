@@ -21,9 +21,10 @@
 
         /// Every state it takes (contracts/pump/synthetic.json `states`).
         public static let states = [
-            "auto", "holding", "suspend-low", "suspend-controller", "limited", "manual", "off", "temp", "unknown",
+            "auto", "holding", "suspend-low", "suspend-controller", "limited", "enter-bg", "manual", "off", "temp",
+            "unknown",
             "less", "more", "sleep", "pause", "pause-open", "pause-over", "stopped",
-            "bolus-starting", "bolus", "extended", "bolus-finished", "bolus-cancelled", "bolus-uncertain",
+            "bolus-starting", "bolus", "extended", "dual", "bolus-finished", "bolus-cancelled", "bolus-uncertain",
             "old", "lost",
             "set-new", "set-due", "set-late", "insulin-low", "insulin-floor", "battery-low", "charging",
             "controller-low",
@@ -275,6 +276,13 @@
                     auto(.limited, name, last - 40 * minute)
                     modes.append(
                         PumpMode(id: "limited", kind: .limited, name: name, start: last - 40 * minute, by: .pump))
+                case "enter-bg":
+                    auto(.limited, "Safe Basal", last - 105 * minute)
+                    modes.append(
+                        PumpMode(
+                            id: "limited", kind: .limited, name: "Safe Basal", start: last - 105 * minute,
+                            expectedEnd: last + 135 * minute, by: .pump))
+                    alarms.append(PumpAlarm(kind: .bgRequired, code: "bg_required", t: last - 5 * minute))
                 case "manual":
                     auto(.manual, "Manual", last - 40 * minute)
                     quiet(last - 40 * minute, .scheduled)
@@ -342,6 +350,10 @@
                     status.bolus = PumpBolus(
                         phase: .extended, delivered: 1.5, programmed: 4, extUnits: 2.5, extMinutes: 120,
                         end: last + 80 * minute, t: last)
+                case "dual":
+                    status.bolus = PumpBolus(
+                        phase: .delivering, delivered: 1.2, programmed: 3, extUnits: 3, extMinutes: 120,
+                        end: last + 121 * minute, t: last)
                 case "bolus-finished":
                     status.bolus = PumpBolus(
                         phase: .finished, delivered: 6, programmed: 6, ended: .completed, t: last - 2 * minute)

@@ -46,6 +46,8 @@ public struct CardWords: Sendable {
         /// "22m ago".
         let pumpStopped, pumpNoData: String
         let pumpOf, pumpAgo: @Sendable (String) -> String
+        /// A pump state's words in its header slot and the pump's action pills (`PumpSlots`, `StatusBadge.pump`).
+        let pump: PumpDrawn
 
         /// The app `renew` names; nil = Sukrara itself (or the pump: its own sentences).
         func app(_ renew: SensorRenew) -> String? {
@@ -65,6 +67,29 @@ public struct CardWords: Sendable {
             renew == .pump ? sensorEndedOnPump : app(renew).map(sensorEndedInApp) ?? sensorEndedPill
         }
     }
+    /// The pump's drawn words (Android `CardWords`: `pump_slot_*`, `pump_mode_*`, `pump_pill_*`).
+    struct PumpDrawn: Sendable {
+        let paused, limited, manual, extended: String
+        /// The systems' own mode words by their English letters, lower case ("temptarget" → "Obj. temporal").
+        let modes: [String: String]
+        let deliveryStopped, flowBlocked, insulinStopped, stoppedShort, blockedShort: String
+        let enterBg, enterBgShort, limitedPill, limitedShort: String
+    }
+
+    /// What VoiceOver says of a pump state in its slot (Android `a11y_pump_*`).
+    struct PumpSpoken: Sendable {
+        let stopped, pauseOver, paused, extended, limited, manual, more, less, sleep: String
+        /// "Bolus going in, 3.0 of 6.5 units".
+        let bolus: @Sendable (_ count: String, _ dose: String) -> String
+        /// "1.6 units still to come".
+        let toCome: @Sendable (_ units: String) -> String
+        /// "Insulin paused, 40 min left" (`one`: a single unit, "queda 1 min").
+        let left: @Sendable (_ head: String, _ left: String, _ one: Bool) -> String
+        /// "Insulin paused for 15 min".
+        let since: @Sendable (_ head: String, _ time: String) -> String
+    }
+    let pump: PumpSpoken
+
     let unit: (mgdl: String, mmol: String)
     let below, above: @Sendable (String) -> String
     let old, inRange, justNow: String
@@ -131,7 +156,23 @@ public struct CardWords: Sendable {
             replaceInApp: { "Replace in \($0)" },
             sensorEndedInApp: { "Ended · Replace in \($0)" }, appLibre: "Libre app", appJuggluco: "Juggluco",
             appIts: "its app", replaceOnPump: "Replace on your pump", sensorEndedOnPump: "Ended · Replace on your pump",
-            pumpStopped: "stopped", pumpNoData: "no data", pumpOf: { "of \($0)" }, pumpAgo: { "\($0) ago" }),
+            pumpStopped: "stopped", pumpNoData: "no data", pumpOf: { "of \($0)" }, pumpAgo: { "\($0) ago" },
+            pump: PumpDrawn(
+                paused: "paused", limited: "limited", manual: "manual", extended: "extended",
+                modes: [
+                    "boost": "Boost", "premeal": "Pre-Meal", "temptarget": "Temp Target", "activity": "Activity",
+                    "exercise": "Exercise", "easeoff": "Ease-off", "sleep": "Sleep",
+                ],
+                deliveryStopped: "Delivery stopped", flowBlocked: "Insulin flow blocked",
+                insulinStopped: "Insulin stopped",
+                stoppedShort: "Stopped", blockedShort: "Blocked", enterBg: "Enter BG", enterBgShort: "BG",
+                limitedPill: "Automation limited", limitedShort: "Limited")),
+        pump: PumpSpoken(
+            stopped: "Insulin stopped by the pump", pauseOver: "Pause over, insulin stopped", paused: "Insulin paused",
+            extended: "Extended bolus", limited: "Automation limited", manual: "Manual mode", more: "More insulin",
+            less: "Less insulin", sleep: "Sleep", bolus: { "Bolus going in, \($0) of \($1)" },
+            toCome: { "\($0) still to come" }, left: { head, left, _ in "\(head), \(left) left" },
+            since: { "\($0) for \($1)" }),
         unit: ("milligrams per decilitre", "millimoles per litre"),
         below: { "below \($0)" }, above: { "above \($0)" }, old: "old reading", inRange: "in range",
         justNow: "just now", ago: { "\($0) ago" },
@@ -180,7 +221,23 @@ public struct CardWords: Sendable {
             replaceInApp: { "Cambiar en \($0)" }, sensorEndedInApp: { "Terminado · Cambiar en \($0)" },
             appLibre: "la app Libre", appJuggluco: "Juggluco", appIts: "su app", replaceOnPump: "Cambiar en tu bomba",
             sensorEndedOnPump: "Terminado · Cambiar en tu bomba", pumpStopped: "parada", pumpNoData: "sin datos",
-            pumpOf: { "de \($0)" }, pumpAgo: { "hace \($0)" }),
+            pumpOf: { "de \($0)" }, pumpAgo: { "hace \($0)" },
+            pump: PumpDrawn(
+                paused: "en pausa", limited: "limitada", manual: "manual", extended: "extendido",
+                modes: [
+                    "boost": "Boost", "premeal": "Precomida", "temptarget": "Obj. temporal", "activity": "Actividad",
+                    "exercise": "Ejercicio", "easeoff": "Ease-off", "sleep": "Sueño",
+                ],
+                deliveryStopped: "Infusión detenida", flowBlocked: "Flujo de insulina bloqueado",
+                insulinStopped: "Insulina detenida", stoppedShort: "Detenida", blockedShort: "Bloqueado",
+                enterBg: "Introduce GS", enterBgShort: "GS", limitedPill: "Automatización limitada",
+                limitedShort: "Limitada")),
+        pump: PumpSpoken(
+            stopped: "Insulina detenida por la bomba", pauseOver: "Pausa terminada, insulina detenida",
+            paused: "Insulina en pausa", extended: "Bolo extendido", limited: "Automatización limitada",
+            manual: "Modo manual", more: "Más insulina", less: "Menos insulina", sleep: "Sueño",
+            bolus: { "Bolo en curso, \($0) de \($1)" }, toCome: { "\($0) por llegar" },
+            left: { "\($0), \(queda($2)) \($1)" }, since: { "\($0) desde hace \($1)" }),
         unit: ("miligramos por decilitro", "milimoles por litro"),
         below: { "por debajo de \($0)" }, above: { "por encima de \($0)" }, old: "lectura antigua",
         inRange: "en rango", justNow: "ahora mismo", ago: { "hace \($0)" },
@@ -363,8 +420,11 @@ enum A11y {
             ]
             glucose = parts.compactMap { $0 }.joined(separator: ", ")
         }
-        let alert =
-            style.badge && look.state == .value ? status(data.alerts.status, now: data.now, words: w) : nil
+        // the pill the card draws: an alert's, or the pump's action pill in its own words (StatusBadge.card)
+        let pill = StatusBadge.card(data.alerts.status, pump: style.pump, now: data.now, words: w)
+        let said =
+            pill?.kind.hasPrefix("pump-") == true ? pill?.text : status(data.alerts.status, now: data.now, words: w)
+        let alert = style.badge && look.state == .value ? said : nil
         // a sensor past its end whose readings keep arriving: its pill's words after the value (#3)
         let ended = look.ended ? w.sensorEnded(look.renew) : nil
         return sentences([glucose, alert, ended].compactMap { $0 }, w)
@@ -458,7 +518,42 @@ enum A11y {
         case .pump:
             // the shape's sentence is G7's (contracts/graph/spoken); no slot list holds it yet
             return nil
+        case let .state(slot, _):
+            return pumpState(slot, words: w)
         }
+    }
+
+    /// A pump state's slot (contracts/graph/spoken/slots.json `state`; A11y.pumpState on Android): the state, its value
+    /// or word, then its time left ("Less insulin, 150, 1 h 30 min left") or since ("Insulin paused for 15 min"); a
+    /// bolus by its count-up ("Bolus going in, 3.0 of 6.5 units"); an extended bolus with what is still to come.
+    static func pumpState(_ s: PumpSlot, words w: CardWords) -> String {
+        let p = w.pump
+        func units(_ n: String) -> String { w.units(n, n == "1") }
+        let title: String
+        switch s.kind {
+        case .stopped: title = p.stopped
+        case .pauseOver: title = p.pauseOver
+        case .paused: title = p.paused
+        case .bolus: return w.sentence(p.bolus(s.detail ?? s.main, units(s.dose ?? "")))
+        case .extended: title = p.extended
+        case .limited: title = p.limited
+        case .manual: title = p.manual
+        case .more: title = p.more
+        case .less: title = p.less
+        case .sleep: title = p.sleep
+        case .treatment: return ""
+        }
+        let detail: String? =
+            s.kind == .extended
+            ? s.detail.map { p.toCome(units($0)) }
+            : s.detail.flatMap { $0.lowercased() == title.lowercased() ? nil : $0 }
+        let head = [title, detail].compactMap { $0 }.joined(separator: ", ")
+        if let l = s.leftS {
+            let (text, one) = left(TimeInterval(l))
+            return w.sentence(p.left(head, text, one))
+        }
+        if let since = s.sinceS, since >= 60 { return w.sentence(p.since(head, Durations.text(Int(since / 60)))) }
+        return w.sentence(head)
     }
 
     /// A report slot by the number it draws (`text`: "86", "6.7"): "86% in range over 1 day", "GMI 6.7% over
@@ -524,5 +619,25 @@ enum A11y {
 
     private static func sentences(_ parts: [String], _ w: CardWords) -> String {
         parts.map(w.sentence).joined(separator: ". ")
+    }
+}
+
+extension CardWords.Drawn {
+    var pumpPaused: String { pump.paused }
+    var pumpLimited: String { pump.limited }
+    var pumpManual: String { pump.manual }
+    var pumpExtended: String { pump.extended }
+
+    /// A mode's word: the `name` her system sends, in this language when it is one of the systems' known words ("Temp
+    /// Target" → "Obj. temporal"), her own names as they are; without one the kind's usual word (Boost, Exercise, Sleep)
+    /// (Android `CardWords.pumpMode`).
+    func pumpMode(_ name: String?, _ kind: OverrideKind) -> String {
+        if let name {
+            let key = String(
+                name.lowercased().unicodeScalars.filter { CharacterSet.letters.contains($0) }.map(Character.init))
+            if let w = pump.modes[key] { return w }
+            if !name.trimmingCharacters(in: .whitespaces).isEmpty { return name }
+        }
+        return pump.modes[kind == .more ? "boost" : kind == .sleep ? "sleep" : "exercise"]!
     }
 }

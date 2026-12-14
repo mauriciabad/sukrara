@@ -36,8 +36,11 @@
   {"id": "high190", "lo": 120, "hi": 200, "period": 21600, "days": 8, "age": 60, "last": 190, "rate": 0.5,
    "about": "above the default high (180), in range once the user's high is 200 (settings 'high200')"},
   {"id": "norate", "lo": 90, "hi": 170, "period": 28800, "days": 8, "age": 60, "last": 120, "rate": null,
-   "about": "a fresh reading the source sent without a rate (Juggluco direction \"\"): the 'no trend' ring on every surface, never an arrow derived from earlier readings (the Mac did, 2026-10-21)"}
- ],
+   "about": "a fresh reading the source sent without a rate (Juggluco direction \"\"): the 'no trend' ring on every surface, never an arrow derived from earlier readings (the Mac did, 2026-10-21)"},
+  {"id": "pump-one", "lo": 90, "hi": 170, "period": 28800, "days": 8, "age": 60, "last": 124, "rate": 0.3, "pump": {"states": [{"kind": "less", "since": -1800, "end": 5400, "name": "Temp Target", "target": 150}]}, "about": "a pump card (docs/54 G2) with one state: the shape rightmost, slot 2 the state (a ring: it ends), slot 3 the ring slot 2 gave up where three fit (the 332x138 widget; the panel and the notification fit two)"},
+  {"id": "pump-two", "lo": 90, "hi": 170, "period": 28800, "days": 8, "age": 60, "last": 124, "rate": 0.3, "pump": {"extended": [3720, 7200, 3.1], "states": [{"kind": "extended", "end": 3720}, {"kind": "limited", "since": -2100}]}, "about": "a pump card with two states at once: an extended bolus (slot 2) and automation limited (slot 3, a square: it doesn't end) where three fit"},
+  {"id": "pump-stopped", "lo": 90, "hi": 170, "period": 28800, "days": 8, "age": 60, "last": 124, "rate": 0.3, "pump": {"flow": "stopped", "alarm": "occlusion", "states": [{"kind": "stopped", "since": -900}]}, "about": "the pump stopped itself (an occlusion): the red square in slot 2, the 'Insulin flow blocked' pill under the value takes slot 3's room"}
+  ],
  "settings": [
   {"id": "default"},
   {"id": "sensor-off", "sensorTime": false},

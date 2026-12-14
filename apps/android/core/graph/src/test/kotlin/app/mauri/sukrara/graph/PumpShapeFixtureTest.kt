@@ -110,7 +110,7 @@ class PumpShapeFixtureTest {
             usual = c["usual"].double(),
             bolus = bolus,
             extended = ext,
-            overrides = (c["overrides"] as? JsonArray)?.map { OverrideKind.of(it.str())!! } ?: emptyList(),
+            states = (c["overrides"] as? JsonArray)?.map { PumpCard.State(OverrideKind.of(it.str())!!) } ?: emptyList(),
         )
     }
 

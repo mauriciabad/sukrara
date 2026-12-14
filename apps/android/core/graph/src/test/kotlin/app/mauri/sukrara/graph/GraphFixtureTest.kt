@@ -448,6 +448,15 @@ class GraphFixtureTest {
             } else {
                 assertNull("$n: badge", look)
             }
+            // a pump card: the card's one pill, the alert's or the pump's action pill
+            (c["pump"] as? JsonObject)?.let { pj ->
+                val pill = StatusBadge.card(status, PumpFixture.card(pj, now), now, w)
+                val wantPill =
+                    (e["pill"] as? JsonObject)?.let {
+                        StatusBadge.Look(it["kind"].str()!!, it["text"].str()!!, it["short"].str()!!, it["tonal"].bool()!!)
+                    }
+                assertEquals("$n: pill", wantPill, pill)
+            }
             val last = LastTreatment.of(trs, muteRule(c), status, now)
             val el = e["last"]
             if (el is JsonObject) {

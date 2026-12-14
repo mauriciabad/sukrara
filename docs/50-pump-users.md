@@ -486,6 +486,39 @@ Details decided for her:
   the spoken sentence or the Live Update's texts (G7, S5); Android's widgets, notification and lock screen don't read
   the hub yet (G7).
 
+**G2, the header slots and the pills (landed, reachable through the debug synthetic pump):** both apps put the pump's
+states in the slots beside the shape and its action pills under the value, deciding every case of
+[`contracts/graph/pump/slots.json`](../contracts/graph/pump/slots.json) and the pump cases of
+[`status.json`](../contracts/graph/status.json) the same; the layout scenes `pump-one`, `pump-two`, `pump-stopped` pin
+the slots on every surface (three on the 332×138 widget, two on the panel and the notification). Details decided for
+her:
+
+- **Slot 3 is the metric slot 2 gave up**, then her next one, dimmed: the user's own metrics in their order (7 and 30
+  days by default), so a person who chose other metrics keeps them; the 7-day ring keeps full strength in slot 3.
+- **Old pump data shows no state and no pump pill:** a pump state is never shown without its age; the shape strikes
+  it and the rings come back until fresh data arrives.
+- **A ring with no known start** (a pause whose start the source doesn't send) is full and empties to its end; a state
+  with neither a start nor an end shows its word alone in the square.
+- **Values and words:** a temp target in her glucose unit ("150", "8.3"), more insulin as "+35%", less as "70%", a
+  manual temp basal's "50%"; the systems' own words written in her language when Sukrara knows them ("Temp Target" →
+  "Obj. temporal", "Activity" → "Actividad", "Pre-Meal" → "Precomida"; Boost and Ease-off stay), her own names as she
+  wrote them; with no name, Boost / Exercise / Sleep.
+- **The treatment's place on a pump card:** carbs, notes and other treatments she logged in Sukrara; rapid insulin
+  never (her boluses are the pump's and the shape covers them), its carbs riding along take its place. *Pen (pump
+  off)* doses are S4's to place.
+- **A dual wave** (a bolus going in with a slow part to come) lists both states; on the panel the bolus takes slot 2
+  and the slow part rides the shape's outside ring (full until it starts), where three fit both get a slot. The model
+  takes it from the bolus's `extUnits` / `extMinutes` (contracts/pump overrides cases); the synthetic pump's `dual`.
+- **The pills' priority:** *Eat carbs* first (a low is the danger now), then the red pump pills (insulin isn't going
+  in), then *Take insulin*, then *Enter BG* / *Automation limited*, then a mute's countdown (an action over
+  information). *Enter BG* comes from a new alarm kind, `bg_required` (the 780G's "BG required"); *Automation limited*
+  shows only with an alarm that an action answers (`pump_link_lost`, `automation_exit`). The pills use the pump's own
+  words (its screen shows the steps); their exit is on the pump, and S3's Pump page will link the steps.
+- **VoiceOver / TalkBack** read each state's slot ("Less insulin, 150, 1 h 30 min left", "Insulin paused for 15 min");
+  a pump pill is read in its words after the glucose. The shape's own sentence stays G7's.
+- **Not yet:** Android's widgets, notification and lock screen don't read the pump hub (G7); the floor-line stretch of
+  an extended bolus is G3's; the Live Update's texts are S5's (`Slots.text` gives a state's "40m" · "paused").
+
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
 alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the

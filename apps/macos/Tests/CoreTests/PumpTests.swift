@@ -56,7 +56,8 @@ import Testing
             bolus: (st["bolus"] as? J).map {
                 PumpBolus(
                     phase: BolusPhase(rawValue: $0["phase"] as! String)!, delivered: num($0["delivered"]),
-                    programmed: num($0["programmed"]), end: minutes($0["end"], now), t: now)
+                    programmed: num($0["programmed"]), extUnits: num($0["extUnits"]),
+                    extMinutes: num($0["extMinutes"]).map { Int($0) }, end: minutes($0["end"], now), t: now)
             })
         var slots: [Int64: AutoSlot] = [:]
         func add(_ start: Int64, _ basal: Double, _ bolus: Double) {

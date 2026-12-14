@@ -65,7 +65,11 @@ import Testing
         for (lang, words) in Self.languages {
             let s = c.child("slot")
             let got: String
-            if let kind = s.string("kind") {
+            if c["state"] != nil {
+                let p = PumpFixture.card(c.child("state"), now: Int64(now))
+                got = A11y.pumpState(
+                    PumpSlots.of(p, now: Int64(now), unit: .mgdl, words: words)[0], words: words)
+            } else if let kind = s.string("kind") {
                 got = A11y.metric(
                     SlotKind(rawValue: kind)!, TirRange(rawValue: s.string("range") ?? "IN_RANGE")!,
                     window: s.number("window")!, text: s.string("text")!, words: words)

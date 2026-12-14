@@ -107,7 +107,8 @@ source's minus as "−" and never on 0 (`PumpAmount`).
 `PumpOverrides.active` lists what takes a slot, most important first: stopped, pause over, paused, a bolus going in
 (the status's bolus starting or delivering), an extended bolus's slow part (with its end), automation limited, manual,
 more insulin, less insulin, a treatment logged in Sukrara (the caller passes its times), sleep. A stop or a pause
-cancels any bolus, so a bolus shows only beside insulin that flows or holds. One flow
+cancels any bolus, so a bolus shows only beside insulin that flows or holds. A dual wave (a bolus going in with `extUnits` and
+`extMinutes`) lists both: the bolus, then its slow part (`end` = the slow part's end when the source says it). One flow
 override at most (the flow above); limited and manual also come from the status's automation (Safe Basal; off counts
 as manual), a running mode of the same kind giving the times. Each has `since` and `end` (its set end: a ring; none: a
 square). Holding takes no slot.

@@ -52,6 +52,26 @@
     <string name="pump_no_data">sin datos</string>
     <string name="pump_bolus_of">de %1$s</string>
     <string name="pump_ago">hace %1$s</string>
+    <string name="pump_slot_paused">en pausa</string>
+    <string name="pump_slot_limited">limitada</string>
+    <string name="pump_slot_manual">manual</string>
+    <string name="pump_slot_extended">extendido</string>
+    <string name="pump_mode_boost">Boost</string>
+    <string name="pump_mode_pre_meal">Precomida</string>
+    <string name="pump_mode_temp_target">Obj. temporal</string>
+    <string name="pump_mode_activity">Actividad</string>
+    <string name="pump_mode_exercise">Ejercicio</string>
+    <string name="pump_mode_ease_off">Ease-off</string>
+    <string name="pump_mode_sleep">Sueño</string>
+    <string name="pump_pill_delivery_stopped">Infusión detenida</string>
+    <string name="pump_pill_flow_blocked">Flujo de insulina bloqueado</string>
+    <string name="pump_pill_insulin_stopped">Insulina detenida</string>
+    <string name="pump_pill_stopped_short">Detenida</string>
+    <string name="pump_pill_blocked_short">Bloqueado</string>
+    <string name="pump_pill_enter_bg">Introduce GS</string>
+    <string name="pump_pill_enter_bg_short">GS</string>
+    <string name="pump_pill_limited">Automatización limitada</string>
+    <string name="pump_pill_limited_short">Limitada</string>
     <string name="card_sensor_ended">Sensor terminado</string>
     <string name="card_warming_up">Calentando</string>
     <string name="card_ready_at">Listo a las %1$s</string>
@@ -149,6 +169,22 @@
         <item quantity="one">%1$d hora</item>
         <item quantity="other">%1$d horas</item>
     </plurals>
+    <string name="a11y_pump_stopped">Insulina detenida por la bomba</string>
+    <string name="a11y_pump_pause_over">Pausa terminada, insulina detenida</string>
+    <string name="a11y_pump_paused">Insulina en pausa</string>
+    <string name="a11y_pump_bolus">Bolo en curso, %1$s de %2$s</string>
+    <string name="a11y_pump_extended">Bolo extendido</string>
+    <string name="a11y_pump_to_come">%1$s por llegar</string>
+    <string name="a11y_pump_limited">Automatización limitada</string>
+    <string name="a11y_pump_manual">Modo manual</string>
+    <string name="a11y_pump_more">Más insulina</string>
+    <string name="a11y_pump_less">Menos insulina</string>
+    <string name="a11y_pump_sleep">Sueño</string>
+    <plurals name="a11y_pump_left">
+        <item quantity="one">%1$s, queda %2$s</item>
+        <item quantity="other">%1$s, quedan %2$s</item>
+    </plurals>
+    <string name="a11y_pump_for">%1$s desde hace %2$s</string>
     <string name="a11y_chart">Últimas %1$d horas: %2$d%% en rango, %3$d%% por debajo, %4$d%% por encima</string>
     <string name="a11y_chart_empty">Últimas %1$d horas: sin datos</string>
 </resources>

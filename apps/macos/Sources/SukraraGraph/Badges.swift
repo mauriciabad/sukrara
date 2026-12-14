@@ -64,6 +64,59 @@ enum StatusBadge {
         }
     }
 
+    /// The pump's action pills' kinds: red (insulin isn't going in) with the octagon or ❙❙, grey with the drop or the
+    /// half-shield (StatusBadge.kt).
+    static let pumpStop = "pump-stop", pumpOver = "pump-over", pumpBg = "pump-bg", pumpLimited = "pump-limited"
+
+    /// Whether `kind` is one of the pump's red pills (insulin isn't going in).
+    static func red(_ kind: String) -> Bool { kind == pumpStop || kind == pumpOver }
+
+    /// The pump's action pill for `p` at `now` (docs/50 "Pills: only for actions"; contracts/graph/status.json `pump`
+    /// cases), nil = none: *Insulin flow blocked* (an occlusion) or *Delivery stopped* when the pump stopped itself;
+    /// *Insulin stopped* when a pause ran past its end; *Enter BG* when a fingerstick restores automation; *Automation
+    /// limited* only when she can restore it (the phone lost the pump, automation exited). Never on old data: a pump
+    /// state is never shown without its age (the shape strikes it).
+    static func pump(_ p: PumpCard?, now: TimeInterval, words w: CardWords) -> Look? {
+        guard let p, PumpSlots.live(p, now: Int64(now)) else { return nil }
+        let d = w.drawn.pump
+        if p.flow == .stopped {
+            return p.alarm == .occlusion
+                ? Look(kind: pumpStop, text: d.flowBlocked, short: d.blockedShort, tonal: false)
+                : Look(kind: pumpStop, text: d.deliveryStopped, short: d.stoppedShort, tonal: false)
+        }
+        if p.flow == .pauseOver {
+            return Look(kind: pumpOver, text: d.insulinStopped, short: d.stoppedShort, tonal: false)
+        }
+        if p.alarm == .bgRequired { return Look(kind: pumpBg, text: d.enterBg, short: d.enterBgShort, tonal: false) }
+        if p.overrides.contains(.limited), p.alarm == .pumpLinkLost || p.alarm == .automationExit {
+            return Look(kind: pumpLimited, text: d.limitedPill, short: d.limitedShort, tonal: false)
+        }
+        return nil
+    }
+
+    /// The card's one pill: an alert's (`look` of `s`) or the pump's (`pump`). By what she must do first: *Eat carbs*,
+    /// then the pump's red pills (insulin isn't going in), then *Take insulin*, then the pump's grey ones, then a mute's
+    /// countdown.
+    static func card(_ s: AlertStatus, pump p: PumpCard?, now: TimeInterval, words w: CardWords) -> Look? {
+        let alert = look(s, now: now, words: w)
+        guard let pumpPill = pump(p, now: now, words: w) else { return alert }
+        if case .needed(let k) = s.current(at: now) {
+            return k == .low || !red(pumpPill.kind) ? alert : pumpPill
+        }
+        return pumpPill
+    }
+
+    /// A pump pill's icon in `box`: the octagon, ❙❙, the drop, the half-shield.
+    private static func pumpIcon(_ ctx: CGContext, _ kind: String, box: CGRect, color: CGColor) {
+        switch kind {
+        case pumpStop: PumpSlots.glyph(ctx, stop: true, box: box, color: color)
+        case pumpBg: PumpSlots.glyph(ctx, stop: false, box: box, color: color)
+        case pumpOver:
+            PumpSlots.icon(ctx, .paused, box: box.insetBy(dx: box.width * 0.08, dy: box.width * 0.08), color: color)
+        default: PumpSlots.icon(ctx, .limited, box: box, color: color)
+        }
+    }
+
     /// A mute's pill counting down: "45m left" (short "45m") / "quedan 45 min" ("45 min").
     private static func left(_ kind: String, _ s: TimeInterval, _ w: CardWords) -> Look {
         Look(kind: kind, text: w.timeLeft(BadgeCopy.leftMin(s)), short: w.duration(s, up: true), tonal: true)
@@ -103,7 +156,7 @@ enum StatusBadge {
                 ? (CGColor(gray: 1, alpha: 0.22), CGColor(gray: 1, alpha: 1))
                 : (CGColor(gray: 1, alpha: 1), CGColor(gray: 0, alpha: 1))
         }
-        let c = TreatmentMarks.color(look.kind, dark: dark)
+        let c = red(look.kind) ? GraphPalette.of(dark: dark).low : TreatmentMarks.color(look.kind, dark: dark)
         let (bg, fg) =
             look.tonal
             ? (c.copy(alpha: (dark ? 0x3D : 0x2E) / 255.0)!, TreatmentMarks.tonalInk(look.kind, dark: dark))
@@ -157,6 +210,8 @@ enum StatusBadge {
         let ix = words == nil ? x + (h - icon) / 2 : x + h * 0.4
         if look.tonal {
             bell(ctx, x: ix, y: y + (h - icon) / 2, size: icon, color: fg, off: look.kind == "muted")
+        } else if look.kind.hasPrefix("pump-") {
+            pumpIcon(ctx, look.kind, box: CGRect(x: ix, y: y + (h - icon) / 2, width: icon, height: icon), color: fg)
         } else {
             TreatmentMarks.marker(ctx, look.kind, x: ix + icon / 2, y: y + h / 2, r: icon * 0.42, color: fg)
         }
@@ -181,6 +236,8 @@ enum SlotItem: Equatable {
     case last(LastTreatment.Info)
     /// The active-insulin shape (a pump card's main slot): what it shows and its inks (`PumpShape`).
     case pump(PumpFace, PumpInks)
+    /// A pump state beside the shape (`PumpSlots`): a ring when it ends, a filled square when it doesn't.
+    case state(PumpSlot, PumpSlots.Inks)
 }
 
 enum Slots {
@@ -188,7 +245,10 @@ enum Slots {
     static let maxCount = 4
     private static let ringEmphasis: [CGFloat] = [1, 0.55, 0.35]
     /// The fallback ring (no recent treatment) when it is faded: like a second slot.
-    private static let fallbackEmphasis: CGFloat = 0.55
+    static let fallbackEmphasis: CGFloat = 0.55
+
+    /// The user's `i`-th metric's strength: the main one full, a faded second and third dimmed (Slots.emphasis).
+    static func emphasis(_ i: Int, _ spec: RingSpec) -> CGFloat { spec.faded ? ringEmphasis[min(max(i, 0), 2)] : 1 }
 
     /// What to draw, right to left (main first), at most `max` slots. `rings` = the user's slots (index, spec,
     /// metrics; main first) already without the ones lacking data. When room is short: main ring, recent treatment,
@@ -221,11 +281,11 @@ enum Slots {
         return place == .end ? [extra] + ordered : ordered + [extra]
     }
 
-    /// Which of `items` is the main ring, the one the sensor countdown ring covers: the first ring, else the only
-    /// slot there is; -1 = none (Slots.mainIndex in CardStatus.kt).
+    /// Which of `items` is the main ring, the one the sensor countdown ring covers: the first ring, else the last
+    /// treatment; -1 = none (the pump's shape and states never carry it; Slots.mainIndex on Android).
     static func mainIndex(_ items: [SlotItem]) -> Int {
         if let i = items.firstIndex(where: { if case .metric = $0 { true } else { false } }) { return i }
-        return items.isEmpty ? -1 : 0
+        return items.firstIndex(where: { if case .last = $0 { true } else { false } }) ?? -1
     }
 
     private static func mark(_ item: SlotItem) -> TirMark {
@@ -274,8 +334,12 @@ enum Slots {
             if mk != .none { out += " \(mk.rawValue)" }
         case let .last(info):
             out = "LAST \(info.tr.k)" + (info.carbs.map { "+\($0.info.tr.k)" } ?? "")
-        case let .pump(face, _):
-            out = "PUMP \(face.describe)"
+        // the shape's face changes with what the slots beside it show (alone it carries every state): its words are
+        // `slot.pump`'s, so a smaller card's slots stay a cut of a larger one's
+        case .pump:
+            out = "PUMP"
+        case let .state(slot, _):
+            out = "STATE \(slot.describe)"
         }
         if main { out += " [main]" }
         if countdown != nil { out += " [countdown]" }
@@ -369,6 +433,8 @@ enum Slots {
         case let .pump(face, inks):
             let text = PumpShape.draw(ctx, face, inks, center: c, radius: radius, d: d, words: w)
             rec?.add("slot.pump", nil, text)
+        case let .state(slot, inks):
+            PumpSlots.draw(ctx, slot, inks, center: c, radius: radius, rec: rec)
         }
         SensorBadge.drawCountdown(ctx, center: c, radius: radius, countdown, pal)
         return nil

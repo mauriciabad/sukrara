@@ -98,6 +98,7 @@ class SyntheticPump(
                 "suspend-low",
                 "suspend-controller",
                 "limited",
+                "enter-bg",
                 "manual",
                 "off",
                 "temp",
@@ -112,6 +113,7 @@ class SyntheticPump(
                 "bolus-starting",
                 "bolus",
                 "extended",
+                "dual",
                 "bolus-finished",
                 "bolus-cancelled",
                 "bolus-uncertain",
@@ -465,6 +467,20 @@ class SyntheticPump(
                         modes += PumpMode("limited", ModeKind.Limited, name, start = last - 40 * MIN, by = ModeBy.Pump)
                     }
 
+                    "enter-bg" -> {
+                        auto(Automation.Limited, "Safe Basal", last - 105 * MIN)
+                        modes +=
+                            PumpMode(
+                                "limited",
+                                ModeKind.Limited,
+                                "Safe Basal",
+                                start = last - 105 * MIN,
+                                expectedEnd = last + 135 * MIN,
+                                by = ModeBy.Pump,
+                            )
+                        alarms += PumpAlarm(AlarmKind.BgRequired, "bg_required", last - 5 * MIN)
+                    }
+
                     "manual" -> {
                         auto(Automation.Manual, "Manual", last - 40 * MIN)
                         quiet(last - 40 * MIN, DeliveryKind.Scheduled)
@@ -573,6 +589,22 @@ class SyntheticPump(
                                         extUnits = 2.5,
                                         extMinutes = 120,
                                         end = last + 80 * MIN,
+                                        t = last,
+                                    ),
+                            )
+                    }
+
+                    "dual" -> {
+                        status =
+                            status.copy(
+                                bolus =
+                                    PumpBolus(
+                                        BolusPhase.Delivering,
+                                        1.2,
+                                        3.0,
+                                        extUnits = 3.0,
+                                        extMinutes = 120,
+                                        end = last + 121 * MIN,
                                         t = last,
                                     ),
                             )

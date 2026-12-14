@@ -48,11 +48,13 @@ public enum GlucoseCard {
         let metrics = metricsOf ?? { r, b in GlucoseMetrics.of(readings, from: now - r.window, to: now, bands: b) }
         let spot = sensorSpot(st, sl, fr)
         let countdown = SensorBadge.ring(sl, st.sensor, now: now, hours: st.countdownHours)
+        // the pill under the value: an alert's or the pump's (a pump card's third slot gives way to it)
+        let look = st.badge ? StatusBadge.card(status, pump: st.pump, now: now, words: words) : nil
         if part == .slots {
             _ = drawRings(
                 ctx, CGRect(x: 0, y: 0, width: w, height: h), st, last, now, bands, pal, d: d, metrics,
                 countdown: countdown,
-                rec: rec, dedicated: true)
+                rec: rec, dedicated: true, pill: false)
             return rec
         }
         // one part in a box of its own: that box is the part's whole area
@@ -112,9 +114,9 @@ public enum GlucoseCard {
                 sideBySide || part == .value
                 ? 0
                 : drawRings(
-                    ctx, box, st, last, now, bands, pal, d: d, metrics, countdown: countdown, rec: rec, dedicated: false
-                )
-            let look = st.badge ? StatusBadge.look(status, now: now, words: words) : nil
+                    ctx, box, st, last, now, bands, pal, d: d, metrics, countdown: countdown, rec: rec,
+                    dedicated: false,
+                    pill: look != nil)
             drawValue(
                 ctx, stacked ? chart : CGRect(x: box.minX, y: box.minY, width: box.width - ringsW, height: box.height),
                 latest, fr, now,
@@ -179,6 +181,13 @@ public enum GlucoseCard {
     static func slotItems(_ data: CardData, _ st: CardStyle, max: Int) -> [SlotItem] {
         let last = st.last != .off ? data.alerts.last : nil
         let (rings, fallback) = slotInputs(st, last, st.bands.sane(), data.metrics)
+        if st.pump != nil {
+            let pill =
+                st.badge && StatusBadge.card(data.alerts.status, pump: st.pump, now: data.now, words: st.words) != nil
+            return pumpArranged(
+                st, now: data.now, last: last, rings: rings, fallback: fallback, n: min(max, st.maxSlots), pill: pill,
+                GraphPalette.of(dark: false))
+        }
         let items = Slots.arrange(rings, place: st.last, last: last, fallback: fallback, max: min(max, st.maxSlots))
         let main = Slots.mainIndex(items)
         guard main > 0 else { return items }
@@ -191,10 +200,10 @@ public enum GlucoseCard {
         _ ctx: CGContext, _ box: CGRect, _ st: CardStyle, _ last: LastTreatment.Info?, _ now: TimeInterval,
         _ bands: Bands, _ pal: GraphPalette, d: CGFloat,
         _ metricsOf: (RingSpec, Bands) -> GlucoseMetrics, countdown: Double? = nil,
-        rec: CardLayout, dedicated: Bool
+        rec: CardLayout, dedicated: Bool, pill: Bool
     ) -> CGFloat {
         let extra = st.last != .off && (last != nil || st.lastElse != nil)
-        let pump = pumpItem(st, now: now, pal)
+        let pump = st.pump
         guard !st.rings.isEmpty || extra || pump != nil else { return 0 }
         let size = min(box.height * 0.96, 84 * d)
         guard size >= 30 * d else { return 0 }
@@ -204,11 +213,13 @@ public enum GlucoseCard {
         guard fit >= 1 else { return 0 }
         let (rings, fallback) = slotInputs(st, last, bands, metricsOf)
         let x = box.maxX
-        // a pump card: the active-insulin shape is the main slot, the rightmost; the others share what is left
+        // a pump card: the active-insulin shape is the main slot, the rightmost; the pump's states and the rings share
+        // what is left
         func arranged(_ n: Int) -> [SlotItem] {
-            let rest = Slots.arrange(
-                rings, place: st.last, last: last, fallback: fallback, max: pump == nil ? n : n - 1)
-            return pump.map { [$0] + rest } ?? rest
+            guard pump != nil else {
+                return Slots.arrange(rings, place: st.last, last: last, fallback: fallback, max: n)
+            }
+            return pumpArranged(st, now: now, last: last, rings: rings, fallback: fallback, n: n, pill: pill, pal)
         }
         var items = arranged(fit)
         // in a box of its own every slot fits whole, the laurels' extra room included
@@ -248,15 +259,59 @@ public enum GlucoseCard {
         return cx.last.map { x - ($0 - size / 2) + gap + Slots.leftInset(items, r: size / 2) } ?? 0
     }
 
+    /// A pump card's slots, at most `n` (docs/50 "Slots and their priority"; contracts/graph/pump/slots.json;
+    /// GlucoseCard.kt `pumpArranged`): the active-insulin shape rightmost (none when the source sends no active
+    /// insulin: iLet), then slot 2 the most important pump state, else the user's first metric at full strength; slot 3
+    /// the second state, else the metric slot 2 gave up, else the next one (dimmed). The treatment logged in Sukrara is a
+    /// state between less insulin and sleep, never the pump's own boluses (the shape covers them). A pill under the
+    /// value takes slot 3's room (`pill`). The shape shows only what no slot beside it says (`shown`).
+    static func pumpArranged(
+        _ st: CardStyle, now: TimeInterval, last: LastTreatment.Info?, rings: [(Int, RingSpec, GlucoseMetrics)],
+        fallback: (RingSpec, GlucoseMetrics)?, n: Int, pill: Bool, _ pal: GraphPalette
+    ) -> [SlotItem] {
+        guard let p = st.pump else { return [] }
+        let total = pill ? min(n, 2) : n
+        let ground = pumpGround(st, pal)
+        let states = PumpSlots.of(p, now: Int64(now), unit: st.unit, words: st.words)
+        let logged = st.last == .off ? nil : pumpLast(last)
+        var ringItems: [SlotItem] = rings.map { (i, s, m) in .metric(s, m, emphasis: Slots.emphasis(i, s)) }
+        if logged == nil, st.last != .off, let (s, m) = fallback {
+            ringItems.append(.metric(s, m, emphasis: s.faded && !rings.isEmpty ? Slots.fallbackEmphasis : 1))
+        }
+        let picks = PumpSlots.order(
+            states, treatment: logged != nil, rings: ringItems.count, room: total - (p.sendsIob ? 1 : 0))
+        var shown: Set<OverrideKind> = []
+        let chosen: [SlotItem] = picks.map {
+            switch $0 {
+            case .state(let slot):
+                shown.insert(slot.kind)
+                return .state(slot, PumpSlots.inks(slot.kind, pal, ground: ground))
+            case .treatment: return .last(logged!)
+            case .ring(let i): return ringItems[i]
+            }
+        }
+        let face = total >= 1 ? pumpItem(st, now: now, pal, shown: shown, ground: ground) : nil
+        return (face.map { [$0] } ?? []) + chosen
+    }
+
+    /// The treatment a pump card's slot shows: one she logged in Sukrara, never rapid insulin (her boluses are the
+    /// pump's: the shape covers them); running insulin's carbs riding along take its place.
+    static func pumpLast(_ last: LastTreatment.Info?) -> LastTreatment.Info? {
+        guard let last else { return nil }
+        return last.tr.k == "rapid" ? last.carbs?.info : last
+    }
+
     /// The active-insulin shape's slot for a pump card (`CardStyle.pump`); nil = no pump, or a source that sends no
-    /// active insulin (iLet: the rings take the places). The slots beside it show no pump state yet (G2): the shape
-    /// carries every state itself, as when it is alone.
-    static func pumpItem(_ st: CardStyle, now: TimeInterval, _ pal: GraphPalette) -> SlotItem? {
+    /// active insulin (iLet: the rings take the places). `shown` = the pump states the slots beside it show: the shape
+    /// carries the rest itself (alone, every one).
+    static func pumpItem(
+        _ st: CardStyle, now: TimeInterval, _ pal: GraphPalette, shown: Set<OverrideKind>, ground: PumpRgb
+    ) -> SlotItem? {
         guard let p = st.pump else { return nil }
         let full = PumpUsual.full(usual: p.usual, fixed: st.pumpFullFixed)
-        guard let face = PumpFace.of(p, kind: st.pumpShape, now: Int64(now), full: full, shown: [], words: st.words)
+        guard let face = PumpFace.of(p, kind: st.pumpShape, now: Int64(now), full: full, shown: shown, words: st.words)
         else { return nil }
-        return .pump(face, PumpInks.of(face, peak: p.peak, ground: pumpGround(st, pal), pal))
+        return .pump(face, PumpInks.of(face, peak: p.peak, ground: ground, pal))
     }
 
     /// What the shape's colours are blended over: the surface's own ground, else the palette's card (opaque).

@@ -61,7 +61,19 @@ class PumpShapeShotsTest {
         overrides: List<OverrideKind> = emptyList(),
         bolus: PumpCard.Bolus? = null,
         ext: PumpCard.Extended? = null,
-    ) = PumpCard(now - age, iob, rate = rate, flow = flow, usual = 0.57, bolus = bolus, extended = ext, overrides = overrides)
+    ) = PumpCard(
+        now - age,
+        iob,
+        rate = rate,
+        flow = flow,
+        usual = 0.57,
+        bolus = bolus,
+        extended = ext,
+        states =
+            overrides.map {
+                PumpCard.State(it)
+            },
+    )
 
     private val states: List<Triple<String, PumpCard, Set<OverrideKind>>> =
         listOf(

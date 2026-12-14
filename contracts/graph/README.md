@@ -340,3 +340,24 @@ from the pump hub's state by `PumpCard.of`); the renderer decides `PumpFace` (wh
   (`insulin`, `ground`, `paused`, `stopped`, `old`, `missing`), `border` (`none`, `band`, `fade`, `dashed`, `ring`),
   `ring` (the outside ring's share), `main`, `under` and `underKind` (`rate` / `word` / `none`), `icon` (a state's on
   the shape alone), `strike`; `expect` null = no shape (iLet).
+
+## The pump's header slots (`pump/slots.json`)
+
+A pump card's slots beside the shape (docs/50 "Slots and their priority", docs/54 G2 / G2b), run by Android
+`PumpSlotsFixtureTest` and Mac `PumpSlotsFixtureTests`. The renderer turns `PumpCard.states` (`PumpOverrides.active`
+with each running mode's name, target and percent) into `PumpSlot`s (`PumpSlots.of`: none on old data) and picks the
+places (`PumpSlots.order`: the states by priority, the treatment logged in Sukrara between less insulin and sleep, then
+the user's metrics); a pill under the value (an alert's or the pump's, `StatusBadge.card`) takes slot 3's room; the
+shape is given the states a slot shows (`shown`).
+
+- A case: `pump` (`age` s, default 60; `flow`; `states` [{`kind`, `since`, `end` (s from now), `name`, `target` mg/dL,
+  `percent`}]; `bolus` `[delivered, programmed]`; `extended` `[s left, length s, units]`; `alarm`; `sendsIob`), `last`
+  (the last treatment the card decided: `k`, `a`, `age`, `until`, `carbs` riding along; rapid insulin never takes the
+  place, its carbs do), `rings` (the user's metrics with data, default 2), `pill` (else the pump's own), `unit`, `lang`.
+- `expect` per number of places that fit, the shape included ("1", "2" the panel and the notification, "3" the
+  332×138 widget), right to left: `shape` (`shape ring` when it draws a bolus's or an extended bolus's outside ring),
+  a state as `kind ring <share>|square <main> · <sub>`, `treatment <k>`, `ring <i>`.
+- `status.json` cases with `pump` (the same input) expect `pill`: the card's one pill (`StatusBadge.card`): *Eat
+  carbs*, then the pump's red pills (`pump-stop` *Insulin flow blocked* / *Delivery stopped*, `pump-over` *Insulin
+  stopped*), then *Take insulin*, then the grey ones (`pump-bg` *Enter BG*, `pump-limited` *Automation limited*), then a
+  mute's countdown. `spoken/slots.json` cases with `state` say one state's slot.

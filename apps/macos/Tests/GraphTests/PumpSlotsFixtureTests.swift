@@ -1,0 +1,249 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import CoreGraphics
+import Foundation
+import SukraraCore
+import Testing
+
+@testable import SukraraGraph
+
+/// A card's pump input as the graph fixtures write it (contracts/graph/pump/slots.json `pump`; status.json,
+/// scenes.json; Android's PumpFixture).
+enum PumpFixture {
+    static func card(_ c: JSON, now: Int64) -> PumpCard {
+        let bolus = (c["bolus"] as? [NSNumber]).map {
+            PumpCard.Bolus(delivered: $0[0].doubleValue, programmed: $0[1].doubleValue)
+        }
+        let ext = (c["extended"] as? [NSNumber]).map {
+            PumpCard.Extended(
+                end: now + $0[0].int64Value, length: $0[1].int64Value, units: $0.count > 2 ? $0[2].doubleValue : nil)
+        }
+        let states = (c["states"] as? [[String: Any]] ?? []).map(JSON.init).map { s in
+            PumpCard.State(
+                OverrideKind(rawValue: s.string("kind")!)!, since: s.number("since").map { now + Int64($0) },
+                end: s.number("end").map { now + Int64($0) }, name: s.string("name"), target: s.number("target"),
+                percent: s.number("percent"))
+        }
+        return PumpCard(
+            t: now - Int64(c.number("age") ?? 60), iob: 2.4, sendsIob: c.bool("sendsIob") ?? true, rate: 0.8,
+            flow: c.string("flow").flatMap(PumpFlow.init(rawValue:)) ?? .flowing, usual: 0.6, bolus: bolus,
+            extended: ext, states: states, alarm: c.string("alarm").flatMap(AlarmKind.init(rawValue:)))
+    }
+}
+
+/// A pump card's header slots against contracts/graph/pump/slots.json (Android's PumpSlotsFixtureTest runs the same
+/// file): which state each slot takes, ring or square, its words, the rings and the treatment after them, a pill taking
+/// slot 3's room, and the shape's outside ring only where no slot shows the bolus.
+struct PumpSlotsFixtureTests {
+    static let root = GraphFixtures.object("pump/slots.json")
+    static let now = Int64((root["now"] as? NSNumber)?.int64Value ?? 0)
+    static var cases: [JSON] { (root["cases"] as? [[String: Any]] ?? []).map(JSON.init) }
+
+    private func mark(_ t: JSON) -> GraphMark {
+        GraphMark(t: TimeInterval(Self.now) - t.number("age")!, k: t.string("k")!, a: t.number("a")!)
+    }
+
+    private func last(_ o: JSON?) -> LastTreatment.Info? {
+        guard let o else { return nil }
+        let carbs =
+            o["carbs"] == nil
+            ? nil
+            : LastTreatment.Companion(
+                tr: mark(o.child("carbs")), until: o.child("carbs").number("until").map { TimeInterval(Self.now) + $0 })
+        return LastTreatment.Info(
+            tr: mark(o), until: o.number("until").map { TimeInterval(Self.now) + $0 }, carbs: carbs)
+    }
+
+    @Test func everyCaseIsHere() { #expect(Self.cases.count >= 30) }
+
+    @Test(arguments: cases)
+    func slots(_ c: JSON) {
+        let now = Self.now
+        let w: CardWords = c.string("lang") == "es" ? .es : .en
+        let unit: GlucoseUnit = c.string("unit") == "mmol" ? .mmol : .mgdl
+        let p = PumpFixture.card(c.child("pump"), now: now)
+        let logged = GlucoseCard.pumpLast(last(c["last"] == nil ? nil : c.child("last")))
+        let pill = c.bool("pill") ?? (StatusBadge.pump(p, now: TimeInterval(now), words: w) != nil)
+        let rings = Int(c.number("rings") ?? 2)
+        for (n, want) in c["expect"] as? [String: [String]] ?? [:] {
+            let total = pill ? min(Int(n)!, 2) : Int(n)!
+            let states = PumpSlots.of(p, now: now, unit: unit, words: w)
+            let picks = PumpSlots.order(
+                states, treatment: logged != nil, rings: rings, room: total - (p.sendsIob ? 1 : 0))
+            var shown: Set<OverrideKind> = []
+            let words: [String] = picks.map {
+                switch $0 {
+                case .state(let s):
+                    shown.insert(s.kind)
+                    return s.describe
+                case .treatment: return "treatment \(logged!.tr.k)"
+                case .ring(let i): return "ring \(i)"
+                }
+            }
+            let face = PumpFace.of(p, kind: .drop, now: now, full: 1.2, shown: shown, words: w)
+            let got = (face.map { [$0.ring != nil ? "shape ring" : "shape"] } ?? []) + words
+            #expect(got == want, "[\(n)]")
+        }
+    }
+
+    /// status.json's pump cases: the card's one pill, the alert's or the pump's action pill (`StatusBadge.card`; the
+    /// alert status itself is the engine's, AppTests `StatusFixtureTests`).
+    static var pumpStatusCases: [JSON] { GraphFixtures.cases("status.json").filter { $0["pump"] != nil } }
+
+    @Test func pumpStatusCasesAreHere() { #expect(Self.pumpStatusCases.count >= 10) }
+
+    @Test(arguments: pumpStatusCases)
+    func pill(_ c: JSON) {
+        let now = GraphFixtures.now
+        let e = c.expect
+        let parts = (e.string("status") ?? "none").split(separator: ":").map(String.init)
+        let side: AlertStatus.Side = parts.count > 1 && parts[1].contains("low") ? .low : .high
+        let until = e.number("until").map { now + $0 } ?? AlertStatus.never
+        let status: AlertStatus =
+            switch parts[0] {
+            case "needed": .needed(side)
+            case "paused": .paused(side, until: until)
+            case "muted": .muted(until: until)
+            default: .none
+            }
+        let p = PumpFixture.card(c.child("pump"), now: Int64(now))
+        let want: StatusBadge.Look? = (e["pill"] as? [String: Any]).map(JSON.init).map {
+            StatusBadge.Look(
+                kind: $0.string("kind")!, text: $0.string("text")!, short: $0.string("short")!, tonal: $0.bool("tonal")!
+            )
+        }
+        #expect(StatusBadge.card(status, pump: p, now: now, words: .en) == want)
+    }
+
+    /// Where the slots fit (docs/50 "Slots and their priority"): the 332×138 widget shows three (the shape, slot 2,
+    /// slot 3), the menu bar card two; a pill under the value takes slot 3's room.
+    @Test func slotCounts() {
+        let now = GraphFixtures.now
+        let readings = stride(from: now - 8 * 86_400, through: now - 60, by: 300).map {
+            GraphReading(t: $0, v: 120 + 25 * sin($0 / 9000), rate: 0.2)
+        }
+        func count(_ p: PumpCard, _ s: CardSurface, _ size: CGSize) -> String? {
+            let st = s.style(GraphConfig(), sensor: nil, pump: p, words: .en)
+            let ctx = CGContext(
+                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let lay = GlucoseCard.draw(
+                ctx, size: size, readings: readings, marks: [], now: now, st, GraphPalette.of(dark: false),
+                surface: s, part: .all)
+            return lay.first("slots")?.info
+        }
+        let t = Int64(now)
+        let two = PumpCard(
+            t: t - 60, iob: 2.4, rate: 0.8, usual: 0.6,
+            states: [
+                PumpCard.State(.less, since: t - 5400, end: t + 4500, name: "Activity", target: 150),
+                PumpCard.State(.limited, since: t - 2100),
+            ])
+        #expect(count(two, .widgetCombined, CGSize(width: 332, height: 138)) == "3")
+        #expect(count(two, .menubarCard, CGSize(width: 340, height: 196)) == "2")
+        var stopped = two
+        stopped.flow = .stopped
+        stopped.states = [PumpCard.State(.stopped, since: t - 900)] + two.states
+        #expect(count(stopped, .widgetCombined, CGSize(width: 332, height: 138)) == "2")
+    }
+
+    /// Pictures for a person to look at (not a test of pixels): with `PUMP_SHAPE_OUT=<dir>` set, each state on the menu
+    /// bar card (two slots) and the 332×138 widget (three), light and dark (`slots-<theme>`).
+    @Test(.enabled(if: PumpShapeRenders.out != nil)) func pictures() {
+        let now = GraphFixtures.now, t = Int64(now)
+        let readings = stride(from: now - 8 * 86_400, through: now - 60, by: 300).map {
+            GraphReading(t: $0, v: 120 + 25 * sin($0 / 9000), rate: 0.2)
+        }
+        func st(
+            _ k: OverrideKind, _ since: Int64? = nil, _ end: Int64? = nil, _ name: String? = nil,
+            target: Double? = nil, percent: Double? = nil
+        ) -> PumpCard.State {
+            PumpCard.State(
+                k, since: since.map { t + $0 * 60 }, end: end.map { t + $0 * 60 }, name: name, target: target,
+                percent: percent)
+        }
+        func pump(
+            _ s: [PumpCard.State], iob: Double = 2.4, flow: PumpFlow = .flowing, bolus: PumpCard.Bolus? = nil,
+            ext: PumpCard.Extended? = nil, alarm: AlarmKind? = nil
+        ) -> PumpCard {
+            PumpCard(
+                t: t - 60, iob: iob, rate: flow == .flowing ? 0.57 : 0, flow: flow, usual: 0.57, bolus: bolus,
+                extended: ext, states: s, alarm: alarm)
+        }
+        let carbs = GraphMark(t: now - 900, k: "carbs", a: 20, id: "c")
+        let shots: [(String, PumpCard, Bool)] = [
+            ("Activity", pump([st(.less, -90, 75, "Activity", target: 150)]), false),
+            ("Paused 40m left", pump([st(.paused, -20, 40)], iob: 0.9, flow: .paused), false),
+            ("Paused, no end", pump([st(.paused, -15)], iob: 0.9, flow: .paused), false),
+            ("Stopped (occlusion)", pump([st(.stopped, -15)], iob: 1.8, flow: .stopped, alarm: .occlusion), false),
+            ("Pause over", pump([st(.pauseOver, -10)], iob: 1.1, flow: .pauseOver), false),
+            ("Bolus", pump([st(.bolus)], iob: 3.4, bolus: .init(delivered: 3, programmed: 6.5)), false),
+            (
+                "Extended + exercise",
+                pump(
+                    [st(.extended, nil, 112), st(.less, -40, 50, "Exercise", target: 140)],
+                    ext: .init(end: t + 112 * 60, length: 7200, units: 3)), false
+            ),
+            (
+                "Dual wave",
+                pump(
+                    [st(.bolus), st(.extended, nil, 121)], iob: 2.2, bolus: .init(delivered: 1.2, programmed: 3),
+                    ext: .init(end: t + 121 * 60, length: 7200, units: 3)), false
+            ),
+            (
+                "Manual + square wave",
+                pump(
+                    [st(.extended, nil, 62), st(.manual, -130)], ext: .init(end: t + 62 * 60, length: 7200, units: 3)),
+                false
+            ),
+            (
+                "Limited + more",
+                pump(
+                    [st(.limited, -35), st(.more, -70, 50, "Pizza", percent: 120)], alarm: .pumpLinkLost), false
+            ),
+            (
+                "Safe Basal, Enter BG",
+                pump(
+                    [st(.limited, -105, 135, "Safe Basal"), st(.less, -90, 75, "Temp Target", target: 150)],
+                    alarm: .bgRequired), false
+            ),
+            ("Boost", pump([st(.more, -70, 50, "Boost", percent: 135)], iob: 4.1), false),
+            ("Sleep + carbs", pump([st(.sleep, -450, 30)]), true),
+            ("Less + carbs", pump([st(.less, -90, 75, "Activity")]), true),
+        ]
+        for dark in [false, true] {
+            let pal = GraphPalette.of(dark: dark)
+            let cols = 3, cellW: CGFloat = 356, cellH: CGFloat = 20 + 196 + 8 + 138 + 16
+            let rows = (shots.count + cols - 1) / cols
+            let ctx = PumpShapeRenders.canvas(CGFloat(cols) * cellW, CGFloat(rows) * cellH)
+            ctx.setFillColor(pal.bg)
+            ctx.fill(CGRect(x: 0, y: 0, width: 4000, height: 4000))
+            for (i, (name, p, withCarbs)) in shots.enumerated() {
+                let x = CGFloat(i % cols) * cellW, y = CGFloat(i / cols) * cellH
+                Ink.draw(ctx, name, x: x + 4, y: y + 15, Ink.font(13, .medium), pal.ink)
+                let marks = withCarbs ? [carbs] : []
+                let alerts = CardAlerts(
+                    last: withCarbs ? LastTreatment.Info(tr: carbs, until: now + 900) : nil,
+                    muteEnds: withCarbs ? ["c": now + 900] : [:])
+                let data = CardData(readings: readings, marks: marks, alerts: alerts, now: now, pump: p)
+                for (surface, size, dy) in [
+                    (CardSurface.menubarCard, CGSize(width: 340, height: 196), CGFloat(20)),
+                    (.widgetCombined, CGSize(width: 332, height: 138), CGFloat(20 + 196 + 8)),
+                ] {
+                    guard
+                        let img = GlucoseCard.image(
+                            surface: surface, size: size, config: GraphConfig(), data: data, unit: .mgdl, dark: dark,
+                            scale: 3)
+                    else { continue }
+                    ctx.saveGState()
+                    ctx.translateBy(x: x, y: y + dy + size.height)
+                    ctx.scaleBy(x: 1, y: -1)
+                    ctx.draw(img, in: CGRect(origin: .zero, size: size))
+                    ctx.restoreGState()
+                }
+            }
+            PumpShapeRenders.write(ctx, "slots-\(dark ? "dark" : "light")")
+        }
+    }
+}

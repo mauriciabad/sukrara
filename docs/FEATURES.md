@@ -1774,14 +1774,38 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   slot, alone the grey octagon with ❙❙ or the red octagon with "stopped"); a mode alone its icon over the number;
   old data grey and struck with "22m ago"; no data one dashed ring with "--"; no live rate the neutral form with no
   rate line; a bolus alone the outside ring filling with "3.0 of 6.5u"; an extended bolus alone the outside ring with
-  its time left; iLet (no active insulin sent) no shape. The other slots keep their order beside it (G2 adds the
-  pump's own). Shape and *Full at* are renderer inputs (`CardStyle.pumpShape` / `pumpFullFixed`); their settings come
-  with S1 / S2.
+  its time left; iLet (no active insulin sent) no shape. Shape and *Full at* are renderer inputs
+  (`CardStyle.pumpShape` / `pumpFullFixed`); their settings come with S1 / S2.
+- **The pump's states in the header slots** (G2, `PumpSlots` on both apps; contracts/graph/pump/slots.json): beside
+  the shape, slot 2 shows the most important state, else her main metric (the 7-day ring) at full strength; slot 3
+  (only where three fit: the 332×138 widget; the panel and the notification fit two) the second state, else the
+  metric slot 2 gave up, else the next one (dimmed). The order: stopped by the pump, a pause past its end, paused, a
+  bolus going in, an extended bolus, automation limited, manual, more insulin, less insulin, a treatment logged in
+  Sukrara, sleep. A state that ends is a ring with its time left ("40m" · "paused"; a mode's value "150", "+35%" or
+  her system's word, "Temp Target" in Spanish "Obj. temporal"); one that doesn't is a filled rounded square with the
+  time since ("15m" · "paused"). Icons and colours: red octagon (stopped), ❙❙ red (pause over) or grey, half-shield and
+  hand in soft grey, the rocket in amber, the runner in violet, the moon in indigo, the ▼ in insulin blue. A bolus is a
+  ring filling to its dose ("3.0" · "of 6.5u"), an extended bolus a ring emptying with its time left ("1h 2m" ·
+  "+1.6u"); the shape keeps active insulin while a slot shows them, and draws a bolus's (or a dual wave's slow part's)
+  outside ring only when no slot shows it. Rapid insulin never takes the treatment's place on a pump card (her
+  boluses are the pump's); carbs she logged do, after sport and before sleep. Old pump data shows no state (never a
+  pump state without its age): the rings come back, the shape strikes it. VoiceOver / TalkBack read each slot ("Less
+  insulin, 150, 1 h 30 min left").
+- **The pump's action pills** (G2, `StatusBadge.pump`; contracts/graph/status.json): only for something she must do on
+  the pump: *Insulin flow blocked* (an occlusion) and *Delivery stopped* (the pump stopped itself), *Insulin stopped* (a
+  pause past its end), red; *Enter BG* (a fingerstick restores automation) and *Automation limited* (only when she can
+  restore it: the phone lost the pump, automation exited), grey. *Eat carbs* wins over them, the red ones win over
+  *Take insulin*, and every one wins over a mute's countdown; a pill takes slot 3's room. None for holding, a mode, a
+  pause with time left, a bolus or old data.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
-(the shape follows the data; nothing to dismiss). *Old* / *no data* leave as soon as fresh pump data arrives. The
-shape's body changes with *Shape* (S2). With no pump source attached the card is the glucose card it always was; the
-debug synthetic pump and later the integrations (I1, I2) attach one.
+(the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
+Sukrara never commands: resume insulin (paused, pause over), clear the alarm or change the set (stopped, flow
+blocked), enter a fingerstick (Enter BG), end the mode or let it run out (its ring says when), bring the phone and
+the pump together (automation limited by a lost link). A ring that runs out leaves by itself; a pill leaves as soon
+as the pump reports insulin flowing again. *Old* / *no data* leave as soon as fresh pump data arrives. The shape's
+body changes with *Shape* (S2). With no pump source attached the card is the glucose card it always was; the debug
+synthetic pump and later the integrations (I1, I2) attach one.
 
 ## Metrics beside the value
 

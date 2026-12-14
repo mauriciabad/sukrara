@@ -36,6 +36,8 @@ private struct Scene {
     var sensor: SensorInfo?
     /// scenes.json `pause`: LibreView's maintenance, `until` relative to now ({} = no end known).
     var pause: CardPause?
+    /// scenes.json `pump`: a pump card's input (as pump/slots.json).
+    var pump: PumpCard?
 }
 
 /// The alert decision the layout scenes are drawn with: the alert engine's default rules (contracts/alerts/SPEC.md §3:
@@ -142,7 +144,9 @@ enum DefaultAlertRules {
         let pause = (o["pause"] as? [String: Any]).map { p in
             CardPause(until: (p["until"] as? NSNumber).map { now + $0.doubleValue })
         }
-        return Scene(id: o["id"] as? String ?? "?", readings: rs, marks: marks, sensor: sensor, pause: pause)
+        let pump = (o["pump"] as? [String: Any]).map { PumpFixture.card(JSON($0), now: Int64(now)) }
+        return Scene(
+            id: o["id"] as? String ?? "?", readings: rs, marks: marks, sensor: sensor, pause: pause, pump: pump)
     }
 
     private static func config(_ o: [String: Any]) -> GraphConfig {
@@ -222,7 +226,8 @@ enum DefaultAlertRules {
                 alerts: DefaultAlertRules.alerts(sc.readings, sc.marks, now: now), now: now)
             let lay = GlucoseCard.draw(
                 cardContext(size), size: size, readings: data.readings, marks: data.marks, now: now,
-                surface.style(cfg, sensor: sc.sensor, pause: sc.pause, words: .en), GraphPalette.of(dark: false),
+                surface.style(cfg, sensor: sc.sensor, pause: sc.pause, pump: sc.pump, words: .en),
+                GraphPalette.of(dark: false),
                 surface: surface,
                 part: .all, alerts: data.alerts)
             let got: [String: Any] = [
@@ -323,7 +328,7 @@ enum DefaultAlertRules {
                             continue
                         }
                         for size in sizes(s) {
-                            var st = s.style(cfg, sensor: sc.sensor, pause: sc.pause, words: words)
+                            var st = s.style(cfg, sensor: sc.sensor, pause: sc.pause, pump: sc.pump, words: words)
                             st.unit = unit
                             let lay = GlucoseCard.draw(
                                 cardContext(size), size: size, readings: data.readings, marks: data.marks, now: now, st,

@@ -7,6 +7,7 @@ import android.content.res.Resources
 import app.mauri.sukrara.core.graph.R
 import app.mauri.sukrara.core.model.DurationWords
 import app.mauri.sukrara.core.model.Durations
+import app.mauri.sukrara.core.model.pump.OverrideKind
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 
@@ -52,6 +53,54 @@ class CardWords private constructor(
 
     /** Old pump data: "22m ago", [ageS] seconds. */
     fun pumpAgo(ageS: Long): String = r.getString(R.string.pump_ago, shortDuration(ageS))
+
+    /** A pump state's word under its time in a header slot ([PumpSlots]). */
+    val pumpPaused: String = r.getString(R.string.pump_slot_paused)
+    val pumpLimited: String = r.getString(R.string.pump_slot_limited)
+    val pumpManual: String = r.getString(R.string.pump_slot_manual)
+    val pumpExtended: String = r.getString(R.string.pump_slot_extended)
+
+    private val modeWords =
+        mapOf(
+            "boost" to R.string.pump_mode_boost,
+            "premeal" to R.string.pump_mode_pre_meal,
+            "temptarget" to R.string.pump_mode_temp_target,
+            "activity" to R.string.pump_mode_activity,
+            "exercise" to R.string.pump_mode_exercise,
+            "easeoff" to R.string.pump_mode_ease_off,
+            "sleep" to R.string.pump_mode_sleep,
+        )
+
+    /**
+     * A mode's word: the [name] her system sends, in this language when it is one of the systems' known words ("Temp
+     * Target" → "Obj. temporal"), her own names as they are; without one the kind's usual word (Boost, Exercise, Sleep).
+     */
+    fun pumpMode(
+        name: String?,
+        kind: OverrideKind,
+    ): String {
+        val key = name?.lowercase(Locale.ROOT)?.filter { it.isLetter() }
+        modeWords[key]?.let { return r.getString(it) }
+        if (!name.isNullOrBlank()) return name
+        return r.getString(
+            when (kind) {
+                OverrideKind.More -> R.string.pump_mode_boost
+                OverrideKind.Sleep -> R.string.pump_mode_sleep
+                else -> R.string.pump_mode_exercise
+            },
+        )
+    }
+
+    /** The pump's action pills ([StatusBadge.pump]) and their short words. */
+    val pillDeliveryStopped: String = r.getString(R.string.pump_pill_delivery_stopped)
+    val pillFlowBlocked: String = r.getString(R.string.pump_pill_flow_blocked)
+    val pillInsulinStopped: String = r.getString(R.string.pump_pill_insulin_stopped)
+    val pillStoppedShort: String = r.getString(R.string.pump_pill_stopped_short)
+    val pillBlockedShort: String = r.getString(R.string.pump_pill_blocked_short)
+    val pillEnterBg: String = r.getString(R.string.pump_pill_enter_bg)
+    val pillEnterBgShort: String = r.getString(R.string.pump_pill_enter_bg_short)
+    val pillLimited: String = r.getString(R.string.pump_pill_limited)
+    val pillLimitedShort: String = r.getString(R.string.pump_pill_limited_short)
 
     /** *until 23:00*: the end of LibreView's maintenance under *LibreView maintenance* ([clock] = `ClockText`). */
     fun until(clock: String): String = r.getString(R.string.card_maintenance_until, clock)

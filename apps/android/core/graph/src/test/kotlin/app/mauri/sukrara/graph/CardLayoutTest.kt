@@ -79,6 +79,8 @@ class CardLayoutTest {
         val sensor: SensorInfo?,
         /** scenes.json `pause`: LibreView's maintenance, `until` s from now (none = no end known). */
         val pause: CardPause? = null,
+        /** scenes.json `pump`: a pump card's input (as pump/slots.json). */
+        val pump: PumpCard? = null,
     )
 
     /**
@@ -159,7 +161,8 @@ class CardLayoutTest {
                     )
                 }
             val pause = o["pause"]?.jsonObject?.let { CardPause(it["until"].long()?.let { u -> now + u }) }
-            Scene(o["id"].str()!!, readings, trs, sensor, pause)
+            val pump = o["pump"]?.jsonObject?.let { PumpFixture.card(it, now) }
+            Scene(o["id"].str()!!, readings, trs, sensor, pause, pump)
         }
 
     /** scenes.json `settings`: id, the GraphConfig it runs with and the phone's 24-hour setting. */
@@ -383,6 +386,7 @@ class CardLayoutTest {
                         muteRule = defaultMutes,
                         sensor = sc.sensor,
                         pause = sc.pause,
+                        pump = sc.pump,
                     )
                 // the glyph surfaces (status bar, tile, notification text, widget description, read aloud): what
                 // GlucoseCard.face says for the newest reading, the sensor and the unit, as each of them asks it; the
@@ -944,6 +948,7 @@ class CardLayoutTest {
                     muteRule = defaultMutes,
                     sensor = sc.sensor,
                     pause = sc.pause,
+                    pump = sc.pump,
                 )
             val bmp = Bitmap.createBitmap((w * pd).toInt(), (h * pd).toInt(), Bitmap.Config.ARGB_8888)
             val l =

@@ -92,6 +92,8 @@ class PumpContractTest {
                             BolusPhase.of(it.s("phase"))!!,
                             delivered = it.d("delivered"),
                             programmed = it.d("programmed"),
+                            extUnits = it.d("extUnits"),
+                            extMinutes = it.d("extMinutes")?.toInt(),
                             end = it.min("end", now),
                             t = now,
                         )

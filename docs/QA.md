@@ -1716,6 +1716,16 @@ docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: t
       `extended`, `old`, `lost`, both kinds): Android's app panel and the Mac's panel and widgets show the shape as the
       main slot, rightmost, each as docs/50's table says; `PUMP --ez on false` / no pump: the card as before. The rate
       shortens ("0.57/h") then goes on the smallest slot; old pump data strikes on its own clock, not glucose's.
+- [ ] The slots' goldens `pump-slots-<theme>` (`./gradlew :core:graph:testDebugUnitTest --tests '*PumpSlotsShotsTest'`)
+      and the Mac's (`PUMP_SHAPE_OUT=<dir> swift test --filter PumpSlotsFixtureTests`): each state on the panel (two
+      slots) and the 332×138 widget (three), light and dark, next to the prototype's `slot-overrides`, `model-states`,
+      `slot-rule`, `slot-pause-square` pictures: rings for states that end, filled squares for those that don't, the
+      icons centred, the amber words readable on white.
+- [ ] On the emulator, the synthetic pump's `pause`, `pause-open`, `pause-over`, `stopped`, `limited`, `enter-bg`,
+      `manual`, `more`, `less`, `sleep`, `bolus`, `extended`, `dual` and two at once (`less,limited`,
+      `extended,less`): slot 2 (and slot 3 on a wide card) as docs/50 says; the pills (*Insulin flow blocked*,
+      *Insulin stopped*, *Enter BG*) and their exits on the pump: switching the state back to `auto` removes them; a
+      dual wave on the panel puts the slow part on the shape's outside ring. TalkBack / VoiceOver reads each slot.
 
 ## Q29 Website
 

@@ -70,6 +70,17 @@
       }
     },
     {
+      "id": "enter-bg",
+      "about": "Safe Basal for 1 h 45 min (2 h 15 min left) and the pump asks for a fingerstick (BG required)",
+      "expect": {
+        "flow": "flowing",
+        "override": "limited",
+        "rate": "some",
+        "link": "fresh",
+        "alarm": "bg_required"
+      }
+    },
+    {
       "id": "manual",
       "about": "automation off for 40 min, scheduled basal",
       "expect": {
@@ -206,6 +217,16 @@
       "expect": {
         "flow": "flowing",
         "override": "extended",
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "dual",
+      "about": "a dual wave: 1.2 of 3u going in, then 3u over 120 min",
+      "expect": {
+        "flow": "flowing",
+        "override": "bolus",
         "rate": "some",
         "link": "fresh"
       }

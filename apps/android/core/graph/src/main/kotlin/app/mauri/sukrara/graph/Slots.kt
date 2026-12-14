@@ -31,6 +31,14 @@ sealed interface SlotItem {
         override val emphasis = 1f
     }
 
+    /** A pump state beside the shape ([PumpSlots]): a ring when it ends, a filled square when it doesn't. */
+    data class State internal constructor(
+        internal val slot: PumpSlot,
+        internal val inks: PumpSlots.Inks,
+    ) : SlotItem {
+        override val emphasis = 1f
+    }
+
     /** The active-insulin shape (a pump card's main slot): what it shows and its inks ([PumpShape]). */
     data class Pump internal constructor(
         internal val face: PumpFace,
@@ -46,7 +54,13 @@ object Slots {
     const val MAX = 4
 
     private val RING_EMPHASIS = floatArrayOf(1f, 0.55f, 0.35f)
-    private const val FALLBACK_EMPHASIS = 0.55f
+    internal const val FALLBACK_EMPHASIS = 0.55f
+
+    /** The user's [i]-th metric's strength: the main one full, a faded second and third dimmed. */
+    internal fun emphasis(
+        i: Int,
+        spec: RingSpec,
+    ) = if (spec.faded) RING_EMPHASIS[i.coerceIn(0, 2)] else 1f
 
     /**
      * What to draw, right to left (main first), at most [max] slots. [rings] = the user's slots (index, spec, metrics)
@@ -88,9 +102,12 @@ object Slots {
         }
     }
 
-    /** The main ring (the one the sensor countdown covers): the first ring, else the only slot; -1 = none. */
+    /**
+     * The main ring (the one the sensor countdown covers): the first ring, else the last treatment; -1 = none (the
+     * pump's shape and states never carry it).
+     */
     internal fun mainIndex(items: List<SlotItem>): Int =
-        items.indexOfFirst { it is SlotItem.Metric }.takeIf { it >= 0 } ?: if (items.isEmpty()) -1 else 0
+        items.indexOfFirst { it is SlotItem.Metric }.takeIf { it >= 0 } ?: items.indexOfFirst { it is SlotItem.Last }
 
     private fun mark(item: SlotItem) =
         if (item is SlotItem.Metric && item.spec.kind == SlotKind.TIR) TirRing.mark(item.m.tir, item.spec) else TirMark.NONE
@@ -122,8 +139,14 @@ object Slots {
                     item.info.carbs?.let { append('+').append(it.tr.k) }
                 }
 
+                // the shape's face changes with what the slots beside it show (alone it carries every state): its
+                // words are `slot.pump`'s, so a smaller card's slots stay a cut of a larger one's
                 is SlotItem.Pump -> {
-                    append("PUMP ").append(item.face.describe)
+                    append("PUMP")
+                }
+
+                is SlotItem.State -> {
+                    append("STATE ").append(item.slot.describe)
                 }
             }
             if (main) append(" [main]")
@@ -168,6 +191,13 @@ object Slots {
             // the shape's words are S5's (the Live Update) and G7's (TalkBack); no slot list holds it yet
             is SlotItem.Pump -> {
                 null
+            }
+
+            // a pump state as its slot draws it: the time (or a bolus's count-up) · the value or word
+            is SlotItem.State -> {
+                item.slot.sub
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { item.slot.main to it }
             }
         }
 
@@ -364,6 +394,10 @@ object Slots {
 
             item is SlotItem.Pump -> {
                 rec?.add("slot.pump", info = PumpShape.draw(cv, item.face, item.inks, cx, cy, radius, d))
+            }
+
+            item is SlotItem.State -> {
+                PumpSlots.draw(cv, item.slot, item.inks, cx, cy, radius, rec)
             }
         }
         SensorBadge.drawCountdown(cv, cx, cy, radius, countdown, pal)

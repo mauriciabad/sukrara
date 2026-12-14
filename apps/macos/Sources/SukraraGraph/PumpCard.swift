@@ -23,13 +23,39 @@ public struct PumpCard: Sendable, Equatable, Codable {
         }
     }
 
-    /// An extended bolus's slow part still going in: its end and its whole length (epoch s, s).
+    /// An extended bolus's slow part still going in: its end and its whole length (epoch s, s), and its units (nil =
+    /// unknown): what is still to come is the share of them its time left says.
     public struct Extended: Sendable, Equatable, Codable {
         public var end: Int64
         public var length: Int64
-        public init(end: Int64, length: Int64) {
+        public var units: Double?
+        public init(end: Int64, length: Int64, units: Double? = nil) {
             self.end = end
             self.length = length
+            self.units = units
+        }
+    }
+
+    /// A state that takes a header slot (`PumpOverride`): since when, its set end (an end: a ring; none: a square), and
+    /// a mode's own words: its `name` as her system says it ("Temp Target", "Boost"), its `target` (mg/dL) and its
+    /// `percent` of normal insulin (70, 135).
+    public struct State: Sendable, Equatable, Codable {
+        public var kind: OverrideKind
+        public var since: Int64?
+        public var end: Int64?
+        public var name: String?
+        public var target: Double?
+        public var percent: Double?
+        public init(
+            _ kind: OverrideKind, since: Int64? = nil, end: Int64? = nil, name: String? = nil, target: Double? = nil,
+            percent: Double? = nil
+        ) {
+            self.kind = kind
+            self.since = since
+            self.end = end
+            self.name = name
+            self.target = target
+            self.percent = percent
         }
     }
 
@@ -48,8 +74,13 @@ public struct PumpCard: Sendable, Equatable, Codable {
     public var peak: Double
     public var bolus: Bolus?
     public var extended: Extended?
-    /// The states that take a header slot, most important first (`PumpOverrides.active`).
-    public var overrides: [OverrideKind]
+    /// The states that take a header slot, most important first (`PumpOverrides.active`), with their times and the
+    /// mode's own words (`PumpSlots` draws them).
+    public var states: [State]
+    /// The kinds of `states`, most important first.
+    public var overrides: [OverrideKind] { states.map(\.kind) }
+    /// The pump's alarm while not cleared (the action pills, `StatusBadge.pump`).
+    public var alarm: AlarmKind?
     /// The age (s) from which the data is old: struck, "22m ago" (`PumpFresh.staleAfterS`: the source's cadence).
     public var stale: Int64
     /// The age (s) from which it is lost: the shape says "no data" (`PumpFresh.lostAfterS`).
@@ -58,7 +89,7 @@ public struct PumpCard: Sendable, Equatable, Codable {
     public init(
         t: Int64, iob: Double?, sendsIob: Bool = true, rate: Double?, flow: PumpFlow = .flowing, usual: Double? = nil,
         peak: Double = PumpPeak.untilWeek, bolus: Bolus? = nil, extended: Extended? = nil,
-        overrides: [OverrideKind] = [], stale: Int64 = PumpFresh.floorS, lost: Int64 = PumpFresh.lostS
+        states: [State] = [], alarm: AlarmKind? = nil, stale: Int64 = PumpFresh.floorS, lost: Int64 = PumpFresh.lostS
     ) {
         self.t = t
         self.iob = iob
@@ -69,7 +100,8 @@ public struct PumpCard: Sendable, Equatable, Codable {
         self.peak = peak
         self.bolus = bolus
         self.extended = extended
-        self.overrides = overrides
+        self.states = states
+        self.alarm = alarm
         self.stale = stale
         self.lost = lost
     }
@@ -84,13 +116,39 @@ public struct PumpCard: Sendable, Equatable, Codable {
             case .starting, .delivering: b.map { Bolus(delivered: $0.delivered ?? 0, programmed: $0.programmed ?? 0) }
             default: nil
             }
-        let extended: Extended? =
-            b?.phase == .extended
-            ? b.flatMap { x in x.end.map { Extended(end: $0, length: Int64(x.extMinutes ?? 0) * 60) } } : nil
+        // a dual wave's slow part hasn't started: its whole length to come, from its end when the source says it
+        let slow: Int64? = b.flatMap { x in
+            (x.extUnits ?? 0) > 0 && (x.extMinutes ?? 0) > 0 ? Int64(x.extMinutes!) * 60 : nil
+        }
+        var extended: Extended? = nil
+        if let b, let slow {
+            switch b.phase {
+            case .extended: extended = b.end.map { Extended(end: $0, length: slow, units: b.extUnits) }
+            case .starting, .delivering: extended = Extended(end: b.end ?? now + slow, length: slow, units: b.extUnits)
+            default: break
+            }
+        }
         let stale = PumpFresh.staleAfterS(everyS: src.everyS, delayS: src.delayS)
         return PumpCard(
             t: st.t, iob: n.iob?.units, sendsIob: src.caps.sendsIob, rate: n.rate.uh, flow: n.rate.flow,
-            usual: n.usual, peak: n.peak, bolus: bolus, extended: extended, overrides: n.overrides.map(\.kind),
-            stale: stale, lost: PumpFresh.lostAfterS(stale))
+            usual: n.usual, peak: n.peak, bolus: bolus, extended: extended,
+            states: n.overrides.map { Self.state($0, modes: n.modes, automation: st.automation?.name) },
+            alarm: n.alarm?.kind, stale: stale, lost: PumpFresh.lostAfterS(stale))
+    }
+
+    /// A slot's state with the running mode's own words (its name, target, percent) when one of its kind runs.
+    private static func state(_ o: PumpOverride, modes: [PumpMode], automation: String?) -> State {
+        let mk: ModeKind? =
+            switch o.kind {
+            case .limited: .limited
+            case .manual: .manual
+            case .more: .more
+            case .less: .less
+            case .sleep: .sleep
+            default: nil
+            }
+        let m = mk.flatMap { k in modes.last { $0.kind == k } }
+        let name = m?.name ?? (o.kind == .limited ? automation : nil)
+        return State(o.kind, since: o.since, end: o.end, name: name, target: m?.target, percent: m?.percent)
     }
 }

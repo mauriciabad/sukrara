@@ -10,6 +10,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import app.mauri.sukrara.core.model.CardStatus
+import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PumpFlow
 
 /**
  * The pill under the glucose value, from [CardStatus]: nothing in range; "Eat carbs" / "Take insulin" filled in the
@@ -114,6 +117,76 @@ object StatusBadge {
     /** The pill over a scrolled chart. */
     fun backToNow(w: CardWords) = Look("now", w.backToNow, w.backToNow, false)
 
+    /** The pump's action pills' kinds: red (insulin isn't going in) with the octagon or ❙❙, grey with the drop or the half-shield. */
+    const val PUMP_STOP = "pump-stop"
+    const val PUMP_OVER = "pump-over"
+    const val PUMP_BG = "pump-bg"
+    const val PUMP_LIMITED = "pump-limited"
+
+    /** Whether [kind] is one of the pump's red pills (insulin isn't going in). */
+    fun red(kind: String) = kind == PUMP_STOP || kind == PUMP_OVER
+
+    /**
+     * The pump's action pill for [p] at [now] (docs/50 "Pills: only for actions"; contracts/graph/status.json `pump`
+     * cases), null = none: *Insulin flow blocked* (an occlusion) or *Delivery stopped* when the pump stopped itself;
+     * *Insulin stopped* when a pause ran past its end; *Enter BG* when a fingerstick restores automation; *Automation
+     * limited* only when she can restore it (the phone lost the pump, automation exited). Never on old data: a pump
+     * state is never shown without its age (the shape strikes it).
+     */
+    fun pump(
+        p: PumpCard?,
+        now: Long,
+        w: CardWords,
+    ): Look? {
+        if (p == null || !PumpSlots.live(p, now)) return null
+        return when {
+            p.flow == PumpFlow.Stopped && p.alarm == AlarmKind.Occlusion -> {
+                Look(PUMP_STOP, w.pillFlowBlocked, w.pillBlockedShort, false)
+            }
+
+            p.flow == PumpFlow.Stopped -> {
+                Look(PUMP_STOP, w.pillDeliveryStopped, w.pillStoppedShort, false)
+            }
+
+            p.flow == PumpFlow.PauseOver -> {
+                Look(PUMP_OVER, w.pillInsulinStopped, w.pillStoppedShort, false)
+            }
+
+            p.alarm == AlarmKind.BgRequired -> {
+                Look(PUMP_BG, w.pillEnterBg, w.pillEnterBgShort, false)
+            }
+
+            OverrideKind.Limited in p.overrides && (p.alarm == AlarmKind.PumpLinkLost || p.alarm == AlarmKind.AutomationExit) -> {
+                Look(PUMP_LIMITED, w.pillLimited, w.pillLimitedShort, false)
+            }
+
+            else -> {
+                null
+            }
+        }
+    }
+
+    /**
+     * The card's one pill: an alert's ([look] of [s]) or the pump's ([pump]). By what she must do first: *Eat carbs*,
+     * then the pump's red pills (insulin isn't going in), then *Take insulin*, then the pump's grey ones, then a mute's
+     * countdown.
+     */
+    fun card(
+        s: CardStatus,
+        p: PumpCard?,
+        now: Long,
+        w: CardWords,
+    ): Look? {
+        val alert = look(s, now, w)
+        val pumpPill = pump(p, now, w) ?: return alert
+        return when {
+            s is CardStatus.Needed && s.lowSide -> alert
+            red(pumpPill.kind) -> pumpPill
+            s is CardStatus.Needed -> alert
+            else -> pumpPill
+        }
+    }
+
     /** Minutes left of a mute ending at [until]: partial minutes round up ("1m" to the end). */
     private fun leftMin(
         until: Long,
@@ -155,6 +228,22 @@ object StatusBadge {
         Glyphs.drawCentred(cv, if (off) bellOff else bellPaused, RectF(x, y, x + size, y + size), size, color)
     }
 
+    /** A pump pill's icon in [box]: the octagon, ❙❙, the drop, the half-shield. */
+    private fun pumpIcon(
+        cv: Canvas,
+        kind: String,
+        box: RectF,
+        color: Int,
+    ) {
+        val k = box.width() * 0.08f
+        when (kind) {
+            PUMP_STOP -> PumpSlots.glyph(cv, true, box, color)
+            PUMP_BG -> PumpSlots.glyph(cv, false, box, color)
+            PUMP_OVER -> PumpSlots.icon(cv, OverrideKind.Paused, RectF(box.left + k, box.top + k, box.right - k, box.bottom - k), color)
+            else -> PumpSlots.icon(cv, OverrideKind.Limited, box, color)
+        }
+    }
+
     private class Paints(
         val bg: Int,
         val fg: Int,
@@ -167,7 +256,11 @@ object StatusBadge {
         dark: Boolean,
         ground: Int?,
     ): PillContrast.Colors {
-        val c = TreatmentMarks.color(TreatmentMarks.palette(dark), look.kind)
+        val c =
+            when {
+                red(look.kind) -> GraphPalette.of(dark).low
+                else -> TreatmentMarks.color(TreatmentMarks.palette(dark), look.kind)
+            }
         val bg = if (look.tonal) TreatmentMarks.tonalTint(c, dark) else c
         val fg = if (look.tonal) TreatmentMarks.tonalInk(look.kind, dark) else TreatmentMarks.onColor(dark)
         return PillContrast.of(bg, fg, ground ?: GraphPalette.of(dark).bg, boundary = !look.tonal)
@@ -226,6 +319,8 @@ object StatusBadge {
         val ix = if (words == null) x + (h - icon) / 2 else x + h * 0.4f
         if (look.tonal) {
             bell(cv, ix, y + (h - icon) / 2, icon, p.fg, off = look.kind == MUTED)
+        } else if (look.kind.startsWith("pump-")) {
+            pumpIcon(cv, look.kind, RectF(ix, y + (h - icon) / 2, ix + icon, y + (h + icon) / 2), p.fg)
         } else {
             TreatmentMarks.marker(cv, look.kind, ix + icon / 2, y + h / 2, icon * 0.42f, p.fg)
         }

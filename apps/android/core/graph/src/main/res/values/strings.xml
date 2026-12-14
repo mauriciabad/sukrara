@@ -57,6 +57,29 @@
     <string name="pump_no_data">no data</string>
     <string name="pump_bolus_of">of %1$s</string>
     <string name="pump_ago">%1$s ago</string>
+    <!-- A pump state in a header slot (PumpSlots): its word under the time; a mode's own word when the pump sends none -->
+    <string name="pump_slot_paused">paused</string>
+    <string name="pump_slot_limited">limited</string>
+    <string name="pump_slot_manual">manual</string>
+    <string name="pump_slot_extended">extended</string>
+    <!-- The systems' own mode words (round 16: short by default); a name the pump sends that matches one is written in the phone's language -->
+    <string name="pump_mode_boost">Boost</string>
+    <string name="pump_mode_pre_meal">Pre-Meal</string>
+    <string name="pump_mode_temp_target">Temp Target</string>
+    <string name="pump_mode_activity">Activity</string>
+    <string name="pump_mode_exercise">Exercise</string>
+    <string name="pump_mode_ease_off">Ease-off</string>
+    <string name="pump_mode_sleep">Sleep</string>
+    <!-- The pump's action pills (only for something she must do on the pump) and their short words -->
+    <string name="pump_pill_delivery_stopped">Delivery stopped</string>
+    <string name="pump_pill_flow_blocked">Insulin flow blocked</string>
+    <string name="pump_pill_insulin_stopped">Insulin stopped</string>
+    <string name="pump_pill_stopped_short">Stopped</string>
+    <string name="pump_pill_blocked_short">Blocked</string>
+    <string name="pump_pill_enter_bg">Enter BG</string>
+    <string name="pump_pill_enter_bg_short">BG</string>
+    <string name="pump_pill_limited">Automation limited</string>
+    <string name="pump_pill_limited_short">Limited</string>
     <string name="card_sensor_ended">Sensor ended</string>
     <string name="card_warming_up">Warming up</string>
     <string name="card_ready_at">Ready at %1$s</string>
@@ -157,6 +180,26 @@
         <item quantity="one">%1$d hour</item>
         <item quantity="other">%1$d hours</item>
     </plurals>
+    <!-- A pump state in a header slot, spoken (PumpSlots): the state, its detail, then its time -->
+    <string name="a11y_pump_stopped">Insulin stopped by the pump</string>
+    <string name="a11y_pump_pause_over">Pause over, insulin stopped</string>
+    <string name="a11y_pump_paused">Insulin paused</string>
+    <!-- %1$s = delivered so far (3.0), %2$s = the dose with its unit (6.5 units) -->
+    <string name="a11y_pump_bolus">Bolus going in, %1$s of %2$s</string>
+    <string name="a11y_pump_extended">Extended bolus</string>
+    <!-- %1$s = units still to come (1.6 units) -->
+    <string name="a11y_pump_to_come">%1$s still to come</string>
+    <string name="a11y_pump_limited">Automation limited</string>
+    <string name="a11y_pump_manual">Manual mode</string>
+    <string name="a11y_pump_more">More insulin</string>
+    <string name="a11y_pump_less">Less insulin</string>
+    <string name="a11y_pump_sleep">Sleep</string>
+    <!-- %1$s = the state (Insulin paused), %2$s = its time left / since (40 min) -->
+    <plurals name="a11y_pump_left">
+        <item quantity="one">%1$s, %2$s left</item>
+        <item quantity="other">%1$s, %2$s left</item>
+    </plurals>
+    <string name="a11y_pump_for">%1$s for %2$s</string>
     <string name="a11y_chart">Last %1$d hours: %2$d%% in range, %3$d%% below, %4$d%% above</string>
     <string name="a11y_chart_empty">Last %1$d hours: no data</string>
 </resources>
