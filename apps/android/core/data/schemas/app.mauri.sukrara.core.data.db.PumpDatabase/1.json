@@ -1,0 +1,674 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "d96ef0ba114c3b6c0109995eb07eb739",
+    "entities": [
+      {
+        "tableName": "pump_status",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `model` TEXT, `algorithm` TEXT NOT NULL, `live_rate` INTEGER NOT NULL, `separates_auto_boluses` INTEGER NOT NULL, `sends_iob` INTEGER NOT NULL, `sends_minus` INTEGER NOT NULL, `sends_max` INTEGER NOT NULL, `live_bolus` INTEGER NOT NULL, `rank` TEXT NOT NULL, `every_s` INTEGER NOT NULL, `delay_s` INTEGER NOT NULL, `bolus_window_min` INTEGER, `attached` INTEGER NOT NULL, `max_basal` REAL, `t` INTEGER, `status_model` TEXT, `status_algorithm` TEXT, `automation_state` TEXT, `automation_name` TEXT, `automation_since` INTEGER, `automation_t` INTEGER, `delivery_kind` TEXT, `delivery_why` TEXT, `delivery_rate` REAL, `delivery_until` INTEGER, `delivery_t` INTEGER, `iob_units` REAL, `iob_counts` TEXT, `iob_t` INTEGER, `insulin_units` REAL, `insulin_at_least` REAL, `insulin_t` INTEGER, `battery_pct` REAL, `battery_charging` INTEGER, `battery_t` INTEGER, `controller_pct` REAL, `controller_charging` INTEGER, `controller_t` INTEGER, `bolus_phase` TEXT, `bolus_delivered` REAL, `bolus_programmed` REAL, `bolus_ext_units` REAL, `bolus_ext_minutes` INTEGER, `bolus_estimated` INTEGER, `bolus_end` INTEGER, `bolus_ended` TEXT, `bolus_t` INTEGER, `uncertain` INTEGER, `alarm_kind` TEXT, `alarm_code` TEXT, `alarm_t` INTEGER, `alarm_cleared` INTEGER, PRIMARY KEY(`source`))",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "model",
+            "columnName": "model",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "algorithm",
+            "columnName": "algorithm",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "liveRate",
+            "columnName": "live_rate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "separatesAutoBoluses",
+            "columnName": "separates_auto_boluses",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sendsIob",
+            "columnName": "sends_iob",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sendsMinus",
+            "columnName": "sends_minus",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sendsMax",
+            "columnName": "sends_max",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "liveBolus",
+            "columnName": "live_bolus",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rank",
+            "columnName": "rank",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "everyS",
+            "columnName": "every_s",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "delayS",
+            "columnName": "delay_s",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bolusWindowMin",
+            "columnName": "bolus_window_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "attached",
+            "columnName": "attached",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxBasal",
+            "columnName": "max_basal",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "t",
+            "columnName": "t",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "statusModel",
+            "columnName": "status_model",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "statusAlgorithm",
+            "columnName": "status_algorithm",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "automationState",
+            "columnName": "automation_state",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "automationName",
+            "columnName": "automation_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "automationSince",
+            "columnName": "automation_since",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "automationT",
+            "columnName": "automation_t",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "deliveryKind",
+            "columnName": "delivery_kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "deliveryWhy",
+            "columnName": "delivery_why",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "deliveryRate",
+            "columnName": "delivery_rate",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "deliveryUntil",
+            "columnName": "delivery_until",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "deliveryT",
+            "columnName": "delivery_t",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "iobUnits",
+            "columnName": "iob_units",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "iobCounts",
+            "columnName": "iob_counts",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "iobT",
+            "columnName": "iob_t",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "insulinUnits",
+            "columnName": "insulin_units",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "insulinAtLeast",
+            "columnName": "insulin_at_least",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "insulinT",
+            "columnName": "insulin_t",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "batteryPct",
+            "columnName": "battery_pct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "batteryCharging",
+            "columnName": "battery_charging",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "batteryT",
+            "columnName": "battery_t",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "controllerPct",
+            "columnName": "controller_pct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "controllerCharging",
+            "columnName": "controller_charging",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "controllerT",
+            "columnName": "controller_t",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bolusPhase",
+            "columnName": "bolus_phase",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bolusDelivered",
+            "columnName": "bolus_delivered",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "bolusProgrammed",
+            "columnName": "bolus_programmed",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "bolusExtUnits",
+            "columnName": "bolus_ext_units",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "bolusExtMinutes",
+            "columnName": "bolus_ext_minutes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bolusEstimated",
+            "columnName": "bolus_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bolusEnd",
+            "columnName": "bolus_end",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bolusEnded",
+            "columnName": "bolus_ended",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bolusT",
+            "columnName": "bolus_t",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "uncertain",
+            "columnName": "uncertain",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "alarmKind",
+            "columnName": "alarm_kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "alarmCode",
+            "columnName": "alarm_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "alarmT",
+            "columnName": "alarm_t",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "alarmCleared",
+            "columnName": "alarm_cleared",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source"
+          ]
+        }
+      },
+      {
+        "tableName": "iob",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `t` INTEGER NOT NULL, `units` REAL NOT NULL, PRIMARY KEY(`source`, `t`))",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "t",
+            "columnName": "t",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "units",
+            "columnName": "units",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "t"
+          ]
+        }
+      },
+      {
+        "tableName": "auto_dose",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `t` INTEGER NOT NULL, `bolus` INTEGER NOT NULL, `units` REAL NOT NULL, PRIMARY KEY(`source`, `t`, `bolus`))",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "t",
+            "columnName": "t",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bolus",
+            "columnName": "bolus",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "units",
+            "columnName": "units",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "t",
+            "bolus"
+          ]
+        }
+      },
+      {
+        "tableName": "delivery",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `start` INTEGER NOT NULL, `kind` TEXT NOT NULL, `end_at` INTEGER, `expected_end` INTEGER, `rate` REAL, `percent` REAL, `units` REAL, `why` TEXT, PRIMARY KEY(`source`, `start`))",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "start",
+            "columnName": "start",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endAt",
+            "columnName": "end_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "expectedEnd",
+            "columnName": "expected_end",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "rate",
+            "columnName": "rate",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "percent",
+            "columnName": "percent",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "units",
+            "columnName": "units",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "why",
+            "columnName": "why",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "start"
+          ]
+        }
+      },
+      {
+        "tableName": "mode",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `id` TEXT NOT NULL, `kind` TEXT NOT NULL, `name` TEXT, `target` REAL, `percent` REAL, `start` INTEGER NOT NULL, `expected_end` INTEGER, `end_at` INTEGER, `by` TEXT NOT NULL, PRIMARY KEY(`source`, `id`))",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "target",
+            "columnName": "target",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "percent",
+            "columnName": "percent",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "start",
+            "columnName": "start",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expectedEnd",
+            "columnName": "expected_end",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endAt",
+            "columnName": "end_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "by",
+            "columnName": "by",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_mode_source_start",
+            "unique": false,
+            "columnNames": [
+              "source",
+              "start"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_mode_source_start` ON `${TABLE_NAME}` (`source`, `start`)"
+          }
+        ]
+      },
+      {
+        "tableName": "pump_part",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `kind` TEXT NOT NULL, `start` INTEGER NOT NULL, `look` TEXT, `type` TEXT, `life_days` INTEGER, `by` TEXT NOT NULL, PRIMARY KEY(`source`, `kind`, `start`))",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "start",
+            "columnName": "start",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "look",
+            "columnName": "look",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lifeDays",
+            "columnName": "life_days",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "by",
+            "columnName": "by",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "kind",
+            "start"
+          ]
+        }
+      },
+      {
+        "tableName": "pump_alarm",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `kind` TEXT NOT NULL, `t` INTEGER NOT NULL, `code` TEXT, `cleared` INTEGER, PRIMARY KEY(`source`, `kind`, `t`))",
+        "fields": [
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "t",
+            "columnName": "t",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "code",
+            "columnName": "code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cleared",
+            "columnName": "cleared",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "source",
+            "kind",
+            "t"
+          ]
+        }
+      },
+      {
+        "tableName": "pump_bolus",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`treatment` TEXT NOT NULL, `source` TEXT NOT NULL, `record` TEXT NOT NULL, `programmed` REAL, `ext_units` REAL, `ext_minutes` INTEGER, `ended` TEXT, `unconfirmed` INTEGER NOT NULL, PRIMARY KEY(`treatment`))",
+        "fields": [
+          {
+            "fieldPath": "treatment",
+            "columnName": "treatment",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "record",
+            "columnName": "record",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "programmed",
+            "columnName": "programmed",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "extUnits",
+            "columnName": "ext_units",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "extMinutes",
+            "columnName": "ext_minutes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ended",
+            "columnName": "ended",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "unconfirmed",
+            "columnName": "unconfirmed",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "treatment"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_pump_bolus_record",
+            "unique": true,
+            "columnNames": [
+              "record"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_pump_bolus_record` ON `${TABLE_NAME}` (`record`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd96ef0ba114c3b6c0109995eb07eb739')"
+    ]
+  }
+}

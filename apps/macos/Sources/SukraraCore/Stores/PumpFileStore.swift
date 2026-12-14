@@ -1,0 +1,316 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+
+/// THE pump stores (`PumpStoring`) in files of their own under one folder (`pump/`), apart from the readings and the
+/// treatment log, every row kept (no age limit, as readings):
+///
+/// - `pump.json`: each source (who it is, attached or not, its status and maximum) with its recent rows, what the
+///   hub keeps (`PumpFeed.window`) when it was written, and the bolus details;
+/// - `pump-log.jsonl`: every change since, one JSON line each (an update as the hub keeps it, an attach, a detach, a
+///   bolus), so a new update a few minutes apart appends a line instead of rewriting the file;
+/// - `pump-months/YYYY-MM.json`: the older rows (UTC months by the row's time), per source.
+///
+/// Every `compactEvery` lines, and when the store is first read with lines in the log, the log is folded into
+/// `pump.json` and the rows the hub no longer keeps move into their months (months first, then `pump.json`, then the
+/// log goes: a crash in between leaves rows in two places, and the same key is the same row). A last line cut short
+/// by a crash is dropped; an unreadable file is copied aside (`<file>.corrupt-<unix s>`) and `issue` says so.
+public actor PumpFileStore: PumpStoring {
+    public static let folderName = "pump"
+    static let snapshotFile = "pump.json"
+    static let logFile = "pump-log.jsonl"
+    static let monthsFolder = "pump-months"
+    static let formatVersion = 1
+    /// Log lines before they are folded into `pump.json`: about two days of a 5-minute source.
+    public static let compactEvery = 500
+
+    public let folder: URL
+    private let clock: any TimeSource
+    public private(set) var issue: StoreIssue?
+
+    /// Per source: who it is, whether it replays at start, its rows not yet in a month, the latest time sealed.
+    struct Source: Codable {
+        var info: PumpSourceInfo
+        var attached: Bool
+        var sealedUntil: Int64?
+        var rows: PumpUpdate
+    }
+
+    struct Snapshot: Codable {
+        var v: Int
+        var sources: [Source]
+        var boluses: [PumpBolusDetail]
+    }
+
+    /// One line of the log.
+    struct Op: Codable {
+        var store: PumpUpdate?
+        var info: PumpSourceInfo?
+        var attach: Bool?
+        var detach: String?
+        var bolus: PumpBolusDetail?
+    }
+
+    private var loaded = false
+    private var sources: [String: (feed: PumpFeed, attached: Bool, sealedUntil: Int64?)] = [:]
+    private var boluses: [String: PumpBolusDetail] = [:]
+    private var lines = 0
+
+    public init(directory: URL, clock: any TimeSource = SystemClock()) {
+        folder = directory
+        self.clock = clock
+    }
+
+    private var snapshotURL: URL { folder.appending(path: Self.snapshotFile, directoryHint: .notDirectory) }
+    private var logURL: URL { folder.appending(path: Self.logFile, directoryHint: .notDirectory) }
+    private var monthsURL: URL { folder.appending(path: Self.monthsFolder, directoryHint: .isDirectory) }
+    private var now: Int64 { Int64(clock.now.timeIntervalSince1970) }
+
+    // MARK: - PumpStoring
+
+    public func store(_ info: PumpSourceInfo, _ u: PumpUpdate) throws {
+        try load()
+        let a = PumpFeed(info: info).accept(u)
+        apply(Op(store: a, info: info))
+        if let c = a.covers, let sealed = sources[info.id]?.sealedUntil, c.from <= sealed { try cover(info.id, c) }
+        try append(Op(store: a, info: info))
+    }
+
+    public func attach(_ info: PumpSourceInfo) throws {
+        try load()
+        apply(Op(info: info, attach: true))
+        try append(Op(info: info, attach: true))
+    }
+
+    public func detach(_ id: String) throws {
+        try load()
+        guard sources[id] != nil else { return }
+        apply(Op(detach: id))
+        try append(Op(detach: id))
+    }
+
+    public func attached() throws -> [PumpSourceInfo] {
+        try load()
+        return sources.values.filter(\.attached).map(\.feed.info).sorted { $0.id < $1.id }
+    }
+
+    public func replay(_ id: String, now: Int64) throws -> PumpUpdate? {
+        try load()
+        return sources[id]?.feed.window(now).toUpdate()
+    }
+
+    public func rows(_ id: String) throws -> PumpUpdate? {
+        try load()
+        guard let s = sources[id] else { return nil }
+        var all = PumpFeed(info: s.feed.info)
+        for month in months() { if let rows = readMonth(month)[id] { all = all.merge(rows) } }
+        return all.merge(s.feed.toUpdate()).toUpdate()
+    }
+
+    public func putBolus(_ bolus: PumpBolusDetail) throws {
+        try load()
+        apply(Op(bolus: bolus))
+        try append(Op(bolus: bolus))
+    }
+
+    public func bolus(_ treatment: String) throws -> PumpBolusDetail? {
+        try load()
+        return boluses[treatment]
+    }
+
+    public func bolusOf(record: String) throws -> String? {
+        try load()
+        return boluses.values.first { $0.record == record }?.treatment
+    }
+
+    public func removeAll() throws {
+        sources = [:]
+        boluses = [:]
+        lines = 0
+        loaded = true
+        for url in [snapshotURL, logURL, monthsURL] { try? FileManager.default.removeItem(at: url) }
+    }
+
+    // MARK: - memory
+
+    private func apply(_ op: Op) {
+        if let u = op.store, let info = op.info {
+            let s = sources[info.id]
+            var feed = s?.feed ?? PumpFeed(info: info)
+            feed.info = info
+            sources[info.id] = (feed.merge(u), s?.attached ?? false, s?.sealedUntil)
+        } else if let info = op.info, op.attach == true {
+            let s = sources[info.id]
+            var feed = s?.feed ?? PumpFeed(info: info)
+            feed.info = info
+            sources[info.id] = (feed, true, s?.sealedUntil)
+        } else if let id = op.detach {
+            sources[id]?.attached = false
+        } else if let b = op.bolus {
+            // a record held by another treatment moves to this one
+            boluses = boluses.filter { $0.value.record != b.record }
+            boluses[b.treatment] = b
+        }
+    }
+
+    // MARK: - files
+
+    /// Reads `pump.json` and the log once; folds a log left by an earlier run.
+    private func load() throws {
+        guard !loaded else { return }
+        loaded = true
+        if let data = try? Data(contentsOf: snapshotURL) {
+            if let snap = try? JSONDecoder().decode(Snapshot.self, from: data), snap.v == Self.formatVersion {
+                for s in snap.sources {
+                    sources[s.info.id] = (PumpFeed(info: s.info).merge(s.rows), s.attached, s.sealedUntil)
+                }
+                for b in snap.boluses { boluses[b.treatment] = b }
+            } else {
+                issue = StoreFiles.quarantine(snapshotURL, now: clock.now)
+                try? FileManager.default.removeItem(at: snapshotURL)
+            }
+        }
+        if let text = try? String(contentsOf: logURL, encoding: .utf8) {
+            let all = text.split(separator: "\n", omittingEmptySubsequences: true)
+            for (i, line) in all.enumerated() {
+                if let op = try? JSONDecoder().decode(Op.self, from: Data(line.utf8)) {
+                    apply(op)
+                    lines += 1
+                } else if i < all.count - 1 || text.hasSuffix("\n") {
+                    // not a last line cut short by a crash: the log is damaged
+                    issue = StoreFiles.quarantine(logURL, now: clock.now)
+                }
+            }
+        }
+        if lines > 0 { try compact() }
+    }
+
+    private func append(_ op: Op) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        var data = try encoder.encode(op)
+        data.append(0x0A)
+        if let handle = try? FileHandle(forWritingTo: logURL) {
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: data)
+        } else {
+            try StoreFiles.write(data, to: logURL)
+        }
+        lines += 1
+        if lines >= Self.compactEvery { try compact() }
+    }
+
+    /// The log folded into `pump.json`; the rows the hub no longer keeps go into their months.
+    private func compact() throws {
+        let now = self.now
+        var byMonth: [String: [String: PumpUpdate]] = [:]
+        for (id, s) in sources {
+            let kept = s.feed.window(now)
+            let old = Self.minus(s.feed.toUpdate(), kept.toUpdate())
+            var sealed = s.sealedUntil
+            for (month, rows) in Self.byMonth(old) {
+                byMonth[month, default: [:]][id] = rows
+                sealed = max(sealed ?? .min, Self.latest(rows))
+            }
+            sources[id] = (kept, s.attached, sealed)
+        }
+        for (month, rows) in byMonth {
+            var stored = readMonth(month)
+            for (id, u) in rows {
+                let info = sources[id]!.feed.info
+                stored[id] = PumpFeed(info: info).merge(stored[id] ?? PumpUpdate()).merge(u).toUpdate()
+            }
+            try writeMonth(month, stored)
+        }
+        let snap = Snapshot(
+            v: Self.formatVersion,
+            sources: sources.keys.sorted().map { id in
+                let s = sources[id]!
+                return Source(
+                    info: s.feed.info, attached: s.attached, sealedUntil: s.sealedUntil, rows: s.feed.toUpdate())
+            },
+            boluses: boluses.values.sorted { $0.treatment < $1.treatment })
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try StoreFiles.write(try encoder.encode(snap), to: snapshotURL)
+        try? FileManager.default.removeItem(at: logURL)
+        lines = 0
+    }
+
+    /// A cover reaching sealed months: the months it spans drop its rows (the batch's own are in memory).
+    private func cover(_ id: String, _ c: PumpSpan) throws {
+        for month in months() where month >= Self.month(c.from) && month <= Self.month(c.to) {
+            var stored = readMonth(month)
+            guard let rows = stored[id], let info = sources[id]?.feed.info else { continue }
+            stored[id] = PumpFeed(info: info).merge(rows).merge(PumpUpdate(covers: c)).toUpdate()
+            try writeMonth(month, stored)
+        }
+    }
+
+    private func months() -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: monthsURL.path)) ?? []
+        return names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()
+    }
+
+    private func monthURL(_ month: String) -> URL {
+        monthsURL.appending(path: "\(month).json", directoryHint: .notDirectory)
+    }
+
+    private func readMonth(_ month: String) -> [String: PumpUpdate] {
+        let url = monthURL(month)
+        guard let data = try? Data(contentsOf: url) else { return [:] }
+        if let rows = try? JSONDecoder().decode([String: PumpUpdate].self, from: data) { return rows }
+        issue = StoreFiles.quarantine(url, now: clock.now)
+        return [:]
+    }
+
+    private func writeMonth(_ month: String, _ rows: [String: PumpUpdate]) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try StoreFiles.write(try encoder.encode(rows), to: monthURL(month))
+    }
+
+    // MARK: - rows
+
+    /// The UTC month `YYYY-MM` of epoch second `t`.
+    static func month(_ t: Int64) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let c = calendar.dateComponents([.year, .month], from: Date(timeIntervalSince1970: TimeInterval(t)))
+        return String(format: "%04d-%02d", c.year!, c.month!)
+    }
+
+    /// The rows of `all` that `kept` lacks (by identity: the window only drops whole rows).
+    static func minus(_ all: PumpUpdate, _ kept: PumpUpdate) -> PumpUpdate {
+        func drop<T: Hashable>(_ rows: [T], _ keep: [T]) -> [T] {
+            let k = Set(keep)
+            return rows.filter { !k.contains($0) }
+        }
+        return PumpUpdate(
+            iob: drop(all.iob, kept.iob), doses: drop(all.doses, kept.doses),
+            intervals: drop(all.intervals, kept.intervals), modes: drop(all.modes, kept.modes),
+            parts: drop(all.parts, kept.parts), alarms: drop(all.alarms, kept.alarms))
+    }
+
+    /// `rows` split by the UTC month of each row's time.
+    static func byMonth(_ rows: PumpUpdate) -> [String: PumpUpdate] {
+        var out: [String: PumpUpdate] = [:]
+        for r in rows.iob { out[month(r.t), default: PumpUpdate()].iob.append(r) }
+        for r in rows.doses { out[month(r.t), default: PumpUpdate()].doses.append(r) }
+        for r in rows.intervals { out[month(r.start), default: PumpUpdate()].intervals.append(r) }
+        for r in rows.modes { out[month(r.start), default: PumpUpdate()].modes.append(r) }
+        for r in rows.parts { out[month(r.start), default: PumpUpdate()].parts.append(r) }
+        for r in rows.alarms { out[month(r.t), default: PumpUpdate()].alarms.append(r) }
+        return out
+    }
+
+    /// The latest time among `rows` (what a cover must reach to touch a month).
+    static func latest(_ rows: PumpUpdate) -> Int64 {
+        let all =
+            rows.iob.map(\.t) + rows.doses.map(\.t) + rows.intervals.map(\.start) + rows.modes.map(\.start)
+            + rows.parts.map(\.start) + rows.alarms.map(\.t)
+        return all.max() ?? .min
+    }
+}

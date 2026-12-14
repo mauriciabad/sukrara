@@ -98,12 +98,18 @@ unit tests green (`./gradlew check` in `apps/android`, `swift test` in `apps/mac
 `pump` hub flow [51](51-minimed-source.md) "Room for the pump round" left room for: the MiniMed source already parses
 active insulin, SmartGuard, reservoir and batteries into a `PumpSnapshot` / `CareLinkPump` shown nowhere (Android
 `CareLinkParse.kt`, `CareLinkChannel.kt`; Mac `CareLink.swift`, `CareLinkState.swift`); I2 moves it in. **The debug synthetic pump**: Android `app/src/debug` (`SyntheticPump` driven by `DebugReceiver` extras), Mac `#if DEBUG` + `sukrara-snap` scenes; every state of [53](53-more-pumps.md) §1.4, every mode, every part, the made-up day | `:core:model`, `:monitor` hub, Android `app/src/debug/`; Mac `SukraraCore`, `SukraraApp`, `sukrara-snap` | hub unit tests (ranking, freshness, capability flags); `debug` check; the release APK and app contain no synthetic pump (`verify-apk.sh` / `verify-app.sh`) | `adb shell am broadcast … pump <state>` drives every state on the emulator; the Mac's snap scenes list every state | A1 |
-| **A3** | **Storage.** Six stores ([53](53-more-pumps.md) §4.3: `pump_status`, `iob`, `delivery`, `auto_dose`, `mode`, `pump_alarm`) plus treatment fields (`programmed`, `ext` {units, minutes}, `ended`, `unconfirmed`, the pump's record id hashed with the source); keys, merges, deletes, retention as readings. One Room version bump (destructive: no migrations); Mac JSON stores | `:core:data` `db/` (`Entities.kt`, DAOs, `DataModule.kt`); Mac `SukraraCore/Stores/`; `contracts/pump/cases/store.json` (keys, merge, delete) | `PumpStoreContractTest` / `PumpStoreTests` over the cases; DAO tests | a wiped install starts clean; the hub persists and replays a day of the synthetic pump on both apps | A1, A2 |
+| **A3** | **Storage.** Six stores ([53](53-more-pumps.md) §4.3: `pump_status`, `iob`, `delivery`, `auto_dose`, `mode`, `pump_alarm`) plus treatment fields (`programmed`, `ext` {units, minutes}, `ended`, `unconfirmed`, the pump's record id hashed with the source); keys, merges, deletes, retention as readings. A Room database of its own (`pump.db`, no bump of the main one: below); Mac JSON stores of their own | `:core:data` `db/` (`Entities.kt`, DAOs, `DataModule.kt`); Mac `SukraraCore/Stores/`; `contracts/pump/cases/store.json` (keys, merge, delete) | `PumpStoreContractTest` / `PumpStoreTests` over the cases; DAO tests | a wiped install starts clean; the hub persists and replays a day of the synthetic pump on both apps | A1, A2 |
 
-**A3's history wipe:** the bump drops every table (the fresh-start rule). *Import history* refills it: LibreView,
-Tidepool, Nightscout, a CSV, and CareLink (its file and the online 90 days, [52](52-carelink-history.md), built). The
-automatic doses of the past aren't in CareLink's history (daily totals only), so the area and floor line start from the
-first live day.
+**A3: a database of its own (decided 2026-12-14, replacing "one destructive bump").** The plan said one Room version
+bump that wipes history. But `sukrara.db` has stayed at version 3 since 2026-11-10 and Sukrara is in production on
+Google Play since 2026-11-16: a bump now would wipe every user's glucose history and every treatment logged in
+Sukrara, and no import brings back treatments that were never uploaded anywhere. So the pump stores live in
+`databases/pump.db` (`PumpDatabase`, version 1, the same destructive-replace policy for its own changes) and, on the
+Mac, in `pump/` (`PumpFileStore`); the main database and the Mac's existing files don't change. This isn't backwards
+compatibility: it's a separate store for a separate domain with its own retention. The pump-only bolus details
+(programmed, the extended part, how it ended, unconfirmed, the hashed record id) go there too (`pump_bolus`, keyed by
+the treatment id), and so do parts (`pump_part`). The automatic doses of the past aren't in CareLink's history (daily
+totals only), so the area and floor line start from the first live day.
 
 ### G · The renderer (Android `:core:graph` + Mac `SukraraGraph`, one commit each)
 
@@ -200,6 +206,6 @@ Glooko is not planned: only through a partnership, never a login that impersonat
 | Blend modes differ between Compose and Core Graphics | G4's pixel cases with a tolerance; a plain tint is the fallback |
 | Amber (more insulin) sits near high glucose and carbs | the owner's pick; the rocket and words carry it; check colour-blind simulations in G4 |
 | Negative active insulin on the area (loops only) | not designed: draw the area from 0 and keep the minus in the number; ask the owner with a picture if a loop user needs more |
-| The Room bump wipes history | the fresh-start rule; *Import history* refills it, CareLink included (A3's note) |
+| A Room bump would wipe history | none: the pump stores have a database of their own (A3) |
 | Sharing v4 and treatment v2 need both apps released together | `tools/formats/release_check.py`; one release round |
 | Follower pump alarms near the FDA's CGM secondary-alarm rules | only the three decided kinds sound by default |

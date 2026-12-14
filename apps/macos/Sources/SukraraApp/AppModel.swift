@@ -339,38 +339,69 @@ public final class AppModel {
     @ObservationIgnored private var pumpTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var pumpTicker: Task<Void, Never>?
 
-    /// `source` feeds the pump hub until `detachPump`; attaching the same id again replaces the first. Sources come
-    /// from the launch plan only (the debug synthetic pump on a fixture run today; I1, I2 later): a test or snapshot
-    /// run attaches none of the person's.
+    /// The pump stores (`PumpFileStore`): every update kept, the sources attached when the app last ran replayed at
+    /// start (`openPump`) and as they attach. nil = nothing stored (tests, snapshots).
+    @ObservationIgnored private let pumpStore: (any PumpStoring)?
+
+    /// `source` feeds the pump hub until `detachPump`; attaching the same id again replaces the first. It starts from
+    /// its stored rows and stores every update. Sources come from the launch plan only (the debug synthetic pump on a
+    /// fixture run today; I1, I2 later): a test or snapshot run attaches none of the person's.
     func attachPump(_ source: any PumpSource) {
-        let id = source.info.id
+        let info = source.info
+        let id = info.id
         pumpTasks[id]?.cancel()
-        pumpHub.attach(source.info)
+        pumpHub.attach(info)
         publishPump()
+        let store = pumpStore
         pumpTasks[id] = Task { [weak self] in
+            if let store {
+                try? await store.attach(info)
+                let replay = try? await store.replay(id, now: self?.pumpNow ?? 0)
+                guard let model = self, !Task.isCancelled else { return }
+                model.pumpHub.seed(info, replay, now: model.pumpNow)
+                model.publishPump()
+            }
             for await u in source.updates {
                 guard let self, !Task.isCancelled else { return }
                 self.pumpHub.apply(u, from: id, now: self.pumpNow)
                 self.publishPump()
+                try? await store?.store(info, u)
             }
         }
-        // re-picked every minute: an old source hands over to a fresh one without a new update
-        if pumpTicker == nil {
-            pumpTicker = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(60))
-                    guard let self else { return }
-                    if self.pumpHub.feeds.count > 1 { self.publishPump() }
-                }
+        startPumpTicker()
+    }
+
+    /// The sources attached when the app last ran come back from the stores before they speak (the card has its day).
+    func openPump() async {
+        guard let store = pumpStore, let infos = try? await store.attached() else { return }
+        for info in infos where pumpTasks[info.id] == nil {
+            let replay = try? await store.replay(info.id, now: pumpNow)
+            guard pumpTasks[info.id] == nil else { continue }
+            pumpHub.seed(info, replay, now: pumpNow)
+        }
+        publishPump()
+        startPumpTicker()
+    }
+
+    /// Re-picks every minute: an old source hands over to a fresh one without a new update.
+    private func startPumpTicker() {
+        guard pumpTicker == nil else { return }
+        pumpTicker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard let self else { return }
+                if self.pumpHub.feeds.count > 1 { self.publishPump() }
             }
         }
     }
 
+    /// Source `id` leaves the hub (attached or only replayed): its stored rows stay, it no longer replays at start.
     func detachPump(_ id: String) {
         pumpTasks[id]?.cancel()
         pumpTasks[id] = nil
         pumpHub.detach(id)
         publishPump()
+        if let store = pumpStore { Task { try? await store.detach(id) } }
     }
 
     private var pumpNow: Int64 { Int64(clock.now.timeIntervalSince1970) }
@@ -384,9 +415,11 @@ public final class AppModel {
         plan: LaunchPlan, clock: any TimeSource = SystemClock(), alerts: AlertController? = nil,
         updates: Updates? = nil, loginItem: LoginItem? = nil, follower: (any FollowerService)? = nil,
         widget: WidgetFeed? = nil, lan: (any LanSourcing)? = nil, nightscout: (any NightscoutSourcing)? = nil,
-        libreLinkUp: (any LibreLinkUpSourcing)? = nil, careLink: (any CareLinkSourcing)? = nil, kept: URL? = nil
+        libreLinkUp: (any LibreLinkUpSourcing)? = nil, careLink: (any CareLinkSourcing)? = nil, kept: URL? = nil,
+        pumpStore: (any PumpStoring)? = nil
     ) {
         self.plan = plan
+        self.pumpStore = pumpStore
         self.kept = kept
         self.clock = clock
         self.alerts = alerts
@@ -409,6 +442,7 @@ public final class AppModel {
     /// Starts the follower runtime and feeds its snapshots and the wearer's alerts into the model and the alert rules.
     func run() {
         guard feeds.isEmpty else { return }
+        Task { await openPump() }
         if let lan {
             feeds.append(
                 Task { [weak self] in

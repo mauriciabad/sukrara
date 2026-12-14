@@ -5,7 +5,7 @@
 
 What every app knows about an insulin pump and the pure rules on it, one model for every pump and source
 ([docs/50](../../docs/50-pump-users.md) the design, [docs/53](../../docs/53-more-pumps.md) §1.4 and §4.3 the states and
-stores, [docs/54](../../docs/54-pump-implementation-plan.md) A1). Android `:core:model` `pump/` and Mac
+stores, [docs/54](../../docs/54-pump-implementation-plan.md) A1–A3). Android `:core:model` `pump/` and Mac
 `SukraraCore/Pump/` implement it; both run every case here (`PumpContractTest`, `PumpTests`). Sukrara stays a viewer:
 the pump's own numbers, never an active insulin or a dose of its own.
 
@@ -22,6 +22,7 @@ the pump's own numbers, never an active insulin or a dose of its own.
 | `cases/overrides.json` | the states that take a header slot, in priority order |
 | `cases/delivery.json` | temp basal records → delivery intervals: the reading traps |
 | `cases/hub.json` | the hub: pump freshness, which source is read, what each capability keeps |
+| `cases/store.json` | the stores: keys, merges, deletes, what replays, the record id |
 | `synthetic.json` | the debug builds' made-up pump: its day and every state it drives, with what the hub must say |
 
 The model holds everything the MiniMed reader parses today (`CareLinkPump`: active insulin → `PumpIob` counting
@@ -145,6 +146,38 @@ family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolu
   usual, *Full at*, her typical peak, the overrides, the running modes, the bolus, active insulin, the alarm. The
   settings this needs (`PumpParams`: window 30 min, corrections on, *Full at* = twice her usual, the day from 07:00)
   are defaults until S1 makes them settings.
+
+## The stores
+
+What the hub merges is what the stores keep (`PumpStore`: Android `:core:data` `RoomPumpStore` in `pump.db`, Mac
+`PumpFileStore` in `pump/`; both pass `cases/store.json`). A database and files of their own, beside the history and
+treatments people already have, so a pump schema change never replaces those (docs/54 "A3: a database of its own").
+
+| Store | One row | Key |
+|---|---|---|
+| `pump_status` | per source: who it is (`PumpSourceInfo`), attached or not, its maximum, its status with a time per part | source |
+| `iob` | active insulin at every arrival | source, t |
+| `auto_dose` | one automatic dose | source, t, bolus |
+| `delivery` | a basal interval | source, start |
+| `mode` | what ran | source, id |
+| `pump_alarm` | an alarm, its code, when cleared | source, kind, t |
+| `pump_part` | a part's session | source, kind, start |
+| `pump_bolus` | a bolus's pump details beside its treatment: programmed, the extended part {units, minutes}, how it ended, unconfirmed, the record id | treatment (the record id is unique) |
+
+- **Merges are the hub's** (`PumpFeed.accept` then `merge`): only what the source can say (its capabilities), a
+  batch's doses of one kind at one time added up, the status replaced whole, the maximum kept until another is said,
+  rows upserted by their key; `covers` drops the span's rows the batch lacks (parts never).
+- **Doses by dose, not by slot** ([docs/53](../../docs/53-more-pumps.md) §4.3 said per 5-min slot): a source sends a
+  dose again, and a slot's sum can't tell a repeat from a new dose; the slots are grouped when read (`PumpRate.slots`).
+  Intervals by start and alarms by kind and time are the hub's keys: no source sends a record id for them yet.
+- **Retention as readings:** nothing is deleted for its age. The hub reads 15 days (`replay` = `PumpFeed.window`:
+  rows from now − 15 days, intervals, modes and alarms still running or ending inside it, each part's newest session).
+- **Replay:** the sources attached when the app last ran come back at start, before they speak; a source that
+  attaches starts from its stored rows. A source removed (or turned off) leaves the hub but keeps its rows as history.
+- **Delete:** a change of whose glucose empties every store (Android: the person-change paths beside the readings and
+  treatments).
+- **The record id:** lowercase hex of the first 16 bytes of SHA-256(`<source>:<record>`), never the pump's own id or a
+  serial.
 
 ## The synthetic pump (debug builds only)
 

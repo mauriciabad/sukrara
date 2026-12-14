@@ -403,9 +403,10 @@ made-up days ending now, as a dose-only pump-run 780G-like source (`pump`) or a 
 (`loop`), with any of its 32 states on top (comma-separated; every delivery, automation, mode, bolus, link and part
 state). It feeds the pump hub; the active-insulin shape draws it on Android's app panel and every Mac card (G1). Android: `PUMP --es state bolus,set-late [--es kind
 loop]` attaches it until `PUMP --ez on false` or the process ends, and every `PUMP` logs the hub's state (`PUMP --ez
-dump true` only logs it): `adb logcat -s SukraraDebug`. Mac: `sukrara-snap pump <dir>` writes every state of both
+dump true` only logs it): `adb logcat -s SukraraDebug`. The hub stores what it sends (`pump.db`): after a restart
+`PUMP --ez dump true` shows the same day replayed, until `PUMP --ez on false` detaches it. Mac: `sukrara-snap pump <dir>` writes every state of both
 kinds as the hub reads it (`pump.txt`), and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1 SUKRARA_PUMP=pause@loop` feeds a fixture
-run.
+run (stored in the run's own `pump/`, replayed at its next start).
 
 The `debug-docs` check fails when
 docs/FEATURES.md, docs/QA.md or this file name a command or extra the code doesn't have: add the command to the code

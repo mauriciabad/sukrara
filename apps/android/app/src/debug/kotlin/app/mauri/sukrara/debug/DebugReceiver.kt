@@ -149,8 +149,9 @@ object DebugFakes {
      * `PUMP [--es state auto|holding|pause|bolus,set-late,…] [--es kind pump|loop] [--ez on false] [--ez dump true]`:
      * the synthetic pump ([SyntheticPump], contracts/pump/synthetic.json: nine made-up days ending now, as a dose-only
      * pump-run 780G-like source or a phone-run loop reporting rates, with any of its states, comma-separated) feeds the
-     * pump hub until `--ez on false` or the process ends; off by default. Every PUMP logs the hub's state (tag
-     * SukraraDebug, "PUMP hub: …"); `--ez dump true` only logs it. No UI reads the hub yet (docs/54 A2).
+     * pump hub until `--ez on false` or the process ends; off by default. The hub stores what it sends (`pump.db`), so
+     * after a restart the hub replays it until `--ez on false` detaches it. Every PUMP logs the hub's state (tag
+     * SukraraDebug, "PUMP hub: …"); `--ez dump true` only logs it. No UI reads the hub yet (docs/54 A2, A3).
      */
     private fun pump(
         context: Context,
@@ -161,9 +162,13 @@ object DebugFakes {
         val dump = intent.getBooleanExtra("dump", false)
         val on = intent.getBooleanExtra("on", true)
         graph.scope.launch {
+            // the pump stores are open (their replay in the hub) once the graph is ready
+            graph.ready.await()
             if (!dump) {
                 pumpJob?.cancelAndJoin()
                 pumpJob = null
+                // replayed from an earlier run, not attached in this one
+                if (!on) graph.monitor.pumpHubImpl.detach(SyntheticPump.ID)
                 if (on) {
                     val asked =
                         intent

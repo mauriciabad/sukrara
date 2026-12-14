@@ -440,8 +440,28 @@ hub"). The debug builds' synthetic pump drives every state (`synthetic.json`). D
 - **One source at a time:** the highest-ranked fresh one (the readings' order: the pump, an app on the phone, an
   online service, history-only, another Sukrara, imported); none fresh: the one heard last. Re-picked every minute,
   so a quiet MiniMed Mobile hands over to a fresh Nightscout within a minute.
-- **15 days in memory** per source (her typical peak looks back 14), each part's newest session always; A3 stores them.
+- **15 days in memory** per source (her typical peak looks back 14), each part's newest session always; A3 stores everything.
 - **Defaults until S1:** window 30 min, corrections on, *Full at* = twice her usual, the day from 07:00.
+
+**A3, the stores (landed, no UI):** every update the hub reads is stored and replayed
+([`contracts/pump/`](../contracts/pump/README.md) "The stores": Android `pump.db`, Mac `pump/`), so the pump's state and
+day survive a restart. Decided for her:
+
+- **A database of its own, not a bump of the main one** ([54](54-pump-implementation-plan.md) "A3: a database of its
+  own"): Sukrara is in production with `sukrara.db` at version 3; a bump would wipe every user's history and the
+  treatments logged only in Sukrara. The plan's single destructive bump is dropped.
+- **Kept as readings:** no row is deleted for its age; the hub reads 15 days. A change of whose glucose deletes the pump
+  rows with the readings and treatments. A source removed leaves the hub but its rows stay as history.
+- **Replayed at start:** the sources attached when the app last ran come back before they speak, so the card has its
+  day; a source attaching starts from its rows.
+- **Automatic doses stored one by one**, not summed per slot as [53](53-more-pumps.md) §4.3 drew: a source re-sends
+  doses, and a slot's sum can't tell a repeat from a new dose; the chart groups them when it reads them.
+- **The pump's bolus details** (programmed, the extended part, how it ended, unconfirmed, the record id hashed with the
+  source) sit in the pump stores keyed by the treatment's id, so treatments keep their format; parts too.
+- **For later:** Sukrara's own export (`contracts/export`) doesn't carry pump data yet; a pump user's export should
+  (delivery, automatic doses, active insulin, modes), decided with the first surface that shows them. The Mac's
+  sources keep a person's history aside on a change of whose glucose (`KeptHistory`); the pump rows join that when a
+  Mac source sends pump data (I1, I2). A follower stores none until sharing version 4 (P1).
 
 **G1, the active-insulin shape (landed, reachable through the debug synthetic pump):** Android `:core:graph` and Mac
 `SukraraGraph` draw the drop / cookie from `PumpCard` (the renderer's pump input, built from the pump hub's state by

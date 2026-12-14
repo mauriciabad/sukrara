@@ -115,4 +115,38 @@ import Testing
         #expect(model.cardData.pump == nil)
         await model.stop()
     }
+
+    /// The pump stores (docs/54 A3): the made-up day survives a restart. The first run stores what the pump sent and
+    /// stops (as a quit: nothing detaches); the next run has the same day before any source speaks.
+    @MainActor @Test func theDaySurvivesARestart() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "sukrara-pump-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let clock = FakeClock(Date(timeIntervalSince1970: TimeInterval(now)))
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let first = PumpFileStore(directory: dir, clock: clock)
+        let model = AppModel(plan: plan, clock: clock, pumpStore: first)
+        let at = now
+        model.attachPump(SyntheticPump(states: ["pause", "set-late"], clock: { at }))
+        for _ in 0..<500 where try await first.rows(SyntheticPump.id)?.status == nil {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        let before = model.pump
+        #expect(before.now(now, params: params)?.rate.flow == .paused)
+        await model.stop()
+
+        let second = PumpFileStore(directory: dir, clock: clock)
+        let next = AppModel(plan: plan, clock: clock, pumpStore: second)
+        #expect(next.pump == .none)
+        await next.openPump()
+        #expect(next.pump == before)
+        #expect(next.pump.iob.count == before.iob.count && !before.iob.isEmpty)
+        // removed while only replayed: it leaves and doesn't come back
+        next.detachPump(SyntheticPump.id)
+        #expect(next.pump == .none)
+        await next.stop()
+        for _ in 0..<500 where try await !second.attached().isEmpty {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try await PumpFileStore(directory: dir, clock: clock).attached().isEmpty)
+    }
 }

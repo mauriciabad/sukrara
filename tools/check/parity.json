@@ -202,6 +202,16 @@
       }
     },
     {
+      "name": "pump-store",
+      "level": "fail",
+      "why": "THE pump stores (contracts/pump/README.md 'The stores'): Android's Room pump.db and the Mac's PumpFileStore keep, merge, replay and delete the same rows case for case (PumpStoreContractTest, PumpStoreTests)",
+      "sides": {
+        "contracts": ["contracts/pump/cases/store.json"],
+        "android": ["apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/db/*Pump*"],
+        "mac": ["apps/macos/Sources/SukraraCore/Stores/PumpFileStore.swift"]
+      }
+    },
+    {
       "name": "durations",
       "level": "warn",
       "trigger": ["cases"],

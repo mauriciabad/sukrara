@@ -7,9 +7,11 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.mauri.sukrara.core.data.db.PumpDatabase
 import app.mauri.sukrara.core.data.db.QuarantiningOpenHelperFactory
 import app.mauri.sukrara.core.data.db.RoomHistoryImport
 import app.mauri.sukrara.core.data.db.RoomPenLedgerRepository
+import app.mauri.sukrara.core.data.db.RoomPumpStore
 import app.mauri.sukrara.core.data.db.RoomReadingsRepository
 import app.mauri.sukrara.core.data.db.RoomTreatmentsRepository
 import app.mauri.sukrara.core.data.db.SeenWrapEntity
@@ -31,6 +33,7 @@ import app.mauri.sukrara.core.data.settings.SettingsTransfer
 import app.mauri.sukrara.core.data.state.TypedStore
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
+import app.mauri.sukrara.core.model.pump.PumpStore
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.PenLedgerRepository
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
@@ -74,6 +77,7 @@ data class Retention(
  * - `files/state/<name>.json`: typed state ([typedStore]);
  * - `files/secure/<name>.bin`: secrets ([secureStore]);
  * - `databases/sukrara.db`: readings, treatments, sharing ledger, the pen ledger;
+ * - `databases/pump.db`: the pump stores ([pumpStore]), a database of their own;
  * - `files/diag/`: the diagnostic log;
  * - device-protected only: `files/recent-readings.json` and `files/locked-readings.csv` ([hubReadings]).
  *
@@ -178,6 +182,29 @@ class DataModule(
             ).setQueryCoroutineContext(dispatchers.io)
             .build()
     }
+
+    /**
+     * The pump stores (contracts/pump/README.md "The stores"): a database of their own, so a pump schema change never
+     * replaces the history and treatments in [database]. The same policy: another version is replaced by an empty one.
+     */
+    val pumpDatabase: PumpDatabase by lazy {
+        requireUnlocked("the pump database")
+        Room
+            .databaseBuilder(context, PumpDatabase::class.java, PumpDatabase.FILE)
+            .openHelperFactory(QuarantiningOpenHelperFactory(::quarantineDatabase))
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .addCallback(
+                object : RoomDatabase.Callback() {
+                    override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
+                        diagLog.log("database", "another pump database version was replaced by an empty one")
+                    }
+                },
+            ).setQueryCoroutineContext(dispatchers.io)
+            .build()
+    }
+
+    /** THE pump stores: the pump hub stores every update here and replays it at start; a person change empties them. */
+    val pumpStore: PumpStore by lazy { RoomPumpStore(pumpDatabase.pump()) }
 
     /**
      * Every stored reading: the current person's (a person change deletes them). What the hub, the history, the report,
@@ -290,7 +317,7 @@ class DataModule(
     ): FileStore<T> = FileStore(File(credentialFiles, relativePath), codec, corruption, clock, dispatchers.io)
 
     /**
-     * Re-reports damaged files earlier runs kept and nobody acknowledged, opens the database and prunes the sharing
+     * Re-reports damaged files earlier runs kept and nobody acknowledged, opens the databases and prunes the sharing
      * ledger ([Retention]), off the main thread. Call from `AppGraph.ready()`, once the phone is unlocked.
      */
     suspend fun ready() =
@@ -306,6 +333,8 @@ class DataModule(
             )
             database.openHelper.writableDatabase
             prune()
+            pumpDatabase.openHelper.writableDatabase
+            Unit
         }
 
     /** SQLite found the database damaged and is about to recreate it: keep a copy (and its WAL) and report it. */

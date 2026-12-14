@@ -265,7 +265,10 @@ final class AppServices: ServiceStarting {
         let model = AppModel(
             plan: plan, clock: clock, alerts: alerts, updates: updates, loginItem: loginItem, follower: follower,
             widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, careLink: careLink,
-            kept: plan.data.paths.kept)
+            kept: plan.data.paths.kept,
+            pumpStore: PumpFileStore(
+                directory: plan.data.paths.appSupport.appending(
+                    path: PumpFileStore.folderName, directoryHint: .isDirectory)))
         #if DEBUG
             // a fixture run asked for the made-up pump: `SUKRARA_PUMP=<state,…>[@loop]` (contracts/pump/synthetic.json)
             if plan.mode == .fixture, let value = ProcessInfo.processInfo.environment["SUKRARA_PUMP"] {

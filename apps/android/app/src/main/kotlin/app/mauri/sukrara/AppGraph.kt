@@ -793,6 +793,7 @@ class AppGraph(
             anotherLluPerson = {
                 hubReadings.deleteAll()
                 data.treatments.deleteAll()
+                monitor.pumpHubImpl.forget()
                 resetMonitoring()
             },
             // a lost state only reads CareLink's 24 hours again
@@ -811,6 +812,7 @@ class AppGraph(
             anotherCareLinkPerson = {
                 hubReadings.deleteAll()
                 data.treatments.deleteAll()
+                monitor.pumpHubImpl.forget()
                 resetMonitoring()
             },
             sensorLife = ::lifeSettings,
@@ -959,6 +961,8 @@ class AppGraph(
                     hubReadings,
                     data.treatments,
                     anotherPerson = { was, now ->
+                        // the other person's pump history goes with their glucose
+                        monitor.pumpHubImpl.forget()
                         // the other person's site is only offered to confirm; LibreLinkUp's pick (cleared) loses its name
                         if (now.kind == SourceKind.Nightscout && was.nightscoutUrl.isNotEmpty()) siteSource.confirm(was.nightscoutUrl)
                         integrations.libreLinkUpSource.forgetPick()
@@ -1845,6 +1849,8 @@ class AppGraph(
             step("unlock") { data.unlock() }
             // a version change replaced the database with an empty one: Import history is offered again
             step("history") { if (data.databaseReplaced.value) setup.offerHistoryAgain() }
+            // the pump stores: the sources attached when the app last ran replay, what came before the unlock is stored
+            step("pump") { monitor.pumpHubImpl.open(data.pumpStore) }
             monitorReady.await()
             // the follow and the setup record are readable now: what an unanswered install reads is decided again
             step("infer") { inferSource() }

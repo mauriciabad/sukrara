@@ -49,11 +49,12 @@ public struct PumpFeed: Hashable, Sendable {
     }
 
     /// `u` merged in (its keys replace, `covers` clears its span first), older than `keepS` dropped.
-    public func apply(_ u: PumpUpdate, now: Int64) -> PumpFeed {
+    public func apply(_ u: PumpUpdate, now: Int64) -> PumpFeed { merge(accept(u)).window(now) }
+
+    /// `u` as this source can say it (`PumpCaps`): what the hub merges and the stores keep (contracts/pump/README.md
+    /// "The stores"). Accepting an accepted update changes nothing.
+    public func accept(_ u: PumpUpdate) -> PumpUpdate {
         let caps = info.caps
-        let from = now - Self.keepS
-        func out(_ t: Int64) -> Bool { u.covers.map { t < $0.from || t > $0.to } ?? true }
-        let iobIn = caps.sendsIob ? u.iob.map { IobPoint(t: $0.t, units: minus($0.units)) } : []
         // two doses of one kind at one time in a batch are one (a source without the split: basal and bolus add up)
         var summed: [Pair: Double] = [:]
         var order: [Pair] = []
@@ -62,24 +63,51 @@ public struct PumpFeed: Hashable, Sendable {
             if summed[k] == nil { order.append(k) }
             summed[k, default: 0] += d.units
         }
-        let dosesIn = order.map { AutoDose(t: $0.t, units: summed[$0]!, bolus: $0.bolus) }
+        var a = u
+        a.status = u.status.map(status)
+        a.iob = caps.sendsIob ? u.iob.map { IobPoint(t: $0.t, units: minus($0.units)) } : []
+        a.doses = order.map { AutoDose(t: $0.t, units: summed[$0]!, bolus: $0.bolus) }
+        a.intervals = u.intervals.map(interval)
+        a.maxBasal = caps.sendsMax ? u.maxBasal : nil
+        return a
+    }
+
+    /// Accepted `u` merged in with no age limit (the stores keep everything, as readings): its keys replace, its
+    /// `covers` clears the span's rows it lacks first (parts are never cleared).
+    public func merge(_ u: PumpUpdate) -> PumpFeed {
+        func out(_ t: Int64) -> Bool { u.covers.map { t < $0.from || t > $0.to } ?? true }
         var f = self
-        if let s = u.status { f.status = status(s) }
-        f.iob = Self.merge(iob.filter { out($0.t) }, iobIn, key: \.t, time: \.t).filter { $0.t >= from }
-        f.doses = Self.merge(doses.filter { out($0.t) }, dosesIn, key: { Pair(t: $0.t, bolus: $0.bolus) }, time: \.t)
-            .filter { $0.t >= from }
-        f.intervals = Self.merge(
-            intervals.filter { out($0.start) }, u.intervals.map(interval), key: \.start, time: \.start
-        ).filter { ($0.end ?? now) >= from }
+        if let s = u.status { f.status = s }
+        f.iob = Self.merge(iob.filter { out($0.t) }, u.iob, key: \.t, time: \.t)
+        f.doses = Self.merge(doses.filter { out($0.t) }, u.doses, key: { Pair(t: $0.t, bolus: $0.bolus) }, time: \.t)
+        f.intervals = Self.merge(intervals.filter { out($0.start) }, u.intervals, key: \.start, time: \.start)
         f.modes = Self.merge(modes.filter { out($0.start) }, u.modes, key: \.id, time: \.start)
-            .filter { ($0.end ?? now) >= from }
-        f.parts = Self.keepParts(
-            Self.merge(parts, u.parts, key: { PartKey(kind: $0.kind, start: $0.start) }, time: \.start), from: from)
+        f.parts = Self.merge(parts, u.parts, key: { PartKey(kind: $0.kind, start: $0.start) }, time: \.start)
         f.alarms = Self.merge(
-            alarms.filter { out($0.t) }, u.alarms, key: { AlarmKey(kind: $0.kind, t: $0.t) }, time: \.t
-        ).filter { ($0.cleared ?? now) >= from }
-        f.maxBasal = caps.sendsMax ? (u.maxBasal ?? maxBasal) : nil
+            alarms.filter { out($0.t) }, u.alarms, key: { AlarmKey(kind: $0.kind, t: $0.t) }, time: \.t)
+        f.maxBasal = info.caps.sendsMax ? (u.maxBasal ?? maxBasal) : nil
         return f
+    }
+
+    /// What the hub keeps at `now`: `keepS` of rows, intervals, modes and alarms still running or ending inside it,
+    /// each part kind's newest session.
+    public func window(_ now: Int64) -> PumpFeed {
+        let from = now - Self.keepS
+        var f = self
+        f.iob = iob.filter { $0.t >= from }
+        f.doses = doses.filter { $0.t >= from }
+        f.intervals = intervals.filter { ($0.end ?? now) >= from }
+        f.modes = modes.filter { ($0.end ?? now) >= from }
+        f.parts = Self.keepParts(parts, from: from)
+        f.alarms = alarms.filter { ($0.cleared ?? now) >= from }
+        return f
+    }
+
+    /// This feed as one update: the stores' replay, which `apply` turns back into the same feed.
+    public func toUpdate() -> PumpUpdate {
+        PumpUpdate(
+            status: status, iob: iob, doses: doses, intervals: intervals, modes: modes, parts: parts, alarms: alarms,
+            maxBasal: maxBasal)
     }
 
     struct Pair: Hashable {
@@ -302,6 +330,12 @@ public struct PumpHub: Hashable, Sendable {
         feeds[info.id] = PumpFeed(info: info)
         order.removeAll { $0 == info.id }
         order.append(info.id)
+    }
+
+    /// A stored source replayed (at start, or as it attaches): its feed from the stores' rows (`PumpStoring.replay`).
+    public mutating func seed(_ info: PumpSourceInfo, _ u: PumpUpdate?, now: Int64) {
+        feeds[info.id] = u.map { PumpFeed(info: info).apply($0, now: now) } ?? PumpFeed(info: info)
+        if !order.contains(info.id) { order.append(info.id) }
     }
 
     public mutating func apply(_ u: PumpUpdate, from id: String, now: Int64) {

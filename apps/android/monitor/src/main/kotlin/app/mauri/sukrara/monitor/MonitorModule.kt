@@ -85,7 +85,7 @@ class MonitorModule(
     val hub: GlucoseHub get() = hubImpl
 
     /** THE pump hub, beside the glucose hub (docs/54 A2): the pump sources attach to it, every pump surface reads it. */
-    val pumpHubImpl = PumpHubImpl(scope, dispatchers, clock)
+    val pumpHubImpl = PumpHubImpl(scope, dispatchers, clock, log = { android.util.Log.w("Sukrara.pump", it) })
     val pumpHub: PumpHub get() = pumpHubImpl
 
     private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges, rawReadings)

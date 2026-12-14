@@ -1,0 +1,258 @@
+{
+  "_about": [
+    "THE pump stores (contracts/pump/README.md 'The stores'): keys, merges, deletes and retention. Android PumpStoreContractTest",
+    "(:core:data, Room's pump.db), Mac PumpStoreTests (PumpFileStore). Times are seconds from 'now' (negative = before).",
+    "Each case runs its steps on an empty store: 'update' stores one PumpUpdate from a source (default 'a': rank online,",
+    "every 300, delay 60, every capability unless 'caps' says otherwise), 'attach' / 'detach' mark a source, 'deleteAll'",
+    "empties every store, 'bolus' stores a bolus's pump details. 'stored' = every row a source has (no age limit),",
+    "'replay' = what the hub gets back at 'now' (its 15 days: PumpFeed.KEEP_S), 'attached' = the sources replayed at start.",
+    "Rows: iob [t, units]; doses [t, units, bolus]; intervals [kind, start, end, rate]; modes [id, kind, start, end];",
+    "parts [kind, start]; alarms [kind, t, cleared]; status {t, insulin}; covers [from, to]. A source absent = null."
+  ],
+  "keep_s": 1296000,
+  "record": {
+    "_about": "the pump's record id as stored: lowercase hex of the first 16 bytes of SHA-256('<source>:<record>'), never the raw id",
+    "cases": [
+      {
+        "source": "minimed",
+        "record": "1793450022-bolus-12",
+        "id": "ed0745b12fad5f4aa706e43b49d9469a"
+      },
+      {
+        "source": "nightscout",
+        "record": "66f0c2a9e4b0a1d2c3e4f5a6",
+        "id": "e0488fa3438646f412378c7dacf27b31"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "each store replaces a row by its key",
+      "steps": [
+        {
+          "update": {
+            "iob": [[-600, 1.0]],
+            "doses": [[-600, 0.1, true]],
+            "intervals": [["temp", -900, null, 0.5]],
+            "modes": [["m1", "less", -900, null]],
+            "parts": [["site", -86400]],
+            "alarms": [["occlusion", -600, null]]
+          }
+        },
+        {
+          "update": {
+            "iob": [[-600, 1.2], [-300, 1.1]],
+            "doses": [[-600, 0.2, true], [-300, 0.3, true]],
+            "intervals": [["temp", -900, -300, 0.5], ["scheduled", -300, null, 0.8]],
+            "modes": [["m1", "less", -900, -300]],
+            "parts": [["site", -86400], ["insulin", -3600]],
+            "alarms": [["occlusion", -600, -300]]
+          }
+        }
+      ],
+      "expect": {
+        "stored": {
+          "a": {
+            "iob": [[-600, 1.2], [-300, 1.1]],
+            "doses": [[-600, 0.2, true], [-300, 0.3, true]],
+            "intervals": [["temp", -900, -300, 0.5], ["scheduled", -300, null, 0.8]],
+            "modes": [["m1", "less", -900, -300]],
+            "parts": [["site", -86400], ["insulin", -3600]],
+            "alarms": [["occlusion", -600, -300]]
+          }
+        }
+      }
+    },
+    {
+      "name": "a batch's doses of one kind at one time add up; without the split every automatic dose is basal",
+      "caps": {"liveRate": false, "separatesAutoBoluses": false},
+      "steps": [
+        {"update": {"doses": [[-300, 0.05, false], [-300, 0.2, true], [0, 0.1, false]]}},
+        {"update": {"doses": [[0, 0.15, false]]}}
+      ],
+      "expect": {
+        "stored": {"a": {"doses": [[-300, 0.25, false], [0, 0.15, false]]}}
+      }
+    },
+    {
+      "name": "stored as the hub keeps it: a rate source's auto basal and a minus it doesn't send never land",
+      "caps": {"sendsMinus": false, "sendsMax": false},
+      "steps": [
+        {
+          "update": {
+            "iob": [[-300, -0.4]],
+            "doses": [[-300, 0.05, false], [-300, 0.2, true]],
+            "maxBasal": 3.0
+          }
+        }
+      ],
+      "expect": {
+        "stored": {"a": {"iob": [[-300, 0.0]], "doses": [[-300, 0.2, true]], "maxBasal": null}}
+      }
+    },
+    {
+      "name": "a dose-only source's intervals keep the kind, not a rate",
+      "caps": {"liveRate": false},
+      "steps": [{"update": {"intervals": [["suspended", -600, -300, 0.0], ["automated", -300, null, 0.9]]}}],
+      "expect": {
+        "stored": {"a": {"intervals": [["suspended", -600, -300, null], ["automated", -300, null, null]]}}
+      }
+    },
+    {
+      "name": "covers: the span's rows the batch lacks go; rows outside it and parts stay",
+      "steps": [
+        {
+          "update": {
+            "iob": [[-7200, 1.0], [-3600, 2.0], [-600, 3.0]],
+            "doses": [[-7200, 0.1, true], [-3600, 0.2, true]],
+            "intervals": [["temp", -7200, -6900, 1.0], ["temp", -3600, -3300, 1.5]],
+            "modes": [["early", "sleep", -7200, -6000], ["late", "more", -3600, null]],
+            "parts": [["site", -3600]],
+            "alarms": [["insulin_low", -7200, null], ["occlusion", -3600, null]]
+          }
+        },
+        {
+          "update": {
+            "iob": [[-600, 3.5]],
+            "covers": [-4000, 0]
+          }
+        }
+      ],
+      "expect": {
+        "stored": {
+          "a": {
+            "iob": [[-7200, 1.0], [-600, 3.5]],
+            "doses": [[-7200, 0.1, true]],
+            "intervals": [["temp", -7200, -6900, 1.0]],
+            "modes": [["early", "sleep", -7200, -6000]],
+            "parts": [["site", -3600]],
+            "alarms": [["insulin_low", -7200, null]]
+          }
+        }
+      }
+    },
+    {
+      "name": "the status is replaced whole; the maximum stays until the source says another",
+      "steps": [
+        {"update": {"status": {"t": -600, "insulin": 100.0}, "maxBasal": 3.0}},
+        {"update": {"status": {"t": -300, "insulin": null}}},
+        {"update": {"iob": [[0, 1.0]]}}
+      ],
+      "expect": {
+        "stored": {"a": {"status": {"t": -300, "insulin": null}, "iob": [[0, 1.0]], "maxBasal": 3.0}}
+      }
+    },
+    {
+      "name": "everything is kept as readings are; replay brings the hub's 15 days, each part's newest, what still runs",
+      "steps": [
+        {
+          "update": {
+            "status": {"t": -60, "insulin": 80.0},
+            "iob": [[-1728000, 1.0], [-864000, 2.0]],
+            "doses": [[-1728000, 0.1, true], [-864000, 0.2, true]],
+            "intervals": [["scheduled", -1728000, null, 0.8], ["temp", -1700000, -1690000, 1.2], ["temp", -864000, -863000, 1.5]],
+            "modes": [["old", "sleep", -1728000, -1382400], ["open", "more", -1728000, null]],
+            "parts": [["site", -3456000], ["site", -1728000], ["battery", -2592000]],
+            "alarms": [["insulin_low", -1728000, null], ["occlusion", -1728000, -1641600], ["battery_low", -864000, -863000]]
+          }
+        }
+      ],
+      "expect": {
+        "stored": {
+          "a": {
+            "status": {"t": -60, "insulin": 80.0},
+            "iob": [[-1728000, 1.0], [-864000, 2.0]],
+            "doses": [[-1728000, 0.1, true], [-864000, 0.2, true]],
+            "intervals": [["scheduled", -1728000, null, 0.8], ["temp", -1700000, -1690000, 1.2], ["temp", -864000, -863000, 1.5]],
+            "modes": [["old", "sleep", -1728000, -1382400], ["open", "more", -1728000, null]],
+            "parts": [["site", -3456000], ["battery", -2592000], ["site", -1728000]],
+            "alarms": [["insulin_low", -1728000, null], ["occlusion", -1728000, -1641600], ["battery_low", -864000, -863000]]
+          }
+        },
+        "replay": {
+          "a": {
+            "status": {"t": -60, "insulin": 80.0},
+            "iob": [[-864000, 2.0]],
+            "doses": [[-864000, 0.2, true]],
+            "intervals": [["scheduled", -1728000, null, 0.8], ["temp", -864000, -863000, 1.5]],
+            "modes": [["open", "more", -1728000, null]],
+            "parts": [["battery", -2592000], ["site", -1728000]],
+            "alarms": [["insulin_low", -1728000, null], ["battery_low", -864000, -863000]]
+          }
+        }
+      }
+    },
+    {
+      "name": "a source detached keeps its rows as history; only the attached ones replay at start",
+      "steps": [
+        {"attach": "a"},
+        {"update": {"iob": [[-300, 1.0]]}},
+        {"attach": "b"},
+        {"source": "b", "update": {"iob": [[-300, 2.0]]}},
+        {"detach": "a"}
+      ],
+      "expect": {
+        "attached": ["b"],
+        "stored": {"a": {"iob": [[-300, 1.0]]}, "b": {"iob": [[-300, 2.0]]}},
+        "replay": {"a": {"iob": [[-300, 1.0]]}, "b": {"iob": [[-300, 2.0]]}}
+      }
+    },
+    {
+      "name": "attaching again replays at start again",
+      "steps": [
+        {"attach": "a"},
+        {"update": {"iob": [[-300, 1.0]]}},
+        {"detach": "a"},
+        {"attach": "a"}
+      ],
+      "expect": {
+        "attached": ["a"],
+        "stored": {"a": {"iob": [[-300, 1.0]]}}
+      }
+    },
+    {
+      "name": "two sources never share a row",
+      "steps": [
+        {"update": {"status": {"t": -300, "insulin": 50.0}, "iob": [[-300, 1.0]], "parts": [["site", -3600]]}},
+        {"source": "b", "update": {"status": {"t": -200, "insulin": 90.0}, "iob": [[-300, 2.0]], "parts": [["site", -7200]]}}
+      ],
+      "expect": {
+        "stored": {
+          "a": {"status": {"t": -300, "insulin": 50.0}, "iob": [[-300, 1.0]], "parts": [["site", -3600]]},
+          "b": {"status": {"t": -200, "insulin": 90.0}, "iob": [[-300, 2.0]], "parts": [["site", -7200]]}
+        }
+      }
+    },
+    {
+      "name": "delete all: nothing left, nothing replays (a change of whose glucose)",
+      "steps": [
+        {"attach": "a"},
+        {"update": {"status": {"t": -300, "insulin": 50.0}, "iob": [[-300, 1.0]], "parts": [["site", -3600]]}},
+        {"bolus": {"treatment": "t1", "source": "a", "record": "r1", "programmed": 4.0}},
+        {"deleteAll": true}
+      ],
+      "expect": {
+        "attached": [],
+        "stored": {"a": null},
+        "replay": {"a": null},
+        "boluses": {"t1": null}
+      }
+    },
+    {
+      "name": "a bolus's pump details: by treatment, replaced whole, found by the pump's record",
+      "steps": [
+        {"bolus": {"treatment": "t1", "source": "minimed", "record": "1793450022-bolus-12", "programmed": 6.0, "unconfirmed": true}},
+        {"bolus": {"treatment": "t1", "source": "minimed", "record": "1793450022-bolus-12", "programmed": 6.0, "ext": [2.0, 120], "ended": "cancelled"}},
+        {"bolus": {"treatment": "t2", "source": "minimed", "record": "1793450022-bolus-13", "programmed": 1.5, "ended": "completed"}}
+      ],
+      "expect": {
+        "boluses": {
+          "t1": {"source": "minimed", "record": "ed0745b12fad5f4aa706e43b49d9469a", "programmed": 6.0, "ext": [2.0, 120], "ended": "cancelled", "unconfirmed": false},
+          "t2": {"source": "minimed", "record": "bf98eeef844e1d6321bad2fa478792f2", "programmed": 1.5, "ext": null, "ended": "completed", "unconfirmed": false},
+          "t3": null
+        },
+        "byRecord": {"ed0745b12fad5f4aa706e43b49d9469a": "t1"}
+      }
+    }
+  ]
+}

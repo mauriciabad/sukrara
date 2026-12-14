@@ -14,7 +14,7 @@ import java.time.ZoneId
 interface PumpHub {
     val state: StateFlow<PumpState>
 
-    /** Feeds the hub from [source] until the caller is cancelled; then its data goes. */
+    /** Feeds the hub from [source] until the caller is cancelled; then it leaves the hub (its stored rows stay). */
     suspend fun attach(source: PumpSource)
 }
 
@@ -68,31 +68,67 @@ data class PumpFeed(
     fun apply(
         u: PumpUpdate,
         now: Long,
-    ): PumpFeed {
-        val caps = info.caps
-        val from = now - KEEP_S
-        val cover = u.covers
+    ): PumpFeed = merge(accept(u)).window(now)
 
-        fun out(t: Long) = cover == null || t < cover.from || t > cover.to
-        val iobIn = if (caps.sendsIob) u.iob.map { it.copy(units = minus(it.units)) } else emptyList()
+    /**
+     * [u] as this source can say it ([PumpCaps]): what the hub merges and the stores keep (contracts/pump/README.md
+     * "The stores"). Accepting an accepted update changes nothing.
+     */
+    fun accept(u: PumpUpdate): PumpUpdate {
+        val caps = info.caps
         // two doses of one kind at one time in a batch are one (a source without the split: basal and bolus add up)
-        val dosesIn =
+        val doses =
             u.doses
                 .mapNotNull(::dose)
                 .groupBy { it.t to it.bolus }
                 .map { (k, ds) -> AutoDose(k.first, ds.sumOf { it.units }, k.second) }
-        val ivIn = u.intervals.map(::interval)
-        return copy(
-            status = u.status?.let(::status) ?: status,
-            iob = merge(iob.filter { out(it.t) }, iobIn, { it.t }, { it.t }).filter { it.t >= from },
-            doses = merge(doses.filter { out(it.t) }, dosesIn, { it.t to it.bolus }, { it.t }).filter { it.t >= from },
-            intervals = merge(intervals.filter { out(it.start) }, ivIn, { it.start }, { it.start }).filter { (it.end ?: now) >= from },
-            modes = merge(modes.filter { out(it.start) }, u.modes, { it.id }, { it.start }).filter { (it.end ?: now) >= from },
-            parts = keepParts(merge(parts, u.parts, { it.kind to it.start }, { it.start }), from),
-            alarms = merge(alarms.filter { out(it.t) }, u.alarms, { it.kind to it.t }, { it.t }).filter { (it.cleared ?: now) >= from },
-            maxBasal = if (caps.sendsMax) u.maxBasal ?: maxBasal else null,
+        return u.copy(
+            status = u.status?.let(::status),
+            iob = if (caps.sendsIob) u.iob.map { it.copy(units = minus(it.units)) } else emptyList(),
+            doses = doses,
+            intervals = u.intervals.map(::interval),
+            maxBasal = if (caps.sendsMax) u.maxBasal else null,
         )
     }
+
+    /**
+     * Accepted [u] merged in with no age limit (the stores keep everything, as readings): its keys replace, its
+     * [PumpUpdate.covers] clears the span's rows it lacks first (parts are never cleared).
+     */
+    fun merge(u: PumpUpdate): PumpFeed {
+        val cover = u.covers
+
+        fun out(t: Long) = cover == null || t < cover.from || t > cover.to
+        return copy(
+            status = u.status ?: status,
+            iob = merge(iob.filter { out(it.t) }, u.iob, { it.t }, { it.t }),
+            doses = merge(doses.filter { out(it.t) }, u.doses, { it.t to it.bolus }, { it.t }),
+            intervals = merge(intervals.filter { out(it.start) }, u.intervals, { it.start }, { it.start }),
+            modes = merge(modes.filter { out(it.start) }, u.modes, { it.id }, { it.start }),
+            parts = merge(parts, u.parts, { it.kind to it.start }, { it.start }),
+            alarms = merge(alarms.filter { out(it.t) }, u.alarms, { it.kind to it.t }, { it.t }),
+            maxBasal = if (info.caps.sendsMax) u.maxBasal ?: maxBasal else null,
+        )
+    }
+
+    /**
+     * What the hub keeps at [now]: [KEEP_S] of rows, intervals, modes and alarms still running or ending inside it, each
+     * part kind's newest session.
+     */
+    fun window(now: Long): PumpFeed {
+        val from = now - KEEP_S
+        return copy(
+            iob = iob.filter { it.t >= from },
+            doses = doses.filter { it.t >= from },
+            intervals = intervals.filter { (it.end ?: now) >= from },
+            modes = modes.filter { (it.end ?: now) >= from },
+            parts = keepParts(parts, from),
+            alarms = alarms.filter { (it.cleared ?: now) >= from },
+        )
+    }
+
+    /** This feed as one update: the stores' replay, which [apply] turns back into the same feed. */
+    fun toUpdate(): PumpUpdate = PumpUpdate(status, iob, doses, intervals, modes, parts, alarms, maxBasal)
 
     /** No minus unless the source sends one. */
     private fun minus(units: Double) = if (info.caps.sendsMinus) units else maxOf(0.0, units)
