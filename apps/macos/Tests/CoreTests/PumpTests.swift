@@ -130,7 +130,7 @@ import Testing
             let got = PumpRate.now(
                 now, status: i.status, modes: i.modes, slots: i.slots, intervals: i.intervals,
                 windowMin: c["windowMin"] as? Int ?? 30, corrections: c["corrections"] as? Bool ?? true,
-                bolusWindowMin: c["bolusWindowMin"] as? Int)
+                bolusWindowMin: c["bolusWindowMin"] as? Int, liveRate: c["liveRate"] as? Bool ?? false)
             let e = c["expect"] as! J
             near(num(e["uh"]), got.uh, name)
             #expect(got.flow.rawValue == e["flow"] as? String, "\(name)")

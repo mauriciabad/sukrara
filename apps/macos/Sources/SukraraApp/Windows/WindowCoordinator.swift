@@ -129,6 +129,7 @@ final class WindowCoordinator {
     /// read-only, and what a token that can only read means.
     func apply(nightscout snapshot: NightscoutSnapshot) {
         guard model.sourceKind == .nightscout else { return }
+        usePumpOnFirstLink(spoke: snapshot.pump != nil)
         treatments.actions = nightscoutActions
         treatments.isFollowing = false
         treatments.wearer = nil
@@ -158,10 +159,11 @@ final class WindowCoordinator {
 
     /// A CareLink snapshot while MiniMed is the source: the treatment windows show the pump's manual boluses and meals
     /// read-only (*From your pump*) beside this Mac's own log.
-    /// The MiniMed source's pump spoke (docs/54 I2): a 780G is a pump, so if she never answered *Do you use an insulin
-    /// pump?* Sukrara takes it as a yes once (the pump defaults: the treatments' mute lines off) and the question is done.
-    private func usePumpOnFirstLink(_ snapshot: CareLinkSnapshot) {
-        guard SettingsModel.pumpOffered, snapshot.pump?.status != nil, !settings.pumpUser else { return }
+    /// A pump source spoke (the MiniMed source's pump, docs/54 I2; a Nightscout site's, I1): a pump is linked, so if she
+    /// never answered *Do you use an insulin pump?* Sukrara takes it as a yes once (the pump defaults: the treatments'
+    /// mute lines off) and the question is done.
+    private func usePumpOnFirstLink(spoke: Bool) {
+        guard SettingsModel.pumpOffered, spoke, !settings.pumpUser else { return }
         var flow = SetupFlow(store: settings.store)
         guard flow.states[.pump] != .done else { return }
         settings.pumpUser = true
@@ -171,7 +173,7 @@ final class WindowCoordinator {
 
     func apply(careLink snapshot: CareLinkSnapshot) {
         guard model.sourceKind == .miniMed else { return }
-        usePumpOnFirstLink(snapshot)
+        usePumpOnFirstLink(spoke: snapshot.pump?.status != nil)
         treatments.actions = careLinkActions
         treatments.isFollowing = false
         treatments.wearer = nil

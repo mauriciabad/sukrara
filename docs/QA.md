@@ -1707,8 +1707,9 @@ once).
 ## Q34 Pump users
 
 docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: the debug synthetic pump (Android
-`PUMP --es state …`, Mac `SUKRARA_PUMP=…` on a fixture run; docs/DEVELOPMENT.md "The synthetic pump") and the fake
-CareLink (`tools/carelink-probe/fake.py`).
+`PUMP --es state …`, Mac `SUKRARA_PUMP=…` on a fixture run; docs/DEVELOPMENT.md "The synthetic pump"), the fake
+CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the uploaders' own samples
+(contracts/sources/nightscout).
 
 - [ ] The goldens `apps/android/core/graph` `pump-states-<drop|cookie>-<theme>`, `pump-intensity-<theme>`,
       `pump-card-<theme>` (`./gradlew :core:graph:testDebugUnitTest --tests '*PumpShapeShotsTest'` →
@@ -1880,6 +1881,16 @@ CareLink (`tools/carelink-probe/fake.py`).
       …" with the set icon, its edit sheet *Edit set change* changes the type and time, a swipe deletes it. The Mac
       (synced, with its synthetic pump) shows the same site badge; Nightscout upload (if on) has a `Site Change`.
       A reservoir refill alone (`PUMP --es state insulin-low` then a full one) keeps the set's days.
+- [ ] A Nightscout site's pump (I1; a throwaway local fake site, never a real person's: the AAPS, Loop and Trio
+      fixtures of contracts/sources/nightscout `devicestatus.json` / `treatments.json` served with their times moved to
+      now, `adb reverse` for the emulator, `SUKRARA_DEV=1 SUKRARA_DEV_NIGHTSCOUT=1` on the Mac): each draws the full pump
+      card on Android's app panel and the Mac's panel: the shape with the loop's net active insulin and its rate, the
+      state slots (an AAPS temporary target "140", Loop's "Running" override "70%", Trio's preset), the band and floor
+      line from the temp basals and SMBs, the mode bands, the badges (a pod's 3 days, "≥50u" above 50 U, the phone's
+      battery when low). Settings › Insulin pump appears with it; on an install that never answered the pump question
+      the mute lines go once. The site's loop stops uploading: the card strikes "22m ago", then *no data*. Another source
+      picked (or another site): the pump leaves the card; the first site back: its own day returns. A Loop site
+      without its profile and a tconnectsync site: automation unknown (no *Take insulin* hiding, no automatic slot).
 
 ## Q35 Card guide
 

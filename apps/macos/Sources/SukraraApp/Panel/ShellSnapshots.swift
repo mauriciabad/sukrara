@@ -47,6 +47,7 @@
             func forget() {}
             func bringBack() {}
             func stopBringingBack() {}
+            func pumpUpdates() -> AsyncStream<PumpUpdate> { AsyncStream { $0.finish() } }
         }
 
         /// A LibreLinkUp source that only ever says `snapshot` (nothing is asked of LibreLinkUp).

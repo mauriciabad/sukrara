@@ -43,14 +43,19 @@ object PumpRate {
         windowMin: Int,
         corrections: Boolean,
         bolusWindowMin: Int? = null,
+        liveRate: Boolean = false,
     ): PumpRateNow {
         val flow = flow(now, status, modes, slots, intervals)
         // what the pump's state says is known even where the source sends no rate: 0 goes in
         if (flow != PumpFlow.Flowing) return PumpRateNow(0.0, flow)
-        return PumpRateNow(uh(now, status, slots, windowMin, corrections, bolusWindowMin), flow)
+        return PumpRateNow(uh(now, status, slots, windowMin, corrections, bolusWindowMin, liveRate), flow)
     }
 
-    /** The rate before the flow: the reported rate plus the window's automatic boluses, or a dose-only window. */
+    /**
+     * The rate before the flow: the reported rate plus the window's automatic boluses, or a dose-only window. A source
+     * that reports its rate ([liveRate]) but doesn't know it now has no live rate: its slots hold only boluses, never
+     * its basal.
+     */
     fun uh(
         now: Long,
         status: PumpStatus,
@@ -58,6 +63,7 @@ object PumpRate {
         windowMin: Int,
         corrections: Boolean,
         bolusWindowMin: Int? = null,
+        liveRate: Boolean = false,
     ): Double? {
         val reported = status.delivery?.rate
         val bolusW = (bolusWindowMin ?: windowMin) * 60L
@@ -66,6 +72,7 @@ object PumpRate {
             if (!corrections) return reported
             return reported + inWindow(slots, now, bolusW).sumOf { it.bolus } * 3600.0 / bolusW
         }
+        if (liveRate) return null
         val auto = status.automation?.state
         if (auto == Automation.Manual || auto == Automation.Off) return null
         if (slots.none { it.start > now - DOSES_S && it.start <= now }) return null

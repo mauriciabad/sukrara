@@ -122,3 +122,11 @@ interface PumpSource {
     val info: PumpSourceInfo
     val updates: Flow<PumpUpdate>
 }
+
+/**
+ * A reading source that reads a pump too (Nightscout's `devicestatus` and treatments): the pump source it found, null =
+ * none (no pump in the data, or the source stopped). A new value replaces the last (the uploader told apart anew).
+ */
+interface PumpSourcing {
+    val pumps: Flow<PumpSource?>
+}

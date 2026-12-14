@@ -995,7 +995,8 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   here **read-only** (*from Nightscout, change it there*; no edit, no swipe), a meal bolus as two entries; the loop's own
   insulin (the automatic-dose guard: SMBs, temp basals, Loop's `automatic` boluses, Control-IQ's *Automatic Bolus*
   through tconnectsync) and other events (profile switches, site and sensor changes) are not treatments the person
-  gave, so they never quiet an alert. This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
+  gave, so they never quiet an alert: a site with a pump turns them into the pump card instead (*Insulin pump* below:
+  the automatic doses, the basal, the modes and the parts, whether or not treatments go both ways). This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
   follow; one edited or deleted on the site comes back here. Nothing is copied twice (a site entry's id is derived from
   its own). A token that can only read (careportal missing): glucose and the site's entries keep coming, *This token can
   only read: your treatments stay on this phone*; turning the switch off and on, or a new token, tries again. Off:
@@ -1762,9 +1763,9 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 
 ## Insulin pump (both apps)
 
-docs/50 (the design), docs/54 (the plan, milestone by milestone). The first pump source is MiniMed (I2): a 780G read
-through CareLink draws the whole pump card on both apps; Nightscout pumps follow (I1). Debug builds also draw it from
-the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
+docs/50 (the design), docs/54 (the plan, milestone by milestone). The pump sources: MiniMed (I2), a 780G read through
+CareLink, and a Nightscout site that carries a pump (I1); each draws the whole pump card on both apps. Debug builds
+also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
 
 - **MiniMed 780G** (I2; Android `CareLinkPumpMap` → `MiniMedPumpSource`, Mac `CareLinkPumpMap` → `AppModel`;
   contracts/sources/carelink `pump.json`): while MiniMed is the source and CareLink is signed in, each CareLink answer
@@ -1781,6 +1782,20 @@ the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   answered *Do you use an insulin pump?*, Sukrara takes it as a yes (the pump defaults) and doesn't ask. A change of
   person: Android deletes the pump rows with the readings; the Mac keeps them with that person's history and brings
   them back when they are read again.
+- **A Nightscout site's pump** (I1; Android `:integrations` `NsPump` + `NightscoutSource.pumps`, Mac `SukraraCore`
+  `NightscoutPump` + `NightscoutSource.pumpUpdates`; contracts/sources/nightscout `devicestatus.json`, `treatments.json`
+  `pump`): while Nightscout is the source, every call also reads the site's `devicestatus` since the last one (a day at
+  first), and every 30 min its profile and each part's and long mode's newest treatment; the treatments' 24-hour window
+  is read once for both the sync and the pump. The newest status per device names the uploader: AAPS, Trio, Loop,
+  OpenAPS, tconnectsync (Tandem), Glooko (nightscout-connect) or another uploader's pump. Each gives what it says: the
+  pump's last contact, active insulin (a loop's, net, a minus kept), insulin left (a pod above 50 U "at least 50"),
+  the pump's and the phone's batteries, automation (Trio's dosing mode, AAPS's running mode, Loop's profile switch,
+  Glooko's Omnipod 5 mode; Control-IQ through tconnectsync and a Loop without its profile stay unknown), the basal
+  (temp basals, the profile's basal between them, suspends), automatic boluses (SMBs, Loop's and Control-IQ's), modes
+  with the system's words and values (temporary targets, Loop overrides, Trio's overrides, Sleep and Exercise,
+  AAPS's profile switch and running modes), and the parts' changes (a pod's site: 3 days). A source's rows are its
+  site's (one source per site), ranked as an online service: a fresher pump on the phone wins. The first time it
+  speaks, as for MiniMed, an install that never answered the pump question takes it as a yes.
 
 - **Imported pump history** (I7, Android: Import history's Tidepool download, `TidepoolHistory.pump`;
   contracts/history/tidepool-pump.json): Tidepool's `basal` comes back as delivery intervals (automated, scheduled,
@@ -2034,13 +2049,17 @@ the pump together (automation limited by a lost link). A band covers exactly the
 state's band (or none) where it ends; a band switched off shows the state under it. A ring that runs out leaves by itself; a pill leaves as soon
 as the pump reports insulin flowing again. *Old* / *no data* leave as soon as fresh pump data arrives. The shape's
 body changes with *Shape* (S2). With no pump source attached the card is the glucose card it always was; the debug
-synthetic pump and the MiniMed source (I2) attach one: leaving MiniMed as the source (or CareLink signed out)
+synthetic pump, the MiniMed source (I2) and a Nightscout site with a pump (I1) attach one: leaving MiniMed as the source (or CareLink signed out)
 detaches its pump (its rows stay as history; the card is the glucose card again), choosing it again attaches it and the
 card has its day back. An imported pump history (Import history from Tidepool) is history only: it shows under a
 live pump source's data and has no state to leave; importing again changes nothing, and it goes with a change of
 person like the readings. A blank CareLink answer (MiniMed Mobile offline) sends nothing: the pump data turns old and then
 lost by its own clock and comes back fresh with the next answer. A Safe Basal, Temp Target, suspend or *No delivery*
-ends at the first answer that no longer says it. Settings › Insulin pump: its row shows while a pump is
+ends at the first answer that no longer says it. A Nightscout pump comes while Nightscout is the source and the site
+has a pump's data from the last 3 days; it leaves when another source is picked, the site changes (another site is
+another source: its rows stay its own) or the pump data stops (old, then no data, as above); a state the uploader
+doesn't send (Loop's open loop without its profile, Control-IQ's through tconnectsync) is "unknown", never guessed.
+Settings › Insulin pump: its row shows while a pump is
 linked or *I use an insulin pump* is on; the switch on its page turns it off (the rows go, the overview's row with
 them once she leaves; a linked pump keeps it, nothing to turn off) and back on (the search finds the page after a no);
 every row changes back the way it changed, *Mode names* has *Use the pump's word*, the fixed rate's dialog *Cancel*;

@@ -925,6 +925,41 @@ per preset in `scenarios/sources.txt`. Decided for her:
 - **Dropped:** a separate "silence very low too" switch (noise, and the escalation problem above); checking whether the
   app she ticked is installed before quieting Sukrara (left: the pump rings anyway, and the page names the app it
   found).
+**I1, a Nightscout site's pump (landed; the first pump people reach):** while Nightscout is the source, the site's
+`devicestatus`, treatments and profile become the pump card ([contracts/sources/nightscout](../contracts/sources/nightscout/README.md):
+`devicestatus.json`, `treatments.json` `pump`, built from AAPS's, Loop's, Trio's, oref0's, tconnectsync's and
+nightscout-connect's own samples and models). Decided for her:
+
+- **The uploader is told apart by its own marks** (the newest status per device from the last 3 days: Loop's `loop`
+  block, Trio's device or raw `dosingMode`, AAPS's `pump.extended` / `uploaderBattery`, an OpenAPS rig's `openaps`;
+  tconnectsync's and Glooko's treatments), and each gives only what it says (docs/53 §3.10). AAPS's `pump.status.status`
+  is translated into the phone's language, so it is never read; its running mode comes from `OpenAPS Offline`.
+- **Unknown stays unknown.** Loop's `enacted` shows in open loop too (Loop 3.8.2 builds it from the recommendation), so
+  Loop's automation comes only from its profile (`loopSettings.dosingEnabled`), else unknown; Control-IQ's state through
+  tconnectsync is never uploaded (its `LidAaPcmChange` has no processor), so unknown; a temporary target whose
+  direction neither its reason nor the profile's target tells is left out rather than guessed. Trio says "suspended"
+  when it doesn't know the basal state: only its PumpSuspend / PumpResume notes say a suspend.
+- **Omnipod's reservoir:** a pod measures up to 50 U, so above it reads "at least 50" (AAPS 4.0.1's "50+ U", the 75
+  stand-in older AAPS sent, an Insulet pump in Loop sending no reservoir: Nightscout's own rule). Trio sends neither a
+  maker nor a reservoir above 50: insulin unknown there. A pod's site is 3 days; a set's life waits for *Sets I use*
+  (S3): until then no set badge, never a guessed one.
+- **The live rate** is the running temp basal's (AAPS's own `pump.extended`, its zero temp too), else the profile's
+  basal; a rate source that doesn't know its rate now has no live rate rather than its SMBs alone (a contracts/pump
+  `rate.json` case: the hub's rule). Glooko's and tconnectsync's basal is history (hours late): no live rate, their
+  segments kept by what set them.
+- **Traffic:** one more read per call (`devicestatus` since the last one, a day of at most 600 at first, then 60),
+  the profile and each part's and long mode's newest every 30 min; the 24-hour treatment window serves the sync and the
+  pump with one read. A site with no pump is asked only every 30 min.
+- **One source per site** (`nightscout:` + a hash of the site's root): another site's (another person's) pump never
+  mixes into this one's rows, and its replay ends with it. Ranked as an online service, so a fresher pump on the phone
+  (MiniMed Mobile, AAPS's broadcast in I3) wins; Nightscout fed by a CareLink bridge competes with Sukrara's own
+  CareLink only by freshness.
+- **The pump defaults** (every treatment's mute line off) apply once when a Nightscout pump first speaks on an install
+  that never answered *Do you use an insulin pump?*, as I2 does for a 780G; her answer always stands.
+- **Not yet:** the pump from a Nightscout site while glucose comes from another source (the source reads both today);
+  pump alarms (Loop's and Glooko's alarms are notes without a structured code, tconnectsync's `Alarm` names only);
+  the pump's maximum (no uploader sends it: Tandem's `maxBasalRate` is parsed by tconnectsync and never uploaded, so
+  the fixed-rate dialog says the source doesn't send it); a live bolus (only a `bolusing` flag, no amounts).
 
 **H1, the card guide (landed, for everyone; the pump's items for pump users):** [`contracts/guide/guide.json`](../contracts/guide/guide.json)
 is THE guide: its sections, items (the card part each picture draws, its width, *pump*) and their sentences in English

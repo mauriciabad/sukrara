@@ -43,7 +43,7 @@ public enum PumpRate {
     /// The rate and flow now: holding, paused, pause over and stopped show 0 at once, even with no live rate.
     public static func now(
         _ now: Int64, status: PumpStatus, modes: [PumpMode], slots: [AutoSlot], intervals: [DeliveryInterval],
-        windowMin: Int, corrections: Bool, bolusWindowMin: Int? = nil
+        windowMin: Int, corrections: Bool, bolusWindowMin: Int? = nil, liveRate: Bool = false
     ) -> PumpRateNow {
         let flow = flow(now, status: status, modes: modes, slots: slots, intervals: intervals)
         // what the pump's state says is known even where the source sends no rate: 0 goes in
@@ -51,14 +51,16 @@ public enum PumpRate {
         return PumpRateNow(
             uh: uh(
                 now, status: status, slots: slots, windowMin: windowMin, corrections: corrections,
-                bolusWindowMin: bolusWindowMin),
+                bolusWindowMin: bolusWindowMin, liveRate: liveRate),
             flow: flow)
     }
 
-    /// The rate before the flow: the reported rate plus the window's automatic boluses, or a dose-only window.
+    /// The rate before the flow: the reported rate plus the window's automatic boluses, or a dose-only window. A source
+    /// that reports its rate (`liveRate`) but doesn't know it now has no live rate: its slots hold only boluses, never
+    /// its basal.
     public static func uh(
         _ now: Int64, status: PumpStatus, slots: [AutoSlot], windowMin: Int, corrections: Bool,
-        bolusWindowMin: Int? = nil
+        bolusWindowMin: Int? = nil, liveRate: Bool = false
     ) -> Double? {
         let bolusW = Int64(bolusWindowMin ?? windowMin) * 60
         let w = Int64(windowMin) * 60
@@ -66,6 +68,7 @@ public enum PumpRate {
             if !corrections { return reported }
             return reported + inWindow(slots, now, bolusW).reduce(0) { $0 + $1.bolus } * 3600 / Double(bolusW)
         }
+        if liveRate { return nil }
         let auto = status.automation?.state
         if auto == .manual || auto == .off { return nil }
         if !slots.contains(where: { $0.start > now - dosesS && $0.start <= now }) { return nil }

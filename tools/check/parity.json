@@ -202,6 +202,16 @@
       }
     },
     {
+      "name": "nightscout-pump",
+      "level": "fail",
+      "why": "A Nightscout site's pump (docs/54 I1, contracts/sources/nightscout devicestatus.json and treatments.json 'pump'): Android NsPump and Mac NightscoutPump tell the uploader apart and map its devicestatus and treatments into the pump model case for case (NsPumpContractTest, NightscoutPumpTests)",
+      "sides": {
+        "contracts": ["contracts/sources/nightscout/devicestatus.json"],
+        "android": ["apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/nightscout/site/NsPump.kt"],
+        "mac": ["apps/macos/Sources/SukraraCore/Nightscout/NightscoutPump.swift"]
+      }
+    },
+    {
       "name": "pump-store",
       "level": "fail",
       "why": "THE pump stores (contracts/pump/README.md 'The stores'): Android's Room pump.db and the Mac's PumpFileStore keep, merge, replay and delete the same rows case for case (PumpStoreContractTest, PumpStoreTests)",

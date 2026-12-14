@@ -19,6 +19,7 @@ import Testing
         /// JSON arrays (Data: what a Mutex can hold across isolation).
         let entriesJSON = Mutex(Data("[]".utf8))
         let treatmentsJSON = Mutex(Data("[]".utf8))
+        let deviceStatusJSON = Mutex(Data("[]".utf8))
 
         var entries: [[String: Any]] {
             get { Self.list(entriesJSON.withLock { $0 }) }
@@ -87,6 +88,8 @@ import Testing
                 let status = entriesStatus.withLock { $0 }
                 guard status == 200 else { return (status, Data(), status == 429 ? ["Retry-After": "600"] : [:]) }
                 return (200, entriesJSON.withLock { $0 }, [:])
+            case ("GET", "/api/v1/devicestatus.json"):
+                return (200, deviceStatusJSON.withLock { $0 }, [:])
             case ("GET", "/api/v1/treatments.json"):
                 if let event = r.query("find[eventType]") {
                     let newest = treatments.filter { $0["eventType"] as? String == event }.suffix(1)
@@ -407,6 +410,43 @@ import Testing
         let saved = try JSONDecoder().decode(
             NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
         #expect(saved.sensor?.id == "sensor-1")
+        await r.source.set(nil)
+    }
+
+    @Test func aLoopOnTheSiteIsAPumpSourceOneIdPerSite() async throws {
+        let site = Site()
+        site.entries = [entry(60, 120)]
+        let at = NightscoutTime.iso(clock.now.timeIntervalSince1970 - 60)
+        site.deviceStatusJSON.withLock {
+            $0 = site.json([
+                [
+                    "device": "loop://iPhone", "created_at": at,
+                    "pump": ["clock": at, "manufacturer": "Insulet", "model": "Dash"] as [String: Any],
+                    "uploader": ["battery": 74], "loop": ["iob": ["timestamp": at, "iob": 1.21]],
+                ] as [String: Any]
+            ])
+        }
+        site.treatments = [
+            [
+                "_id": "b1", "eventType": "Correction Bolus", "enteredBy": "loop://iPhone", "insulin": 0.3,
+                "automatic": true, "created_at": NightscoutTime.iso(clock.now.timeIntervalSince1970 - 600),
+            ]
+        ]
+        let r = rig(site)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
+        let s = try #require(await wait(r.source) { $0.pump != nil })
+        #expect(s.pump?.id == NightscoutPump.sourceId(root: NightscoutSite.parse(Self.site).root))
+        #expect(s.pump?.algorithm == .phone)
+        var first: PumpUpdate?
+        for await u in await r.source.pumpUpdates() {
+            first = u
+            break
+        }
+        let u = try #require(first)
+        #expect(u.status?.iob?.units == 1.21)
+        #expect(u.status?.insulin?.atLeast == 50)
+        #expect(u.doses == [AutoDose(t: Int64(clock.now.timeIntervalSince1970) - 600, units: 0.3, bolus: true)])
         await r.source.set(nil)
     }
 

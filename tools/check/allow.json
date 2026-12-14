@@ -199,7 +199,7 @@
     },
     {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/nightscout/NsClient.kt",
-      "reason": "Nightscout upload: the user-entered site, validated by NsSite.parse (https://, or http:// only to loopback); redirects are never followed and the token / secret never appears in a reason"
+      "reason": "Nightscout upload and the Nightscout source (entries, treatments, and for the pump, docs/54 I1: devicestatus since the last read, at most 600 then 60, and every 30 min the profile and a part's or long mode's newest treatments): the user-entered site, validated by NsSite.parse (https://, or http:// only to loopback); redirects are never followed and the token / secret never appears in a reason"
     },
     {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/libreview/LibreViewClient.kt",
@@ -231,7 +231,7 @@
     },
     {
       "path": "apps/macos/Sources/SukraraShare/Nightscout/NightscoutApi.swift",
-      "reason": "Mac Nightscout source (Settings › Source): URLSessionNightscoutHTTP's GET / POST / DELETE to the site the person connected (NightscoutSite: https only, loopback http for a local test site), redirects refused, an ephemeral session; tests use FakeNightscoutHTTP; dev, fixture and snapshot runs never start it (LaunchMode)"
+      "reason": "Mac Nightscout source (Settings › Source): URLSessionNightscoutHTTP's GET / POST / DELETE to the site the person connected (entries, treatments; for the pump, docs/54 I1, devicestatus since the last read and every 30 min the profile and a part's or long mode's newest treatments; NightscoutSite: https only, loopback http for a local test site), redirects refused, an ephemeral session; tests use FakeNightscoutHTTP; dev, fixture and snapshot runs never start it (LaunchMode)"
     },
     {
       "path": "apps/macos/Sources/SukraraShare/LibreLinkUp/LibreLinkUpApi.swift",

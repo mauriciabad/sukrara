@@ -353,7 +353,7 @@ data class PumpState(
         val flow = PumpRate.flow(now, st, modes, slots, intervals)
         if (flow != PumpFlow.Flowing) return PumpRateNow(0.0, flow)
         val at = minOf(now, st.t)
-        return PumpRateNow(PumpRate.uh(at, st, slots, params.windowMin, params.corrections, src.bolusWindowMin), flow)
+        return PumpRateNow(PumpRate.uh(at, st, slots, params.windowMin, params.corrections, src.bolusWindowMin, src.caps.liveRate), flow)
     }
 
     companion object {

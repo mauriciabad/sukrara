@@ -208,6 +208,7 @@ class PumpContractTest {
                     c.opt("windowMin")?.jsonPrimitive?.int ?: 30,
                     c.opt("corrections")?.jsonPrimitive?.boolean ?: true,
                     c.opt("bolusWindowMin")?.jsonPrimitive?.int,
+                    c.opt("liveRate")?.jsonPrimitive?.boolean ?: false,
                 )
             val e = c.getValue("expect").jsonObject
             near(name, e.d("uh"), got.uh)

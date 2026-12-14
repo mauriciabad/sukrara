@@ -349,7 +349,7 @@ public struct PumpState: Hashable, Sendable {
         guard flow == .flowing else { return PumpRateNow(uh: 0, flow: flow) }
         let uh = PumpRate.uh(
             min(now, st.t), status: st, slots: slots, windowMin: params.windowMin, corrections: params.corrections,
-            bolusWindowMin: src.bolusWindowMin)
+            bolusWindowMin: src.bolusWindowMin, liveRate: src.caps.liveRate)
         return PumpRateNow(uh: uh, flow: flow)
     }
 }

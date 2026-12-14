@@ -3,7 +3,7 @@
     "THE rate: what the shape's point says is going in now (docs/50 'The rate: what counts as going in', contracts/pump/README.md).",
     "Every time is minutes from 'now' (epoch s), 'at' seconds moving now off a slot boundary. A case: the settings",
     "(windowMin 15 / 30 / 60, default 30; corrections, default true), the source's fixed window for its automatic boluses",
-    "(bolusWindowMin: Control-IQ's 60, default none), the status (t: last contact, default 0; automation, default",
+    "(bolusWindowMin: Control-IQ's 60, default none; liveRate: the source reports its own rate, default false), the status (t: last contact, default 0; automation, default",
     "automatic; delivery {kind, why, rate (the source's own rate), until}), the automatic-dose slots [start, basal, bolus]",
     "and runs {from, to (exclusive), basal, bolus} (one slot every 5 min), delivery intervals and modes.",
     "expect: uh (u/h, null = no live rate) and flow. Same schema as holding.json. Synthetic numbers only."
@@ -23,6 +23,7 @@
     {"name": "SMBs on a zero temp (AAPS): 1.5 u over 30 min = Loop's 30-min temp", "status": {"delivery": {"kind": "temp", "rate": 0}}, "intervals": [{"kind": "temp", "start": -20, "end": null, "expectedEnd": 10, "rate": 0}], "slots": [[-20, 0, 0.5], [-15, 0, 0.4], [-10, 0, 0.3], [-5, 0, 0.2], [0, 0, 0.1]], "expect": {"uh": 3.0, "flow": "flowing"}},
     {"name": "Control-IQ's auto-bolus always counts over 1 h", "bolusWindowMin": 60, "status": {"delivery": {"kind": "automated", "rate": 1.2}}, "slots": [[-40, 0, 1.0]], "expect": {"uh": 2.2, "flow": "flowing"}},
     {"name": "Control-IQ's auto-bolus over 1 h whatever the setting", "windowMin": 15, "bolusWindowMin": 60, "status": {"delivery": {"kind": "automated", "rate": 1.2}}, "slots": [[-40, 0, 1.0]], "expect": {"uh": 2.2, "flow": "flowing"}},
+    {"name": "a source that reports its rate but doesn't know it now (Nightscout without the profile): no live rate, never its SMBs as the rate", "liveRate": true, "status": {"delivery": {"kind": "scheduled"}}, "slots": [[-20, 0, 0.3], [-5, 0, 0.2]], "expect": {"uh": null, "flow": "flowing"}},
     {"name": "Control-IQ's auto-bolus out of its hour", "bolusWindowMin": 60, "status": {"delivery": {"kind": "automated", "rate": 1.2}}, "slots": [[-60, 0, 1.0]], "expect": {"uh": 1.2, "flow": "flowing"}},
     {"name": "a dose-only source in manual mode: its scheduled basal isn't sent, no live rate", "status": {"automation": "manual"}, "runs": [{"from": -120, "to": -60, "basal": 0.1}], "expect": {"uh": null, "flow": "flowing"}},
     {"name": "a source with no rate and no doses: no live rate (Omnipod 5 via Glooko)", "expect": {"uh": null, "flow": "flowing"}},

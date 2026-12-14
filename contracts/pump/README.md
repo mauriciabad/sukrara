@@ -44,8 +44,9 @@ What the point says is going in now, in u/h (`PumpRate`):
   `(now − window, now]`. Why 30 min: Loop turns a dose into a rate over 30 min, an oref1 SMB is at most 30 min of
   basal; shorter windows show the pump's rounding (docs/50, the rate handoff).
 - *Automatic corrections* off: the reported rate alone, or a dose-only source's `basal` alone.
-- **No live rate** (null, the neutral form): a dose-only source in manual or off (its scheduled basal isn't sent), or a
-  source with neither a rate nor any automatic dose in the last 24 h.
+- **No live rate** (null, the neutral form): a dose-only source in manual or off (its scheduled basal isn't sent), a
+  source with neither a rate nor any automatic dose in the last 24 h, or a source that reports its rate but doesn't
+  know it now (Nightscout without a profile: its slots hold only SMBs, never its basal).
 - **Holding, paused, pause over and stopped show 0 at once**, whatever the window, even from a source with no live
   rate (the pump's state says nothing goes in).
 

@@ -18,6 +18,10 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.PumpSource
+import app.mauri.sukrara.core.model.pump.PumpSourceInfo
+import app.mauri.sukrara.core.model.pump.PumpSourcing
+import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -56,6 +60,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import java.net.URLEncoder
@@ -192,7 +197,8 @@ class NightscoutSource(
     private val slots: suspend (Instant, Instant) -> Map<Long, Int> = { _, _ -> emptyMap() },
     /** Between two pages of a read-back ([PAGE_PAUSE]; tests: none). */
     private val pagePause: Duration = PAGE_PAUSE,
-) : ReadingSource {
+) : ReadingSource,
+    PumpSourcing {
     private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
     override val status: StateFlow<SourceStatus> = statusFlow.asStateFlow()
 
@@ -221,6 +227,39 @@ class NightscoutSource(
         lf: LifeSettings = lifeNow,
         now: Instant = clock.now(),
     ) = NsSensorLife.effective(SourceKind.Nightscout, said, lf, now)
+
+    /**
+     * The site's pump (docs/54 I1, [NsPump]): the source found from its `devicestatus` and treatments, null = none. Its
+     * description changes with the uploader told apart; the updates replay the newest to a hub that attaches late.
+     */
+    private val pumpInfo = MutableStateFlow<PumpSourceInfo?>(null)
+    private val pumpUpdates = MutableSharedFlow<PumpUpdate>(replay = 1, extraBufferCapacity = 8)
+
+    override val pumps: Flow<PumpSource?> =
+        pumpInfo.map { info ->
+            info?.let {
+                object : PumpSource {
+                    override val info = it
+                    override val updates: Flow<PumpUpdate> = pumpUpdates
+                }
+            }
+        }
+
+    /** What the pump read remembers between calls (in memory: the hub keeps the history). */
+    private class PumpMemory(
+        val root: String,
+        /** The newest `devicestatus` per device. */
+        val statuses: MutableMap<String, JsonObject> = HashMap(),
+        /** The newest `devicestatus` time read (epoch s), 0 = none yet. */
+        var statusSince: Long = 0,
+        var profile: JsonObject? = null,
+        /** Each part's and long mode's newest treatment (the window doesn't reach a set changed days ago). */
+        var newest: List<JsonObject> = emptyList(),
+        /** When the profile and the newest events were last asked for (epoch s). */
+        var checkedS: Long = 0,
+    )
+
+    @Volatile private var pumpMemory: PumpMemory? = null
 
     private val live = MutableStateFlow(Live())
 
@@ -318,6 +357,7 @@ class NightscoutSource(
             } finally {
                 live.value = live.value.copy(running = false)
                 statusFlow.value = SourceStatus.NotStarted
+                pumpInfo.value = null
             }
         }
 
@@ -438,7 +478,9 @@ class NightscoutSource(
         // the history read-back after the live read: glucose never waits on it, and it never fails the call
         bringBack(client, ownDevice, out, now)
         checkSensor(client, now)
-        if (s.treatments) syncTreatments(client, st, now)
+        val window = if (s.treatments || pumpDue(site.root, now)) readWindow(client, now) else null
+        if (s.treatments && window != null) syncTreatments(client, st, now, window)
+        readPump(client, site.root, now, window)
         return Cycle(CallOutcome.Ok, read.newest ?: known, read.previous)
     }
 
@@ -663,16 +705,91 @@ class NightscoutSource(
         return fresh
     }
 
+    /** The site's treatments of the last [SYNC_WINDOW] (at most [TREATMENTS_MAX]); null = the read failed. */
+    private fun readWindow(
+        client: NsClient,
+        now: Instant,
+    ): List<JsonObject>? {
+        val from = now.minus(SYNC_WINDOW)
+        val r = client.read("/api/v1/treatments.json?count=$TREATMENTS_MAX&find[created_at][\$gte]=${enc(NsDocs.isoUtc(from))}")
+        if (outcomeOf(r.code) != CallOutcome.Ok) return null
+        return runCatching { (Json.parseToJsonElement(r.body) as JsonArray).mapNotNull { it as? JsonObject } }.getOrNull()
+    }
+
+    /** Whether the pump read runs this call: a pump known on this site, or the check every [PUMP_CHECK]. */
+    private fun pumpDue(
+        root: String,
+        now: Instant,
+    ): Boolean {
+        val m = pumpMemory?.takeIf { it.root == root } ?: return true
+        return pumpInfo.value != null || now.epochSecond - m.checkedS >= PUMP_CHECK.seconds
+    }
+
+    /**
+     * The site's pump (docs/54 I1): its `devicestatus` since the last one read (the last [SYNC_WINDOW] at first, at most
+     * [STATUS_MAX]), every [PUMP_CHECK] its profile and each part's and long mode's newest treatment, and the treatments'
+     * [window], mapped by [NsPump] into one update for the pump hub. Nothing is asked while no pump was found except
+     * the check every [PUMP_CHECK]; a failure keeps what the hub has.
+     */
+    private fun readPump(
+        client: NsClient,
+        root: String,
+        now: Instant,
+        window: List<JsonObject>?,
+    ) {
+        if (!pumpDue(root, now)) return
+        val m = pumpMemory?.takeIf { it.root == root } ?: PumpMemory(root).also { pumpMemory = it }
+        val t = now.epochSecond
+        val since = if (m.statusSince > 0) maxOf(m.statusSince, t - SYNC_WINDOW.seconds) else t - SYNC_WINDOW.seconds
+        val count = if (m.statusSince > 0) STATUS_NEXT else STATUS_MAX
+        val r =
+            client.read(
+                "/api/v1/devicestatus.json?count=$count&find[created_at][\$gte]=${enc(NsDocs.isoUtc(Instant.ofEpochSecond(since)))}",
+            )
+        if (outcomeOf(r.code) != CallOutcome.Ok) return
+        val fresh = runCatching { (Json.parseToJsonElement(r.body) as JsonArray).mapNotNull { it as? JsonObject } }.getOrNull() ?: return
+        if (t - m.checkedS >= PUMP_CHECK.seconds) {
+            m.checkedS = t
+            client.read("/api/v1/profile/current").takeIf { outcomeOf(it.code) == CallOutcome.Ok }?.let { p ->
+                runCatching { Json.parseToJsonElement(p.body) as? JsonObject }.getOrNull()?.let { m.profile = it }
+            }
+            val newest = ArrayList<JsonObject>()
+            for ((event, n) in PUMP_EVENTS) {
+                val e = client.read("/api/v1/treatments.json?count=$n&find[eventType]=${enc(event)}")
+                if (outcomeOf(e.code) != CallOutcome.Ok) continue
+                runCatching { (Json.parseToJsonElement(e.body) as JsonArray).mapNotNullTo(newest) { it as? JsonObject } }
+            }
+            m.newest = newest
+        }
+        // every document of this read (for the active-insulin series), the newest per device kept for the next
+        val known = m.statuses.values.toList()
+        for (d in fresh) {
+            val dt = NsPump.time(d) ?: continue
+            val dev = (d["device"] as? JsonPrimitive)?.contentOrNull ?: "?"
+            if ((m.statuses[dev]?.let(NsPump::time) ?: Long.MIN_VALUE) <= dt) m.statuses[dev] = d
+            m.statusSince = maxOf(m.statusSince, dt)
+        }
+        val read = NsPump.read(known + fresh, window.orEmpty() + m.newest, m.profile, t)
+        if (read == null) {
+            pumpInfo.value = null
+            return
+        }
+        val info = read.info.copy(id = NsPump.sourceId(root))
+        if (pumpInfo.value != info) {
+            log("nightscout source: pump from ${read.uploader.id}")
+            pumpInfo.value = info
+        }
+        pumpUpdates.tryEmit(read.update)
+    }
+
     private suspend fun syncTreatments(
         client: NsClient,
         st: NsSourceState,
         now: Instant,
+        site: List<JsonObject>,
     ) {
         val from = now.minus(SYNC_WINDOW)
         val to = now.plus(AHEAD)
-        val r = client.read("/api/v1/treatments.json?count=$TREATMENTS_MAX&find[created_at][\$gte]=${enc(NsDocs.isoUtc(from))}")
-        if (outcomeOf(r.code) != CallOutcome.Ok) return
-        val site = runCatching { (Json.parseToJsonElement(r.body) as JsonArray).mapNotNull { it as? JsonObject } }.getOrNull() ?: return
         // a full read only: a capped answer could make an entry look deleted there
         if (site.size >= TREATMENTS_MAX) return
         val local =
@@ -773,6 +890,28 @@ class NightscoutSource(
         /** After a read-back, before home reads its older days again (the hub stores the pages in order). */
         private const val STORE_SETTLE_MS = 3_000L
         private const val TREATMENTS_MAX = 2000
+
+        /** The pump's first `devicestatus` read (a day of a loop's 5-min uploads, a second device's too) and the next ones. */
+        private const val STATUS_MAX = 600
+        private const val STATUS_NEXT = 60
+
+        /** How often the profile and the parts' and long modes' newest treatments are asked for (and a pump looked for). */
+        private val PUMP_CHECK: Duration = Duration.ofMinutes(30)
+
+        /**
+         * The treatments whose newest may lie before the window, with how many to ask for: the parts (a set changed days
+         * ago), and the modes that last (AAPS's running mode, overrides, Trio's open-ended ones, a profile switch).
+         */
+        private val PUMP_EVENTS =
+            listOf(
+                "Site Change" to 1,
+                "Insulin Change" to 1,
+                "Pump Battery Change" to 1,
+                "OpenAPS Offline" to 10,
+                "Temporary Override" to 3,
+                "Exercise" to 3,
+                "Profile Switch" to 3,
+            )
         private const val TICK_MS = 30_000L
 
         /** A call's answer as the source's health reads it (contracts/sources/health.json `outcome`). */

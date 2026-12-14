@@ -51,6 +51,8 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     /// A history read-back is running: how far back it has got (the oldest reading read so far; before the first page,
     /// where it starts). Nil: none runs.
     public var bringingBackTo: Date?
+    /// The site's pump (docs/54 I1, `NightscoutPump`): who it is, nil = none found. Its updates: `pumpUpdates()`.
+    public var pump: PumpSourceInfo?
 
     public init(
         outcome: SourceHealth.Outcome? = nil, online: Bool = true, host: String = "", readings: [Reading] = [],
@@ -102,6 +104,8 @@ public protocol NightscoutSourcing: Sendable {
     func bringBack() async
     /// *Stop* on a running read-back: it ends after its page and sticks.
     func stopBringingBack() async
+    /// The site's pump updates (docs/54 I1): the newest at once, then each read's; ends when the source is switched off.
+    func pumpUpdates() async -> AsyncStream<PumpUpdate>
 }
 
 /// Reads a Nightscout site (docs/44 step 1): the last 24 hours of glucose at first and after a gap, then what's new,
@@ -158,6 +162,34 @@ public actor NightscoutSource: NightscoutSourcing {
     /// *Stop* on a running read-back.
     private var stopAsked = false
 
+    /// What the pump read remembers between calls (in memory: the pump hub keeps the history).
+    private struct PumpMemory {
+        /// The newest `devicestatus` per device.
+        var statuses: [String: [String: Any]] = [:]
+        /// The newest `devicestatus` time read (epoch s), 0 = none yet.
+        var statusSince: Int64 = 0
+        var profile: [String: Any]?
+        /// Each part's and long mode's newest treatment (the window doesn't reach a set changed days ago).
+        var newest: [[String: Any]] = []
+        /// When the profile and the newest events were last asked for.
+        var checked: Date?
+    }
+
+    private var pumpMemory = PumpMemory()
+    private var lastPump: PumpUpdate?
+    private var pumpSubscribers: [UUID: AsyncStream<PumpUpdate>.Continuation] = [:]
+    /// The pump's first `devicestatus` read (a day of a loop's 5-min uploads, a second device's too) and the next ones.
+    static let statusFirst = 600
+    static let statusNext = 60
+    /// How often the profile and the parts' and long modes' newest treatments are asked for (and a pump looked for).
+    static let pumpEvery: TimeInterval = 1800
+    /// The treatments whose newest may lie before the window, with how many to ask for: the parts (a set changed days
+    /// ago), and the modes that last (AAPS's running mode, overrides, Trio's open-ended ones, a profile switch).
+    static let pumpEvents: [(String, Int)] = [
+        ("Site Change", 1), ("Insulin Change", 1), ("Pump Battery Change", 1), ("OpenAPS Offline", 10),
+        ("Temporary Override", 3), ("Exercise", 3), ("Profile Switch", 3),
+    ]
+
     public init(
         http: any NightscoutHTTP, store: any ReadingsStoring, state: JSONFileStore<NightscoutState>, kept: URL? = nil,
         clock: any TimeSource = SystemClock(),
@@ -196,12 +228,31 @@ public actor NightscoutSource: NightscoutSourcing {
 
     private func unsubscribe(_ id: UUID) { subscribers[id] = nil }
 
+    public func pumpUpdates() -> AsyncStream<PumpUpdate> {
+        let (stream, continuation) = AsyncStream.makeStream(of: PumpUpdate.self)
+        let id = UUID()
+        pumpSubscribers[id] = continuation
+        continuation.onTermination = { [weak self] _ in Task { await self?.unsubscribePump(id) } }
+        if let lastPump { continuation.yield(lastPump) }
+        return stream
+    }
+
+    private func unsubscribePump(_ id: UUID) { pumpSubscribers[id] = nil }
+
     public func set(_ config: NightscoutConfig?) async {
         guard config != self.config else { return }
         if config?.secret != self.config?.secret || config?.site != self.config?.site {
             jwt = nil
             readOnly = false
             sensorChecked = nil
+            // another site's pump says nothing of this one's
+            pumpMemory = PumpMemory()
+            lastPump = nil
+        }
+        if config == nil {
+            for c in pumpSubscribers.values { c.finish() }
+            pumpSubscribers = [:]
+            lastPump = nil
         }
         self.config = config
         task?.cancel()
@@ -398,8 +449,79 @@ public actor NightscoutSource: NightscoutSourcing {
         snap.monitoring = true
         snap.lastAnswer = now
         publish(snap)
-        let window = config.treatments ? await syncTreatments(root, config: config, gen: gen) : nil
+        var window = config.treatments ? await syncTreatments(root, config: config, gen: gen) : nil
         await readSensor(root, window: window, config: config, gen: gen)
+        if window == nil && pumpDue(now) {
+            let body = try? await call(
+                NightscoutApi.treatments(root, since: now.timeIntervalSince1970 - Self.backfill), config: config)
+            window = body.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [[String: Any]] }
+        }
+        await readPump(root, window: window, config: config, gen: gen)
+    }
+
+    /// Whether the pump read runs this call: a pump known on this site, or the check every `pumpEvery`.
+    private func pumpDue(_ now: Date) -> Bool {
+        current.pump != nil || pumpMemory.checked.map { now.timeIntervalSince($0) >= Self.pumpEvery } ?? true
+    }
+
+    /// The site's pump (docs/54 I1): its `devicestatus` since the last one read (the last day at first, at most
+    /// `statusFirst`), every `pumpEvery` its profile and each part's and long mode's newest treatment, and the
+    /// treatments' `window`, mapped by `NightscoutPump` into one update for the pump hub. Nothing is asked while no
+    /// pump was found except the check every `pumpEvery`; a failure keeps what the hub has.
+    private func readPump(_ root: URL, window: [[String: Any]]?, config: NightscoutConfig, gen: Int) async {
+        let now = clock.now
+        guard pumpDue(now) else { return }
+        let t = Int64(now.timeIntervalSince1970)
+        let first = pumpMemory.statusSince == 0
+        let since = first ? t - Int64(Self.backfill) : max(pumpMemory.statusSince, t - Int64(Self.backfill))
+        guard
+            let body = try? await call(
+                NightscoutApi.devicestatus(
+                    root, since: TimeInterval(since), count: first ? Self.statusFirst : Self.statusNext),
+                config: config),
+            let fresh = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]], gen == generation
+        else { return }
+        if pumpMemory.checked.map({ now.timeIntervalSince($0) >= Self.pumpEvery }) ?? true {
+            pumpMemory.checked = now
+            if let p = try? await call(NightscoutApi.profile(root), config: config),
+                let doc = (try? JSONSerialization.jsonObject(with: p)) as? [String: Any]
+            {
+                pumpMemory.profile = doc
+            }
+            var newest: [[String: Any]] = []
+            for (event, n) in Self.pumpEvents {
+                guard let e = try? await call(NightscoutApi.newest(root, eventType: event, count: n), config: config),
+                    let list = (try? JSONSerialization.jsonObject(with: e)) as? [[String: Any]]
+                else { continue }
+                newest += list
+            }
+            pumpMemory.newest = newest
+            guard gen == generation else { return }
+        }
+        // every document of this read (the active-insulin series), the newest per device kept for the next
+        let known = Array(pumpMemory.statuses.values)
+        for d in fresh {
+            guard let dt = NightscoutPump.time(d) else { continue }
+            let dev = d["device"] as? String ?? "?"
+            if (pumpMemory.statuses[dev].flatMap(NightscoutPump.time) ?? .min) <= dt { pumpMemory.statuses[dev] = d }
+            pumpMemory.statusSince = max(pumpMemory.statusSince, dt)
+        }
+        let read = NightscoutPump.read(
+            statuses: known + fresh, treatments: (window ?? []) + pumpMemory.newest, profile: pumpMemory.profile, now: t
+        )
+        var info = read?.info
+        info?.id = NightscoutPump.sourceId(root: NightscoutSite.parse(config.site).root)
+        // the update first: a hub that attaches on the snapshot gets it at once
+        if let update = read?.update {
+            lastPump = update
+            for c in pumpSubscribers.values { c.yield(update) }
+        }
+        if current.pump != info {
+            if let read { Self.log.info("nightscout: pump from \(read.uploader.rawValue, privacy: .public)") }
+            var snap = current
+            snap.pump = info
+            publish(snap)
+        }
     }
 
     /// The sensor's life from the site's Sensor Start / Sensor Change (contracts/sources/nightscout/sensor-life.json),

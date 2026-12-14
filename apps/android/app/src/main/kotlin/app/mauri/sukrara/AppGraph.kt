@@ -113,6 +113,7 @@ import app.mauri.sukrara.integrations.minimed.CareLinkState
 import app.mauri.sukrara.integrations.minimed.MiniMedApp
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
 import app.mauri.sukrara.integrations.nightscout.NsState
+import app.mauri.sukrara.integrations.nightscout.site.NsPump
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
@@ -1945,10 +1946,14 @@ class AppGraph(
             // the MiniMed source's pump feeds the pump hub while MiniMed is the source (docs/54 I2); leaving it detaches
             // it (its stored rows stay as history until a change of whose glucose)
             step("minimed pump") {
-                // a 780G is a pump: the first time its pump speaks, if she never answered *Do you use an insulin pump?*,
-                // Sukrara takes it as a yes once (the pump defaults: the treatments' mute lines off) and the question is done
+                // a 780G is a pump, and so is a Nightscout site's (docs/54 I1): the first time a real pump speaks, if she
+                // never answered *Do you use an insulin pump?*, Sukrara takes it as a yes once (the pump defaults: the
+                // treatments' mute lines off) and the question is done
                 scope.launch {
-                    monitor.pumpHub.state.first { it.source?.id == integrations.miniMedPump.info.id && it.status != null }
+                    monitor.pumpHub.state.first { s ->
+                        val id = s.source?.id ?: return@first false
+                        s.status != null && (id == integrations.miniMedPump.info.id || id.startsWith(NsPump.SOURCE_ID))
+                    }
                     val answered =
                         SetupStep.Pump in
                             setup.setupStore.data

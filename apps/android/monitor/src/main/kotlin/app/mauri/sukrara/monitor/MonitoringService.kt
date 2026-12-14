@@ -17,6 +17,7 @@ import android.view.WindowManager
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.ServiceState
+import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.stats.toPoint
@@ -30,6 +31,7 @@ import app.mauri.sukrara.monitor.service.bluetoothPower
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -168,7 +170,13 @@ class MonitoringService : Service() {
                     m.starter.nothingToRead()
                     stopSelf()
                 } else {
-                    m.hubImpl.attach(source)
+                    coroutineScope {
+                        // a source that reads a pump too (Nightscout): its pump feeds the pump hub while it runs
+                        (source as? PumpSourcing)?.let { ps ->
+                            launch { ps.pumps.collectLatest { p -> p?.let { m.pumpHub.attach(it) } } }
+                        }
+                        m.hubImpl.attach(source)
+                    }
                 }
             }
     }

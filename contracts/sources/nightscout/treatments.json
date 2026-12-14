@@ -776,5 +776,2152 @@
     "remove": []
    }
   }
+ ],
+ "pump_about": [
+  "The site's pump (docs/53 §3.1, docs/54 I1; contracts/pump the model): the read (Android NsPump, Mac NightscoutPump)",
+  "maps 'devicestatus' (any devices), 'treatments' (the 24-hour window plus each part's and long mode's newest) and",
+  "'profile' (GET /api/v1/profile/current, null = none) at 'now' (epoch s) into the pump source's description and one",
+  "update. 'expect' is a subset of the read's dump (null = no pump): uploader; info {model, algorithm, the caps, rank,",
+  "everyS, delayS, bolusWindowMin}; status {t, model, automation {state, name, since, t}, delivery {kind, why, rate,",
+  "until, t}, iob {units, counts, t}, insulin {units, atLeast, t}, battery / controller {pct, charging, t}}; iob",
+  "[[t, units]]; doses [[t, units, bolus]]; intervals [{kind, start, end, expectedEnd, rate, percent, why}]; modes [{id,",
+  "kind, name, target mg/dL, percent, start, expectedEnd, end, by}]; parts [{kind, look, type, lifeDays, start, by}].",
+  "A key in expect must match (null = absent or null); a list matches element by element; numbers to 1e-6.",
+  "Rules: the newest devicestatus with pump / loop / openaps from the last 3 days names the device, its documents are",
+  "the series; uploader: loop -> Loop; openaps with device Trio / iAPS / FreeAPS or dosingMode -> Trio; openaps with",
+  "uploaderBattery or pump.extended -> AAPS; other openaps -> OpenAPS; device 'Pump (tconnectsync)' -> tconnectsync; a",
+  "device or treatment of Glooko -> Glooko; else Generic; with no devicestatus, tconnectsync's or Glooko's treatments",
+  "of the last 3 days. The status: t = the pump's last contact (AAPS pump.status.timestamp, the newest said; else",
+  "pump.clock; a history uploader's newest event); automation: Trio dosingMode, AAPS's running mode (OpenAPS Offline:",
+  "a temporary one running over the lasting one), Loop's profile loopSettings.dosingEnabled (its enacted shows in open",
+  "loop too) or a manual temp running, OpenAPS's enacted in the last 35 min, Glooko's newest pump-state note; else",
+  "unknown (Control-IQ through tconnectsync too). Insulin: pump.reservoir; a pod above 50 U is 'at least 50' (AAPS's",
+  "'50+ U', its older 75 stand-in, an Insulet pump with no reservoir). Battery: pump.battery.percent (not Trio's",
+  "display false). Controller (a phone-run loop): uploaderBattery / uploader.battery. Intervals: PumpDelivery.fromTemps",
+  "over the Temp Basals (absolute, else AAPS's rate, else the profile's basal by the percent), the gaps at the profile's",
+  "basal split where it changes, a loop's own temps automated unless manual (automatic false, entered by a person,",
+  "automation manual), tconnectsync's and Glooko's segments by what set them, suspends (Loop reason suspend, AAPS",
+  "suspend types, Suspend Pump / Basal Suspension / PumpSuspend notes to the resume, Glooko paused = before a low).",
+  "Doses: the automatic-dose guard's (contracts/pump/cases/automatic.json). Modes: Temporary Target (reason or notes:",
+  "activity / hypo less, eating soon / pre-meal more, else against the profile's target), Temporary Override (the",
+  "factor), Exercise / Sleep from a loop or tconnectsync (Trio's preset in the profile), Profile Switch != 100 % with a",
+  "duration, AAPS's running modes, Glooko's notes. Parts: Site Change (a pod's: 3 days), Insulin Change, Pump Battery",
+  "Change; by the pump when the uploader wrote it. Sources: aaps: AAPS 4.0.1 https://github.com/nightscout/AndroidAPS/blob/9c8787bc00cd6c82cdd8bce87135f9073fd05c6f/ core/nssdk/src/commonMain/kotlin/app/aaps/core/nssdk/remotemodel/examples.json (its own devicestatus and treatment samples), implementation/.../pump/PumpStatusProviderImpl.kt (pump{}), core/nssdk/.../mapper/TreatmentMapper.kt and plugins/sync/.../nsclientV3/extensions/RunningModeExtension.kt (treatments); aaps34: AAPS 3.4.2.6 https://github.com/nightscout/AndroidAPS/blob/598e2eb39c7e15876e4c42876a2162bffcb4fe5f/ pump/omnipod/dash/.../OmnipodDashPumpPlugin.kt (RESERVOIR_OVER_50_UNITS_DEFAULT = 75), issue #5572; loop: Loop 3.8.2: NightscoutKit https://github.com/LoopKit/NightscoutKit/blob/ece8646e2b51594a9ab3a693f06cb75b91386ed9/Sources/NightscoutKit/Models/ (DeviceStatus, PumpStatus, LoopStatus, Treatments/), NightscoutService https://github.com/LoopKit/NightscoutService/blob/a2723bbcb4014ac079c09c310d62484761aedf04/NightscoutServiceKit/Extensions/ (StoredDosingDecision, DoseEntry, OverrideTreament, StoredSettings: loopSettings.dosingEnabled); trio: Trio 1.0.2 https://github.com/nightscout/Trio/blob/0b29cd53415e7f0e668677749cad8daf81c68c2f/ Trio/Sources/Models/NightscoutStatus.swift, DosingMode.swift, APS/Storage/PumpHistoryStorage.swift, OverrideStorage.swift, TempTargetsStorage.swift; openaps: oref0 https://github.com/openaps/oref0/blob/88cf032aa74ff25f69464a7d9cd601ee3940c0b3/bin/ns-status.js and tests/command-behavior.tests.sh (its fixture); tconnectsync: tconnectsync https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/ tconnectsync/parser/nightscout.py and tests/sync/tandemsource/ (its fixtures); glooko: nightscout-connect https://github.com/nightscout/nightscout-connect/blob/4dde1ecdcad1fd923e69d458e5e2faa7bc78e4f1/lib/sources/glooko/ (map.js, pump-state.js, test/glooko-pump-state.test.js); xdrip: an xDrip+ uploader's devicestatus (its phone battery only), AAPS examples.json"
+ ],
+ "pumpNow": 1792000000,
+ "pump": [
+  {
+   "name": "AAPS: an SMB (Correction Bolus, type SMB) is an automatic dose; a Meal Bolus is hers (a treatment, not here)",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default"
+      }
+     }
+    }
+   ],
+   "profile": null,
+   "treatments": [
+    {
+     "identifier": "smb-1",
+     "eventType": "Correction Bolus",
+     "date": 1791998800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "insulin": 0.25,
+     "type": "SMB",
+     "isBasalInsulin": false,
+     "pumpType": "DANA_I"
+    },
+    {
+     "identifier": "meal-1",
+     "eventType": "Meal Bolus",
+     "date": 1791997600000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "insulin": 4.0,
+     "type": "NORMAL",
+     "pumpType": "DANA_I"
+    }
+   ],
+   "expect": {
+    "doses": [
+     [
+      1791998800,
+      0.25,
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "name": "AAPS temp basals: its rate is absolute (a percent temp keeps its 70 %), the gaps at the profile's basal, a zero temp it leaves out of pump.extended still runs (its time left)",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default",
+       "TempBasalRemaining": 40,
+       "BaseBasalRate": 1.0
+      }
+     }
+    }
+   ],
+   "profile": {
+    "defaultProfile": "Default",
+    "created_at": "2026-10-09T17:46:40.000Z",
+    "units": "mg/dl",
+    "store": {
+     "Default": {
+      "timezone": "UTC",
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [
+       {
+        "time": "00:00",
+        "value": 0.8,
+        "timeAsSeconds": 0
+       },
+       {
+        "time": "06:00",
+        "value": 1.0,
+        "timeAsSeconds": 21600
+       },
+       {
+        "time": "22:00",
+        "value": 0.8,
+        "timeAsSeconds": 79200
+       }
+      ],
+      "target_low": [
+       {
+        "time": "00:00",
+        "value": 100,
+        "timeAsSeconds": 0
+       }
+      ],
+      "target_high": [
+       {
+        "time": "00:00",
+        "value": 110,
+        "timeAsSeconds": 0
+       }
+      ]
+     }
+    }
+   },
+   "treatments": [
+    {
+     "identifier": "tb-1",
+     "eventType": "Temp Basal",
+     "date": 1791992800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "rate": 1.5,
+     "absolute": 1.5,
+     "duration": 30,
+     "durationInMilliseconds": 1800000,
+     "type": "NORMAL"
+    },
+    {
+     "identifier": "tb-2",
+     "eventType": "Temp Basal",
+     "date": 1791996400000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "rate": 0.7,
+     "percent": -30,
+     "duration": 30,
+     "durationInMilliseconds": 1800000,
+     "type": "NORMAL"
+    },
+    {
+     "identifier": "tb-3",
+     "eventType": "Temp Basal",
+     "date": 1791998800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "rate": 0,
+     "absolute": 0,
+     "duration": 60,
+     "durationInMilliseconds": 3600000,
+     "type": "NORMAL"
+    }
+   ],
+   "expect": {
+    "intervals": [
+     {
+      "kind": "automated",
+      "start": 1791992800,
+      "end": 1791994600,
+      "expectedEnd": 1791994600,
+      "rate": 1.5,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "scheduled",
+      "start": 1791994600,
+      "end": 1791996400,
+      "expectedEnd": null,
+      "rate": 1.0,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "automated",
+      "start": 1791996400,
+      "end": 1791998200,
+      "expectedEnd": 1791998200,
+      "rate": 0.7,
+      "percent": 70,
+      "why": null
+     },
+     {
+      "kind": "scheduled",
+      "start": 1791998200,
+      "end": 1791998800,
+      "expectedEnd": null,
+      "rate": 1.0,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "automated",
+      "start": 1791998800,
+      "end": null,
+      "expectedEnd": 1792002400,
+      "rate": 0,
+      "percent": null,
+      "why": null
+     }
+    ],
+    "status": {
+     "delivery": {
+      "kind": "automated",
+      "why": null,
+      "rate": 0,
+      "until": 1792002340,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "Loop temp basals: the loop's own are automated, a cancel (duration 0) goes back to the profile's basal, its suspend (reason suspend) stops it",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    }
+   ],
+   "profile": {
+    "defaultProfile": "Default",
+    "created_at": "2026-10-09T17:46:40.000Z",
+    "units": "mg/dl",
+    "store": {
+     "Default": {
+      "timezone": "UTC",
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [
+       {
+        "time": "00:00",
+        "value": 0.8,
+        "timeAsSeconds": 0
+       },
+       {
+        "time": "06:00",
+        "value": 1.0,
+        "timeAsSeconds": 21600
+       },
+       {
+        "time": "22:00",
+        "value": 0.8,
+        "timeAsSeconds": 79200
+       }
+      ],
+      "target_low": [
+       {
+        "time": "00:00",
+        "value": 100,
+        "timeAsSeconds": 0
+       }
+      ],
+      "target_high": [
+       {
+        "time": "00:00",
+        "value": 110,
+        "timeAsSeconds": 0
+       }
+      ]
+     }
+    },
+    "enteredBy": "Loop",
+    "loopSettings": {
+     "dosingEnabled": true,
+     "dosingStrategy": "automaticBolus"
+    }
+   },
+   "treatments": [
+    {
+     "_id": "tb-a",
+     "eventType": "Temp Basal",
+     "created_at": "2026-10-14T16:56:40Z",
+     "timestamp": "2026-10-14T16:56:40Z",
+     "enteredBy": "loop://iPhone",
+     "temp": "absolute",
+     "rate": 1.35,
+     "absolute": 1.35,
+     "duration": 30,
+     "amount": 0.23,
+     "automatic": true
+    },
+    {
+     "_id": "tb-b",
+     "eventType": "Temp Basal",
+     "created_at": "2026-10-14T17:06:40Z",
+     "timestamp": "2026-10-14T17:06:40Z",
+     "enteredBy": "loop://iPhone",
+     "temp": "absolute",
+     "rate": 0,
+     "absolute": 0,
+     "duration": 0,
+     "automatic": true
+    },
+    {
+     "_id": "tb-c",
+     "eventType": "Temp Basal",
+     "created_at": "2026-10-14T17:21:40Z",
+     "timestamp": "2026-10-14T17:21:40Z",
+     "enteredBy": "loop://iPhone",
+     "temp": "absolute",
+     "rate": 0,
+     "absolute": 0,
+     "duration": 10,
+     "automatic": false,
+     "reason": "suspend"
+    }
+   ],
+   "expect": {
+    "intervals": [
+     {
+      "kind": "automated",
+      "start": 1791997000,
+      "end": 1791997600,
+      "expectedEnd": 1791998800,
+      "rate": 1.35,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "scheduled",
+      "start": 1791997600,
+      "end": 1791998500,
+      "expectedEnd": null,
+      "rate": 1.0,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "suspended",
+      "start": 1791998500,
+      "end": 1791999100,
+      "expectedEnd": 1791999100,
+      "rate": 0,
+      "percent": null,
+      "why": "person"
+     },
+     {
+      "kind": "scheduled",
+      "start": 1791999100,
+      "end": null,
+      "expectedEnd": null,
+      "rate": 1.0,
+      "percent": null,
+      "why": null
+     }
+    ],
+    "status": {
+     "automation": {
+      "state": "automatic",
+      "name": "Closed loop",
+      "since": 1791568000,
+      "t": 1791999940
+     },
+     "delivery": {
+      "kind": "scheduled",
+      "why": null,
+      "rate": 1.0,
+      "until": null,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "the profile's basal in its own time zone: a scheduled stretch splits where the schedule changes (19:30 in Madrid)",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    }
+   ],
+   "profile": {
+    "defaultProfile": "Default",
+    "created_at": "2026-10-09T17:46:40.000Z",
+    "units": "mg/dl",
+    "store": {
+     "Default": {
+      "timezone": "Europe/Madrid",
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [
+       {
+        "time": "00:00",
+        "value": 0.8,
+        "timeAsSeconds": 0
+       },
+       {
+        "time": "06:00",
+        "value": 1.0,
+        "timeAsSeconds": 21600
+       },
+       {
+        "time": "19:30",
+        "value": 1.2,
+        "timeAsSeconds": 70200
+       }
+      ],
+      "target_low": [
+       {
+        "time": "00:00",
+        "value": 100,
+        "timeAsSeconds": 0
+       }
+      ],
+      "target_high": [
+       {
+        "time": "00:00",
+        "value": 110,
+        "timeAsSeconds": 0
+       }
+      ]
+     }
+    }
+   },
+   "treatments": [
+    {
+     "_id": "tb-z",
+     "eventType": "Temp Basal",
+     "created_at": "2026-10-14T17:16:40Z",
+     "timestamp": "2026-10-14T17:16:40Z",
+     "enteredBy": "loop://iPhone",
+     "temp": "absolute",
+     "rate": 0,
+     "absolute": 0,
+     "duration": 0,
+     "automatic": true
+    }
+   ],
+   "expect": {
+    "intervals": [
+     {
+      "kind": "scheduled",
+      "start": 1791998200,
+      "end": 1791999000,
+      "expectedEnd": null,
+      "rate": 1.0,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "scheduled",
+      "start": 1791999000,
+      "end": null,
+      "expectedEnd": null,
+      "rate": 1.2,
+      "percent": null,
+      "why": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a percent temp a person entered in the careportal (no rate): the profile's basal changed by its percent, a manual temp",
+   "source": "trio",
+   "devicestatus": [
+    {
+     "device": "Trio",
+     "created_at": "2026-10-14T17:45:40.000Z",
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "activity": 0.011,
+       "basaliob": 0.18,
+       "bolusiob": 1.03,
+       "time": "2026-10-14T17:45:40.000Z"
+      },
+      "version": "1.0.2",
+      "recommendedBolus": 0,
+      "dosingMode": "closed"
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:41.000Z",
+      "battery": {
+       "percent": 100,
+       "string": "normal",
+       "display": false
+      },
+      "status": {
+       "status": "normal",
+       "bolusing": false,
+       "suspended": false,
+       "timestamp": "2026-10-14T17:44:52.000Z"
+      },
+      "bolusIncrement": 0.05
+     },
+     "uploader": {
+      "battery": 74,
+      "isCharging": false
+     }
+    }
+   ],
+   "profile": {
+    "defaultProfile": "Default",
+    "created_at": "2026-10-09T17:46:40.000Z",
+    "units": "mg/dl",
+    "store": {
+     "Default": {
+      "timezone": "UTC",
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [
+       {
+        "time": "00:00",
+        "value": 0.8,
+        "timeAsSeconds": 0
+       },
+       {
+        "time": "06:00",
+        "value": 1.0,
+        "timeAsSeconds": 21600
+       },
+       {
+        "time": "22:00",
+        "value": 0.8,
+        "timeAsSeconds": 79200
+       }
+      ],
+      "target_low": [
+       {
+        "time": "00:00",
+        "value": 100,
+        "timeAsSeconds": 0
+       }
+      ],
+      "target_high": [
+       {
+        "time": "00:00",
+        "value": 110,
+        "timeAsSeconds": 0
+       }
+      ]
+     }
+    }
+   },
+   "treatments": [
+    {
+     "_id": "cp-1",
+     "eventType": "Temp Basal",
+     "created_at": "2026-10-14T17:36:40.000Z",
+     "enteredBy": "Maria",
+     "percent": -30,
+     "duration": 30
+    }
+   ],
+   "expect": {
+    "intervals": [
+     {
+      "kind": "temp",
+      "start": 1791999400,
+      "end": null,
+      "expectedEnd": 1792001200,
+      "rate": 0.7,
+      "percent": 70,
+      "why": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "AAPS running modes: a disconnect (and its emulated suspend) over the closed loop: a pause, the loop off until it ends",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default"
+      }
+     }
+    }
+   ],
+   "profile": null,
+   "treatments": [
+    {
+     "identifier": "rm-closed",
+     "eventType": "OpenAPS Offline",
+     "date": 1791827200000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "duration": 0,
+     "originalDuration": 0,
+     "reason": "OTHER",
+     "mode": "CLOSED_LOOP",
+     "autoForced": false
+    },
+    {
+     "identifier": "rm-disc",
+     "eventType": "OpenAPS Offline",
+     "date": 1791998800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "duration": 60,
+     "durationInMilliseconds": 3600000,
+     "originalDuration": 3600000,
+     "reason": "OTHER",
+     "mode": "DISCONNECTED_PUMP",
+     "autoForced": false
+    },
+    {
+     "identifier": "tb-susp",
+     "eventType": "Temp Basal",
+     "date": 1791998800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "rate": 0,
+     "absolute": 0,
+     "duration": 60,
+     "durationInMilliseconds": 3600000,
+     "type": "EMULATED_PUMP_SUSPEND"
+    }
+   ],
+   "expect": {
+    "status": {
+     "automation": {
+      "state": "off",
+      "name": "Pump disconnected",
+      "since": 1791998800,
+      "t": 1791999940
+     },
+     "delivery": {
+      "kind": "suspended",
+      "why": "person",
+      "rate": 0,
+      "until": 1792002400,
+      "t": 1791999940
+     }
+    },
+    "modes": [
+     {
+      "id": "ns-rm-disc",
+      "kind": "pause",
+      "name": "Pump disconnected",
+      "target": null,
+      "percent": null,
+      "start": 1791998800,
+      "expectedEnd": 1792002400,
+      "end": null,
+      "by": "person"
+     }
+    ],
+    "intervals": [
+     {
+      "kind": "suspended",
+      "start": 1791998800,
+      "end": null,
+      "expectedEnd": 1792002400,
+      "rate": 0,
+      "percent": null,
+      "why": "person"
+     }
+    ]
+   }
+  },
+  {
+   "name": "AAPS running modes: LGS is automation limited and lasts; a loop suspend for 30 min over it is a manual stretch that ends at its set end, the LGS still running",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default"
+      }
+     }
+    }
+   ],
+   "profile": null,
+   "treatments": [
+    {
+     "identifier": "rm-lgs",
+     "eventType": "OpenAPS Offline",
+     "date": 1791989200000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "duration": 0,
+     "originalDuration": 0,
+     "reason": "OTHER",
+     "mode": "CLOSED_LOOP_LGS",
+     "autoForced": false
+    },
+    {
+     "identifier": "rm-sus",
+     "eventType": "OpenAPS Offline",
+     "date": 1791998200000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "duration": 30,
+     "durationInMilliseconds": 1800000,
+     "originalDuration": 1800000,
+     "reason": "OTHER",
+     "mode": "SUSPENDED_BY_USER",
+     "autoForced": false
+    }
+   ],
+   "expect": {
+    "status": {
+     "automation": {
+      "state": "limited",
+      "name": "LGS",
+      "since": 1791989200,
+      "t": 1791999940
+     }
+    },
+    "modes": [
+     {
+      "id": "ns-rm-lgs",
+      "kind": "limited",
+      "name": "LGS",
+      "target": null,
+      "percent": null,
+      "start": 1791989200,
+      "expectedEnd": null,
+      "end": null,
+      "by": "person"
+     },
+     {
+      "id": "ns-rm-sus",
+      "kind": "manual",
+      "name": "Loop suspended",
+      "target": null,
+      "percent": null,
+      "start": 1791998200,
+      "expectedEnd": 1792000000,
+      "end": 1792000000,
+      "by": "person"
+     }
+    ]
+   }
+  },
+  {
+   "name": "AAPS temporary targets (mg/dL): Activity is less insulin with its target, Eating Soon more, a Custom one by the profile's target (higher: less); a cancel (duration 0) ends the one before",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default"
+      }
+     }
+    }
+   ],
+   "profile": {
+    "defaultProfile": "Default",
+    "created_at": "2026-10-09T17:46:40.000Z",
+    "units": "mg/dl",
+    "store": {
+     "Default": {
+      "timezone": "UTC",
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [
+       {
+        "time": "00:00",
+        "value": 0.8,
+        "timeAsSeconds": 0
+       },
+       {
+        "time": "06:00",
+        "value": 1.0,
+        "timeAsSeconds": 21600
+       },
+       {
+        "time": "22:00",
+        "value": 0.8,
+        "timeAsSeconds": 79200
+       }
+      ],
+      "target_low": [
+       {
+        "time": "00:00",
+        "value": 100,
+        "timeAsSeconds": 0
+       }
+      ],
+      "target_high": [
+       {
+        "time": "00:00",
+        "value": 110,
+        "timeAsSeconds": 0
+       }
+      ]
+     }
+    }
+   },
+   "treatments": [
+    {
+     "identifier": "tt-custom",
+     "eventType": "Temporary Target",
+     "date": 1791989200000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "duration": 30,
+     "durationInMilliseconds": 1800000,
+     "targetBottom": 120,
+     "targetTop": 120,
+     "units": "mg/dl",
+     "reason": "Custom"
+    },
+    {
+     "identifier": "tt-act",
+     "eventType": "Temporary Target",
+     "date": 1791997000000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "duration": 60,
+     "durationInMilliseconds": 3600000,
+     "targetBottom": 140,
+     "targetTop": 140,
+     "units": "mg/dl",
+     "reason": "Activity"
+    },
+    {
+     "identifier": "tt-cancel",
+     "eventType": "Temporary Target",
+     "date": 1791998200000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "duration": 0,
+     "durationInMilliseconds": 0,
+     "targetBottom": 0,
+     "targetTop": 0,
+     "units": "mg/dl",
+     "reason": "Custom"
+    },
+    {
+     "identifier": "tt-eat",
+     "eventType": "Temporary Target",
+     "date": 1791998800000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "duration": 45,
+     "durationInMilliseconds": 2700000,
+     "targetBottom": 90,
+     "targetTop": 90,
+     "units": "mg/dl",
+     "reason": "Eating Soon"
+    }
+   ],
+   "expect": {
+    "modes": [
+     {
+      "id": "ns-tt-custom",
+      "kind": "less",
+      "name": "Custom",
+      "target": 120,
+      "percent": null,
+      "start": 1791989200,
+      "expectedEnd": 1791991000,
+      "end": 1791991000,
+      "by": "person"
+     },
+     {
+      "id": "ns-tt-act",
+      "kind": "less",
+      "name": "Activity",
+      "target": 140,
+      "percent": null,
+      "start": 1791997000,
+      "expectedEnd": 1792000600,
+      "end": 1791998200,
+      "by": "person"
+     },
+     {
+      "id": "ns-tt-eat",
+      "kind": "more",
+      "name": "Eating Soon",
+      "target": 90,
+      "percent": null,
+      "start": 1791998800,
+      "expectedEnd": 1792001500,
+      "end": null,
+      "by": "person"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Loop overrides: the insulin factor says the direction and the percent (0.7 = 70 %), Pre-Meal is more insulin, an indefinite one runs until it's ended",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    }
+   ],
+   "profile": {
+    "defaultProfile": "Default",
+    "created_at": "2026-10-09T17:46:40.000Z",
+    "units": "mg/dl",
+    "store": {
+     "Default": {
+      "timezone": "UTC",
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [
+       {
+        "time": "00:00",
+        "value": 0.8,
+        "timeAsSeconds": 0
+       },
+       {
+        "time": "06:00",
+        "value": 1.0,
+        "timeAsSeconds": 21600
+       },
+       {
+        "time": "22:00",
+        "value": 0.8,
+        "timeAsSeconds": 79200
+       }
+      ],
+      "target_low": [
+       {
+        "time": "00:00",
+        "value": 100,
+        "timeAsSeconds": 0
+       }
+      ],
+      "target_high": [
+       {
+        "time": "00:00",
+        "value": 110,
+        "timeAsSeconds": 0
+       }
+      ]
+     }
+    },
+    "enteredBy": "Loop",
+    "loopSettings": {
+     "dosingEnabled": true,
+     "dosingStrategy": "automaticBolus"
+    }
+   },
+   "treatments": [
+    {
+     "_id": "ov-run",
+     "eventType": "Temporary Override",
+     "created_at": "2026-10-14T11:46:40Z",
+     "timestamp": "2026-10-14T11:46:40Z",
+     "enteredBy": "Loop",
+     "reason": "🏃 Running",
+     "duration": 60,
+     "insulinNeedsScaleFactor": 0.7,
+     "correctionRange": [
+      140,
+      160
+     ]
+    },
+    {
+     "_id": "ov-meal",
+     "eventType": "Temporary Override",
+     "created_at": "2026-10-14T13:46:40Z",
+     "timestamp": "2026-10-14T13:46:40Z",
+     "enteredBy": "Loop",
+     "reason": "Pre-Meal",
+     "duration": 60,
+     "insulinNeedsScaleFactor": 1.0,
+     "correctionRange": [
+      80,
+      80
+     ]
+    },
+    {
+     "_id": "ov-sick",
+     "eventType": "Temporary Override",
+     "created_at": "2026-10-14T17:16:40Z",
+     "timestamp": "2026-10-14T17:16:40Z",
+     "enteredBy": "Loop",
+     "reason": "🤒 Sick day",
+     "durationType": "indefinite",
+     "insulinNeedsScaleFactor": 1.2
+    }
+   ],
+   "expect": {
+    "modes": [
+     {
+      "id": "ns-ov-run",
+      "kind": "less",
+      "name": "🏃 Running",
+      "target": 150,
+      "percent": 70,
+      "start": 1791978400,
+      "expectedEnd": 1791982000,
+      "end": 1791982000,
+      "by": "person"
+     },
+     {
+      "id": "ns-ov-meal",
+      "kind": "more",
+      "name": "Pre-Meal",
+      "target": 80,
+      "percent": null,
+      "start": 1791985600,
+      "expectedEnd": 1791989200,
+      "end": 1791989200,
+      "by": "person"
+     },
+     {
+      "id": "ns-ov-sick",
+      "kind": "more",
+      "name": "🤒 Sick day",
+      "target": null,
+      "percent": 120,
+      "start": 1791998200,
+      "expectedEnd": null,
+      "end": null,
+      "by": "person"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Trio: a temporary target named in its notes; an override goes up as Exercise, its preset in the profile gives its percent and target, an open-ended one is 43 200 min; PumpSuspend / PumpResume notes are a suspend",
+   "source": "trio",
+   "devicestatus": [
+    {
+     "device": "Trio",
+     "created_at": "2026-10-14T17:45:40.000Z",
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "activity": 0.011,
+       "basaliob": 0.18,
+       "bolusiob": 1.03,
+       "time": "2026-10-14T17:45:40.000Z"
+      },
+      "version": "1.0.2",
+      "recommendedBolus": 0,
+      "dosingMode": "closed"
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:41.000Z",
+      "battery": {
+       "percent": 100,
+       "string": "normal",
+       "display": false
+      },
+      "status": {
+       "status": "normal",
+       "bolusing": false,
+       "suspended": false,
+       "timestamp": "2026-10-14T17:44:52.000Z"
+      },
+      "bolusIncrement": 0.05
+     },
+     "uploader": {
+      "battery": 74,
+      "isCharging": false
+     }
+    }
+   ],
+   "profile": {
+    "defaultProfile": "Default",
+    "created_at": "2026-10-09T17:46:40.000Z",
+    "units": "mg/dl",
+    "store": {
+     "Default": {
+      "timezone": "UTC",
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [
+       {
+        "time": "00:00",
+        "value": 0.8,
+        "timeAsSeconds": 0
+       },
+       {
+        "time": "06:00",
+        "value": 1.0,
+        "timeAsSeconds": 21600
+       },
+       {
+        "time": "22:00",
+        "value": 0.8,
+        "timeAsSeconds": 79200
+       }
+      ],
+      "target_low": [
+       {
+        "time": "00:00",
+        "value": 100,
+        "timeAsSeconds": 0
+       }
+      ],
+      "target_high": [
+       {
+        "time": "00:00",
+        "value": 110,
+        "timeAsSeconds": 0
+       }
+      ]
+     }
+    },
+    "enteredBy": "Trio",
+    "overridePresets": [
+     {
+      "name": "Running",
+      "duration": 60,
+      "percentage": 80,
+      "target": 140
+     }
+    ]
+   },
+   "treatments": [
+    {
+     "_id": "tt-trio",
+     "eventType": "Temporary Target",
+     "created_at": "2026-10-14T15:46:40.000Z",
+     "enteredBy": "Trio",
+     "duration": 60,
+     "notes": "Activity",
+     "targetTop": 140,
+     "targetBottom": 140
+    },
+    {
+     "_id": "ex-run",
+     "eventType": "Exercise",
+     "created_at": "2026-10-14T16:56:40.000Z",
+     "enteredBy": "Trio",
+     "duration": 60,
+     "notes": "Running"
+    },
+    {
+     "_id": "ex-custom",
+     "eventType": "Exercise",
+     "created_at": "2026-10-14T17:26:40.000Z",
+     "enteredBy": "Trio",
+     "duration": 43200,
+     "notes": "Custom Override"
+    },
+    {
+     "_id": "n-sus",
+     "eventType": "Note",
+     "created_at": "2026-10-14T17:31:40.000Z",
+     "enteredBy": "Trio",
+     "notes": "PumpSuspend"
+    },
+    {
+     "_id": "n-res",
+     "eventType": "Note",
+     "created_at": "2026-10-14T17:41:40.000Z",
+     "enteredBy": "Trio",
+     "notes": "PumpResume"
+    }
+   ],
+   "expect": {
+    "modes": [
+     {
+      "id": "ns-tt-trio",
+      "kind": "less",
+      "name": "Activity",
+      "target": 140,
+      "percent": null,
+      "start": 1791992800,
+      "expectedEnd": 1791996400,
+      "end": 1791996400,
+      "by": "person"
+     },
+     {
+      "id": "ns-ex-run",
+      "kind": "less",
+      "name": "Running",
+      "target": 140,
+      "percent": 80,
+      "start": 1791997000,
+      "expectedEnd": 1792000600,
+      "end": null,
+      "by": "person"
+     },
+     {
+      "id": "ns-ex-custom",
+      "kind": "less",
+      "name": "Custom Override",
+      "target": null,
+      "percent": null,
+      "start": 1791998800,
+      "expectedEnd": null,
+      "end": null,
+      "by": "person"
+     }
+    ],
+    "intervals": [
+     {
+      "kind": "suspended",
+      "start": 1791999100,
+      "end": 1791999700,
+      "expectedEnd": null,
+      "rate": 0,
+      "percent": null,
+      "why": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "AAPS profile switch: 80 % for 2 h is less insulin; at 100 % or with no duration it isn't a mode",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default"
+      }
+     }
+    }
+   ],
+   "profile": null,
+   "treatments": [
+    {
+     "identifier": "ps-80",
+     "eventType": "Profile Switch",
+     "date": 1791996400000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "profile": "Default(80%)",
+     "originalProfileName": "Default",
+     "percentage": 80,
+     "timeshift": 0,
+     "duration": 120,
+     "durationInMilliseconds": 7200000
+    },
+    {
+     "identifier": "ps-100",
+     "eventType": "Profile Switch",
+     "date": 1791989200000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "profile": "Default",
+     "percentage": 100,
+     "timeshift": 0,
+     "duration": 0
+    },
+    {
+     "identifier": "ps-120",
+     "eventType": "Profile Switch",
+     "date": 1791985600000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "profile": "Default(120%)",
+     "percentage": 120,
+     "timeshift": 0,
+     "duration": 0
+    }
+   ],
+   "expect": {
+    "modes": [
+     {
+      "id": "ns-ps-80",
+      "kind": "less",
+      "name": "Profile switch",
+      "target": null,
+      "percent": 80,
+      "start": 1791996400,
+      "expectedEnd": 1792003600,
+      "end": null,
+      "by": "person"
+     }
+    ]
+   }
+  },
+  {
+   "name": "tconnectsync: every basal segment by what set it (the profile, Control-IQ, a suspend before a low until the resume), Control-IQ's Automatic Bolus a dose and a bolus she gave not, Sleep and an Exercise not ended yet, the cartridge and the cannula filled",
+   "source": "tconnectsync",
+   "devicestatus": [],
+   "profile": null,
+   "treatments": [
+    {
+     "_id": "10",
+     "eventType": "Temp Basal",
+     "created_at": "2026-10-14 10:46:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "10",
+     "reason": "Profile",
+     "duration": 30.0,
+     "absolute": 0.8,
+     "rate": 0.8,
+     "carbs": null,
+     "insulin": null
+    },
+    {
+     "_id": "11",
+     "eventType": "Temp Basal",
+     "created_at": "2026-10-14 11:16:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "11",
+     "reason": "Algorithm",
+     "duration": 60.0,
+     "absolute": 1.28,
+     "rate": 1.28,
+     "carbs": null,
+     "insulin": null
+    },
+    {
+     "_id": "12",
+     "eventType": "Basal Suspension",
+     "created_at": "2026-10-14 12:16:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "12",
+     "reason": "AutoSuspendByPlgs",
+     "notes": "AutoSuspendByPlgs"
+    },
+    {
+     "_id": "13",
+     "eventType": "Basal Resume",
+     "created_at": "2026-10-14 12:31:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "13",
+     "reason": "Basal resumed",
+     "notes": "Basal resumed"
+    },
+    {
+     "_id": "14",
+     "eventType": "Temp Basal",
+     "created_at": "2026-10-14 12:31:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "14",
+     "reason": "Algorithm",
+     "duration": 75.0,
+     "absolute": 0.9,
+     "rate": 0.9,
+     "carbs": null,
+     "insulin": null
+    },
+    {
+     "_id": "15",
+     "eventType": "Combo Bolus",
+     "created_at": "2026-10-14 12:36:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "15",
+     "carbs": 0,
+     "insulin": 1.1,
+     "notes": "Automatic Bolus"
+    },
+    {
+     "_id": "16",
+     "eventType": "Combo Bolus",
+     "created_at": "2026-10-14 11:46:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "16",
+     "carbs": 15,
+     "insulin": 3.14,
+     "notes": "BLE Standard Bolus",
+     "glucose": "131"
+    },
+    {
+     "_id": "17",
+     "eventType": "Sleep",
+     "created_at": "2026-10-14 03:46:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "17",
+     "reason": "Sleep (Manual)",
+     "notes": "Sleep (Manual)",
+     "duration": 300.0
+    },
+    {
+     "_id": "18",
+     "eventType": "Exercise",
+     "created_at": "2026-10-14 13:26:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "18",
+     "reason": "Exercise - Not Ended",
+     "notes": "Exercise - Not Ended",
+     "duration": 20.0
+    },
+    {
+     "_id": "19",
+     "eventType": "Site Change",
+     "created_at": "2026-10-12 13:46:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "19",
+     "reason": "Cannula Filled (0.3u primed)",
+     "notes": "Cannula Filled (0.3u primed)"
+    },
+    {
+     "_id": "20",
+     "eventType": "Insulin Change",
+     "created_at": "2026-10-12 13:36:40-04:00",
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "20",
+     "reason": "Cartridge Filled (180u filled)",
+     "notes": "Cartridge Filled (180u filled)"
+    }
+   ],
+   "expect": {
+    "uploader": "tconnectsync",
+    "status": {
+     "t": 1791998800,
+     "delivery": {
+      "kind": "automated",
+      "why": null,
+      "rate": 0.9,
+      "until": 1792000000,
+      "t": 1791998800
+     }
+    },
+    "doses": [
+     [
+      1791995800,
+      1.1,
+      true
+     ]
+    ],
+    "intervals": [
+     {
+      "kind": "scheduled",
+      "start": 1791989200,
+      "end": 1791991000,
+      "expectedEnd": 1791991000,
+      "rate": 0.8,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "automated",
+      "start": 1791991000,
+      "end": 1791994600,
+      "expectedEnd": 1791994600,
+      "rate": 1.28,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "suspended",
+      "start": 1791994600,
+      "end": 1791995500,
+      "expectedEnd": null,
+      "rate": 0,
+      "percent": null,
+      "why": "low"
+     },
+     {
+      "kind": "automated",
+      "start": 1791995500,
+      "end": 1792000000,
+      "expectedEnd": 1792000000,
+      "rate": 0.9,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "scheduled",
+      "start": 1792000000,
+      "end": null,
+      "expectedEnd": null,
+      "rate": null,
+      "percent": null,
+      "why": null
+     }
+    ],
+    "modes": [
+     {
+      "id": "ns-17",
+      "kind": "sleep",
+      "name": "Sleep (Manual)",
+      "target": null,
+      "percent": null,
+      "start": 1791964000,
+      "expectedEnd": 1791982000,
+      "end": 1791982000,
+      "by": "person"
+     },
+     {
+      "id": "ns-18",
+      "kind": "less",
+      "name": "Exercise",
+      "target": null,
+      "percent": null,
+      "start": 1791998800,
+      "expectedEnd": null,
+      "end": null,
+      "by": "person"
+     }
+    ],
+    "parts": [
+     {
+      "kind": "insulin",
+      "look": null,
+      "type": null,
+      "lifeDays": null,
+      "start": 1791826600,
+      "by": "pump"
+     },
+     {
+      "kind": "site",
+      "look": null,
+      "type": null,
+      "lifeDays": null,
+      "start": 1791827200,
+      "by": "pump"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Glooko (nightscout-connect, Omnipod 5): limited and activity modes from its pump-state notes, automated delivery paused before a low, its delivered basal, the pod's activation (a pod: 3 days)",
+   "source": "glooko",
+   "devicestatus": [],
+   "profile": null,
+   "treatments": [
+    {
+     "identifier": "ps-lim",
+     "eventType": "Note",
+     "eventTime": "2026-10-14T15:16:40.000Z",
+     "created_at": "2026-10-14T15:16:40.000Z",
+     "enteredBy": "nightscout-connect-glooko",
+     "glookoGuid": "ps-lim",
+     "duration": 60,
+     "notes": "Automated delivery (limited mode)",
+     "glookoSource": "pump-state",
+     "glookoPumpState": {
+      "state": "automated",
+      "mode": "limited",
+      "sourceSeries": "basalBarAutomated",
+      "end": "2026-10-14T16:16:40.000Z",
+      "historical": true
+     }
+    },
+    {
+     "identifier": "ps-act",
+     "eventType": "Note",
+     "eventTime": "2026-10-14T16:16:40.000Z",
+     "created_at": "2026-10-14T16:16:40.000Z",
+     "enteredBy": "nightscout-connect-glooko",
+     "glookoGuid": "ps-act",
+     "duration": 20,
+     "notes": "Automated delivery (activity mode)",
+     "glookoSource": "pump-state",
+     "glookoPumpState": {
+      "state": "automated",
+      "mode": "activity",
+      "sourceSeries": "basalBarAutomated",
+      "end": "2026-10-14T16:36:40.000Z",
+      "historical": true
+     }
+    },
+    {
+     "identifier": "ps-pause",
+     "eventType": "Note",
+     "eventTime": "2026-10-14T16:46:40.000Z",
+     "created_at": "2026-10-14T16:46:40.000Z",
+     "enteredBy": "nightscout-connect-glooko",
+     "glookoGuid": "ps-pause",
+     "duration": 30,
+     "notes": "Automated delivery paused",
+     "glookoSource": "pump-state",
+     "glookoPumpState": {
+      "state": "paused",
+      "mode": "automatic",
+      "sourceSeries": "basalBarAutomatedSuspend",
+      "end": "2026-10-14T17:16:40.000Z",
+      "historical": true
+     }
+    },
+    {
+     "identifier": "bas-1",
+     "eventType": "Temp Basal",
+     "eventTime": "2026-10-14T17:16:40.000Z",
+     "created_at": "2026-10-14T17:16:40.000Z",
+     "enteredBy": "nightscout-connect-glooko",
+     "glookoGuid": "bas-1",
+     "absolute": 0.6,
+     "rate": 0.6,
+     "duration": 30,
+     "glookoBasalType": "delivered",
+     "notes": "Glooko: Delivered basal"
+    },
+    {
+     "identifier": "pod-1",
+     "eventType": "Site Change",
+     "eventTime": "2026-10-13T17:46:40.000Z",
+     "created_at": "2026-10-13T17:46:40.000Z",
+     "enteredBy": "nightscout-connect-glooko",
+     "glookoGuid": "pod-1",
+     "notes": "Glooko: pod_activating"
+    }
+   ],
+   "expect": {
+    "uploader": "glooko",
+    "status": {
+     "t": 1791998200,
+     "automation": {
+      "state": "automatic",
+      "name": "Automated mode",
+      "since": 1791996400,
+      "t": 1791998200
+     }
+    },
+    "modes": [
+     {
+      "id": "ns-ps-lim",
+      "kind": "limited",
+      "name": "Limited",
+      "target": null,
+      "percent": null,
+      "start": 1791991000,
+      "expectedEnd": 1791994600,
+      "end": 1791994600,
+      "by": "person"
+     },
+     {
+      "id": "ns-ps-act",
+      "kind": "less",
+      "name": "Activity",
+      "target": null,
+      "percent": null,
+      "start": 1791994600,
+      "expectedEnd": 1791995800,
+      "end": 1791995800,
+      "by": "person"
+     }
+    ],
+    "intervals": [
+     {
+      "kind": "suspended",
+      "start": 1791996400,
+      "end": 1791998200,
+      "expectedEnd": null,
+      "rate": 0,
+      "percent": null,
+      "why": "low"
+     },
+     {
+      "kind": "automated",
+      "start": 1791998200,
+      "end": 1792000000,
+      "expectedEnd": 1792000000,
+      "rate": 0.6,
+      "percent": null,
+      "why": null
+     },
+     {
+      "kind": "scheduled",
+      "start": 1792000000,
+      "end": null,
+      "expectedEnd": null,
+      "rate": null,
+      "percent": null,
+      "why": null
+     }
+    ],
+    "parts": [
+     {
+      "kind": "site",
+      "look": "pod",
+      "type": "pod",
+      "lifeDays": 3,
+      "start": 1791913600,
+      "by": "pump"
+     }
+    ]
+   }
+  },
+  {
+   "name": "an Exercise she logged in the careportal on a Loop site is her exercise, not a mode",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    }
+   ],
+   "profile": null,
+   "treatments": [
+    {
+     "_id": "ex-her",
+     "eventType": "Exercise",
+     "created_at": "2026-10-14T16:46:40.000Z",
+     "enteredBy": "Maria",
+     "duration": 30,
+     "notes": "Bike"
+    }
+   ],
+   "expect": {
+    "modes": []
+   }
+  },
+  {
+   "name": "Loop's pod activation is the pod's site (3 days, the pump's own event)",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    }
+   ],
+   "profile": null,
+   "treatments": [
+    {
+     "_id": "site-pod",
+     "eventType": "Site Change",
+     "created_at": "2026-10-12T17:46:40Z",
+     "timestamp": "2026-10-12T17:46:40Z",
+     "enteredBy": "loop://iPhone",
+     "notes": "Pod Activated"
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "site",
+      "look": "pod",
+      "type": "pod",
+      "lifeDays": 3,
+      "start": 1791827200,
+      "by": "pump"
+     }
+    ]
+   }
+  },
+  {
+   "name": "AAPS on a Dana: a Site Change she logged in the careportal is a set of a life not known (Sets I use says it); the insulin and the battery changed in AAPS",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default"
+      }
+     }
+    }
+   ],
+   "profile": null,
+   "treatments": [
+    {
+     "_id": "site-her",
+     "eventType": "Site Change",
+     "created_at": "2026-10-13T17:46:40.000Z",
+     "enteredBy": "careportal"
+    },
+    {
+     "identifier": "ins-1",
+     "eventType": "Insulin Change",
+     "date": 1791913600000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "pumpType": "DANA_I"
+    },
+    {
+     "identifier": "bat-1",
+     "eventType": "Pump Battery Change",
+     "date": 1791136000000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "pumpType": "DANA_I"
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "battery",
+      "look": null,
+      "type": null,
+      "lifeDays": null,
+      "start": 1791136000,
+      "by": "pump"
+     },
+     {
+      "kind": "site",
+      "look": null,
+      "type": null,
+      "lifeDays": null,
+      "start": 1791913600,
+      "by": "person"
+     },
+     {
+      "kind": "insulin",
+      "look": null,
+      "type": null,
+      "lifeDays": null,
+      "start": 1791913600,
+      "by": "pump"
+     }
+    ]
+   }
+  }
  ]
 }

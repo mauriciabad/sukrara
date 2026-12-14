@@ -42,12 +42,26 @@ public enum NightscoutApi {
             ])
     }
 
-    /// GET the site's newest treatment of `eventType` ("Sensor Start", "Sensor Change"): the sensor's life.
-    public static func newest(_ root: URL, eventType: String) -> URLRequest {
+    /// GET the site's newest `count` treatments of `eventType` ("Sensor Start", a part's change, a mode that lasts).
+    public static func newest(_ root: URL, eventType: String, count: Int = 1) -> URLRequest {
         request(
             root, "api/v1/treatments.json",
-            query: [.init(name: "find[eventType]", value: eventType), .init(name: "count", value: "1")])
+            query: [.init(name: "find[eventType]", value: eventType), .init(name: "count", value: String(count))])
     }
+
+    /// GET `/api/v1/devicestatus.json` with `find[created_at][$gte]` (ISO, UTC) and at most `count` documents: the
+    /// pump's status (docs/54 I1).
+    public static func devicestatus(_ root: URL, since: TimeInterval, count: Int) -> URLRequest {
+        request(
+            root, "api/v1/devicestatus.json",
+            query: [
+                .init(name: "find[created_at][$gte]", value: NightscoutTime.iso(since)),
+                .init(name: "count", value: String(count)),
+            ])
+    }
+
+    /// GET `/api/v1/profile/current`: the newest profile (its basal, targets, Loop's closed loop switch).
+    public static func profile(_ root: URL) -> URLRequest { request(root, "api/v1/profile/current") }
 
     /// GET the site's documents with this `identifier` (an upsert deletes moved or retyped copies first).
     public static func treatments(_ root: URL, identifier: String) -> URLRequest {

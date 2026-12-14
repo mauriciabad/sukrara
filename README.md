@@ -106,6 +106,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   set badge on your phone and Mac; *Sets I use* (your pump maker's types or your own length) and *A new set is* decide
   the type it records. The Pump page also says where the pump data comes from, what active insulin counts and each
   part's time left. A set change goes to Nightscout as a site change; a reservoir alone never restarts the set.
+- Shows your insulin pump on the card from a Nightscout site too (both apps, while it is the source) that AAPS, Loop,
+  Trio, OpenAPS, tconnectsync (Tandem) or Glooko (Omnipod 5) fills: active insulin (a loop's below zero too) and what goes
+  in now, the pump's modes with its own names and values, pauses and stops, insulin left, the set's or pod's days and
+  the batteries. What the uploader doesn't send stays unknown, never guessed; the loop's own doses never quiet an alert.
 - Everything stays on your phone by default.
 - [Planned]: Define a formal open standard for sharing glucose over Nostr.
 

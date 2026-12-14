@@ -1,0 +1,1564 @@
+{
+ "_about": [
+  "The site's pump (docs/53 §3.1, docs/54 I1; contracts/pump the model): the read (Android NsPump, Mac NightscoutPump)",
+  "maps 'devicestatus' (any devices), 'treatments' (the 24-hour window plus each part's and long mode's newest) and",
+  "'profile' (GET /api/v1/profile/current, null = none) at 'now' (epoch s) into the pump source's description and one",
+  "update. 'expect' is a subset of the read's dump (null = no pump): uploader; info {model, algorithm, the caps, rank,",
+  "everyS, delayS, bolusWindowMin}; status {t, model, automation {state, name, since, t}, delivery {kind, why, rate,",
+  "until, t}, iob {units, counts, t}, insulin {units, atLeast, t}, battery / controller {pct, charging, t}}; iob",
+  "[[t, units]]; doses [[t, units, bolus]]; intervals [{kind, start, end, expectedEnd, rate, percent, why}]; modes [{id,",
+  "kind, name, target mg/dL, percent, start, expectedEnd, end, by}]; parts [{kind, look, type, lifeDays, start, by}].",
+  "A key in expect must match (null = absent or null); a list matches element by element; numbers to 1e-6.",
+  "Rules: the newest devicestatus with pump / loop / openaps from the last 3 days names the device, its documents are",
+  "the series; uploader: loop -> Loop; openaps with device Trio / iAPS / FreeAPS or dosingMode -> Trio; openaps with",
+  "uploaderBattery or pump.extended -> AAPS; other openaps -> OpenAPS; device 'Pump (tconnectsync)' -> tconnectsync; a",
+  "device or treatment of Glooko -> Glooko; else Generic; with no devicestatus, tconnectsync's or Glooko's treatments",
+  "of the last 3 days. The status: t = the pump's last contact (AAPS pump.status.timestamp, the newest said; else",
+  "pump.clock; a history uploader's newest event); automation: Trio dosingMode, AAPS's running mode (OpenAPS Offline:",
+  "a temporary one running over the lasting one), Loop's profile loopSettings.dosingEnabled (its enacted shows in open",
+  "loop too) or a manual temp running, OpenAPS's enacted in the last 35 min, Glooko's newest pump-state note; else",
+  "unknown (Control-IQ through tconnectsync too). Insulin: pump.reservoir; a pod above 50 U is 'at least 50' (AAPS's",
+  "'50+ U', its older 75 stand-in, an Insulet pump with no reservoir). Battery: pump.battery.percent (not Trio's",
+  "display false). Controller (a phone-run loop): uploaderBattery / uploader.battery. Intervals: PumpDelivery.fromTemps",
+  "over the Temp Basals (absolute, else AAPS's rate, else the profile's basal by the percent), the gaps at the profile's",
+  "basal split where it changes, a loop's own temps automated unless manual (automatic false, entered by a person,",
+  "automation manual), tconnectsync's and Glooko's segments by what set them, suspends (Loop reason suspend, AAPS",
+  "suspend types, Suspend Pump / Basal Suspension / PumpSuspend notes to the resume, Glooko paused = before a low).",
+  "Doses: the automatic-dose guard's (contracts/pump/cases/automatic.json). Modes: Temporary Target (reason or notes:",
+  "activity / hypo less, eating soon / pre-meal more, else against the profile's target), Temporary Override (the",
+  "factor), Exercise / Sleep from a loop or tconnectsync (Trio's preset in the profile), Profile Switch != 100 % with a",
+  "duration, AAPS's running modes, Glooko's notes. Parts: Site Change (a pod's: 3 days), Insulin Change, Pump Battery",
+  "Change; by the pump when the uploader wrote it. Sources: aaps: AAPS 4.0.1 https://github.com/nightscout/AndroidAPS/blob/9c8787bc00cd6c82cdd8bce87135f9073fd05c6f/ core/nssdk/src/commonMain/kotlin/app/aaps/core/nssdk/remotemodel/examples.json (its own devicestatus and treatment samples), implementation/.../pump/PumpStatusProviderImpl.kt (pump{}), core/nssdk/.../mapper/TreatmentMapper.kt and plugins/sync/.../nsclientV3/extensions/RunningModeExtension.kt (treatments); aaps34: AAPS 3.4.2.6 https://github.com/nightscout/AndroidAPS/blob/598e2eb39c7e15876e4c42876a2162bffcb4fe5f/ pump/omnipod/dash/.../OmnipodDashPumpPlugin.kt (RESERVOIR_OVER_50_UNITS_DEFAULT = 75), issue #5572; loop: Loop 3.8.2: NightscoutKit https://github.com/LoopKit/NightscoutKit/blob/ece8646e2b51594a9ab3a693f06cb75b91386ed9/Sources/NightscoutKit/Models/ (DeviceStatus, PumpStatus, LoopStatus, Treatments/), NightscoutService https://github.com/LoopKit/NightscoutService/blob/a2723bbcb4014ac079c09c310d62484761aedf04/NightscoutServiceKit/Extensions/ (StoredDosingDecision, DoseEntry, OverrideTreament, StoredSettings: loopSettings.dosingEnabled); trio: Trio 1.0.2 https://github.com/nightscout/Trio/blob/0b29cd53415e7f0e668677749cad8daf81c68c2f/ Trio/Sources/Models/NightscoutStatus.swift, DosingMode.swift, APS/Storage/PumpHistoryStorage.swift, OverrideStorage.swift, TempTargetsStorage.swift; openaps: oref0 https://github.com/openaps/oref0/blob/88cf032aa74ff25f69464a7d9cd601ee3940c0b3/bin/ns-status.js and tests/command-behavior.tests.sh (its fixture); tconnectsync: tconnectsync https://github.com/jwoglom/tconnectsync/blob/96627162f7344f058e02e77bbb4461e6df5f2336/ tconnectsync/parser/nightscout.py and tests/sync/tandemsource/ (its fixtures); glooko: nightscout-connect https://github.com/nightscout/nightscout-connect/blob/4dde1ecdcad1fd923e69d458e5e2faa7bc78e4f1/lib/sources/glooko/ (map.js, pump-state.js, test/glooko-pump-state.test.js); xdrip: an xDrip+ uploader's devicestatus (its phone battery only), AAPS examples.json"
+ ],
+ "now": 1792000000,
+ "cases": [
+  {
+   "name": "AAPS's own sample (examples.json, a Dana): its pump's last contact, a zero temp it leaves its rate out of, net active insulin, the phone's battery; no running mode sent: automation unknown",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "_id": "635abf2069a34517e83768cd",
+     "created_at": "2026-10-14T17:45:40.000Z",
+     "device": "openaps://samsung SM-G970F",
+     "pump": {
+      "battery": {
+       "percent": 100
+      },
+      "status": {
+       "status": "normal",
+       "timestamp": "2026-10-14T17:36:02.000Z"
+      },
+      "extended": {
+       "Version": "3.1.0.3-dev-c-nscv3-8da78d7351-2022.10.25-19:56",
+       "LastBolus": "10/27/22 18:40",
+       "LastBolusAmount": 0.35,
+       "TempBasalAbsoluteRate": 0,
+       "TempBasalStart": "10/27/22 18:50",
+       "TempBasalRemaining": 24,
+       "BaseBasalRate": 1,
+       "ActiveProfile": "LocalProfile1"
+      },
+      "reservoir": 191,
+      "clock": "2026-10-14T17:45:40.000Z"
+     },
+     "openaps": {
+      "suggested": {
+       "temp": "absolute",
+       "bg": 72,
+       "tick": -6,
+       "eventualBG": 4,
+       "COB": 0,
+       "IOB": 0.052,
+       "reason": "COB: 0, Dev: -66, BGI: -0.88, ISF: 2.0, Target: 6.0; no action required",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "iob": {
+       "iob": 0.052,
+       "basaliob": 0.052,
+       "activity": 0.0049,
+       "time": "2026-10-14T17:45:40.000Z"
+      }
+     },
+     "uploaderBattery": 100,
+     "configuration": {
+      "insulin": 5,
+      "sensitivity": 2,
+      "pump": "DanaR",
+      "version": "3.1.0.3-dev-c-nscv3"
+     },
+     "mills": 1791999940000
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": {
+    "uploader": "aaps",
+    "info": {
+     "model": "dana",
+     "algorithm": "phone",
+     "liveRate": true,
+     "separatesAutoBoluses": true,
+     "sendsIob": true,
+     "sendsMinus": true,
+     "sendsMax": false,
+     "liveBolus": false,
+     "rank": "online",
+     "everyS": 300,
+     "delayS": 60,
+     "bolusWindowMin": null
+    },
+    "status": {
+     "t": 1791999362,
+     "automation": {
+      "state": "unknown",
+      "name": null,
+      "since": null,
+      "t": 1791999940
+     },
+     "delivery": {
+      "kind": "automated",
+      "why": null,
+      "rate": 0,
+      "until": 1792000802,
+      "t": 1791999362
+     },
+     "iob": {
+      "units": 0.052,
+      "counts": "net",
+      "t": 1791999940
+     },
+     "insulin": {
+      "units": 191,
+      "atLeast": null,
+      "t": 1791999362
+     },
+     "battery": {
+      "pct": 100,
+      "charging": null,
+      "t": 1791999362
+     },
+     "controller": {
+      "pct": 100,
+      "charging": null,
+      "t": 1791999940
+     }
+    },
+    "iob": [
+     [
+      1791999940,
+      0.052
+     ]
+    ],
+    "doses": [],
+    "intervals": [],
+    "modes": [],
+    "parts": []
+   }
+  },
+  {
+   "name": "AAPS 4.0.1 on an Omnipod DASH above 50 U ('50+ U'), closed loop by its running mode (OpenAPS Offline): a temp it set, its time left; a pod's empty battery left out",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:44:52.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default",
+       "TempBasalAbsoluteRate": 1.35,
+       "TempBasalRemaining": 25,
+       "BaseBasalRate": 0.9
+      },
+      "reservoir": 50,
+      "reservoir_display_override": "50+ U"
+     }
+    }
+   ],
+   "treatments": [
+    {
+     "identifier": "rm-closed",
+     "eventType": "OpenAPS Offline",
+     "date": 1791827200000,
+     "utcOffset": 120,
+     "app": "AAPS",
+     "isValid": true,
+     "duration": 0,
+     "originalDuration": 0,
+     "reason": "OTHER",
+     "mode": "CLOSED_LOOP",
+     "autoForced": false,
+     "pumpType": "OMNIPOD_DASH",
+     "pumpSerial": "4241234"
+    }
+   ],
+   "profile": null,
+   "expect": {
+    "uploader": "aaps",
+    "info": {
+     "model": "omnipod",
+     "algorithm": "phone",
+     "liveRate": true,
+     "separatesAutoBoluses": true,
+     "sendsIob": true,
+     "sendsMinus": true,
+     "sendsMax": false,
+     "liveBolus": false,
+     "rank": "online",
+     "everyS": 300,
+     "delayS": 60,
+     "bolusWindowMin": null
+    },
+    "status": {
+     "t": 1791999892,
+     "automation": {
+      "state": "automatic",
+      "name": "Closed loop",
+      "since": 1791827200,
+      "t": 1791999940
+     },
+     "delivery": {
+      "kind": "automated",
+      "why": null,
+      "rate": 1.35,
+      "until": 1792001392,
+      "t": 1791999892
+     },
+     "iob": {
+      "units": 1.21,
+      "counts": "net",
+      "t": 1791999938
+     },
+     "insulin": {
+      "units": null,
+      "atLeast": 50,
+      "t": 1791999892
+     },
+     "battery": null,
+     "controller": {
+      "pct": 74,
+      "charging": false,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "AAPS before 4.0.1 sent a pod's stand-in 75 U: a pod measures up to 50, so it reads 'at least 50' (Omnipod's rule)",
+   "source": "aaps34",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default",
+       "TempBasalAbsoluteRate": 0.8,
+       "TempBasalRemaining": 10
+      },
+      "reservoir": 75
+     }
+    }
+   ],
+   "treatments": [
+    {
+     "identifier": "smb-pod",
+     "eventType": "Correction Bolus",
+     "date": 1791998200000,
+     "app": "AAPS",
+     "isValid": true,
+     "insulin": 0.2,
+     "type": "SMB",
+     "pumpType": "OMNIPOD_DASH"
+    }
+   ],
+   "profile": null,
+   "expect": {
+    "uploader": "aaps",
+    "status": {
+     "insulin": {
+      "units": null,
+      "atLeast": 50,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "AAPS sends pump {} once its pump is over an hour out of touch: the last contact it said stands, nothing else is known",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791995800000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T16:36:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T16:36:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T16:35:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default",
+       "TempBasalAbsoluteRate": 1.0,
+       "TempBasalRemaining": 5
+      }
+     }
+    },
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {}
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": {
+    "uploader": "aaps",
+    "status": {
+     "t": 1791995740,
+     "insulin": null,
+     "battery": null,
+     "controller": {
+      "pct": 74,
+      "charging": false,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "Loop 3.8.2 on an OmniBLE pod above 50 U: no reservoir from an Insulet pump is 'at least 50' (Nightscout's rule); its enacted temp shows in open loop too, so without its profile automation is unknown",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": {
+    "uploader": "loop",
+    "info": {
+     "model": "omnipod",
+     "algorithm": "phone",
+     "liveRate": true,
+     "separatesAutoBoluses": true,
+     "sendsIob": true,
+     "sendsMinus": true,
+     "sendsMax": false,
+     "liveBolus": false,
+     "rank": "online",
+     "everyS": 300,
+     "delayS": 60,
+     "bolusWindowMin": null
+    },
+    "status": {
+     "t": 1791999940,
+     "model": "omnipod",
+     "automation": {
+      "state": "unknown",
+      "name": null,
+      "since": null,
+      "t": 1791999940
+     },
+     "delivery": null,
+     "iob": {
+      "units": 1.21,
+      "counts": "net",
+      "t": 1791999940
+     },
+     "insulin": {
+      "units": null,
+      "atLeast": 50,
+      "t": 1791999940
+     },
+     "battery": null,
+     "controller": {
+      "pct": 74,
+      "charging": null,
+      "t": 1791999940
+     }
+    },
+    "iob": [
+     [
+      1791999940,
+      1.21
+     ]
+    ]
+   }
+  },
+  {
+   "name": "Loop's profile says closed loop (loopSettings.dosingEnabled): automatic since the profile was saved; a Medtronic's reservoir and battery",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Medtronic",
+      "model": "723",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0,
+      "reservoir": 112.5,
+      "battery": {
+       "percent": 64
+      }
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": {
+    "defaultProfile": "Default",
+    "created_at": "2026-10-09T17:46:40.000Z",
+    "units": "mg/dl",
+    "store": {
+     "Default": {
+      "timezone": "UTC",
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [
+       {
+        "time": "00:00",
+        "value": 0.8,
+        "timeAsSeconds": 0
+       },
+       {
+        "time": "06:00",
+        "value": 1.0,
+        "timeAsSeconds": 21600
+       },
+       {
+        "time": "22:00",
+        "value": 0.8,
+        "timeAsSeconds": 79200
+       }
+      ],
+      "target_low": [
+       {
+        "time": "00:00",
+        "value": 100,
+        "timeAsSeconds": 0
+       }
+      ],
+      "target_high": [
+       {
+        "time": "00:00",
+        "value": 110,
+        "timeAsSeconds": 0
+       }
+      ]
+     }
+    },
+    "enteredBy": "Loop",
+    "loopSettings": {
+     "dosingEnabled": true,
+     "dosingStrategy": "automaticBolus"
+    }
+   },
+   "expect": {
+    "uploader": "loop",
+    "info": {
+     "model": "minimed",
+     "algorithm": "phone",
+     "liveRate": true,
+     "separatesAutoBoluses": true,
+     "sendsIob": true,
+     "sendsMinus": true,
+     "sendsMax": false,
+     "liveBolus": false,
+     "rank": "online",
+     "everyS": 300,
+     "delayS": 60,
+     "bolusWindowMin": null
+    },
+    "status": {
+     "automation": {
+      "state": "automatic",
+      "name": "Closed loop",
+      "since": 1791568000,
+      "t": 1791999940
+     },
+     "insulin": {
+      "units": 112.5,
+      "atLeast": null,
+      "t": 1791999940
+     },
+     "battery": {
+      "pct": 64,
+      "charging": null,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "Loop's profile says open loop: manual",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": {
+    "defaultProfile": "Default",
+    "created_at": "2026-10-09T17:46:40.000Z",
+    "units": "mg/dl",
+    "store": {
+     "Default": {
+      "timezone": "UTC",
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [
+       {
+        "time": "00:00",
+        "value": 0.8,
+        "timeAsSeconds": 0
+       },
+       {
+        "time": "06:00",
+        "value": 1.0,
+        "timeAsSeconds": 21600
+       },
+       {
+        "time": "22:00",
+        "value": 0.8,
+        "timeAsSeconds": 79200
+       }
+      ],
+      "target_low": [
+       {
+        "time": "00:00",
+        "value": 100,
+        "timeAsSeconds": 0
+       }
+      ],
+      "target_high": [
+       {
+        "time": "00:00",
+        "value": 110,
+        "timeAsSeconds": 0
+       }
+      ]
+     }
+    },
+    "enteredBy": "Loop",
+    "loopSettings": {
+     "dosingEnabled": false,
+     "dosingStrategy": "automaticBolus"
+    }
+   },
+   "expect": {
+    "uploader": "loop",
+    "status": {
+     "automation": {
+      "state": "manual",
+      "name": "Open loop",
+      "since": 1791568000,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "Loop suspended: pump.suspended and its suspend (a Temp Basal with reason suspend): suspended by her until its set end",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": true,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    }
+   ],
+   "treatments": [
+    {
+     "_id": "loop-suspend",
+     "eventType": "Temp Basal",
+     "created_at": "2026-10-14T17:31:40Z",
+     "timestamp": "2026-10-14T17:31:40Z",
+     "enteredBy": "loop://iPhone",
+     "temp": "absolute",
+     "rate": 0,
+     "absolute": 0,
+     "duration": 14.5,
+     "automatic": false,
+     "reason": "suspend",
+     "syncIdentifier": "5d1c"
+    }
+   ],
+   "profile": null,
+   "expect": {
+    "uploader": "loop",
+    "status": {
+     "automation": {
+      "state": "unknown",
+      "name": null,
+      "since": null,
+      "t": 1791999940
+     },
+     "delivery": {
+      "kind": "suspended",
+      "why": "person",
+      "rate": 0,
+      "until": 1791999970,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "Trio closed loop (its raw dosingMode, since the first status that said it); a pod: no battery (display false), no reservoir above 50 and no maker said: insulin unknown",
+   "source": "trio",
+   "devicestatus": [
+    {
+     "device": "Trio",
+     "created_at": "2026-10-14T17:31:40.000Z",
+     "openaps": {
+      "iob": {
+       "iob": 0.9,
+       "activity": 0.011,
+       "basaliob": 0.18,
+       "bolusiob": 1.03,
+       "time": "2026-10-14T17:31:40.000Z"
+      },
+      "version": "1.0.2",
+      "recommendedBolus": 0,
+      "dosingMode": "open"
+     },
+     "pump": {
+      "clock": "2026-10-14T17:31:41.000Z",
+      "battery": {
+       "percent": 100,
+       "string": "normal",
+       "display": false
+      },
+      "status": {
+       "status": "normal",
+       "bolusing": false,
+       "suspended": false,
+       "timestamp": "2026-10-14T17:30:52.000Z"
+      },
+      "bolusIncrement": 0.05
+     },
+     "uploader": {
+      "battery": 74,
+      "isCharging": false
+     }
+    },
+    {
+     "device": "Trio",
+     "created_at": "2026-10-14T17:36:40.000Z",
+     "openaps": {
+      "iob": {
+       "iob": 1.0,
+       "activity": 0.011,
+       "basaliob": 0.18,
+       "bolusiob": 1.03,
+       "time": "2026-10-14T17:36:40.000Z"
+      },
+      "version": "1.0.2",
+      "recommendedBolus": 0,
+      "dosingMode": "closed"
+     },
+     "pump": {
+      "clock": "2026-10-14T17:36:41.000Z",
+      "battery": {
+       "percent": 100,
+       "string": "normal",
+       "display": false
+      },
+      "status": {
+       "status": "normal",
+       "bolusing": false,
+       "suspended": false,
+       "timestamp": "2026-10-14T17:35:52.000Z"
+      },
+      "bolusIncrement": 0.05
+     },
+     "uploader": {
+      "battery": 74,
+      "isCharging": false
+     }
+    },
+    {
+     "device": "Trio",
+     "created_at": "2026-10-14T17:41:40.000Z",
+     "openaps": {
+      "iob": {
+       "iob": 1.1,
+       "activity": 0.011,
+       "basaliob": 0.18,
+       "bolusiob": 1.03,
+       "time": "2026-10-14T17:41:40.000Z"
+      },
+      "version": "1.0.2",
+      "recommendedBolus": 0,
+      "dosingMode": "closed"
+     },
+     "pump": {
+      "clock": "2026-10-14T17:41:41.000Z",
+      "battery": {
+       "percent": 100,
+       "string": "normal",
+       "display": false
+      },
+      "status": {
+       "status": "normal",
+       "bolusing": false,
+       "suspended": false,
+       "timestamp": "2026-10-14T17:40:52.000Z"
+      },
+      "bolusIncrement": 0.05
+     },
+     "uploader": {
+      "battery": 74,
+      "isCharging": false
+     }
+    },
+    {
+     "device": "Trio",
+     "created_at": "2026-10-14T17:45:40.000Z",
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "activity": 0.011,
+       "basaliob": 0.18,
+       "bolusiob": 1.03,
+       "time": "2026-10-14T17:45:40.000Z"
+      },
+      "version": "1.0.2",
+      "recommendedBolus": 0,
+      "dosingMode": "closed"
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:41.000Z",
+      "battery": {
+       "percent": 100,
+       "string": "normal",
+       "display": false
+      },
+      "status": {
+       "status": "normal",
+       "bolusing": false,
+       "suspended": false,
+       "timestamp": "2026-10-14T17:44:52.000Z"
+      },
+      "bolusIncrement": 0.05
+     },
+     "uploader": {
+      "battery": 74,
+      "isCharging": false
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": {
+    "uploader": "trio",
+    "info": {
+     "model": null,
+     "algorithm": "phone",
+     "liveRate": true,
+     "separatesAutoBoluses": true,
+     "sendsIob": true,
+     "sendsMinus": true,
+     "sendsMax": false,
+     "liveBolus": false,
+     "rank": "online",
+     "everyS": 300,
+     "delayS": 60,
+     "bolusWindowMin": null
+    },
+    "status": {
+     "t": 1791999941,
+     "automation": {
+      "state": "automatic",
+      "name": "Closed loop",
+      "since": 1791999400,
+      "t": 1791999940
+     },
+     "iob": {
+      "units": 1.21,
+      "counts": "net",
+      "t": 1791999940
+     },
+     "insulin": null,
+     "battery": null,
+     "controller": {
+      "pct": 74,
+      "charging": false,
+      "t": 1791999940
+     }
+    },
+    "iob": [
+     [
+      1791999100,
+      0.9
+     ],
+     [
+      1791999400,
+      1.0
+     ],
+     [
+      1791999700,
+      1.1
+     ],
+     [
+      1791999940,
+      1.21
+     ]
+    ]
+   }
+  },
+  {
+   "name": "Trio's low glucose suspend: automation limited, its own words",
+   "source": "trio",
+   "devicestatus": [
+    {
+     "device": "Trio",
+     "created_at": "2026-10-14T17:45:40.000Z",
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "activity": 0.011,
+       "basaliob": 0.18,
+       "bolusiob": 1.03,
+       "time": "2026-10-14T17:45:40.000Z"
+      },
+      "version": "1.0.2",
+      "recommendedBolus": 0,
+      "dosingMode": "lowGlucoseSuspend"
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:41.000Z",
+      "battery": {
+       "percent": 100,
+       "string": "normal",
+       "display": false
+      },
+      "status": {
+       "status": "normal",
+       "bolusing": false,
+       "suspended": false,
+       "timestamp": "2026-10-14T17:44:52.000Z"
+      },
+      "bolusIncrement": 0.05
+     },
+     "uploader": {
+      "battery": 74,
+      "isCharging": false
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": {
+    "uploader": "trio",
+    "status": {
+     "automation": {
+      "state": "limited",
+      "name": "Low glucose suspend",
+      "since": 1791999940,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "Trio's open loop: manual",
+   "source": "trio",
+   "devicestatus": [
+    {
+     "device": "Trio",
+     "created_at": "2026-10-14T17:45:40.000Z",
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "activity": 0.011,
+       "basaliob": 0.18,
+       "bolusiob": 1.03,
+       "time": "2026-10-14T17:45:40.000Z"
+      },
+      "version": "1.0.2",
+      "recommendedBolus": 0,
+      "dosingMode": "open"
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:41.000Z",
+      "battery": {
+       "percent": 100,
+       "string": "normal",
+       "display": false
+      },
+      "status": {
+       "status": "normal",
+       "bolusing": false,
+       "suspended": false,
+       "timestamp": "2026-10-14T17:44:52.000Z"
+      },
+      "bolusIncrement": 0.05
+     },
+     "uploader": {
+      "battery": 74,
+      "isCharging": false
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": {
+    "uploader": "trio",
+    "status": {
+     "automation": {
+      "state": "manual",
+      "name": "Open loop",
+      "since": 1791999940,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "an OpenAPS rig (oref0's own fixture): the pump's local clock, a Medtronic battery in volts only (no level said), its reservoir; it enacted lately: automatic",
+   "source": "openaps",
+   "devicestatus": [
+    {
+     "device": "openaps://edison",
+     "created_at": "2026-10-14T17:45:40.000Z",
+     "openaps": {
+      "iob": {
+       "iob": -0.154,
+       "activity": -0.0007,
+       "basaliob": -0.259,
+       "bolusiob": 0.105,
+       "timestamp": "2026-10-14T17:44:40.000Z",
+       "mills": 1791999880000
+      },
+      "suggested": {
+       "temp": "absolute",
+       "bg": 124,
+       "tick": "+15",
+       "eventualBG": 202,
+       "rate": 0.13,
+       "duration": 30,
+       "units": 0.2,
+       "reason": "COB: 0, Dev: 89; setting 30m low temp of 0.13U/h. Microbolusing 0.2U."
+      },
+      "enacted": {
+       "temp": "absolute",
+       "bg": 124,
+       "rate": 0.13,
+       "duration": 30,
+       "units": 0.2,
+       "received": true,
+       "timestamp": "2026-10-14T17:45:10.000Z"
+      },
+      "version": "0.7.1"
+     },
+     "pump": {
+      "clock": "2026-10-14T12:45:28-05:00",
+      "battery": {
+       "voltage": 1.56,
+       "string": "normal"
+      },
+      "reservoir": 51.05,
+      "status": {
+       "status": "normal",
+       "bolusing": true,
+       "suspended": false,
+       "timestamp": "2026-10-14T17:45:28.000Z"
+      }
+     },
+     "uploader": {
+      "battery": 50
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": {
+    "uploader": "openaps",
+    "info": {
+     "model": null,
+     "algorithm": "phone",
+     "liveRate": true,
+     "separatesAutoBoluses": true,
+     "sendsIob": true,
+     "sendsMinus": true,
+     "sendsMax": false,
+     "liveBolus": false,
+     "rank": "online",
+     "everyS": 300,
+     "delayS": 60,
+     "bolusWindowMin": null
+    },
+    "status": {
+     "t": 1791999928,
+     "automation": {
+      "state": "automatic",
+      "name": "Closed loop",
+      "since": null,
+      "t": 1791999940
+     },
+     "iob": {
+      "units": -0.154,
+      "counts": "net",
+      "t": 1791999880
+     },
+     "insulin": {
+      "units": 51.05,
+      "atLeast": null,
+      "t": 1791999928
+     },
+     "battery": null,
+     "controller": {
+      "pct": 50,
+      "charging": null,
+      "t": 1791999940
+     }
+    }
+   }
+  },
+  {
+   "name": "the newest per device: an xDrip+ uploader newer than the loop says nothing of the pump; another loop phone's old status is not this one's series",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPad",
+     "created_at": "2026-10-14T17:34:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:34:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:34:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:34:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:34:40Z",
+       "iob": 3.0
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:34:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:34:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:34:40Z",
+      "active": false
+     }
+    },
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:40:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:40:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:40:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:40:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:40:40Z",
+       "iob": 1.0
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:40:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:40:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:40:40Z",
+      "active": false
+     }
+    },
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-14T17:45:40Z",
+     "pump": {
+      "clock": "2026-10-14T17:45:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-14T17:45:40Z",
+      "iob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-14T17:45:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-14T17:45:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-14T17:45:40Z",
+      "active": false
+     }
+    },
+    {
+     "device": "xDrip-LimiTTer",
+     "created_at": "2026-10-14T17:46:10.000Z",
+     "uploader": {
+      "battery": 60
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": {
+    "uploader": "loop",
+    "status": {
+     "t": 1791999940
+    },
+    "iob": [
+     [
+      1791999640,
+      1.0
+     ],
+     [
+      1791999940,
+      1.21
+     ]
+    ]
+   }
+  },
+  {
+   "name": "tconnectsync (Tandem, Control-IQ on the pump): its battery once a day in a devicestatus of its own, its events hours late; no active insulin, no live rate, Control-IQ's state unknown",
+   "source": "tconnectsync",
+   "devicestatus": [
+    {
+     "created_at": "2026-10-14 07:46:40-04:00",
+     "device": "Pump (tconnectsync)",
+     "pump": {
+      "clock": "2026-10-14 07:46:40-04:00",
+      "battery": {
+       "status": "55%",
+       "percent": 55,
+       "voltage": 3.83
+      }
+     },
+     "pump_event_id": "1046436"
+    }
+   ],
+   "treatments": [
+    {
+     "eventType": "Temp Basal",
+     "reason": "Algorithm",
+     "duration": 5.0,
+     "absolute": 1.28,
+     "rate": 1.28,
+     "created_at": "2026-10-14 12:16:40-04:00",
+     "carbs": null,
+     "insulin": null,
+     "enteredBy": "Pump (tconnectsync)",
+     "pump_event_id": "441311",
+     "_id": "tcs-1"
+    }
+   ],
+   "profile": null,
+   "expect": {
+    "uploader": "tconnectsync",
+    "info": {
+     "model": "tandem",
+     "algorithm": "pump",
+     "liveRate": false,
+     "separatesAutoBoluses": true,
+     "sendsIob": false,
+     "sendsMinus": false,
+     "sendsMax": false,
+     "liveBolus": false,
+     "rank": "online",
+     "everyS": 900,
+     "delayS": 3600,
+     "bolusWindowMin": 60
+    },
+    "status": {
+     "t": 1791994600,
+     "automation": {
+      "state": "unknown",
+      "name": null,
+      "since": null,
+      "t": 1791978400
+     },
+     "iob": null,
+     "insulin": null,
+     "battery": {
+      "pct": 55,
+      "charging": null,
+      "t": 1791978400
+     },
+     "controller": null
+    },
+    "iob": []
+   }
+  },
+  {
+   "name": "Glooko through nightscout-connect: its active insulin is a bolus's old snapshot, not sent as live; Omnipod 5's algorithm runs on the pod",
+   "source": "glooko",
+   "devicestatus": [
+    {
+     "device": "nightscout-connect-glooko",
+     "created_at": "2026-10-14T17:06:40.000Z",
+     "pump": {
+      "clock": "2026-10-14T17:06:40.000Z",
+      "iob": {
+       "iob": 2.35,
+       "timestamp": "2026-10-14T17:06:40.000Z"
+      }
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": {
+    "uploader": "glooko",
+    "info": {
+     "model": "omnipod_5",
+     "algorithm": "pump",
+     "liveRate": false,
+     "separatesAutoBoluses": false,
+     "sendsIob": false,
+     "sendsMinus": false,
+     "sendsMax": false,
+     "liveBolus": false,
+     "rank": "online",
+     "everyS": 3600,
+     "delayS": 2400,
+     "bolusWindowMin": null
+    },
+    "status": {
+     "t": 1791997600,
+     "iob": null
+    },
+    "iob": []
+   }
+  },
+  {
+   "name": "no pump: only an xDrip+ uploader's battery",
+   "source": "xdrip",
+   "devicestatus": [
+    {
+     "device": "xDrip-LimiTTer",
+     "created_at": "2026-10-14T17:45:40.000Z",
+     "uploader": {
+      "battery": 60
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": null
+  },
+  {
+   "name": "no pump now: a loop's last status four days ago",
+   "source": "loop",
+   "devicestatus": [
+    {
+     "device": "loop://iPhone",
+     "created_at": "2026-10-10T17:46:40Z",
+     "pump": {
+      "clock": "2026-10-10T17:46:40Z",
+      "pumpID": "1F0B3A21",
+      "manufacturer": "Insulet",
+      "model": "Dash",
+      "suspended": false,
+      "bolusing": false,
+      "secondsFromGMT": 0
+     },
+     "uploader": {
+      "name": "iPhone",
+      "timestamp": "2026-10-10T17:46:40Z",
+      "battery": 74
+     },
+     "loop": {
+      "name": "Loop",
+      "version": "3.8.2",
+      "timestamp": "2026-10-10T17:46:40Z",
+      "iob": {
+       "timestamp": "2026-10-10T17:46:40Z",
+       "iob": 1.21
+      },
+      "cob": {
+       "timestamp": "2026-10-10T17:46:40Z",
+       "cob": 12
+      },
+      "enacted": {
+       "rate": 1.35,
+       "duration": 30,
+       "timestamp": "2026-10-10T17:46:38Z",
+       "received": true,
+       "bolusVolume": 0.3
+      }
+     },
+     "override": {
+      "timestamp": "2026-10-10T17:46:40Z",
+      "active": false
+     }
+    }
+   ],
+   "treatments": [],
+   "profile": null,
+   "expect": null
+  }
+ ]
+}

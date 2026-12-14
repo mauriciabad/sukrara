@@ -15,12 +15,16 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.AutoDose
+import app.mauri.sukrara.core.model.pump.PumpAlgorithm
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.integrations.nightscout.NsDocs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -56,6 +60,7 @@ class NightscoutSourceTest {
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
     private var entries = "[]"
     private var siteTreatments = "[]"
+    private var deviceStatus = "[]"
     private var refuseExchange = false
     private var refuseWrites = false
 
@@ -130,6 +135,10 @@ class NightscoutSourceTest {
                                 ranged -> MockResponse().setBody(rangedEntries(p))
                                 else -> MockResponse().setBody(entries)
                             }.also { if (p.contains("[\$lt]")) onPull() }
+                        }
+
+                        path.startsWith("/api/v1/devicestatus.json") -> {
+                            MockResponse().setBody(deviceStatus)
                         }
 
                         path.startsWith("/api/v1/treatments.json") -> {
@@ -270,6 +279,49 @@ class NightscoutSourceTest {
                     .substringBefore('&')
                     .toLong()
             assertEquals(now.minus(Duration.ofHours(24)).toEpochMilli(), from)
+        }
+
+    @Test
+    fun `a Loop on the site is a pump source - its status, its automatic doses, one id per site`() =
+        runBlocking {
+            entries = "[${entry(now.minusSeconds(60), 120)}]"
+            val at = NsDocs.isoUtc(now.minusSeconds(60))
+            deviceStatus =
+                """[{"device":"loop://iPhone","created_at":"$at","pump":{"clock":"$at","manufacturer":"Insulet","model":"Dash"},""" +
+                """"uploader":{"battery":74},"loop":{"iob":{"timestamp":"$at","iob":1.21}}}]"""
+            siteTreatments =
+                """[{"_id":"b1","eventType":"Correction Bolus","created_at":"${NsDocs.isoUtc(now.minusSeconds(600))}",""" +
+                """"enteredBy":"loop://iPhone","insulin":0.3,"automatic":true}]"""
+            val s = source(connect())
+            val pump =
+                withTimeout(10_000) {
+                    coroutineScope {
+                        val job = launch { s.readings.collect {} }
+                        val p = s.pumps.first { it != null }!!
+                        val u = p.updates.first()
+                        job.cancel()
+                        p to u
+                    }
+                }
+            assertEquals(NsPump.sourceId(config.flow.value.url), pump.first.info.id)
+            assertEquals(PumpAlgorithm.Phone, pump.first.info.algorithm)
+            assertEquals(
+                1.21,
+                pump.second.status
+                    ?.iob
+                    ?.units ?: 0.0,
+                1e-9,
+            )
+            assertEquals(
+                50.0,
+                pump.second.status
+                    ?.insulin
+                    ?.atLeast ?: 0.0,
+                1e-9,
+            )
+            assertEquals(listOf(AutoDose(now.epochSecond - 600, 0.3, bolus = true)), pump.second.doses)
+            // the Loop's automatic bolus never became a treatment
+            assertTrue(treatments.changedSince(now.minus(Duration.ofDays(1))).none { it.treatment.amount == 0.3 })
         }
 
     @Test

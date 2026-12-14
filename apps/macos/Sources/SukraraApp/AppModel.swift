@@ -521,6 +521,18 @@ public final class AppModel {
 
     @ObservationIgnored private var pumpMoves: Task<Void, Never>?
 
+    /// The site's pump the Nightscout source found (docs/54 I1), attached while Nightscout is the source.
+    @ObservationIgnored private var nightscoutPump: PumpSourceInfo?
+
+    /// The Nightscout source's pump attaches (or attaches again with the uploader told apart anew) or leaves the hub.
+    private func followNightscoutPump(_ info: PumpSourceInfo?) {
+        guard info != nightscoutPump else { return }
+        // another site (another person's pump) or none: the last one leaves the hub, its rows kept as history
+        if let old = nightscoutPump, old.id != info?.id { detachPump(old.id) }
+        nightscoutPump = info
+        if let info, let nightscout { attachPump(NightscoutPumpSource(info: info, source: nightscout)) }
+    }
+
     /// The sources attached when the app last ran come back from the stores before they speak (the card has its day).
     func openPump() async {
         guard let store = pumpStore, let infos = try? await store.attached() else { return }
@@ -859,6 +871,7 @@ public final class AppModel {
         nightscoutSnapshot = snapshot
         monitoringChanged(from: wasMonitoring)
         onNightscout?(snapshot)
+        followNightscoutPump(nightscoutActive ? snapshot.pump : nil)
         guard nightscoutActive else { return }
         applyTreatments()
         applySensor()
@@ -1896,4 +1909,21 @@ private enum HistorySource {
 private struct StreamPump: PumpSource {
     let info: PumpSourceInfo
     let updates: AsyncStream<PumpUpdate>
+}
+
+/// The Nightscout source's pump as a pump source (docs/54 I1): its description, and its updates while the hub reads.
+struct NightscoutPumpSource: PumpSource {
+    let info: PumpSourceInfo
+    let source: any NightscoutSourcing
+
+    var updates: AsyncStream<PumpUpdate> {
+        let source = source
+        return AsyncStream { continuation in
+            let task = Task {
+                for await u in await source.pumpUpdates() { continuation.yield(u) }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
 }
