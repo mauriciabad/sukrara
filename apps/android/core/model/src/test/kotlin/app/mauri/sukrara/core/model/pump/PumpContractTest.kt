@@ -172,6 +172,8 @@ class PumpContractTest {
                 "flow" to PumpFlow.entries.map { it.id },
                 "override" to OverrideKind.entries.map { it.id },
                 "level" to CareLevel.entries.map { it.id },
+                "link" to PumpLink.entries.map { it.id },
+                "rank" to PumpRank.entries.map { it.id },
             )
         assertEquals(enums.keys, ours.keys)
         for ((k, ids) in ours) {

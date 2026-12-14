@@ -109,6 +109,8 @@ import Testing
             "flow": PumpFlow.allCases.map(\.rawValue),
             "override": OverrideKind.allCases.map(\.rawValue),
             "level": CareLevel.allCases.map(\.rawValue),
+            "link": PumpLink.allCases.map(\.rawValue),
+            "rank": PumpRank.allCases.map(\.rawValue),
         ]
         #expect(Set(enums.keys) == Set(ours.keys))
         for (k, ids) in ours { #expect(enums[k]?["values"] as? [String] == ids, "\(k)") }

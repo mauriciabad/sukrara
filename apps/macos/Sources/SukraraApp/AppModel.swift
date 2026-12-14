@@ -331,6 +331,55 @@ public final class AppModel {
     /// Every follower snapshot, after the model took its part (the windows and the mirrored alert settings).
     @ObservationIgnored var onSnapshot: ((FollowerSnapshot) -> Void)?
 
+    /// THE pump hub's state (docs/54 A2; contracts/pump/README.md "The hub"): the chosen source's status and series.
+    /// Every pump surface reads it, with `pump.now(…)` for the A1 logic at its own moment.
+    private(set) var pump = PumpState.none
+    /// Every attached pump source's feed (`attachPump`); `pump` is its pick.
+    @ObservationIgnored private var pumpHub = PumpHub()
+    @ObservationIgnored private var pumpTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var pumpTicker: Task<Void, Never>?
+
+    /// `source` feeds the pump hub until `detachPump`; attaching the same id again replaces the first. Sources come
+    /// from the launch plan only (the debug synthetic pump on a fixture run today; I1, I2 later): a test or snapshot
+    /// run attaches none of the person's.
+    func attachPump(_ source: any PumpSource) {
+        let id = source.info.id
+        pumpTasks[id]?.cancel()
+        pumpHub.attach(source.info)
+        publishPump()
+        pumpTasks[id] = Task { [weak self] in
+            for await u in source.updates {
+                guard let self, !Task.isCancelled else { return }
+                self.pumpHub.apply(u, from: id, now: self.pumpNow)
+                self.publishPump()
+            }
+        }
+        // re-picked every minute: an old source hands over to a fresh one without a new update
+        if pumpTicker == nil {
+            pumpTicker = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(60))
+                    guard let self else { return }
+                    if self.pumpHub.feeds.count > 1 { self.publishPump() }
+                }
+            }
+        }
+    }
+
+    func detachPump(_ id: String) {
+        pumpTasks[id]?.cancel()
+        pumpTasks[id] = nil
+        pumpHub.detach(id)
+        publishPump()
+    }
+
+    private var pumpNow: Int64 { Int64(clock.now.timeIntervalSince1970) }
+
+    private func publishPump() {
+        let s = pumpHub.state(pumpNow)
+        if s != pump { pump = s }
+    }
+
     init(
         plan: LaunchPlan, clock: any TimeSource = SystemClock(), alerts: AlertController? = nil,
         updates: Updates? = nil, loginItem: LoginItem? = nil, follower: (any FollowerService)? = nil,
@@ -1534,6 +1583,9 @@ public final class AppModel {
         ticker?.cancel()
         feeds.forEach { $0.cancel() }
         feeds = []
+        pumpTicker?.cancel()
+        pumpTasks.values.forEach { $0.cancel() }
+        pumpTasks = [:]
         alerts?.stop()
         lanSent = nil
         toLan { await $0.set(nil) }

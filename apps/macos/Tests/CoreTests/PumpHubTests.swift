@@ -1,0 +1,177 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+import SukraraTesting
+import Testing
+
+/// The hub's rules against contracts/pump/cases/hub.json (the cases Android's `PumpHubContractTest` passes), plus
+/// the merge and the A1 logic wired.
+@Suite struct PumpHubTests {
+    typealias J = [String: Any]
+    let doc = PumpTests.doc("cases/hub.json")
+    let now: Int64 = 1_797_249_600
+    static let all = PumpCaps(
+        liveRate: true, separatesAutoBoluses: true, sendsIob: true, sendsMinus: true, sendsMax: true, liveBolus: true)
+
+    func info(
+        _ id: String = "s", rank: PumpRank = .online, every: Int64 = 300, delay: Int64 = 60, caps: PumpCaps = all
+    ) -> PumpSourceInfo {
+        PumpSourceInfo(id: id, model: nil, algorithm: .pump, caps: caps, rank: rank, everyS: every, delayS: delay)
+    }
+
+    func i64(_ v: Any?) -> Int64 { (v as! NSNumber).int64Value }
+
+    @Test func freshness() {
+        #expect(PumpFresh.floorS == i64(doc["floor_s"]))
+        #expect(PumpFresh.marginS == i64(doc["margin_s"]))
+        #expect(PumpFresh.lostS == i64(doc["lost_s"]))
+        for c in doc["fresh"] as! [J] {
+            let stale = PumpFresh.staleAfterS(everyS: i64(c["every"]), delayS: i64(c["delay"]))
+            #expect(stale == i64(c["stale"]), "\(c["name"]!)")
+            #expect(PumpFresh.lostAfterS(stale) == i64(c["lost"]), "\(c["name"]!)")
+        }
+        for c in doc["link"] as! [J] {
+            let got = PumpFresh.link(
+                now, t: now - i64(c["age"]), info: info(every: i64(c["every"]), delay: i64(c["delay"])))
+            #expect(got.rawValue == c["expect"] as? String, "\(c["name"]!)")
+        }
+    }
+
+    @Test func pick() {
+        for c in doc["pick"] as! [J] {
+            let feeds = (c["sources"] as! [J]).map { s in
+                PumpFeed(
+                    info: info(s["id"] as! String, rank: PumpRank(rawValue: s["rank"] as! String)!),
+                    status: (s["age"] as? NSNumber).map { PumpStatus(t: now - $0.int64Value) })
+            }
+            #expect(PumpPick.pick(now, feeds: feeds)?.info.id == c["expect"] as? String, "\(c["name"]!)")
+            #expect(PumpState.of(now, feeds: feeds).source?.id == c["expect"] as? String, "\(c["name"]!)")
+        }
+    }
+
+    var update: PumpUpdate {
+        PumpUpdate(
+            status: PumpStatus(
+                t: now, delivery: PumpDeliveryNow(kind: .automated, rate: 1.0, t: now),
+                iob: PumpIob(units: -0.4, counts: .net, t: now),
+                bolus: PumpBolus(phase: .delivering, delivered: 1, programmed: 3, t: now)),
+            iob: [IobPoint(t: now, units: -0.4)],
+            doses: [
+                AutoDose(t: now - 300, units: 0.05, bolus: false), AutoDose(t: now - 300, units: 0.2, bolus: true),
+            ],
+            intervals: [DeliveryInterval(kind: .automated, start: now - 600, rate: 0.8)],
+            maxBasal: 3)
+    }
+
+    @Test func capabilities() {
+        let cases = (doc["caps"] as! J)["cases"] as! [J]
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let name = c["name"] as! String
+            let k = c["caps"] as! J
+            func cap(_ key: String) -> Bool { k[key] as? Bool ?? true }
+            let caps = PumpCaps(
+                liveRate: cap("liveRate"), separatesAutoBoluses: cap("separatesAutoBoluses"), sendsIob: cap("sendsIob"),
+                sendsMinus: cap("sendsMinus"), sendsMax: cap("sendsMax"), liveBolus: cap("liveBolus"))
+            let f = PumpFeed(info: info(caps: caps)).apply(update, now: now)
+            let e = c["expect"] as! J
+            PumpTests.near(PumpTests.num(e["rate"]), f.status?.delivery?.rate, name)
+            PumpTests.near(PumpTests.num(e["intervalRate"]), f.intervals.first?.rate, name)
+            let doses = (e["doses"] as! [[Any]]).map { "\(PumpTests.num($0[0])!) \($0[1] as! Bool)" }
+            #expect(doses == f.doses.map { "\($0.units) \($0.bolus)" }, "\(name)")
+            if let iob = PumpTests.num(e["iob"]) {
+                PumpTests.near(iob, f.status?.iob?.units, name)
+                PumpTests.near(iob, f.iob.first?.units, name)
+            } else {
+                #expect(f.status?.iob == nil && f.iob.isEmpty, "\(name)")
+            }
+            #expect((f.status?.bolus != nil) == (e["bolus"] as! Bool), "\(name)")
+            PumpTests.near(PumpTests.num(e["maxBasal"]), f.maxBasal, name)
+        }
+    }
+
+    @Test func mergeUpsertsByKeyCoversItsSpanAndKeepsFifteenDays() {
+        var src = info()
+        src.caps.liveRate = false
+        var f = PumpFeed(info: src).apply(
+            PumpUpdate(
+                iob: [
+                    IobPoint(t: now - 600, units: 1), IobPoint(t: now - 300, units: 1.2),
+                    IobPoint(t: now - 16 * 86_400, units: 3),
+                ],
+                modes: [PumpMode(id: "m", kind: .less, start: now - 900)],
+                parts: [PumpPart(kind: .site, start: now - 20 * 86_400)]),
+            now: now)
+        // older than 15 days goes, except each part's newest session
+        #expect(f.iob.map(\.t) == [now - 600, now - 300])
+        #expect(f.parts.count == 1)
+        f = f.apply(
+            PumpUpdate(
+                iob: [IobPoint(t: now - 300, units: 1.3)],
+                modes: [PumpMode(id: "m", kind: .less, start: now - 900, end: now - 60)]),
+            now: now)
+        #expect(f.iob.map(\.units) == [1, 1.3])
+        #expect(f.modes.map(\.end) == [now - 60])
+        // an answer that mirrors its span: rows there that it no longer holds go
+        f = f.apply(
+            PumpUpdate(iob: [IobPoint(t: now, units: 0.9)], covers: PumpSpan(from: now - 450, to: now)), now: now)
+        #expect(f.iob.map(\.t) == [now - 600, now])
+        let st = PumpStatus(t: now)
+        f = f.apply(PumpUpdate(status: st), now: now)
+        #expect(f.status == st)
+        #expect(f.apply(PumpUpdate(), now: now).status == st)
+    }
+
+    @Test func theA1LogicIsWiredWithTheSourcesBolusWindow() {
+        // a Control-IQ-like rate source: its automatic boluses count over 60 min, not the 30-min window
+        var src = info()
+        src.bolusWindowMin = 60
+        let f = PumpFeed(info: src).apply(
+            PumpUpdate(
+                status: PumpStatus(
+                    t: now, automation: PumpAutomation(state: .automatic, t: now),
+                    delivery: PumpDeliveryNow(kind: .automated, rate: 1, t: now)),
+                doses: [AutoDose(t: now - 45 * 60, units: 1.2, bolus: true)],
+                intervals: [DeliveryInterval(kind: .automated, start: now - 3600, rate: 1)]),
+            now: now)
+        let utc = PumpParams(zone: TimeZone(identifier: "UTC")!)
+        let n = PumpState.of(now, feeds: [f]).now(now, params: utc)!
+        #expect(n.rate.flow == .flowing)
+        PumpTests.near(2.2, n.rate.uh, "bolus window")
+        #expect(n.link == .fresh)
+        PumpTests.near(
+            1, PumpState.of(now, feeds: [f]).now(now, params: PumpParams(corrections: false))!.rate.uh, "off")
+        #expect(n.usual == nil && n.full == nil)
+        PumpTests.near(3, PumpState.of(now, feeds: [f]).now(now, params: PumpParams(fixedFull: 3))!.full, "fixed")
+        #expect(n.peak == PumpPeak.untilWeek)
+        // old data: the last rate known, struck; nothing heard → no PumpNow
+        let old = PumpState.of(now + 1200, feeds: [f]).now(now + 1200)!
+        #expect(old.link == .old)
+        PumpTests.near(2.2, old.rate.uh, "old")
+        #expect(PumpState.of(now, feeds: [PumpFeed(info: src)]).now(now) == nil)
+        #expect(PumpState.none.now(now) == nil)
+    }
+
+    @Test func theHubAttachesPicksAndDetaches() {
+        var hub = PumpHub()
+        let mm = info("minimed", rank: .phoneApp)
+        let ns = info("nightscout", rank: .online)
+        hub.attach(mm)
+        hub.attach(ns)
+        #expect(hub.state(now).source?.id == "minimed")
+        hub.apply(PumpUpdate(status: PumpStatus(t: now - 600)), from: "minimed", now: now)
+        hub.apply(PumpUpdate(status: PumpStatus(t: now - 60)), from: "nightscout", now: now)
+        // MiniMed old, Nightscout fresh: Nightscout
+        #expect(hub.state(now).source?.id == "nightscout")
+        #expect(hub.state(now).attached == ["nightscout", "minimed"])
+        hub.detach("nightscout")
+        #expect(hub.state(now).source?.id == "minimed")
+        // the same id again starts empty
+        hub.attach(mm)
+        #expect(hub.state(now).status == nil)
+        hub.detach("minimed")
+        #expect(hub.state(now) == .none)
+    }
+}

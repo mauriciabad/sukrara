@@ -1,0 +1,290 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.core.model.pump
+
+import kotlinx.coroutines.flow.StateFlow
+import java.time.ZoneId
+
+/**
+ * THE pump hub's rules (contracts/pump/README.md "The hub"; cases/hub.json; the Mac's PumpHub the same): what each
+ * attached source said ([PumpFeed]), which one is read ([PumpPick]), how fresh it is ([PumpFresh]) and what the
+ * renderer reads ([PumpState], [PumpNow]). `:monitor`'s `PumpHubImpl` runs them on flows.
+ */
+interface PumpHub {
+    val state: StateFlow<PumpState>
+
+    /** Feeds the hub from [source] until the caller is cancelled; then its data goes. */
+    suspend fun attach(source: PumpSource)
+}
+
+/** Pump freshness, by the source's own cadence and delay: struck apart from glucose (its own time). */
+object PumpFresh {
+    /** Never old before 5 min (glucose's floor). */
+    const val FLOOR_S = 300L
+
+    /** A status on time never turns old before the next arrives (glucose's margin, contracts/graph/freshness). */
+    const val MARGIN_S = 60L
+
+    /** Lost from 1 h (Nightscout's urgent "Last Clock"), or twice the old step for a slow source. */
+    const val LOST_S = 3600L
+
+    fun staleAfterS(
+        everyS: Long,
+        delayS: Long,
+    ): Long = maxOf(FLOOR_S, everyS + delayS + MARGIN_S)
+
+    fun lostAfterS(staleS: Long): Long = maxOf(LOST_S, 2 * staleS)
+
+    /** The link of a status last heard at [t]: fresh, old from [staleAfterS], lost from [lostAfterS]. */
+    fun link(
+        now: Long,
+        t: Long,
+        info: PumpSourceInfo,
+    ): PumpLink {
+        val stale = staleAfterS(info.everyS, info.delayS)
+        val age = now - t
+        return when {
+            age >= lostAfterS(stale) -> PumpLink.Lost
+            age >= stale -> PumpLink.Old
+            else -> PumpLink.Fresh
+        }
+    }
+}
+
+/** Everything one source said, kept for [PumpFeed.KEEP_S], only what its [PumpCaps] can say. */
+data class PumpFeed(
+    val info: PumpSourceInfo,
+    val status: PumpStatus? = null,
+    val iob: List<IobPoint> = emptyList(),
+    val doses: List<AutoDose> = emptyList(),
+    val intervals: List<DeliveryInterval> = emptyList(),
+    val modes: List<PumpMode> = emptyList(),
+    val parts: List<PumpPart> = emptyList(),
+    val alarms: List<PumpAlarm> = emptyList(),
+    val maxBasal: Double? = null,
+) {
+    /** [u] merged in (its keys replace, [PumpUpdate.covers] clears its span first), older than [KEEP_S] dropped. */
+    fun apply(
+        u: PumpUpdate,
+        now: Long,
+    ): PumpFeed {
+        val caps = info.caps
+        val from = now - KEEP_S
+        val cover = u.covers
+
+        fun out(t: Long) = cover == null || t < cover.from || t > cover.to
+        val iobIn = if (caps.sendsIob) u.iob.map { it.copy(units = minus(it.units)) } else emptyList()
+        // two doses of one kind at one time in a batch are one (a source without the split: basal and bolus add up)
+        val dosesIn =
+            u.doses
+                .mapNotNull(::dose)
+                .groupBy { it.t to it.bolus }
+                .map { (k, ds) -> AutoDose(k.first, ds.sumOf { it.units }, k.second) }
+        val ivIn = u.intervals.map(::interval)
+        return copy(
+            status = u.status?.let(::status) ?: status,
+            iob = merge(iob.filter { out(it.t) }, iobIn, { it.t }, { it.t }).filter { it.t >= from },
+            doses = merge(doses.filter { out(it.t) }, dosesIn, { it.t to it.bolus }, { it.t }).filter { it.t >= from },
+            intervals = merge(intervals.filter { out(it.start) }, ivIn, { it.start }, { it.start }).filter { (it.end ?: now) >= from },
+            modes = merge(modes.filter { out(it.start) }, u.modes, { it.id }, { it.start }).filter { (it.end ?: now) >= from },
+            parts = keepParts(merge(parts, u.parts, { it.kind to it.start }, { it.start }), from),
+            alarms = merge(alarms.filter { out(it.t) }, u.alarms, { it.kind to it.t }, { it.t }).filter { (it.cleared ?: now) >= from },
+            maxBasal = if (caps.sendsMax) u.maxBasal ?: maxBasal else null,
+        )
+    }
+
+    /** No minus unless the source sends one. */
+    private fun minus(units: Double) = if (info.caps.sendsMinus) units else maxOf(0.0, units)
+
+    private fun status(s: PumpStatus): PumpStatus {
+        val caps = info.caps
+        val live = setOf(BolusPhase.Starting, BolusPhase.Delivering, BolusPhase.Extended)
+        return s.copy(
+            delivery = if (caps.liveRate) s.delivery else s.delivery?.copy(rate = null),
+            iob = if (caps.sendsIob) s.iob?.let { it.copy(units = minus(it.units)) } else null,
+            bolus = s.bolus?.takeIf { caps.liveBolus || it.phase !in live },
+        )
+    }
+
+    /** A rate source's auto basal is in its rates, never also in slots; without the split every dose is basal. */
+    private fun dose(d: AutoDose): AutoDose? {
+        val bolus = d.bolus && info.caps.separatesAutoBoluses
+        if (info.caps.liveRate && !bolus) return null
+        return if (bolus == d.bolus) d else d.copy(bolus = bolus)
+    }
+
+    /** A dose-only source's intervals say the kind only: its insulin is in the slots. */
+    private fun interval(i: DeliveryInterval) = if (info.caps.liveRate) i else i.copy(rate = null, percent = null, units = null)
+
+    companion object {
+        /** 15 days: her typical peak looks 14 days back ([PumpPeak.LOOKBACK_DAYS]), her usual 7. */
+        const val KEEP_S = 15 * 86_400L
+
+        private fun <T, K> merge(
+            old: List<T>,
+            new: List<T>,
+            key: (T) -> K,
+            time: (T) -> Long,
+        ): List<T> {
+            if (new.isEmpty()) return old
+            val m = LinkedHashMap<K, T>()
+            for (x in old) m[key(x)] = x
+            for (x in new) m[key(x)] = x
+            return m.values.sortedBy(time)
+        }
+
+        /** Each kind's newest session always stays (a 7-day set started long ago still counts its days). */
+        private fun keepParts(
+            parts: List<PumpPart>,
+            from: Long,
+        ): List<PumpPart> {
+            val newest =
+                parts
+                    .groupBy { it.kind }
+                    .values
+                    .map { ps -> ps.maxBy { it.start } }
+                    .toSet()
+            return parts.filter { it.start >= from || it in newest }
+        }
+    }
+}
+
+/** Which source the hub reads: the highest-ranked fresh one; with none fresh, the one heard last. */
+object PumpPick {
+    fun pick(
+        now: Long,
+        feeds: List<PumpFeed>,
+    ): PumpFeed? {
+        val heard = feeds.filter { it.status != null }
+        val fresh = heard.filter { PumpFresh.link(now, it.status!!.t, it.info) == PumpLink.Fresh }
+        if (fresh.isNotEmpty()) return fresh.minWith(compareBy<PumpFeed> { it.info.rank.ordinal }.thenByDescending { it.status!!.t })
+        if (heard.isNotEmpty()) return heard.minWith(compareByDescending<PumpFeed> { it.status!!.t }.thenBy { it.info.rank.ordinal })
+        return feeds.minByOrNull { it.info.rank.ordinal }
+    }
+}
+
+/** The pump logic's settings: S1 makes them settings; until then the defaults (docs/54 A2). */
+data class PumpParams(
+    /** The rate's window, minutes. */
+    val windowMin: Int = 30,
+    /** Automatic boluses count in the rate and her usual. */
+    val corrections: Boolean = true,
+    /** *Full at* fixed (u/h), null = twice her usual. */
+    val fixedFull: Double? = null,
+    /** When a day starts, minutes after midnight (`alerts.night.to`). */
+    val dayStartMin: Int = 420,
+    val zone: ZoneId = ZoneId.systemDefault(),
+)
+
+/**
+ * What the hub reads now: the chosen source and its data, every series oldest first. [slots] are [doses] grouped
+ * ([PumpRate.slots]). [attached] lists every attached source id, best first.
+ */
+data class PumpState(
+    val source: PumpSourceInfo? = null,
+    val status: PumpStatus? = null,
+    val iob: List<IobPoint> = emptyList(),
+    val doses: List<AutoDose> = emptyList(),
+    val slots: List<AutoSlot> = emptyList(),
+    val intervals: List<DeliveryInterval> = emptyList(),
+    val modes: List<PumpMode> = emptyList(),
+    val parts: List<PumpPart> = emptyList(),
+    val alarms: List<PumpAlarm> = emptyList(),
+    val maxBasal: Double? = null,
+    val attached: List<String> = emptyList(),
+) {
+    /** The link now; null = nothing heard yet. */
+    fun link(now: Long): PumpLink? {
+        val s = source ?: return null
+        return status?.let { PumpFresh.link(now, it.t, s) }
+    }
+
+    /** The A1 logic on this state at [now]; null = no source, or nothing heard yet. */
+    fun now(
+        now: Long,
+        params: PumpParams = PumpParams(),
+        treatment: PumpOverride? = null,
+    ): PumpNow? {
+        val src = source ?: return null
+        val st = status ?: return null
+        val usual = PumpUsual.uh(now, slots, intervals, params.corrections)
+        return PumpNow(
+            link = PumpFresh.link(now, st.t, src),
+            ageS = now - st.t,
+            rate = rate(now, st, src, params),
+            usual = usual,
+            full = PumpUsual.full(usual, params.fixedFull),
+            peak = PumpPeak.typical(iob, now, params.dayStartMin, params.zone),
+            overrides = PumpOverrides.active(now, st, modes, treatment),
+            modes = modes.filter { it.start <= now && (it.end == null || it.end > now) },
+            bolus = st.bolus,
+            iob = st.iob,
+            alarm = st.alarm?.takeIf { it.cleared == null },
+        )
+    }
+
+    /**
+     * [PumpRate.now] with the rate's window at the last contact: old data shows the last rate known (struck, with its
+     * age), not a window emptied by the missing data; the flow stays at [now] (a pause runs out by the clock).
+     */
+    private fun rate(
+        now: Long,
+        st: PumpStatus,
+        src: PumpSourceInfo,
+        params: PumpParams,
+    ): PumpRateNow {
+        val flow = PumpRate.flow(now, st, modes, slots, intervals)
+        if (flow != PumpFlow.Flowing) return PumpRateNow(0.0, flow)
+        val at = minOf(now, st.t)
+        return PumpRateNow(PumpRate.uh(at, st, slots, params.windowMin, params.corrections, src.bolusWindowMin), flow)
+    }
+
+    companion object {
+        val None = PumpState()
+
+        /** The state of the feed [PumpPick] chooses at [now]. */
+        fun of(
+            now: Long,
+            feeds: List<PumpFeed>,
+        ): PumpState {
+            val f = PumpPick.pick(now, feeds) ?: return None
+            val order =
+                feeds.sortedWith(compareBy<PumpFeed> { it !== f }.thenBy { it.info.rank.ordinal }).map { it.info.id }
+            return PumpState(
+                f.info,
+                f.status,
+                f.iob,
+                f.doses,
+                PumpRate.slots(f.doses),
+                f.intervals,
+                f.modes,
+                f.parts,
+                f.alarms,
+                f.maxBasal,
+                order,
+            )
+        }
+    }
+}
+
+/** The A1 logic at one moment: what every pump surface draws (G milestones). */
+data class PumpNow(
+    val link: PumpLink,
+    /** Seconds since the source's last contact. */
+    val ageS: Long,
+    val rate: PumpRateNow,
+    /** Her usual, u/h; null = under a day of data. */
+    val usual: Double?,
+    /** *Full at*, u/h; null = no scale (the neutral form). */
+    val full: Double?,
+    /** Her typical peak, units (the fill's scale). */
+    val peak: Double,
+    val overrides: List<PumpOverride>,
+    /** The modes running now, oldest first. */
+    val modes: List<PumpMode>,
+    val bolus: PumpBolus?,
+    val iob: PumpIob?,
+    /** The pump's alarm while not cleared. */
+    val alarm: PumpAlarm?,
+)

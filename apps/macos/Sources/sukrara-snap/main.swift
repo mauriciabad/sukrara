@@ -56,6 +56,14 @@ import Foundation
             FileHandle.standardError.write(Data("sukrara-snap: \(error)\n".utf8))
             exit(1)
         }
+    case "pump":
+        do {
+            let n = try PumpSnapshots.render(to: URL(fileURLWithPath: args[1]))
+            print("sukrara-snap: \(n) synthetic pump states in \(args[1])/pump.txt")
+        } catch {
+            FileHandle.standardError.write(Data("sukrara-snap: \(error)\n".utf8))
+            exit(1)
+        }
     default:
         FileHandle.standardError.write(Data("sukrara-snap: unknown surface '\(args[0])' (plan: \(plan.mode))\n".utf8))
         exit(2)

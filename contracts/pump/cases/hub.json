@@ -1,0 +1,322 @@
+{
+  "_about": [
+    "THE pump hub's rules (contracts/pump/README.md 'The hub'): PumpFresh (stale_s = max(floor_s, every + delay +",
+    "margin_s); lost from max(lost_s, 2 × stale_s)), PumpPick (the highest-ranked fresh source; none fresh: the one heard",
+    "last, then rank; none heard: the highest rank), PumpFeed.apply through a source's capabilities. Android",
+    "PumpContractTest, Mac PumpTests. Times are seconds before 'now'."
+  ],
+  "floor_s": 300,
+  "margin_s": 60,
+  "lost_s": 3600,
+  "fresh": [
+    {
+      "name": "a 5-min pump, 60 s late",
+      "every": 300,
+      "delay": 60,
+      "stale": 420,
+      "lost": 3600
+    },
+    {
+      "name": "a 1-min source keeps glucose's 5-min floor",
+      "every": 60,
+      "delay": 0,
+      "stale": 300,
+      "lost": 3600
+    },
+    {
+      "name": "an hourly source turns lost at twice its old step",
+      "every": 3600,
+      "delay": 600,
+      "stale": 4260,
+      "lost": 8520
+    }
+  ],
+  "link": [
+    {
+      "name": "just before old",
+      "every": 300,
+      "delay": 60,
+      "age": 419,
+      "expect": "fresh"
+    },
+    {
+      "name": "old",
+      "every": 300,
+      "delay": 60,
+      "age": 420,
+      "expect": "old"
+    },
+    {
+      "name": "still old",
+      "every": 300,
+      "delay": 60,
+      "age": 3599,
+      "expect": "old"
+    },
+    {
+      "name": "lost",
+      "every": 300,
+      "delay": 60,
+      "age": 3600,
+      "expect": "lost"
+    }
+  ],
+  "pick": [
+    {
+      "name": "the higher rank wins while fresh",
+      "sources": [
+        {
+          "id": "ns",
+          "rank": "online",
+          "age": 30
+        },
+        {
+          "id": "mm",
+          "rank": "phone_app",
+          "age": 100
+        }
+      ],
+      "expect": "mm"
+    },
+    {
+      "name": "an old higher rank hands over to a fresh one",
+      "sources": [
+        {
+          "id": "mm",
+          "rank": "phone_app",
+          "age": 900
+        },
+        {
+          "id": "ns",
+          "rank": "online",
+          "age": 60
+        }
+      ],
+      "expect": "ns"
+    },
+    {
+      "name": "none fresh: the one heard last",
+      "sources": [
+        {
+          "id": "mm",
+          "rank": "phone_app",
+          "age": 4000
+        },
+        {
+          "id": "ns",
+          "rank": "online",
+          "age": 1000
+        }
+      ],
+      "expect": "ns"
+    },
+    {
+      "name": "nothing heard: the highest rank",
+      "sources": [
+        {
+          "id": "ns",
+          "rank": "online",
+          "age": null
+        },
+        {
+          "id": "mm",
+          "rank": "phone_app",
+          "age": null
+        }
+      ],
+      "expect": "mm"
+    },
+    {
+      "name": "heard beats never heard",
+      "sources": [
+        {
+          "id": "mm",
+          "rank": "phone_app",
+          "age": null
+        },
+        {
+          "id": "ns",
+          "rank": "online",
+          "age": 1000
+        }
+      ],
+      "expect": "ns"
+    },
+    {
+      "name": "the same rank: the newer",
+      "sources": [
+        {
+          "id": "ns",
+          "rank": "online",
+          "age": 200
+        },
+        {
+          "id": "cl",
+          "rank": "online",
+          "age": 50
+        }
+      ],
+      "expect": "cl"
+    },
+    {
+      "name": "no source",
+      "sources": [],
+      "expect": null
+    }
+  ],
+  "caps": {
+    "_about": "one update (status rate 1.0, active insulin −0.4 with a point, a bolus going in; an interval at 0.8 u/h; an auto basal pulse 0.05 and an automatic bolus 0.2 in one slot; max 3) through each source's capabilities (all true unless said)",
+    "cases": [
+      {
+        "name": "a rate source: auto basal pulses go (they are in its rates), its automatic boluses stay",
+        "caps": {},
+        "expect": {
+          "rate": 1.0,
+          "intervalRate": 0.8,
+          "doses": [
+            [
+              0.2,
+              true
+            ]
+          ],
+          "iob": -0.4,
+          "bolus": true,
+          "maxBasal": 3.0
+        }
+      },
+      {
+        "name": "dose-only: the rates go, every dose stays",
+        "caps": {
+          "liveRate": false
+        },
+        "expect": {
+          "rate": null,
+          "intervalRate": null,
+          "doses": [
+            [
+              0.05,
+              false
+            ],
+            [
+              0.2,
+              true
+            ]
+          ],
+          "iob": -0.4,
+          "bolus": true,
+          "maxBasal": 3.0
+        }
+      },
+      {
+        "name": "dose-only without the split: every dose is basal (one slot, one time: they add up)",
+        "caps": {
+          "liveRate": false,
+          "separatesAutoBoluses": false
+        },
+        "expect": {
+          "rate": null,
+          "intervalRate": null,
+          "doses": [
+            [
+              0.25,
+              false
+            ]
+          ],
+          "iob": -0.4,
+          "bolus": true,
+          "maxBasal": 3.0
+        }
+      },
+      {
+        "name": "a rate source without the split: no dose (it would count twice)",
+        "caps": {
+          "separatesAutoBoluses": false
+        },
+        "expect": {
+          "rate": 1.0,
+          "intervalRate": 0.8,
+          "doses": [],
+          "iob": -0.4,
+          "bolus": true,
+          "maxBasal": 3.0
+        }
+      },
+      {
+        "name": "no minus: active insulin at 0",
+        "caps": {
+          "sendsMinus": false
+        },
+        "expect": {
+          "rate": 1.0,
+          "intervalRate": 0.8,
+          "doses": [
+            [
+              0.2,
+              true
+            ]
+          ],
+          "iob": 0,
+          "bolus": true,
+          "maxBasal": 3.0
+        }
+      },
+      {
+        "name": "no active insulin",
+        "caps": {
+          "sendsIob": false
+        },
+        "expect": {
+          "rate": 1.0,
+          "intervalRate": 0.8,
+          "doses": [
+            [
+              0.2,
+              true
+            ]
+          ],
+          "iob": null,
+          "bolus": true,
+          "maxBasal": 3.0
+        }
+      },
+      {
+        "name": "no live bolus: a bolus going in isn't said",
+        "caps": {
+          "liveBolus": false
+        },
+        "expect": {
+          "rate": 1.0,
+          "intervalRate": 0.8,
+          "doses": [
+            [
+              0.2,
+              true
+            ]
+          ],
+          "iob": -0.4,
+          "bolus": false,
+          "maxBasal": 3.0
+        }
+      },
+      {
+        "name": "no maximum",
+        "caps": {
+          "sendsMax": false
+        },
+        "expect": {
+          "rate": 1.0,
+          "intervalRate": 0.8,
+          "doses": [
+            [
+              0.2,
+              true
+            ]
+          ],
+          "iob": -0.4,
+          "bolus": true,
+          "maxBasal": null
+        }
+      }
+    ]
+  }
+}

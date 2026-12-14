@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpHub
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -19,6 +20,7 @@ import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.monitor.hub.GlucoseHistory
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
+import app.mauri.sukrara.monitor.hub.PumpHubImpl
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.SharingLine
 import app.mauri.sukrara.monitor.readaloud.ReadAloud
@@ -81,6 +83,10 @@ class MonitorModule(
 
     /** What every other module reads. */
     val hub: GlucoseHub get() = hubImpl
+
+    /** THE pump hub, beside the glucose hub (docs/54 A2): the pump sources attach to it, every pump surface reads it. */
+    val pumpHubImpl = PumpHubImpl(scope, dispatchers, clock)
+    val pumpHub: PumpHub get() = pumpHubImpl
 
     private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges, rawReadings)
 
@@ -175,6 +181,7 @@ class MonitorModule(
     suspend fun ready() {
         Channels.create(context)
         hubImpl.start()
+        pumpHubImpl.start()
         // starters must see the real source from disk, not the initial "setup not done"
         hubImpl.awaitInputs()
     }

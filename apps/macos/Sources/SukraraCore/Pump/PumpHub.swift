@@ -1,0 +1,318 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+
+// THE pump hub's rules (contracts/pump/README.md "The hub"; cases/hub.json; Android's PumpHub the same): what each
+// attached source said (`PumpFeed`), which one is read (`PumpPick`), how fresh it is (`PumpFresh`) and what the
+// renderer reads (`PumpState`, `PumpNow`). `AppModel.pump` runs them.
+
+/// Pump freshness, by the source's own cadence and delay: struck apart from glucose (its own time).
+public enum PumpFresh {
+    /// Never old before 5 min (glucose's floor).
+    public static let floorS: Int64 = 300
+    /// A status on time never turns old before the next arrives (glucose's margin, contracts/graph/freshness).
+    public static let marginS: Int64 = 60
+    /// Lost from 1 h (Nightscout's urgent "Last Clock"), or twice the old step for a slow source.
+    public static let lostS: Int64 = 3600
+
+    public static func staleAfterS(everyS: Int64, delayS: Int64) -> Int64 { max(floorS, everyS + delayS + marginS) }
+    public static func lostAfterS(_ staleS: Int64) -> Int64 { max(lostS, 2 * staleS) }
+
+    /// The link of a status last heard at `t`: fresh, old from `staleAfterS`, lost from `lostAfterS`.
+    public static func link(_ now: Int64, t: Int64, info: PumpSourceInfo) -> PumpLink {
+        let stale = staleAfterS(everyS: info.everyS, delayS: info.delayS)
+        let age = now - t
+        if age >= lostAfterS(stale) { return .lost }
+        return age >= stale ? .old : .fresh
+    }
+}
+
+/// Everything one source said, kept for `keepS`, only what its `PumpCaps` can say.
+public struct PumpFeed: Hashable, Sendable {
+    /// 15 days: her typical peak looks 14 days back, her usual 7.
+    public static let keepS: Int64 = 15 * 86_400
+
+    public var info: PumpSourceInfo
+    public var status: PumpStatus?
+    public var iob: [IobPoint] = []
+    public var doses: [AutoDose] = []
+    public var intervals: [DeliveryInterval] = []
+    public var modes: [PumpMode] = []
+    public var parts: [PumpPart] = []
+    public var alarms: [PumpAlarm] = []
+    public var maxBasal: Double?
+
+    public init(info: PumpSourceInfo, status: PumpStatus? = nil) {
+        self.info = info
+        self.status = status
+    }
+
+    /// `u` merged in (its keys replace, `covers` clears its span first), older than `keepS` dropped.
+    public func apply(_ u: PumpUpdate, now: Int64) -> PumpFeed {
+        let caps = info.caps
+        let from = now - Self.keepS
+        func out(_ t: Int64) -> Bool { u.covers.map { t < $0.from || t > $0.to } ?? true }
+        let iobIn = caps.sendsIob ? u.iob.map { IobPoint(t: $0.t, units: minus($0.units)) } : []
+        // two doses of one kind at one time in a batch are one (a source without the split: basal and bolus add up)
+        var summed: [Pair: Double] = [:]
+        var order: [Pair] = []
+        for d in u.doses.compactMap(dose) {
+            let k = Pair(t: d.t, bolus: d.bolus)
+            if summed[k] == nil { order.append(k) }
+            summed[k, default: 0] += d.units
+        }
+        let dosesIn = order.map { AutoDose(t: $0.t, units: summed[$0]!, bolus: $0.bolus) }
+        var f = self
+        if let s = u.status { f.status = status(s) }
+        f.iob = Self.merge(iob.filter { out($0.t) }, iobIn, key: \.t, time: \.t).filter { $0.t >= from }
+        f.doses = Self.merge(doses.filter { out($0.t) }, dosesIn, key: { Pair(t: $0.t, bolus: $0.bolus) }, time: \.t)
+            .filter { $0.t >= from }
+        f.intervals = Self.merge(
+            intervals.filter { out($0.start) }, u.intervals.map(interval), key: \.start, time: \.start
+        ).filter { ($0.end ?? now) >= from }
+        f.modes = Self.merge(modes.filter { out($0.start) }, u.modes, key: \.id, time: \.start)
+            .filter { ($0.end ?? now) >= from }
+        f.parts = Self.keepParts(
+            Self.merge(parts, u.parts, key: { PartKey(kind: $0.kind, start: $0.start) }, time: \.start), from: from)
+        f.alarms = Self.merge(
+            alarms.filter { out($0.t) }, u.alarms, key: { AlarmKey(kind: $0.kind, t: $0.t) }, time: \.t
+        ).filter { ($0.cleared ?? now) >= from }
+        f.maxBasal = caps.sendsMax ? (u.maxBasal ?? maxBasal) : nil
+        return f
+    }
+
+    struct Pair: Hashable {
+        var t: Int64
+        var bolus: Bool
+    }
+    struct PartKey: Hashable {
+        var kind: PartKind
+        var start: Int64
+    }
+    struct AlarmKey: Hashable {
+        var kind: AlarmKind
+        var t: Int64
+    }
+
+    /// No minus unless the source sends one.
+    private func minus(_ units: Double) -> Double { info.caps.sendsMinus ? units : max(0, units) }
+
+    private func status(_ s: PumpStatus) -> PumpStatus {
+        let caps = info.caps
+        var s = s
+        if !caps.liveRate { s.delivery?.rate = nil }
+        if !caps.sendsIob {
+            s.iob = nil
+        } else if let units = s.iob?.units {
+            s.iob?.units = minus(units)
+        }
+        if !caps.liveBolus, let b = s.bolus, [.starting, .delivering, .extended].contains(b.phase) { s.bolus = nil }
+        return s
+    }
+
+    /// A rate source's auto basal is in its rates, never also in slots; without the split every dose is basal.
+    private func dose(_ d: AutoDose) -> AutoDose? {
+        let bolus = d.bolus && info.caps.separatesAutoBoluses
+        if info.caps.liveRate && !bolus { return nil }
+        return AutoDose(t: d.t, units: d.units, bolus: bolus)
+    }
+
+    /// A dose-only source's intervals say the kind only: its insulin is in the slots.
+    private func interval(_ i: DeliveryInterval) -> DeliveryInterval {
+        guard !info.caps.liveRate else { return i }
+        var i = i
+        i.rate = nil
+        i.percent = nil
+        i.units = nil
+        return i
+    }
+
+    static func merge<T, K: Hashable>(_ old: [T], _ new: [T], key: (T) -> K, time: (T) -> Int64) -> [T] {
+        guard !new.isEmpty else { return old }
+        var m: [K: T] = [:]
+        var order: [K] = []
+        for x in old + new {
+            let k = key(x)
+            if m[k] == nil { order.append(k) }
+            m[k] = x
+        }
+        return order.map { m[$0]! }.enumerated().sorted { a, b in
+            time(a.element) != time(b.element) ? time(a.element) < time(b.element) : a.offset < b.offset
+        }.map(\.element)
+    }
+
+    /// Each kind's newest session always stays (a 7-day set started long ago still counts its days).
+    static func keepParts(_ parts: [PumpPart], from: Int64) -> [PumpPart] {
+        var newest: [PartKind: Int64] = [:]
+        for p in parts { newest[p.kind] = max(newest[p.kind] ?? .min, p.start) }
+        return parts.filter { $0.start >= from || newest[$0.kind] == $0.start }
+    }
+}
+
+/// Which source the hub reads: the highest-ranked fresh one; with none fresh, the one heard last.
+public enum PumpPick {
+    public static func pick(_ now: Int64, feeds: [PumpFeed]) -> PumpFeed? {
+        let heard = feeds.filter { $0.status != nil }
+        let fresh = heard.filter { PumpFresh.link(now, t: $0.status!.t, info: $0.info) == .fresh }
+        if !fresh.isEmpty {
+            return fresh.min { a, b in
+                a.info.rank != b.info.rank ? a.info.rank < b.info.rank : a.status!.t > b.status!.t
+            }
+        }
+        if !heard.isEmpty {
+            return heard.min { a, b in
+                a.status!.t != b.status!.t ? a.status!.t > b.status!.t : a.info.rank < b.info.rank
+            }
+        }
+        return feeds.min { $0.info.rank < $1.info.rank }
+    }
+}
+
+/// The pump logic's settings: S1 makes them settings; until then the defaults (docs/54 A2).
+public struct PumpParams: Hashable, Sendable {
+    /// The rate's window, minutes.
+    public var windowMin = 30
+    /// Automatic boluses count in the rate and her usual.
+    public var corrections = true
+    /// *Full at* fixed (u/h), nil = twice her usual.
+    public var fixedFull: Double?
+    /// When a day starts, minutes after midnight (`alerts.night.to`).
+    public var dayStartMin = 420
+    public var zone = TimeZone.current
+
+    public init(
+        windowMin: Int = 30, corrections: Bool = true, fixedFull: Double? = nil, dayStartMin: Int = 420,
+        zone: TimeZone = .current
+    ) {
+        self.windowMin = windowMin
+        self.corrections = corrections
+        self.fixedFull = fixedFull
+        self.dayStartMin = dayStartMin
+        self.zone = zone
+    }
+}
+
+/// What the hub reads now: the chosen source and its data, every series oldest first. `slots` are `doses` grouped
+/// (`PumpRate.slots`). `attached` lists every attached source id, the chosen one first.
+public struct PumpState: Hashable, Sendable {
+    public var source: PumpSourceInfo?
+    public var status: PumpStatus?
+    public var iob: [IobPoint] = []
+    public var doses: [AutoDose] = []
+    public var slots: [AutoSlot] = []
+    public var intervals: [DeliveryInterval] = []
+    public var modes: [PumpMode] = []
+    public var parts: [PumpPart] = []
+    public var alarms: [PumpAlarm] = []
+    public var maxBasal: Double?
+    public var attached: [String] = []
+
+    public static let none = PumpState()
+
+    public init() {}
+
+    /// The state of the feed `PumpPick` chooses at `now`.
+    public static func of(_ now: Int64, feeds: [PumpFeed]) -> PumpState {
+        guard let f = PumpPick.pick(now, feeds: feeds) else { return .none }
+        var s = PumpState()
+        s.source = f.info
+        s.status = f.status
+        s.iob = f.iob
+        s.doses = f.doses
+        s.slots = PumpRate.slots(f.doses)
+        s.intervals = f.intervals
+        s.modes = f.modes
+        s.parts = f.parts
+        s.alarms = f.alarms
+        s.maxBasal = f.maxBasal
+        s.attached =
+            [f.info.id] + feeds.filter { $0.info.id != f.info.id }.sorted { $0.info.rank < $1.info.rank }.map(\.info.id)
+        return s
+    }
+
+    /// The link now; nil = nothing heard yet.
+    public func link(_ now: Int64) -> PumpLink? {
+        guard let source, let status else { return nil }
+        return PumpFresh.link(now, t: status.t, info: source)
+    }
+
+    /// The A1 logic on this state at `now`; nil = no source, or nothing heard yet.
+    public func now(_ now: Int64, params: PumpParams = PumpParams(), treatment: PumpOverride? = nil) -> PumpNow? {
+        guard let src = source, let st = status else { return nil }
+        let usual = PumpUsual.uh(now, slots: slots, intervals: intervals, corrections: params.corrections)
+        return PumpNow(
+            link: PumpFresh.link(now, t: st.t, info: src),
+            ageS: now - st.t,
+            rate: rate(now, st, src, params),
+            usual: usual,
+            full: PumpUsual.full(usual: usual, fixed: params.fixedFull),
+            peak: PumpPeak.typical(iob, now: now, dayStartMin: params.dayStartMin, zone: params.zone),
+            overrides: PumpOverrides.active(now, status: st, modes: modes, treatment: treatment),
+            modes: modes.filter { $0.start <= now && ($0.end.map { $0 > now } ?? true) },
+            bolus: st.bolus,
+            iob: st.iob,
+            alarm: st.alarm.flatMap { $0.cleared == nil ? $0 : nil })
+    }
+
+    /// `PumpRate.now` with the rate's window at the last contact: old data shows the last rate known (struck, with
+    /// its age), not a window emptied by the missing data; the flow stays at `now` (a pause runs out by the clock).
+    private func rate(_ now: Int64, _ st: PumpStatus, _ src: PumpSourceInfo, _ params: PumpParams) -> PumpRateNow {
+        let flow = PumpRate.flow(now, status: st, modes: modes, slots: slots, intervals: intervals)
+        guard flow == .flowing else { return PumpRateNow(uh: 0, flow: flow) }
+        let uh = PumpRate.uh(
+            min(now, st.t), status: st, slots: slots, windowMin: params.windowMin, corrections: params.corrections,
+            bolusWindowMin: src.bolusWindowMin)
+        return PumpRateNow(uh: uh, flow: flow)
+    }
+}
+
+/// The A1 logic at one moment: what every pump surface draws (G milestones).
+public struct PumpNow: Hashable, Sendable {
+    public var link: PumpLink
+    /// Seconds since the source's last contact.
+    public var ageS: Int64
+    public var rate: PumpRateNow
+    /// Her usual, u/h; nil = under a day of data.
+    public var usual: Double?
+    /// *Full at*, u/h; nil = no scale (the neutral form).
+    public var full: Double?
+    /// Her typical peak, units (the fill's scale).
+    public var peak: Double
+    public var overrides: [PumpOverride]
+    /// The modes running now, oldest first.
+    public var modes: [PumpMode]
+    public var bolus: PumpBolus?
+    public var iob: PumpIob?
+    /// The pump's alarm while not cleared.
+    public var alarm: PumpAlarm?
+}
+
+/// THE pump hub: every attached source's feed, and the state of the one `PumpPick` chooses. A value: `AppModel` holds
+/// it (its `pump` is observed), applies each source's updates and re-picks every minute.
+public struct PumpHub: Hashable, Sendable {
+    public private(set) var feeds: [String: PumpFeed] = [:]
+    /// The order sources were attached in (ties keep it).
+    private var order: [String] = []
+
+    public init() {}
+
+    /// A source starts feeding: its earlier data, if the same id was attached, goes.
+    public mutating func attach(_ info: PumpSourceInfo) {
+        feeds[info.id] = PumpFeed(info: info)
+        order.removeAll { $0 == info.id }
+        order.append(info.id)
+    }
+
+    public mutating func apply(_ u: PumpUpdate, from id: String, now: Int64) {
+        guard let f = feeds[id] else { return }
+        feeds[id] = f.apply(u, now: now)
+    }
+
+    public mutating func detach(_ id: String) {
+        feeds[id] = nil
+        order.removeAll { $0 == id }
+    }
+
+    public func state(_ now: Int64) -> PumpState { PumpState.of(now, feeds: order.compactMap { feeds[$0] }) }
+}

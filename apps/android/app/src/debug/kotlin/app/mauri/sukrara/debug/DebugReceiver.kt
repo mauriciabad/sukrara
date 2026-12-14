@@ -23,6 +23,7 @@ import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.pen.PenReadActivity
 import app.mauri.sukrara.pen.opennov.PenDose
 import app.mauri.sukrara.pen.opennov.PenRead
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -67,6 +68,7 @@ object DebugFakes {
             PREFIX + "CARELINK_REPORT" to ::careLinkReport,
             PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
             PREFIX + "HISTORY_BENCH" to HistoryBench::run,
+            PREFIX + "PUMP" to ::pump,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */
@@ -137,6 +139,57 @@ object DebugFakes {
             if (on) graph.source.update { if (it.spec == null) SourceRecord.of(SourceSpec.YourSensor) else it }
             context.stopService(Intent(context, MonitoringService::class.java))
             graph.monitor.starter.start(StartReason.App)
+        }
+    }
+
+    /** The synthetic pump attached to the pump hub, null = none (the PUMP command; gone with the process). */
+    private var pumpJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * `PUMP [--es state auto|holding|pause|bolus,set-late,…] [--es kind pump|loop] [--ez on false] [--ez dump true]`:
+     * the synthetic pump ([SyntheticPump], contracts/pump/synthetic.json: nine made-up days ending now, as a dose-only
+     * pump-run 780G-like source or a phone-run loop reporting rates, with any of its states, comma-separated) feeds the
+     * pump hub until `--ez on false` or the process ends; off by default. Every PUMP logs the hub's state (tag
+     * SukraraDebug, "PUMP hub: …"); `--ez dump true` only logs it. No UI reads the hub yet (docs/54 A2).
+     */
+    private fun pump(
+        context: Context,
+        intent: Intent,
+    ) {
+        val graph = context.graph
+        val hub = graph.monitor.pumpHub
+        val dump = intent.getBooleanExtra("dump", false)
+        val on = intent.getBooleanExtra("on", true)
+        graph.scope.launch {
+            if (!dump) {
+                pumpJob?.cancelAndJoin()
+                pumpJob = null
+                if (on) {
+                    val asked =
+                        intent
+                            .getStringExtra("state")
+                            .orEmpty()
+                            .split(',')
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .toSet()
+                    val unknown = asked - SyntheticPump.STATES.toSet()
+                    val kind = SyntheticPump.Kind.of(intent.getStringExtra("kind") ?: "pump")
+                    if (unknown.isNotEmpty() || kind == null) {
+                        Log.w(
+                            "SukraraDebug",
+                            "PUMP: unknown state $unknown or kind; states: ${SyntheticPump.STATES.joinToString(",")}; kinds: pump, loop",
+                        )
+                        return@launch
+                    }
+                    val source = SyntheticPump(graph.clock, kind, asked)
+                    pumpJob = graph.scope.launch { hub.attach(source) }
+                    // the hub has merged an update once the source's emit returns
+                    kotlinx.coroutines.withTimeoutOrNull(10_000) { source.emitted.await() }
+                    Log.i("SukraraDebug", "PUMP: synthetic ${kind.id} ${asked.ifEmpty { setOf("auto") }.joinToString(",")}")
+                }
+            }
+            Log.i("SukraraDebug", "PUMP hub: " + SyntheticPump.describe(hub.state.value, graph.clock.now().epochSecond))
         }
     }
 

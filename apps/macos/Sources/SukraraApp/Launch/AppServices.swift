@@ -262,10 +262,21 @@ final class AppServices: ServiceStarting {
                 }
             }
         #endif
-        return AppModel(
+        let model = AppModel(
             plan: plan, clock: clock, alerts: alerts, updates: updates, loginItem: loginItem, follower: follower,
             widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, careLink: careLink,
             kept: plan.data.paths.kept)
+        #if DEBUG
+            // a fixture run asked for the made-up pump: `SUKRARA_PUMP=<state,…>[@loop]` (contracts/pump/synthetic.json)
+            if plan.mode == .fixture, let value = ProcessInfo.processInfo.environment["SUKRARA_PUMP"] {
+                if let pump = SyntheticPump(env: value) {
+                    model.attachPump(pump)
+                } else {
+                    NSLog("SUKRARA_PUMP=%@: unknown state or kind (contracts/pump/synthetic.json)", value)
+                }
+            }
+        #endif
+        return model
     }
 }
 

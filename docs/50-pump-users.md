@@ -426,6 +426,23 @@ decided for her:
 - **Reading traps** as code: `PumpDelivery.fromTemps` (a cancel, a 0 temp, absolute over percent, Nightscout's percent
   as a change from scheduled).
 
+**A2, the data path (landed, no UI):** a `PumpSource` (id, model family, where the algorithm runs, rank, its cadence
+and delay, capabilities) emits `PumpUpdate`s; the pump hub (Android `:monitor` `PumpHubImpl`, Mac `AppModel.pump`)
+reads one source at a time and computes the A1 logic on it ([`contracts/pump/`](../contracts/pump/README.md) "The
+hub"). The debug builds' synthetic pump drives every state (`synthetic.json`). Decided for her:
+
+- **The hub keeps only what a source can say:** a dose-only source's rates and a rate source's auto basal pulses go
+  (never the same insulin twice); without the split every automatic dose is basal; a minus, a live bolus, the maximum
+  and active insulin only when the source sends them.
+- **Pump freshness is the pump's own:** old from `max(5 min, cadence + delay + 1 min)` (glucose's rule), lost from
+  1 h (Nightscout's urgent "Last Clock") or twice that for a slow source. Old data keeps **the last rate known**,
+  struck with its age, instead of a rate emptied by the missing data; a pause still runs out by the clock.
+- **One source at a time:** the highest-ranked fresh one (the readings' order: the pump, an app on the phone, an
+  online service, history-only, another Sukrara, imported); none fresh: the one heard last. Re-picked every minute,
+  so a quiet MiniMed Mobile hands over to a fresh Nightscout within a minute.
+- **15 days in memory** per source (her typical peak looks back 14), each part's newest session always; A3 stores them.
+- **Defaults until S1:** window 30 min, corrections on, *Full at* = twice her usual, the day from 07:00.
+
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
 alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the

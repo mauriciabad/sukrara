@@ -21,6 +21,8 @@ the pump's own numbers, never an active insulin or a dose of its own.
 | `cases/amounts.json` | active insulin and rates as written; doses exact |
 | `cases/overrides.json` | the states that take a header slot, in priority order |
 | `cases/delivery.json` | temp basal records → delivery intervals: the reading traps |
+| `cases/hub.json` | the hub: pump freshness, which source is read, what each capability keeps |
+| `synthetic.json` | the debug builds' made-up pump: its day and every state it drives, with what the hub must say |
 
 The model holds everything the MiniMed reader parses today (`CareLinkPump`: active insulin → `PumpIob` counting
 `bolus`, the SmartGuard shield → `PumpAutomation` with its word, the reservoir → `PumpInsulin`, the pump battery →
@@ -121,3 +123,33 @@ square). Holding takes no slot.
   ([profilefunctions.js](https://github.com/nightscout/cgm-remote-monitor/blob/92d0834219aa771b5837dbcbf1baeb839a200cf6/lib/profilefunctions.js)),
   so −30 is 70 %; unknown when the scheduled basal isn't.
 - A new record ends the running one; a temp that ran out goes back to scheduled.
+
+## The hub
+
+Every pump source (`PumpSource`: MiniMed, Nightscout, AAPS's broadcast…) says who it is (`PumpSourceInfo`: id, model
+family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolus window) and what it can say
+(`PumpCaps`), and emits `PumpUpdate`s: the status (replaced whole) and rows upserted by their keys (`model.json`
+`PumpUpdate`); `covers` clears the span an answer mirrors (CareLink's). The hub (`PumpHub`: Android `:monitor`
+`PumpHubImpl`, a `pump` flow beside the glucose hub; Mac `AppModel.pump`) keeps a `PumpFeed` per attached source,
+15 days of it, and reads one:
+
+- **Only what the source can say:** a dose-only source's rates go (its insulin is in the slots), a rate source's auto
+  basal pulses go (they are in its rates: never both); without the split every automatic dose is basal (and a rate
+  source then keeps none); no minus unless sent; no active insulin, live bolus or maximum unless sent.
+- **Fresh by its own cadence,** struck apart from glucose: old from `max(300, every + delay + 60)` s (glucose's rule,
+  contracts/graph/freshness), lost from `max(3600, 2 × old)` (Nightscout's urgent "Last Clock" at 1 h).
+- **One source at a time:** the highest-ranked fresh one (ties: the newer); none fresh: the one heard last; none
+  heard: the highest rank. Re-picked every minute, so an old source hands over without a new update.
+- **What the renderer reads** (`PumpState.now(now, params)` → `PumpNow`): the link and its age, the rate and the flow
+  (the rate's window at the last contact: old data shows the last rate known, struck; the flow by the clock), her
+  usual, *Full at*, her typical peak, the overrides, the running modes, the bolus, active insulin, the alarm. The
+  settings this needs (`PumpParams`: window 30 min, corrections on, *Full at* = twice her usual, the day from 07:00)
+  are defaults until S1 makes them settings.
+
+## The synthetic pump (debug builds only)
+
+`synthetic.json`: nine made-up days ending at now (the design prototype's day), as a dose-only pump-run 780G-like
+source or a phone-run loop that reports rates, with any of 32 states on top (every delivery, automation, mode, bolus,
+link and part state of [docs/53](../../docs/53-more-pumps.md) §1.4). Android `DebugReceiver PUMP`, Mac `sukrara-snap
+pump` and `SUKRARA_PUMP` (docs/DEVELOPMENT.md "The synthetic pump"). Both apps run every state through the hub
+against its `expect`.

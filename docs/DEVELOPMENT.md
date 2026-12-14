@@ -388,14 +388,25 @@ The Android commands are `DebugFakes`' actions, `adb shell am broadcast -n app.m
 app.mauri.sukrara.debug.<NAME> …`: `SYNTHETIC`, `ALERTS`, `PEN_READ`, `PEN_TAGS`, `PEN_JUGGLUCO`, `RELAYS`, `UPDATES`, `GARMIN_SIM`, `GARMIN_FAKE` (a made-up Garmin Connect: `--es apps aura,app,field|none|off`), `LIBRELINKUP`, `MINIMED` (the MiniMed source also reads [`tools/minimed-fake`](../tools/minimed-fake/README.md)'s notification, without Medtronic's pin: `--es package app.mauri.sukrara.fake.minimed|off`) and `CARELINK` (the MiniMed source's CareLink channel goes to [`tools/carelink-probe/fake.py`](../tools/carelink-probe/README.md): `--es server http://127.0.0.1:8767|off [--ez webview true]` after `adb reverse tcp:8767 tcp:8767`; `10.0.2.2` works only up to Android 16, Android 17 needs local network access for it; `webview` walks the sign-in's WebView where Chrome has an Auth Tab; `adb shell am start -n app.mauri.sukrara/.debug.DebugCareLinkActivity --es country ES` signs in from no page, the outcome in logcat `SukraraDebug`) and `CARELINK_REPORT` (docs/52 X1: `--es from 2026-12-10 --es to 2026-12-12`, the pump's days, `YYYY-MM-DD`; asks CareLink's report API with the MiniMed source's existing CareLink session, never a sign-in, and logs only each call's HTTP status, content type, sizes and the CSV's section kinds under `Sukrara.CareLinkProbe`; `adb logcat -s Sukrara.CareLinkProbe`), `LIBREVIEW_WEB` (Import history's LibreView page opens the fake's synthetic download step: `--es page http://127.0.0.1:8766/web/|off` after `adb reverse tcp:8766 tcp:8766`) and `HISTORY_BENCH` (times every
 read of the stored history under `SukraraBench`; `--ei treatmentsPerDay N --ei days D` first stores made-up treatments;
 fill the readings with `SYNTHETIC --ei history 1095`: docs/ARCHITECTURE.md "A history with no time limit") (their
-extras: docs/FEATURES.md "Sensor reminders and countdowns", "Insulin pens", "Sukrara Aura"; docs/QA.md "Emulator", Q27). The Mac's:
-`sukrara-snap card|windows|shell <dir>` (`-es` for Spanish) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` (a debug dev run's
+extras: docs/FEATURES.md "Sensor reminders and countdowns", "Insulin pens", "Sukrara Aura"; docs/QA.md "Emulator", Q27), and `PUMP`
+(the synthetic pump, below). The Mac's:
+`sukrara-snap card|windows|shell|pump <dir>` (`-es` for Spanish) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` (a debug dev run's
 QR scanner reads the made-up `SyntheticCamera` feed, never the Mac's camera; its *Stop Following* with *Keep it* writes
 the made-up week as a kept history). A debug dev run walks the online sources against servers on this Mac (docs/44
 Appendix G finding 17, `DevOnline`): `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8766` sends LibreLinkUp's calls to
 `tools/librelinkup-probe/fake.py`, `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` sends MiniMed's CareLink calls and its sign-in page to
 `tools/carelink-probe/fake.py` (any username, password `wrong` refused; knobs in its README), `SUKRARA_DEV_NIGHTSCOUT=1` runs the Nightscout source for a site on this Mac's
 loopback (any stub answering Nightscout's API); such a run keeps its accounts in memory, never the login Keychain.
+
+**The synthetic pump** (docs/54 A2, [`contracts/pump/synthetic.json`](../contracts/pump/synthetic.json)): nine
+made-up days ending now, as a dose-only pump-run 780G-like source (`pump`) or a phone-run loop reporting rates
+(`loop`), with any of its 32 states on top (comma-separated; every delivery, automation, mode, bolus, link and part
+state). It feeds the pump hub only: no surface draws it yet. Android: `PUMP --es state bolus,set-late [--es kind
+loop]` attaches it until `PUMP --ez on false` or the process ends, and every `PUMP` logs the hub's state (`PUMP --ez
+dump true` only logs it): `adb logcat -s SukraraDebug`. Mac: `sukrara-snap pump <dir>` writes every state of both
+kinds as the hub reads it (`pump.txt`), and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1 SUKRARA_PUMP=pause@loop` feeds a fixture
+run.
+
 The `debug-docs` check fails when
 docs/FEATURES.md, docs/QA.md or this file name a command or extra the code doesn't have: add the command to the code
 first, or fix the docs.

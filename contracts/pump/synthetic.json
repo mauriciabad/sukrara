@@ -1,0 +1,409 @@
+{
+  "_about": [
+    "The debug builds' made-up pump (docs/54 A2): Android app/src/debug SyntheticPump (DebugReceiver PUMP), Mac",
+    "SukraraApp #if DEBUG SyntheticPump (sukrara-snap pump, SUKRARA_PUMP on a fixture run). Never in a release build",
+    "(checks debug, verify-apk.sh, verify-app.sh: the name Synthetic*). Both apps make the same day and the same states;",
+    "SyntheticPumpTest (Android, testDebug) and SyntheticPumpTests (Mac AppTests) run every state through the hub and check",
+    "expect at 'now' in 'zone' (dayStartMin = alerts.night.to). The day: nine days of the prototype's PumpDay ending at",
+    "now = the day's 19:00 (meals with boluses 08:05 5.2u, 13:55 6.5u, 18:52 6u; the set and reservoir changed at 12:30,",
+    "delivery off 12:26-12:34; a Temp Target 150 16:00-17:45; a pause 16:40-17:15; auto basal held when glucose 25 min",
+    "ahead is under 100), every 5-min slot. kind 'pump': a pump-run, dose-only 780G-like source (auto basal pulses and",
+    "auto corrections, active insulin counting boluses, extended 7-day set); kind 'loop': a phone-run loop reporting",
+    "rates (AAPS on a DASH: temp rates, SMBs, net active insulin with a minus, a 3-day pod, its maximum 3 u/h).",
+    "States combine (comma-separated); each acts on the last minutes. expect: flow, override (the first header slot,",
+    "null = none), rate ('some' = above 0, a number, null = no live rate), link, and where given siteLeft (set days",
+    "left), alarm, uncertain."
+  ],
+  "now": 1797249600,
+  "zone": "UTC",
+  "dayStartMin": 420,
+  "states": [
+    {
+      "id": "auto",
+      "about": "automatic, auto basal going in (the default)",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh",
+        "siteLeft": 6
+      }
+    },
+    {
+      "id": "holding",
+      "about": "automatic, no automatic insulin for 20 min (the 780G before a low)",
+      "expect": {
+        "flow": "holding",
+        "override": null,
+        "rate": 0,
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "suspend-low",
+      "about": "suspended by the pump before a low",
+      "expect": {
+        "flow": "holding",
+        "override": null,
+        "rate": 0,
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "suspend-controller",
+      "about": "suspended by the phone's controller",
+      "expect": {
+        "flow": "holding",
+        "override": null,
+        "rate": 0,
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "limited",
+      "about": "automation limited (Safe Basal / LGS) for 40 min",
+      "expect": {
+        "flow": "flowing",
+        "override": "limited",
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "manual",
+      "about": "automation off for 40 min, scheduled basal",
+      "expect": {
+        "flow": "flowing",
+        "override": "manual",
+        "rate": null,
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "off",
+      "about": "automation off, no mode",
+      "expect": {
+        "flow": "flowing",
+        "override": "manual",
+        "rate": null,
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "temp",
+      "about": "manual with a 50 % temp basal (0.4 u/h, 20 min left)",
+      "expect": {
+        "flow": "flowing",
+        "override": "manual",
+        "rate": null,
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "unknown",
+      "about": "automation and delivery unknown",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "less",
+      "about": "less insulin: Temp Target 150 for 90 more min",
+      "expect": {
+        "flow": "flowing",
+        "override": "less",
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "more",
+      "about": "more insulin: Boost +35 % for 50 more min",
+      "expect": {
+        "flow": "flowing",
+        "override": "more",
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "sleep",
+      "about": "sleep, 5 more hours",
+      "expect": {
+        "flow": "flowing",
+        "override": "sleep",
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "pause",
+      "about": "paused by her 20 min ago, 40 min left",
+      "expect": {
+        "flow": "paused",
+        "override": "paused",
+        "rate": 0,
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "pause-open",
+      "about": "paused by her with no set end",
+      "expect": {
+        "flow": "paused",
+        "override": "paused",
+        "rate": 0,
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "pause-over",
+      "about": "a pause that ran out 10 min ago, not restarted",
+      "expect": {
+        "flow": "pauseOver",
+        "override": "pauseOver",
+        "rate": 0,
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "stopped",
+      "about": "stopped by the pump: an occlusion 15 min ago",
+      "expect": {
+        "flow": "stopped",
+        "override": "stopped",
+        "rate": 0,
+        "link": "fresh",
+        "alarm": "occlusion"
+      }
+    },
+    {
+      "id": "bolus-starting",
+      "about": "a 4u bolus starting",
+      "expect": {
+        "flow": "flowing",
+        "override": "bolus",
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "bolus",
+      "about": "a bolus going in: 2.1 of 6u (estimated)",
+      "expect": {
+        "flow": "flowing",
+        "override": "bolus",
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "extended",
+      "about": "an extended bolus: 1.5 of 4u, 2.5u over 120 min, 80 min left",
+      "expect": {
+        "flow": "flowing",
+        "override": "extended",
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "bolus-finished",
+      "about": "a 6u bolus finished 2 min ago",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "bolus-cancelled",
+      "about": "a bolus cancelled at 2 of 5u",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "bolus-uncertain",
+      "about": "a 3u bolus the pump may or may not have given",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh",
+        "uncertain": true
+      }
+    },
+    {
+      "id": "old",
+      "about": "last contact 12 min ago (struck)",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "old"
+      }
+    },
+    {
+      "id": "lost",
+      "about": "last contact 2 h ago",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "lost"
+      }
+    },
+    {
+      "id": "set-new",
+      "about": "the set changed 30 min ago",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh",
+        "siteLeft": 7
+      }
+    },
+    {
+      "id": "set-due",
+      "about": "the set's due day (0d, warning)",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh",
+        "siteLeft": 0
+      }
+    },
+    {
+      "id": "set-late",
+      "about": "a day late (−1d, error)",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh",
+        "siteLeft": -1
+      }
+    },
+    {
+      "id": "insulin-low",
+      "about": "8u left, the pump's low-insulin alert",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh",
+        "alarm": "insulin_low"
+      }
+    },
+    {
+      "id": "insulin-floor",
+      "about": "no amount, only \">50u\" (Omnipod)",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "battery-low",
+      "about": "pump battery 12 %, its alert",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh",
+        "alarm": "battery_low"
+      }
+    },
+    {
+      "id": "charging",
+      "about": "pump battery 40 %, charging",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "controller-low",
+      "about": "the phone's battery at 9 %",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    }
+  ],
+  "loop": [
+    {
+      "states": [
+        "auto"
+      ],
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh",
+        "siteLeft": 2
+      }
+    },
+    {
+      "states": [
+        "holding"
+      ],
+      "expect": {
+        "flow": "holding",
+        "override": null,
+        "rate": 0,
+        "link": "fresh"
+      }
+    },
+    {
+      "states": [
+        "manual"
+      ],
+      "expect": {
+        "flow": "flowing",
+        "override": "manual",
+        "rate": 0.8,
+        "link": "fresh"
+      }
+    },
+    {
+      "states": [
+        "pause"
+      ],
+      "expect": {
+        "flow": "paused",
+        "override": "paused",
+        "rate": 0,
+        "link": "fresh"
+      }
+    },
+    {
+      "states": [
+        "bolus",
+        "less"
+      ],
+      "expect": {
+        "flow": "flowing",
+        "override": "bolus",
+        "rate": "some",
+        "link": "fresh"
+      }
+    }
+  ]
+}
