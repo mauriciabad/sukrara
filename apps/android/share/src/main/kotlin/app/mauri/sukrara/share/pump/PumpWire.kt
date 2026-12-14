@@ -118,14 +118,19 @@ object PumpWire {
         )
     }
 
-    /** [state]'s rows by the hour they belong to (PROTOCOL-v2 "Pump rows in the hour chunk"), hours from [from]. */
+    /**
+     * [state]'s rows by the hour they belong to (PROTOCOL-v2 "Pump rows in the hour chunk"), hours from [from]; a row
+     * timed after [until] (a mode set ahead on Nightscout) waits for its time: a follower refuses a whole chunk with a
+     * row in its future, the hour's readings too.
+     */
     fun hours(
         state: PumpState,
         from: Long,
+        until: Long = Long.MAX_VALUE,
     ): Map<Long, PumpRows> {
         val out = HashMap<Long, PumpRowsBuilder>()
 
-        fun at(t: Long) = if (t < from) null else out.getOrPut(Wire.hourOf(t)) { PumpRowsBuilder() }
+        fun at(t: Long) = if (t < from || t > until) null else out.getOrPut(Wire.hourOf(t)) { PumpRowsBuilder() }
         state.iob.forEach { at(it.t)?.iob?.add(WireIobPoint(it.t, it.units)) }
         state.doses.forEach { at(it.t)?.dose?.add(dose(it)) }
         state.intervals.forEach { at(it.start)?.ivl?.add(interval(it)) }

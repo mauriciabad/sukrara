@@ -534,7 +534,8 @@ class OwnerEngine(
     ) {
         val now = now()
         val from = Wire.hourOf(now) - PublishReadings.BACKFILL_HOURS * Wire.HOUR
-        publishReadings(readings.onPump(s, PumpWire.hours(st, from), st.source != null, now))
+        val hours = PumpWire.hours(st, from, until = now + PublishReadings.FUTURE_SLACK)
+        publishReadings(readings.onPump(s, hours, st.source != null, now))
         publish(pumpEvents.onPump(s, PumpWire.payload(st, now, p), now))
     }
 

@@ -129,6 +129,25 @@ class PumpWireTest {
         assertEquals(2.5, p.max!!, 0.0)
     }
 
+    /**
+     * A temporary target set ahead on Nightscout (careportal, 30 min from now) is a mode starting in the future: in the
+     * current hour's chunk a follower would refuse the whole chunk, readings too (PROTOCOL-v2 "Acceptance rules"), so the
+     * row waits for its time.
+     */
+    @Test fun aModeSetAheadWaitsForItsTimeSoTheHoursChunkIsNeverRefused() {
+        val ahead = PumpMode("m2", ModeKind.Less, "Eating soon", 80.0, start = now + 1800, expectedEnd = now + 3600)
+        val st = PumpState.of(now, listOf(PumpFeed(src).apply(PumpUpdate(modes = listOf(ahead)), now)))
+        val from = Wire.hourOf(now) - 25 * Wire.HOUR
+        // without the bound the row rides in this hour's chunk, timed past a follower's 5-min tolerance
+        assertTrue(PumpWire.hours(st, from).values.any { r -> r.mode.any { it.id == "m2" } })
+        val hours = PumpWire.hours(st, from, until = now + 60)
+        assertTrue(hours.values.none { r -> r.mode.any { it.id == "m2" } })
+        assertTrue(hours.values.flatMap { it.times() }.all { it <= now + 300 })
+        // once its time comes, it goes out with its hour
+        val later = now + 1800
+        assertTrue(PumpWire.hours(st, from, until = later + 60)[Wire.hourOf(later)]!!.mode.any { it.id == "m2" })
+    }
+
     @Test fun noSourceIsNoPumpAndASilentSourceSaysNothing() {
         assertTrue(PumpWire.payload(PumpState.None, now, params)!!.none)
         assertNull(PumpWire.payload(PumpState(source = src), now, params))

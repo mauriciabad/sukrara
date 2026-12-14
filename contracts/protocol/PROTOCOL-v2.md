@@ -435,7 +435,8 @@ the hub's rows of that hour (absolute unix s; an empty list is left out):
 - `ivl`: basal intervals `{"k","start","end"?,"exp"?,"uh"?,"pct"?,"u"?,"why"?}`; `mode`: `{"id","k","name"?,
   "target"?,"pct"?,"start","exp"?,"end"?,"by"}`; `part`: sessions `{"k","look"?,"type"?,"life"?,"start","by"}`; each
   belongs to the hour of its `start` (an interval or mode that ends later puts that hour's chunk out again);
-  `alarm`: `{"k","code"?,"t","clr"?}` by `t`.
+  `alarm`: `{"k","code"?,"t","clr"?}` by `t`. A row timed after now (a mode set ahead on Nightscout) waits for its
+  time: a chunk with a row in the follower's future is refused whole (*Acceptance rules*), its readings too.
 - `p` is there whenever the wearer had a pump source when the chunk went out, so a chunk is the whole truth of its
   hour: a follower replaces the hour's rows it held (parts are never removed). An hour with pump rows and no reading is
   still a chunk (`"r":[]`). So history requests, the backfill and the Bluetooth backlog carry the pump with no new
