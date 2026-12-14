@@ -252,7 +252,7 @@ text whatever brought it.
 | Plan | As built | Why |
 |---|---|---|
 | D8: the import gives the live id when the stamps match | pump entries are one bolus / meal within 5 min (`HistoryImport.SAME_PUMP_ENTRY_S`), either order | the marker's stamp text vs the CSV's isn't known until X3; her file has the delivered row up to 4 min after the programmed one, so ±2 min could double |
-| D7 (2): the live channel's current offset | not used | the channel doesn't keep its offset; (1) with CareLink's own readings lines up exactly whenever they overlap, else (3) |
+| D7 (2): the live channel's current offset | the pump clock of the channel's state (`clocks.anchors`, 26 h) that held at the export's newest row (`CareLinkCsv.liveOffset`; cases *the live channel's pump clock…* / *the phone's zone for an export that ends before…*) | first not used ((1) lines up whenever they overlap); 2026-12-14 on the emulator, with the fake's curve (it repeats every 3 h, so (1) never lines up) and the phone on UTC+2 against the pump's UTC+1, (3) put every imported bolus and meal an hour before its live copy: the same meal listed twice. Any day (1) can't line up and the pump's clock isn't the phone's zone does the same |
 | Event markers per X3 | counted, not kept | X3 hasn't said which kinds are her own entries; her file has only *Start / End of the day* |
 | The preamble's period | not read | each row has its time; nothing of the header block is read |
 | Sensor exceptions in *what Sukrara doesn't keep* | one line with the pump events | one line, not two, for rows nobody acts on |

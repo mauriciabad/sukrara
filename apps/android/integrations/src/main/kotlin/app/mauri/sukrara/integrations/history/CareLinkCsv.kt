@@ -56,6 +56,19 @@ object CareLinkCsv {
     /** A pump's clock is never further than this from UTC. */
     private const val MAX_OFFSET_S = 15 * 3600L
 
+    /** How long the live channel keeps an answer's pump clock (its pins' and anchors' 26 h, `CareLinkParse.PIN_KEEP_S`). */
+    private const val LIVE_KEEP_S = 26 * 3600L
+
+    /**
+     * One pump clock of the live CareLink channel (its state's `clocks.anchors`, oldest first): [offsetS] = pump-local −
+     * UTC (s), the newest upload it held for ([lastS], epoch s). It holds from the one before it on (the oldest from
+     * [LIVE_KEEP_S] before its last upload), the newest also after its last upload.
+     */
+    data class LiveClock(
+        val offsetS: Long,
+        val lastS: Long,
+    )
+
     /** A reading or entry in the device's newest clock (epoch s read as if it were UTC). */
     data class LocalReading(
         val local: Long,
@@ -431,13 +444,30 @@ object CareLinkCsv {
     /**
      * The device's clock offset from UTC (s, pump-local − UTC): the whole minutes most of its last day's readings agree on
      * with the same value already stored ([stored], any source, within a minute either side), when at least
-     * [MIN_MATCHES] do and no other offset comes close; else [zone]'s offset at the device's newest row.
+     * [MIN_MATCHES] do and no other offset comes close; else the live channel's pump clock that held at the device's
+     * newest row ([live], docs/52 D7 (2)); else [zone]'s offset at that row. The phone's zone is the last guess: a pump
+     * set by hand an hour off it would place every bolus an hour off its live copy, a second time.
      */
     fun anchor(
         device: Device,
         stored: List<Reading>,
         zone: ZoneId,
-    ): Long = lined(device, stored, zone) ?: zoneOffset(device, zone)
+        live: List<LiveClock> = emptyList(),
+    ): Long = lined(device, stored, zone) ?: liveOffset(device, live) ?: zoneOffset(device, zone)
+
+    /** The [live] pump clock (pump-local − UTC, s) that held at the device's newest row; null when none reaches it. */
+    fun liveOffset(
+        device: Device,
+        live: List<LiveClock>,
+    ): Long? {
+        var from = (live.firstOrNull() ?: return null).lastS - LIVE_KEEP_S
+        for ((i, c) in live.withIndex()) {
+            val at = device.newest - c.offsetS
+            if (at >= from && (at <= c.lastS || i == live.lastIndex)) return c.offsetS
+            from = c.lastS
+        }
+        return null
+    }
 
     private fun zoneOffset(
         device: Device,

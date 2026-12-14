@@ -126,6 +126,29 @@ class CareLinkImportTest {
         }
 
     @Test
+    fun `a pump the readings can't line up takes the live channel's clock, its meal once and not an hour apart`() =
+        runBlocking {
+            // the pump on UTC+1, the phone on UTC+2: the phone's zone would place the meal an hour before its live copy
+            val clock = FakeClock(Instant.parse("2026-12-13T00:00:00Z"), ZoneId.of("Asia/Nicosia"))
+            val at = Instant.parse("2026-12-12T14:06:00Z")
+            for ((id, kind, amount) in listOf(
+                Triple("live-bolus", TreatmentKind.RapidInsulin, 6.5),
+                Triple("live-meal", TreatmentKind.Carbs, 55.0),
+            )) {
+                treatments.upsertIfNewer(
+                    TreatmentRecord(
+                        Treatment(id, kind, amount, at, "", at, false, TreatmentOrigin.Phone),
+                        via = TreatmentRecord.FROM_CARELINK,
+                    ),
+                )
+            }
+            val live = listOf(CareLinkCsv.LiveClock(3600, Instant.parse("2026-12-12T20:01:20Z").epochSecond))
+            val importer = HistoryImporter(store, { null }, clock, Dispatchers.Unconfined, pause = {}, liveClocks = { live })
+            importer.importFile(csv("the live channel's pump clock"))
+            assertEquals(listOf("live-bolus", "live-meal"), treatments.all.map { it.treatment.id }.sorted())
+        }
+
+    @Test
     fun `one file that isn't a glucose file refuses them all, nothing added`() =
         runBlocking {
             val importer = importer()

@@ -60,6 +60,7 @@ import app.mauri.sukrara.integrations.healthconnect.HealthConnectSync
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectViewModel
 import app.mauri.sukrara.integrations.healthconnect.PlatformHealth
 import app.mauri.sukrara.integrations.history.CareLinkAccess
+import app.mauri.sukrara.integrations.history.CareLinkCsv
 import app.mauri.sukrara.integrations.history.CareLinkImportProgress
 import app.mauri.sukrara.integrations.history.CareLinkOnline
 import app.mauri.sukrara.integrations.history.HistoryImporter
@@ -513,6 +514,13 @@ class IntegrationsModule(
                     .clocks.ambiguousUntilS
                     .takeIf { it > 0 }
                     ?.let(Instant::ofEpochSecond)
+            },
+            // the channel's offsets are UTC − pump-local (what it adds to a stamp); the import's are pump-local − UTC
+            liveClocks = {
+                careLinkState.data
+                    .first()
+                    .clocks.anchors
+                    .map { CareLinkCsv.LiveClock(-it.offsetS, it.lastS) }
             },
         )
 

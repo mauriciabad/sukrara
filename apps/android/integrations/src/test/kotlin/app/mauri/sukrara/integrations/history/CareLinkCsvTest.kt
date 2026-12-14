@@ -47,7 +47,12 @@ class CareLinkCsvTest {
                     Reading(Instant.ofEpochSecond(r[0].jsonPrimitive.long), r[1].jsonPrimitive.int, null, SourceId.CareLink)
                 }
             val zone = ZoneId.of(c.str("zone"))
-            val offsets = parsed.devices.associate { it.serial to CareLinkCsv.anchor(it, stored, zone) }
+            val live =
+                c["live"]!!.jsonArray.map {
+                    val l = it.jsonArray
+                    CareLinkCsv.LiveClock(l[0].jsonPrimitive.long, l[1].jsonPrimitive.long)
+                }
+            val offsets = parsed.devices.associate { it.serial to CareLinkCsv.anchor(it, stored, zone, live) }
             val expectOffsets = expect["offsets"]!!.jsonObject.mapValues { it.value.jsonPrimitive.long }
             assertEquals("$name: offsets", expectOffsets, offsets)
             val history = CareLinkCsv.place(parsed, offsets)

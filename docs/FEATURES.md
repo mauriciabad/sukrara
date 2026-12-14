@@ -3282,7 +3282,9 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   twice, the row's place in its newest-first section says which pass; readings the new clock wrote for the minutes just
   before a change, a batch written after it, follow its rows a reading's step apart and stay), then that clock's offset is the whole minutes
   most of its last day's readings agree on with the same value stored within a minute (CareLink's or the notification's
-  readings: the same measurement lines up exactly), else the phone's zone at its newest row. Several files at once
+  readings: the same measurement lines up exactly), else the pump clock the live CareLink channel saw at its newest row
+  (within its last 26 h), else the phone's zone there (a pump an hour off the phone's zone would otherwise put every
+  bolus and meal an hour off its live copy, a second time). Several files at once
   (the picker's multiple choice) are one import and one tally; one file that isn't a glucose file refuses them all,
   before anything is added. The file is read in memory; the log says counts only. Setup's *Bring your history back*
   for MiniMed with your own CareLink signed in is *Your history is coming back* ("Your last 90 days come back from

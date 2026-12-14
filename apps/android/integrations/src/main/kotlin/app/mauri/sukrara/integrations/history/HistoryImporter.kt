@@ -180,6 +180,11 @@ class HistoryImporter(
      * a pump is placed only by the readings stored, never by the phone's zone.
      */
     private val leftOut: suspend () -> Instant? = { null },
+    /**
+     * The live CareLink channel's pump clocks (its state's `clocks.anchors`), oldest first: a pump's anchor when the
+     * readings stored can't line it up (docs/52 D7 (2)).
+     */
+    private val liveClocks: suspend () -> List<CareLinkCsv.LiveClock> = { emptyList() },
     /** The last import's outcome (typed state file `history-import-last`): Import history shows it after its card. */
     private val last: StateStore<LastImport> = InMemoryLastImport(),
     /**
@@ -591,16 +596,18 @@ class HistoryImporter(
     private var unplaced = false
 
     /**
-     * Each pump's clock offset (docs/52 D7): by the readings stored around its last day, else the phone's zone; after a
-     * recent pump clock change (the live channel left a span out) by the stored readings only, else the pump is left out.
+     * Each pump's clock offset (docs/52 D7): by the readings stored around its last day, else the live channel's pump
+     * clock, else the phone's zone; after a recent pump clock change (the live channel left a span out) by the stored
+     * readings only, else the pump is left out.
      */
     private suspend fun anchors(parsed: CareLinkCsv.Parsed): Map<String, Long> {
         val doubt = leftOut()?.let { it > clock.now() - CLOCK_DOUBT } == true
+        val live = if (doubt) emptyList() else liveClocks()
         return parsed.devices
             .mapNotNull { d ->
                 val newest = Instant.ofEpochSecond(d.newest)
                 val stored = store.storedReadings(newest - ANCHOR_REACH - Duration.ofDays(1), newest + ANCHOR_REACH)
-                val offset = if (doubt) CareLinkCsv.lined(d, stored, clock.zone) else CareLinkCsv.anchor(d, stored, clock.zone)
+                val offset = if (doubt) CareLinkCsv.lined(d, stored, clock.zone) else CareLinkCsv.anchor(d, stored, clock.zone, live)
                 if (offset == null) {
                     unplaced = true
                     log("import carelink: a pump's clock can't be told yet (a clock change): left out")

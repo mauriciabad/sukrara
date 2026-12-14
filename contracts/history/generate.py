@@ -269,12 +269,13 @@ def sensor_day(p, start, n, first=110, step=5):
 CASES = []
 
 
-def case(name, x, zone, offsets, stored=None, note=""):
+def case(name, x, zone, offsets, stored=None, note="", live=None):
     CASES.append({
         "name": name,
         "note": note,
         "zone": zone,
         "stored": stored or [],
+        "live": live or [],
         "csv": x.text(),
         "expect": result(x, offsets),
     })
@@ -449,6 +450,31 @@ for name, delta, zone, newest in (("forward", 3600, "Asia/Nicosia", 7200), ("bac
          zone, {"NG0000011X": newest},
          note="rows the new clock wrote for minutes before the change follow its rows without a gap; past them, an "
               "hour set back shows as the times jumping up again")
+
+# 12. Readings that can't line the pump's clock up (a curve that repeats every 3 hours, as the fake's: every 3-hour
+#     shift agrees almost as well), the pump on UTC+1, the phone on UTC+2 (Nicosia): the live channel's pump clock
+#     places it, never the phone's zone (an hour off: each bolus a second time beside the live one, docs/52 D7 (2)).
+#     The same file ending more than 26 h before the live clock's last upload (an older window): the zone, as before.
+for name, live_last, expect in (("the live channel's pump clock when the readings can't line it up", "2026-12-12T20:01:20Z", 3600),
+                                ("the phone's zone for an export that ends before the live channel's clocks",
+                                 "2026-12-14T00:00:00Z", 7200)):
+    x = Export()
+    p = Pump(x, "NG0000012X", Clock(3600))
+    t0 = utc("2026-12-12T12:04:00Z")
+    for i in range(96):
+        t = t0 + timedelta(minutes=5 * i)
+        p.sg(t.strftime("%Y-%m-%dT%H:%M:%SZ"), round(130 + 70 * math.sin(2 * math.pi * epoch(t) / 10800)))
+    p.wizard("2026-12-12T14:06:00Z", 55)
+    p.bolus("2026-12-12T14:06:00Z", 6.5, source="CLOSED_LOOP_BG_CORRECTION_AND_FOOD_BOLUS", lasts_s=40)
+    p.write()
+    stored = [[epoch(t), v] for t, v in x.readings]
+    case(name, x, "Asia/Nicosia", {"NG0000012X": expect}, stored=stored, live=[[3600, epoch(utc(live_last))]],
+         note="'live' = the live CareLink channel's pump clocks, oldest first: [pump-local minus UTC (s), the last upload "
+              "it held for (epoch s)]; one holds from the one before (the oldest: 26 h before its last upload) on, the "
+              "newest also after its last upload")
+    if expect != 3600:  # placed on the phone's zone: every row as far off as the zone is from the pump's clock
+        e = CASES[-1]["expect"]
+        shift_device(CASES[-1], {t for t, _ in e["readings"]} | {t for _, _, t in e["entries"]}, 3600 - expect)
 
 # Files that aren't CareLink's export: never read as one.
 NOT_CARELINK = [
@@ -777,8 +803,12 @@ def main():
             "CareLink's Data export (CSV) → what Import history keeps (docs/52 D5, D7, 'What maps to what'). Each case:",
             "'csv' = a synthetic export (Example;Alex, made-up serials; the measured layout and its variants);",
             "'zone' = the phone's zone; 'stored' = readings already on the phone ([epoch s, mg/dL], any source);",
+            "'live' = the live channel's pump clocks, oldest first ([pump-local minus UTC s, the last upload it held",
+            "for, epoch s]; each holds from the one before on, the oldest from 26 h before its last upload, the newest",
+            "also after it);",
             "'expect': 'offsets' = each device's anchor (pump-local minus UTC, s: the offset most of its last day's",
-            "readings agree on with the same value stored within 2 min, else the phone's zone at its newest row), then",
+            "readings agree on with the same value stored within 2 min, else the live CareLink channel's pump clock",
+            "that holds at its newest row ('live', below), else the phone's zone at its newest row), then",
             "'readings' [epoch s, mg/dL] (mmol/L x 18.0182, rounded) and 'entries' [kind, amount, epoch s] (a bolus at",
             "its programmed row's time with the delivered dose, summed over a dual wave's parts; the wizard's carbs in",
             "grams), 'pumpEvents' = Pump and Aggregated rows nothing was kept from (automatic insulin, unknown sources,",
