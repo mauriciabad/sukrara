@@ -30,7 +30,7 @@ width of each label fits the width model. A case: `name`; optional `locale` (`es
 (`k`: rapid | long | carbs | note; times relative to "now"). Optional `marks` (Treatments on the graph): absent = the defaults (carbs: point
 only), `"all"` = every part of every kind, or `{kind: [point, line, amount, time]}` (missing kinds = their default). Optional
 `fontScale` (the system font size, absent = 1): the chart's text scale is it capped to 1…1.3 (`GlucoseGraph.textScale`):
-the labels, their rows and the side columns' widest labels grow by it; the geometry (marker spacing, the gap between labels, the 90 dp second-row threshold) doesn't. Optional `hourDent` (a pump card: `PumpDent.hourX`, dp): the axis row up to it is the badge stack's, so a label there slides clear of it instead of being cut. The file's `pctLabel` and `valueLabel` stand in for the widest
+the labels, their rows and the side columns' widest labels grow by it; the geometry (marker spacing, the gap between labels, the 90 dp second-row threshold) doesn't. A treatment's optional `look` (a pump entry, `MarkLook`: `unconfirmed` the ball pile, its amount with a ?; `meal-less|usual|more` a meal's level, its word) gives its own label words, shown whatever the kind's label settings (`pump/marks.json`). Optional `hourDent` (a pump card: `PumpDent.hourX`, dp): the axis row up to it is the badge stack's, so a label there slides clear of it instead of being cut. The file's `pctLabel` and `valueLabel` stand in for the widest
 % label and the widest value on the right (dp; the real ones are measured with the drawing font): each side column is
 it plus the gap of `layout/rules.json` on each side. `expect`:
 

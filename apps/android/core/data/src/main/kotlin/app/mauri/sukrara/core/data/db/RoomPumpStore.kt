@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.pump.DeliveryInterval
 import app.mauri.sukrara.core.model.pump.DeliveryKind
 import app.mauri.sukrara.core.model.pump.IobCounts
 import app.mauri.sukrara.core.model.pump.IobPoint
+import app.mauri.sukrara.core.model.pump.MealSize
 import app.mauri.sukrara.core.model.pump.ModeBy
 import app.mauri.sukrara.core.model.pump.ModeKind
 import app.mauri.sukrara.core.model.pump.PartBy
@@ -176,6 +177,7 @@ class RoomPumpStore(
                 bolusEnd = status?.bolus?.end,
                 bolusEnded = status?.bolus?.ended?.id,
                 bolusT = status?.bolus?.t,
+                bolusMeal = status?.bolus?.meal?.id,
                 uncertain = status?.uncertain,
                 alarmKind = status?.alarm?.kind?.id,
                 alarmCode = status?.alarm?.code,
@@ -232,6 +234,7 @@ class RoomPumpStore(
                             bolusEnd,
                             BolusEnd.of(bolusEnded),
                             it,
+                            MealSize.of(bolusMeal),
                         )
                     },
                 uncertain = uncertain ?: false,

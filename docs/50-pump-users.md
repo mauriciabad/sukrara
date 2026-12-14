@@ -552,8 +552,8 @@ her:
 - **Mute lines and insulin flowing** are renderer switches (`GraphStyle.pumpMuteLines`, `pumpFlow`, both off for
   pump cards); S1 makes them settings.
 - **VoiceOver / TalkBack** add "Active insulin 6.2 units, pump holding insulin back" after the chart's summary.
-- **Not yet:** the bands (G4), the alert icons and the ball pile on the treatment row (G5), the badge stack and the
-  dent (G6, landed below, with the area's fade-in at the dent's edge), Android's widgets reading the hub (G7).
+- **Not yet:** Android's widgets reading the hub (G7); the bands landed with G4, the treatment row's marks with G5,
+  the badge stack and the dent with G6 (below, with the area's fade-in at the dent's edge).
 
 **G4, the mode bands (landed, reachable through the debug synthetic pump):** both apps tint the chart's background
 over each state's time as the bands table says, deciding every case of
@@ -614,6 +614,32 @@ pump card's hour-row label slides clear of the sensor badge (`labels.json`, `hou
 - **Not yet:** Android's widgets, notification and lock screen don't read the hub (G7); the reminders, *Changed now* and
   the Pump page (S3); a setting for what the drop and battery say (S1).
 
+**G5, the treatment row's pump marks (landed, reachable through the debug synthetic pump):** both apps draw the
+unconfirmed bolus's ball pile, the meal sizes' level icons with their words and the alarm icons on the treatment row,
+deciding every case of [`contracts/graph/pump/marks.json`](../contracts/graph/pump/marks.json) and the pump cases of
+`labels/labels.json` the same; both join the treatment icon set (the list badges draw them). Decided for her:
+
+- **Pump entries, not treatments.** The pile and a meal's size come from the pump's status (`PumpBolus.phase` /
+  `ended` uncertain, the new `PumpBolus.meal`: `mealSize` less / usual / more) as the chart's `PumpChart.entries`;
+  they never become treatments, so nothing counts them, the last-treatment slot never shows them and no alert rule
+  can be quieted by them (L1's guard holds by construction: alerts read only treatments). An entry with a
+  treatment's id replaces that treatment's marker, the way for S4 / I2 to show a stored bolus as unconfirmed.
+- **The pile's label is what she asked for** (programmed, else the estimate delivered so far) with a "?", "?" alone
+  when nothing is known; its words and a meal's word show wherever the entry shows, even with the kind's amounts or
+  labels off, since they are what the mark says.
+- **The alarm icons** (Material Symbols `report`, `sensors_off`, `remove_moderator`, matching the app's other
+  Material icons rather than the prototype's SF Symbols): the pump stopping insulin is every alarm that stops it
+  (delivery stopped, occlusion, no insulin, an empty battery, a detached site, an expired pod), red; the sensor's
+  signal lost (a new alarm kind, `sensor_signal`: the 780G reads the sensor itself) and the automation asking (BG
+  required, automation exited) in soft grey. Icons under one icon apart merge, the most serious kept; each steps right
+  past the row's markers (an icon on a bolus would hide it). The row appears for them even with no treatment in the
+  window, also where the surface hides treatments.
+- **Carbs ride only on pump cards** (within 3 min of a bolus, a pile too); everyone else's chart keeps both markers.
+- **VoiceOver / TalkBack** add the newest unconfirmed bolus and the most serious alarm in the chart's window.
+- **Not yet:** older unconfirmed boluses and meals need the stored bolus details (S4 / I2); CareLink's unknown-type
+  boluses stay off the chart until I2 shows them as piles (an `UNDETERMINED` record becomes an entry, never a
+  treatment); the mute-line setting comes with S1.
+
 **L1, automatic doses and *Take insulin* (landed; the guard reaches people now through MiniMed, Nightscout and the
 Tidepool import):** automatic doses never quiet an alert and *Take insulin* hides while the pump corrects
 ([alerts SPEC](../contracts/alerts/SPEC.md) §2 "Automatic doses", timelines `scenarios/pump.txt`; the pill's cases in
@@ -661,6 +687,8 @@ rows; the help guide.
 | Live Update B (named) and C (state in the title); the title from 1 h | A is the header in text; Android's own chronometer counts long states |
 | The chip with a stop icon or always "124 2.4u" | the icon hides the trend; the pair breaks in mmol/L and beside a second chip (it stays a setting) |
 | The plaster, outline circles and twisted tubes as the set icon | read as the sensor's ring, "∞" or "oa" |
+| A dashed ▼ outline for an unconfirmed bolus; a plate with a portion dot, dots at three sizes, a bowl for meal sizes | the pile reads as "not one dose yet"; "usual" equalled a normal carbs dot, the bowl was unreadable at chart size (the owner picked the level) |
+| Alert ticks or icons along the plot's top edge, every alert by severity | only what the curve can't show, on the treatment row where the eye already looks for events |
 
 ## Decisions for the owner
 

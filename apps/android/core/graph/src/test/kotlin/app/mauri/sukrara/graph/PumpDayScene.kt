@@ -215,15 +215,37 @@ internal object PumpDayScene {
         )
     }
 
-    /** The card's pump input for [states]: the shape's numbers as the hub would give them, and the chart. */
+    /**
+     * The card's pump input for [states]: the shape's numbers as the hub would give them, and the chart. "marks" adds
+     * the treatment row's pump marks (docs/54 G5): a bolus the pump hasn't confirmed at 18:10 (1.5u), a meal announced
+     * as usual at 16:30, the sensor's signal lost at 16:05, the pump stopped at 17:20 and a fingerstick asked at 18:35.
+     */
     fun card(states: Set<String> = emptySet()): PumpCard {
         val s = state(states)
+        val chart = PumpFloor.chart(s, NOW)
         return PumpCard(
             t = NOW,
             iob = s.status!!.iob!!.units,
             rate = 0.57,
             usual = 0.57,
-            chart = PumpFloor.chart(s, NOW),
+            chart =
+                if ("marks" !in states) {
+                    chart
+                } else {
+                    chart.copy(
+                        entries =
+                            listOf(
+                                PumpEntry("u", NOW - 50 * MIN, MarkLook.UNCONFIRMED, 1.5),
+                                PumpEntry("m", NOW - 150 * MIN, MarkLook.MEAL_USUAL),
+                            ),
+                        alarms =
+                            listOf(
+                                ChartAlarm(NOW - 175 * MIN, AlarmIcon.SIGNAL),
+                                ChartAlarm(NOW - 100 * MIN, AlarmIcon.STOPPED),
+                                ChartAlarm(NOW - 25 * MIN, AlarmIcon.AUTOMATION),
+                            ),
+                    )
+                },
         )
     }
 }

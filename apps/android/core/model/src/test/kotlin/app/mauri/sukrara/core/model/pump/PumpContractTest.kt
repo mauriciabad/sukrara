@@ -170,6 +170,7 @@ class PumpContractTest {
                 "modeBy" to ModeBy.entries.map { it.id },
                 "bolusPhase" to BolusPhase.entries.map { it.id },
                 "bolusEnd" to BolusEnd.entries.map { it.id },
+                "mealSize" to MealSize.entries.map { it.id },
                 "alarm" to AlarmKind.entries.map { it.id },
                 "flow" to PumpFlow.entries.map { it.id },
                 "override" to OverrideKind.entries.map { it.id },

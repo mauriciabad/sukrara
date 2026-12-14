@@ -106,6 +106,7 @@ import Testing
             "modeBy": ModeBy.allCases.map(\.rawValue),
             "bolusPhase": BolusPhase.allCases.map(\.rawValue),
             "bolusEnd": BolusEnd.allCases.map(\.rawValue),
+            "mealSize": MealSize.allCases.map(\.rawValue),
             "alarm": AlarmKind.allCases.map(\.rawValue),
             "flow": PumpFlow.allCases.map(\.rawValue),
             "override": OverrideKind.allCases.map(\.rawValue),

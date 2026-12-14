@@ -208,6 +208,9 @@ enum class AlarmKind(
 
     /** A fingerstick restores automation (the 780G's "BG required" in Safe Basal). */
     BgRequired("bg_required"),
+
+    /** The sensor's signal lost: a pump that reads the sensor itself (780G) says it. */
+    SensorSignal("sensor_signal"),
     Other("other"),
     ;
 
@@ -307,7 +310,10 @@ data class PumpBattery(
     val t: Long,
 )
 
-/** The bolus now: delivered of programmed, the extended part, estimated or reported, how it ended. */
+/**
+ * The bolus now: delivered of programmed, the extended part, estimated or reported, how it ended, and the meal she
+ * announced with it by size ([meal], null = none).
+ */
 data class PumpBolus(
     val phase: BolusPhase,
     val delivered: Double? = null,
@@ -319,7 +325,22 @@ data class PumpBolus(
     val end: Long? = null,
     val ended: BolusEnd? = null,
     val t: Long,
+    val meal: MealSize? = null,
 )
+
+/** A meal announced by size, not grams (iLet, Medtrum, Diabeloop): less, usual or more than she usually eats. */
+enum class MealSize(
+    val id: String,
+) {
+    Less("less"),
+    Usual("usual"),
+    More("more"),
+    ;
+
+    companion object {
+        fun of(id: String?): MealSize? = entries.firstOrNull { it.id == id }
+    }
+}
 
 /** A pump alarm: its kind, the pump's own code, raised and cleared. */
 data class PumpAlarm(

@@ -57,22 +57,28 @@ public struct StateSpan: Hashable, Sendable, Codable {
     }
 }
 
-/// What the chart draws of the pump (docs/54 G3, G4): the pump's own active insulin as stored (a gap stays a gap), the
-/// floor line's segments, the extended boluses' stretches and every state's own spans (the mode bands), decided once
-/// from the hub's state (`PumpFloor.chart`).
+/// What the chart draws of the pump (docs/54 G3, G4, G5): the pump's own active insulin as stored (a gap stays a gap),
+/// the floor line's segments, the extended boluses' stretches, every state's own spans (the mode bands), its entries on
+/// the treatment row (an unconfirmed bolus, an announced meal) and the alarms with an icon there, decided once from the
+/// hub's state (`PumpFloor.chart`).
 public struct PumpChart: Hashable, Sendable, Codable {
     public var iob: [IobPoint]
     public var floor: [FloorSegment]
     public var extended: [ExtendedSpan]
     public var states: [StateSpan]
+    public var entries: [PumpEntry]
+    public var alarms: [ChartAlarm]
 
     public init(
-        iob: [IobPoint] = [], floor: [FloorSegment] = [], extended: [ExtendedSpan] = [], states: [StateSpan] = []
+        iob: [IobPoint] = [], floor: [FloorSegment] = [], extended: [ExtendedSpan] = [], states: [StateSpan] = [],
+        entries: [PumpEntry] = [], alarms: [ChartAlarm] = []
     ) {
         self.iob = iob
         self.floor = floor
         self.extended = extended
         self.states = states
+        self.entries = entries
+        self.alarms = alarms
     }
 }
 
@@ -83,11 +89,14 @@ public enum PumpFloor {
     static let holdS = PumpRate.holdS
 
     public static func chart(_ state: PumpState, now: Int64) -> PumpChart {
-        guard let st = state.status else { return PumpChart(iob: state.iob) }
+        guard let st = state.status else {
+            return PumpChart(iob: state.iob, alarms: PumpMarks.alarms(state.alarms, status: nil))
+        }
         let decided = decide(
             st, slots: state.slots, intervals: state.intervals, modes: state.modes, iob: state.iob, now: now)
         return PumpChart(
-            iob: state.iob, floor: decided.floor, extended: extended(st.bolus, now: now), states: decided.states)
+            iob: state.iob, floor: decided.floor, extended: extended(st.bolus, now: now), states: decided.states,
+            entries: PumpMarks.entries(st), alarms: PumpMarks.alarms(state.alarms, status: st.alarm))
     }
 
     /// The extended bolus's slow part the status knows (running, or finished with its slow part).

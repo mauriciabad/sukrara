@@ -468,7 +468,9 @@ enum A11y {
             style.graph?.axisLabels == true
             ? data.pump.map { PumpBadges.items($0.parts, words: w).map(\.spoken) } ?? [] : []
         let chart = style.graph.map { chart(data, $0, words: w) }
-        let pump = style.graph == nil ? nil : data.pump.flatMap { PumpArea.spoken($0, now: Int64(now), words: w) }
+        let pump = style.graph.flatMap { g in
+            data.pump.flatMap { PumpArea.spoken($0, now: Int64(now), window: Int64(g.window), words: w) }
+        }
         return sentences(
             [first].compactMap { $0 } + spoken + [life].compactMap { $0 } + parts + [chart, pump].compactMap { $0 }, w)
     }

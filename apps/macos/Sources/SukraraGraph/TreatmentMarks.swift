@@ -7,8 +7,11 @@ import Foundation
 import SukraraCore
 
 enum TreatmentMarks {
+    /// The kind a marker name draws in: a look's (`MarkLook`: the pile is insulin, a meal is carbs), else itself.
+    static func kindOf(_ k: String) -> String { MarkLook(rawValue: k)?.kind ?? k }
+
     static func color(_ k: String, dark: Bool) -> CGColor {
-        switch k {
+        switch kindOf(k) {
         case "rapid": GraphPalette.hex(dark ? 0x8AB4FF : 0x1A62D6)
         case "long": GraphPalette.hex(dark ? 0xC9B0FF : 0x6D45C4)
         // light #A65A00: white on it 5.1:1 (#C86E00 was 3.7:1, UX review F5; Android TreatmentMarks.palette)
@@ -21,7 +24,7 @@ enum TreatmentMarks {
     /// that tint (the kind's own colour is 4.3:1 or less there, UX review F5). Dark theme: the kind's colour (≥ 5.6:1).
     static func tonalInk(_ k: String, dark: Bool) -> CGColor {
         if dark { return color(k, dark: true) }
-        return switch k {
+        return switch kindOf(k) {
         case "rapid": GraphPalette.hex(0x1550B4)
         case "long": GraphPalette.hex(0x5A32A8)
         case "carbs": GraphPalette.hex(0x8A4A00)
@@ -43,6 +46,18 @@ enum TreatmentMarks {
         }
     }
     static func amount(_ m: GraphMark, locale: Locale) -> String? { amount(k: m.k, a: m.a, locale: locale) }
+
+    /// A pump entry's own words (`MarkLook`): the pile's amount with a "?" ("1.5u?", "?" when unknown), a meal's size
+    /// ("usual"); nil = none (a treatment: its `amount`).
+    static func own(_ m: GraphMark, _ look: MarkLook?, words: CardWords) -> String? {
+        switch look {
+        case nil: nil
+        case .unconfirmed?: (m.a > 0 ? AmountText.units(m.a, locale: words.locale) : "") + "?"
+        case .mealLess?: words.marks.meal(.less)
+        case .mealUsual?: words.marks.meal(.usual)
+        case .mealMore?: words.marks.meal(.more)
+        }
+    }
 
     /// Whether `amount` writes one for `m` (not a note).
     static func hasAmount(_ m: GraphMark) -> Bool { m.k == "rapid" || m.k == "long" || m.k == "carbs" }
@@ -74,6 +89,30 @@ enum TreatmentMarks {
         case "carbs":
             ctx.setFillColor(c)
             ctx.fillEllipse(in: CGRect(x: x - r * 0.8, y: y - r * 0.8, width: r * 1.6, height: r * 1.6))
+        // a bolus the pump hasn't confirmed (MarkLook.unconfirmed): the ▼'s outline built from a 3-2-1 pile of balls
+        // 0.25 of `r`, same box and centre as the ▼ (docs/50 "Treatments")
+        case "unconfirmed":
+            ctx.setFillColor(c)
+            let b = r * 0.25, dx = r * 0.64, dy = dx * 0.866, top = y - r * 0.48
+            for (row, n) in [3, 2, 1].enumerated() {
+                let cy = top + CGFloat(row) * dy
+                for i in 0..<n {
+                    let cx = x + (CGFloat(i) - CGFloat(n - 1) / 2) * dx
+                    ctx.fillEllipse(in: CGRect(x: cx - b, y: cy - b, width: 2 * b, height: 2 * b))
+                }
+            }
+        // a meal announced by size (MarkLook.meal*): the level, a plate ring filled from the bottom a third, two
+        // thirds or full (docs/50 "Treatments", the owner's pick)
+        case "meal-less", "meal-usual", "meal-more":
+            let w = r * 0.2, ro = r * 0.92
+            ctx.setStrokeColor(c); ctx.setLineWidth(w)
+            ctx.strokeEllipse(in: CGRect(x: x - ro + w / 2, y: y - ro + w / 2, width: 2 * ro - w, height: 2 * ro - w))
+            let inner = ro - w - r * 0.12
+            let h = 2 * inner * (k == "meal-less" ? 1.0 / 3 : k == "meal-usual" ? 2.0 / 3 : 1)
+            ctx.addEllipse(in: CGRect(x: x - inner, y: y - inner, width: 2 * inner, height: 2 * inner))
+            ctx.clip()
+            ctx.setFillColor(c)
+            ctx.fill(CGRect(x: x - inner, y: y + inner - h, width: 2 * inner, height: h))
         // the "Replace sensor" pill (StatusBadge.replaceSensor): the Libre sensor disc, a ring with a centre dot
         case "sensor":
             ctx.setStrokeColor(c); ctx.setLineWidth(r * 0.26)
@@ -146,9 +185,11 @@ enum TreatmentMarks {
     static func layout(
         _ marks: [GraphMark], x: (TimeInterval) -> CGFloat, now: TimeInterval?, minX: CGFloat, maxX: CGFloat,
         lanes: Int, d: CGFloat, show: MarkShow = .defaults, words: CardWords, textScale: CGFloat = 1,
-        reserve: CGFloat? = nil
+        reserve: CGFloat? = nil,
+        looks: [String: MarkLook] = [:]
     ) -> Layout {
-        let items = marks.filter { hasAmount($0) && order[$0.k] != nil && show.label($0.k) }
+        // a pump entry's own words show wherever the entry does (the "?" and the meal's size are what it says)
+        let items = marks.filter { hasAmount($0) && order[$0.k] != nil && (show.label($0.k) || looks[$0.id] != nil) }
             .sorted { ($0.t, order[$0.k]!, $0.a, $0.id) < ($1.t, order[$1.k]!, $1.a, $1.id) }
         var groups: [[GraphMark]] = []
         for m in items {
@@ -164,8 +205,10 @@ enum TreatmentMarks {
         var labels: [Label] = [], dropped: [[GraphMark]] = []
         for g in groups.sorted(by: { $0.last!.t > $1.last!.t }) {
             let members = g.sorted { (order[$0.k]!, $0.t, $0.a, $0.id) < (order[$1.k]!, $1.t, $1.a, $1.id) }
-            let shownAmounts = members.filter { show.has($0.k, MarkShow.amount) }
-            let amounts = shownAmounts.compactMap { amount($0, locale: words.locale) }
+            let shownAmounts = members.filter { show.has($0.k, MarkShow.amount) || looks[$0.id] != nil }
+            let amounts = shownAmounts.compactMap {
+                own($0, looks[$0.id], words: words) ?? amount($0, locale: words.locale)
+            }
             // the time once, since the newest member that wants it
             let timeOf = g.last { show.has($0.k, MarkShow.time) }
             let time = timeOf.flatMap { m in now.map { words.duration($0 - m.t) } }
@@ -224,7 +267,7 @@ enum TreatmentMarks {
         _ ctx: CGContext, _ marks: [GraphMark], x: (TimeInterval) -> CGFloat, left: CGFloat, right: CGFloat,
         bottom: CGFloat, dark: Bool, d: CGFloat, layout: Layout?, base0: CGFloat, base1: CGFloat, sep sepColor: CGColor,
         now: TimeInterval? = nil, muteUntil: ((GraphMark) -> TimeInterval?)? = nil, show: MarkShow = .defaults,
-        textScale: CGFloat = 1, badgeEnd: CGFloat? = nil
+        textScale: CGFloat = 1, badgeEnd: CGFloat? = nil, looks: [String: MarkLook] = [:], ride: Bool = false
     ) {
         let items = marks.filter { order[$0.k] != nil }.map { ($0, x($0.t)) }.filter {
             $0.1 >= left - 1 && $0.1 <= right + 1
@@ -262,8 +305,9 @@ enum TreatmentMarks {
                 ctx.restoreGState()
             }
         }
-        for (m, px) in back where show.has(m.k, MarkShow.point) {
-            marker(ctx, m.k, x: px, y: cy, r: 4.5 * d, color: color(m.k, dark: dark))
+        // a pump card's carbs ride on their bolus's ▼ (● only for carbs alone: docs/50 "The chart")
+        for (m, px) in back where show.has(m.k, MarkShow.point) && !(ride && PumpMarks.rides(m, marks, looks: looks)) {
+            marker(ctx, looks[m.id]?.rawValue ?? m.k, x: px, y: cy, r: 4.5 * d, color: color(m.k, dark: dark))
         }
 
         guard let layout, !layout.labels.isEmpty else { return }
@@ -301,9 +345,10 @@ enum TreatmentMarks {
 
 extension GlucoseCard {
     /// A treatment kind's badge for places that list entries (the Treatments window): THE chart's marker (`marker`:
-    /// rapid ▼ filled, long ▽ outlined, carbs ●, note ◆) in the kind's tonal ink on a circle of its tonal tint, the
-    /// colours of the card's taken (tonal) pill (`StatusBadge.colors`). `kind` = rapid | long | carbs | note; `size`
-    /// points square, `scale` pixels per point.
+    /// rapid ▼ filled, long ▽ outlined, carbs ●, note ◆, and a pump entry's look: the unconfirmed bolus's ball pile, a
+    /// meal's level) in the kind's tonal ink on a circle of its tonal tint, the colours of the card's taken (tonal) pill
+    /// (`StatusBadge.colors`). `kind` = rapid | long | carbs | note | a `MarkLook` id; `size` points square, `scale`
+    /// pixels per point.
     public static func treatmentBadge(kind: String, size: CGFloat, scale: CGFloat = 2, dark: Bool) -> CGImage? {
         let px = max(4, Int(size * scale))
         guard
@@ -316,11 +361,12 @@ extension GlucoseCard {
         ctx.translateBy(x: 0, y: CGFloat(px))
         ctx.scaleBy(x: scale, y: -scale)
         let (tint, ink) = StatusBadge.colors(
-            StatusBadge.Look(kind: kind, text: "", short: "", tonal: true), dark: dark, knockout: false)
+            StatusBadge.Look(kind: TreatmentMarks.kindOf(kind), text: "", short: "", tonal: true), dark: dark,
+            knockout: false)
         ctx.setFillColor(tint)
         ctx.fillEllipse(in: CGRect(x: 0, y: 0, width: size, height: size))
         // a drop's area sits above its box's centre: nudged down so it looks centred in the circle
-        let dy: CGFloat = kind == "rapid" || kind == "long" ? size * 0.03 : 0
+        let dy: CGFloat = kind == "rapid" || kind == "long" || kind == "unconfirmed" ? size * 0.03 : 0
         TreatmentMarks.marker(ctx, kind, x: size / 2, y: size / 2 + dy, r: size * 0.26, color: ink)
         return ctx.makeImage()
     }

@@ -81,7 +81,14 @@ public enum AlarmKind: String, CaseIterable, Sendable, Codable {
     case pumpLinkLost = "pump_link_lost"
     /// A fingerstick restores automation (the 780G's "BG required" in Safe Basal).
     case bgRequired = "bg_required"
+    /// The sensor's signal lost: a pump that reads the sensor itself (780G) says it.
+    case sensorSignal = "sensor_signal"
     case other
+}
+
+/// A meal announced by size, not grams (iLet, Medtrum, Diabeloop): less, usual or more than she usually eats.
+public enum MealSize: String, CaseIterable, Sendable, Codable {
+    case less, usual, more
 }
 
 /// What the insulin is doing now (`PumpRate.flow`); the shape's rate is 0 for every value but `flowing`.
@@ -188,10 +195,13 @@ public struct PumpBolus: Hashable, Sendable, Codable {
     public var end: Int64?
     public var ended: BolusEnd?
     public var t: Int64
+    /// The meal she announced with it by size, nil = none.
+    public var meal: MealSize?
 
     public init(
         phase: BolusPhase, delivered: Double? = nil, programmed: Double? = nil, extUnits: Double? = nil,
-        extMinutes: Int? = nil, estimated: Bool = false, end: Int64? = nil, ended: BolusEnd? = nil, t: Int64
+        extMinutes: Int? = nil, estimated: Bool = false, end: Int64? = nil, ended: BolusEnd? = nil, t: Int64,
+        meal: MealSize? = nil
     ) {
         self.phase = phase
         self.delivered = delivered
@@ -202,6 +212,7 @@ public struct PumpBolus: Hashable, Sendable, Codable {
         self.end = end
         self.ended = ended
         self.t = t
+        self.meal = meal
     }
 }
 

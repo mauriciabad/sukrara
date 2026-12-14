@@ -574,7 +574,11 @@ func fixtureSetHasCases(_ set: String) {
             marks, x: { left + CGFloat(($0 - from) / window) * (right - left) }, now: now, minX: 0, maxX: w,
             lanes: lanes,
             d: 1, show: Self.marksOf(c["marks"]), words: c.string("locale") == "es" ? .es : .en, textScale: scale,
-            reserve: c.number("hourDent").map { CGFloat($0) })
+            reserve: c.number("hourDent").map { CGFloat($0) },
+            looks: Dictionary(
+                uniqueKeysWithValues: (c["treatments"] as? [[String: Any]] ?? []).compactMap { o in
+                    (o["look"] as? String).flatMap(MarkLook.init).map { (o["id"] as? String ?? "", $0) }
+                }))
         let got = lay.labels.sorted { $0.left + $0.w / 2 < $1.left + $1.w / 2 }
         // the width model holds the real text (SF Pro) of every label
         let bold = Ink.font(TreatmentMarks.labelSize * scale, .bold)

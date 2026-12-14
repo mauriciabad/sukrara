@@ -220,4 +220,13 @@
         <item quantity="other">quedan %1$s</item>
     </plurals>
     <string name="a11y_part_charging">cargando</string>
+    <!-- The pump's marks on the treatment row (PumpMarks): a meal announced by size, drawn under its icon; what
+         TalkBack says of an unconfirmed bolus and of the alarm icons -->
+    <string name="meal_less">menos</string>
+    <string name="meal_usual">normal</string>
+    <string name="meal_more">más</string>
+    <string name="a11y_pump_unconfirmed">bolo sin confirmar, %1$s</string>
+    <string name="a11y_alarm_stopped">alarma de la bomba: insulina parada</string>
+    <string name="a11y_alarm_signal">alarma de la bomba: señal del sensor perdida</string>
+    <string name="a11y_alarm_automation">alarma de la bomba: la automatización te necesita</string>
 </resources>

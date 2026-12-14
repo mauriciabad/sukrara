@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.pump.DeliveryInterval
 import app.mauri.sukrara.core.model.pump.DeliveryKind
 import app.mauri.sukrara.core.model.pump.IobCounts
 import app.mauri.sukrara.core.model.pump.IobPoint
+import app.mauri.sukrara.core.model.pump.MealSize
 import app.mauri.sukrara.core.model.pump.ModeBy
 import app.mauri.sukrara.core.model.pump.ModeKind
 import app.mauri.sukrara.core.model.pump.PartBy
@@ -127,6 +128,10 @@ class SyntheticPump(
                 "battery-low",
                 "charging",
                 "controller-low",
+                "meal-less",
+                "meal-usual",
+                "meal-more",
+                "signal-lost",
             )
 
         const val DAYS = 9
@@ -623,9 +628,28 @@ class SyntheticPump(
                     "bolus-uncertain" -> {
                         status =
                             status.copy(
-                                bolus = PumpBolus(BolusPhase.Uncertain, programmed = 3.0, ended = BolusEnd.Uncertain, t = last),
+                                bolus = PumpBolus(BolusPhase.Uncertain, programmed = 1.5, ended = BolusEnd.Uncertain, t = last - 50 * MIN),
                                 uncertain = true,
                             )
+                    }
+
+                    "meal-less", "meal-usual", "meal-more" -> {
+                        status =
+                            status.copy(
+                                bolus =
+                                    PumpBolus(
+                                        BolusPhase.Finished,
+                                        3.0,
+                                        3.0,
+                                        ended = BolusEnd.Completed,
+                                        t = last - 40 * MIN,
+                                        meal = MealSize.of(s.removePrefix("meal-")),
+                                    ),
+                            )
+                    }
+
+                    "signal-lost" -> {
+                        alarms += PumpAlarm(AlarmKind.SensorSignal, "lost_sensor_signal", last - 75 * MIN, cleared = last - 55 * MIN)
                     }
 
                     "set-new", "set-due", "set-late" -> {

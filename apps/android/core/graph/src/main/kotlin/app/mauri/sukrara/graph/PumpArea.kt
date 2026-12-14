@@ -15,6 +15,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import app.mauri.sukrara.core.graph.R
+import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpAmount
 import kotlin.math.max
@@ -516,6 +517,7 @@ object PumpArea {
         card: PumpCard,
         now: Long,
         w: CardWords,
+        windowS: Long = 3 * 3600L,
     ): String? {
         val chart = card.chart ?: return null
         val v = valueAt(card, now)
@@ -540,7 +542,26 @@ object PumpArea {
                 )
             }
         val ext = if (chart.extended.any { it.running && it.start <= now && it.end > now }) w.string(R.string.a11y_floor_extended) else null
-        val parts = listOfNotNull(active, seg, ext)
+        // the treatment row's pump marks in the window: the newest unconfirmed bolus, the most serious alarm icon
+        val unsure =
+            chart.entries.lastOrNull { it.look == MarkLook.UNCONFIRMED && it.t > now - windowS && it.t <= now }?.let { e ->
+                val n = e.units?.let { AmountText.of(it, w.locale) }
+                w.string(
+                    R.string.a11y_pump_unconfirmed,
+                    n?.let { w.plural(R.plurals.a11y_units, if (n == "1") 1 else 2, it) } ?: "?",
+                )
+            }
+        val alarm =
+            chart.alarms.filter { it.t > now - windowS && it.t <= now }.maxByOrNull { it.icon.rank }?.let {
+                w.string(
+                    when (it.icon) {
+                        AlarmIcon.STOPPED -> R.string.a11y_alarm_stopped
+                        AlarmIcon.SIGNAL -> R.string.a11y_alarm_signal
+                        AlarmIcon.AUTOMATION -> R.string.a11y_alarm_automation
+                    },
+                )
+            }
+        val parts = listOfNotNull(active, seg, ext, unsure, alarm)
         return parts.takeIf { it.isNotEmpty() }?.joinToString(", ")
     }
 }

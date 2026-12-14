@@ -191,25 +191,32 @@ object GlucoseGraph {
         val pumpChart = input.pump?.chart
         val band = pumpChart != null && PumpArea.fits(area.height(), d, t)
         val strip = if (band) PumpArea.STRIP_DP * d else 0f
-        val muteUntil = input.muteUntil
+        // the pump's own entries among the treatments (an unconfirmed bolus, an announced meal: PumpMarks), each with
+        // its look; never a mute line (they quiet no alert)
+        val (rowMarks, looks) = pumpChart?.let { PumpMarks.marks(input.treatments, it.entries) } ?: (input.treatments to emptyMap())
+        val muteUntil = input.muteUntil?.let { f -> { tr: Treatment -> if (tr.id in looks) null else f(tr) } }
         val shown =
             if (!st.treatments) {
                 emptyList()
             } else {
-                input.treatments.filter {
+                rowMarks.filter {
                     !it.deleted && it.t in from..end && show.any(it.k) &&
                         (
-                            show.has(it.k, MarkShow.POINT) || (show.label(it.k) && TreatmentMarks.hasAmount(it)) ||
+                            show.has(it.k, MarkShow.POINT) ||
+                                ((show.label(it.k) || it.id in looks) && TreatmentMarks.hasAmount(it)) ||
                                 (show.has(it.k, MarkShow.LINE) && muteUntil?.invoke(it) != null)
                         )
                 }
             }
         // the pump's parts stacked on the sensor badge, and the dent they take from the bottom part ([PumpDent]): a pump
         // card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
+        // the pump's alarms with an icon in the window: the treatment row is there for them too
+        val alarms = pumpChart?.alarms.orEmpty().filter { it.t in from..end }
         val partItems = if (labels) input.pump?.let { PumpBadges.items(it.parts, input.words) }.orEmpty() else emptyList()
         val lane =
             shown.any { show.has(it.k, MarkShow.POINT) || (show.has(it.k, MarkShow.LINE) && muteUntil?.invoke(it) != null) } ||
-                partItems.isNotEmpty()
+                partItems.isNotEmpty() ||
+                alarms.isNotEmpty()
         val dent =
             if (input.pump != null && labels) {
                 PumpDent.of(partItems, area.left, area.bottom, 0f, band, sensor?.label, d, textScale(fontScale))
@@ -273,6 +280,7 @@ object GlucoseGraph {
                         show,
                         textScale(fontScale),
                         reserve = dent?.hourX,
+                        looks = looks,
                     )
                 } else {
                     null
@@ -540,6 +548,20 @@ object GlucoseGraph {
                 show = show,
                 textScale = textScale(fontScale),
                 badgeEnd = badgeEnd,
+                looks = looks,
+                ride = pumpChart != null,
+            )
+        }
+        // the pump's alarm icons on the treatment row, clear of its markers (PumpMarks)
+        if (alarms.isNotEmpty()) {
+            val avoid = shownMarks.filter { show.has(it.k, MarkShow.POINT) && !PumpMarks.rides(it, shownMarks, looks) }.map { x(it.t) }
+            // an icon that would fall in the marker lane's dent is left out, like a marker there ([PumpDent])
+            val placed = PumpMarks.place(alarms, ::x, left, right, avoid, d).filter { dent?.clearOfLane(it.x, d) ?: true }
+            PumpMarks.draw(cv, placed, bottom - 5 * d, pal, d)
+            rec.add(
+                "chart.pump.alarms",
+                info = placed.joinToString(" ") { "${it.icon.id}@${CardLayout.dp(it.x - left, d)}" },
+                exact = true,
             )
         }
         if (view != null && view.now > 0f) drawNowPill(cv, view.now, right, top, pal, d, input.words, rec)

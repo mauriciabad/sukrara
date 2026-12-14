@@ -1,0 +1,691 @@
+{
+ "about": [
+  "THE pump's marks on the treatment row (docs/50 'The chart' and 'Treatments', docs/54 G5): Android",
+  "PumpMarksFixtureTest, Mac PumpMarksFixtureTests. Times are s from `now`.",
+  "icons: each pump alarm kind's icon on the row (null = none: lows, highs and care are the curve and the badges;",
+  "a lost link fills back or shows as automation limited); rank: which wins when two merge, most serious first.",
+  "entries: the status's bolus -> the row's pump entries [look, t, units]: a bolus the pump doesn't know went in",
+  "(phase or ended uncertain) is the ball pile with its programmed units (else delivered); a meal announced by size",
+  "is the level icon. Neither is a treatment: never counted, never quiets an alert, no mute line.",
+  "alarms: the hub's alarms + the status's newest -> [t, icon] oldest first (one per kind and time).",
+  "rides: carbs within rideS of an insulin mark (a pile too) draw no marker of their own on a pump card; a meal",
+  "entry never rides. expect = the ids that ride.",
+  "text: an entry's own label words (drawn whenever the entry is: the ? and the size are what it says).",
+  "place: icons on the plot `plot` (dp, d = 1, x linear in time over from..end): centred on their time, kept",
+  "iconDp/2 inside the plot; one closer than iconDp + 1 to the one before merges into it (higher rank wins);",
+  "each moved right past a marker at `avoid` (times) closer than 1.05 iconDp - 0.01 (6 tries); expect [x, icon] (+-0.5)."
+ ],
+ "rideS": 180,
+ "iconDp": 9,
+ "icons": {
+  "delivery_stopped": "stopped",
+  "occlusion": "stopped",
+  "insulin_low": null,
+  "insulin_empty": "stopped",
+  "battery_low": null,
+  "battery_empty": "stopped",
+  "site_detached": "stopped",
+  "automation_exit": "automation",
+  "pod_expired": "stopped",
+  "pump_link_lost": null,
+  "bg_required": "automation",
+  "sensor_signal": "signal",
+  "other": null
+ },
+ "rank": [
+  "stopped",
+  "signal",
+  "automation"
+ ],
+ "entries": [
+  {
+   "name": "a bolus the pump may or may not have given: the pile, with what she asked for",
+   "bolus": {
+    "phase": "uncertain",
+    "programmed": 1.5,
+    "ended": "uncertain",
+    "t": -3000
+   },
+   "expect": [
+    [
+     "unconfirmed",
+     -3000,
+     1.5
+    ]
+   ]
+  },
+  {
+   "name": "a bolus that ended uncertain after part went in: still the pile, the programmed units",
+   "bolus": {
+    "phase": "finished",
+    "delivered": 0.8,
+    "programmed": 2,
+    "ended": "uncertain",
+    "t": -600
+   },
+   "expect": [
+    [
+     "unconfirmed",
+     -600,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "uncertain without a programmed amount: the delivered estimate",
+   "bolus": {
+    "phase": "uncertain",
+    "delivered": 1.2,
+    "estimated": true,
+    "t": -60
+   },
+   "expect": [
+    [
+     "unconfirmed",
+     -60,
+     1.2
+    ]
+   ]
+  },
+  {
+   "name": "nothing known of it: the pile alone, '?'",
+   "bolus": {
+    "phase": "uncertain",
+    "t": -60
+   },
+   "expect": [
+    [
+     "unconfirmed",
+     -60,
+     null
+    ]
+   ]
+  },
+  {
+   "name": "a bolus that finished: nothing (her bolus is a treatment)",
+   "bolus": {
+    "phase": "finished",
+    "delivered": 6,
+    "programmed": 6,
+    "ended": "completed",
+    "t": -120
+   },
+   "expect": []
+  },
+  {
+   "name": "a cancelled bolus: nothing (delivered of programmed is the treatment's)",
+   "bolus": {
+    "phase": "finished",
+    "delivered": 2,
+    "programmed": 5,
+    "ended": "cancelled",
+    "t": -120
+   },
+   "expect": []
+  },
+  {
+   "name": "a meal announced as usual with its bolus: the level icon",
+   "bolus": {
+    "phase": "finished",
+    "delivered": 3,
+    "programmed": 3,
+    "ended": "completed",
+    "meal": "usual",
+    "t": -2400
+   },
+   "expect": [
+    [
+     "meal-usual",
+     -2400,
+     null
+    ]
+   ]
+  },
+  {
+   "name": "less",
+   "bolus": {
+    "phase": "delivering",
+    "delivered": 1,
+    "programmed": 2,
+    "meal": "less",
+    "t": -30
+   },
+   "expect": [
+    [
+     "meal-less",
+     -30,
+     null
+    ]
+   ]
+  },
+  {
+   "name": "more, and the pump unsure the dose went in: both",
+   "bolus": {
+    "phase": "uncertain",
+    "programmed": 4,
+    "meal": "more",
+    "t": -900
+   },
+   "expect": [
+    [
+     "unconfirmed",
+     -900,
+     4
+    ],
+    [
+     "meal-more",
+     -900,
+     null
+    ]
+   ]
+  },
+  {
+   "name": "no bolus",
+   "bolus": null,
+   "expect": []
+  }
+ ],
+ "alarms": [
+  {
+   "name": "every kind once, a minute apart: only those with an icon",
+   "alarms": [
+    [
+     "delivery_stopped",
+     -3600
+    ],
+    [
+     "occlusion",
+     -3540
+    ],
+    [
+     "insulin_low",
+     -3480
+    ],
+    [
+     "insulin_empty",
+     -3420
+    ],
+    [
+     "battery_low",
+     -3360
+    ],
+    [
+     "battery_empty",
+     -3300
+    ],
+    [
+     "site_detached",
+     -3240
+    ],
+    [
+     "automation_exit",
+     -3180
+    ],
+    [
+     "pod_expired",
+     -3120
+    ],
+    [
+     "pump_link_lost",
+     -3060
+    ],
+    [
+     "bg_required",
+     -3000
+    ],
+    [
+     "sensor_signal",
+     -2940
+    ],
+    [
+     "other",
+     -2880
+    ]
+   ],
+   "status": null,
+   "expect": [
+    [
+     -3600,
+     "stopped"
+    ],
+    [
+     -3540,
+     "stopped"
+    ],
+    [
+     -3420,
+     "stopped"
+    ],
+    [
+     -3300,
+     "stopped"
+    ],
+    [
+     -3240,
+     "stopped"
+    ],
+    [
+     -3180,
+     "automation"
+    ],
+    [
+     -3120,
+     "stopped"
+    ],
+    [
+     -3000,
+     "automation"
+    ],
+    [
+     -2940,
+     "signal"
+    ]
+   ]
+  },
+  {
+   "name": "the status's newest alarm is the same as the list's: once",
+   "alarms": [
+    [
+     "occlusion",
+     -900
+    ]
+   ],
+   "status": [
+    "occlusion",
+    -900
+   ],
+   "expect": [
+    [
+     -900,
+     "stopped"
+    ]
+   ]
+  },
+  {
+   "name": "the status's newest alone (no list): drawn",
+   "alarms": [],
+   "status": [
+    "bg_required",
+    -300
+   ],
+   "expect": [
+    [
+     -300,
+     "automation"
+    ]
+   ]
+  },
+  {
+   "name": "two at one time: the more serious first",
+   "alarms": [
+    [
+     "bg_required",
+     -1200
+    ],
+    [
+     "delivery_stopped",
+     -1200
+    ]
+   ],
+   "status": null,
+   "expect": [
+    [
+     -1200,
+     "stopped"
+    ],
+    [
+     -1200,
+     "automation"
+    ]
+   ]
+  },
+  {
+   "name": "a lost link and a low insulin: no icon",
+   "alarms": [
+    [
+     "pump_link_lost",
+     -600
+    ],
+    [
+     "insulin_low",
+     -500
+    ]
+   ],
+   "status": [
+    "insulin_low",
+    -500
+   ],
+   "expect": []
+  }
+ ],
+ "rides": [
+  {
+   "name": "a meal: carbs with their bolus the same minute ride on its triangle",
+   "marks": [
+    {
+     "id": "r",
+     "k": "rapid",
+     "t": -3600
+    },
+    {
+     "id": "c",
+     "k": "carbs",
+     "t": -3600
+    }
+   ],
+   "expect": [
+    "c"
+   ]
+  },
+  {
+   "name": "3 min apart still ride; 3 min 1 s doesn't",
+   "marks": [
+    {
+     "id": "r",
+     "k": "rapid",
+     "t": -3600
+    },
+    {
+     "id": "c1",
+     "k": "carbs",
+     "t": -3420
+    },
+    {
+     "id": "c2",
+     "k": "carbs",
+     "t": -3781
+    }
+   ],
+   "expect": [
+    "c1"
+   ]
+  },
+  {
+   "name": "carbs alone (a low): their own dot",
+   "marks": [
+    {
+     "id": "c",
+     "k": "carbs",
+     "t": -600
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "long-acting insulin carries nothing",
+   "marks": [
+    {
+     "id": "l",
+     "k": "long",
+     "t": -600
+    },
+    {
+     "id": "c",
+     "k": "carbs",
+     "t": -600
+    }
+   ],
+   "expect": []
+  },
+  {
+   "name": "carbs on an unconfirmed pile ride too; the meal's level icon never does",
+   "marks": [
+    {
+     "id": "u",
+     "k": "rapid",
+     "t": -1800,
+     "look": "unconfirmed"
+    },
+    {
+     "id": "c",
+     "k": "carbs",
+     "t": -1790
+    },
+    {
+     "id": "m",
+     "k": "carbs",
+     "t": -1800,
+     "look": "meal-usual"
+    }
+   ],
+   "expect": [
+    "c"
+   ]
+  }
+ ],
+ "text": [
+  {
+   "look": "unconfirmed",
+   "units": 1.5,
+   "locale": "en",
+   "expect": "1.5u?"
+  },
+  {
+   "look": "unconfirmed",
+   "units": 1.725,
+   "locale": "es",
+   "expect": "1,725u?"
+  },
+  {
+   "look": "unconfirmed",
+   "units": null,
+   "locale": "en",
+   "expect": "?"
+  },
+  {
+   "look": "meal-less",
+   "locale": "en",
+   "expect": "less"
+  },
+  {
+   "look": "meal-usual",
+   "locale": "en",
+   "expect": "usual"
+  },
+  {
+   "look": "meal-more",
+   "locale": "en",
+   "expect": "more"
+  },
+  {
+   "look": "meal-less",
+   "locale": "es",
+   "expect": "menos"
+  },
+  {
+   "look": "meal-usual",
+   "locale": "es",
+   "expect": "normal"
+  },
+  {
+   "look": "meal-more",
+   "locale": "es",
+   "expect": "más"
+  }
+ ],
+ "plot": {
+  "left": 40,
+  "right": 300,
+  "from": -10800,
+  "end": 0
+ },
+ "place": [
+  {
+   "name": "one: centred on its time",
+   "alarms": [
+    [
+     -3600,
+     "stopped"
+    ]
+   ],
+   "avoid": [],
+   "expect": [
+    [
+     213.5,
+     "stopped"
+    ]
+   ]
+  },
+  {
+   "name": "at the window's edges: kept inside the plot",
+   "alarms": [
+    [
+     -10800,
+     "signal"
+    ],
+    [
+     0,
+     "automation"
+    ]
+   ],
+   "avoid": [],
+   "expect": [
+    [
+     44.5,
+     "signal"
+    ],
+    [
+     295.5,
+     "automation"
+    ]
+   ]
+  },
+  {
+   "name": "two closer than an icon: one, the more serious",
+   "alarms": [
+    [
+     -3600,
+     "signal"
+    ],
+    [
+     -3500,
+     "stopped"
+    ]
+   ],
+   "avoid": [],
+   "expect": [
+    [
+     213.5,
+     "stopped"
+    ]
+   ]
+  },
+  {
+   "name": "the more serious first, then a lesser one close: the first stays",
+   "alarms": [
+    [
+     -3600,
+     "stopped"
+    ],
+    [
+     -3550,
+     "automation"
+    ]
+   ],
+   "avoid": [],
+   "expect": [
+    [
+     213.5,
+     "stopped"
+    ]
+   ]
+  },
+  {
+   "name": "10 dp apart (icon + 1): both",
+   "alarms": [
+    [
+     -3600,
+     "signal"
+    ],
+    [
+     -3184,
+     "automation"
+    ]
+   ],
+   "avoid": [],
+   "expect": [
+    [
+     213.5,
+     "signal"
+    ],
+    [
+     223.5,
+     "automation"
+    ]
+   ]
+  },
+  {
+   "name": "on a treatment's marker: moved right clear of it",
+   "alarms": [
+    [
+     -1800,
+     "automation"
+    ]
+   ],
+   "avoid": [
+    -1800
+   ],
+   "expect": [
+    [
+     266.0,
+     "automation"
+    ]
+   ]
+  },
+  {
+   "name": "two markers side by side: past both",
+   "alarms": [
+    [
+     -1800,
+     "stopped"
+    ]
+   ],
+   "avoid": [
+    -1800,
+    -1426
+   ],
+   "expect": [
+    [
+     275.0,
+     "stopped"
+    ]
+   ]
+  },
+  {
+   "name": "a marker just right of it: moved past it",
+   "alarms": [
+    [
+     -1800,
+     "signal"
+    ]
+   ],
+   "avoid": [
+    -1750
+   ],
+   "expect": [
+    [
+     267.5,
+     "signal"
+    ]
+   ]
+  },
+  {
+   "name": "near the right edge past a marker: kept inside",
+   "alarms": [
+    [
+     -60,
+     "stopped"
+    ]
+   ],
+   "avoid": [
+    -60
+   ],
+   "expect": [
+    [
+     295.5,
+     "stopped"
+    ]
+   ]
+  }
+ ]
+}

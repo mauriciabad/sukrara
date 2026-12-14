@@ -320,6 +320,15 @@ class GraphFixtureTest {
         )
     }
 
+    /** A case's pump entries: a treatment's `look` (MarkLook id: the ball pile, a meal's level) by its id. */
+    private fun looksOf(c: JsonObject): Map<String, MarkLook> =
+        c["treatments"]!!
+            .jsonArray
+            .map { it.jsonObject }
+            .mapNotNull { o ->
+                o["look"].str()?.let { o["id"].str()!! to MarkLook.of(it)!! }
+            }.toMap()
+
     /** A case's `marks`: absent = the defaults, "all" = every part, or `{kind: [parts]}` (missing kinds = their default). */
     private fun marksOf(c: JsonObject): MarkShow =
         when (val m = c["marks"]) {
@@ -368,6 +377,7 @@ class GraphFixtureTest {
                     marksOf(c),
                     scale,
                     reserve = c["hourDent"].double()?.toFloat(),
+                    looks = looksOf(c),
                 )
             val e = c["expect"]!!.jsonObject
             val plot = e["plot"]!!.jsonArray.map { it.double()!! }

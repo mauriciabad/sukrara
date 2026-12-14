@@ -1764,6 +1764,18 @@ docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: t
       `manual`, `limited`, `pause`, `old` and no pump (`--ez on false`) bring it back; `enter-bg` shows *Enter BG*.
       A rapid dose logged meanwhile shows its countdown pill on every state. The timelines `scenarios/pump.txt` pass
       on both apps (automatic doses ring, a pump bolus quiets 60 min).
+- [ ] The treatment row's pump marks (G5): the goldens `pump-marks-<theme>` and `treatment-icons-<theme>`
+      (`./gradlew :core:graph:testDebugUnitTest --tests '*PumpChartShotsTest'`) and the Mac's (`PUMP_CHART_OUT=<dir>
+      swift test --filter PumpChartRenders` → `mac-marks-*`, `mac-icons-*`), light and dark, next to the prototype's
+      `bolus-unconfirmed`, `meal-icons` (option 3, the level), `alerts-lane-real-*` pictures: the ball pile labelled
+      "1.5u? 50m", the level icon with "usual" under it, carbs with their bolus showing no dot of their own, the three
+      alarm icons on the row (red octagon, struck waves, struck shield) each with a clear ring around it and never on
+      a marker; the badges (the list's 36 dp circle) and the chart markers readable in both themes.
+- [ ] On the emulator, the synthetic pump's `bolus-uncertain`, `meal-less`, `meal-usual`, `meal-more`,
+      `signal-lost`, `stopped` and `enter-bg` on Android's app panel: the pile, the level icons and their words, the
+      icons on the treatment row (the row is there with no treatment in the window); no mute line, no last-treatment
+      slot, the high alert unchanged; TalkBack reads "bolus not confirmed, 1.5 units" and the alarm after the band's
+      words; back to `auto` removes them (the debug pump sends its whole day again).
 
 ## Q29 Website
 

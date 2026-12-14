@@ -163,6 +163,23 @@
      "expect": {"plot": [0, 171.5], "lanes": 1, "dropped": [["r2"]],
                 "labels": [
                   {"ids": ["r1", "c1"], "text": "12,725u · 55g 4 h", "lane": 0, "x": 57},
-                  {"ids": ["r3"], "text": "0,025u 10 min", "lane": 0, "x": 162.5}]}}
+                  {"ids": ["r3"], "text": "0,025u 10 min", "lane": 0, "x": 162.5}]}},
+    {"name": "a pump card's panel, 3 h, the defaults (carbs: point only): a bolus the pump hasn't confirmed shows its amount with a ? ('1.5u?') and its time; a meal announced by size shows its word though carbs show no label", "chart": {"w": 340, "h": 110}, "hours": 3, "pct": true, "treatments": [{"id": "r", "k": "rapid", "a": 4, "t": -9000}, {"id": "m", "k": "carbs", "a": 0, "t": -7200, "look": "meal-usual"}, {"id": "u", "k": "rapid", "a": 1.5, "t": -3000, "look": "unconfirmed"}],
+     "expect": {"plot": [43, 313.5], "lanes": 2, "dropped": [],
+                "labels": [
+                  {"ids": ["r"], "text": "4u 2h 30m", "lane": 0, "x": 88},
+                  {"ids": ["m"], "text": "usual", "lane": 0, "x": 133},
+                  {"ids": ["u"], "text": "1.5u? 50m", "lane": 0, "x": 238.5}]}},
+    {"name": "es, the same: '1,5u?', 'normal'", "locale": "es", "chart": {"w": 340, "h": 110}, "hours": 3, "pct": true, "treatments": [{"id": "r", "k": "rapid", "a": 4, "t": -9000}, {"id": "m", "k": "carbs", "a": 0, "t": -7200, "look": "meal-usual"}, {"id": "u", "k": "rapid", "a": 1.5, "t": -3000, "look": "unconfirmed"}],
+     "expect": {"plot": [43, 313.5], "lanes": 2, "dropped": [],
+                "labels": [
+                  {"ids": ["r"], "text": "4u 2 h 30 min", "lane": 0, "x": 79},
+                  {"ids": ["m"], "text": "normal", "lane": 0, "x": 133},
+                  {"ids": ["u"], "text": "1,5u? 50 min", "lane": 0, "x": 238.5}]}},
+    {"name": "insulin's amounts off: her bolus and a meal announced as more the same minute share a label with the meal's word only ('more 1h 40m'); a pile with nothing known still says its '?'", "chart": {"w": 300, "h": 93}, "hours": 3, "pct": true, "marks": {"rapid": ["point", "time"]}, "treatments": [{"id": "r", "k": "rapid", "a": 3, "t": -6000}, {"id": "m", "k": "carbs", "a": 0, "t": -6000, "look": "meal-more"}, {"id": "u", "k": "rapid", "a": 0, "t": -1500, "look": "unconfirmed"}],
+     "expect": {"plot": [43, 273.5], "lanes": 2, "dropped": [],
+                "labels": [
+                  {"ids": ["r", "m"], "text": "more 1h 40m", "lane": 0, "x": 145.5},
+                  {"ids": ["u"], "text": "? 25m", "lane": 0, "x": 241.5}]}}
   ]
 }

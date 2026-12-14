@@ -27,7 +27,7 @@
             "bolus-starting", "bolus", "extended", "dual", "bolus-finished", "bolus-cancelled", "bolus-uncertain",
             "old", "lost",
             "set-new", "set-due", "set-late", "insulin-low", "insulin-floor", "battery-low", "charging",
-            "controller-low",
+            "controller-low", "meal-less", "meal-usual", "meal-more", "signal-lost",
         ]
 
         public let kind: Kind
@@ -361,8 +361,18 @@
                     status.bolus = PumpBolus(
                         phase: .finished, delivered: 2, programmed: 5, ended: .cancelled, t: last - 2 * minute)
                 case "bolus-uncertain":
-                    status.bolus = PumpBolus(phase: .uncertain, programmed: 3, ended: .uncertain, t: last)
+                    status.bolus = PumpBolus(
+                        phase: .uncertain, programmed: 1.5, ended: .uncertain, t: last - 50 * minute)
                     status.uncertain = true
+                case "meal-less", "meal-usual", "meal-more":
+                    status.bolus = PumpBolus(
+                        phase: .finished, delivered: 3, programmed: 3, ended: .completed, t: last - 40 * minute,
+                        meal: MealSize(rawValue: String(s.dropFirst(5))))
+                case "signal-lost":
+                    alarms.append(
+                        PumpAlarm(
+                            kind: .sensorSignal, code: "lost_sensor_signal", t: last - 75 * minute,
+                            cleared: last - 55 * minute))
                 case "set-new", "set-due", "set-late":
                     let life: Int64 = loop ? 3 : 7
                     let start =

@@ -1855,6 +1855,25 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   after the sensor's ("Infusion set 1 day late", "Insulin left 112 units, 2 days", "Pump battery 40%, charging").
   Tapping the stack does what tapping the chart does today; its box (`chart.pump.badges`) is where S3's Pump page
   will open.
+- **The treatment row's pump marks** (G5, `PumpMarks` on both apps; contracts/graph/pump/marks.json, labels/labels.json):
+  on a pump card the treatment row also carries the pump's own entries and alarms, none of them a treatment (never
+  counted, never in the last-treatment slot, never quiets an alert, no mute line). A bolus the pump doesn't know went
+  in (uncertain, Omnipod's estimate, Loop cancelling) is a ▼ made of a 3-2-1 pile of small balls in insulin blue,
+  labelled with what she asked and a "?" ("1.5u?", "1,5u?" in Spanish; "?" alone when nothing is known); a meal
+  announced by size (iLet, Medtrum, Diabeloop) is the level icon, a plate ring in the carbs colour filled from the
+  bottom a third, two thirds or full, labelled with its word (*less* / *usual* / *more*, *menos* / *normal* / *más*).
+  Their words show wherever the entry shows, whatever the kind's label settings. Carbs within 3 min of a bolus ride
+  on its ▼ (no dot of their own; their amount stays in the label); carbs alone, a low's included, keep the dot. The
+  row is there whenever an alarm with an icon falls in the window: the pump stopping insulin (delivery stopped, flow
+  blocked, no insulin, an empty battery, a site detached, a pod expired: the red octagon), the sensor's signal lost
+  (radio waves struck through) and the automation asking for something (BG required, automation exited: the shield
+  struck through), in soft grey; lows, highs, care reminders and a lost link get none (the curve, the badges and the
+  floor line say them). Icons closer than one icon merge (the most serious stays) and step right clear of the row's
+  markers. Both join the treatment icon set (`TreatmentKindBadge` / `treatmentBadge` draw `unconfirmed` and
+  `meal-less|usual|more`). TalkBack / VoiceOver add "bolus not confirmed, 1.5 units" and the most serious alarm in
+  the window ("pump alarm: insulin stopped"). The entries come from the pump's status (its current or last bolus: S4 /
+  I2 bring older ones with the stored bolus details); the debug pump's `bolus-uncertain`, `meal-less|usual|more`,
+  `signal-lost`, `stopped` and `enter-bg` draw them.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
@@ -1871,7 +1890,10 @@ pauses or stops, or the pump data or its automation state gets old; the high ale
 Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;
 *Unmute* / *Alert me anyway* lift it); automatic doses have no quiet to leave. A badge's warning or error leaves when the part changes: a new set or pod (the pump's
 change event; S3 adds *Changed now*), a full reservoir, a charged or new battery; a charging battery is never a warning.
-Until then the badge only says it (no pill, no prompt; the reminders are S3's).
+Until then the badge only says it (no pill, no prompt; the reminders are S3's). The treatment row's pump marks are history too: an
+unconfirmed bolus's pile stays until the pump says what happened (a confirmed bolus becomes her ▼ treatment and the
+pile goes; nothing to undo in Sukrara, nothing it quiets), a meal's level icon and an alarm's icon scroll out of the
+window with time (scrolling back shows them; *Now* returns); an alarm's own way out is on the pump (its pill above).
 
 ## Metrics beside the value
 

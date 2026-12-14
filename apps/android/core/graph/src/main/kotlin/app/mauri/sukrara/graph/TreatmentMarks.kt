@@ -114,10 +114,13 @@ object TreatmentMarks {
             Palette(rapid = 0xFF1A62D6.toInt(), long = 0xFF6D45C4.toInt(), carbs = 0xFFA65A00.toInt(), note = 0xFF707070.toInt())
         }
 
+    /** The kind a marker name draws in: a look's ([MarkLook]: the pile is insulin, a meal is carbs), else itself. */
+    fun kindOf(k: String): String = MarkLook.of(k)?.kind ?: k
+
     fun color(
         p: Palette,
         k: String,
-    ) = when (k) {
+    ) = when (kindOf(k)) {
         "rapid" -> p.rapid
         "long" -> p.long
         "carbs" -> p.carbs
@@ -139,7 +142,7 @@ object TreatmentMarks {
         if (dark) {
             color(palette(true), k)
         } else {
-            when (k) {
+            when (kindOf(k)) {
                 "rapid" -> 0xFF1550B4.toInt()
                 "long" -> 0xFF5A32A8.toInt()
                 "carbs" -> 0xFF8A4A00.toInt()
@@ -165,6 +168,21 @@ object TreatmentMarks {
             "rapid", "long" -> AmountText.units(tr.amount, locale)
             "carbs" -> AmountText.grams(tr.amount) + "g"
             else -> null
+        }
+
+    /**
+     * A pump entry's own words ([MarkLook]): the pile's amount with a "?" ("1.5u?", "?" when unknown), a meal's size
+     * ("usual"); null = none (a treatment: its [amount]).
+     */
+    fun own(
+        tr: Treatment,
+        look: MarkLook?,
+        w: CardWords,
+    ): String? =
+        when (look) {
+            null -> null
+            MarkLook.UNCONFIRMED -> (if (tr.amount > 0) AmountText.units(tr.amount, w.locale) else "") + "?"
+            else -> PumpMarks.mealWord(look, w)
         }
 
     /** Whether [amount] writes one for [tr] (not a note). */
@@ -236,6 +254,47 @@ object TreatmentMarks {
 
             "carbs" -> {
                 cv.drawCircle(x, y, r * 0.8f, fill)
+            }
+
+            // a bolus the pump hasn't confirmed (MarkLook.UNCONFIRMED): the ▼'s outline built from a 3-2-1 pile of
+            // balls 0.25 of r, same box and centre as the ▼ (docs/50 "Treatments")
+            "unconfirmed" -> {
+                val b = r * 0.25f
+                val dx = r * 0.64f
+                val dy = dx * 0.866f
+                val top = y - r * 0.48f
+                for ((row, n) in listOf(3, 2, 1).withIndex()) {
+                    val cy = top + row * dy
+                    for (i in 0 until n) cv.drawCircle(x + (i - (n - 1) / 2f) * dx, cy, b, fill)
+                }
+            }
+
+            // a meal announced by size (MarkLook.MEAL_*): the level, a plate ring filled from the bottom a third, two
+            // thirds or full (docs/50 "Treatments", the owner's pick)
+            "meal-less", "meal-usual", "meal-more" -> {
+                val w = r * 0.2f
+                val ro = r * 0.92f
+                cv.drawCircle(
+                    x,
+                    y,
+                    ro - w / 2,
+                    Paint(fill).apply {
+                        style = Paint.Style.STROKE
+                        strokeWidth = w
+                    },
+                )
+                val inner = ro - w - r * 0.12f
+                val h =
+                    2 * inner *
+                        when (k) {
+                            "meal-less" -> 1f / 3
+                            "meal-usual" -> 2f / 3
+                            else -> 1f
+                        }
+                cv.save()
+                cv.clipPath(Path().apply { addCircle(x, y, inner, Path.Direction.CW) })
+                cv.drawRect(x - inner, y + inner - h, x + inner, y + inner, fill)
+                cv.restore()
             }
 
             // the "Replace sensor" pill: the Libre sensor disc
@@ -338,10 +397,12 @@ object TreatmentMarks {
         show: MarkShow = MarkShow.DEFAULT,
         textScale: Float = 1f,
         reserve: Float? = null,
+        looks: Map<String, MarkLook> = emptyMap(),
     ): Layout {
+        // a pump entry's own words show wherever the entry does (the "?" and the meal's size are what it says)
         val items =
             list
-                .filter { !it.deleted && hasAmount(it) && show.label(it.k) }
+                .filter { !it.deleted && hasAmount(it) && (show.label(it.k) || it.id in looks) }
                 .sortedWith(compareBy<Treatment>({ it.t }, { ORDER.getValue(it.k) }, { it.amount }, { it.id }))
         val groups = ArrayList<MutableList<Treatment>>()
         for (tr in items) {
@@ -363,8 +424,8 @@ object TreatmentMarks {
         val dropped = ArrayList<List<Treatment>>()
         for (g in groups.sortedByDescending { it.last().t }) {
             val members = g.sortedWith(compareBy<Treatment>({ ORDER.getValue(it.k) }, { it.t }, { it.amount }, { it.id }))
-            val shownAmounts = members.filter { show.has(it.k, MarkShow.AMOUNT) }
-            val amounts = shownAmounts.mapNotNull { amount(it, w.locale) }
+            val shownAmounts = members.filter { show.has(it.k, MarkShow.AMOUNT) || it.id in looks }
+            val amounts = shownAmounts.mapNotNull { own(it, looks[it.id], w) ?: amount(it, w.locale) }
             val timeOf = g.lastOrNull { show.has(it.k, MarkShow.TIME) }
             val time = if (timeOf != null) nowS?.let { duration(it - timeOf.t, w) } else null
             val cx = (x(g.first().t) + x(g.last().t)) / 2
@@ -438,6 +499,8 @@ object TreatmentMarks {
         show: MarkShow,
         textScale: Float = 1f,
         badgeEnd: Float? = null,
+        looks: Map<String, MarkLook> = emptyMap(),
+        ride: Boolean = false,
     ) {
         val pal = palette(dark)
         val items = list.filter { !it.deleted && it.k in ORDER }.map { it to x(it.t) }.filter { (_, px) -> px in (left - 1)..(right + 1) }
@@ -481,7 +544,11 @@ object TreatmentMarks {
                 }
             }
         }
-        for ((tr, px) in back) if (show.has(tr.k, MarkShow.POINT)) marker(cv, tr.k, px, cy, 4.5f * d, color(pal, tr.k))
+        // a pump card's carbs ride on their bolus's ▼ (● only for carbs alone: docs/50 "The chart")
+        for ((tr, px) in back) {
+            if (!show.has(tr.k, MarkShow.POINT) || (ride && PumpMarks.rides(tr, list, looks))) continue
+            marker(cv, looks[tr.id]?.id ?: tr.k, px, cy, 4.5f * d, color(pal, tr.k))
+        }
         if (layout == null || layout.labels.isEmpty()) return
         drawLabels(cv, layout.labels.filterNot { covered(it, badgeEnd) }, pal, d, textScale, base0, base1, sep)
     }

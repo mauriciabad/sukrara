@@ -65,18 +65,26 @@ enum GlucoseGraph {
         let pumpChart = pump?.chart
         let band = pumpChart != nil && PumpArea.fits(area.height, d: d, t: t)
         let strip = band ? PumpArea.stripDp * d : 0
-        let muteUntil: ((GraphMark) -> TimeInterval?)? = alerts.muteUntil
+        // the pump's own entries among the treatments (an unconfirmed bolus, an announced meal: PumpMarks), each with
+        // its look; never a mute line (they quiet no alert)
+        let (rowMarks, looks) = pumpChart.map { PumpMarks.marks(marks, entries: $0.entries) } ?? (marks, [:])
+        let muteUntil: ((GraphMark) -> TimeInterval?)? = { looks[$0.id] == nil ? alerts.muteUntil($0) : nil }
         func mutes(_ m: GraphMark) -> Bool { show.has(m.k, MarkShow.line) && muteUntil?(m) != nil }
         let shownMarks0 =
             st.treatments
-            ? marks.filter { m in
+            ? rowMarks.filter { m in
                 m.t >= from && m.t <= end && show.any(m.k)
-                    && (show.has(m.k, MarkShow.point) || show.label(m.k) && TreatmentMarks.hasAmount(m) || mutes(m))
+                    && (show.has(m.k, MarkShow.point)
+                        || (show.label(m.k) || looks[m.id] != nil) && TreatmentMarks.hasAmount(m) || mutes(m))
             } : []
         // the pump's parts stacked on the sensor badge, and the dent they take from the bottom part (`PumpDent`): a
         // pump card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
         let partItems = labels ? pump.map { PumpBadges.items($0.parts, words: st.words) } ?? [] : []
-        let lane = shownMarks0.contains { show.has($0.k, MarkShow.point) || mutes($0) } || !partItems.isEmpty
+        // the pump's alarms with an icon in the window: the treatment row is there for them too
+        let alarms = (pumpChart?.alarms ?? []).filter { TimeInterval($0.t) >= from && TimeInterval($0.t) <= end }
+        let lane =
+            shownMarks0.contains { show.has($0.k, MarkShow.point) || mutes($0) } || !partItems.isEmpty
+            || !alarms.isEmpty
         let dent: PumpDent? =
             pump != nil && labels
             ? PumpDent.of(
@@ -124,7 +132,7 @@ enum GlucoseGraph {
                 : TreatmentMarks.layout(
                     shownMarks, x: { left + CGFloat(($0 - from) / st.window) * (right - left) }, now: now,
                     minX: area.minX, maxX: area.maxX, lanes: lanes(area.height, d: d), d: d, show: show,
-                    words: st.words, textScale: ts, reserve: dent?.hourX)
+                    words: st.words, textScale: ts, reserve: dent?.hourX, looks: looks)
             let lane1: CGFloat = layout?.twoLanes == true ? TreatmentMarks.laneH * t : 0
             let textRow = labels || !(layout?.labels.isEmpty ?? true)
             let top = area.minY + 3 * d
@@ -511,7 +519,22 @@ enum GlucoseGraph {
             TreatmentMarks.draw(
                 ctx, shownMarks, x: x, left: left, right: right, bottom: bottom, dark: pal.dark, d: d,
                 layout: layout, base0: area.maxY - 2 * d - lane1, base1: area.maxY - 2 * d, sep: pal.inkSoft,
-                now: now, muteUntil: muteUntil, show: show, textScale: ts, badgeEnd: badgeEnd)
+                now: now, muteUntil: muteUntil, show: show, textScale: ts, badgeEnd: badgeEnd, looks: looks,
+                ride: pumpChart != nil)
+        }
+        // the pump's alarm icons on the treatment row, clear of its markers (PumpMarks)
+        if !alarms.isEmpty {
+            let avoid = shownMarks.filter {
+                show.has($0.k, MarkShow.point) && !PumpMarks.rides($0, shownMarks, looks: looks)
+            }.map { x($0.t) }
+            // an icon that would fall in the marker lane's dent is left out, like a marker there (PumpDent)
+            let placed = PumpMarks.place(
+                alarms, x: { x(TimeInterval($0)) }, left: left, right: right, avoid: avoid, d: d
+            ).filter { dent?.clearOfLane($0.x, d: d) ?? true }
+            PumpMarks.draw(ctx, placed, cy: bottom - 5 * d, pal, d: d)
+            rec.add(
+                "chart.pump.alarms", nil,
+                placed.map { "\($0.icon.rawValue)@\(CardLayout.dp($0.x - left, d))" }.joined(separator: " "))
         }
         // The "Now" pill of a scrolled chart (the action pill, StatusBadge): top right in the plot, fading in and out
         // with `view.now`; the surface makes its box (chart.now) clickable.

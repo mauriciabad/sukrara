@@ -150,7 +150,7 @@ object A11y {
                     PumpBadges.items(p.parts, w).map { it.spoken }
                 }.orEmpty()
         val parts = listOfNotNull(first) + spoken + listOfNotNull(life?.let { sensorLeft(it.end - now, w) }) + badges
-        val pump = model.pump?.takeIf { style.graph != null }?.let { PumpArea.spoken(it, now, w) }
+        val pump = style.graph?.let { g -> model.pump?.let { PumpArea.spoken(it, now, w, g.windowS) } }
         return sentences(w, parts + listOfNotNull(style.graph?.let { chart(model, it) }, pump))
     }
 

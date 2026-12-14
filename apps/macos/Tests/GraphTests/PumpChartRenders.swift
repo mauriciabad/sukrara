@@ -144,10 +144,30 @@ enum PumpDayScene {
         return st
     }
 
+    /// The card's pump input for `states`; "marks" adds the treatment row's pump marks (docs/54 G5): a bolus the pump
+    /// hasn't confirmed at 18:10 (1.5u), a meal announced as usual at 16:30, the sensor's signal lost at 16:05, the pump
+    /// stopped at 17:20 and a fingerstick asked at 18:35 (Android's PumpDayScene the same).
     static func card(_ states: Set<String> = []) -> PumpCard {
         let s = state(states)
-        return PumpCard(
-            t: now, iob: s.status!.iob!.units, rate: 0.57, usual: 0.57, chart: PumpFloor.chart(s, now: now))
+        var chart = PumpFloor.chart(s, now: now)
+        if states.contains("marks") {
+            chart.entries = [
+                PumpEntry(id: "u", t: now - 50 * 60, look: .unconfirmed, units: 1.5),
+                PumpEntry(id: "m", t: now - 150 * 60, look: .mealUsual),
+            ]
+            chart.alarms = [
+                ChartAlarm(t: now - 175 * 60, icon: .signal), ChartAlarm(t: now - 100 * 60, icon: .stopped),
+                ChartAlarm(t: now - 25 * 60, icon: .automation),
+            ]
+        }
+        return PumpCard(t: now, iob: s.status!.iob!.units, rate: 0.57, usual: 0.57, chart: chart)
+    }
+
+    /// The 13:55 meal's carbs with its bolus (they ride on its ▼) and a snack alone at 15:20 (its own dot).
+    static func carbs() -> [GraphMark] {
+        [(hm(13, 55), 60.0), (hm(15, 20), 15.0)].map {
+            GraphMark(t: TimeInterval(midnight + $0.0), k: "carbs", a: $0.1, id: "c\($0.0)")
+        }
     }
 }
 
@@ -163,10 +183,10 @@ enum PumpDayScene {
         var cfg = GraphConfig()
         if let hours { cfg.hours = hours }
         let pump = PumpDayScene.card(states)
+        let marks = PumpDayScene.marks() + (states.contains("marks") ? PumpDayScene.carbs() : [])
         guard let bands else {
             let data = CardData(
-                readings: PumpDayScene.readings(), marks: PumpDayScene.marks(), now: TimeInterval(PumpDayScene.now),
-                pump: pump)
+                readings: PumpDayScene.readings(), marks: marks, now: TimeInterval(PumpDayScene.now), pump: pump)
             return GlucoseCard.image(
                 surface: surface, size: size, config: cfg, data: data, unit: .mgdl, dark: dark, tinted: tinted,
                 scale: 3, words: .en)
@@ -207,6 +227,34 @@ enum PumpDayScene {
         CGImageDestinationFinalize(dest)
     }
 
+    /// The treatment icon set: each kind's list badge (`treatmentBadge`, 36 pt), its chart marker (r 4.5) and three
+    /// times that, in a row (Android's `treatment-icons-<theme>` the same).
+    static func icons(dark: Bool, name: String) {
+        let kinds = ["rapid", "long", "carbs", "note"] + MarkLook.allCases.map(\.rawValue)
+        let cell: CGFloat = 48, pal = GraphPalette.of(dark: dark)
+        let ctx = PumpShapeRenders.canvas(cell * CGFloat(kinds.count), cell * 3)
+        ctx.setFillColor(pal.bg)
+        ctx.fill(CGRect(x: 0, y: 0, width: cell * CGFloat(kinds.count), height: cell * 3))
+        for (i, k) in kinds.enumerated() {
+            let cx = (CGFloat(i) + 0.5) * cell
+            if let b = GlucoseCard.treatmentBadge(kind: k, size: 36, scale: 3, dark: dark) {
+                ctx.saveGState()
+                ctx.translateBy(x: cx - 18, y: cell / 2 + 18)
+                ctx.scaleBy(x: 1, y: -1)
+                ctx.draw(b, in: CGRect(x: 0, y: 0, width: 36, height: 36))
+                ctx.restoreGState()
+            }
+            let ink = TreatmentMarks.color(k, dark: dark)
+            TreatmentMarks.marker(ctx, k, x: cx, y: cell * 1.5, r: 4.5, color: ink)
+            TreatmentMarks.marker(ctx, k, x: cx, y: cell * 2.5, r: 13.5, color: ink)
+        }
+        guard let out, let img = ctx.makeImage() else { return }
+        let url = URL(fileURLWithPath: out).appending(path: "\(name).png")
+        let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(dest, img, nil)
+        CGImageDestinationFinalize(dest)
+    }
+
     @Test(.enabled(if: out != nil)) func pictures() {
         for dark in [false, true] {
             let theme = dark ? "dark" : "light"
@@ -237,6 +285,15 @@ enum PumpDayScene {
             if let a = Self.image(.menubarCard, menu, [], dark: dark) {
                 Self.paste([(a, menu, "")], vertical: false, dark: dark, name: "mac-bands-day-\(theme)")
             }
+        }
+        // the treatment row's pump marks (G5) on the menu bar card, 4 h, and the treatment icon set
+        for dark in [false, true] {
+            let theme = dark ? "dark" : "light"
+            let menu = CGSize(width: 340, height: 196)
+            if let a = Self.image(.menubarCard, menu, ["marks"], dark: dark, hours: 4) {
+                Self.paste([(a, menu, "")], vertical: false, dark: dark, name: "mac-marks-\(theme)")
+            }
+            Self.icons(dark: dark, name: "mac-icons-\(theme)")
         }
         // a tinted widget (a mask): the plain tint
         let row = CGSize(width: 380, height: 150)

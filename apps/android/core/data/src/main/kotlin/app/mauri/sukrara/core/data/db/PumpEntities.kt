@@ -68,6 +68,7 @@ data class PumpStatusEntity(
     @ColumnInfo(name = "bolus_end") val bolusEnd: Long?,
     @ColumnInfo(name = "bolus_ended") val bolusEnded: String?,
     @ColumnInfo(name = "bolus_t") val bolusT: Long?,
+    @ColumnInfo(name = "bolus_meal") val bolusMeal: String?,
     val uncertain: Boolean?,
     @ColumnInfo(name = "alarm_kind") val alarmKind: String?,
     @ColumnInfo(name = "alarm_code") val alarmCode: String?,

@@ -351,7 +351,7 @@ enum PumpArea {
 
     /// What VoiceOver says of the band at `now`: "Active insulin 5.9 units, pump holding insulin back" (the series'
     /// value where it isn't past a gap, then the floor line's state now and an extended bolus going in); nil = nothing.
-    static func spoken(_ card: PumpCard, now: Int64, words w: CardWords) -> String? {
+    static func spoken(_ card: PumpCard, now: Int64, window: Int64 = 3 * 3600, words w: CardWords) -> String? {
         guard let chart = card.chart else { return nil }
         let f = w.floor
         let active: String? = valueAt(card, now).map { v in
@@ -360,7 +360,14 @@ enum PumpArea {
         }
         let seg = chart.floor.last { $0.start <= now && $0.end >= now && $0.kind != .flowing }.map { f.state($0.kind) }
         let ext = chart.extended.contains { $0.running && $0.start <= now && $0.end > now } ? f.extended : nil
-        let parts = [active, seg, ext].compactMap { $0 }
+        // the treatment row's pump marks in the window: the newest unconfirmed bolus, the most serious alarm icon
+        let m = w.marks
+        let unsure = chart.entries.last { $0.look == .unconfirmed && $0.t > now - window && $0.t <= now }.map { e in
+            m.unconfirmed(e.units.map { u in w.units(AmountText.of(u, locale: w.locale), u == 1) } ?? "?")
+        }
+        let alarm = chart.alarms.filter { $0.t > now - window && $0.t <= now }.max { $0.icon.rank < $1.icon.rank }
+            .map { m.alarm($0.icon) }
+        let parts = [active, seg, ext, unsure, alarm].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 }

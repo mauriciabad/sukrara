@@ -253,7 +253,7 @@
     },
     {
       "id": "bolus-uncertain",
-      "about": "a 3u bolus the pump may or may not have given",
+      "about": "a 1.5u bolus 50 min ago the pump may or may not have given (the chart's ball pile, 1.5u?)",
       "expect": {
         "flow": "flowing",
         "override": null,
@@ -360,6 +360,46 @@
     {
       "id": "controller-low",
       "about": "the phone's battery at 9 %",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "meal-less",
+      "about": "a meal announced as less than usual 40 min ago, with its 3u bolus (the chart's level icon, less)",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "meal-usual",
+      "about": "a meal announced as usual 40 min ago, with its 3u bolus",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "meal-more",
+      "about": "a meal announced as more than usual 40 min ago, with its 3u bolus",
+      "expect": {
+        "flow": "flowing",
+        "override": null,
+        "rate": "some",
+        "link": "fresh"
+      }
+    },
+    {
+      "id": "signal-lost",
+      "about": "the pump said it lost the sensor's signal 75 min ago (cleared 20 min later): an icon on the treatment row",
       "expect": {
         "flow": "flowing",
         "override": null,

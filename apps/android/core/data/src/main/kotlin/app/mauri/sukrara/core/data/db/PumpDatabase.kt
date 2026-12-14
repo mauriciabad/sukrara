@@ -24,7 +24,7 @@ import androidx.room.RoomDatabase
         PumpAlarmEntity::class,
         PumpBolusEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class PumpDatabase : RoomDatabase() {

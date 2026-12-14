@@ -85,6 +85,9 @@ import Testing
         case "pump_pill_limited": d.pump.limitedPill
         case "pump_pill_limited_short": d.pump.limitedShort
         case "pump_percent": w.floor.percent("X")
+        case "meal_less": w.marks.less
+        case "meal_usual": w.marks.usual
+        case "meal_more": w.marks.more
         case "card_range_very_low": w.rangeWord(.veryLow)
         case "card_range_low": w.rangeWord(.low)
         case "card_range_high": w.rangeWord(.high)
