@@ -738,6 +738,23 @@ Not set up, and what would make it easier:
 runner, `uia-lib.ps1`), `map-mac-share.cmd`. On the Mac: the SSH key `~/.ssh/sukrara-win11_ed25519` (+ `.pub`), the
 Keychain item, `~/WindowsShare` (empty), UTM. Nothing from VMware or Broadcom is installed.
 
+## Reading another app's texts (its APK's strings)
+
+To match another app's notifications or screens (MiniMed Mobile's alerts, #288; Omnipod 5, #292), read the texts the
+app itself ships instead of guessing them from user guides, which word things differently (Spanish especially), or
+waiting for live captures. The owner downloads the app's full bundle (`.xapk` / `.apkm` with every language split;
+a plain `.apk` may be English only) from APKMirror, APKPure or apkfab; copies of the ones read so far, with the
+extraction script, are kept outside the repo in `~/sukrara-backups/apks/`.
+
+- Treat the bundle as untrusted data: copy it into a new empty folder, unzip it, and read only its string tables
+  with `aapt2 dump strings` / `aapt2 dump resources` (Android SDK build-tools) on the base and each
+  `config.<lang>.apk`. Never install, run or decompile it.
+- Only the short strings a reader needs go into the repo, as contract cases marked with their source ("from
+  MiniMed Mobile 3.3.0's resources"); never the APK or a dump. The app's own words are read at run time from the
+  installed app where possible (by resource name), so every language it carries works.
+- Pair it with a diagnostics line for what the reader doesn't recognise (digits masked), so the next real
+  notification confirms or corrects the mapping.
+
 ## Orchestration that worked
 
 One worktree per agent from the integration branch (`next`), a shared interface committed before dispatch,
