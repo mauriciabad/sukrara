@@ -4,7 +4,8 @@
   "PumpMarksFixtureTest, Mac PumpMarksFixtureTests. Times are s from `now`.",
   "icons: each pump alarm kind's icon on the row (null = none: lows, highs and care are the curve and the badges;",
   "a lost link fills back or shows as automation limited); rank: which wins when two merge, most serious first.",
-  "entries: the status's bolus -> the row's pump entries [look, t, units]: a bolus the pump doesn't know went in",
+  "entries: the stored bolus details ('boluses' [record, t, treatment, programmed, delivered, unconfirmed]) and the status's",
+  "bolus -> the row's pump entries [look, t, units]: a bolus the pump doesn't know went in",
   "(phase or ended uncertain) is the ball pile with its programmed units (else delivered); a meal announced by size",
   "is the level icon. Neither is a treatment: never counted, never quiets an alert, no mute line.",
   "alarms: the hub's alarms + the status's newest -> [t, icon] oldest first (one per kind and time).",
@@ -183,6 +184,75 @@
    "name": "no bolus",
    "bolus": null,
    "expect": []
+  },
+  {
+   "name": "stored unconfirmed boluses (CareLink's UNDETERMINED): each a pile with its programmed units; a confirmed one draws nothing here (it is a treatment)",
+   "bolus": null,
+   "boluses": [
+    [
+     "r1",
+     -7200,
+     null,
+     1.2,
+     1.2,
+     true
+    ],
+    [
+     "r2",
+     -3600,
+     "t2",
+     2.0,
+     2.0,
+     false
+    ],
+    [
+     "r3",
+     -1800,
+     null,
+     null,
+     0.8,
+     true
+    ]
+   ],
+   "expect": [
+    [
+     "unconfirmed",
+     -7200,
+     1.2
+    ],
+    [
+     "unconfirmed",
+     -1800,
+     0.8
+    ]
+   ]
+  },
+  {
+   "name": "the status's uncertain bolus is a stored one too: drawn once",
+   "bolus": {
+    "phase": "finished",
+    "delivered": 0.8,
+    "programmed": 2,
+    "ended": "uncertain",
+    "t": -600
+   },
+   "boluses": [
+    [
+     "r1",
+     -600,
+     null,
+     2,
+     0.8,
+     true
+    ]
+   ],
+   "expect": [
+    [
+     "unconfirmed",
+     -600,
+     2
+    ]
+   ]
   }
  ],
  "alarms": [

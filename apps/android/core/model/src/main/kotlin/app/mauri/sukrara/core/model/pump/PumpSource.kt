@@ -84,7 +84,11 @@ data class PumpSourceInfo(
     val bolusWindowMin: Int? = null,
 )
 
-/** A span `[from, to]` (epoch s) an update speaks for: the series inside it that the update doesn't hold are gone. */
+/**
+ * A span `[from, to]` (epoch s) an update mirrors: the records a source lists in full there (automatic doses, delivery
+ * intervals, bolus details) that the update doesn't hold are gone. Active insulin, modes, alarms and parts are said as
+ * the source sees them and never cleared by a span.
+ */
 data class PumpSpan(
     val from: Long,
     val to: Long,
@@ -93,7 +97,8 @@ data class PumpSpan(
 /**
  * One batch from a source, the unit the hub merges (and A3 stores): the latest status (null = unchanged) and series
  * rows, each upserted by its key: active insulin and automatic doses by time (and kind), intervals by start, modes by
- * id, parts by kind and start, alarms by kind and time. [covers]: the span the batch mirrors (CareLink's answer).
+ * id, parts by kind and start, alarms by kind and time, bolus details by record. [covers]: the span the batch mirrors
+ * (CareLink's answer).
  */
 data class PumpUpdate(
     val status: PumpStatus? = null,
@@ -106,6 +111,7 @@ data class PumpUpdate(
     /** The pump's maximum basal rate (u/h), null = unchanged. */
     val maxBasal: Double? = null,
     val covers: PumpSpan? = null,
+    val boluses: List<PumpBolusDetail> = emptyList(),
 )
 
 /**

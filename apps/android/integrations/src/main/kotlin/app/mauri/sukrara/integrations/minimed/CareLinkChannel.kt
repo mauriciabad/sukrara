@@ -11,7 +11,8 @@ import app.mauri.sukrara.core.data.carelink.CareLinkParse
 import app.mauri.sukrara.core.data.carelink.CareLinkPatient
 import app.mauri.sukrara.core.data.carelink.CareLinkPick
 import app.mauri.sukrara.core.data.carelink.CareLinkPoll
-import app.mauri.sukrara.core.data.carelink.CareLinkPump
+import app.mauri.sukrara.core.data.carelink.CareLinkPumpMap
+import app.mauri.sukrara.core.data.carelink.CareLinkPumpMemory
 import app.mauri.sukrara.core.data.carelink.CareLinkRedirect
 import app.mauri.sukrara.core.data.carelink.CareLinkRegion
 import app.mauri.sukrara.core.data.carelink.CareLinkRole
@@ -24,6 +25,7 @@ import app.mauri.sukrara.core.model.CallOutcome
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
 import kotlinx.coroutines.CancellationException
@@ -51,6 +53,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.abs
 
 /** Where the CareLink channel's settings live (the app's `source.json`: schema `source.careLinkCountry` / `careLinkPatient`). */
 interface CareLinkConfig {
@@ -81,7 +84,7 @@ data class CareLinkSettings(
  * What the channel keeps (typed state file `carelink-source`; the Mac's `CareLinkState`): whose glucose its readings and
  * the pump's entries are ([held], `<account>/<patient or account>`: another person's are deleted first, never mixed),
  * their name, the people a care partner account follows, the sensor CareLink last said, the pump's manual boluses and
- * meals (read-only, D4; the last [KEEP_PUMP_DAYS] days, by id), the pump snapshot (shown nowhere this round), and the newest
+ * meals (read-only, D4; the last [KEEP_PUMP_DAYS] days, by id), what the pump hub's mapping remembers ([pumpMemory]), and the newest
  * answer's facts (newest reading, last upload, blank). A lost file only reads the 24 hours again.
  */
 @Serializable
@@ -90,7 +93,7 @@ data class CareLinkState(
     val name: String = "",
     val patients: List<CareLinkPatient> = emptyList(),
     val sensor: CareLinkSensor? = null,
-    val pump: CareLinkPump? = null,
+    val pumpMemory: CareLinkPumpMemory = CareLinkPumpMemory(),
     val fromPump: Map<String, CareLinkTreatment> = emptyMap(),
     /** Where earlier answers placed each stamp, and their offsets (docs/51 "Clocks": travel, a clock set by hand). */
     val clocks: CareLinkClocks = CareLinkClocks(),
@@ -220,9 +223,10 @@ data class CareLinkView(
  * Auth0 with PKCE and the CareLink Connect app's public client): Sukrara never sees the password. The tokens live only in
  * the secure store ([CareLinkAccount]: single-flight refresh, the rotated token written before use).
  *
- * Runs while [config] says so and an account is signed in ([start]), on the timing of poll.json ([CareLinkPoll]: slow
- * while [notificationLive]). Its readings wait in a buffer for the MiniMed source ([readings]); https to Medtronic's hosts
- * only (from discovery), redirects never followed; nothing is ever uploaded to CareLink.
+ * Runs while [config] says so and an account is signed in ([start]), on the timing of poll.json ([CareLinkPoll]: every
+ * 5 min, the pump's data comes only from here). Its readings wait in a buffer for the MiniMed source ([readings]), the
+ * pump's state and series for the pump hub ([pumpUpdates], [CareLinkPumpMap]); https to Medtronic's hosts only (from
+ * discovery), redirects never followed; nothing is ever uploaded to CareLink.
  */
 class CareLinkChannel(
     val account: CareLinkAccount,
@@ -231,8 +235,6 @@ class CareLinkChannel(
     private val network: NetworkState,
     private val clock: Clock,
     private val io: CoroutineDispatcher,
-    /** MiniMed Mobile's notification brings glucose on this phone: CareLink only fills gaps (poll.json `slow_s`). */
-    private val notificationLive: Flow<Boolean> = flowOf(false),
     /** Another person is about to be read than the one whose readings this phone holds: deletes theirs first (the app's). */
     private val anotherPerson: suspend () -> Unit = {},
     private val log: (String) -> Unit = {},
@@ -248,6 +250,7 @@ class CareLinkChannel(
     private val out = Channel<List<Reading>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val treatmentsOut = Channel<List<CareLinkTreatment>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val goneOut = Channel<List<String>>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
+    private val pumpOut = Channel<PumpUpdate>(BUFFERED_BATCHES, BufferOverflow.DROP_OLDEST)
     private val waiting = MutableStateFlow(false)
     private val phaseFlow = MutableStateFlow<Int?>(null)
 
@@ -276,6 +279,12 @@ class CareLinkChannel(
 
     /** The pump entries an answer no longer lists ([CareLinkParse.reconcile]), for the treatments store to remove. */
     val gone: Flow<List<String>> = goneOut.receiveAsFlow()
+
+    /**
+     * Each answer's pump state and series for the pump hub ([CareLinkPumpMap]: one consumer, the MiniMed pump source); a
+     * dropped one costs nothing, the next answer holds the same 24 hours.
+     */
+    val pumpUpdates: Flow<PumpUpdate> = pumpOut.receiveAsFlow()
 
     /** CareLink's 5-min grid on the phone's clock (seconds into a slot), null = not known: the notification's slots. */
     val phase: StateFlow<Int?> = phaseFlow.asStateFlow()
@@ -388,7 +397,6 @@ class CareLinkChannel(
                     fresh = newest != null && newest > before,
                     marginS = margin,
                     failures = failures,
-                    notificationLive = notificationLive.first(),
                     retryAfterS = c.retryAfterS,
                 )
             margin = next.marginS
@@ -487,6 +495,19 @@ class CareLinkChannel(
         val keepFrom = now.epochSecond - KEEP_PUMP_S
         // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
         val pumpEntries = CareLinkParse.reconcile(st.fromPump, d, keepFrom)
+        // the pump's data for the hub; her boluses' details point at the treatments the log keeps
+        val (pump, pumpMemory) = CareLinkPumpMap.update(d, st.pumpMemory)
+        val pumpUpdate =
+            pump?.let { u ->
+                val kept = pumpEntries.kept.values.filter { it.kind == CareLinkTreatment.Kind.Rapid }
+                val boluses =
+                    u.boluses.map { b ->
+                        val tid = b.treatment ?: return@map b
+                        if (tid in pumpEntries.kept) return@map b
+                        kept.firstOrNull { abs(it.t - b.t) <= CareLinkParse.SAME_ENTRY_S }?.let { b.copy(treatment = it.id) } ?: b
+                    }
+                u.copy(boluses = boluses)
+            }
         if (pumpEntries.fresh.isNotEmpty()) treatmentsOut.trySend(pumpEntries.fresh)
         if (pumpEntries.gone.isNotEmpty()) goneOut.trySend(pumpEntries.gone)
         val newest = d.readings.maxOfOrNull { it.t.epochSecond }
@@ -501,7 +522,7 @@ class CareLinkChannel(
                             ?.ifEmpty { null }
                     } ?: x.name,
                 sensor = d.sensor ?: x.sensor,
-                pump = d.pump ?: x.pump,
+                pumpMemory = pumpMemory,
                 fromPump = pumpEntries.kept,
                 clocks = d.clocks,
                 newestS = maxOf(minOf(x.newestS, d.lastUploadS + CareLinkParse.AHEAD_S), newest ?: 0L),
@@ -510,6 +531,7 @@ class CareLinkChannel(
                 received = if (from == Long.MIN_VALUE) batch.size else x.received,
             )
         }
+        pumpUpdate?.let { pumpOut.trySend(it) }
         return Cycle(CareLinkPoll.Outcome.Ok)
     }
 

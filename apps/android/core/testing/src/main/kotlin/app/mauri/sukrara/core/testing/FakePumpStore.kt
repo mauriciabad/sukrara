@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.testing
 
-import app.mauri.sukrara.core.model.pump.PumpBolusDetail
 import app.mauri.sukrara.core.model.pump.PumpFeed
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpStore
@@ -13,7 +12,6 @@ import app.mauri.sukrara.core.model.pump.PumpUpdate
 class FakePumpStore : PumpStore {
     private val feeds = LinkedHashMap<String, PumpFeed>()
     private val attachedIds = LinkedHashSet<String>()
-    private val boluses = LinkedHashMap<String, PumpBolusDetail>()
     var writes = 0
         private set
 
@@ -44,17 +42,8 @@ class FakePumpStore : PumpStore {
 
     override suspend fun rows(id: String): PumpUpdate? = feeds[id]?.toUpdate()
 
-    override suspend fun putBolus(bolus: PumpBolusDetail) {
-        boluses[bolus.treatment] = bolus
-    }
-
-    override suspend fun bolus(treatment: String): PumpBolusDetail? = boluses[treatment]
-
-    override suspend fun bolusOf(record: String): String? = boluses.values.firstOrNull { it.record == record }?.treatment
-
     override suspend fun deleteAll() {
         feeds.clear()
         attachedIds.clear()
-        boluses.clear()
     }
 }

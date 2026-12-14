@@ -179,18 +179,17 @@ class PumpDatabaseTest {
                             ),
                         parts = listOf(PumpPart(PartKind.Site, SiteLook.Pod, "dash", 3, now - 86400, PartBy.Pump)),
                         maxBasal = 3.5,
+                        boluses =
+                            listOf(
+                                PumpBolusDetail("r", now - 600, "t1", 1.0, 4.0, 1.0, 30, BolusEnd.Completed),
+                                PumpBolusDetail("u", now - 300, programmed = 1.5, unconfirmed = true),
+                            ),
                     )
                 store.store(info, u)
                 store.attach(info)
                 assertEquals(listOf(info), store.attached())
                 assertEquals(u.copy(iob = emptyList()), store.rows("minimed"))
                 assertEquals(u, store.replay("minimed", now)!!.copy(iob = emptyList()))
-
-                // a pump record moves to the treatment that holds it now
-                store.putBolus(PumpBolusDetail("t1", "minimed", "r", 4.0, 1.0, 30, BolusEnd.Completed, true))
-                store.putBolus(PumpBolusDetail("t2", "minimed", "r", 4.0))
-                assertNull(store.bolus("t1"))
-                assertEquals("t2", store.bolusOf("r"))
             } finally {
                 db.close()
             }

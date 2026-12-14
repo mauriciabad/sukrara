@@ -63,6 +63,7 @@ data class PumpFeed(
     val parts: List<PumpPart> = emptyList(),
     val alarms: List<PumpAlarm> = emptyList(),
     val maxBasal: Double? = null,
+    val boluses: List<PumpBolusDetail> = emptyList(),
 ) {
     /** [u] merged in (its keys replace, [PumpUpdate.covers] clears its span first), older than [KEEP_S] dropped. */
     fun apply(
@@ -93,7 +94,7 @@ data class PumpFeed(
 
     /**
      * Accepted [u] merged in with no age limit (the stores keep everything, as readings): its keys replace, its
-     * [PumpUpdate.covers] clears the span's rows it lacks first (parts are never cleared).
+     * [PumpUpdate.covers] clears the span's doses, intervals and bolus details it lacks first ([PumpSpan]).
      */
     fun merge(u: PumpUpdate): PumpFeed {
         val cover = u.covers
@@ -101,13 +102,14 @@ data class PumpFeed(
         fun out(t: Long) = cover == null || t < cover.from || t > cover.to
         return copy(
             status = u.status ?: status,
-            iob = merge(iob.filter { out(it.t) }, u.iob, { it.t }, { it.t }),
+            iob = merge(iob, u.iob, { it.t }, { it.t }),
             doses = merge(doses.filter { out(it.t) }, u.doses, { it.t to it.bolus }, { it.t }),
             intervals = merge(intervals.filter { out(it.start) }, u.intervals, { it.start }, { it.start }),
-            modes = merge(modes.filter { out(it.start) }, u.modes, { it.id }, { it.start }),
+            modes = merge(modes, u.modes, { it.id }, { it.start }),
             parts = merge(parts, u.parts, { it.kind to it.start }, { it.start }),
-            alarms = merge(alarms.filter { out(it.t) }, u.alarms, { it.kind to it.t }, { it.t }),
+            alarms = merge(alarms, u.alarms, { it.kind to it.t }, { it.t }),
             maxBasal = if (info.caps.sendsMax) u.maxBasal ?: maxBasal else null,
+            boluses = merge(boluses.filter { out(it.t) }, u.boluses, { it.record }, { it.t }),
         )
     }
 
@@ -124,11 +126,12 @@ data class PumpFeed(
             modes = modes.filter { (it.end ?: now) >= from },
             parts = keepParts(parts, from),
             alarms = alarms.filter { (it.cleared ?: now) >= from },
+            boluses = boluses.filter { it.t >= from },
         )
     }
 
     /** This feed as one update: the stores' replay, which [apply] turns back into the same feed. */
-    fun toUpdate(): PumpUpdate = PumpUpdate(status, iob, doses, intervals, modes, parts, alarms, maxBasal)
+    fun toUpdate(): PumpUpdate = PumpUpdate(status, iob, doses, intervals, modes, parts, alarms, maxBasal, boluses = boluses)
 
     /** No minus unless the source sends one. */
     private fun minus(units: Double) = if (info.caps.sendsMinus) units else maxOf(0.0, units)
@@ -229,6 +232,8 @@ data class PumpState(
     val alarms: List<PumpAlarm> = emptyList(),
     val maxBasal: Double? = null,
     val attached: List<String> = emptyList(),
+    /** The bolus details of the chosen source (its boluses' marks: delivered of programmed, extended, unconfirmed). */
+    val boluses: List<PumpBolusDetail> = emptyList(),
 ) {
     /** The link now; null = nothing heard yet. */
     fun link(now: Long): PumpLink? {
@@ -299,6 +304,7 @@ data class PumpState(
                 f.alarms,
                 f.maxBasal,
                 order,
+                f.boluses,
             )
         }
     }

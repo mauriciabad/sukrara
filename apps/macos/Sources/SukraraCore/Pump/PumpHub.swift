@@ -42,6 +42,7 @@ public struct PumpFeed: Hashable, Sendable {
     public var parts: [PumpPart] = []
     public var alarms: [PumpAlarm] = []
     public var maxBasal: Double?
+    public var boluses: [PumpBolusDetail] = []
 
     public init(info: PumpSourceInfo, status: PumpStatus? = nil) {
         self.info = info
@@ -73,19 +74,19 @@ public struct PumpFeed: Hashable, Sendable {
     }
 
     /// Accepted `u` merged in with no age limit (the stores keep everything, as readings): its keys replace, its
-    /// `covers` clears the span's rows it lacks first (parts are never cleared).
+    /// `covers` clears the span's doses, intervals and bolus details it lacks first (`PumpSpan`).
     public func merge(_ u: PumpUpdate) -> PumpFeed {
         func out(_ t: Int64) -> Bool { u.covers.map { t < $0.from || t > $0.to } ?? true }
         var f = self
         if let s = u.status { f.status = s }
-        f.iob = Self.merge(iob.filter { out($0.t) }, u.iob, key: \.t, time: \.t)
+        f.iob = Self.merge(iob, u.iob, key: \.t, time: \.t)
         f.doses = Self.merge(doses.filter { out($0.t) }, u.doses, key: { Pair(t: $0.t, bolus: $0.bolus) }, time: \.t)
         f.intervals = Self.merge(intervals.filter { out($0.start) }, u.intervals, key: \.start, time: \.start)
-        f.modes = Self.merge(modes.filter { out($0.start) }, u.modes, key: \.id, time: \.start)
+        f.modes = Self.merge(modes, u.modes, key: \.id, time: \.start)
         f.parts = Self.merge(parts, u.parts, key: { PartKey(kind: $0.kind, start: $0.start) }, time: \.start)
-        f.alarms = Self.merge(
-            alarms.filter { out($0.t) }, u.alarms, key: { AlarmKey(kind: $0.kind, t: $0.t) }, time: \.t)
+        f.alarms = Self.merge(alarms, u.alarms, key: { AlarmKey(kind: $0.kind, t: $0.t) }, time: \.t)
         f.maxBasal = info.caps.sendsMax ? (u.maxBasal ?? maxBasal) : nil
+        f.boluses = Self.merge(boluses.filter { out($0.t) }, u.boluses, key: \.record, time: \.t)
         return f
     }
 
@@ -100,6 +101,7 @@ public struct PumpFeed: Hashable, Sendable {
         f.modes = modes.filter { ($0.end ?? now) >= from }
         f.parts = Self.keepParts(parts, from: from)
         f.alarms = alarms.filter { ($0.cleared ?? now) >= from }
+        f.boluses = boluses.filter { $0.t >= from }
         return f
     }
 
@@ -107,7 +109,7 @@ public struct PumpFeed: Hashable, Sendable {
     public func toUpdate() -> PumpUpdate {
         PumpUpdate(
             status: status, iob: iob, doses: doses, intervals: intervals, modes: modes, parts: parts, alarms: alarms,
-            maxBasal: maxBasal)
+            maxBasal: maxBasal, boluses: boluses)
     }
 
     struct Pair: Hashable {
@@ -235,6 +237,8 @@ public struct PumpState: Hashable, Sendable {
     public var alarms: [PumpAlarm] = []
     public var maxBasal: Double?
     public var attached: [String] = []
+    /// The bolus details of the chosen source (its boluses' marks: delivered of programmed, extended, unconfirmed).
+    public var boluses: [PumpBolusDetail] = []
 
     public static let none = PumpState()
 
@@ -254,6 +258,7 @@ public struct PumpState: Hashable, Sendable {
         s.parts = f.parts
         s.alarms = f.alarms
         s.maxBasal = f.maxBasal
+        s.boluses = f.boluses
         s.attached =
             [f.info.id] + feeds.filter { $0.info.id != f.info.id }.sorted { $0.info.rank < $1.info.rank }.map(\.info.id)
         return s

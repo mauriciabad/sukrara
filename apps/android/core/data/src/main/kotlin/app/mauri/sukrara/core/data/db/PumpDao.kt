@@ -19,6 +19,7 @@ data class PumpRowsEntity(
     val modes: List<PumpModeEntity>,
     val parts: List<PumpPartEntity>,
     val alarms: List<PumpAlarmEntity>,
+    val boluses: List<PumpBolusEntity> = emptyList(),
 )
 
 /** The pump stores (`pump.db`): keys, merges and deletes as contracts/pump/cases/store.json says. */
@@ -54,12 +55,8 @@ interface PumpDao {
     @Upsert
     suspend fun putAlarms(rows: List<PumpAlarmEntity>)
 
-    @Query("DELETE FROM iob WHERE source = :source AND t >= :from AND t <= :to")
-    suspend fun clearIob(
-        source: String,
-        from: Long,
-        to: Long,
-    )
+    @Upsert
+    suspend fun putBoluses(rows: List<PumpBolusEntity>)
 
     @Query("DELETE FROM auto_dose WHERE source = :source AND t >= :from AND t <= :to")
     suspend fun clearDoses(
@@ -75,15 +72,8 @@ interface PumpDao {
         to: Long,
     )
 
-    @Query("DELETE FROM mode WHERE source = :source AND start >= :from AND start <= :to")
-    suspend fun clearModes(
-        source: String,
-        from: Long,
-        to: Long,
-    )
-
-    @Query("DELETE FROM pump_alarm WHERE source = :source AND t >= :from AND t <= :to")
-    suspend fun clearAlarms(
+    @Query("DELETE FROM pump_bolus WHERE source = :source AND t >= :from AND t <= :to")
+    suspend fun clearBoluses(
         source: String,
         from: Long,
         to: Long,
@@ -91,7 +81,7 @@ interface PumpDao {
 
     /**
      * One update, all or nothing: the source's row ([PumpRowsEntity.status], its status already merged), then the span
-     * [covers] clears (its rows the batch lacks go; parts never), then every row upserted by its key.
+     * [covers] clears (its doses, intervals and bolus details the batch lacks go), then every row upserted by its key.
      */
     @Transaction
     suspend fun store(
@@ -101,11 +91,9 @@ interface PumpDao {
         putStatus(rows.status)
         val s = rows.status.source
         if (covers != null) {
-            clearIob(s, covers.first, covers.last)
             clearDoses(s, covers.first, covers.last)
             clearIntervals(s, covers.first, covers.last)
-            clearModes(s, covers.first, covers.last)
-            clearAlarms(s, covers.first, covers.last)
+            clearBoluses(s, covers.first, covers.last)
         }
         if (rows.iob.isNotEmpty()) putIob(rows.iob)
         if (rows.doses.isNotEmpty()) putDoses(rows.doses)
@@ -113,6 +101,7 @@ interface PumpDao {
         if (rows.modes.isNotEmpty()) putModes(rows.modes)
         if (rows.parts.isNotEmpty()) putParts(rows.parts)
         if (rows.alarms.isNotEmpty()) putAlarms(rows.alarms)
+        if (rows.boluses.isNotEmpty()) putBoluses(rows.boluses)
     }
 
     @Query("SELECT * FROM iob WHERE source = :source AND t >= :from ORDER BY t")
@@ -159,6 +148,12 @@ interface PumpDao {
         now: Long,
     ): List<PumpAlarmEntity>
 
+    @Query("SELECT * FROM pump_bolus WHERE source = :source AND t >= :from ORDER BY t, record")
+    suspend fun boluses(
+        source: String,
+        from: Long,
+    ): List<PumpBolusEntity>
+
     /** What the hub keeps of [source] at [now] (PumpFeed.window): rows from [from] = now − 15 days. */
     @Transaction
     suspend fun window(
@@ -175,22 +170,13 @@ interface PumpDao {
             modes(source, from, now),
             parts(source, from),
             alarms(source, from, now),
+            boluses(source, from),
         )
     }
 
     /** Every row of [source], no age limit. */
     @Transaction
     suspend fun rows(source: String): PumpRowsEntity? = window(source, Long.MIN_VALUE, Long.MIN_VALUE)
-
-    /** A record held by another treatment moves to this one (the unique index on `record`). */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun putBolus(bolus: PumpBolusEntity)
-
-    @Query("SELECT * FROM pump_bolus WHERE treatment = :treatment")
-    suspend fun bolus(treatment: String): PumpBolusEntity?
-
-    @Query("SELECT treatment FROM pump_bolus WHERE record = :record")
-    suspend fun bolusOf(record: String): String?
 
     @Query("DELETE FROM pump_status")
     suspend fun deleteStatus()

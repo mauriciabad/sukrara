@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 2,
-    "identityHash": "d319dd137d4330f8bd10839e56623249",
+    "version": 3,
+    "identityHash": "597da92ab534cf8c01f726ea7c1c2b23",
     "entities": [
       {
         "tableName": "pump_status",
@@ -605,14 +605,8 @@
       },
       {
         "tableName": "pump_bolus",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`treatment` TEXT NOT NULL, `source` TEXT NOT NULL, `record` TEXT NOT NULL, `programmed` REAL, `ext_units` REAL, `ext_minutes` INTEGER, `ended` TEXT, `unconfirmed` INTEGER NOT NULL, PRIMARY KEY(`treatment`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `record` TEXT NOT NULL, `t` INTEGER NOT NULL, `treatment` TEXT, `delivered` REAL, `programmed` REAL, `ext_units` REAL, `ext_minutes` INTEGER, `ended` TEXT, `unconfirmed` INTEGER NOT NULL, PRIMARY KEY(`source`, `record`))",
         "fields": [
-          {
-            "fieldPath": "treatment",
-            "columnName": "treatment",
-            "affinity": "TEXT",
-            "notNull": true
-          },
           {
             "fieldPath": "source",
             "columnName": "source",
@@ -624,6 +618,22 @@
             "columnName": "record",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "t",
+            "columnName": "t",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "treatment",
+            "columnName": "treatment",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "delivered",
+            "columnName": "delivered",
+            "affinity": "REAL"
           },
           {
             "fieldPath": "programmed",
@@ -655,25 +665,15 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "treatment"
+            "source",
+            "record"
           ]
-        },
-        "indices": [
-          {
-            "name": "index_pump_bolus_record",
-            "unique": true,
-            "columnNames": [
-              "record"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_pump_bolus_record` ON `${TABLE_NAME}` (`record`)"
-          }
-        ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd319dd137d4330f8bd10839e56623249')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '597da92ab534cf8c01f726ea7c1c2b23')"
     ]
   }
 }

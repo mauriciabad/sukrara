@@ -453,7 +453,7 @@ actually the same, simply displayed as 2 in the source picker"):
 | | **`minimed/MiniMedFeed.kt`** | the process-wide hand-off from listener to source (a `StateFlow` of posts plus the connected flag); last post kept in the typed state `minimed-source` |
 | | **`minimed/ListenerAccess.kt`** | granted? (`NotificationManager.isNotificationListenerAccessGranted`); `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`; App info; `restriction()` from `getInstallSourceInfo().packageSource` ("Restricted settings"); rebind watchdog |
 | | **`minimed/DevOptionsWatch.kt`** | `Settings.Global.DEVELOPMENT_SETTINGS_ENABLED` / `ADB_ENABLED` + `ContentObserver`, read-only (MiniMed's blocker, docs/49) |
-| | **`minimed/CareLinkChannel.kt`** | poll loop (timed like `LluPoll`, `slow_s` while the notification is live), single-flight refresh `Mutex`, write-before-use |
+| | **`minimed/CareLinkChannel.kt`** | poll loop (timed like `LluPoll`, every 5 min: the pump's data comes only from CareLink, docs/54 I2), single-flight refresh `Mutex`, write-before-use |
 | | **`minimed/CareLinkAccount.kt`**, **`CareLinkTreatments.kt`** | secure store; markers → `TreatmentRecord` via `carelink` (upsert by id, a moving 24 h window, never deleted when the window leaves) |
 | | **`minimed/MiniMedSource.kt`** | **one `ReadingSource`**: merges both channels' batches (the hub ranks them), `status`, `sensor`, `view` for the pages, `personName` (a care partner's patient), `sensorLife` |
 | | **`minimed/CareLinkSignInActivity.kt`** | Auth Tab launcher + WebView fallback (exported=false, JS on, `shouldOverrideUrlLoading` catches `com.medtronic.carepartner:`; cookies and storage cleared after; https only) |
@@ -641,6 +641,12 @@ and checks, so each lands complete. Agents in worktrees from `next`, two at a ti
 | E7 | Does the status notification survive Android 15+'s sensitive-notification redaction and user filter changes (Android 13+ filter types)? | emulator with the fake | listener filter docs |
 
 ### Room for the pump round (docs/50), without building it
+
+**Built since (docs/54 I2, docs/50 "In Sukrara" I2):** CareLink's pump data feeds the pump hub as the `minimed` source
+(`contracts/sources/carelink/pump.json`): active insulin, SmartGuard / Safe Basal / suspends / Temp Target, automatic
+doses, every bolus's details (an `UNDETERMINED` one as the unconfirmed ball pile, never a treatment), the reservoir and
+both batteries. CareLink polls every 5 min whether the notification is live or not (`slow_s` dropped: the pump's data
+comes only from CareLink). The pump's alerts (#288) wait for a capture; the trend follows the pump (#289).
 
 - **Active insulin, SmartGuard, reservoir, batteries, alarms**: parsed now and held in the typed state as a `PumpSnapshot` (value + time + channel), with no UI. The pump round moves them into `:core:model` `PumpState` and a `pump` hub flow, adds a slot on the card (`graph` group), and puts them on the wire for followers (**sharing v4**, `formats.json`).
 - **Automatic doses**: not stored this round (D4). The pump round adds a treatment kind or a `pump_events` table, so one DB bump (a history wipe). Import history can't restore MiniMed history (CareLink holds 24 h), so the pump round should land early, or add a CareLink CSV export reader to *Import history › File* first.

@@ -57,6 +57,10 @@ state and every token family):
   rewrite   1 = every stamp on the pump's clock now (CareLink rewriting them after a clock change); 0 = as written
   historyLag hours the report API's history lags behind now (MiniMed Mobile uploads history later than readings)
   lo        1 = one reading below 40 and one above 400 in the last hour
+  pump      the pump now (docs/54 I2): auto (default: SmartGuard) | safe (Safe Basal) | bg (Safe Basal asking for a
+            fingerstick, BG_REQUIRED) | temp (Temp Target, 2 h left) | low (suspended before a low) | suspend (a
+            manual suspend) | stopped (NO_DELIVERY) | manual (SmartGuard off); the reservoir and pump battery follow
+            `reservoir` (units, default 142) and `battery` (%, default 75)
   reports   ok (default) | refused (403) | gone (404) | down (500) | page (a 200 maintenance page): the report API
   status    ready (default: NOT_READY once, then READY) | slow (NOT_READY 4 times) | failed | never
   history   days of data CareLink has (default 40: Import history's 90 days start there)
@@ -96,7 +100,7 @@ STATE = {"offline": 0, "offlineAt": None, "backfilled": [], "rotate": "on", "upg
          "role": "patient", "region": "eu", "patients": "two", "sensorStart": NOW0 - 3 * 86400,
          "sensorEnd": NOW0 - 3 * 86400 + LIFE, "ttl": 10800, "tz": 1.0, "lo": None, "reports": "ok", "status": "ready",
          "history": 40, "clocks": [(0, 1.0)], "phone": None, "rewrite": 0,
-         "historyLag": 0}
+         "historyLag": 0, "pump": "auto", "reservoir": 142, "battery": 75}
 REPORTS: dict[str, dict] = {}  # uuid -> {first, last, polls}
 CODES: dict[str, dict] = {}  # code -> {challenge, username, audience, redirect, expires}
 FAMILIES: list[dict] = []  # one per sign-in: username, role, region, refresh, old, access {token: expires}, revoked
@@ -187,6 +191,14 @@ def bolus(t: int, how: str, programmed: float, delivered: float) -> dict:
                                  "deliveredFastAmount": str(delivered), "completed": delivered >= programmed})
 
 
+# the pump's state per `pump` knob (docs/54 I2; names: xDrip+ PumpBannerState / TherapyAlgorithmState)
+SHIELD = {"auto": "AUTO_BASAL", "safe": "SAFE_BASAL", "bg": "SAFE_BASAL", "temp": "AUTO_BASAL", "low": "AUTO_BASAL",
+          "suspend": "AUTO_BASAL", "stopped": "AUTO_BASAL", "manual": "FEATURE_OFF"}
+BANNERS = {"auto": [], "safe": [], "bg": [{"type": "BG_REQUIRED", "timeRemaining": 0}],
+           "temp": [{"type": "TEMP_TARGET", "timeRemaining": 120}], "low": [{"type": "SUSPENDED_BEFORE_LOW"}],
+           "suspend": [{"type": "DELIVERY_SUSPEND"}], "stopped": [{"type": "NO_DELIVERY"}], "manual": []}
+
+
 def markers(slots: list[int]) -> list[dict]:
     out = []
     for i, t in enumerate(slots):
@@ -205,7 +217,15 @@ def markers(slots: list[int]) -> list[dict]:
             out.append(bolus(t + 30, "AUTOCORRECTION", 0.6, 0.6))
         if k % 96 == 50:  # every 8 h: a suspend that didn't happen
             out.append(marker("LOW_GLUCOSE_SUSPENDED", t, {"deliverySuspended": False}))
-        out.append(marker("AUTO_BASAL_DELIVERY", t, {"bolusAmount": "0.075", "maxAutoBasalRate": "0.7204"}))
+        if k % 72 == 50:  # every 6 h: a bolus the pump doesn't say she gave (the ball pile, never a treatment)
+            out.append(bolus(t + 90, "UNDETERMINED", 1.5, 1.5))
+        if k % 96 == 80:  # every 8 h: the pump suspends before a low for 20 min (holding)
+            out.append(marker("LOW_GLUCOSE_SUSPENDED", t, {"deliverySuspended": True}))
+        if k % 96 == 84:
+            out.append(marker("LOW_GLUCOSE_SUSPENDED", t, {"deliverySuspended": False}))
+        held = 80 <= k % 96 < 84 or (STATE["pump"] in ("low", "suspend", "stopped") and t >= slots[-1] - 900)
+        amount = "0" if held else ("0.05" if k % 12 < 4 else "0.075" if k % 12 < 8 else "0.1")
+        out.append(marker("AUTO_BASAL_DELIVERY", t, {"bolusAmount": amount, "maxAutoBasalRate": "0.7204"}))
     return out
 
 
@@ -269,9 +289,12 @@ def payload(patient: str) -> dict:
         "sensorDurationMinutes": left,
         "conduitInRange": not offline, "conduitMedicalDeviceInRange": not offline,
         "conduitSensorInRange": not offline, "pumpCommunicationState": not offline,
-        "reservoirRemainingUnits": 0 if offline else 142, "pumpBatteryLevelPercent": 0 if offline else 75,
+        "reservoirRemainingUnits": 0 if offline else STATE["reservoir"],
+        "pumpBatteryLevelPercent": 0 if offline else STATE["battery"],
         "conduitBatteryLevel": 0 if offline else 64,
-        "therapyAlgorithmState": {"autoModeShieldState": "SAFE_BASAL" if offline else "AUTO_BASAL"},
+        "therapyAlgorithmState": {"autoModeShieldState": "SAFE_BASAL" if offline else SHIELD[STATE["pump"]]},
+        "pumpBannerState": [] if offline else BANNERS[STATE["pump"]],
+        "pumpSuspended": not offline and STATE["pump"] in ("low", "suspend", "stopped"),
         "lastAlarm": None if offline else {"type": "SYNTHETIC_ALERT", "datetime": local(seen - 7200)},
         "markers": markers([t for t in grid if t <= seen]),
     }
@@ -655,6 +678,10 @@ class Handler(BaseHTTPRequestHandler):
                 STATE[k] = None if v == "pump" else float(v)
             elif k == "rewrite":
                 STATE[k] = int(v)
+            elif k == "pump" and v in SHIELD:
+                STATE["pump"] = v
+            elif k in ("reservoir", "battery"):
+                STATE[k] = float(v)
             elif k == "historyLag":
                 STATE[k] = float(v)
             elif (k, v) in {("rotate", "on"), ("rotate", "off"), ("rotate", "reuse"), ("role", "patient"),

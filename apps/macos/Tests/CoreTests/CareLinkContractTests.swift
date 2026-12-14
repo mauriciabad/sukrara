@@ -213,15 +213,18 @@ import Testing
             #expect(d.sensor?.end == s?["end"] as? Int, "\(name)")
             #expect(d.sensor?.state?.rawValue == s?["state"] as? String, "\(name)")
             #expect(d.sensorState?.rawValue == e["sensorState"] as? String, "\(name)")
-            let p = e["pump"] as? [String: Any]
-            #expect((d.pump == nil) == (p == nil), "\(name)")
-            if let p, let pump = d.pump {
-                #expect(pump.iob == Self.double(p["iob"]), "\(name)")
-                #expect(pump.smartGuard == p["smartGuard"] as? String, "\(name)")
-                #expect(pump.reservoir == Self.double(p["reservoir"]), "\(name)")
-                #expect(pump.pumpBattery == Self.double(p["pumpBattery"]), "\(name)")
-                #expect(pump.phoneBattery == Self.double(p["phoneBattery"]), "\(name)")
-                #expect(pump.lastAlarm == p["lastAlarm"] as? String, "\(name)")
+            #expect(
+                CareLinkPumpForms.canon(CareLinkPumpForms.pump(d.pump)) == CareLinkPumpForms.canon(e["pump"]),
+                "\(name): pump")
+            let rows: [String: Any?] = [
+                "doses": d.doses.map { [$0.t, $0.units, $0.bolus] as [Any] },
+                "boluses": d.boluses.map(CareLinkPumpForms.bolus),
+                "suspends": d.suspends.map { [$0.t, $0.on] as [Any] },
+                "maxBasal": d.maxBasal,
+                "pumpCovers": d.pumpCovers.map { [$0.lowerBound, $0.upperBound] },
+            ]
+            for (k, v) in rows {
+                #expect(CareLinkPumpForms.canon(v) == CareLinkPumpForms.canon(e[k]), "\(name): \(k)")
             }
         }
     }
@@ -279,7 +282,6 @@ import Testing
         #expect(Self.double(poll["margin_up_s"]) == CareLinkPoll.marginUp)
         #expect(Self.double(poll["margin_max_s"]) == CareLinkPoll.marginMax)
         #expect(Self.double(poll["min_s"]) == CareLinkPoll.minimum)
-        #expect(Self.double(poll["slow_s"]) == CareLinkPoll.slow)
         #expect(Self.double(poll["renewBefore_s"]) == CareLinkPoll.renewBefore)
         #expect((poll["backoff_s"] as? [NSNumber])?.map(\.doubleValue) == CareLinkPoll.backoff)
         #expect(Self.double(poll["rateLimited_min_s"]) == CareLinkPoll.rateLimitedMin)
@@ -299,7 +301,7 @@ import Testing
                 try #require(outcomes[c["outcome"] as? String ?? ""]), now: try #require(Self.date(c["now"])),
                 newest: Self.date(c["newest"]), fresh: c["fresh"] as? Bool ?? false,
                 margin: try #require(Self.double(c["margin"])), failures: c["failures"] as? Int ?? 0,
-                notificationLive: c["notificationLive"] as? Bool ?? false, retryAfter: Self.double(c["retryAfter"]))
+                retryAfter: Self.double(c["retryAfter"]))
             #expect(got.next == Self.date(e["next"]), "\(name)")
             #expect(got.margin == Self.double(e["margin"]), "\(name)")
         }

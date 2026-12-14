@@ -38,7 +38,12 @@ import Testing
                     ended: (b["ended"] as? String).flatMap(BolusEnd.init), t: Self.now + Int64(Self.n(b["t"])!),
                     meal: (b["meal"] as? String).flatMap(MealSize.init))
             }
-            let got = PumpMarks.entries(PumpStatus(t: Self.now, bolus: bolus)).map {
+            let boluses = (c["boluses"] as? [[Any]] ?? []).map { r in
+                PumpBolusDetail(
+                    record: r[0] as! String, t: Self.now + Int64(Self.n(r[1])!), treatment: r[2] as? String,
+                    delivered: Self.n(r[4]), programmed: Self.n(r[3]), unconfirmed: (r[5] as? Bool) ?? false)
+            }
+            let got = PumpMarks.entries(PumpStatus(t: Self.now, bolus: bolus), boluses: boluses).map {
                 "\($0.look.rawValue) \($0.t - Self.now) \($0.units.map { "\($0)" } ?? "nil")"
             }
             let want = (c["expect"] as? [[Any]] ?? []).map {

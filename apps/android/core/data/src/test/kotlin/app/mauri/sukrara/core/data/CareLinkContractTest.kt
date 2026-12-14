@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data
 
+import app.mauri.sukrara.core.data.CareLinkPumpForms.norm
 import app.mauri.sukrara.core.data.carelink.CareLink
 import app.mauri.sukrara.core.data.carelink.CareLinkAnchor
 import app.mauri.sukrara.core.data.carelink.CareLinkAuth
@@ -375,20 +376,15 @@ class CareLinkContractTest {
                 got.sensor?.let { listOf(it.id, it.end, it.state?.id) },
             )
             assertEquals(name, e.str("sensorState"), got.sensorState?.id)
-            val p = e["pump"] as? JsonObject
+            assertEquals("$name: pump", norm(e["pump"]), CareLinkPumpForms.pump(got.pump))
+            assertEquals("$name: doses", norm(e["doses"]), got.doses.map { listOf(it.t.toDouble(), it.units, it.bolus) })
+            assertEquals("$name: boluses", norm(e["boluses"]), got.boluses.map(CareLinkPumpForms::bolus))
+            assertEquals("$name: suspends", norm(e["suspends"]), got.suspends.map { listOf(it.first.toDouble(), it.second) })
+            assertEquals("$name: maxBasal", norm(e["maxBasal"]), got.maxBasal)
             assertEquals(
-                name,
-                p?.let {
-                    listOf(
-                        it.dbl("iob"),
-                        it.str("smartGuard"),
-                        it.dbl("reservoir"),
-                        it.dbl("pumpBattery"),
-                        it.dbl("phoneBattery"),
-                        it.str("lastAlarm"),
-                    )
-                },
-                got.pump?.let { listOf(it.iob, it.smartGuard, it.reservoir, it.pumpBattery, it.phoneBattery, it.lastAlarm) },
+                "$name: pumpCovers",
+                norm(e["pumpCovers"]),
+                got.pumpCovers?.let { listOf(it.first.toDouble(), it.last.toDouble()) },
             )
         }
     }
@@ -464,7 +460,6 @@ class CareLinkContractTest {
         assertEquals(f.long("margin_up_s"), CareLinkPoll.MARGIN_UP_S)
         assertEquals(f.long("margin_max_s"), CareLinkPoll.MARGIN_MAX_S)
         assertEquals(f.long("min_s"), CareLinkPoll.MIN_S)
-        assertEquals(f.long("slow_s"), CareLinkPoll.SLOW_S)
         assertEquals(f.long("renewBefore_s"), CareLinkPoll.RENEW_BEFORE_S)
         assertEquals(f.getValue("backoff_s").jsonArray.map { it.jsonPrimitive.longOrNull }, CareLinkPoll.BACKOFF_S)
         assertEquals(f.long("rateLimited_min_s"), CareLinkPoll.RATE_LIMITED_MIN_S)
@@ -485,7 +480,6 @@ class CareLinkContractTest {
                     c.getValue("fresh").jsonPrimitive.booleanOrNull!!,
                     c.long("margin")!!,
                     c.getValue("failures").jsonPrimitive.intOrNull!!,
-                    c.getValue("notificationLive").jsonPrimitive.booleanOrNull!!,
                     c.long("retryAfter"),
                 )
             assertEquals(name, e.long("next"), got.atS)

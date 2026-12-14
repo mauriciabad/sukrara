@@ -95,12 +95,23 @@ public enum PumpFloor {
         let decided = decide(
             st, slots: state.slots, intervals: state.intervals, modes: state.modes, iob: state.iob, now: now)
         return PumpChart(
-            iob: state.iob, floor: decided.floor, extended: extended(st.bolus, now: now), states: decided.states,
-            entries: PumpMarks.entries(st), alarms: PumpMarks.alarms(state.alarms, status: st.alarm))
+            iob: state.iob, floor: decided.floor, extended: extended(st.bolus, now: now, boluses: state.boluses),
+            states: decided.states, entries: PumpMarks.entries(st, boluses: state.boluses),
+            alarms: PumpMarks.alarms(state.alarms, status: st.alarm))
     }
 
-    /// The extended bolus's slow part the status knows (running, or finished with its slow part).
-    static func extended(_ b: PumpBolus?, now: Int64) -> [ExtendedSpan] {
+    /// The extended boluses' slow parts: the status's (running, or finished with its slow part) and the older ones its
+    /// stored bolus details say (from the bolus's time over its minutes; one at the status's bolus time is the status's).
+    static func extended(_ b: PumpBolus?, now: Int64, boluses: [PumpBolusDetail] = []) -> [ExtendedSpan] {
+        let stored: [ExtendedSpan] = boluses.compactMap { d in
+            guard let min = d.extMinutes, min > 0, (d.extUnits ?? 0) > 0, d.t != b?.t else { return nil }
+            let end = d.t + Int64(min) * 60
+            return ExtendedSpan(start: d.t, end: end, running: d.ended == nil && end > now)
+        }
+        return (stored + status(b, now: now)).sorted { $0.start < $1.start }
+    }
+
+    private static func status(_ b: PumpBolus?, now: Int64) -> [ExtendedSpan] {
         guard let b, let min = b.extMinutes, let end = b.end, min > 0 else { return [] }
         let start = end - Int64(min) * 60
         switch b.phase {

@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
+import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecureStore
@@ -91,6 +92,7 @@ import app.mauri.sukrara.integrations.minimed.CareLinkFeed
 import app.mauri.sukrara.integrations.minimed.CareLinkState
 import app.mauri.sukrara.integrations.minimed.CareLinkTreatments
 import app.mauri.sukrara.integrations.minimed.MiniMedApp
+import app.mauri.sukrara.integrations.minimed.MiniMedPumpSource
 import app.mauri.sukrara.integrations.minimed.MiniMedSource
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
 import app.mauri.sukrara.integrations.nightscout.NightscoutUploader
@@ -339,16 +341,15 @@ class IntegrationsModule(
             network,
             clock,
             dispatchers.io,
-            // MiniMed Mobile's notification brings glucose: CareLink only fills gaps, slowly (poll.json `slow_s`)
-            notificationLive =
-                flow {
-                    emitAll(
-                        miniMedSource.page.map { it.health.path == MiniMedPath.Notification },
-                    )
-                }.distinctUntilChanged(),
             anotherPerson = anotherCareLinkPerson,
             log = log,
         )
+
+    /** The MiniMed source's pump for the pump hub (docs/54 I2): CareLink's pump data, while [miniMedPumpOn]. */
+    val miniMedPump: PumpSource = MiniMedPumpSource(careLinkChannel)
+
+    /** MiniMed is the source (CareLink may read): its pump feeds the hub. */
+    val miniMedPumpOn: Flow<Boolean> = careLinkConfig.data.map { it != null }.distinctUntilChanged()
 
     /** Glucose from a MiniMed pump, when it is the source (docs/51): MiniMed Mobile's notification and CareLink. */
     val miniMedSource: MiniMedSource =

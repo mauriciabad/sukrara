@@ -146,8 +146,20 @@ final class WindowCoordinator {
 
     /// A CareLink snapshot while MiniMed is the source: the treatment windows show the pump's manual boluses and meals
     /// read-only (*From your pump*) beside this Mac's own log.
+    /// The MiniMed source's pump spoke (docs/54 I2): a 780G is a pump, so if she never answered *Do you use an insulin
+    /// pump?* Sukrara takes it as a yes once (the pump defaults: the treatments' mute lines off) and the question is done.
+    private func usePumpOnFirstLink(_ snapshot: CareLinkSnapshot) {
+        guard SettingsModel.pumpOffered, snapshot.pump?.status != nil, !settings.pumpUser else { return }
+        var flow = SetupFlow(store: settings.store)
+        guard flow.states[.pump] != .done else { return }
+        settings.pumpUser = true
+        flow.complete(.pump)
+        flow.save(to: settings.store)
+    }
+
     func apply(careLink snapshot: CareLinkSnapshot) {
         guard model.sourceKind == .miniMed else { return }
+        usePumpOnFirstLink(snapshot)
         treatments.actions = careLinkActions
         treatments.isFollowing = false
         treatments.wearer = nil

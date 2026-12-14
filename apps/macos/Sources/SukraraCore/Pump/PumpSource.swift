@@ -86,7 +86,9 @@ public struct PumpSourceInfo: Hashable, Sendable, Codable {
     }
 }
 
-/// A span `[from, to]` (epoch s) an update speaks for: the series inside it that the update doesn't hold are gone.
+/// A span `[from, to]` (epoch s) an update mirrors: the records a source lists in full there (automatic doses, delivery
+/// intervals, bolus details) that the update doesn't hold are gone. Active insulin, modes, alarms and parts are said as
+/// the source sees them and never cleared by a span.
 public struct PumpSpan: Hashable, Sendable, Codable {
     public var from: Int64
     public var to: Int64
@@ -99,7 +101,8 @@ public struct PumpSpan: Hashable, Sendable, Codable {
 
 /// One batch from a source, the unit the hub merges (and A3 stores): the latest status (nil = unchanged) and series
 /// rows, each upserted by its key: active insulin and automatic doses by time (and kind), intervals by start, modes by
-/// id, parts by kind and start, alarms by kind and time. `covers`: the span the batch mirrors (CareLink's answer).
+/// id, parts by kind and start, alarms by kind and time, bolus details by record. `covers`: the span the batch mirrors
+/// (CareLink's answer).
 public struct PumpUpdate: Hashable, Sendable, Codable {
     public var status: PumpStatus?
     public var iob: [IobPoint]
@@ -111,11 +114,12 @@ public struct PumpUpdate: Hashable, Sendable, Codable {
     /// The pump's maximum basal rate (u/h), nil = unchanged.
     public var maxBasal: Double?
     public var covers: PumpSpan?
+    public var boluses: [PumpBolusDetail]
 
     public init(
         status: PumpStatus? = nil, iob: [IobPoint] = [], doses: [AutoDose] = [], intervals: [DeliveryInterval] = [],
         modes: [PumpMode] = [], parts: [PumpPart] = [], alarms: [PumpAlarm] = [], maxBasal: Double? = nil,
-        covers: PumpSpan? = nil
+        covers: PumpSpan? = nil, boluses: [PumpBolusDetail] = []
     ) {
         self.status = status
         self.iob = iob
@@ -126,6 +130,26 @@ public struct PumpUpdate: Hashable, Sendable, Codable {
         self.alarms = alarms
         self.maxBasal = maxBasal
         self.covers = covers
+        self.boluses = boluses
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case status, iob, doses, intervals, modes, parts, alarms, maxBasal, covers, boluses
+    }
+
+    /// Files written before bolus details were rows read with none.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        status = try c.decodeIfPresent(PumpStatus.self, forKey: .status)
+        iob = try c.decode([IobPoint].self, forKey: .iob)
+        doses = try c.decode([AutoDose].self, forKey: .doses)
+        intervals = try c.decode([DeliveryInterval].self, forKey: .intervals)
+        modes = try c.decode([PumpMode].self, forKey: .modes)
+        parts = try c.decode([PumpPart].self, forKey: .parts)
+        alarms = try c.decode([PumpAlarm].self, forKey: .alarms)
+        maxBasal = try c.decodeIfPresent(Double.self, forKey: .maxBasal)
+        covers = try c.decodeIfPresent(PumpSpan.self, forKey: .covers)
+        boluses = try c.decodeIfPresent([PumpBolusDetail].self, forKey: .boluses) ?? []
     }
 }
 

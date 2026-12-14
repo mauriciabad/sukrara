@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.pump.BolusEnd
 import app.mauri.sukrara.core.model.pump.BolusPhase
 import app.mauri.sukrara.core.model.pump.MealSize
 import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.pump.PumpBolusDetail
 import app.mauri.sukrara.core.model.pump.PumpStatus
 import java.time.Instant
 import kotlin.math.abs
@@ -117,13 +118,23 @@ object PumpMarks {
     const val ICON_DP = 9f
 
     /**
-     * The status's entries: its bolus when the pump doesn't know whether it went in, and the meal she announced with
-     * it. Older ones come with the stored bolus details (S4 / I2).
+     * The pump's entries: its bolus details the pump can't say went in ([PumpBolusDetail.unconfirmed]: CareLink's
+     * `UNDETERMINED`), each with its own id, and the status's bolus when the pump doesn't know whether it went in; the
+     * meal she announced with the status's bolus. Never treatments: drawn only.
      */
-    fun entries(st: PumpStatus): List<PumpEntry> {
-        val b = st.bolus ?: return emptyList()
+    fun entries(
+        st: PumpStatus,
+        boluses: List<PumpBolusDetail> = emptyList(),
+    ): List<PumpEntry> {
         val out = ArrayList<PumpEntry>()
-        if (b.phase == BolusPhase.Uncertain || b.ended == BolusEnd.Uncertain) {
+        for (d in boluses) {
+            if (d.unconfirmed) {
+                out +=
+                    PumpEntry(d.treatment ?: "pump-bolus-${d.record}", d.t, MarkLook.UNCONFIRMED, d.programmed ?: d.delivered)
+            }
+        }
+        val b = st.bolus ?: return out
+        if ((b.phase == BolusPhase.Uncertain || b.ended == BolusEnd.Uncertain) && out.none { it.t == b.t }) {
             out += PumpEntry("pump-bolus-${b.t}", b.t, MarkLook.UNCONFIRMED, b.programmed ?: b.delivered)
         }
         b.meal?.let { out += PumpEntry("pump-meal-${b.t}", b.t, MarkLook.meal(it)) }

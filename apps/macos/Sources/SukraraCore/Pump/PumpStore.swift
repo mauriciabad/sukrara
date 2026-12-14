@@ -21,23 +21,27 @@ public protocol PumpStoring: Sendable {
     func replay(_ id: String, now: Int64) async throws -> PumpUpdate?
     /// Every row of source `id`, no age limit (history, export); nil = nothing stored.
     func rows(_ id: String) async throws -> PumpUpdate?
-    /// A bolus's pump details, by its treatment (replaced whole).
-    func putBolus(_ bolus: PumpBolusDetail) async throws
-    func bolus(_ treatment: String) async throws -> PumpBolusDetail?
-    /// The treatment holding the pump's record `record` (`PumpRecord.id`), nil = none.
-    func bolusOf(record: String) async throws -> String?
     /// A change of whose glucose: every pump row and bolus detail goes, no source stays attached.
     func removeAll() async throws
+    /// Source `id`'s rows taken out of the stores (a change of person keeps them with that person's history,
+    /// `KeptHistory`): who it was and every row, nil = nothing stored.
+    func take(_ id: String) async throws -> (info: PumpSourceInfo, rows: PumpUpdate)?
+    /// Rows taken out earlier (`take`) back in, under `info`'s source, not attached.
+    func put(_ info: PumpSourceInfo, _ rows: PumpUpdate) async throws
     /// A file was unreadable and moved aside (shown to the person).
     var issue: StoreIssue? { get async }
 }
 
-/// What a pump says about a bolus beyond the treatment's units (docs/53 §4.3 "Boluses stay treatments"): kept beside
-/// the treatment, keyed by its id, so the treatment log stays as it is. `record` is `PumpRecord.id`.
+/// What a pump says about one bolus beyond a treatment's units (docs/53 §4.3 "Boluses stay treatments"): a hub row keyed
+/// by its `record` (`PumpRecord.id`), so a bolus she gave keeps its marks beside its `treatment` (delivered of programmed,
+/// the extended part, how it ended) and a bolus the pump can't say she gave (CareLink's `UNDETERMINED`) is drawn as
+/// `unconfirmed` without ever being a treatment (nil `treatment`: never stored as one, never given to an alert).
 public struct PumpBolusDetail: Hashable, Sendable, Codable {
-    public var treatment: String
-    public var source: String
     public var record: String
+    public var t: Int64
+    /// The read-only treatment it is (a bolus she gave), nil = none (the pump's unconfirmed bolus).
+    public var treatment: String?
+    public var delivered: Double?
     public var programmed: Double?
     public var extUnits: Double?
     public var extMinutes: Int?
@@ -46,12 +50,13 @@ public struct PumpBolusDetail: Hashable, Sendable, Codable {
     public var unconfirmed: Bool
 
     public init(
-        treatment: String, source: String, record: String, programmed: Double? = nil, extUnits: Double? = nil,
-        extMinutes: Int? = nil, ended: BolusEnd? = nil, unconfirmed: Bool = false
+        record: String, t: Int64, treatment: String? = nil, delivered: Double? = nil, programmed: Double? = nil,
+        extUnits: Double? = nil, extMinutes: Int? = nil, ended: BolusEnd? = nil, unconfirmed: Bool = false
     ) {
-        self.treatment = treatment
-        self.source = source
         self.record = record
+        self.t = t
+        self.treatment = treatment
+        self.delivered = delivered
         self.programmed = programmed
         self.extUnits = extUnits
         self.extMinutes = extMinutes

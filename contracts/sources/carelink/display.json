@@ -27,9 +27,19 @@
   "UUID v5 (namespace bytes 'SukraraCareLink!') of 'carelink:<type>:<its anchored epoch s>' (never the stamp's",
   "text: CareLink rewrites stamps after a clock change). 'covers' = the span the answer speaks for (clock.json's",
   "reconcile: kept entries there it no longer lists go), none when blank, without markers, or an entry's clock is",
-  "doubtful. 'pump' = the pump snapshot kept in the source's state, shown nowhere this round (docs/51 'Room for",
-  "the pump round'): iob (activeInsulin.amount, -1 = none), SmartGuard's shield state, reservoir, batteries, the",
-  "last alarm's type. 'noAnchor' = no conduit time: nothing is placed. Sensor field names: E5; the markers' shape",
+  "doubtful. 'pump' = the pump's state now (pump.json maps it into the pump hub): t (the pump's last status,",
+  "lastMedicalDeviceDataUpdateServerTime / 1000, else lastUpload), iob (activeInsulin.amount, -1 = none) and iobT",
+  "(its datetime anchored, never past the limit), SmartGuard's shield (therapyAlgorithmState.autoModeShieldState),",
+  "banners (pumpBannerState [type, timeRemaining min or null]), suspended (pumpSuspended), reservoir, pump and",
+  "phone battery (a negative or out-of-range level = none). The pump's own rows, through the same anchoring and pins",
+  "(never treatments): 'doses' [t, units, bolus] = AUTO_BASAL_DELIVERY bolusAmount (>= 0, basal) and INSULIN",
+  "AUTOCORRECTION (bolus); 'boluses' [record, t, treatment, delivered, programmed, ext [units, minutes] | null,",
+  "ended, unconfirmed] = every INSULIN she gave (beside its treatment; ended from 'completed': delivered short of",
+  "programmed = cancelled) and every INSULIN of another or no activationType as an unconfirmed bolus (no treatment,",
+  "no dose: the ball pile); amounts add deliveredExtendedAmount / programmedExtendedAmount, programmedDuration =",
+  "the extended minutes; record = SHA-256('minimed:INSULIN:<t>')[:16] hex; 'suspends' [t, on] =",
+  "LOW_GLUCOSE_SUSPENDED deliverySuspended; 'maxBasal' = the newest auto basal's maxAutoBasalRate; 'pumpCovers' =",
+  "'covers' unless a pump row's clock is doubtful. 'noAnchor' = no conduit time: nothing is placed. Sensor field names: E5; the markers' shape",
   "was seen live on 2026-12-13 (a 780G, MiniMed Mobile; whether MEAL's amount comes as a number or a string isn't",
   "sure: both read); medicalDeviceTime and its server time are in public samples (docs/49 'Clocks'), not yet seen",
   "in her answer."
@@ -240,13 +250,21 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -436,13 +454,21 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106510,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106530,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -611,7 +637,12 @@
     "covers": null,
     "sensor": null,
     "sensorState": null,
-    "pump": null
+    "pump": null,
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -801,13 +832,21 @@
     },
     "sensorState": "warming",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -1000,13 +1039,21 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -1199,13 +1246,21 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -1395,13 +1450,21 @@
     },
     "sensorState": "ended",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -1591,13 +1654,21 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -1787,13 +1858,21 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -1873,13 +1952,21 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -2214,13 +2301,61 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [
+     [
+      1797104040,
+      0.6,
+      true
+     ],
+     [
+      1797104340,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [
+     [
+      "f4407c29f5edd5cccfbb42fec61cabfa",
+      1797103440,
+      "a30efed7-7a45-525e-94f0-165d3de1f94c",
+      6.5,
+      6.5,
+      null,
+      "completed",
+      false
+     ],
+     [
+      "0f69e3279fa10ce26e1aa12080cd4265",
+      1797105240,
+      "4c17e2cb-d6f4-510e-b725-b81a0b50613d",
+      2.1,
+      4.0,
+      null,
+      null,
+      false
+     ]
+    ],
+    "suspends": [
+     [
+      1797105840,
+      false
+     ]
+    ],
+    "maxBasal": 0.7204,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
    }
   },
   {
@@ -2469,13 +2604,55 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [
+     [
+      "895dd3d68139445c4cf911745474d0ff",
+      1797104040,
+      null,
+      1.2,
+      1.2,
+      null,
+      null,
+      true
+     ],
+     [
+      "5541d2031790f5beeab51a8ff85954a9",
+      1797104640,
+      null,
+      0.8,
+      0.8,
+      null,
+      null,
+      true
+     ],
+     [
+      "0f69e3279fa10ce26e1aa12080cd4265",
+      1797105240,
+      "4c17e2cb-d6f4-510e-b725-b81a0b50613d",
+      2.0,
+      2.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
    }
   },
   {
@@ -2722,13 +2899,35 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [
+     [
+      "5541d2031790f5beeab51a8ff85954a9",
+      1797104640,
+      "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+      3.0,
+      3.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
    }
   },
   {
@@ -3015,13 +3214,24 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
    }
   },
   {
@@ -3395,13 +3605,41 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106519,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [
+     [
+      1797106440,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [
+     [
+      "5541d2031790f5beeab51a8ff85954a9",
+      1797104640,
+      "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+      2.0,
+      2.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": 0.7204,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
    }
   },
   {
@@ -3661,13 +3899,41 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106519,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [
+     [
+      1797106440,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [
+     [
+      "5541d2031790f5beeab51a8ff85954a9",
+      1797104640,
+      "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+      2.0,
+      2.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": 0.7204,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
    }
   },
   {
@@ -3929,13 +4195,41 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106519,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [
+     [
+      1797106440,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [
+     [
+      "5541d2031790f5beeab51a8ff85954a9",
+      1797104640,
+      "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+      2.0,
+      2.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": 0.7204,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
    }
   },
   {
@@ -4195,13 +4489,41 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106639,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [
+     [
+      1797106560,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [
+     [
+      "b90374de865eaacb3948cbb8f517e9be",
+      1797104760,
+      "a79ca1df-6919-56f9-a4f1-a6bf30d35217",
+      2.0,
+      2.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": 0.7204,
+    "pumpCovers": [
+     1797103260,
+     1797106824
+    ]
    }
   },
   {
@@ -4383,13 +4705,21 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106824,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -4606,13 +4936,27 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106524,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [
+     [
+      1797106440,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [],
+    "suspends": [],
+    "maxBasal": null,
+    "pumpCovers": null
    }
   },
   {
@@ -4911,13 +5255,41 @@
     },
     "sensorState": "active",
     "pump": {
+     "t": 1797106524,
      "iob": 1.25,
-     "smartGuard": "AUTO_BASAL",
+     "iobT": 1797106519,
+     "shield": "AUTO_BASAL",
+     "banners": [],
+     "suspended": null,
      "reservoir": 142,
      "pumpBattery": 75,
-     "phoneBattery": 64,
-     "lastAlarm": null
-    }
+     "phoneBattery": 64
+    },
+    "doses": [
+     [
+      1797106440,
+      0.075,
+      false
+     ]
+    ],
+    "boluses": [
+     [
+      "5541d2031790f5beeab51a8ff85954a9",
+      1797104640,
+      "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+      2.0,
+      2.0,
+      null,
+      "completed",
+      false
+     ]
+    ],
+    "suspends": [],
+    "maxBasal": 0.7204,
+    "pumpCovers": [
+     1797103140,
+     1797106824
+    ]
    },
    "clocks": {
     "pins": {

@@ -1,0 +1,5153 @@
+{
+ "_about": [
+  "CareLink's answer -> the MiniMed source's PumpUpdate for the pump hub (contracts/pump; docs/54 I2): each",
+  "step's payload goes through display.json's parse (the pins carried, as clock.json) and then this mapping, with",
+  "the memory of the step before. Android MiniMedPumpTest (:core:data), Mac CareLinkPumpTests. No update for a",
+  "blank answer. status: t = the pump's last status; model minimed_780g, the algorithm on the pump; automation",
+  "from the shield [state, word, t]: AUTO_BASAL = automatic 'SmartGuard', SAFE_BASAL = limited 'Safe Basal',",
+  "FEATURE_OFF = manual, another = unknown; delivery [kind, why, t]: NO_DELIVERY = suspended by a fault (stopped",
+  "by the pump), SUSPENDED_BEFORE_LOW / _ON_LOW = suspended for a low (holding), DELIVERY_SUSPEND / LOAD_RESERVOIR or",
+  "pumpSuspended alone = suspended by her, else automated (SmartGuard, Safe Basal), temp (TEMP_BASAL) or scheduled",
+  "(manual); never a rate (dose-only: its insulin is in the doses); iob [units, its time] counting boluses (auto",
+  "corrections too); insulin, battery, controller [level, t]; alarm = the newest open one. modes [id, kind, name,",
+  "target, start, expectedEnd, end, by] from what each answer says now, started when first said, ended at the first",
+  "answer that no longer says it: Safe Basal = limited, manual, TEMP_TARGET = less ('Temp Target', 150 mg/dL, its",
+  "end from timeRemaining), a suspend by her = pause, NO_DELIVERY = stopped (by the pump); id 'minimed-<kind>-<start>'.",
+  "alarms [kind, t, cleared]: BG_REQUIRED = bg_required, NO_DELIVERY = delivery_stopped, cleared when no longer said.",
+  "parts: the pump battery rising 20 points at once = a new battery. intervals [kind, start, end, why] from the",
+  "LOW_GLUCOSE_SUSPENDED markers (suspended for a low, open until resumed). doses, boluses, maxBasal and covers",
+  "(the span whose doses, intervals and bolus details the answer lists in full) as the parse gives them. Banner",
+  "and shield names: xDrip+ PumpBannerState / TherapyAlgorithmState (NightscoutFoundation/xDrip e02fd01),",
+  "paul1956/CareLink UserMessageConstants (1d48c0e); the 780G's answers in docs/49 'What patientData held'."
+ ],
+ "cases": [
+  {
+   "name": "a SmartGuard hour: auto basal and an auto correction as automatic doses, her boluses beside their treatments, an UNDETERMINED bolus unconfirmed, active insulin with its own time, the reservoir and both batteries",
+   "steps": [
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:15:24.000",
+       "lastConduitUpdateServerDateTime": 1797106524412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:15:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "INSULIN",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "insulinType": "UNKNOWN",
+           "activationType": "RECOMMENDED",
+           "programmedFastAmount": "6.5",
+           "deliveredFastAmount": "6.5",
+           "completed": true
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "MEAL",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "amount": 55.0
+          },
+          "resourceValues": {
+           "LS_Grams": [
+            "55"
+           ],
+           "LS_CarbsWithValue": [
+            "55"
+           ],
+           "LS_CarbsEnteredWithValue": [
+            "55.0"
+           ],
+           "LS_Meal": []
+          }
+         },
+         "views": []
+        },
+        {
+         "type": "INSULIN",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "insulinType": "UNKNOWN",
+           "activationType": "AUTOCORRECTION",
+           "programmedFastAmount": "0.6",
+           "deliveredFastAmount": "0.6",
+           "completed": true
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "INSULIN",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "insulinType": "UNKNOWN",
+           "activationType": "UNDETERMINED",
+           "programmedFastAmount": "1.5",
+           "deliveredFastAmount": "1.5",
+           "completed": true
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "INSULIN",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "insulinType": "UNKNOWN",
+           "activationType": "MANUAL",
+           "programmedFastAmount": "4.0",
+           "deliveredFastAmount": "2.1",
+           "completed": true
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106524,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106524
+       ],
+       "delivery": [
+        "automated",
+        null,
+        1797106524
+       ],
+       "iob": [
+        1.25,
+        1797106524
+       ],
+       "insulin": [
+        142,
+        1797106524
+       ],
+       "battery": [
+        75,
+        1797106524
+       ],
+       "controller": [
+        64,
+        1797106524
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106524,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.6,
+        true
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ],
+       [
+        1797106140,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [],
+      "parts": [],
+      "alarms": [],
+      "boluses": [
+       [
+        "f4407c29f5edd5cccfbb42fec61cabfa",
+        1797103440,
+        "a30efed7-7a45-525e-94f0-165d3de1f94c",
+        6.5,
+        6.5,
+        null,
+        "completed",
+        false
+       ],
+       [
+        "7f3698cae4beaf882964b03a853a3130",
+        1797104940,
+        null,
+        1.5,
+        1.5,
+        null,
+        null,
+        true
+       ],
+       [
+        "0f69e3279fa10ce26e1aa12080cd4265",
+        1797105240,
+        "4c17e2cb-d6f4-510e-b725-b81a0b50613d",
+        2.1,
+        4.0,
+        null,
+        "cancelled",
+        false
+       ]
+      ],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797106824
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "the blank answer (MiniMed Mobile offline): no update, the hub's data turns old by itself",
+   "steps": [
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:00:24.000",
+       "lastConduitUpdateServerDateTime": 1797105624412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 0,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 0,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 0,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 0
+       },
+       "lastSGTrend": "NONE",
+       "activeInsulin": {
+        "amount": -1,
+        "datetime": "2026-12-12T21:00:24"
+       },
+       "sensorState": "UNKNOWN",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": false,
+       "conduitMedicalDeviceInRange": false,
+       "conduitSensorInRange": false,
+       "pumpCommunicationState": false,
+       "reservoirRemainingUnits": 0,
+       "pumpBatteryLevelPercent": 0,
+       "conduitBatteryLevel": 0,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "SAFE_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ]
+      }
+     },
+     "expect": null
+    }
+   ]
+  },
+  {
+   "name": "Safe Basal asking for a fingerstick, then SmartGuard back: automation limited with BG required, both closed at the answer that no longer says them",
+   "steps": [
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:15:24.000",
+       "lastConduitUpdateServerDateTime": 1797106524412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:15:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "SAFE_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ],
+       "pumpBannerState": [
+        {
+         "type": "BG_REQUIRED",
+         "timeRemaining": 0
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106524,
+       "automation": [
+        "limited",
+        "Safe Basal",
+        1797106524
+       ],
+       "delivery": [
+        "automated",
+        null,
+        1797106524
+       ],
+       "iob": [
+        1.25,
+        1797106524
+       ],
+       "insulin": [
+        142,
+        1797106524
+       ],
+       "battery": [
+        75,
+        1797106524
+       ],
+       "controller": [
+        64,
+        1797106524
+       ],
+       "alarm": [
+        "bg_required",
+        1797106524
+       ]
+      },
+      "iob": [
+       [
+        1797106524,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ],
+       [
+        1797106140,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [
+       [
+        "minimed-limited-1797106524",
+        "limited",
+        "Safe Basal",
+        null,
+        1797106524,
+        null,
+        null,
+        "automation"
+       ]
+      ],
+      "parts": [],
+      "alarms": [
+       [
+        "bg_required",
+        1797106524,
+        null
+       ]
+      ],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797106824
+      ]
+     }
+    },
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:20:24.000",
+       "lastConduitUpdateServerDateTime": 1797106824412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:20:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106824,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106824
+       ],
+       "delivery": [
+        "automated",
+        null,
+        1797106824
+       ],
+       "iob": [
+        1.25,
+        1797106824
+       ],
+       "insulin": [
+        142,
+        1797106824
+       ],
+       "battery": [
+        75,
+        1797106824
+       ],
+       "controller": [
+        64,
+        1797106824
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106824,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ],
+       [
+        1797106140,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [
+       [
+        "minimed-limited-1797106524",
+        "limited",
+        "Safe Basal",
+        null,
+        1797106524,
+        null,
+        1797106824,
+        "automation"
+       ]
+      ],
+      "parts": [],
+      "alarms": [
+       [
+        "bg_required",
+        1797106524,
+        1797106824
+       ]
+      ],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797107124
+      ]
+     }
+    },
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:25:24.000",
+       "lastConduitUpdateServerDateTime": 1797107124412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:25:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797107124,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797107124
+       ],
+       "delivery": [
+        "automated",
+        null,
+        1797107124
+       ],
+       "iob": [
+        1.25,
+        1797107124
+       ],
+       "insulin": [
+        142,
+        1797107124
+       ],
+       "battery": [
+        75,
+        1797107124
+       ],
+       "controller": [
+        64,
+        1797107124
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797107124,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ],
+       [
+        1797106140,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [],
+      "parts": [],
+      "alarms": [],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797107424
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a Temp Target with 2 h left: less insulin, its end from the time left; the same mode on the next answer",
+   "steps": [
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:15:24.000",
+       "lastConduitUpdateServerDateTime": 1797106524412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:15:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ],
+       "pumpBannerState": [
+        {
+         "type": "TEMP_TARGET",
+         "timeRemaining": 120
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106524,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106524
+       ],
+       "delivery": [
+        "automated",
+        null,
+        1797106524
+       ],
+       "iob": [
+        1.25,
+        1797106524
+       ],
+       "insulin": [
+        142,
+        1797106524
+       ],
+       "battery": [
+        75,
+        1797106524
+       ],
+       "controller": [
+        64,
+        1797106524
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106524,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ],
+       [
+        1797106140,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [
+       [
+        "minimed-less-1797106524",
+        "less",
+        "Temp Target",
+        150,
+        1797106524,
+        1797113724,
+        null,
+        "person"
+       ]
+      ],
+      "parts": [],
+      "alarms": [],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797106824
+      ]
+     }
+    },
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:20:24.000",
+       "lastConduitUpdateServerDateTime": 1797106824412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:20:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ],
+       "pumpBannerState": [
+        {
+         "type": "TEMP_TARGET",
+         "timeRemaining": 115
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106824,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106824
+       ],
+       "delivery": [
+        "automated",
+        null,
+        1797106824
+       ],
+       "iob": [
+        1.25,
+        1797106824
+       ],
+       "insulin": [
+        142,
+        1797106824
+       ],
+       "battery": [
+        75,
+        1797106824
+       ],
+       "controller": [
+        64,
+        1797106824
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106824,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ],
+       [
+        1797106140,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [
+       [
+        "minimed-less-1797106524",
+        "less",
+        "Temp Target",
+        150,
+        1797106524,
+        1797113724,
+        null,
+        "person"
+       ]
+      ],
+      "parts": [],
+      "alarms": [],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797107124
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "suspended before a low: the pump holding, its suspend and resume from the markers as an interval",
+   "steps": [
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:15:24.000",
+       "lastConduitUpdateServerDateTime": 1797106524412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:15:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "LOW_GLUCOSE_SUSPENDED",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "deliverySuspended": true
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "LOW_GLUCOSE_SUSPENDED",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "deliverySuspended": false
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ],
+       "pumpBannerState": [
+        {
+         "type": "SUSPENDED_BEFORE_LOW",
+         "timeRemaining": 0
+        }
+       ],
+       "pumpSuspended": true
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106524,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106524
+       ],
+       "delivery": [
+        "suspended",
+        "low",
+        1797106524
+       ],
+       "iob": [
+        1.25,
+        1797106524
+       ],
+       "insulin": [
+        142,
+        1797106524
+       ],
+       "battery": [
+        75,
+        1797106524
+       ],
+       "controller": [
+        64,
+        1797106524
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106524,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [
+       [
+        "suspended",
+        1797104940,
+        1797106140,
+        "low"
+       ]
+      ],
+      "modes": [],
+      "parts": [],
+      "alarms": [],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797106824
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a manual suspend (DELIVERY_SUSPEND): paused by her until she resumes",
+   "steps": [
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:15:24.000",
+       "lastConduitUpdateServerDateTime": 1797106524412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:15:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ],
+       "pumpBannerState": [
+        {
+         "type": "DELIVERY_SUSPEND"
+        }
+       ],
+       "pumpSuspended": true
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106524,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106524
+       ],
+       "delivery": [
+        "suspended",
+        "person",
+        1797106524
+       ],
+       "iob": [
+        1.25,
+        1797106524
+       ],
+       "insulin": [
+        142,
+        1797106524
+       ],
+       "battery": [
+        75,
+        1797106524
+       ],
+       "controller": [
+        64,
+        1797106524
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106524,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [
+       [
+        "minimed-pause-1797106524",
+        "pause",
+        null,
+        null,
+        1797106524,
+        null,
+        null,
+        "person"
+       ]
+      ],
+      "parts": [],
+      "alarms": [],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797106824
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "the pump stopped delivering (NO_DELIVERY): stopped by the pump, delivery stopped, then delivering again",
+   "steps": [
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:15:24.000",
+       "lastConduitUpdateServerDateTime": 1797106524412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:15:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ],
+       "pumpBannerState": [
+        {
+         "type": "NO_DELIVERY"
+        }
+       ],
+       "pumpSuspended": true
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106524,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106524
+       ],
+       "delivery": [
+        "suspended",
+        "fault",
+        1797106524
+       ],
+       "iob": [
+        1.25,
+        1797106524
+       ],
+       "insulin": [
+        142,
+        1797106524
+       ],
+       "battery": [
+        75,
+        1797106524
+       ],
+       "controller": [
+        64,
+        1797106524
+       ],
+       "alarm": [
+        "delivery_stopped",
+        1797106524
+       ]
+      },
+      "iob": [
+       [
+        1797106524,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [
+       [
+        "minimed-stopped-1797106524",
+        "stopped",
+        null,
+        null,
+        1797106524,
+        null,
+        null,
+        "pump"
+       ]
+      ],
+      "parts": [],
+      "alarms": [
+       [
+        "delivery_stopped",
+        1797106524,
+        null
+       ]
+      ],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797106824
+      ]
+     }
+    },
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:20:24.000",
+       "lastConduitUpdateServerDateTime": 1797106824412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:20:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106824,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106824
+       ],
+       "delivery": [
+        "automated",
+        null,
+        1797106824
+       ],
+       "iob": [
+        1.25,
+        1797106824
+       ],
+       "insulin": [
+        142,
+        1797106824
+       ],
+       "battery": [
+        75,
+        1797106824
+       ],
+       "controller": [
+        64,
+        1797106824
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106824,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ],
+       [
+        1797106140,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [
+       [
+        "minimed-stopped-1797106524",
+        "stopped",
+        null,
+        null,
+        1797106524,
+        null,
+        1797106824,
+        "pump"
+       ]
+      ],
+      "parts": [],
+      "alarms": [
+       [
+        "delivery_stopped",
+        1797106524,
+        1797106824
+       ]
+      ],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797107124
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "manual mode (SmartGuard off) with a dual-wave bolus: manual, a scheduled basal, the extended part kept",
+   "steps": [
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:15:24.000",
+       "lastConduitUpdateServerDateTime": 1797106524412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:15:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 75,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "FEATURE_OFF"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "INSULIN",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "insulinType": "UNKNOWN",
+           "activationType": "MANUAL",
+           "programmedFastAmount": "2.0",
+           "deliveredFastAmount": "2.0",
+           "programmedExtendedAmount": "3.0",
+           "deliveredExtendedAmount": "1.0",
+           "programmedDuration": 120,
+           "completed": false
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106524,
+       "automation": [
+        "manual",
+        null,
+        1797106524
+       ],
+       "delivery": [
+        "scheduled",
+        null,
+        1797106524
+       ],
+       "iob": [
+        1.25,
+        1797106524
+       ],
+       "insulin": [
+        142,
+        1797106524
+       ],
+       "battery": [
+        75,
+        1797106524
+       ],
+       "controller": [
+        64,
+        1797106524
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106524,
+        1.25
+       ]
+      ],
+      "doses": [],
+      "intervals": [],
+      "modes": [
+       [
+        "minimed-manual-1797106524",
+        "manual",
+        null,
+        null,
+        1797106524,
+        null,
+        null,
+        "person"
+       ]
+      ],
+      "parts": [],
+      "alarms": [],
+      "boluses": [
+       [
+        "5541d2031790f5beeab51a8ff85954a9",
+        1797104640,
+        "8b38dc2d-6e8b-5844-9ba6-b02ae0c3b122",
+        3.0,
+        5.0,
+        [
+         3.0,
+         120
+        ],
+        null,
+        false
+       ]
+      ],
+      "maxBasal": null,
+      "covers": [
+       1797103140,
+       1797106824
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a new pump battery: its level jumps, a battery part starts",
+   "steps": [
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:15:24.000",
+       "lastConduitUpdateServerDateTime": 1797106524412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:15:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 5,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106524,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106524
+       ],
+       "delivery": [
+        "automated",
+        null,
+        1797106524
+       ],
+       "iob": [
+        1.25,
+        1797106524
+       ],
+       "insulin": [
+        142,
+        1797106524
+       ],
+       "battery": [
+        5,
+        1797106524
+       ],
+       "controller": [
+        64,
+        1797106524
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106524,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ],
+       [
+        1797106140,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [],
+      "parts": [],
+      "alarms": [],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797106824
+      ]
+     }
+    },
+    {
+     "payload": {
+      "metadata": {
+       "kind": "SYNTHETIC"
+      },
+      "patientData": {
+       "lastConduitDateTime": "2026-12-12T21:20:24.000",
+       "lastConduitUpdateServerDateTime": 1797106824412,
+       "sgs": [
+        {
+         "sg": 100,
+         "timestamp": "2026-12-12T20:19:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 103,
+         "timestamp": "2026-12-12T20:24:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 106,
+         "timestamp": "2026-12-12T20:29:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 109,
+         "timestamp": "2026-12-12T20:34:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 112,
+         "timestamp": "2026-12-12T20:39:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 115,
+         "timestamp": "2026-12-12T20:44:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 118,
+         "timestamp": "2026-12-12T20:49:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 121,
+         "timestamp": "2026-12-12T20:54:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 124,
+         "timestamp": "2026-12-12T20:59:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 127,
+         "timestamp": "2026-12-12T21:04:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 130,
+         "timestamp": "2026-12-12T21:09:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        },
+        {
+         "sg": 133,
+         "timestamp": "2026-12-12T21:14:00",
+         "sensorState": "NO_ERROR_MESSAGE",
+         "isBackfill": false
+        }
+       ],
+       "lastSG": {
+        "sg": 133,
+        "timestamp": "2026-12-12T21:14:00"
+       },
+       "lastSGTrend": "UP",
+       "activeInsulin": {
+        "amount": 1.25,
+        "datetime": "2026-12-12T21:20:24"
+       },
+       "sensorState": "NO_ERROR_MESSAGE",
+       "sensorDurationHours": 240,
+       "sensorDurationMinutes": 14430,
+       "conduitInRange": true,
+       "conduitMedicalDeviceInRange": true,
+       "conduitSensorInRange": true,
+       "pumpCommunicationState": true,
+       "reservoirRemainingUnits": 142,
+       "pumpBatteryLevelPercent": 100,
+       "conduitBatteryLevel": 64,
+       "therapyAlgorithmState": {
+        "autoModeShieldState": "AUTO_BASAL"
+       },
+       "lastAlarm": null,
+       "markers": [
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:19:00",
+         "displayTime": "2026-12-12T20:19:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:24:00",
+         "displayTime": "2026-12-12T20:24:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:29:00",
+         "displayTime": "2026-12-12T20:29:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:34:00",
+         "displayTime": "2026-12-12T20:34:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:39:00",
+         "displayTime": "2026-12-12T20:39:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:44:00",
+         "displayTime": "2026-12-12T20:44:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:49:00",
+         "displayTime": "2026-12-12T20:49:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:54:00",
+         "displayTime": "2026-12-12T20:54:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T20:59:00",
+         "displayTime": "2026-12-12T20:59:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:04:00",
+         "displayTime": "2026-12-12T21:04:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:09:00",
+         "displayTime": "2026-12-12T21:09:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        },
+        {
+         "type": "AUTO_BASAL_DELIVERY",
+         "timestamp": "2026-12-12T21:14:00",
+         "displayTime": "2026-12-12T21:14:00",
+         "data": {
+          "dataValues": {
+           "bolusAmount": "0.075",
+           "maxAutoBasalRate": "0.7204"
+          },
+          "resourceValues": {}
+         },
+         "views": []
+        }
+       ]
+      }
+     },
+     "expect": {
+      "status": {
+       "t": 1797106824,
+       "automation": [
+        "automatic",
+        "SmartGuard",
+        1797106824
+       ],
+       "delivery": [
+        "automated",
+        null,
+        1797106824
+       ],
+       "iob": [
+        1.25,
+        1797106824
+       ],
+       "insulin": [
+        142,
+        1797106824
+       ],
+       "battery": [
+        100,
+        1797106824
+       ],
+       "controller": [
+        64,
+        1797106824
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1797106824,
+        1.25
+       ]
+      ],
+      "doses": [
+       [
+        1797103140,
+        0.075,
+        false
+       ],
+       [
+        1797103440,
+        0.075,
+        false
+       ],
+       [
+        1797103740,
+        0.075,
+        false
+       ],
+       [
+        1797104040,
+        0.075,
+        false
+       ],
+       [
+        1797104340,
+        0.075,
+        false
+       ],
+       [
+        1797104640,
+        0.075,
+        false
+       ],
+       [
+        1797104940,
+        0.075,
+        false
+       ],
+       [
+        1797105240,
+        0.075,
+        false
+       ],
+       [
+        1797105540,
+        0.075,
+        false
+       ],
+       [
+        1797105840,
+        0.075,
+        false
+       ],
+       [
+        1797106140,
+        0.075,
+        false
+       ],
+       [
+        1797106440,
+        0.075,
+        false
+       ]
+      ],
+      "intervals": [],
+      "modes": [],
+      "parts": [
+       [
+        "battery",
+        1797106824
+       ]
+      ],
+      "alarms": [],
+      "boluses": [],
+      "maxBasal": 0.7204,
+      "covers": [
+       1797103140,
+       1797107124
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

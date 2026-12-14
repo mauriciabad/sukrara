@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.pump.BolusPhase
 import app.mauri.sukrara.core.model.pump.MealSize
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.model.pump.PumpBolus
+import app.mauri.sukrara.core.model.pump.PumpBolusDetail
 import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.graph.Fixtures.bool
 import app.mauri.sukrara.graph.Fixtures.double
@@ -73,7 +74,19 @@ class PumpMarksFixtureTest {
                         meal = MealSize.of(it["meal"].str()),
                     )
                 }
-            val got = PumpMarks.entries(PumpStatus(now, bolus = bolus)).map { listOf(it.look.id, it.t - now, it.units) }
+            val boluses =
+                c["boluses"]?.jsonArray.orEmpty().map { e ->
+                    val r = e.jsonArray
+                    PumpBolusDetail(
+                        r[0].str()!!,
+                        now + r[1].long()!!,
+                        r[2].str(),
+                        programmed = r[3].double(),
+                        delivered = r[4].double(),
+                        unconfirmed = r[5].bool()!!,
+                    )
+                }
+            val got = PumpMarks.entries(PumpStatus(now, bolus = bolus), boluses).map { listOf(it.look.id, it.t - now, it.units) }
             val want = c["expect"]!!.jsonArray.map { e -> e.jsonArray.let { listOf(it[0].str(), it[1].long(), it[2].double()) } }
             assertEquals(c["name"].str(), want, got)
         }

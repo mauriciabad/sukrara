@@ -1704,7 +1704,8 @@ once).
 ## Q34 Pump users
 
 docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: the debug synthetic pump (Android
-`PUMP --es state …`, Mac `SUKRARA_PUMP=…` on a fixture run; docs/DEVELOPMENT.md "The synthetic pump").
+`PUMP --es state …`, Mac `SUKRARA_PUMP=…` on a fixture run; docs/DEVELOPMENT.md "The synthetic pump") and the fake
+CareLink (`tools/carelink-probe/fake.py`).
 
 - [ ] The goldens `apps/android/core/graph` `pump-states-<drop|cookie>-<theme>`, `pump-intensity-<theme>`,
       `pump-card-<theme>` (`./gradlew :core:graph:testDebugUnitTest --tests '*PumpShapeShotsTest'` →
@@ -1814,6 +1815,16 @@ docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: t
       changes nothing; both go on to the alerts; *Skip* leaves no banner. An install that finished setup before isn't
       asked. The Mac: the same step after Follow / Connect (`sukrara-snap windows` → `setup-pump`), the Pump pane in
       the toolbar with its switch.
+- [ ] MiniMed through the fake CareLink (I2; `tools/carelink-probe/fake.py`, synthetic data only, never a real
+      account): Android emulator (`adb reverse tcp:8767 tcp:8767`, `CARELINK --es server http://127.0.0.1:8767`) and the
+      Mac (`SUKRARA_DEV_CARELINK=http://127.0.0.1:8767`), MiniMed as the source and signed in: the 780G card on the panel
+      (the drop with active insulin and the rate, the reservoir, battery and phone badges over the sensor badge, the
+      area and floor line under the chart, a 20-min hold before a low every 8 h, a ball pile labelled "1.5u?" every 6 h,
+      her boluses as ▼ *From your pump*). Then `curl '…/_fake?pump=safe'` (automation limited), `bg` (*Enter BG*),
+      `temp` (less insulin, its ring with 2 h), `low` (holding), `suspend` (paused), `stopped` (*Delivery stopped*, red),
+      `manual`, back to `auto`: each appears within one answer and leaves at the next; `offline=1`: the pump data turns
+      old by its own clock. A fresh install that never answered the pump question turns *I use an insulin pump* on by
+      itself once the pump speaks. TalkBack / VoiceOver read the shape and each state.
 
 ## Q29 Website
 

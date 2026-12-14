@@ -93,10 +93,14 @@ enum PumpMarks {
 
     /// The status's entries: its bolus when the pump doesn't know whether it went in, and the meal she announced with it.
     /// Older ones come with the stored bolus details (S4 / I2).
-    static func entries(_ st: PumpStatus) -> [PumpEntry] {
-        guard let b = st.bolus else { return [] }
-        var out: [PumpEntry] = []
-        if b.phase == .uncertain || b.ended == .uncertain {
+    static func entries(_ st: PumpStatus, boluses: [PumpBolusDetail] = []) -> [PumpEntry] {
+        var out: [PumpEntry] = boluses.filter(\.unconfirmed).map { d in
+            PumpEntry(
+                id: d.treatment ?? "pump-bolus-\(d.record)", t: d.t, look: .unconfirmed,
+                units: d.programmed ?? d.delivered)
+        }
+        guard let b = st.bolus else { return out }
+        if (b.phase == .uncertain || b.ended == .uncertain) && !out.contains(where: { $0.t == b.t }) {
             let units = b.programmed ?? b.delivered
             out.append(PumpEntry(id: "pump-bolus-\(b.t)", t: b.t, look: .unconfirmed, units: units))
         }

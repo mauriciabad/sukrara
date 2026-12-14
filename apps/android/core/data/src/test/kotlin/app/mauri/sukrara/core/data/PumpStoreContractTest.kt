@@ -132,10 +132,6 @@ class PumpStoreContractTest {
                     store.deleteAll()
                 }
 
-                "bolus" in step -> {
-                    store.putBolus(bolus(step.getValue("bolus").jsonObject))
-                }
-
                 else -> {
                     error("$name: unknown step $step")
                 }
@@ -147,32 +143,6 @@ class PumpStoreContractTest {
         }
         expect["stored"]?.jsonObject?.forEach { (id, rows) -> assertRows("$name: stored $id", rows, store.rows(id)) }
         expect["replay"]?.jsonObject?.forEach { (id, rows) -> assertRows("$name: replay $id", rows, store.replay(id, now)) }
-        expect["boluses"]?.jsonObject?.forEach { (t, b) ->
-            val got = store.bolus(t)
-            if (b == JsonNull) {
-                assertEquals("$name: bolus $t", null, got)
-            } else {
-                val o = b.jsonObject
-                val ext = o["ext"]?.takeIf { it != JsonNull }?.jsonArray
-                assertEquals(
-                    "$name: bolus $t",
-                    PumpBolusDetail(
-                        t,
-                        o.str("source")!!,
-                        o.str("record")!!,
-                        o["programmed"]?.jsonPrimitive?.doubleOrNull,
-                        ext?.get(0)?.jsonPrimitive?.double,
-                        ext?.get(1)?.jsonPrimitive?.int,
-                        BolusEnd.of(o.str("ended")),
-                        o["unconfirmed"]?.jsonPrimitive?.boolean ?: false,
-                    ),
-                    got,
-                )
-            }
-        }
-        expect["byRecord"]?.jsonObject?.forEach { (record, t) ->
-            assertEquals("$name: by record", t.jsonPrimitive.content, store.bolusOf(record))
-        }
     }
 
     private fun caps(o: JsonObject?): PumpCaps {
@@ -209,21 +179,22 @@ class PumpStoreContractTest {
             alarms = o.rows("alarms").map { PumpAlarm(AlarmKind.of(it[0].jsonPrimitive.content)!!, t = it[1].t()!!, cleared = it[2].t()) },
             maxBasal = o["maxBasal"]?.n(),
             covers = o["covers"]?.jsonArray?.let { PumpSpan(it[0].t()!!, it[1].t()!!) },
+            boluses =
+                o.rows("boluses").map {
+                    val ext = it[5].takeIf { e -> e != JsonNull }?.jsonArray
+                    PumpBolusDetail(
+                        it[0].jsonPrimitive.content,
+                        it[1].t()!!,
+                        it[2].takeIf { e -> e != JsonNull }?.jsonPrimitive?.content,
+                        it[3].n(),
+                        it[4].n(),
+                        ext?.get(0)?.n(),
+                        ext?.get(1)?.jsonPrimitive?.int,
+                        BolusEnd.of(it[6].takeIf { e -> e != JsonNull }?.jsonPrimitive?.content),
+                        it[7].jsonPrimitive.boolean,
+                    )
+                },
         )
-
-    private fun bolus(o: JsonObject): PumpBolusDetail {
-        val ext = o["ext"]?.takeIf { it != JsonNull }?.jsonArray
-        return PumpBolusDetail(
-            o.str("treatment")!!,
-            o.str("source")!!,
-            PumpRecord.id(o.str("source")!!, o.str("record")!!),
-            o["programmed"]?.n(),
-            ext?.get(0)?.n(),
-            ext?.get(1)?.jsonPrimitive?.int,
-            BolusEnd.of(o.str("ended")),
-            o["unconfirmed"]?.jsonPrimitive?.booleanOrNull ?: false,
-        )
-    }
 
     /** The rows as the contract writes them, each list in a stable order (time, then key). */
     private fun written(u: PumpUpdate): Map<String, Any?> {
@@ -237,6 +208,20 @@ class PumpStoreContractTest {
             "parts" to u.parts.map { listOf(it.kind.id, rel(it.start)) }.sortedBy { it.toString() },
             "alarms" to u.alarms.map { listOf(it.kind.id, rel(it.t), rel(it.cleared)) }.sortedBy { it.toString() },
             "maxBasal" to u.maxBasal,
+            "boluses" to
+                u.boluses
+                    .map {
+                        listOf(
+                            it.record,
+                            rel(it.t),
+                            it.treatment,
+                            it.delivered,
+                            it.programmed,
+                            it.extUnits?.let { e -> listOf(e, it.extMinutes) },
+                            it.ended?.id,
+                            it.unconfirmed,
+                        )
+                    }.sortedBy { it.toString() },
         )
     }
 
@@ -252,6 +237,7 @@ class PumpStoreContractTest {
             a.map { e ->
                 when {
                     e == JsonNull -> null
+                    e is JsonArray -> row(e)
                     e.jsonPrimitive.isString -> e.jsonPrimitive.content
                     e.jsonPrimitive.booleanOrNull != null -> e.jsonPrimitive.boolean
                     e.jsonPrimitive.longOrNull != null && !e.jsonPrimitive.content.contains('.') -> e.jsonPrimitive.long
@@ -274,6 +260,8 @@ class PumpStoreContractTest {
                 "parts" to o.rows("parts").map { row(it) }.sortedBy { it.toString() },
                 "alarms" to o.rows("alarms").map { row(it) }.sortedBy { it.toString() },
                 "maxBasal" to o["maxBasal"]?.n(),
+                "boluses" to
+                    o.rows("boluses").map { row(it) }.sortedBy { it.toString() },
             )
         assertEquals(what, want.toString(), written(requireNotNull(got) { "$what: nothing stored" }).toString())
     }

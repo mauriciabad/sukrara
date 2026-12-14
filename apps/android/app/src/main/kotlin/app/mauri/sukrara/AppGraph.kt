@@ -67,6 +67,7 @@ import app.mauri.sukrara.feature.sharing.SetupPens
 import app.mauri.sukrara.feature.sharing.SetupPump
 import app.mauri.sukrara.feature.sharing.SharingDeps
 import app.mauri.sukrara.feature.sharing.ended
+import app.mauri.sukrara.feature.sharing.setup.SetupMachine
 import app.mauri.sukrara.feature.sharing.setup.SetupRecord
 import app.mauri.sukrara.feature.sharing.setup.SetupStep
 import app.mauri.sukrara.feature.sharing.setup.label
@@ -1001,7 +1002,7 @@ class AppGraph(
             updates = updateSuggestion?.setup(),
             // the optional insulin pens step (a phone with NFC)
             pens = SetupPens(pens.setupAnswer, pens::turnOnReading),
-            // *Do you use an insulin pump?*: only where Settings › Insulin pump exists (debug builds until docs/54 I1)
+            // *Do you use an insulin pump?*: only where Settings › Insulin pump exists
             pump =
                 if (PUMP_OFFERED) {
                     SetupPump(data.settings.flow(GraphSettings.Pump.User)) { on -> GraphSettings.usePump(data.settings, on) }
@@ -1885,6 +1886,33 @@ class AppGraph(
                 integrations.load()
                 integrations.start(scope)
             }
+            // the MiniMed source's pump feeds the pump hub while MiniMed is the source (docs/54 I2); leaving it detaches
+            // it (its stored rows stay as history until a change of whose glucose)
+            step("minimed pump") {
+                // a 780G is a pump: the first time its pump speaks, if she never answered *Do you use an insulin pump?*,
+                // Sukrara takes it as a yes once (the pump defaults: the treatments' mute lines off) and the question is done
+                scope.launch {
+                    monitor.pumpHub.state.first { it.source?.id == integrations.miniMedPump.info.id && it.status != null }
+                    val answered =
+                        SetupStep.Pump in
+                            setup.setupStore.data
+                                .first()
+                                .completed
+                    if (!answered && !data.settings.flow(GraphSettings.Pump.User).first()) {
+                        GraphSettings.usePump(data.settings, true)
+                        setup.setupStore.update(SetupMachine::completePump)
+                    }
+                }
+                scope.launch {
+                    integrations.miniMedPumpOn.collectLatest { on ->
+                        if (on) {
+                            monitor.pumpHub.attach(integrations.miniMedPump)
+                        } else {
+                            monitor.pumpHubImpl.detach(integrations.miniMedPump.info.id)
+                        }
+                    }
+                }
+            }
             // sending to the watch turned off (the Garmin page, setup): the Garmin tip is closed for the apps found then,
             // as turning the update check off closes its tip; another app turning up on a watch shows it again
             step("garmin tip") {
@@ -2111,11 +2139,8 @@ class AppGraph(
         /** A config nobody draws with stops being read after this (a screen rotation keeps it). */
         const val SHARE_STOP_MS = 5_000L
 
-        /**
-         * Settings › Insulin pump and setup's *Do you use an insulin pump?* exist in this build: debug builds only (their
-         * synthetic pump) until the first pump source ships with them (docs/54 I1 turns this on for everyone).
-         */
-        val PUMP_OFFERED: Boolean = BuildConfig.DEBUG
+        /** Settings › Insulin pump and setup's *Do you use an insulin pump?* exist (since the MiniMed source's pump, docs/54 I2). */
+        val PUMP_OFFERED: Boolean = true
 
         /** Juggluco's package: its launcher shows it is installed (what an unanswered install reads, [inferSource]). */
         const val JUGGLUCO_PACKAGE = "tk.glucodata"

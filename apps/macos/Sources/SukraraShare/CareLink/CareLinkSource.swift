@@ -73,13 +73,17 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     /// The last answer was the blank one: MiniMed Mobile hasn't uploaded since `lastUpload`.
     public var blank: Bool
     public var lastUpload: Date?
+    /// The last answer's pump state and series for the pump hub (`CareLinkPumpMap`), and its number: a new one each
+    /// answer that had one, so the app feeds each once.
+    public var pump: PumpUpdate?
+    public var pumpSeq: Int
 
     public init(
         username: String = "", role: CareLinkRole? = nil, signInAgain: Bool = false, patients: [CareLinkPatient] = [],
         patient: String = "", name: String = "", running: Bool = false, outcome: SourceHealth.Outcome? = nil,
         online: Bool = true, readings: [Reading] = [], monitoring: Bool = false, treatments: [Treatment] = [],
         fromPump: [CareLinkTreatment] = [], lastAnswer: Date? = nil, sensor: CareLinkSensor? = nil,
-        blank: Bool = false, lastUpload: Date? = nil
+        blank: Bool = false, lastUpload: Date? = nil, pump: PumpUpdate? = nil, pumpSeq: Int = 0
     ) {
         self.username = username
         self.role = role
@@ -98,6 +102,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
         self.sensor = sensor
         self.blank = blank
         self.lastUpload = lastUpload
+        self.pump = pump
+        self.pumpSeq = pumpSeq
     }
 
     public static let off = CareLinkSnapshot()
@@ -695,6 +701,7 @@ public actor CareLinkSource: CareLinkSourcing {
         guard r == .ok else { return Cycle(outcome: Self.outcome(r)) }
         guard gen == generation else { return Cycle(outcome: .ok) }
         var s = await log()
+        var pumpUpdate: PumpUpdate?
         let display = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
             .flatMap { CareLink.display($0, previous: s.sensor, clocks: s.clocks ?? CareLinkClocks()) }
         if let d = display {
@@ -702,9 +709,24 @@ public actor CareLinkSource: CareLinkSourcing {
             if !batch.isEmpty { try? await live.merge(batch) }
             guard gen == generation else { return Cycle(outcome: .ok) }
             if let sensor = d.sensor { s.sensor = sensor }
-            if let pump = d.pump { s.pump = pump }
             // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
             s.fromPump = CareLink.reconcile(s.fromPump, d, keepFrom: .min).kept
+            // the pump's data for the hub; her boluses' details point at the treatments the log keeps
+            let (u, memory) = CareLinkPumpMap.update(d, memory: s.pumpMemory ?? CareLinkPumpMemory())
+            s.pumpMemory = memory
+            if var u {
+                let kept = s.fromPump.values.filter { $0.kind == .rapid }
+                u.boluses = u.boluses.map { b in
+                    guard let tid = b.treatment, s.fromPump[tid] == nil else { return b }
+                    guard let k = kept.first(where: { abs(Int64($0.t) - b.t) <= Int64(CareLink.sameEntry) }) else {
+                        return b
+                    }
+                    var c = b
+                    c.treatment = k.id
+                    return c
+                }
+                pumpUpdate = u
+            }
             s.clocks = d.clocks
             if let patient, let n = s.patients.first(where: { $0.username == patient })?.name, !n.isEmpty {
                 s.name = n
@@ -723,6 +745,10 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.lastAnswer = clock.now
         snap.blank = display?.blank ?? false
         snap.lastUpload = display.map { Date(timeIntervalSince1970: TimeInterval($0.lastUpload)) }
+        if let pumpUpdate {
+            snap.pump = pumpUpdate
+            snap.pumpSeq += 1
+        }
         publish(snap)
         return Cycle(outcome: .ok)
     }

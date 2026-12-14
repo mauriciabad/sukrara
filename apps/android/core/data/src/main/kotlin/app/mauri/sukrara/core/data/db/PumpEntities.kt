@@ -144,12 +144,17 @@ data class PumpAlarmEntity(
     val cleared: Long?,
 )
 
-/** `pump_bolus`: a bolus's pump details beside its treatment (the main database's), found by the hashed record too. */
-@Entity(tableName = "pump_bolus", indices = [Index("record", unique = true)])
+/**
+ * `pump_bolus`: a bolus's pump details (`PumpBolusDetail`) by source and hashed record: beside its treatment (the main
+ * database's), or alone for a bolus the pump can't say she gave ([treatment] null).
+ */
+@Entity(tableName = "pump_bolus", primaryKeys = ["source", "record"])
 data class PumpBolusEntity(
-    @PrimaryKey val treatment: String,
     val source: String,
     val record: String,
+    val t: Long,
+    val treatment: String?,
+    val delivered: Double?,
     val programmed: Double?,
     @ColumnInfo(name = "ext_units") val extUnits: Double?,
     @ColumnInfo(name = "ext_minutes") val extMinutes: Int?,

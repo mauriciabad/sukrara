@@ -4,10 +4,11 @@
     "(:core:data, Room's pump.db), Mac PumpStoreTests (PumpFileStore). Times are seconds from 'now' (negative = before).",
     "Each case runs its steps on an empty store: 'update' stores one PumpUpdate from a source (default 'a': rank online,",
     "every 300, delay 60, every capability unless 'caps' says otherwise), 'attach' / 'detach' mark a source, 'deleteAll'",
-    "empties every store, 'bolus' stores a bolus's pump details. 'stored' = every row a source has (no age limit),",
+    "empties every store. 'stored' = every row a source has (no age limit),",
     "'replay' = what the hub gets back at 'now' (its 15 days: PumpFeed.KEEP_S), 'attached' = the sources replayed at start.",
     "Rows: iob [t, units]; doses [t, units, bolus]; intervals [kind, start, end, rate]; modes [id, kind, start, end];",
-    "parts [kind, start]; alarms [kind, t, cleared]; status {t, insulin}; covers [from, to]. A source absent = null."
+    "parts [kind, start]; alarms [kind, t, cleared]; status {t, insulin}; covers [from, to]; boluses [record, t, treatment, delivered,",
+    "programmed, ext [units, minutes] | null, ended, unconfirmed]. A source absent = null."
   ],
   "keep_s": 1296000,
   "record": {
@@ -67,11 +68,23 @@
       "name": "a batch's doses of one kind at one time add up; without the split every automatic dose is basal",
       "caps": {"liveRate": false, "separatesAutoBoluses": false},
       "steps": [
-        {"update": {"doses": [[-300, 0.05, false], [-300, 0.2, true], [0, 0.1, false]]}},
-        {"update": {"doses": [[0, 0.15, false]]}}
+        {
+          "update": {
+            "doses": [[-300, 0.05, false], [-300, 0.2, true], [0, 0.1, false]]
+          }
+        },
+        {
+          "update": {
+            "doses": [[0, 0.15, false]]
+          }
+        }
       ],
       "expect": {
-        "stored": {"a": {"doses": [[-300, 0.25, false], [0, 0.15, false]]}}
+        "stored": {
+          "a": {
+            "doses": [[-300, 0.25, false], [0, 0.15, false]]
+          }
+        }
       }
     },
     {
@@ -87,19 +100,35 @@
         }
       ],
       "expect": {
-        "stored": {"a": {"iob": [[-300, 0.0]], "doses": [[-300, 0.2, true]], "maxBasal": null}}
+        "stored": {
+          "a": {
+            "iob": [[-300, 0.0]],
+            "doses": [[-300, 0.2, true]],
+            "maxBasal": null
+          }
+        }
       }
     },
     {
       "name": "a dose-only source's intervals keep the kind, not a rate",
       "caps": {"liveRate": false},
-      "steps": [{"update": {"intervals": [["suspended", -600, -300, 0.0], ["automated", -300, null, 0.9]]}}],
+      "steps": [
+        {
+          "update": {
+            "intervals": [["suspended", -600, -300, 0.0], ["automated", -300, null, 0.9]]
+          }
+        }
+      ],
       "expect": {
-        "stored": {"a": {"intervals": [["suspended", -600, -300, null], ["automated", -300, null, null]]}}
+        "stored": {
+          "a": {
+            "intervals": [["suspended", -600, -300, null], ["automated", -300, null, null]]
+          }
+        }
       }
     },
     {
-      "name": "covers: the span's rows the batch lacks go; rows outside it and parts stay",
+      "name": "covers: the span's doses, intervals and bolus details the batch lacks go; rows outside it, active insulin, modes, alarms and parts stay",
       "steps": [
         {
           "update": {
@@ -108,7 +137,8 @@
             "intervals": [["temp", -7200, -6900, 1.0], ["temp", -3600, -3300, 1.5]],
             "modes": [["early", "sleep", -7200, -6000], ["late", "more", -3600, null]],
             "parts": [["site", -3600]],
-            "alarms": [["insulin_low", -7200, null], ["occlusion", -3600, null]]
+            "alarms": [["insulin_low", -7200, null], ["occlusion", -3600, null]],
+            "boluses": [["r-early", -7200, null, 1.0, 1.0, null, null, true], ["r-late", -3600, "t2", 2.0, 2.0, null, "completed", false]]
           }
         },
         {
@@ -121,12 +151,13 @@
       "expect": {
         "stored": {
           "a": {
-            "iob": [[-7200, 1.0], [-600, 3.5]],
+            "iob": [[-7200, 1.0], [-3600, 2.0], [-600, 3.5]],
             "doses": [[-7200, 0.1, true]],
             "intervals": [["temp", -7200, -6900, 1.0]],
-            "modes": [["early", "sleep", -7200, -6000]],
+            "modes": [["early", "sleep", -7200, -6000], ["late", "more", -3600, null]],
             "parts": [["site", -3600]],
-            "alarms": [["insulin_low", -7200, null]]
+            "alarms": [["insulin_low", -7200, null], ["occlusion", -3600, null]],
+            "boluses": [["r-early", -7200, null, 1.0, 1.0, null, null, true]]
           }
         }
       }
@@ -134,12 +165,31 @@
     {
       "name": "the status is replaced whole; the maximum stays until the source says another",
       "steps": [
-        {"update": {"status": {"t": -600, "insulin": 100.0}, "maxBasal": 3.0}},
-        {"update": {"status": {"t": -300, "insulin": null}}},
-        {"update": {"iob": [[0, 1.0]]}}
+        {
+          "update": {
+            "status": {"t": -600, "insulin": 100.0},
+            "maxBasal": 3.0
+          }
+        },
+        {
+          "update": {
+            "status": {"t": -300, "insulin": null}
+          }
+        },
+        {
+          "update": {
+            "iob": [[0, 1.0]]
+          }
+        }
       ],
       "expect": {
-        "stored": {"a": {"status": {"t": -300, "insulin": null}, "iob": [[0, 1.0]], "maxBasal": 3.0}}
+        "stored": {
+          "a": {
+            "status": {"t": -300, "insulin": null},
+            "iob": [[0, 1.0]],
+            "maxBasal": 3.0
+          }
+        }
       }
     },
     {
@@ -186,40 +236,92 @@
       "name": "a source detached keeps its rows as history; only the attached ones replay at start",
       "steps": [
         {"attach": "a"},
-        {"update": {"iob": [[-300, 1.0]]}},
+        {
+          "update": {
+            "iob": [[-300, 1.0]]
+          }
+        },
         {"attach": "b"},
-        {"source": "b", "update": {"iob": [[-300, 2.0]]}},
+        {
+          "source": "b",
+          "update": {
+            "iob": [[-300, 2.0]]
+          }
+        },
         {"detach": "a"}
       ],
       "expect": {
         "attached": ["b"],
-        "stored": {"a": {"iob": [[-300, 1.0]]}, "b": {"iob": [[-300, 2.0]]}},
-        "replay": {"a": {"iob": [[-300, 1.0]]}, "b": {"iob": [[-300, 2.0]]}}
+        "stored": {
+          "a": {
+            "iob": [[-300, 1.0]]
+          },
+          "b": {
+            "iob": [[-300, 2.0]]
+          }
+        },
+        "replay": {
+          "a": {
+            "iob": [[-300, 1.0]]
+          },
+          "b": {
+            "iob": [[-300, 2.0]]
+          }
+        }
       }
     },
     {
       "name": "attaching again replays at start again",
       "steps": [
         {"attach": "a"},
-        {"update": {"iob": [[-300, 1.0]]}},
+        {
+          "update": {
+            "iob": [[-300, 1.0]]
+          }
+        },
         {"detach": "a"},
         {"attach": "a"}
       ],
       "expect": {
         "attached": ["a"],
-        "stored": {"a": {"iob": [[-300, 1.0]]}}
+        "stored": {
+          "a": {
+            "iob": [[-300, 1.0]]
+          }
+        }
       }
     },
     {
       "name": "two sources never share a row",
       "steps": [
-        {"update": {"status": {"t": -300, "insulin": 50.0}, "iob": [[-300, 1.0]], "parts": [["site", -3600]]}},
-        {"source": "b", "update": {"status": {"t": -200, "insulin": 90.0}, "iob": [[-300, 2.0]], "parts": [["site", -7200]]}}
+        {
+          "update": {
+            "status": {"t": -300, "insulin": 50.0},
+            "iob": [[-300, 1.0]],
+            "parts": [["site", -3600]]
+          }
+        },
+        {
+          "source": "b",
+          "update": {
+            "status": {"t": -200, "insulin": 90.0},
+            "iob": [[-300, 2.0]],
+            "parts": [["site", -7200]]
+          }
+        }
       ],
       "expect": {
         "stored": {
-          "a": {"status": {"t": -300, "insulin": 50.0}, "iob": [[-300, 1.0]], "parts": [["site", -3600]]},
-          "b": {"status": {"t": -200, "insulin": 90.0}, "iob": [[-300, 2.0]], "parts": [["site", -7200]]}
+          "a": {
+            "status": {"t": -300, "insulin": 50.0},
+            "iob": [[-300, 1.0]],
+            "parts": [["site", -3600]]
+          },
+          "b": {
+            "status": {"t": -200, "insulin": 90.0},
+            "iob": [[-300, 2.0]],
+            "parts": [["site", -7200]]
+          }
         }
       }
     },
@@ -227,31 +329,47 @@
       "name": "delete all: nothing left, nothing replays (a change of whose glucose)",
       "steps": [
         {"attach": "a"},
-        {"update": {"status": {"t": -300, "insulin": 50.0}, "iob": [[-300, 1.0]], "parts": [["site", -3600]]}},
-        {"bolus": {"treatment": "t1", "source": "a", "record": "r1", "programmed": 4.0}},
+        {
+          "update": {
+            "status": {"t": -300, "insulin": 50.0},
+            "iob": [[-300, 1.0]],
+            "parts": [["site", -3600]],
+            "boluses": [["r1", -600, "t1", 4.0, 4.0, null, "completed", false]]
+          }
+        },
         {"deleteAll": true}
       ],
       "expect": {
         "attached": [],
         "stored": {"a": null},
-        "replay": {"a": null},
-        "boluses": {"t1": null}
+        "replay": {"a": null}
       }
     },
     {
-      "name": "a bolus's pump details: by treatment, replaced whole, found by the pump's record",
+      "name": "bolus details: by record, replaced whole; a bolus she gave beside its treatment, an unconfirmed one alone",
       "steps": [
-        {"bolus": {"treatment": "t1", "source": "minimed", "record": "1793450022-bolus-12", "programmed": 6.0, "unconfirmed": true}},
-        {"bolus": {"treatment": "t1", "source": "minimed", "record": "1793450022-bolus-12", "programmed": 6.0, "ext": [2.0, 120], "ended": "cancelled"}},
-        {"bolus": {"treatment": "t2", "source": "minimed", "record": "1793450022-bolus-13", "programmed": 1.5, "ended": "completed"}}
+        {
+          "update": {
+            "boluses": [["r12", -1800, null, null, 6.0, null, null, true]]
+          }
+        },
+        {
+          "update": {
+            "boluses": [["r12", -1800, "t1", 2.1, 6.0, [2.0, 120], "cancelled", false], ["r13", -900, "t2", 1.5, 1.5, null, "completed", false]]
+          }
+        }
       ],
       "expect": {
-        "boluses": {
-          "t1": {"source": "minimed", "record": "ed0745b12fad5f4aa706e43b49d9469a", "programmed": 6.0, "ext": [2.0, 120], "ended": "cancelled", "unconfirmed": false},
-          "t2": {"source": "minimed", "record": "bf98eeef844e1d6321bad2fa478792f2", "programmed": 1.5, "ext": null, "ended": "completed", "unconfirmed": false},
-          "t3": null
+        "stored": {
+          "a": {
+            "boluses": [["r12", -1800, "t1", 2.1, 6.0, [2.0, 120], "cancelled", false], ["r13", -900, "t2", 1.5, 1.5, null, "completed", false]]
+          }
         },
-        "byRecord": {"ed0745b12fad5f4aa706e43b49d9469a": "t1"}
+        "replay": {
+          "a": {
+            "boluses": [["r12", -1800, "t1", 2.1, 6.0, [2.0, 120], "cancelled", false], ["r13", -900, "t2", 1.5, 1.5, null, "completed", false]]
+          }
+        }
       }
     }
   ]

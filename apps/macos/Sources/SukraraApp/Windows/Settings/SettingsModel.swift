@@ -20,13 +20,8 @@ public final class SettingsModel {
         static var shown: [Pane] { allCases.filter { $0 != .pump || SettingsModel.pumpOffered } }
     }
 
-    /// Settings › Pump and setup's *Do you use an insulin pump?* exist in this build: debug builds only (their synthetic
-    /// pump) until the first pump source ships with them (docs/54 I1 turns this on for everyone).
-    #if DEBUG
-        public static let pumpOffered = true
-    #else
-        public static let pumpOffered = false
-    #endif
+    /// Settings › Pump and setup's *Do you use an insulin pump?* exist (on since the MiniMed source's pump, docs/54 I2).
+    public static let pumpOffered = true
 
     @ObservationIgnored let store: any SettingsStoring
     public let alerts: AlertSettingsStore

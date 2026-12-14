@@ -158,9 +158,29 @@ class PumpHubContractTest {
             )
         assertEquals(listOf(1.0, 1.3), f.iob.map { it.units })
         assertEquals(now - 60, f.modes.single().end)
-        // an answer that mirrors its span: rows there that it no longer holds go
-        f = f.apply(PumpUpdate(iob = listOf(IobPoint(now, 0.9)), covers = PumpSpan(now - 450, now)), now)
-        assertEquals(listOf(now - 600, now), f.iob.map { it.t })
+        // an answer that mirrors its span: the doses and bolus details there that it no longer holds go; active
+        // insulin, modes and alarms are said as seen and stay
+        f =
+            f.apply(
+                PumpUpdate(
+                    doses = listOf(AutoDose(now - 600, 0.1, false), AutoDose(now - 300, 0.1, false)),
+                    boluses = listOf(PumpBolusDetail("r1", now - 300, unconfirmed = true)),
+                ),
+                now,
+            )
+        f =
+            f.apply(
+                PumpUpdate(
+                    iob = listOf(IobPoint(now, 0.9)),
+                    doses = listOf(AutoDose(now, 0.1, false)),
+                    covers = PumpSpan(now - 450, now),
+                ),
+                now,
+            )
+        assertEquals(listOf(now - 600, now - 300, now), f.iob.map { it.t })
+        assertEquals(listOf(now - 600, now), f.doses.map { it.t })
+        assertEquals(emptyList<PumpBolusDetail>(), f.boluses)
+        assertEquals(1, f.modes.size)
         // a status update leaves the series alone; null status leaves the status
         val st = PumpStatus(now)
         f = f.apply(PumpUpdate(status = st), now)

@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.pump.DeliveryKind
 import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.ModeKind
 import app.mauri.sukrara.core.model.pump.PumpBolus
+import app.mauri.sukrara.core.model.pump.PumpBolusDetail
 import app.mauri.sukrara.core.model.pump.PumpMode
 import app.mauri.sukrara.core.model.pump.PumpRate
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -99,15 +100,34 @@ object PumpFloor {
         return PumpChart(
             iob = state.iob,
             floor = decided.first,
-            extended = extended(st.bolus, now),
+            extended = extended(st.bolus, now, state.boluses),
             states = decided.second,
-            entries = PumpMarks.entries(st),
+            entries = PumpMarks.entries(st, state.boluses),
             alarms = PumpMarks.alarms(state.alarms, st.alarm),
         )
     }
 
-    /** The extended bolus's slow part the status knows (running, or finished with its slow part). */
+    /**
+     * The extended boluses' slow parts: the status's (running, or finished with its slow part) and the older ones its
+     * stored bolus details say (from the bolus's time over its minutes; one at the status's bolus time is the status's).
+     */
     fun extended(
+        b: PumpBolus?,
+        now: Long,
+        boluses: List<PumpBolusDetail> = emptyList(),
+    ): List<ExtendedSpan> {
+        val own = status(b, now)
+        val stored =
+            boluses.mapNotNull { d ->
+                val min = d.extMinutes?.takeIf { it > 0 && (d.extUnits ?: 0.0) > 0 } ?: return@mapNotNull null
+                if (b != null && d.t == b.t) return@mapNotNull null
+                val end = d.t + min * 60L
+                ExtendedSpan(d.t, end, running = d.ended == null && end > now)
+            }
+        return (stored + own).sortedBy { it.start }
+    }
+
+    private fun status(
         b: PumpBolus?,
         now: Long,
     ): List<ExtendedSpan> {

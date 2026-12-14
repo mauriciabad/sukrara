@@ -7,9 +7,9 @@ import Foundation
 /// treatment log, every row kept (no age limit, as readings):
 ///
 /// - `pump.json`: each source (who it is, attached or not, its status and maximum) with its recent rows, what the
-///   hub keeps (`PumpFeed.window`) when it was written, and the bolus details;
-/// - `pump-log.jsonl`: every change since, one JSON line each (an update as the hub keeps it, an attach, a detach, a
-///   bolus), so a new update a few minutes apart appends a line instead of rewriting the file;
+///   hub keeps (`PumpFeed.window`) when it was written (bolus details are rows of the update);
+/// - `pump-log.jsonl`: every change since, one JSON line each (an update as the hub keeps it, an attach, a detach),
+///   so a new update a few minutes apart appends a line instead of rewriting the file;
 /// - `pump-months/YYYY-MM.json`: the older rows (UTC months by the row's time), per source.
 ///
 /// Every `compactEvery` lines, and when the store is first read with lines in the log, the log is folded into
@@ -40,7 +40,6 @@ public actor PumpFileStore: PumpStoring {
     struct Snapshot: Codable {
         var v: Int
         var sources: [Source]
-        var boluses: [PumpBolusDetail]
     }
 
     /// One line of the log.
@@ -49,12 +48,10 @@ public actor PumpFileStore: PumpStoring {
         var info: PumpSourceInfo?
         var attach: Bool?
         var detach: String?
-        var bolus: PumpBolusDetail?
     }
 
     private var loaded = false
     private var sources: [String: (feed: PumpFeed, attached: Bool, sealedUntil: Int64?)] = [:]
-    private var boluses: [String: PumpBolusDetail] = [:]
     private var lines = 0
 
     public init(directory: URL, clock: any TimeSource = SystemClock()) {
@@ -108,25 +105,28 @@ public actor PumpFileStore: PumpStoring {
         return all.merge(s.feed.toUpdate()).toUpdate()
     }
 
-    public func putBolus(_ bolus: PumpBolusDetail) throws {
-        try load()
-        apply(Op(bolus: bolus))
-        try append(Op(bolus: bolus))
+    /// Source `id`'s rows taken out of the stores (a change of person on this Mac keeps them with that person's history,
+    /// `KeptHistory`): who it was and every row, nil = nothing stored.
+    public func take(_ id: String) throws -> (info: PumpSourceInfo, rows: PumpUpdate)? {
+        guard let all = try rows(id), let info = sources[id]?.feed.info else { return nil }
+        sources[id] = nil
+        for month in months() {
+            var stored = readMonth(month)
+            if stored.removeValue(forKey: id) != nil { try writeMonth(month, stored) }
+        }
+        try compact()
+        return (info, all)
     }
 
-    public func bolus(_ treatment: String) throws -> PumpBolusDetail? {
+    /// Rows taken out earlier (`take`) back in, under `info`'s source, not attached.
+    public func put(_ info: PumpSourceInfo, _ rows: PumpUpdate) throws {
         try load()
-        return boluses[treatment]
-    }
-
-    public func bolusOf(record: String) throws -> String? {
-        try load()
-        return boluses.values.first { $0.record == record }?.treatment
+        apply(Op(store: rows, info: info))
+        try compact()
     }
 
     public func removeAll() throws {
         sources = [:]
-        boluses = [:]
         lines = 0
         loaded = true
         for url in [snapshotURL, logURL, monthsURL] { try? FileManager.default.removeItem(at: url) }
@@ -147,10 +147,6 @@ public actor PumpFileStore: PumpStoring {
             sources[info.id] = (feed, true, s?.sealedUntil)
         } else if let id = op.detach {
             sources[id]?.attached = false
-        } else if let b = op.bolus {
-            // a record held by another treatment moves to this one
-            boluses = boluses.filter { $0.value.record != b.record }
-            boluses[b.treatment] = b
         }
     }
 
@@ -165,7 +161,6 @@ public actor PumpFileStore: PumpStoring {
                 for s in snap.sources {
                     sources[s.info.id] = (PumpFeed(info: s.info).merge(s.rows), s.attached, s.sealedUntil)
                 }
-                for b in snap.boluses { boluses[b.treatment] = b }
             } else {
                 issue = StoreFiles.quarantine(snapshotURL, now: clock.now)
                 try? FileManager.default.removeItem(at: snapshotURL)
@@ -230,8 +225,7 @@ public actor PumpFileStore: PumpStoring {
                 let s = sources[id]!
                 return Source(
                     info: s.feed.info, attached: s.attached, sealedUntil: s.sealedUntil, rows: s.feed.toUpdate())
-            },
-            boluses: boluses.values.sorted { $0.treatment < $1.treatment })
+            })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try StoreFiles.write(try encoder.encode(snap), to: snapshotURL)
@@ -291,7 +285,8 @@ public actor PumpFileStore: PumpStoring {
         return PumpUpdate(
             iob: drop(all.iob, kept.iob), doses: drop(all.doses, kept.doses),
             intervals: drop(all.intervals, kept.intervals), modes: drop(all.modes, kept.modes),
-            parts: drop(all.parts, kept.parts), alarms: drop(all.alarms, kept.alarms))
+            parts: drop(all.parts, kept.parts), alarms: drop(all.alarms, kept.alarms),
+            boluses: drop(all.boluses, kept.boluses))
     }
 
     /// `rows` split by the UTC month of each row's time.
@@ -303,6 +298,7 @@ public actor PumpFileStore: PumpStoring {
         for r in rows.modes { out[month(r.start), default: PumpUpdate()].modes.append(r) }
         for r in rows.parts { out[month(r.start), default: PumpUpdate()].parts.append(r) }
         for r in rows.alarms { out[month(r.t), default: PumpUpdate()].alarms.append(r) }
+        for r in rows.boluses { out[month(r.t), default: PumpUpdate()].boluses.append(r) }
         return out
     }
 
@@ -310,7 +306,7 @@ public actor PumpFileStore: PumpStoring {
     static func latest(_ rows: PumpUpdate) -> Int64 {
         let all =
             rows.iob.map(\.t) + rows.doses.map(\.t) + rows.intervals.map(\.start) + rows.modes.map(\.start)
-            + rows.parts.map(\.start) + rows.alarms.map(\.t)
+            + rows.parts.map(\.start) + rows.alarms.map(\.t) + rows.boluses.map(\.t)
         return all.max() ?? .min
     }
 }

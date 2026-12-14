@@ -67,6 +67,20 @@ class RoomPumpStore(
                 },
                 a.parts.map { PumpPartEntity(s, it.kind.id, it.start, it.look?.id, it.type, it.lifeDays, it.by.id) },
                 a.alarms.map { PumpAlarmEntity(s, it.kind.id, it.t, it.code, it.cleared) },
+                a.boluses.map {
+                    PumpBolusEntity(
+                        s,
+                        it.record,
+                        it.t,
+                        it.treatment,
+                        it.delivered,
+                        it.programmed,
+                        it.extUnits,
+                        it.extMinutes,
+                        it.ended?.id,
+                        it.unconfirmed,
+                    )
+                },
             ),
             a.covers?.let { it.from..it.to },
         )
@@ -87,36 +101,6 @@ class RoomPumpStore(
     ): PumpUpdate? = dao.window(id, now - PumpFeed.KEEP_S, now)?.toUpdate()
 
     override suspend fun rows(id: String): PumpUpdate? = dao.rows(id)?.toUpdate()
-
-    override suspend fun putBolus(bolus: PumpBolusDetail) =
-        dao.putBolus(
-            PumpBolusEntity(
-                bolus.treatment,
-                bolus.source,
-                bolus.record,
-                bolus.programmed,
-                bolus.extUnits,
-                bolus.extMinutes,
-                bolus.ended?.id,
-                bolus.unconfirmed,
-            ),
-        )
-
-    override suspend fun bolus(treatment: String): PumpBolusDetail? =
-        dao.bolus(treatment)?.let {
-            PumpBolusDetail(
-                it.treatment,
-                it.source,
-                it.record,
-                it.programmed,
-                it.extUnits,
-                it.extMinutes,
-                BolusEnd.of(it.ended),
-                it.unconfirmed,
-            )
-        }
-
-    override suspend fun bolusOf(record: String): String? = dao.bolusOf(record)
 
     override suspend fun deleteAll() = dao.deleteAll()
 
@@ -272,6 +256,20 @@ class RoomPumpStore(
                     },
                 alarms = alarms.map { PumpAlarm(AlarmKind.of(it.kind) ?: AlarmKind.Other, it.code, it.t, it.cleared) },
                 maxBasal = status.maxBasal,
+                boluses =
+                    boluses.map {
+                        PumpBolusDetail(
+                            it.record,
+                            it.t,
+                            it.treatment,
+                            it.delivered,
+                            it.programmed,
+                            it.extUnits,
+                            it.extMinutes,
+                            BolusEnd.of(it.ended),
+                            it.unconfirmed,
+                        )
+                    },
             )
     }
 }

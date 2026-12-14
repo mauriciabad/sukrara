@@ -5,8 +5,9 @@ import Foundation
 
 /// What the MiniMed source keeps on this Mac (`carelink/state.json`): whose glucose its readings and logs are (another
 /// person starts them again: two people's data never mix, `KeptHistory`), their name, the people a care partner account
-/// follows, the sensor CareLink last said, the pump's manual boluses and meals (read-only, D4), the pump snapshot (shown
-/// nowhere this round), and this Mac's own treatment log beside them (nothing is uploaded).
+/// follows, the sensor CareLink last said, the pump's manual boluses and meals (read-only, D4), what the pump hub's
+/// mapping remembers (`pumpMemory`, `CareLinkPumpMap`), and this Mac's own treatment log beside them (nothing is
+/// uploaded).
 public struct CareLinkState: Codable, Equatable, Sendable {
     public static let formatVersion = 1
 
@@ -18,7 +19,7 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     /// The people a care partner account followed at the last links answer.
     public var patients: [CareLinkPatient]
     public var sensor: CareLinkSensor?
-    public var pump: CareLinkPump?
+    public var pumpMemory: CareLinkPumpMemory?
     /// The pump's manual boluses and meals by id (a moving 24-hour window: never deleted when it leaves it; one an
     /// answer no longer lists inside its span goes, `CareLink.reconcile`).
     public var fromPump: [String: CareLinkTreatment]
@@ -29,7 +30,8 @@ public struct CareLinkState: Codable, Equatable, Sendable {
 
     public init(
         whose: String = "", name: String = "", patients: [CareLinkPatient] = [], sensor: CareLinkSensor? = nil,
-        pump: CareLinkPump? = nil, fromPump: [String: CareLinkTreatment] = [:], clocks: CareLinkClocks? = nil,
+        pumpMemory: CareLinkPumpMemory? = nil, fromPump: [String: CareLinkTreatment] = [:],
+        clocks: CareLinkClocks? = nil,
         entries: [String: Treatment] = [:]
     ) {
         v = Self.formatVersion
@@ -37,7 +39,7 @@ public struct CareLinkState: Codable, Equatable, Sendable {
         self.name = name
         self.patients = patients
         self.sensor = sensor
-        self.pump = pump
+        self.pumpMemory = pumpMemory
         self.fromPump = fromPump
         self.clocks = clocks
         self.entries = entries

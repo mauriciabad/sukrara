@@ -371,6 +371,81 @@ public final class AppModel {
         startPumpTicker()
     }
 
+    /// The MiniMed source's pump (docs/54 I2): CareLink's pump data feeds the hub while CareLink runs as the source,
+    /// each answer once; whose pump it is follows whose glucose (`CareLinkState.whose`): another person's rows are kept
+    /// with their history (`KeptHistory`) and theirs come back when they are read again.
+    @ObservationIgnored private var careLinkPump: AsyncStream<PumpUpdate>.Continuation?
+    @ObservationIgnored private var careLinkPumpSeq = 0
+    @ObservationIgnored private var careLinkPumpWhose: String?
+
+    private func syncCareLinkPump() {
+        let snap = careLinkSnapshot
+        let whose =
+            snap.username.isEmpty
+            ? nil
+            : CareLinkState.whose(account: snap.username, patient: snap.role == .carepartner ? snap.patient : nil)
+        let on = careLinkActive && whose != nil
+        if let was = careLinkPumpWhose, let whose, was != whose {
+            stopCareLinkPump()
+            careLinkPumpWhose = whose
+            // only a new answer feeds the new person's pump (the snapshot may still hold the one before's)
+            careLinkPumpSeq = snap.pumpSeq
+            movePump(from: was, to: whose)
+            return
+        }
+        if pumpMoves != nil { return }
+        if !on {
+            if careLinkPump != nil { stopCareLinkPump() }
+            return
+        }
+        careLinkPumpWhose = whose
+        if careLinkPump == nil {
+            let (stream, cont) = AsyncStream.makeStream(of: PumpUpdate.self)
+            careLinkPump = cont
+            if careLinkPumpWhose == nil || careLinkPumpSeq == 0 {
+                careLinkPumpSeq = snap.pumpSeq - (snap.pump == nil ? 0 : 1)
+            }
+            attachPump(StreamPump(info: CareLinkPumpMap.info, updates: stream))
+        }
+        if snap.pumpSeq != careLinkPumpSeq, let u = snap.pump {
+            careLinkPumpSeq = snap.pumpSeq
+            careLinkPump?.yield(u)
+        }
+    }
+
+    private func stopCareLinkPump() {
+        careLinkPump?.finish()
+        careLinkPump = nil
+        detachPump(CareLinkPumpMap.info.id)
+    }
+
+    /// Another person read through CareLink: the pump rows go with the one before (their kept history), the new one's
+    /// come back.
+    private func movePump(from was: String, to whose: String) {
+        guard let store = pumpStore else { return }
+        let kept = self.kept
+        let id = CareLinkPumpMap.info.id
+        let task = Task { [weak self] in
+            if let taken = try? await store.take(id), let kept {
+                KeptHistory.shelvePump(
+                    KeptHistory.Pump(info: taken.info, rows: taken.rows), KeptHistory.id(.miniMed, was), in: kept)
+            } else if kept == nil {
+                _ = try? await store.take(id)
+            }
+            if let kept, let back = KeptHistory.unshelvePump(KeptHistory.id(.miniMed, whose), in: kept) {
+                try? await store.put(back.info, back.rows)
+            }
+            guard let self else { return }
+            self.pumpHub.detach(id)
+            self.publishPump()
+            self.pumpMoves = nil
+            self.syncCareLinkPump()
+        }
+        pumpMoves = task
+    }
+
+    @ObservationIgnored private var pumpMoves: Task<Void, Never>?
+
     /// The sources attached when the app last ran come back from the stores before they speak (the card has its day).
     func openPump() async {
         guard let store = pumpStore, let infos = try? await store.attached() else { return }
@@ -684,6 +759,7 @@ public final class AppModel {
         let wasActive = careLinkActive
         careLinkSnapshot = snapshot
         monitoringChanged(from: wasMonitoring)
+        syncCareLinkPump()
         onCareLink?(snapshot)
         guard careLinkActive || wasActive || wasMonitoring else { return }
         applyTreatments()
@@ -1668,4 +1744,10 @@ public final class AppModel {
 /// Where the history was loaded from.
 private enum HistorySource {
     case none, follow, lan, nightscout, libreLinkUp, careLink
+}
+
+/// A pump source fed by the app (`AppModel.syncCareLinkPump`).
+private struct StreamPump: PumpSource {
+    let info: PumpSourceInfo
+    let updates: AsyncStream<PumpUpdate>
 }

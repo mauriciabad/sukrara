@@ -26,10 +26,11 @@ the pump's own numbers, never an active insulin or a dose of its own.
 | `cases/automatic.json` | the automatic-dose guard: which insulin records are the pump's or the loop's own (never a treatment, never a quiet) and which are boluses she gave |
 | `synthetic.json` | the debug builds' made-up pump: its day and every state it drives, with what the hub must say |
 
-The model holds everything the MiniMed reader parses today (`CareLinkPump`: active insulin → `PumpIob` counting
-`bolus`, the SmartGuard shield → `PumpAutomation` with its word, the reservoir → `PumpInsulin`, the pump battery →
-`battery`, the phone's → `controller`, the last alarm → `PumpAlarm` with its type as `code`; `CareLinkTreatment` stays
-a treatment); I2 moves it in.
+The MiniMed source (I2) maps each CareLink answer into one update (`../sources/carelink/pump.json`): active insulin
+→ `PumpIob` counting `bolus` with its own time, SmartGuard's shield → `PumpAutomation` with its word, the banners →
+delivery, modes and alarms, the reservoir → `PumpInsulin`, the pump battery → `battery`, the phone's → `controller`, the
+auto basal pulses and auto corrections → `AutoDose`s, every bolus → a `PumpBolusDetail` (hers beside her read-only
+treatment, an unknown type unconfirmed and never a treatment).
 
 ## The rate
 
@@ -145,7 +146,7 @@ Bolus* notes), else hers; `hub` (a pump source's `AutoDose`) and a source the gu
 Every pump source (`PumpSource`: MiniMed, Nightscout, AAPS's broadcast…) says who it is (`PumpSourceInfo`: id, model
 family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolus window) and what it can say
 (`PumpCaps`), and emits `PumpUpdate`s: the status (replaced whole) and rows upserted by their keys (`model.json`
-`PumpUpdate`); `covers` clears the span an answer mirrors (CareLink's). The hub (`PumpHub`: Android `:monitor`
+`PumpUpdate`); `covers` clears the doses, intervals and bolus details of the span an answer mirrors (CareLink's). The hub (`PumpHub`: Android `:monitor`
 `PumpHubImpl`, a `pump` flow beside the glucose hub; Mac `AppModel.pump`) keeps a `PumpFeed` per attached source,
 15 days of it, and reads one:
 
@@ -177,11 +178,13 @@ treatments people already have, so a pump schema change never replaces those (do
 | `mode` | what ran | source, id |
 | `pump_alarm` | an alarm, its code, when cleared | source, kind, t |
 | `pump_part` | a part's session | source, kind, start |
-| `pump_bolus` | a bolus's pump details beside its treatment: programmed, the extended part {units, minutes}, how it ended, unconfirmed, the record id | treatment (the record id is unique) |
+| `pump_bolus` | a bolus's pump details (`PumpBolusDetail`): its time, delivered and programmed, the extended part {units, minutes}, how it ended, unconfirmed, the treatment it is (none for an unconfirmed bolus) | source, record |
 
 - **Merges are the hub's** (`PumpFeed.accept` then `merge`): only what the source can say (its capabilities), a
   batch's doses of one kind at one time added up, the status replaced whole, the maximum kept until another is said,
-  rows upserted by their key; `covers` drops the span's rows the batch lacks (parts never).
+  rows upserted by their key; `covers` drops the span's doses, intervals and bolus details the batch lacks (what a
+  source lists in full there: CareLink's markers); active insulin, modes, alarms and parts are said as seen, never
+  cleared by a span.
 - **Doses by dose, not by slot** ([docs/53](../../docs/53-more-pumps.md) §4.3 said per 5-min slot): a source sends a
   dose again, and a slot's sum can't tell a repeat from a new dose; the slots are grouped when read (`PumpRate.slots`).
   Intervals by start and alarms by kind and time are the hub's keys: no source sends a record id for them yet.

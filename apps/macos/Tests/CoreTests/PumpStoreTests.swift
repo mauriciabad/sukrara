@@ -100,17 +100,15 @@ import Testing
         }
         u.maxBasal = n(o["maxBasal"])
         u.covers = (o["covers"] as? [Any]).map { PumpSpan(from: t($0[0])!, to: t($0[1])!) }
+        u.boluses = rows(o, "boluses").map { r in
+            let ext = r[5] as? [Any]
+            return PumpBolusDetail(
+                record: r[0] as! String, t: t(r[1])!, treatment: r[2] as? String, delivered: n(r[3]),
+                programmed: n(r[4]), extUnits: ext.flatMap { n($0[0]) },
+                extMinutes: ext.map { ($0[1] as! NSNumber).intValue },
+                ended: (r[6] as? String).flatMap(BolusEnd.init(rawValue:)), unconfirmed: r[7] as! Bool)
+        }
         return u
-    }
-
-    func bolus(_ o: J, record: String) -> PumpBolusDetail {
-        let ext = o["ext"] as? [Any]
-        return PumpBolusDetail(
-            treatment: o["treatment"] as! String, source: o["source"] as! String, record: record,
-            programmed: n(o["programmed"]), extUnits: ext.flatMap { n($0[0]) },
-            extMinutes: ext.map { ($0[1] as! NSNumber).intValue },
-            ended: (o["ended"] as? String).flatMap(BolusEnd.init(rawValue:)),
-            unconfirmed: (o["unconfirmed"] as? Bool) ?? false)
     }
 
     func run(_ c: J, _ store: PumpFileStore) async throws {
@@ -124,9 +122,6 @@ import Testing
                 try await store.detach(id)
             } else if step["deleteAll"] != nil {
                 try await store.removeAll()
-            } else if let b = step["bolus"] as? J {
-                let record = PumpRecord.id(source: b["source"] as! String, record: b["record"] as! String)
-                try await store.putBolus(bolus(b, record: record))
             }
         }
     }
@@ -143,19 +138,6 @@ import Testing
         for (id, rows) in (expect["replay"] as? J) ?? [:] {
             #expect(written(try await store.replay(id, now: now)) == wanted(rows), "\(name): replay \(id)")
         }
-        for (treatment, b) in (expect["boluses"] as? J) ?? [:] {
-            let got = try await store.bolus(treatment)
-            if let o = b as? J {
-                #expect(
-                    got == bolus(o.merging(["treatment": treatment]) { a, _ in a }, record: o["record"] as! String),
-                    "\(name)")
-            } else {
-                #expect(got == nil, "\(name): bolus \(treatment)")
-            }
-        }
-        for (record, treatment) in (expect["byRecord"] as? J) ?? [:] {
-            #expect(try await store.bolusOf(record: record) == treatment as? String, "\(name)")
-        }
     }
 
     // MARK: - comparing
@@ -171,6 +153,8 @@ import Testing
             return d == d.rounded() ? "\(Int64(d))" : "\(d)"
         case let d as Double: return d == d.rounded() ? "\(Int64(d))" : "\(d)"
         case let i as Int64: return "\(i)"
+        case let a as [Any?]: return "[" + a.map(v).joined(separator: ",") + "]"
+        case let a as [Any]: return "[" + a.map { v($0) }.joined(separator: ",") + "]"
         default: return "\(x!)"
         }
     }
@@ -180,7 +164,7 @@ import Testing
     func wanted(_ e: Any) -> String {
         guard let o = e as? J else { return "nil" }
         let status = (o["status"] as? J).map { "\(v($0["t"])),\(v($0["insulin"]))" } ?? "nil"
-        let keys = ["iob", "doses", "intervals", "modes", "parts", "alarms"]
+        let keys = ["iob", "doses", "intervals", "modes", "parts", "alarms", "boluses"]
         return
             ([status] + keys.map { list(rows(o, $0).map { $0.map { $0 as Any? } }).joined(separator: ";") } + [
                 v(o["maxBasal"])
@@ -199,6 +183,12 @@ import Testing
             u.modes.map { [$0.id, $0.kind.rawValue, rel($0.start), rel($0.end)] },
             u.parts.map { [$0.kind.rawValue, rel($0.start)] },
             u.alarms.map { [$0.kind.rawValue, rel($0.t), rel($0.cleared)] },
+            u.boluses.map { b in
+                let ext: [Any?]? = b.extUnits.map { [$0, b.extMinutes.map(Double.init)] }
+                return [
+                    b.record, rel(b.t), b.treatment, b.delivered, b.programmed, ext, b.ended?.rawValue, b.unconfirmed,
+                ]
+            },
         ]
         return ([status] + all.map { list($0).joined(separator: ";") } + [v(u.maxBasal)]).joined(separator: " | ")
     }

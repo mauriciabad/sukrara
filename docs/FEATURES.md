@@ -1762,9 +1762,25 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 
 ## Insulin pump (both apps)
 
-docs/50 (the design), docs/54 (the plan, milestone by milestone). No person reaches this yet: no pump source exists
-until I1 (Nightscout) and I2 (MiniMed). Debug builds draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic
-pump").
+docs/50 (the design), docs/54 (the plan, milestone by milestone). The first pump source is MiniMed (I2): a 780G read
+through CareLink draws the whole pump card on both apps; Nightscout pumps follow (I1). Debug builds also draw it from
+the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
+
+- **MiniMed 780G** (I2; Android `CareLinkPumpMap` → `MiniMedPumpSource`, Mac `CareLinkPumpMap` → `AppModel`;
+  contracts/sources/carelink `pump.json`): while MiniMed is the source and CareLink is signed in, each CareLink answer
+  (every 5 min, also while MiniMed Mobile's notification is live) feeds the pump hub: active insulin with its own time,
+  the auto basal pulses and SmartGuard's auto corrections as automatic doses (the rate: all automatic insulin over the
+  window; holding from the pump's suspend before a low, or 15 min without automatic insulin), SmartGuard (automatic),
+  Safe Basal (automation limited, *Enter BG* while it asks for a fingerstick), SmartGuard off (manual), Temp Target (less
+  insulin, its end from the time left), a suspend by her (paused), *No delivery* (stopped by the pump, *Delivery
+  stopped*), the reservoir, the pump battery (a new battery starts its drop), the phone's battery; the sensor stays the
+  sensor badge. Her boluses stay read-only treatments (*From your pump*, exact amounts, they quiet highs as a logged
+  dose) with their details beside them (delivered of programmed, an extended part, how it ended); a bolus the pump
+  doesn't say she gave (`UNDETERMINED`, no type) is the ball pile labelled with its units and "?", never a treatment, so
+  it never quiets an alert; automatic doses never become treatments. The first time the pump speaks, if she never
+  answered *Do you use an insulin pump?*, Sukrara takes it as a yes (the pump defaults) and doesn't ask. A change of
+  person: Android deletes the pump rows with the readings; the Mac keeps them with that person's history and brings
+  them back when they are read again.
 
 - **Every card is a pump card** (G7; every card surface of contracts/graph/surfaces/surfaces.json): Android's app panel,
   the three home-screen widgets at every size, the notification's card and the lock-screen widget (each from the pump
@@ -1924,12 +1940,11 @@ pump").
   with *Use the pump's word*); the chart: *States on the line* (Android a page, the Mac a section: *Show icons*,
   then each state with its icon), *Bands* (each state with its icon, paused and stopped together), *Insulin flowing*,
   *Mute lines* (the same switch as *Treatments on the graph*'s lines, all kinds); *Active insulin beside the glucose*
-  (chip and status bar / menu bar; S5 shows it). The page exists in debug builds only until a pump source ships (I1).
+  (chip and status bar / menu bar; S5 shows it).
 - **First run: *Do you use an insulin pump?*** (S2; Android `SetupStep.Pump`, Mac `SetupFlow.Step.pump`): her own
   glucose only, after the sensor (Android) or Follow / Connect (Mac) and before the alerts; *Yes, I use one* turns
   *I use an insulin pump* on (the page shows, every treatment's mute line goes); *No* changes nothing; both equal and
-  final; *Skip* leaves no banner; an install that finished setup before the question isn't asked. Debug builds only
-  until a pump source ships.
+  final; *Skip* leaves no banner; an install that finished setup before the question isn't asked.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
@@ -1940,7 +1955,11 @@ the pump together (automation limited by a lost link). A band covers exactly the
 state's band (or none) where it ends; a band switched off shows the state under it. A ring that runs out leaves by itself; a pill leaves as soon
 as the pump reports insulin flowing again. *Old* / *no data* leave as soon as fresh pump data arrives. The shape's
 body changes with *Shape* (S2). With no pump source attached the card is the glucose card it always was; the debug
-synthetic pump and later the integrations (I1, I2) attach one. Settings › Insulin pump: its row shows while a pump is
+synthetic pump and the MiniMed source (I2) attach one: leaving MiniMed as the source (or CareLink signed out)
+detaches its pump (its rows stay as history; the card is the glucose card again), choosing it again attaches it and the
+card has its day back. A blank CareLink answer (MiniMed Mobile offline) sends nothing: the pump data turns old and then
+lost by its own clock and comes back fresh with the next answer. A Safe Basal, Temp Target, suspend or *No delivery*
+ends at the first answer that no longer says it. Settings › Insulin pump: its row shows while a pump is
 linked or *I use an insulin pump* is on; the switch on its page turns it off (the rows go, the overview's row with
 them once she leaves; a linked pump keeps it, nothing to turn off) and back on (the search finds the page after a no);
 every row changes back the way it changed, *Mode names* has *Use the pump's word*, the fixed rate's dialog *Cancel*;

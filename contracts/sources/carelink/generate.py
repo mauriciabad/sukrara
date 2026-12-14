@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Writes the CareLink fixtures of the MiniMed source (python3 -I generate.py): discovery.json, auth.json, calls.json,
-# display.json, poll.json. docs/51 "Contracts", docs/49 "CareLink".
+# display.json, pump.json, poll.json. docs/51 "Contracts", docs/49 "CareLink", docs/54 I2.
 # The answers are synthetic, shaped like CareLink's (field names from the spike cl216.py and the bridges docs/49
 # cites; every id, name, token and client id here is made up). Field names not seen live yet are marked in the
 # _about (docs/51 E5 confirms them with tools/carelink-probe). The rules below are THE reference both apps implement
@@ -477,6 +477,19 @@ def tid(kind, t):
     return str(uuid.uuid5(NS, f"carelink:{kind}:{t}"))
 
 
+def record_id(kind, t):
+    """A pump record's id as the hub stores it (contracts/pump/cases/store.json 'record'): SHA-256 of
+    'minimed:<type>:<its anchored epoch s>', the first 16 bytes in hex."""
+    return hashlib.sha256(f"minimed:{kind}:{t}".encode()).digest()[:16].hex()
+
+
+def level(v, top):
+    """A pump level (units, %): a number from 0 (up to `top`); CareLink's -1 and anything else = none."""
+    if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0 or (top is not None and v > top):
+        return None
+    return v
+
+
 def r1000(x):
     return int(math.floor(x * 1000 + 0.5))
 
@@ -617,6 +630,11 @@ def parse(payload, prev_sensor=None, clocks=None):
             readings[t] = [t, mgdl, r]
     readings = [readings[t] for t in sorted(readings)]
     treatments = {}
+    doses = {}
+    boluses = {}
+    suspends = []
+    max_basal = None
+    pump_late = False
     seen = 0
     for m in p.get("markers") or []:
         kind = m.get("type")
@@ -627,21 +645,63 @@ def parse(payload, prev_sensor=None, clocks=None):
         seen += 1
         window.append(t0 + offset)
         v = (m.get("data") or {}).get("dataValues") or {}
+        pump_row = None  # (what, row maker) for the pump hub: never a treatment
+        entry = None
         if kind == "INSULIN":
-            if v.get("activationType") not in ("RECOMMENDED", "MANUAL"):
-                continue  # D4: only boluses she gave (contracts/pump/cases/automatic.json): an unknown type quiets nothing
-            units = num(v.get("deliveredFastAmount"))
-            if units is None or units <= 0:
-                continue
-            programmed = num(v.get("programmedFastAmount"))
-            value = r1000(programmed if programmed is not None else units)
-            entry = {"kind": "rapid", "units": units, "programmed": programmed if programmed != units else None}
+            fast = num(v.get("deliveredFastAmount"))
+            ext = num(v.get("deliveredExtendedAmount"))
+            units = None if fast is None and ext is None else round((fast or 0) + (ext or 0), 6)
+            pf = num(v.get("programmedFastAmount"))
+            pe = num(v.get("programmedExtendedAmount"))
+            programmed = None if pf is None and pe is None else round((pf or 0) + (pe or 0), 6)
+            minutes = num(v.get("programmedDuration"))
+            extp = [pe if pe is not None else ext, int(minutes)] if minutes and minutes > 0 and (pe or ext) else None
+            done = v.get("completed") if isinstance(v.get("completed"), bool) else None
+            how = v.get("activationType")
+            if how in ("RECOMMENDED", "MANUAL"):
+                # D4: only boluses she gave (contracts/pump/cases/automatic.json) are treatments
+                if units is None or units <= 0:
+                    continue
+                value = r1000(programmed if programmed is not None else units)
+                entry = {"kind": "rapid", "units": units, "programmed": programmed if programmed != units else None}
+                ended = None if done is None or not done else ("completed" if programmed is None or units >= programmed else "cancelled")
+                pump_row = ("bolus", lambda t, u=units, pr=programmed, e=extp, en=ended: {
+                    "t": t, "treatment": tid("INSULIN", t), "delivered": u, "programmed": pr, "ext": e, "ended": en,
+                    "unconfirmed": False})
+            elif how == "AUTOCORRECTION":
+                # SmartGuard's auto correction: an automatic dose for the hub, never a treatment
+                if units is None or units <= 0:
+                    continue
+                value = r1000(units)
+                pump_row = ("dose", lambda t, u=units: [t, u, True])
+            else:
+                # a type the pump doesn't say she gave (UNDETERMINED, missing, unknown): an unconfirmed bolus for the
+                # hub (the ball pile), never a treatment, never an automatic dose (contracts/pump/README.md)
+                if (units or 0) <= 0 and (programmed or 0) <= 0:
+                    continue
+                value = r1000(programmed if programmed is not None else units)
+                pump_row = ("bolus", lambda t, u=units, pr=programmed, e=extp: {
+                    "t": t, "treatment": None, "delivered": u, "programmed": pr, "ext": e, "ended": None,
+                    "unconfirmed": True})
         elif kind == "MEAL":
             grams = num(v.get("amount"))
             if grams is None or grams <= 0:
                 continue
             value = r1000(grams)
             entry = {"kind": "carbs", "grams": grams}
+        elif kind == "AUTO_BASAL_DELIVERY":
+            units = num(v.get("bolusAmount"))
+            if units is None or units < 0:
+                continue
+            value = r1000(units)
+            pump_row = ("dose", lambda t, u=units: [t, u, False])
+            mb = num(v.get("maxAutoBasalRate"))
+        elif kind == "LOW_GLUCOSE_SUSPENDED":
+            on = v.get("deliverySuspended")
+            if not isinstance(on, bool):
+                continue
+            value = 1 if on else 0
+            pump_row = ("suspend", lambda t, o=on: [t, o])
         else:
             continue
         key = f"{kind}|{t0}|{value}"
@@ -649,12 +709,33 @@ def parse(payload, prev_sensor=None, clocks=None):
         if got is not None and key not in pins and got[0] <= cut:
             got = None  # on a span whose clock this answer can't tell
         if got is None or not got[1]:
-            late = True  # an entry after the upload that brought it, or older than the last answer: doubtful clock
+            # an entry after the upload that brought it, or older than the last answer: doubtful clock
+            if entry is not None:
+                late = True
+            else:
+                pump_late = True
         if got is None:
             continue
         t = got[0]
         if got[1]:
             new_pins[key] = t
+        if pump_row is not None:
+            what, make = pump_row
+            row = make(t)
+            if what == "dose":
+                k = (row[0], row[2])
+                doses[k] = [row[0], round(doses[k][1] + row[1], 6) if k in doses else row[1], row[2]]
+                if kind == "AUTO_BASAL_DELIVERY" and mb is not None and (max_basal is None or t >= max_basal[0]):
+                    max_basal = (t, mb)
+            elif what == "bolus":
+                rec = record_id("INSULIN", t)
+                had = boluses.get(rec)
+                if had is None or (row["delivered"] or 0) > (had["delivered"] or 0):
+                    boluses[rec] = {"record": rec, **row}
+            else:
+                suspends.append(row)
+        if entry is None:
+            continue
         x = {"id": tid(kind, t), "t": t, **entry}
         had = treatments.get(x["id"])
         if had is None or (x.get("units") or x.get("grams")) > (had.get("units") or had.get("grams")):
@@ -681,22 +762,44 @@ def parse(payload, prev_sensor=None, clocks=None):
             sid = f"carelink-{end}"
         sensor = {"id": sid, "end": end, "state": state}
     ai = p.get("activeInsulin") or {}
-    pump = None if blank else {
-        "iob": ai.get("amount") if isinstance(ai.get("amount"), (int, float)) and ai.get("amount") >= 0 else None,
-        "smartGuard": (p.get("therapyAlgorithmState") or {}).get("autoModeShieldState"),
-        "reservoir": p.get("reservoirRemainingUnits"),
-        "pumpBattery": p.get("pumpBatteryLevelPercent"),
-        "phoneBattery": p.get("conduitBatteryLevel"),
-        "lastAlarm": (p.get("lastAlarm") or {}).get("type") if p.get("lastAlarm") else None,
-    }
+    pump = None
+    if not blank:
+        iob = ai.get("amount") if isinstance(ai.get("amount"), (int, float)) and not isinstance(ai.get("amount"), bool) \
+            and ai.get("amount") >= 0 else None
+        it = naive(ai.get("datetime"))
+        lmd = p.get("lastMedicalDeviceDataUpdateServerTime")
+        tas = p.get("therapyAlgorithmState") or {}
+        pump = {
+            # the pump's last status, on the server's clock (no anchoring needed)
+            "t": int(lmd // 1000) if isinstance(lmd, (int, float)) and not isinstance(lmd, bool) and lmd > 0 else last_upload,
+            "iob": iob,
+            "iobT": min(it + offset, limit) if iob is not None and it is not None else None,
+            "shield": tas.get("autoModeShieldState") if isinstance(tas.get("autoModeShieldState"), str) else None,
+            "banners": [[b["type"], b["timeRemaining"] if isinstance(b.get("timeRemaining"), int) and not
+                         isinstance(b.get("timeRemaining"), bool) and b["timeRemaining"] > 0 else None]
+                        for b in (p.get("pumpBannerState") or []) if isinstance(b, dict) and isinstance(b.get("type"), str)],
+            "suspended": p.get("pumpSuspended") if isinstance(p.get("pumpSuspended"), bool) else None,
+            "reservoir": level(p.get("reservoirRemainingUnits"), None),
+            "pumpBattery": level(p.get("pumpBatteryLevelPercent"), 100),
+            "phoneBattery": level(p.get("conduitBatteryLevel"), 100),
+        }
     # the span this answer speaks for: its pump entries there mirror it (reconcile), never before CareLink's 24 h
     covers = None
+    pump_covers = None
     start = max(min(window) if window else limit + 1, last_upload - 86400)
     if not blank and seen and not late and start <= limit:
         covers = [start, limit]
+        if not pump_late:
+            pump_covers = [start, limit]
     return {"outcome": "ok", "offset_s": offset, "zone_s": zone, "blank": blank, "lastUpload": last_upload,
             "readings": readings, "treatments": treatments, "covers": covers, "sensor": sensor,
             "sensorState": state, "pump": pump,
+            "doses": [doses[k] for k in sorted(doses)],
+            "boluses": [[b["record"], b["t"], b["treatment"], b["delivered"], b["programmed"], b["ext"], b["ended"],
+                         b["unconfirmed"]] for b in sorted(boluses.values(), key=lambda b: (b["t"], b["record"]))],
+            "suspends": sorted(suspends),
+            "maxBasal": max_basal[1] if max_basal else None,
+            "pumpCovers": pump_covers,
             "clocks": {"pins": kept_pins, "anchors": kept_anchors, "ambiguousUntil": cut}}
 
 
@@ -943,9 +1046,19 @@ dump("display.json", {
         "UUID v5 (namespace bytes 'SukraraCareLink!') of 'carelink:<type>:<its anchored epoch s>' (never the stamp's",
         "text: CareLink rewrites stamps after a clock change). 'covers' = the span the answer speaks for (clock.json's",
         "reconcile: kept entries there it no longer lists go), none when blank, without markers, or an entry's clock is",
-        "doubtful. 'pump' = the pump snapshot kept in the source's state, shown nowhere this round (docs/51 'Room for",
-        "the pump round'): iob (activeInsulin.amount, -1 = none), SmartGuard's shield state, reservoir, batteries, the",
-        "last alarm's type. 'noAnchor' = no conduit time: nothing is placed. Sensor field names: E5; the markers' shape",
+        "doubtful. 'pump' = the pump's state now (pump.json maps it into the pump hub): t (the pump's last status,",
+        "lastMedicalDeviceDataUpdateServerTime / 1000, else lastUpload), iob (activeInsulin.amount, -1 = none) and iobT",
+        "(its datetime anchored, never past the limit), SmartGuard's shield (therapyAlgorithmState.autoModeShieldState),",
+        "banners (pumpBannerState [type, timeRemaining min or null]), suspended (pumpSuspended), reservoir, pump and",
+        "phone battery (a negative or out-of-range level = none). The pump's own rows, through the same anchoring and pins",
+        "(never treatments): 'doses' [t, units, bolus] = AUTO_BASAL_DELIVERY bolusAmount (>= 0, basal) and INSULIN",
+        "AUTOCORRECTION (bolus); 'boluses' [record, t, treatment, delivered, programmed, ext [units, minutes] | null,",
+        "ended, unconfirmed] = every INSULIN she gave (beside its treatment; ended from 'completed': delivered short of",
+        "programmed = cancelled) and every INSULIN of another or no activationType as an unconfirmed bolus (no treatment,",
+        "no dose: the ball pile); amounts add deliveredExtendedAmount / programmedExtendedAmount, programmedDuration =",
+        "the extended minutes; record = SHA-256('minimed:INSULIN:<t>')[:16] hex; 'suspends' [t, on] =",
+        "LOW_GLUCOSE_SUSPENDED deliverySuspended; 'maxBasal' = the newest auto basal's maxAutoBasalRate; 'pumpCovers' =",
+        "'covers' unless a pump row's clock is doubtful. 'noAnchor' = no conduit time: nothing is placed. Sensor field names: E5; the markers' shape",
         "was seen live on 2026-12-13 (a 780G, MiniMed Mobile; whether MEAL's amount comes as a number or a string isn't",
         "sure: both read); medicalDeviceTime and its server time are in public samples (docs/49 'Clocks'), not yet seen",
         "in her answer."
@@ -1115,21 +1228,238 @@ dump("clock.json", {
 }, indent=None)
 
 
+# ================================================================== pump.json
+
+SHIELD = {"AUTO_BASAL": ["automatic", "SmartGuard"], "SAFE_BASAL": ["limited", "Safe Basal"], "FEATURE_OFF": ["manual", None]}
+LOW_BANNERS = ("SUSPENDED_BEFORE_LOW", "SUSPENDED_ON_LOW")
+PAUSE_BANNERS = ("DELIVERY_SUSPEND", "LOAD_RESERVOIR")
+TEMP_TARGET_MGDL = 150  # the 780G's Temp Target (docs/53 §1.2)
+BATTERY_NEW_PCT = 20  # the pump battery rising this much at once: a new AA (a battery part starts)
+
+
+def pump_update(g, mem):
+    """One parsed answer `g` -> the MiniMed source's PumpUpdate for the hub, and the memory the next answer needs
+    (`mem`: the modes and alarms seen running, kind -> [since, name, target, expectedEnd, by]; the pump battery)."""
+    mem = json.loads(json.dumps(mem or {"modes": {}, "alarms": {}, "battery": None}))
+    if g.get("outcome") != "ok" or g["blank"] or g["pump"] is None:
+        return None, mem
+    p = g["pump"]
+    t = p["t"]
+    banners = {b[0]: b[1] for b in p["banners"]}
+    shield = p["shield"]
+    low = any(b in banners for b in LOW_BANNERS)
+    stop = "NO_DELIVERY" in banners
+    pause = any(b in banners for b in PAUSE_BANNERS) or (p["suspended"] is True and not low and not stop)
+    if stop:
+        delivery = ["suspended", "fault"]
+    elif low:
+        delivery = ["suspended", "low"]
+    elif pause:
+        delivery = ["suspended", "person"]
+    elif shield in ("AUTO_BASAL", "SAFE_BASAL"):
+        delivery = ["automated", None]
+    elif shield == "FEATURE_OFF":
+        delivery = ["temp" if "TEMP_BASAL" in banners else "scheduled", None]
+    else:
+        delivery = None
+    want = {}
+    if shield == "SAFE_BASAL":
+        want["limited"] = ["Safe Basal", None, None, "automation"]
+    if shield == "FEATURE_OFF":
+        want["manual"] = [None, None, None, "person"]
+    if "TEMP_TARGET" in banners:
+        left = banners["TEMP_TARGET"]
+        want["less"] = ["Temp Target", TEMP_TARGET_MGDL, t + left * 60 if left else None, "person"]
+    if pause:
+        want["pause"] = [None, None, None, "person"]
+    if stop:
+        want["stopped"] = [None, None, None, "pump"]
+    modes = []
+    for kind in ("stopped", "pause", "limited", "manual", "less"):
+        had = mem["modes"].get(kind)
+        if kind in want:
+            since = had[0] if had else t
+            name, target, end, by = want[kind]
+            mem["modes"][kind] = [since, name, target, end, by]
+            modes.append([f"minimed-{kind}-{since}", kind, name, target, since, end, None, by])
+        elif had:
+            since, name, target, end, by = had
+            del mem["modes"][kind]
+            modes.append([f"minimed-{kind}-{since}", kind, name, target, since, end, t, by])
+    alarms = []
+    open_alarms = []
+    for kind, on in (("bg_required", "BG_REQUIRED" in banners), ("delivery_stopped", stop)):
+        had = mem["alarms"].get(kind)
+        if on:
+            since = had if had is not None else t
+            mem["alarms"][kind] = since
+            alarms.append([kind, since, None])
+            open_alarms.append([kind, since])
+        elif had is not None:
+            del mem["alarms"][kind]
+            alarms.append([kind, had, t])
+    parts = []
+    b = p["pumpBattery"]
+    if b is not None:
+        if mem["battery"] is not None and b - mem["battery"] >= BATTERY_NEW_PCT:
+            parts.append(["battery", t])
+        mem["battery"] = b
+    intervals = []
+    run = None
+    for st, on in g["suspends"]:
+        if on and run is None:
+            run = st
+        elif not on and run is not None:
+            intervals.append(["suspended", run, st, "low"])
+            run = None
+    if run is not None:
+        intervals.append(["suspended", run, None, "low"])
+    auto = SHIELD.get(shield, ["unknown", None]) if shield else None
+    status = {
+        "t": t,
+        "automation": [auto[0], auto[1], t] if auto else None,
+        "delivery": [delivery[0], delivery[1], t] if delivery else None,
+        "iob": [p["iob"], p["iobT"] if p["iobT"] is not None else t] if p["iob"] is not None else None,
+        "insulin": [p["reservoir"], t] if p["reservoir"] is not None else None,
+        "battery": [b, t] if b is not None else None,
+        "controller": [p["phoneBattery"], t] if p["phoneBattery"] is not None else None,
+        "alarm": max(open_alarms, key=lambda a: (a[1], a[0])) if open_alarms else None,
+    }
+    update = {
+        "status": status,
+        "iob": [status["iob"][::-1]] if status["iob"] else [],
+        "doses": g["doses"], "intervals": intervals, "modes": modes, "parts": parts, "alarms": alarms,
+        "boluses": g["boluses"], "maxBasal": g["maxBasal"], "covers": g["pumpCovers"],
+    }
+    return update, mem
+
+
+pumpcases = []
+
+
+def PU(name, steps, check=None):
+    """A timeline: each step's answer through the parse (pins carried) and pump_update (memory carried)."""
+    clocks, mem, out = None, None, []
+    for body in steps:
+        got = parse(body, None, clocks)
+        clocks = got.get("clocks") or clocks
+        u, mem = pump_update(got, mem)
+        out.append({"payload": body, "expect": u})
+    if check:
+        check([s["expect"] for s in out])
+    pumpcases.append({"name": name, "steps": out})
+
+
+def at(body, upload=0, **extra):
+    """`body` uploaded `upload` s later than payload()'s (the conduit, the pump's status), with `extra` fields."""
+    b = json.loads(json.dumps(body))
+    pd = b["patientData"]
+    pd["lastConduitUpdateServerDateTime"] += upload * 1000
+    pd["lastConduitDateTime"] = stamp(naive(pd["lastConduitDateTime"]) + upload) + ".000"
+    pd["activeInsulin"]["datetime"] = stamp(naive(pd["activeInsulin"]["datetime"]) + upload)
+    pd.update(extra)
+    return b
+
+
+def auto_basal(n, every=300, units="0.075", end=GRID):
+    return [mk("AUTO_BASAL_DELIVERY", end - (n - 1 - i) * every, bolusAmount=units, maxAutoBasalRate="0.7204")
+            for i in range(n)]
+
+
+DAY = auto_basal(12) + [
+    mk("INSULIN", GRID - 3000, insulinType="UNKNOWN", activationType="RECOMMENDED", programmedFastAmount="6.5",
+       deliveredFastAmount="6.5", completed=True),
+    mk("MEAL", GRID - 3000, resources=meal_texts("55"), amount=55.0),
+    mk("INSULIN", GRID - 2400, insulinType="UNKNOWN", activationType="AUTOCORRECTION", programmedFastAmount="0.6",
+       deliveredFastAmount="0.6", completed=True),
+    mk("INSULIN", GRID - 1500, insulinType="UNKNOWN", activationType="UNDETERMINED", programmedFastAmount="1.5",
+       deliveredFastAmount="1.5", completed=True),
+    mk("INSULIN", GRID - 1200, insulinType="UNKNOWN", activationType="MANUAL", programmedFastAmount="4.0",
+       deliveredFastAmount="2.1", completed=True),
+]
+PU("a SmartGuard hour: auto basal and an auto correction as automatic doses, her boluses beside their treatments, an "
+   "UNDETERMINED bolus unconfirmed, active insulin with its own time, the reservoir and both batteries",
+   [payload(markers=DAY)],
+   check=lambda us: us[0]["status"]["automation"][0] == "automatic" and len(us[0]["doses"]) == 13 and
+   [b[7] for b in us[0]["boluses"]] == [False, True, False] and us[0]["covers"] is not None)
+PU("the blank answer (MiniMed Mobile offline): no update, the hub's data turns old by itself",
+   [payload(blank_last=3, markers=auto_basal(9, end=GRID - 900))], check=lambda us: us[0] is None)
+SAFE = {"therapyAlgorithmState": {"autoModeShieldState": "SAFE_BASAL"}}
+PU("Safe Basal asking for a fingerstick, then SmartGuard back: automation limited with BG required, both closed at "
+   "the answer that no longer says them",
+   [payload(markers=auto_basal(12), extra={**SAFE, "pumpBannerState": [{"type": "BG_REQUIRED", "timeRemaining": 0}]}),
+    at(payload(markers=auto_basal(12)), 300),
+    at(payload(markers=auto_basal(12)), 600)],
+   check=lambda us: us[0]["status"]["alarm"][0] == "bg_required" and us[1]["alarms"][0][2] is not None and
+   us[1]["modes"][0][6] is not None and us[2]["modes"] == [])
+PU("a Temp Target with 2 h left: less insulin, its end from the time left; the same mode on the next answer",
+   [payload(markers=auto_basal(12), extra={"pumpBannerState": [{"type": "TEMP_TARGET", "timeRemaining": 120}]}),
+    at(payload(markers=auto_basal(12), extra={"pumpBannerState": [{"type": "TEMP_TARGET", "timeRemaining": 115}]}), 300)],
+   check=lambda us: us[0]["modes"][0][0] == us[1]["modes"][0][0])
+PU("suspended before a low: the pump holding, its suspend and resume from the markers as an interval",
+   [payload(markers=auto_basal(6, end=GRID - 1800) + [
+       mk("LOW_GLUCOSE_SUSPENDED", GRID - 1500, deliverySuspended=True),
+       mk("LOW_GLUCOSE_SUSPENDED", GRID - 300, deliverySuspended=False)] + auto_basal(1),
+       extra={"pumpBannerState": [{"type": "SUSPENDED_BEFORE_LOW", "timeRemaining": 0}], "pumpSuspended": True})],
+   check=lambda us: us[0]["status"]["delivery"][:2] == ["suspended", "low"] and len(us[0]["intervals"]) == 1)
+PU("a manual suspend (DELIVERY_SUSPEND): paused by her until she resumes",
+   [payload(markers=auto_basal(10, end=GRID - 600), extra={"pumpBannerState": [{"type": "DELIVERY_SUSPEND"}],
+                                                          "pumpSuspended": True})],
+   check=lambda us: us[0]["status"]["delivery"][:2] == ["suspended", "person"] and us[0]["modes"][0][1] == "pause")
+PU("the pump stopped delivering (NO_DELIVERY): stopped by the pump, delivery stopped, then delivering again",
+   [payload(markers=auto_basal(10, end=GRID - 600), extra={"pumpBannerState": [{"type": "NO_DELIVERY"}],
+                                                          "pumpSuspended": True}),
+    at(payload(markers=auto_basal(12)), 300)],
+   check=lambda us: us[0]["status"]["delivery"][1] == "fault" and us[1]["alarms"][0][2] is not None)
+PU("manual mode (SmartGuard off) with a dual-wave bolus: manual, a scheduled basal, the extended part kept",
+   [payload(markers=[mk("INSULIN", GRID - 1800, insulinType="UNKNOWN", activationType="MANUAL",
+                        programmedFastAmount="2.0", deliveredFastAmount="2.0", programmedExtendedAmount="3.0",
+                        deliveredExtendedAmount="1.0", programmedDuration=120, completed=False)],
+            extra={"therapyAlgorithmState": {"autoModeShieldState": "FEATURE_OFF"}})],
+   check=lambda us: us[0]["status"]["automation"][0] == "manual" and us[0]["boluses"][0][5] == [3.0, 120])
+PU("a new pump battery: its level jumps, a battery part starts", [
+    payload(markers=auto_basal(12), extra={"pumpBatteryLevelPercent": 5}),
+    at(payload(markers=auto_basal(12), extra={"pumpBatteryLevelPercent": 100}), 300)],
+   check=lambda us: us[0]["parts"] == [] and us[1]["parts"] == [["battery", us[1]["status"]["t"]]])
+
+dump("pump.json", {
+    "_about": [
+        "CareLink's answer -> the MiniMed source's PumpUpdate for the pump hub (contracts/pump; docs/54 I2): each",
+        "step's payload goes through display.json's parse (the pins carried, as clock.json) and then this mapping, with",
+        "the memory of the step before. Android MiniMedPumpTest (:core:data), Mac CareLinkPumpTests. No update for a",
+        "blank answer. status: t = the pump's last status; model minimed_780g, the algorithm on the pump; automation",
+        "from the shield [state, word, t]: AUTO_BASAL = automatic 'SmartGuard', SAFE_BASAL = limited 'Safe Basal',",
+        "FEATURE_OFF = manual, another = unknown; delivery [kind, why, t]: NO_DELIVERY = suspended by a fault (stopped",
+        "by the pump), SUSPENDED_BEFORE_LOW / _ON_LOW = suspended for a low (holding), DELIVERY_SUSPEND / LOAD_RESERVOIR or",
+        "pumpSuspended alone = suspended by her, else automated (SmartGuard, Safe Basal), temp (TEMP_BASAL) or scheduled",
+        "(manual); never a rate (dose-only: its insulin is in the doses); iob [units, its time] counting boluses (auto",
+        "corrections too); insulin, battery, controller [level, t]; alarm = the newest open one. modes [id, kind, name,",
+        "target, start, expectedEnd, end, by] from what each answer says now, started when first said, ended at the first",
+        "answer that no longer says it: Safe Basal = limited, manual, TEMP_TARGET = less ('Temp Target', 150 mg/dL, its",
+        "end from timeRemaining), a suspend by her = pause, NO_DELIVERY = stopped (by the pump); id 'minimed-<kind>-<start>'.",
+        "alarms [kind, t, cleared]: BG_REQUIRED = bg_required, NO_DELIVERY = delivery_stopped, cleared when no longer said.",
+        "parts: the pump battery rising 20 points at once = a new battery. intervals [kind, start, end, why] from the",
+        "LOW_GLUCOSE_SUSPENDED markers (suspended for a low, open until resumed). doses, boluses, maxBasal and covers",
+        "(the span whose doses, intervals and bolus details the answer lists in full) as the parse gives them. Banner",
+        "and shield names: xDrip+ PumpBannerState / TherapyAlgorithmState (NightscoutFoundation/xDrip e02fd01),",
+        "paul1956/CareLink UserMessageConstants (1d48c0e); the 780G's answers in docs/49 'What patientData held'.",
+    ],
+    "cases": pumpcases,
+})
+
+
 # ================================================================== poll.json
 
-POLL = {"cadence_s": 300, "margin_s": 90, "margin_up_s": 10, "margin_max_s": 150, "min_s": 120, "slow_s": 900,
+POLL = {"cadence_s": 300, "margin_s": 90, "margin_up_s": 10, "margin_max_s": 150, "min_s": 120,
         "renewBefore_s": 300, "backoff_s": [60, 120, 300, 600], "rateLimited_min_s": 600, "retired_s": 3600}
 HEADERS = {"appVersion": APP_VERSION, "os": OS, "discoverVersion": "3.6"}
 
 
-def after(outcome, now, newest=None, fresh=False, margin=POLL["margin_s"], failures=0, notification_live=False,
-          retry_after=None):
+def after(outcome, now, newest=None, fresh=False, margin=POLL["margin_s"], failures=0, retry_after=None):
     """When to ask next (s, absolute; null = not until the person signs in again) and the margin to use.
     `fresh` = this answer brought a reading newer than the last one."""
     P_ = POLL
     if outcome == "ok":
-        if notification_live:
-            return {"next": now + P_["slow_s"], "margin": margin}
         if not fresh:
             margin = min(P_["margin_max_s"], margin + P_["margin_up_s"])
         if newest is not None and newest + P_["cadence_s"] + margin > now:
@@ -1152,11 +1482,11 @@ def renew(expires_at, now):
 pc = []
 
 
-def Q(name, outcome, newest=None, fresh=True, margin=POLL["margin_s"], failures=0, live=False, retry_after=None):
+def Q(name, outcome, newest=None, fresh=True, margin=POLL["margin_s"], failures=0, retry_after=None):
     now = NOW
-    got = after(outcome, now, None if newest is None else now + newest, fresh, margin, failures, live, retry_after)
+    got = after(outcome, now, None if newest is None else now + newest, fresh, margin, failures, retry_after)
     pc.append({"name": name, "outcome": outcome, "now": now, "newest": None if newest is None else now + newest,
-               "fresh": fresh, "margin": margin, "failures": failures, "notificationLive": live,
+               "fresh": fresh, "margin": margin, "failures": failures,
                "retryAfter": retry_after, "expect": got})
 
 
@@ -1166,7 +1496,6 @@ Q("nothing new this time: the margin grows by 10 s", "ok", newest=-200, fresh=Fa
 Q("the margin stops at its maximum", "ok", newest=-200, fresh=False, margin=150)
 Q("the newest 20 min old (MiniMed Mobile offline): every cadence", "ok", newest=-1200, fresh=False)
 Q("no glucose at all yet: every cadence", "ok", newest=None, fresh=False)
-Q("the notification is live: CareLink slows to slow_s (it only fills gaps)", "ok", newest=-84, live=True)
 Q("no network, the first failure", "network", failures=1)
 Q("CareLink down, the third failure", "server", failures=3)
 Q("down for long: backoff stops at its last step", "server", failures=9)
@@ -1181,8 +1510,8 @@ rc = [{"name": "the access token valid for 10 min: keep it", "expiresAt": NOW + 
 dump("poll.json", {
     "_about": [
         "When the CareLink channel asks (docs/51 'CareLink on Android', Mac CareLinkPoll). MiniMed Mobile uploads each",
-        "reading about 80 s after the sensor's (docs/49), every 'cadence_s'. After an answer ('ok'): with the",
-        "notification live, CareLink only fills gaps: next = now + slow_s. Else a timed poll: when the answer brought",
+        "reading about 80 s after the sensor's (docs/49), every 'cadence_s'. After an answer ('ok'), with MiniMed",
+        "Mobile's notification live or not (the pump's doses and states come only from CareLink, docs/54 I2): a timed poll: when the answer brought",
         "nothing newer ('fresh' false) the margin grows by margin_up_s up to margin_max_s (it starts at margin_s at",
         "sign-in and app start); next = max(now + min_s, newest + cadence_s + margin) while that is ahead, else now +",
         "cadence_s ('newest' = the newest reading's anchored time). Failures: network / server -> backoff_s by the",

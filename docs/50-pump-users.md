@@ -395,8 +395,8 @@ limited) never alone.
 
 ## In Sukrara
 
-The pump round isn't built yet: [54](54-pump-implementation-plan.md) is the plan, and this section records what lands
-as its milestones do. Already in Sukrara from the MiniMed work (#216): doses written exactly as dosed, the pump's arrow
+[54](54-pump-implementation-plan.md) is the plan, and this section records what lands as its milestones do; MiniMed (I2)
+is the first pump source a person reaches. Already in Sukrara from the MiniMed work (#216): doses written exactly as dosed, the pump's arrow
 style (#295), CareLink's history in *Import history*. The drawing reference is the prototype in the backup (`proto/macos/Sources/SukraraGraph/Pump*.swift`),
 ported, never copied in as is.
 
@@ -749,6 +749,43 @@ Tidepool import):** automatic doses never quiet an alert and *Take insulin* hide
   is the riskier mistake. The high alert itself is unchanged; *Enter BG* takes the pill when the pump asks.
 - **Not yet:** where the alarms ring is L2's, the unexplained-high checklist L3's. (Android's widgets, notification and
   lock screen, and the glucose alert's notification, hide *Take insulin* too since G7.)
+
+**I2, MiniMed into the pump hub (landed: the first pump source a person reaches, both apps):** each CareLink answer
+becomes one update of the `minimed` pump source (`contracts/sources/carelink/pump.json`, Android `CareLinkPumpMap` +
+`MiniMedPumpSource`, Mac `CareLinkPumpMap` + `AppModel`), one per person; Settings › Insulin pump and the setup question
+are on for everyone. Details decided for her:
+
+- **CareLink every 5 min, notification or not.** The pump's doses, states and boluses come only from CareLink, so its
+  slow 15-min poll while MiniMed Mobile's notification is live (poll.json `slow_s`) is gone: a 15-min-old dose history
+  would strike the card most of the time and hide a hold. The notification still ranks first for glucose (docs/51 D2).
+- **The pump's time is the pump's last status on the server's clock** (`lastMedicalDeviceDataUpdateServerTime`):
+  freshness, the rate's window and holding count from it, so data the answer can't know yet is never read as "no
+  automatic insulin". Active insulin keeps its own anchored time; markers go through the same clock anchoring and pins
+  as treatments (docs/51 "Clocks"); a doubtful clock makes the answer speak for no span.
+- **Mapping** (shield / banner names: xDrip+ `PumpBannerState` / `TherapyAlgorithmState`, paul1956/CareLink
+  `UserMessageConstants`): `AUTO_BASAL` = automatic "SmartGuard", `SAFE_BASAL` = limited "Safe Basal" (a mode),
+  `FEATURE_OFF` = manual (a mode); `TEMP_TARGET` = less insulin "Temp Target" 150 mg/dL with its end from the time left;
+  `SUSPENDED_BEFORE_LOW` / `_ON_LOW` = suspended for a low (holding); `DELIVERY_SUSPEND` / `LOAD_RESERVOIR` (or
+  `pumpSuspended` alone) = paused by her; `NO_DELIVERY` = stopped by the pump with *Delivery stopped*; `BG_REQUIRED` =
+  *Enter BG*. A state starts at the first answer that says it and ends at the first that doesn't (CareLink sends no
+  start); `LOW_GLUCOSE_SUSPENDED` markers give the suspends' history as intervals. Dose-only, auto corrections apart,
+  active insulin counting boluses, the maximum from the auto basal's `maxAutoBasalRate`, no live rate, no live bolus.
+- **Boluses:** hers stay read-only treatments with their details as hub rows (`PumpBolusDetail`: delivered of
+  programmed, the extended part, how it ended, the record id hashed), so an older extended bolus keeps its floor
+  stretch; any other or missing `activationType` is an unconfirmed bolus row: the ball pile, never a treatment, never
+  an automatic dose, so it never quiets an alert (L1's guard unchanged). `covers` now clears only what an answer lists in
+  full (doses, intervals, bolus details); active insulin, modes and alarms are said as seen.
+- **Parts:** the reservoir, the pump battery and the phone's from every answer; a pump battery rising 20 points at once
+  starts a battery part (its drop since then); CareLink sends no set change (S3's *Changed now*, docs/53).
+- **The setup question:** the first time the MiniMed pump speaks, if she never answered *Do you use an insulin pump?*,
+  Sukrara takes it as a yes (the pump defaults) and marks it answered: a 780G is a pump.
+- **A change of person:** Android deletes the pump rows with the readings (as before); the Mac keeps them with that
+  person's history (`KeptHistory` `pump.json`) and brings them back when they are read again.
+- **Not yet:** MiniMed Mobile's *Pump Notifications* (#288): only "Insulin flow blocked" of its ~200 alert texts is
+  documented and none fired live, so reading them waits for a capture (docs/49); CareLink's `lastAlarm` /
+  `notificationHistory` aren't mapped (their codes unseen). The notification's own active insulin and shield don't feed
+  the pump yet (CareLink's answer carries both with the doses, a pump source mixing two cadences would infer false holds).
+  Automation history before linking (`AUTO_MODE_STATUS` markers) isn't rebuilt.
 
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;

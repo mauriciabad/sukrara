@@ -6,7 +6,11 @@ package app.mauri.sukrara.core.data.carelink
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.pump.AutoDose
 import app.mauri.sukrara.core.model.pump.AutomaticDose
+import app.mauri.sukrara.core.model.pump.BolusEnd
+import app.mauri.sukrara.core.model.pump.PumpBolusDetail
+import app.mauri.sukrara.core.model.pump.PumpRecord
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -183,15 +187,29 @@ data class CareLinkSensor(
     val state: CareLinkSensorState? = null,
 )
 
-/** The pump snapshot kept in the source's state, shown nowhere this round (docs/51 "Room for the pump round"). */
+/** One of the pump's banners now (`pumpBannerState`): its type and the minutes it says are left (null = none). */
+@Serializable
+data class CareLinkBanner(
+    val type: String,
+    val minutes: Int? = null,
+)
+
+/**
+ * The pump's state now as one answer says it (display.json `pump`; [CareLinkPumpMap] maps it into the pump hub): [t] the
+ * pump's last status on the server's clock, active insulin and its own anchored time, SmartGuard's shield, the banners,
+ * whether delivery is suspended, the reservoir and both batteries (a negative or out-of-range level = none).
+ */
 @Serializable
 data class CareLinkPump(
+    val t: Long,
     val iob: Double? = null,
-    val smartGuard: String? = null,
+    val iobT: Long? = null,
+    val shield: String? = null,
+    val banners: List<CareLinkBanner> = emptyList(),
+    val suspended: Boolean? = null,
     val reservoir: Double? = null,
     val pumpBattery: Double? = null,
     val phoneBattery: Double? = null,
-    val lastAlarm: String? = null,
 )
 
 /** The pump's clock as earlier answers placed it (display.json `clocks`; kept in the channel's state). */
@@ -230,6 +248,16 @@ data class CareLinkDisplay(
     /** The span this answer speaks for (its pump entries there mirror it), null = none ([CareLinkParse.reconcile]). */
     val covers: LongRange? = null,
     val clocks: CareLinkClocks = CareLinkClocks(),
+    /** The pump's automatic doses: auto basal pulses and SmartGuard's auto corrections (never treatments). */
+    val doses: List<AutoDose> = emptyList(),
+    /** Every pump bolus's details: hers beside their treatments, an unknown type unconfirmed (never a treatment). */
+    val boluses: List<PumpBolusDetail> = emptyList(),
+    /** The pump's suspends before / at a low (`LOW_GLUCOSE_SUSPENDED`): time, suspended. */
+    val suspends: List<Pair<Long, Boolean>> = emptyList(),
+    /** The newest auto basal's maximum (u/h). */
+    val maxBasal: Double? = null,
+    /** [covers] unless a pump row's clock is doubtful: the span whose doses, suspends and boluses the answer lists in full. */
+    val pumpCovers: LongRange? = null,
 )
 
 /** The pump entries kept after an answer ([CareLinkParse.reconcile]). */
@@ -703,6 +731,11 @@ object CareLinkParse {
             if (x.t !in readings) readings[x.t] = Reading(java.time.Instant.ofEpochSecond(x.t), mgdl, r, SourceId.CareLink)
         }
         val treatments = LinkedHashMap<String, CareLinkTreatment>()
+        val doses = LinkedHashMap<Pair<Long, Boolean>, AutoDose>()
+        val boluses = LinkedHashMap<String, PumpBolusDetail>()
+        val suspends = ArrayList<Pair<Long, Boolean>>()
+        var maxBasal: Pair<Long, Double>? = null
+        var pumpLate = false
         var seen = 0
         (p["markers"] as? JsonArray)?.forEach { e ->
             val m = e as? JsonObject ?: return@forEach
@@ -713,32 +746,114 @@ object CareLinkParse {
             // v13 nests each marker's values, most of them numeric strings
             val v = ((m["data"] as? JsonObject)?.get("dataValues") as? JsonObject) ?: JsonObject(emptyMap())
             val value: Long
-            val made: (Long) -> CareLinkTreatment
-            if (type == "INSULIN") {
-                // D4: only boluses she gave; automatic doses, and a type Sukrara doesn't know, would quiet highs
-                if (AutomaticDose.careLink(v.text("activationType"))) return@forEach
-                val units = v.amount("deliveredFastAmount")?.takeIf { it > 0 } ?: return@forEach
-                val programmed = v.amount("programmedFastAmount")
-                value = r1000(programmed ?: units)
-                made = { t ->
-                    CareLinkTreatment(treatmentId(type, t), t, CareLinkTreatment.Kind.Rapid, units, programmed.takeIf { it != units })
+            var made: ((Long) -> CareLinkTreatment)? = null
+            var row: ((Long) -> Unit)? = null
+            when (type) {
+                "INSULIN" -> {
+                    val fast = v.amount("deliveredFastAmount")
+                    val ext = v.amount("deliveredExtendedAmount")
+                    val units = if (fast == null && ext == null) null else r6((fast ?: 0.0) + (ext ?: 0.0))
+                    val pf = v.amount("programmedFastAmount")
+                    val pe = v.amount("programmedExtendedAmount")
+                    val programmed = if (pf == null && pe == null) null else r6((pf ?: 0.0) + (pe ?: 0.0))
+                    val minutes = v.amount("programmedDuration")
+                    val extUnits = (pe ?: ext)?.takeIf { minutes != null && minutes > 0 && ((pe ?: 0.0) != 0.0 || (ext ?: 0.0) != 0.0) }
+                    val extMin = extUnits?.let { minutes!!.toInt() }
+                    val done = (v["completed"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+                    val how = v.text("activationType")
+                    when {
+                        !AutomaticDose.careLink(how) -> {
+                            // D4: only boluses she gave (contracts/pump/cases/automatic.json) are treatments
+                            val u = units?.takeIf { it > 0 } ?: return@forEach
+                            value = r1000(programmed ?: u)
+                            made =
+                                { t ->
+                                    CareLinkTreatment(
+                                        treatmentId(type, t),
+                                        t,
+                                        CareLinkTreatment.Kind.Rapid,
+                                        u,
+                                        programmed.takeIf {
+                                            it !=
+                                                u
+                                        },
+                                    )
+                                }
+                            val ended =
+                                when {
+                                    done != true -> null
+                                    programmed == null || u >= programmed -> BolusEnd.Completed
+                                    else -> BolusEnd.Cancelled
+                                }
+                            row =
+                                { t ->
+                                    bolus(
+                                        boluses,
+                                        PumpBolusDetail(recordId(type, t), t, treatmentId(type, t), u, programmed, extUnits, extMin, ended),
+                                    )
+                                }
+                        }
+
+                        how == AUTOCORRECTION -> {
+                            // SmartGuard's auto correction: an automatic dose for the hub, never a treatment
+                            val u = units?.takeIf { it > 0 } ?: return@forEach
+                            value = r1000(u)
+                            row = { t -> dose(doses, AutoDose(t, u, true)) }
+                        }
+
+                        else -> {
+                            // a type the pump doesn't say she gave (UNDETERMINED, missing, unknown): an unconfirmed bolus
+                            // for the hub (the ball pile), never a treatment, never an automatic dose
+                            if ((units ?: 0.0) <= 0 && (programmed ?: 0.0) <= 0) return@forEach
+                            value = r1000(programmed ?: units!!)
+                            row = { t ->
+                                bolus(
+                                    boluses,
+                                    PumpBolusDetail(recordId(type, t), t, null, units, programmed, extUnits, extMin, unconfirmed = true),
+                                )
+                            }
+                        }
+                    }
                 }
-            } else if (type == "MEAL") {
-                val grams = v.amount("amount")?.takeIf { it > 0 } ?: return@forEach
-                value = r1000(grams)
-                made = { t -> CareLinkTreatment(treatmentId(type, t), t, CareLinkTreatment.Kind.Carbs, grams) }
-            } else {
-                return@forEach
+
+                "MEAL" -> {
+                    val grams = v.amount("amount")?.takeIf { it > 0 } ?: return@forEach
+                    value = r1000(grams)
+                    made = { t -> CareLinkTreatment(treatmentId(type, t), t, CareLinkTreatment.Kind.Carbs, grams) }
+                }
+
+                "AUTO_BASAL_DELIVERY" -> {
+                    val u = v.amount("bolusAmount")?.takeIf { it >= 0 } ?: return@forEach
+                    val mb = v.amount("maxAutoBasalRate")
+                    value = r1000(u)
+                    row = { t ->
+                        dose(doses, AutoDose(t, u, false))
+                        if (mb != null && (maxBasal == null || t >= maxBasal!!.first)) maxBasal = t to mb
+                    }
+                }
+
+                "LOW_GLUCOSE_SUSPENDED" -> {
+                    val on = (v["deliverySuspended"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return@forEach
+                    value = if (on) 1 else 0
+                    row = { t -> suspends += t to on }
+                }
+
+                else -> {
+                    return@forEach
+                }
             }
             val key = "$type|$t0|$value"
             // on a span whose clock this answer can't tell: nowhere
             val got = place(key, t0, type, value, pinnedMk, false, limit)?.takeIf { key in pins || it.first > cut }
             // an entry after the upload that brought it, or older than the last answer: this answer's clock is doubtful
-            if (got == null || !got.second) late = true
+            if (got == null || !got.second) {
+                if (made != null) late = true else pumpLate = true
+            }
             if (got == null) return@forEach
             val t = got.first
             if (got.second) newPins[key] = t
-            val x = made(t)
+            row?.invoke(t)
+            val x = made?.invoke(t) ?: return@forEach
             val had = treatments[x.id]
             // the same entry twice (an old stamp and a rewritten one): one, the larger
             if (had == null || x.amount > had.amount) treatments[x.id] = x
@@ -776,18 +891,32 @@ object CareLinkParse {
             if (blank) {
                 null
             } else {
+                val ai = p["activeInsulin"] as? JsonObject
+                val iob = ai?.double("amount")?.takeIf { it >= 0 }
+                val it = naive(ai?.text("datetime"))
                 CareLinkPump(
-                    iob = (p["activeInsulin"] as? JsonObject)?.double("amount")?.takeIf { it >= 0 },
-                    smartGuard = (p["therapyAlgorithmState"] as? JsonObject)?.text("autoModeShieldState"),
-                    reservoir = p.double("reservoirRemainingUnits"),
-                    pumpBattery = p.double("pumpBatteryLevelPercent"),
-                    phoneBattery = p.double("conduitBatteryLevel"),
-                    lastAlarm = (p["lastAlarm"] as? JsonObject)?.text("type"),
+                    t =
+                        p.double("lastMedicalDeviceDataUpdateServerTime")?.takeIf { it > 0 }?.let { floor(it / 1000).toLong() }
+                            ?: lastUpload,
+                    iob = iob,
+                    iobT = if (iob != null && it != null) minOf(it + offset, limit) else null,
+                    shield = (p["therapyAlgorithmState"] as? JsonObject)?.prim("autoModeShieldState")?.takeIf { it.isString }?.content,
+                    banners =
+                        (p["pumpBannerState"] as? JsonArray).orEmpty().mapNotNull { b ->
+                            val o = b as? JsonObject ?: return@mapNotNull null
+                            val type = o.prim("type")?.takeIf { it.isString }?.content ?: return@mapNotNull null
+                            CareLinkBanner(type, o.long("timeRemaining")?.takeIf { it > 0 }?.toInt())
+                        },
+                    suspended = p.prim("pumpSuspended")?.takeIf { !it.isString }?.booleanOrNull,
+                    reservoir = level(p.double("reservoirRemainingUnits"), null),
+                    pumpBattery = level(p.double("pumpBatteryLevelPercent"), 100.0),
+                    phoneBattery = level(p.double("conduitBatteryLevel"), 100.0),
                 )
             }
         // the span this answer speaks for: its pump entries there mirror it, never before CareLink's 24 hours
         val from = maxOf(window.minOrNull() ?: (limit + 1), lastUpload - 86_400)
         val covers = if (!blank && seen > 0 && !late && from <= limit) from..limit else null
+        val pumpCovers = covers?.takeIf { !pumpLate }
         return CareLinkDisplay(
             offset,
             blank,
@@ -800,8 +929,46 @@ object CareLinkParse {
             zone,
             covers,
             CareLinkClocks(keptPins, anchors.takeLast(ANCHORS_MAX), cut),
+            doses.values.sortedWith(compareBy({ it.t }, { it.bolus })),
+            boluses.values.sortedWith(compareBy({ it.t }, { it.record })),
+            suspends.sortedWith(compareBy({ it.first }, { it.second })),
+            maxBasal?.second,
+            pumpCovers,
         )
     }
+
+    /** SmartGuard's auto correction (`activationType`): an automatic dose for the hub. */
+    const val AUTOCORRECTION = "AUTOCORRECTION"
+
+    /** The hub's record id of a pump entry: [PumpRecord.id] of `minimed` and `<type>:<its anchored epoch s>`. */
+    fun recordId(
+        type: String,
+        t: Long,
+    ): String = PumpRecord.id("minimed", "$type:$t")
+
+    private fun dose(
+        into: MutableMap<Pair<Long, Boolean>, AutoDose>,
+        d: AutoDose,
+    ) {
+        val k = d.t to d.bolus
+        into[k] = into[k]?.let { it.copy(units = r6(it.units + d.units)) } ?: d
+    }
+
+    private fun bolus(
+        into: MutableMap<String, PumpBolusDetail>,
+        b: PumpBolusDetail,
+    ) {
+        val had = into[b.record]
+        if (had == null || (b.delivered ?: 0.0) > (had.delivered ?: 0.0)) into[b.record] = b
+    }
+
+    /** A pump level (units, %): a number from 0 (up to [top]); CareLink's -1 and anything else = none. */
+    private fun level(
+        v: Double?,
+        top: Double?,
+    ): Double? = v?.takeIf { it >= 0 && (top == null || it <= top) }
+
+    private fun r6(x: Double): Double = Math.round(x * 1e6) / 1e6
 
     /**
      * The pump entries kept after an answer [d] (display.json `reconcile`, clock.json): each of its entries by its id,
@@ -871,8 +1038,6 @@ object CareLinkPoll {
     const val MARGIN_MAX_S = 150L
     const val MIN_S = 120L
 
-    /** While MiniMed Mobile's notification is live on the same phone: CareLink only fills gaps. */
-    const val SLOW_S = 900L
     const val RENEW_BEFORE_S = 300L
     val BACKOFF_S = listOf(60L, 120L, 300L, 600L)
     const val RATE_LIMITED_MIN_S = 600L
@@ -901,8 +1066,8 @@ object CareLinkPoll {
 
     /**
      * When to ask next after a round that ended in [outcome] at [nowS]. [fresh] = the answer brought a reading newer than
-     * the last one; [newestS] = the newest reading's anchored time; [notificationLive] = MiniMed Mobile's notification
-     * brings glucose on this phone (CareLink only fills gaps). (poll.json `cases`)
+     * the last one; [newestS] = the newest reading's anchored time. MiniMed Mobile's notification on the same phone
+     * changes nothing: the pump's doses and states come only from CareLink (docs/54 I2). (poll.json `cases`)
      */
     fun after(
         outcome: Outcome,
@@ -911,20 +1076,15 @@ object CareLinkPoll {
         fresh: Boolean,
         marginS: Long,
         failures: Int,
-        notificationLive: Boolean = false,
         retryAfterS: Long? = null,
     ): Next =
         when (outcome) {
             Outcome.Ok -> {
-                if (notificationLive) {
-                    Next(nowS + SLOW_S, marginS)
+                val m = if (fresh) marginS else minOf(MARGIN_MAX_S, marginS + MARGIN_UP_S)
+                if (newestS != null && newestS + CADENCE_S + m > nowS) {
+                    Next(maxOf(nowS + MIN_S, newestS + CADENCE_S + m), m)
                 } else {
-                    val m = if (fresh) marginS else minOf(MARGIN_MAX_S, marginS + MARGIN_UP_S)
-                    if (newestS != null && newestS + CADENCE_S + m > nowS) {
-                        Next(maxOf(nowS + MIN_S, newestS + CADENCE_S + m), m)
-                    } else {
-                        Next(nowS + CADENCE_S, m)
-                    }
+                    Next(nowS + CADENCE_S, m)
                 }
             }
 

@@ -211,4 +211,33 @@ public enum KeptHistory {
         delete(id, in: kept)
         return log ?? Data()
     }
+
+    /// A person's pump rows as kept (`pump.json` in their folder): the source and every row.
+    public struct Pump: Codable, Sendable {
+        public var info: PumpSourceInfo
+        public var rows: PumpUpdate
+
+        public init(info: PumpSourceInfo, rows: PumpUpdate) {
+            self.info = info
+            self.rows = rows
+        }
+    }
+
+    static let pumpFile = "pump.json"
+
+    /// Keeps `pump` with identity `id`'s history (replacing an earlier copy).
+    public static func shelvePump(_ pump: Pump, _ id: String, in kept: URL) {
+        let dir = folder(id, in: kept)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(pump) else { return }
+        try? StoreFiles.write(data, to: dir.appending(path: pumpFile, directoryHint: .notDirectory))
+    }
+
+    /// Identity `id`'s kept pump rows, taken out of its folder (nil = none).
+    public static func unshelvePump(_ id: String, in kept: URL) -> Pump? {
+        let url = folder(id, in: kept).appending(path: pumpFile, directoryHint: .notDirectory)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        try? FileManager.default.removeItem(at: url)
+        return try? JSONDecoder().decode(Pump.self, from: data)
+    }
 }

@@ -8,7 +8,7 @@ import java.security.MessageDigest
 /**
  * THE pump stores (contracts/pump/README.md "The stores", cases/store.json; the Mac's PumpFileStore the same): per
  * source its status and info, and the rows of every [PumpUpdate] it sent, kept as readings are (no age limit); a
- * change of whose glucose deletes them all. `:core:data`'s Room `pump.db` implements it, apart from the main database.
+ * change of whose glucose deletes them all (bolus details are rows of the update: [PumpUpdate.boluses]). `:core:data`'s Room `pump.db` implements it, apart from the main database.
  * The hub stores each update and replays the stores ([replay]) when it starts and when a source attaches.
  */
 interface PumpStore {
@@ -36,26 +36,22 @@ interface PumpStore {
     /** Every row of source [id], no age limit (history, export); null = nothing stored. */
     suspend fun rows(id: String): PumpUpdate?
 
-    /** A bolus's pump details, by its treatment (replaced whole). */
-    suspend fun putBolus(bolus: PumpBolusDetail)
-
-    suspend fun bolus(treatment: String): PumpBolusDetail?
-
-    /** The treatment holding the pump's record [record] ([PumpRecord.id]), null = none. */
-    suspend fun bolusOf(record: String): String?
-
     /** A change of whose glucose: every pump row and bolus detail goes, no source stays attached. */
     suspend fun deleteAll()
 }
 
 /**
- * What a pump says about a bolus beyond the treatment's units (docs/53 §4.3 "Boluses stay treatments"): kept beside the
- * treatment, keyed by its id, so the main database's treatments stay as they are. [record] is [PumpRecord.id].
+ * What a pump says about one bolus beyond a treatment's units (docs/53 §4.3 "Boluses stay treatments"): a hub row keyed by
+ * its [record] ([PumpRecord.id]), so a bolus she gave keeps its marks beside its [treatment] (delivered of programmed, the
+ * extended part, how it ended) and a bolus the pump can't say she gave (CareLink's `UNDETERMINED`) is drawn as
+ * [unconfirmed] without ever being a treatment (null [treatment]: never stored as one, never given to an alert).
  */
 data class PumpBolusDetail(
-    val treatment: String,
-    val source: String,
     val record: String,
+    val t: Long,
+    /** The read-only treatment it is (a bolus she gave), null = none (the pump's unconfirmed bolus). */
+    val treatment: String? = null,
+    val delivered: Double? = null,
     val programmed: Double? = null,
     val extUnits: Double? = null,
     val extMinutes: Int? = null,

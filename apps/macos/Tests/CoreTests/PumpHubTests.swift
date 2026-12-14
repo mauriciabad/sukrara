@@ -114,10 +114,22 @@ import Testing
             now: now)
         #expect(f.iob.map(\.units) == [1, 1.3])
         #expect(f.modes.map(\.end) == [now - 60])
-        // an answer that mirrors its span: rows there that it no longer holds go
+        // an answer that mirrors its span: the doses and bolus details there that it no longer holds go; active
+        // insulin, modes and alarms are said as seen and stay
         f = f.apply(
-            PumpUpdate(iob: [IobPoint(t: now, units: 0.9)], covers: PumpSpan(from: now - 450, to: now)), now: now)
-        #expect(f.iob.map(\.t) == [now - 600, now])
+            PumpUpdate(
+                doses: [
+                    AutoDose(t: now - 600, units: 0.1, bolus: false), AutoDose(t: now - 300, units: 0.1, bolus: false),
+                ],
+                boluses: [PumpBolusDetail(record: "r1", t: now - 300, unconfirmed: true)]), now: now)
+        f = f.apply(
+            PumpUpdate(
+                iob: [IobPoint(t: now, units: 0.9)], doses: [AutoDose(t: now, units: 0.1, bolus: false)],
+                covers: PumpSpan(from: now - 450, to: now)), now: now)
+        #expect(f.iob.map(\.t) == [now - 600, now - 300, now])
+        #expect(f.doses.map(\.t) == [now - 600, now])
+        #expect(f.boluses.isEmpty)
+        #expect(f.modes.count == 1)
         let st = PumpStatus(t: now)
         f = f.apply(PumpUpdate(status: st), now: now)
         #expect(f.status == st)

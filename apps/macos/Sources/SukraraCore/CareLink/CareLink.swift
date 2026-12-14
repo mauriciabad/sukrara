@@ -190,14 +190,30 @@ public enum CareLinkSensorState: String, Codable, Equatable, Sendable {
     case warming, ended, active, message
 }
 
-/// The pump snapshot kept in the source's state, shown nowhere this round (docs/51 "Room for the pump round").
+/// One of the pump's banners now (`pumpBannerState`): its type and the minutes it says are left (nil = none).
+public struct CareLinkBanner: Codable, Equatable, Sendable {
+    public var type: String
+    public var minutes: Int?
+
+    public init(type: String, minutes: Int? = nil) {
+        self.type = type
+        self.minutes = minutes
+    }
+}
+
+/// The pump's state now as one answer says it (display.json `pump`; `CareLinkPumpMap` maps it into the pump hub): `t`
+/// the pump's last status on the server's clock, active insulin and its own anchored time, SmartGuard's shield, the
+/// banners, whether delivery is suspended, the reservoir and both batteries (a negative or out-of-range level = none).
 public struct CareLinkPump: Codable, Equatable, Sendable {
+    public var t: Int
     public var iob: Double?
-    public var smartGuard: String?
+    public var iobT: Int?
+    public var shield: String?
+    public var banners: [CareLinkBanner] = []
+    public var suspended: Bool?
     public var reservoir: Double?
     public var pumpBattery: Double?
     public var phoneBattery: Double?
-    public var lastAlarm: String?
 }
 
 /// The pump's clock as earlier answers placed it (display.json `clocks`; kept in the source's state).
@@ -252,6 +268,22 @@ public struct CareLinkDisplay: Equatable, Sendable {
     /// The span this answer speaks for (its pump entries there mirror it), nil = none (`CareLink.reconcile`).
     public var covers: ClosedRange<Int>?
     public var clocks = CareLinkClocks()
+    /// The pump's automatic doses: auto basal pulses and SmartGuard's auto corrections (never treatments).
+    public var doses: [AutoDose] = []
+    /// Every pump bolus's details: hers beside their treatments, an unknown type unconfirmed (never a treatment).
+    public var boluses: [PumpBolusDetail] = []
+    /// The pump's suspends before / at a low (`LOW_GLUCOSE_SUSPENDED`): time, suspended.
+    public var suspends: [CareLinkSuspend] = []
+    /// The newest auto basal's maximum (u/h).
+    public var maxBasal: Double?
+    /// `covers` unless a pump row's clock is doubtful: the span whose doses, suspends and boluses the answer lists in full.
+    public var pumpCovers: ClosedRange<Int>?
+}
+
+/// A `LOW_GLUCOSE_SUSPENDED` marker: when, and whether delivery stopped or came back.
+public struct CareLinkSuspend: Equatable, Sendable {
+    public var t: Int
+    public var on: Bool
 }
 
 /// THE CareLink client's pure rules (docs/51 "Mac (CareLink only)", contracts/sources/carelink; Android `:core:data`
@@ -683,6 +715,11 @@ public enum CareLink {
             }
         }
         var treatments: [String: CareLinkTreatment] = [:]
+        var doses: [DoseKey: AutoDose] = [:]
+        var boluses: [String: PumpBolusDetail] = [:]
+        var suspends: [CareLinkSuspend] = []
+        var maxBasal: (t: Int, uh: Double)?
+        var pumpLate = false
         var seen = 0
         for case let m as [String: Any] in p["markers"] as? [Any] ?? [] {
             guard let type = text(m["type"]), !type.isEmpty,
@@ -693,22 +730,75 @@ public enum CareLink {
             // v13 nests each marker's values, most of them numeric strings
             let v = (m["data"] as? [String: Any])?["dataValues"] as? [String: Any] ?? [:]
             let value: Int
-            let made: (Int) -> CareLinkTreatment
-            if type == "INSULIN" {
-                // D4: only boluses she gave; automatic doses, and a type Sukrara doesn't know, would quiet highs
-                if AutomaticDose.careLink(activationType: text(v["activationType"])) { continue }
-                guard let units = amount(v["deliveredFastAmount"]), units > 0 else { continue }
-                let programmed = amount(v["programmedFastAmount"])
-                value = r1000(programmed ?? units)
-                made = { t in
-                    CareLinkTreatment(
-                        id: treatmentId(type, t), t: t, kind: .rapid, amount: units,
-                        programmed: programmed == units ? nil : programmed)
+            var made: ((Int) -> CareLinkTreatment)?
+            var row: ((Int) -> Void)?
+            switch type {
+            case "INSULIN":
+                let fast = amount(v["deliveredFastAmount"])
+                let ext = amount(v["deliveredExtendedAmount"])
+                let units = fast == nil && ext == nil ? nil : r6((fast ?? 0) + (ext ?? 0))
+                let pf = amount(v["programmedFastAmount"])
+                let pe = amount(v["programmedExtendedAmount"])
+                let programmed = pf == nil && pe == nil ? nil : r6((pf ?? 0) + (pe ?? 0))
+                let minutes = amount(v["programmedDuration"])
+                let extUnits: Double? =
+                    (minutes ?? 0) > 0 && ((pe ?? 0) != 0 || (ext ?? 0) != 0) ? (pe ?? ext) : nil
+                let extMin = extUnits.map { _ in Int(minutes!) }
+                let done = boolean(v["completed"])
+                let how = text(v["activationType"])
+                if !AutomaticDose.careLink(activationType: how) {
+                    // D4: only boluses she gave (contracts/pump/cases/automatic.json) are treatments
+                    guard let u = units, u > 0 else { continue }
+                    value = r1000(programmed ?? u)
+                    made = { t in
+                        CareLinkTreatment(
+                            id: treatmentId(type, t), t: t, kind: .rapid, amount: u,
+                            programmed: programmed == u ? nil : programmed)
+                    }
+                    let ended: BolusEnd? =
+                        done != true ? nil : (programmed == nil || u >= programmed! ? .completed : .cancelled)
+                    row = { t in
+                        bolus(
+                            &boluses,
+                            PumpBolusDetail(
+                                record: recordId(type, t), t: Int64(t), treatment: treatmentId(type, t), delivered: u,
+                                programmed: programmed, extUnits: extUnits, extMinutes: extMin, ended: ended))
+                    }
+                } else if how == autoCorrection {
+                    // SmartGuard's auto correction: an automatic dose for the hub, never a treatment
+                    guard let u = units, u > 0 else { continue }
+                    value = r1000(u)
+                    row = { t in dose(&doses, AutoDose(t: Int64(t), units: u, bolus: true)) }
+                } else {
+                    // a type the pump doesn't say she gave (UNDETERMINED, missing, unknown): an unconfirmed bolus for
+                    // the hub (the ball pile), never a treatment, never an automatic dose
+                    if (units ?? 0) <= 0 && (programmed ?? 0) <= 0 { continue }
+                    value = r1000(programmed ?? units!)
+                    row = { t in
+                        bolus(
+                            &boluses,
+                            PumpBolusDetail(
+                                record: recordId(type, t), t: Int64(t), delivered: units, programmed: programmed,
+                                extUnits: extUnits, extMinutes: extMin, unconfirmed: true))
+                    }
                 }
-            } else if type == "MEAL", let grams = amount(v["amount"]), grams > 0 {
+            case "MEAL":
+                guard let grams = amount(v["amount"]), grams > 0 else { continue }
                 value = r1000(grams)
                 made = { t in CareLinkTreatment(id: treatmentId(type, t), t: t, kind: .carbs, amount: grams) }
-            } else {
+            case "AUTO_BASAL_DELIVERY":
+                guard let u = amount(v["bolusAmount"]), u >= 0 else { continue }
+                let mb = amount(v["maxAutoBasalRate"])
+                value = r1000(u)
+                row = { t in
+                    dose(&doses, AutoDose(t: Int64(t), units: u, bolus: false))
+                    if let mb, maxBasal == nil || t >= maxBasal!.t { maxBasal = (t, mb) }
+                }
+            case "LOW_GLUCOSE_SUSPENDED":
+                guard let on = boolean(v["deliverySuspended"]) else { continue }
+                value = on ? 1 : 0
+                row = { t in suspends.append(CareLinkSuspend(t: t, on: on)) }
+            default:
                 continue
             }
             let key = "\(type)|\(t0)|\(value)"
@@ -716,15 +806,13 @@ public enum CareLink {
             // on a span whose clock this answer can't tell: nowhere
             if let g = got, pins[key] == nil, g.t <= cut { got = nil }
             // an entry after the upload that brought it, or older than the last answer: this answer's clock is doubtful
-            guard let got, got.pin else {
-                late = true
-                if let got {
-                    treatments.merge([made(got.t).id: made(got.t)]) { old, new in new.amount > old.amount ? new : old }
-                }
-                continue
+            if got == nil || got?.pin == false {
+                if made != nil { late = true } else { pumpLate = true }
             }
-            newPins[key] = got.t
-            let x = made(got.t)
+            guard let got else { continue }
+            if got.pin { newPins[key] = got.t }
+            row?(got.t)
+            guard let x = made?(got.t) else { continue }
             // the same entry twice (an old stamp and a rewritten one): one, the larger
             if let had = treatments[x.id], x.amount <= had.amount { continue }
             treatments[x.id] = x
@@ -751,13 +839,22 @@ public enum CareLink {
         }
         var pump: CareLinkPump?
         if !blank {
-            let iob = number((p["activeInsulin"] as? [String: Any])?["amount"])
+            let ai = p["activeInsulin"] as? [String: Any]
+            let iob = number(ai?["amount"]).flatMap { $0 >= 0 ? $0 : nil }
+            let it = naive(text(ai?["datetime"]))
+            let lmd = number(p["lastMedicalDeviceDataUpdateServerTime"]).flatMap { $0 > 0 ? $0 : nil }
+            let banners: [CareLinkBanner] = (p["pumpBannerState"] as? [Any] ?? []).compactMap { b in
+                guard let o = b as? [String: Any], let type = o["type"] as? String else { return nil }
+                return CareLinkBanner(type: type, minutes: int(o["timeRemaining"]).flatMap { $0 > 0 ? $0 : nil })
+            }
             pump = CareLinkPump(
-                iob: iob.flatMap { $0 >= 0 ? $0 : nil },
-                smartGuard: text((p["therapyAlgorithmState"] as? [String: Any])?["autoModeShieldState"]),
-                reservoir: number(p["reservoirRemainingUnits"]), pumpBattery: number(p["pumpBatteryLevelPercent"]),
-                phoneBattery: number(p["conduitBatteryLevel"]),
-                lastAlarm: text((p["lastAlarm"] as? [String: Any])?["type"]))
+                t: lmd.map { Int(($0 / 1000).rounded(.down)) } ?? lastUpload, iob: iob,
+                iobT: iob != nil ? it.map { min($0 + offset, limit) } : nil,
+                shield: (p["therapyAlgorithmState"] as? [String: Any])?["autoModeShieldState"] as? String,
+                banners: banners, suspended: boolean(p["pumpSuspended"]),
+                reservoir: level(number(p["reservoirRemainingUnits"]), nil),
+                pumpBattery: level(number(p["pumpBatteryLevelPercent"]), 100),
+                phoneBattery: level(number(p["conduitBatteryLevel"]), 100))
         }
         // the span this answer speaks for: its pump entries there mirror it, never before CareLink's 24 hours
         let from = max(window.min() ?? limit + 1, lastUpload - 86_400)
@@ -766,7 +863,51 @@ public enum CareLink {
             offset: offset, blank: blank, lastUpload: lastUpload,
             readings: readings.keys.sorted().compactMap { readings[$0] }, treatments: sorted,
             sensor: sensor, sensorState: state, pump: pump, zone: zone, covers: covers,
-            clocks: CareLinkClocks(pins: keptPins, anchors: Array(anchors.suffix(anchorsMax)), ambiguousUntil: cut))
+            clocks: CareLinkClocks(pins: keptPins, anchors: Array(anchors.suffix(anchorsMax)), ambiguousUntil: cut),
+            doses: doses.values.sorted { ($0.t, $0.bolus ? 1 : 0) < ($1.t, $1.bolus ? 1 : 0) },
+            boluses: boluses.values.sorted { ($0.t, $0.record) < ($1.t, $1.record) },
+            suspends: suspends.sorted { ($0.t, $0.on ? 1 : 0) < ($1.t, $1.on ? 1 : 0) }, maxBasal: maxBasal?.uh,
+            pumpCovers: pumpLate ? nil : covers)
+    }
+
+    /// SmartGuard's auto correction (`activationType`): an automatic dose for the hub.
+    public static let autoCorrection = "AUTOCORRECTION"
+
+    /// The hub's record id of a pump entry: `PumpRecord.id` of `minimed` and `<type>:<its anchored epoch s>`.
+    public static func recordId(_ type: String, _ t: Int) -> String {
+        PumpRecord.id(source: "minimed", record: "\(type):\(t)")
+    }
+
+    struct DoseKey: Hashable {
+        var t: Int64
+        var bolus: Bool
+    }
+
+    private static func dose(_ into: inout [DoseKey: AutoDose], _ d: AutoDose) {
+        let k = DoseKey(t: d.t, bolus: d.bolus)
+        if let had = into[k] {
+            into[k] = AutoDose(t: d.t, units: r6(had.units + d.units), bolus: d.bolus)
+        } else {
+            into[k] = d
+        }
+    }
+
+    private static func bolus(_ into: inout [String: PumpBolusDetail], _ b: PumpBolusDetail) {
+        if let had = into[b.record], (b.delivered ?? 0) <= (had.delivered ?? 0) { return }
+        into[b.record] = b
+    }
+
+    /// A pump level (units, %): a number from 0 (up to `top`); CareLink's -1 and anything else = none.
+    static func level(_ v: Double?, _ top: Double?) -> Double? {
+        guard let v, v >= 0, top.map({ v <= $0 }) ?? true else { return nil }
+        return v
+    }
+
+    static func r6(_ x: Double) -> Double { (x * 1e6).rounded() / 1e6 }
+
+    static func boolean(_ v: Any?) -> Bool? {
+        guard let n = v as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else { return nil }
+        return n.boolValue
     }
 
     /// The pump entries kept after an answer `d` (clock.json): each of its entries by its id, or by a kept one of the
@@ -843,8 +984,6 @@ public enum CareLinkPoll {
     public static let marginUp: TimeInterval = 10
     public static let marginMax: TimeInterval = 150
     public static let minimum: TimeInterval = 120
-    /// While MiniMed Mobile's notification is live on the same phone (Android): CareLink only fills gaps.
-    public static let slow: TimeInterval = 900
     public static let renewBefore: TimeInterval = 300
     public static let backoff: [TimeInterval] = [60, 120, 300, 600]
     public static let rateLimitedMin: TimeInterval = 600
@@ -855,11 +994,10 @@ public enum CareLinkPoll {
     /// the newest reading's anchored time. (poll.json `cases`)
     public static func after(
         _ outcome: SourceHealth.Outcome, now: Date, newest: Date?, fresh: Bool, margin m: TimeInterval,
-        failures: Int, notificationLive: Bool = false, retryAfter: TimeInterval? = nil
+        failures: Int, retryAfter: TimeInterval? = nil
     ) -> (next: Date?, margin: TimeInterval) {
         switch outcome {
         case .ok:
-            if notificationLive { return (now.addingTimeInterval(slow), m) }
             let m2 = fresh ? m : min(marginMax, m + marginUp)
             if let newest, newest.addingTimeInterval(cadence + m2) > now {
                 return (max(now.addingTimeInterval(minimum), newest.addingTimeInterval(cadence + m2)), m2)
