@@ -7,6 +7,7 @@ import android.content.Context
 import android.util.Log
 import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.PumpSetNow
 import app.mauri.sukrara.alerts.SoundSettings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SetReminderSettings
@@ -102,6 +103,8 @@ class AlertsModule(
     setCareRecord: StateStore<SetCareMemory>? = null,
     private val setCareInputs: Flow<SetCareInputs> = emptyFlow(),
     setCareActions: SetCareActions = NoSetActions,
+    /** The wearer's pump set for the unexplained-high checklist (SPEC §9): null = not a pump wearer. */
+    private val pumpSet: Flow<PumpSetNow?> = emptyFlow(),
 ) {
     /** Every line to logcat too ([alertsLog]). */
     private val log: (String) -> Unit = alertsLog(diagLog)
@@ -192,6 +195,9 @@ class AlertsModule(
             watch = { glucose == null || separateNow.value || !glucose.canCarry() },
         )
 
+    /** The set's reminders, the reservoir prompt and the unexplained-high checklist: one channel, `pump.care`. */
+    private val pumpCare = AndroidSetCarePresenter(ctx)
+
     /** THE alert runtime of this process; also every surface's [AlertControls]. */
     val runtime =
         AlertRuntime(
@@ -206,7 +212,12 @@ class AlertsModule(
             lockedBoot = LockedBootStore.of(ctx)::write,
             elapsed = { android.os.SystemClock.elapsedRealtime() / 1000 },
             locked = { runCatching { PhoneLock.now(ctx) }.getOrDefault(true) },
+            highCheckPresenter = pumpCare,
         )
+
+    /** The checklist's *Turn off* (SPEC §9): its switch off; Settings › Alerts and the Pump page turn it on again. */
+    suspend fun highCheckOff() = store.updateSettings { it.copy(highCheck = false) }
+
     val controls: AlertControls get() = runtime
 
     /**
@@ -275,7 +286,7 @@ class AlertsModule(
         setCareRecord?.let {
             SetCareNotifier(
                 it,
-                AndroidSetCarePresenter(ctx),
+                pumpCare,
                 alarms.alertCheck(AndroidAlarms.SET_CARE_CHECK, clock),
                 clock,
                 setCareActions,
@@ -321,7 +332,7 @@ class AlertsModule(
     fun attach(scope: CoroutineScope) {
         AlertChannels.ensure(ctx)
         // the wrist (#248): an unlock takes what is up off the watches
-        runtime.observe(scope, hub.state, wearerSettings, remoteEvents, PhoneLock(ctx).locked, pumpAlarms)
+        runtime.observe(scope, hub.state, wearerSettings, remoteEvents, PhoneLock(ctx).locked, pumpAlarms, pumpSet)
         scope.launch {
             // *Separate alert notifications* switched: what is up shows again, silently, on the other side
             separateNow.drop(1).distinctUntilChanged().collect {

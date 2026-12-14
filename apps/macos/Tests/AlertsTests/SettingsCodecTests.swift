@@ -158,7 +158,7 @@ import Testing
         #expect(
             Set(out.keys) == [
                 "v", "on", "alerts", "muteAfterInsulin", "muteFallingHigh", "muteRisingLow", "muteAfterCarbs", "sounds",
-                "notificationActions", "persistence", "night", "escalation", "pump", "source", "rings",
+                "notificationActions", "persistence", "night", "escalation", "pump", "source", "rings", "highCheck",
             ])
         let alerts = try #require(out["alerts"] as? [String: [String: Any]])
         #expect(Set(alerts.keys) == Set(AlertKind.allCases.map(\.rawValue)))

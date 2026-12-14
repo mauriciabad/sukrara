@@ -205,6 +205,21 @@ import Testing
         }
     }
 
+    @Test func setAndSensorDueTheSameDay() {
+        let d = Self.doc("cases/days.json")
+        let zone = TimeZone(identifier: d["tz"] as! String)!
+        let dayStart = d["dayStart"] as! Int
+        for c in d["sameDay"] as! [J] {
+            let name = c["name"] as! String
+            let got = PumpDays.sameDay(
+                start: Self.local(c["start"] as! String, zone), lifeDays: c["lifeDays"] as? Int,
+                sensorEnd: (c["sensorEnd"] as? String).map { Self.local($0, zone) },
+                now: Self.local(c["now"] as! String, zone), dayStartMin: dayStart, zone: zone)
+            let want = (c["expect"] as? String).map { Self.local($0 + "T12:00", TimeZone(identifier: "UTC")!) / 86400 }
+            #expect(got == want, "\(name)")
+        }
+    }
+
     static func checkLeft(_ e: J?, _ got: Int64?, _ name: String) {
         guard let e else {
             #expect(got == nil, "\(name)")

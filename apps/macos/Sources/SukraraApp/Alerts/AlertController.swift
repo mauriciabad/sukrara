@@ -78,6 +78,9 @@ final class AlertController {
     /// then do they run).
     @ObservationIgnored private var pumpAlerts = PumpAlerts()
     @ObservationIgnored private var pumpFollowing = false
+    /// SPEC §9: the unexplained-high checklist on her own Mac, and her pump's set (nil = she uses no pump).
+    @ObservationIgnored private var highCheck = HighCheck()
+    @ObservationIgnored private var pumpSet: PumpSetNow?
 
     init(
         settings: AlertSettings, clock: any TimeSource, store: any AlertStateStoring, notifier: any AlertNotifying,
@@ -105,6 +108,8 @@ final class AlertController {
         run(effects)
         // what was up shows again without sound (unless dismissed)
         presentPump(pumpAlerts.resume())
+        highCheck = HighCheck(saved?.highCheck)
+        presentHigh(highCheck.resume())
     }
 
     var settings: AlertSettings { engine.settings }
@@ -158,6 +163,41 @@ final class AlertController {
             mirrored = [:]
         }
         handle(.scope(on ? .noDataOnly : .all))
+    }
+
+    // MARK: the unexplained-high checklist (SPEC §9)
+
+    /// Her pump's set (nil = she uses no pump): `AppDelegate` from *I use an insulin pump*, the pump and the set log.
+    func setPumpSet(_ p: PumpSetNow?) {
+        guard p != pumpSet else { return }
+        pumpSet = p
+        evaluateHigh()
+    }
+
+    /// She dismissed or clicked it away: it stays away for the rest of the high.
+    func highCheckSeen() {
+        highCheck.seen()
+        save()
+    }
+
+    /// On this Mac's own rules only (a Mac that mirrors the wearer leaves it to her phone): her boluses, its Mute all.
+    private func evaluateHigh() {
+        let boluses = engine.context.treatments.filter { $0.kind == .rapidInsulin }.map(\.at)
+        let effects = highCheck.evaluate(
+            settings, pump: mirroring ? nil : pumpSet, boluses: boluses, muteAllUntil: engine.muteAllEnd(at: clock.now),
+            now: clock.now, zone: .current)
+        presentHigh(effects)
+        if !effects.isEmpty { save() }
+    }
+
+    private func presentHigh(_ effects: [HighCheckEffect]) {
+        for e in effects {
+            switch e {
+            case .ask(let quiet): notifier.postHighCheck(sound: !quiet)
+            case .resume: notifier.postHighCheck(sound: false)
+            case .clear: notifier.clearHighCheck()
+            }
+        }
     }
 
     // MARK: the wearer's pump alarms (SPEC §8)
@@ -395,8 +435,10 @@ final class AlertController {
     private func handle(_ input: AlertInput) -> [AlertEffect] {
         noteClock()
         let effects = engine.handle(input, at: clock.now, monotonic: clock.monotonic)
+        if case .reading(let r) = input { highCheck.reading(r) }
         run(effects)
         expireMirror()
+        evaluateHigh()
         return effects
     }
 
@@ -562,7 +604,8 @@ final class AlertController {
             AlertState(
                 engine: engine.snapshot, mirror: mirror, mirrored: mirrored, fence: fence,
                 dismissed: dismissed.isEmpty ? nil : dismissed,
-                pump: pumpAlerts.snapshot.up.isEmpty ? nil : pumpAlerts.snapshot))
+                pump: pumpAlerts.snapshot.up.isEmpty ? nil : pumpAlerts.snapshot,
+                highCheck: highCheck.state == HighCheck.State() ? nil : highCheck.state))
     }
 }
 

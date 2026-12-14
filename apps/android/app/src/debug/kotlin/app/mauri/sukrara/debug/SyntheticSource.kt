@@ -42,7 +42,11 @@ class SyntheticSource(
     private val everyMinutes: Long = 1,
     /** Hours of readings before now at the start. */
     private val backfillHours: Long = BACKFILL_MINUTES / 60,
+    /** A flat value instead of the curve (mg/dL; 0 = the curve): a high that stays, for the unexplained-high checklist. */
+    private val level: Int = 0,
 ) : ReadingSource {
+    private fun at(t: Instant): Reading = if (level > 0) Reading(t, level, 0.0, ID) else reading(t, shiftMinutes)
+
     private val bluetooth = MutableStateFlow(true)
 
     /** Each made-up sensor is a new one (a second `SYNTHETIC` replaces it, like a new sensor). */
@@ -71,14 +75,14 @@ class SyntheticSource(
             }
             var last = clock.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
             val back = if (ready != null) 0L else backfillHours * 60
-            emit((back downTo 0 step everyMinutes).map { reading(last - Duration.ofMinutes(it), shiftMinutes) })
+            emit((back downTo 0 step everyMinutes).map { at(last - Duration.ofMinutes(it)) })
             mutableStatus.value = SourceStatus.Live(last)
             while (true) {
                 val next = last + Duration.ofMinutes(everyMinutes)
                 delay(Duration.between(clock.now(), next).toMillis().coerceAtLeast(0))
                 last = next
                 if (bluetooth.value && !frozen()) {
-                    emit(listOf(reading(next, shiftMinutes)))
+                    emit(listOf(at(next)))
                     mutableStatus.value = SourceStatus.Live(next)
                 } else if (mutableStatus.value is SourceStatus.Live) {
                     mutableStatus.value = SourceStatus.Interrupted(next)
@@ -110,6 +114,7 @@ class SyntheticSource(
         private const val KEY_READY_AT = "syntheticReadyAt"
         private const val KEY_EVERY = "syntheticEvery"
         private const val KEY_HOURS = "syntheticHours"
+        private const val KEY_LEVEL = "syntheticLevel"
 
         /** The curve's lowest point is this many minutes into its cycle. */
         const val TROUGH_MINUTE = 135
@@ -135,6 +140,9 @@ class SyntheticSource(
         /** Minutes between readings (`every`, default 1). */
         fun every(context: Context): Long = prefs(context).getLong(KEY_EVERY, 1).coerceIn(1, 15)
 
+        /** A flat value instead of the curve (`level`, mg/dL; 0 = the curve). */
+        fun level(context: Context): Int = prefs(context).getInt(KEY_LEVEL, 0)
+
         /** Hours of backfill (`hours`, default three days). */
         fun hours(context: Context): Long = prefs(context).getLong(KEY_HOURS, BACKFILL_MINUTES / 60).coerceIn(0, 90 * 24)
 
@@ -156,8 +164,10 @@ class SyntheticSource(
             readyAt: Instant? = null,
             every: Long = 1,
             hours: Long = BACKFILL_MINUTES / 60,
+            level: Int = 0,
         ) = prefs(context)
             .edit()
+            .putInt(KEY_LEVEL, level)
             .putLong(KEY_EVERY, every)
             .putLong(KEY_HOURS, hours)
             .putBoolean(KEY_ON, on)

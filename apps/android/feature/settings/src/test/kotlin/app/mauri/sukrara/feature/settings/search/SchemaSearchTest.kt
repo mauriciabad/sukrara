@@ -125,6 +125,7 @@ class SchemaSearchTest {
             put("alerts.sounds.shuffle", R.string.st_shuffle to page(SettingsRoute.Alerts))
             put("alerts.separate", R.string.st_alerts_separate to page(SettingsRoute.Alerts))
             put("alerts.rings", DsR.string.ds_rings_pump to page(SettingsRoute.AlertSources))
+            put("alerts.highCheck", R.string.st_high_check to page(SettingsRoute.Alerts))
             put("alerts.unlockedSound", AlertRequirement.SoundWhenUnlocked.nameRes() to page(SettingsRoute.Reliability))
             put("alerts.quietHidden", AlertRequirement.AlertChannel.nameRes() to page(SettingsRoute.Reliability))
             put("statusbar.show", DsR.string.ds_notif_style_chip to page(SettingsRoute.StatusBar))

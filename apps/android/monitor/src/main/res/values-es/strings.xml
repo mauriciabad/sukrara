@@ -223,4 +223,9 @@
     <string name="refill_text">¿Has cambiado también el equipo?</string>
     <string name="refill_yes">Sí, ahora</string>
     <string name="refill_no">No, solo insulina</string>
+    <string name="high_check_title">Sigue alta tras tu bolo</string>
+    <string name="high_check_text">Revisa la zona y el tubo, y mide las cetonas</string>
+    <string name="high_check_list">Zona: ¿mojada, dolorida, roja o la cánula fuera?\nTubo o pod: ¿aire, un pliegue, una fuga?\nCetonas: mídelas y sigue el plan de tu equipo médico.</string>
+    <string name="high_check_changed">Equipo cambiado</string>
+    <string name="high_check_off">Desactivar</string>
 </resources>

@@ -195,15 +195,29 @@ fun AlertsSettingsContent(
         }
         AlertsLately(ui.alerts.lately, clock)
         // a pump user's *Where should your alarms ring?* (SPEC §2 "Alert sources"): above the alerts it changes
-        if (ui.sources) {
+        if (ui.sources || ui.highCheck) {
             SettingsGroup {
-                NavigationRow(
-                    stringResource(DsR.string.ds_rings_title),
-                    actions.openSources,
-                    summary = ringsSummary(s.rings, rememberPumpApp()) ?: stringResource(DsR.string.ds_rings_not_chosen),
-                    icon = DsR.drawable.ds_ic_dia_pump,
-                    enabled = s.on,
-                )
+                if (ui.sources) {
+                    NavigationRow(
+                        stringResource(DsR.string.ds_rings_title),
+                        actions.openSources,
+                        summary = ringsSummary(s.rings, rememberPumpApp()) ?: stringResource(DsR.string.ds_rings_not_chosen),
+                        icon = DsR.drawable.ds_ic_dia_pump,
+                        enabled = s.on,
+                    )
+                }
+                // SPEC §9: a high that won't come down after her bolus asks her to check the set and ketones (its
+                // notification's *Turn off* lands here)
+                if (ui.highCheck) {
+                    SwitchRow(
+                        stringResource(R.string.st_high_check),
+                        s.highCheck,
+                        { on -> actions.edit { it.copy(highCheck = on) } },
+                        summary = stringResource(R.string.st_high_check_summary),
+                        icon = DsR.drawable.ds_ic_fact_check,
+                        enabled = s.on,
+                    )
+                }
             }
         }
         // each alert: the row opens its page, the switch turns it on or off (very low / no data off asks first)

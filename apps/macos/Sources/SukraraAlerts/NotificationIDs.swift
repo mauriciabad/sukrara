@@ -38,6 +38,12 @@ public enum AlertNotificationIDs {
     public static func pumpNotificationID(_ kind: PumpAlertKind) -> String { "app.mauri.sukrara.pump.\(kind.rawValue)" }
     /// The pump alarms' category: no actions, its dismissal reaches the app (dismissed = seen until its next ring).
     public static let pumpCategory = "app.mauri.sukrara.pump"
+    /// The unexplained-high checklist (SPEC §9): its one notification, its category (*Set Changed*, *Turn Off*; its
+    /// dismissal reaches the app) and its actions.
+    public static let highCheckID = "app.mauri.sukrara.high-check"
+    public static let highCheckCategory = "app.mauri.sukrara.high-check"
+    public static let highCheckChangedAction = "app.mauri.sukrara.high-check.changed"
+    public static let highCheckOffAction = "app.mauri.sukrara.high-check.off"
 
     /// The category an alert of `kind` posts with; `canLog` = this Mac can add entries now.
     public static func category(for kind: AlertKind, _ s: AlertSettings, relaxed: Bool, canLog: Bool = false) -> String

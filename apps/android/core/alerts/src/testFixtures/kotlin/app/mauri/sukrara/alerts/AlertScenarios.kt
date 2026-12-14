@@ -269,6 +269,11 @@ object AlertScenarios {
                 s.copy(night = s.night.copy(toMin = clockMinutes(v)))
             }
 
+            // SPEC §9: the unexplained-high checklist (Settings, or the notification's Turn off)
+            "highcheck" -> {
+                s.copy(highCheck = v == "on")
+            }
+
             // SPEC §2 "Alert sources": where her alarms ring, joined by `+` (`none` = not answered)
             "rings" -> {
                 val rings = if (v == "none") emptySet() else AlertRinger.parse(v.replace('+', ','))
@@ -595,6 +600,23 @@ object AlertScenarios {
                 rapid = doses.filterIndexed { i, d -> i !in deleted && d.first == TreatmentKind.RAPID }.map { it.second },
             )
 
+        // SPEC §9: the unexplained-high checklist on the wearer's phone, her pump's set (`set day N`, `set changed`) and
+        // her Mute all
+        var highCheck = HighCheck()
+        var pumpSet: PumpSetNow? = null
+        var muteAll = 0L
+
+        fun highSaw(effects: List<HighCheckEffect>) =
+            effects.forEach { e ->
+                when (e) {
+                    is HighCheckEffect.Ask -> note("Set check" + if (sc.sound && e.quiet) " (silent)" else "")
+                    HighCheckEffect.Resume -> note("resume set_check")
+                    HighCheckEffect.Clear -> note("clear set_check")
+                }
+            }
+
+        fun highEvaluate() = highSaw(highCheck.evaluate(s, pumpSet, doses().rapid, muteAll, wall(), ZoneOffset.UTC))
+
         var glucose = 0
         var rate: Double? = null
         var moving = 0.0
@@ -741,6 +763,7 @@ object AlertScenarios {
                     }
 
                     "mute" -> {
+                        if (w[1] == "all") muteAll = allEnd(w, 2)
                         wearerDid(
                             wearer(
                                 if (w[1] ==
@@ -759,6 +782,7 @@ object AlertScenarios {
                     }
 
                     "unmute" -> {
+                        if (w[1] == "all") muteAll = 0
                         wearerDid(wearer(if (w[1] == "all") AlertInput.UnmuteAll else AlertInput.Unmute(kind(w[1]))))
                     }
 
@@ -773,6 +797,10 @@ object AlertScenarios {
                     }
 
                     "swipe" -> {
+                        if (w[1] == "check") {
+                            highCheck.seen()
+                            return@forEach
+                        }
                         wristOf.getValue("").swipe(kind(w[1]))
                         wearer.swiped(kind(w[1]))
                     }
@@ -852,6 +880,24 @@ object AlertScenarios {
                     }
 
                     "set" -> {
+                        // SPEC §9: her pump's set went in N days ago at this time (`set day N`), now (`set changed`), or
+                        // a pump user whose set isn't known (`set unknown`)
+                        when (w.getOrNull(1)) {
+                            "day" -> {
+                                pumpSet = PumpSetNow(wall() - w[2].toLong() * 86_400L)
+                                return@forEach
+                            }
+
+                            "changed" -> {
+                                pumpSet = PumpSetNow(wall())
+                                return@forEach
+                            }
+
+                            "unknown" -> {
+                                pumpSet = PumpSetNow(null)
+                                return@forEach
+                            }
+                        }
                         w.drop(1).filter { it.startsWith("trend=") }.forEach { trend = trendOf(it) }
                         w.drop(1).filter { it.startsWith("source=") }.forEach { pump = pumpOf(it) }
                         s = w.drop(1).filterNot(::annotates).fold(s) { acc, kv -> set(acc, kv) }
@@ -863,6 +909,8 @@ object AlertScenarios {
                     // the process restarts: the device resumes from its saved state and last reading
                     "restart" -> {
                         wearerDid(wearer.restart(s, doses(), sensor, wall(), t))
+                        highCheck = HighCheck(HighCheck.decode(HighCheck.encode(highCheck.snapshot())))
+                        highSaw(highCheck.resume())
                     }
 
                     else -> {
@@ -883,6 +931,7 @@ object AlertScenarios {
                 val tr = TrendRate.annotate(delivered, trend, pump).last { it.t.epochSecond == t - age * 60L }.trend
                 val r = AlertReading(wall() - age * 60L, mgdl, tr?.rate, tr?.held)
                 wearerDid(wearer(AlertInput.Reading(r)))
+                highCheck.reading(r)
                 follow(AlertInput.Reading(r.copy(t = t - age * 60L)))
                 nextReading = t + every * 60L
             } else if (timer.let { it != null && it <= t }) {
@@ -891,6 +940,8 @@ object AlertScenarios {
             } else if (sc.mirror && followerTimer.let { it != null && it <= t }) {
                 follow(AlertInput.Tick)
             }
+            if (muteAll in 1..wall()) muteAll = 0
+            highEvaluate()
             tellWrist()
             t =
                 listOfNotNull(

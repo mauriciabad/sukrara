@@ -17,6 +17,16 @@ import app.mauri.sukrara.core.model.pump.PumpAlarm
  * wiring; tests use fakes, so no test ever posts a real notification or sets a real alarm.
  */
 
+/**
+ * The unexplained-high checklist's notification (contracts/alerts/SPEC.md §9): [ask] posts it ([silent]: no sound, a
+ * restart's resume or her *Alert sources* quiet highs), [clear] takes it away.
+ */
+interface HighCheckPresenter {
+    fun ask(silent: Boolean)
+
+    fun clear()
+}
+
 /** Shows and removes alert notifications: one slot per [AlertGroup] (an alert, or its side's muted card). */
 interface AlertPresenter {
     /**

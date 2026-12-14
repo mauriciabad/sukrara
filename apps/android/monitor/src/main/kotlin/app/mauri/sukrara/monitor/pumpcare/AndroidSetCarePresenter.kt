@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.pump.RefillFirst
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.monitor.R
+import app.mauri.sukrara.monitor.alerts.HighCheckPresenter
 import app.mauri.sukrara.monitor.notify.AppActivities
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationGroups
@@ -24,11 +25,13 @@ import app.mauri.sukrara.monitor.notify.NotificationIds
  * The set's reminder and the reservoir prompt: plain notifications on channel `pump.care` (default importance: one
  * sound, no heads-up) in the `info` group, never an alarm. The reminder's buttons: *Changed now*, *Snooze 1 h*,
  * *Turn off*; the prompt's: *Yes, now* and *No, only insulin* in [PumpSets.first]'s order. A tap opens the Pump page,
- * which has the same answers (the way without the notification).
+ * which has the same answers (the way without the notification). The unexplained-high checklist (contracts/alerts/SPEC.md
+ * §9) on the same channel: *Set changed*, *Turn off*; its swipe tells the alert runtime (away for the rest of the high).
  */
 class AndroidSetCarePresenter(
     private val ctx: Context,
-) : SetCarePresenter {
+) : SetCarePresenter,
+    HighCheckPresenter {
     private val nm = ctx.getSystemService(NotificationManager::class.java)
 
     override fun remind(
@@ -79,6 +82,27 @@ class AndroidSetCarePresenter(
         post(NotificationIds.SET_REFILL, b)
     }
 
+    override fun ask(silent: Boolean) {
+        val b =
+            builder()
+                .setContentTitle(ctx.getString(R.string.high_check_title))
+                .setContentText(ctx.getString(R.string.high_check_text))
+                .setStyle(Notification.BigTextStyle().bigText(ctx.getString(R.string.high_check_list)))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setContentIntent(pumpPage(REQUEST_OPEN_CHECK))
+                .setDeleteIntent(broadcast(SetCareReceiver.HIGH_CHECK_SEEN, REQUEST_CHECK_SEEN))
+                .addAction(action(R.string.high_check_changed, SetCareReceiver.CHANGED, REQUEST_CHECK_CHANGED))
+                .addAction(action(R.string.high_check_off, SetCareReceiver.HIGH_CHECK_OFF, REQUEST_CHECK_OFF))
+                .setOnlyAlertOnce(silent)
+                // without sound: a child of the info group that leaves alerting to the summary, which never alerts
+                .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
+        post(NotificationIds.HIGH_CHECK, b)
+    }
+
+    override fun clear() {
+        NotificationGroups.cancel(ctx, NotificationIds.HIGH_CHECK, NotificationGroups.Group.INFO)
+    }
+
     override fun cancel(notice: SetNotice) {
         val id = if (notice == SetNotice.REMINDER) NotificationIds.SET_REMINDER else NotificationIds.SET_REFILL
         if (runCatching { nm.activeNotifications.none { it.id == id } }.getOrDefault(false)) return
@@ -116,16 +140,18 @@ class AndroidSetCarePresenter(
         label: Int,
         what: String,
         request: Int,
-    ): Notification.Action {
-        val pi =
-            PendingIntent.getBroadcast(
-                ctx,
-                request,
-                Intent(ctx, SetCareReceiver::class.java).setAction(what),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        return Notification.Action.Builder(null, ctx.getString(label), pi).build()
-    }
+    ): Notification.Action = Notification.Action.Builder(null, ctx.getString(label), broadcast(what, request)).build()
+
+    private fun broadcast(
+        what: String,
+        request: Int,
+    ): PendingIntent =
+        PendingIntent.getBroadcast(
+            ctx,
+            request,
+            Intent(ctx, SetCareReceiver::class.java).setAction(what),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
     private fun pumpPage(request: Int): PendingIntent =
         PendingIntent.getActivity(
@@ -144,5 +170,9 @@ class AndroidSetCarePresenter(
         private const val REQUEST_REFILL_SET = 54
         private const val REQUEST_REFILL_ONLY = 55
         private const val REQUEST_OPEN_REFILL = 56
+        private const val REQUEST_OPEN_CHECK = 57
+        private const val REQUEST_CHECK_CHANGED = 58
+        private const val REQUEST_CHECK_OFF = 59
+        private const val REQUEST_CHECK_SEEN = 60
     }
 }

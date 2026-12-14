@@ -51,15 +51,23 @@ final class FakeCenter: NotificationPosting {
             "app.mauri.sukrara.alert", "app.mauri.sukrara.alert.relaxed", "app.mauri.sukrara.alert.muteOnly",
             "app.mauri.sukrara.muted",
         ]
-        // and the wearer's pump alarms' (SPEC §8): no actions, its dismissal reaches the app
+        // and the wearer's pump alarms' (SPEC §8): no actions, its dismissal reaches the app; the unexplained-high
+        // checklist's (SPEC §9): Set Changed, Turn Off
         #expect(
             ids
                 == Set(
                     plain + plain.map { $0 + ".treatment" } + plain.dropLast().map { $0 + ".update" }
-                        + [AlertNotificationIDs.pumpCategory]))
+                        + [AlertNotificationIDs.pumpCategory, AlertNotificationIDs.highCheckCategory]))
         let categories = Notifier.categories(AlertText(language: .en))
         func actions(_ id: String) -> [String]? { categories.first { $0.identifier == id }?.actions.map(\.identifier) }
         #expect(actions(AlertNotificationIDs.pumpCategory) == [])
+        #expect(
+            actions(AlertNotificationIDs.highCheckCategory) == [
+                AlertNotificationIDs.highCheckChangedAction, AlertNotificationIDs.highCheckOffAction,
+            ])
+        #expect(
+            categories.first { $0.identifier == AlertNotificationIDs.highCheckCategory }?.options.contains(
+                .customDismissAction) == true)
         #expect(
             categories.first { $0.identifier == AlertNotificationIDs.pumpCategory }?.options.contains(
                 .customDismissAction) == true)

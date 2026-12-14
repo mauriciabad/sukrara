@@ -39,6 +39,24 @@ object PumpDays {
 
     /** "3d", "0d", "−1d". */
     fun text(left: Int): String = (if (left < 0) PumpAmount.MINUS else "") + abs(left) + "d"
+
+    /**
+     * The day (epoch day) the set and the sensor are both due (contracts/pump/README.md "Set days", cases/days.json
+     * `sameDay`): the set's due day (day 0 + [lifeDays]) is the pump day the sensor ends ([sensorEnd]), and that day is
+     * today or later; null = another day, or one of them unknown.
+     */
+    fun sameDay(
+        start: Long?,
+        lifeDays: Int?,
+        sensorEnd: Long?,
+        now: Long,
+        dayStartMin: Int,
+        zone: ZoneId,
+    ): Long? {
+        if (start == null || lifeDays == null || sensorEnd == null) return null
+        val due = dayOf(start, dayStartMin, zone) + lifeDays
+        return due.takeIf { it == dayOf(sensorEnd, dayStartMin, zone) && it >= dayOf(now, dayStartMin, zone) }
+    }
 }
 
 /**

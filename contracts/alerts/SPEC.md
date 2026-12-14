@@ -481,7 +481,8 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
       "no_data":      {"on": true,  "min": 20,   "repeatMin": 60, "alarm": false}
     }},
   "source": "wearer",
-  "rings": ""
+  "rings": "",
+  "highCheck": true
 }
 ```
 
@@ -512,6 +513,7 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
   setting: the engine keeps it (snapshot) on that device.
 - `rings` (§2 "Alert sources"; each device's own, never mirrored): where her alarms ring, the words `pump`, `app`,
   `sukrara` comma-separated; `""` = not answered (every alert as set).
+- `highCheck` (§9; each device's own, never mirrored): the unexplained-high checklist, on by default.
 - `source` (followers only): `"wearer"` (default) = alert exactly when the wearer's app does (mirror its `alert`
   events, §4); `"own"` = run these rules locally on the followed readings and treatments. **Not chosen on its own**
   (round f28): it is derived from the follower's *Settings from* (`follower.settingsFrom`, spikes/settings/settings.json):
@@ -687,6 +689,12 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   Actions are compared per minute.
 - A follower's Mute all that ends at its time shows the wearer's newest alert still up at once, on its timer or on the
   first input at or after its end, whichever comes first (scenarios `devices.txt`).
+- **The unexplained-high checklist** (§9; scenarios `prompts.txt`): events `set day <n>` (she uses a pump whose set went
+  in `n` days ago at this time; day 0 = the day it went in), `set changed` (a new set now), `set unknown` (a pump user
+  whose set Sukrara doesn't know; without any `set day|changed|unknown` line she uses no pump), `swipe check` (she
+  swipes it away); settings key `highcheck=on|off`. Expectations `Set check` (it asks; with `sound`, `Set check
+  (silent)` when her Alert sources quiet highs), `clear set_check`, `resume set_check` (a `restart` shows it again
+  without sound). The driver runs it after each instant's events and reading, with the wearer's Mute all.
 - **Pump alarms for followers** (§8; scenarios `pump-followers.txt`): events `alarm <alarm> [started <min>]` (the
   wearer's pump raises an alarm, a contracts/pump `alarm` id, that began `<min>` minutes ago; default now) and `alarm
   <alarm> cleared`; `pump on` (the wearer's pump event reaches the follower now and every minute after, its `t` the
@@ -765,3 +773,41 @@ The wearer's own phone never rings them again (her pump and its app do).
   en + es; checked by Android `AlertCopyTest` and the Mac `AlertCopyTests`.
 - **One place each**: Android `:core:alerts` `PumpAlerts` (the rules, run by the alert runtime and the scenario
   driver), Mac `SukraraAlerts` `PumpAlerts`. The wearer's phone shares its alarms in the pump event and never runs it.
+
+## 9. The unexplained-high checklist (docs/54 L3, docs/50 "Alerts and prompts")
+
+A failed infusion set (the cannula kinked or out, a leak, air, a blocked line, a tired site) stops insulin while the
+pump still says it delivers it: a 780G alarms only on a full blockage, and with no long-acting insulin ketones follow
+in 2–4 h (docs/50 "The person's life"). What pump makers and clinics teach for it is one rule: **a high that hasn't come
+down 1–2 h after a correction, with no clear reason, means check the set and ketones** ([Tandem](https://www.tandemdiabetes.com/docs/default-source/training/ml-1005717_b-collateral-diabetes-resource-sheet-hyperglycemia9123879775426a79a519ff1000a9fd39.pdf),
+[UW Medicine](https://healthonline.washington.edu/sites/default/files/record_pdfs/Insulin-Pumps-Diabetic-Ketoacidosis-(DKA).pdf),
+[Mercy](https://www.mercy.net/content/dam/mercy/en/pdf/insulin-pump-trouble-shooting-guide.pdf): "unexplained 250 mg/dL
+or higher"; ISPAD sick-day rules check ketones from 14 mmol/L). Detectors that watch glucose and insulin catch 73–88 %
+of set failures at about 0.25 false alarms a day ([PMC6154252](https://pmc.ncbi.nlm.nih.gov/articles/PMC6154252),
+[PMC5298734](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5298734/)). Sukrara asks the simple, teachable version, so
+she knows why it asked.
+
+- **When it asks** (all of them, at a reading): she uses a pump (*I use an insulin pump* on or a pump linked; Android: her own
+  glucose; the Mac: on its own rules, not mirroring her phone); the alerts and the checklist are on; the newest reading is fresh
+  (§1) and **at or above 250 mg/dL** (or a HI); her **newest bolus** was **90 min to 4 h ago** (a bolus she gave: a rapid
+  treatment, never an automatic dose, §2 "Automatic doses"; rapid insulin starts lowering within 1–2 h and is spent by
+  4 h); the readings **aren't coming down**: the newest isn't at least 10 mg/dL below the reading nearest 15 min before
+  it (one taken 10–20 min before; none = a gap, it can't tell and waits); the **set is on day 2 or later** (day 0 = the
+  day it went in, a day starting at THE night's end, contracts/pump "Set days"), or Sukrara doesn't know the set (it
+  can't be ruled out); and Mute all isn't on (it asks when Mute all ends, if all still holds).
+- **Once per high**: it asks again only after a fresh reading under the high alert's threshold (180 by default, or 250
+  if that is higher) ended the high. A second bolus in the same high doesn't ask again.
+- **What it says**: *Still high after your bolus* · *Check your site and tubing (or pod), and test for ketones.* Its
+  lines: the site (wet, sore, red, the cannula out?), the tubing (air, a kink, a leak?), ketones (test them; follow your
+  care team's plan). **Never a dose**, never "take insulin": the person's own plan says what to inject and how
+  (stacking rapid doses is dangerous, §1 "Headline").
+- **How it sounds**: a notification, never an alarm: notification volume on her own device's pump-care channel (Android
+  `pump.care`, the Mac `.active`), shown without sound when her *Alert sources* quiet highs (§2: the pump rings), never
+  on the wrist. Not sent to followers (it is about her set; her followers get her highs as ever).
+- **Its ways out**: *Set changed* (logs a new set now: the checklist goes), *Turn off* (`highCheck` off; on again in
+  Settings › Alerts › *High that won't come down*), a swipe / dismissal (away for the rest of the high, a restart too), the high
+  ending, a set change logged anywhere, the alerts turned off, no longer a pump user. A restart shows it again without
+  sound while it is up.
+- **One place each**: Android `:core:alerts` `HighCheck` (run by the alert runtime on the wearer's own phone and by the
+  scenario driver), Mac `SukraraAlerts` `HighCheck`. Timelines: `scenarios/prompts.txt`.
+

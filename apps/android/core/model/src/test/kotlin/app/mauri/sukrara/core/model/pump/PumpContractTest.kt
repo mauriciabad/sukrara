@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
@@ -35,6 +36,9 @@ class PumpContractTest {
     private fun JsonObject.d(key: String): Double? = opt(key)?.jsonPrimitive?.double
 
     private fun JsonObject.s(key: String): String? = opt(key)?.jsonPrimitive?.content
+
+    /** A string field, null when missing or JSON null. */
+    private fun JsonObject.text(key: String): String? = (opt(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun JsonObject.cases(key: String = "cases"): List<JsonObject> = getValue(key).jsonArray.map { it.jsonObject }
 
@@ -281,6 +285,33 @@ class PumpContractTest {
             assertEquals(c.name(), e.getValue("left").jsonPrimitive.int, left)
             assertEquals(c.name(), e.s("text"), PumpDays.text(left))
             assertEquals(c.name(), e.s("level"), PumpDays.level(left).id)
+        }
+    }
+
+    @Test
+    fun `set and sensor due the same day`() {
+        val d = doc("cases/days.json")
+        val zone = ZoneId.of(d.s("tz"))
+        val dayStart = d.getValue("dayStart").jsonPrimitive.int
+        for (c in d.getValue("sameDay").jsonArray.map { it.jsonObject }) {
+            val got =
+                PumpDays.sameDay(
+                    local(c.s("start")!!, zone),
+                    c.getValue("lifeDays").jsonPrimitive.int,
+                    c.text("sensorEnd")?.let { local(it, zone) },
+                    local(c.s("now")!!, zone),
+                    dayStart,
+                    zone,
+                )
+            assertEquals(
+                c.name(),
+                c.text("expect")?.let {
+                    java.time.LocalDate
+                        .parse(it)
+                        .toEpochDay()
+                },
+                got,
+            )
         }
     }
 

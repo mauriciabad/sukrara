@@ -54,6 +54,10 @@ final class RecordingNotifier: AlertNotifying {
         pumpCalls.append(sound ? .ring(kind, cause.kind) : .show(kind, cause.kind))
     }
     func clearPump(_ kind: PumpAlertKind) { pumpCalls.append(.clear(kind)) }
+    /// The unexplained-high checklist (SPEC §9): `true` a post with sound, `false` without, nil a clear.
+    var highCalls: [Bool?] = []
+    func postHighCheck(sound: Bool) { highCalls.append(sound) }
+    func clearHighCheck() { highCalls.append(nil) }
 }
 
 final class MemoryAlertStore: AlertStateStoring {
@@ -109,6 +113,27 @@ final class RecordingWake: WakeScheduling {
         #expect(
             category == AlertNotificationIDs.alertCategory || category == AlertNotificationIDs.alertMuteOnlyCategory)
         #expect(c.ui.isAlerting)
+    }
+
+    /// SPEC §9 through the controller: her pump, her bolus 90 min ago, a high that stays: it asks once with sound,
+    /// a relaunch shows it again without sound, the high ending takes it away; mirroring her phone it never asks.
+    @Test func theUnexplainedHighChecklistAsksOnceAndGoes() {
+        let c = controller()
+        c.setPumpSet(PumpSetNow(start: clock.now.addingTimeInterval(-3 * 86400)))
+        c.treatments([AlertTreatment(kind: .rapidInsulin, at: clock.now.addingTimeInterval(-89 * 60))])
+        for m in stride(from: 20, through: 0, by: -5) { c.reading(reading(280, minutesAgo: Double(m))) }
+        #expect(notifier.highCalls.isEmpty)  // 89 min after her bolus: not yet
+        clock.advance(by: 60)
+        c.reading(reading(280))
+        #expect(notifier.highCalls == [true])
+        clock.advance(by: 300)
+        c.reading(reading(282))
+        #expect(notifier.highCalls == [true])  // once per high
+        _ = controller()
+        #expect(notifier.highCalls == [true, false])  // a relaunch: again without sound
+        clock.advance(by: 300)
+        c.reading(reading(150))
+        #expect(notifier.highCalls == [true, false, nil])  // the high is over
     }
 
     @Test func episodesAndMutesSurviveARelaunchWithoutRingingAgain() {

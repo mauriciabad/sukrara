@@ -747,7 +747,7 @@ Tidepool import):** automatic doses never quiet an alert and *Take insulin* hide
   cadence (its own time, else the status's), insulin flowing or held. Limited shows it (Safe Basal, Omnipod 5 Limited:
   no auto corrections), as do manual, off, unknown, a pause and old data: hiding an action on an old or guessed state
   is the riskier mistake. The high alert itself is unchanged; *Enter BG* takes the pill when the pump asks.
-- **Not yet:** the unexplained-high checklist (L3's); where the alarms ring is L2's (below). (Android's widgets, notification and
+- **Elsewhere:** the unexplained-high checklist is L3's and where the alarms ring L2's (below). (Android's widgets, notification and
   lock screen, and the glucose alert's notification, hide *Take insulin* too since G7.)
 
 **I2, MiniMed into the pump hub (landed: the first pump source a person reaches, both apps):** each CareLink answer
@@ -994,6 +994,29 @@ per preset in `scenarios/sources.txt`. Decided for her:
 - **Dropped:** a separate "silence very low too" switch (noise, and the escalation problem above); checking whether the
   app she ticked is installed before quieting Sukrara (left: the pump rings anyway, and the page names the app it
   found).
+
+**L3, the unexplained-high checklist (landed, both apps; [SPEC](../contracts/alerts/SPEC.md) §9, timelines
+`scenarios/prompts.txt`):** a pump wearer's high that isn't coming down after her bolus asks once to check the site,
+the tubing or pod, and ketones; never a dose. Android `:core:alerts` `HighCheck` (run by the alert runtime on her own
+phone, the *Pump care* channel), Mac `SukraraAlerts` `HighCheck` (on the Mac's own rules). Decided for her:
+
+- **The trigger is the rule clinics teach**, so she knows why it asked: at or above **250 mg/dL** (or a HI; Tandem, UW
+  Medicine, Mercy's "unexplained 250", ISPAD's 14 mmol/L for ketones), **90 min to 4 h** after her newest bolus (the
+  guides' "1–2 h after a correction"; 90 min lets a working dose start, 4 h is a rapid dose's end), **not coming down**
+  (not 10 mg/dL below the reading 15 min before; a gap waits), on a set **past day 1** (day 0 = the day it went in;
+  docs/50's "day 2+"). An unknown set asks (it can't be ruled out); not a pump user never asks. Studies' detectors
+  (PMC6154252, PMC5298734) reach 73–88 % with glucose and insulin models; a teachable rule beats a black box here.
+- **Her boluses only:** rapid treatments, which never hold an automatic dose (L1), so a 780G's auto corrections during
+  the high don't count as "after insulin".
+- **Once per high, at notification volume:** asks again only after a reading under the high alert's threshold. Its own
+  channel (*Pump care*), never alarm volume, silent when her *Alert sources* quiet highs, never on the wrist, never to
+  followers. Mute all holds it; Mute of the highs doesn't (it is about the set, asked once).
+- **Exits:** *Set changed* (logs a new set: the likeliest fix), *Turn off* (`alerts.highCheck`; on again in Settings ›
+  Alerts › *High that won't come down*, pump users only), a swipe (away for that high), the high ending, a set change
+  anywhere. A Mac that mirrors her phone leaves it to the phone (one device asks).
+- **Dropped:** a dose suggestion or "inject with a pen" (dose advice; her care plan says it); asking on day 0–1 (a new
+  set is the least likely cause, and the docs chose day 2+); a model of expected fall per unit (needs her ISF, which
+  Sukrara doesn't hold); a repeat while the high lasts (alarm fatigue).
 **I1, a Nightscout site's pump (landed; the first pump people reach):** while Nightscout is the source, the site's
 `devicestatus`, treatments and profile become the pump card ([contracts/sources/nightscout](../contracts/sources/nightscout/README.md):
 `devicestatus.json`, `treatments.json` `pump`, built from AAPS's, Loop's, Trio's, oref0's, tconnectsync's and

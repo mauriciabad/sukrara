@@ -19,5 +19,19 @@
     {"name": "summer time starts: days count in local time", "start": "2027-03-28T07:30", "now": "2027-03-31T08:00", "lifeDays": 3, "expect": {"left": 0, "text": "0d", "level": "warning"}},
     {"name": "summer time ends", "start": "2027-10-30T20:00", "now": "2027-11-02T06:30", "lifeDays": 3, "expect": {"left": 1, "text": "1d", "level": "ok"}},
     {"name": "another zone", "tz": "America/New_York", "start": "2027-01-12T20:14", "now": "2027-01-15T10:00", "lifeDays": 3, "expect": {"left": 0, "text": "0d", "level": "warning"}}
+  ],
+  "_sameDay": [
+    "The set and the sensor due the same day (docs/54 L3, a silent hint on the Pump page): the set's due day (day 0 +",
+    "lifeDays) is the pump day the sensor ends (its end before 'dayStart' belongs to the day before), and it is today or",
+    "later. 'expect' = that day (local date), null = no hint."
+  ],
+  "sameDay": [
+    {"name": "both due Friday", "start": "2027-01-12T20:14", "lifeDays": 3, "sensorEnd": "2027-01-15T18:00", "now": "2027-01-13T10:00", "expect": "2027-01-15"},
+    {"name": "a sensor ending in the night counts for the evening before", "start": "2027-01-12T20:14", "lifeDays": 3, "sensorEnd": "2027-01-16T03:00", "now": "2027-01-13T10:00", "expect": "2027-01-15"},
+    {"name": "the sensor ends the next day", "start": "2027-01-12T20:14", "lifeDays": 3, "sensorEnd": "2027-01-16T08:00", "now": "2027-01-13T10:00", "expect": null},
+    {"name": "due today", "start": "2027-01-12T20:14", "lifeDays": 3, "sensorEnd": "2027-01-15T18:00", "now": "2027-01-15T10:00", "expect": "2027-01-15"},
+    {"name": "the day has passed", "start": "2027-01-12T20:14", "lifeDays": 3, "sensorEnd": "2027-01-15T18:00", "now": "2027-01-16T10:00", "expect": null},
+    {"name": "no sensor end known", "start": "2027-01-12T20:14", "lifeDays": 3, "sensorEnd": null, "now": "2027-01-13T10:00", "expect": null},
+    {"name": "an Extended set and a 15-day sensor", "start": "2027-01-08T21:00", "lifeDays": 7, "sensorEnd": "2027-01-15T22:30", "now": "2027-01-10T10:00", "expect": "2027-01-15"}
   ]
 }

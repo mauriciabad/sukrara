@@ -15,10 +15,11 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   once. DebugReceiver: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a
   app.mauri.sukrara.debug.<NAME> …`, written below as `<NAME> …`. The only commands: `SYNTHETIC --ez on true|false
   [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei every 5] [--ei hours 40] [--ei history
-  90]` (the synthetic sensor: a 3-hour curve from 45 to 215 mg/dL; `cycle 135` = its lowest point now, `cycle 45` its
+  90] [--ei level 280]` (the synthetic sensor: a 3-hour curve from 45 to 215 mg/dL; `cycle 135` = its lowest point now, `cycle 45` its
   highest, `cycle 0` 130 and rising; a sensor that ends in N min; a new one warming up for W min; a reading every 5 min
   like MiniMed's, 40 h of backfill instead of three days: a new source's first days; 90 days of the curve stored
-  straight into the history before the backfill, in seconds: the 90-day report), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
+  straight into the history before the backfill, in seconds: the 90-day report; `level`: a flat value instead of the
+  curve, a high that stays for Q34's unexplained-high checklist), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
   true]` (made-up alerts through the real notifier, outside the alert rules), `PEN_READ …`, `PEN_TAGS --ez blocked
   true|false` and `PEN_JUGGLUCO --ez installed true|false` (docs/FEATURES.md "Sensor reminders and countdowns",
   "Insulin pens"), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen
@@ -1967,6 +1968,16 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       fake stopped: "EasyView doesn't answer" with *Try again* (and by itself within 2 min once it's back). A second
       person with a pump: *Whose pump* to pick. *Sign out* (confirmed): the pump leaves the card, the page asks to sign
       in. TalkBack / VoiceOver read the status line once as it changes.
+- [ ] The unexplained-high checklist (L3, contracts/alerts/SPEC.md §9; timelines `contracts/alerts/scenarios/prompts.txt`)
+      on the emulator with the debug pump: *I use an insulin pump* on, a set logged 3 days ago (Pump page › *Pick a
+      time…*), `SYNTHETIC --ei level 280` (a high that stays), *Add treatment* › rapid insulin 90 min ago: within a
+      reading the *Pump care* notification *Still high after your bolus* (notification volume, never an alarm sound;
+      silent with *Alert sources* = the pump only) with the site / tubing or pod / ketones lines expanded and nothing about
+      a dose; *Set changed* logs a set (it goes); again with *Turn off*: Settings › Alerts › *High that won't come down*
+      is off, on again from there; a swipe keeps it away for that high. A set logged yesterday (day 1), a falling 280
+      or a high with only automatic doses never asks. The Mac (`I use an insulin pump`, its own rules) asks the same
+      with *Set Changed* / *Turn Off*; mirroring her phone it doesn't. Spanish, TalkBack and VoiceOver read the switch
+      and the notification.
 
 ## Q35 Card guide
 

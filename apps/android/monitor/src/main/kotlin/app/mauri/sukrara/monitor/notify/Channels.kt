@@ -311,6 +311,9 @@ object NotificationIds {
     /** The set's reminder and the reservoir prompt (`pumpcare`). */
     const val SET_REMINDER = 50
     const val SET_REFILL = 51
+
+    /** The unexplained-high checklist (contracts/alerts/SPEC.md §9). */
+    const val HIGH_CHECK = 52
     const val PEN_CHECK = 21
 
     /** *Treatment not saved*: what the quick dialog's lock-screen countdown closed on. */

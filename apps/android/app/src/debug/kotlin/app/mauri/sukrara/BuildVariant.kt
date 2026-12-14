@@ -74,6 +74,7 @@ internal object BuildVariant {
                     readyAt = SyntheticSource.readyAt(graph.app),
                     everyMinutes = SyntheticSource.every(graph.app),
                     backfillHours = SyntheticSource.hours(graph.app),
+                    level = SyntheticSource.level(graph.app),
                 )
             } else {
                 null

@@ -123,6 +123,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Reminds you to change the set (Android): the evening it's due at 20:00 and once more the next evening, with *Changed
   now*, *Snooze 1 h* and *Turn off*; your own reminders on the Pump page. A new reservoir with no set change asks
   once *Did you change the set too?* (*Yes, now* / *No, only insulin*).
+- Asks a pump user to check her set when a high won't come down (both apps): at 250 mg/dL or more, not coming down 90
+  min to 4 h after a bolus she gave, on a set past its first day, once per high, at notification volume: the site, the
+  tubing or pod, and ketones. Never a dose. *Set changed* and *Turn off* on the notification; Settings › Alerts turns it
+  back on.
   On a Garmin watch: active insulin and the pump's mode in the watch app's glance and page, active insulin in Sukrara
   Aura's treatment field, struck through (or grey) once the pump's data is old; amounts exactly as dosed there too.
 - Reads AAPS on the same phone too (Android, no internet needed, once its *External Companion Apps* plugin is on): active

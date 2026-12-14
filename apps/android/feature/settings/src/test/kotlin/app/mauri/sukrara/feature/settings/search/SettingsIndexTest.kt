@@ -251,7 +251,12 @@ class SettingsIndexTest {
             },
             // a pump user's Alerts page: its Alert sources row (SPEC §2), and the page with every note showing
             Scene("alerts (pump user)", SearchTarget.Page(SettingsRoute.Alerts)) {
-                AlertsSettingsContent(AlertsUi(AlertSettings(), AlertUiState(), sources = true), null, clock, AlertsActions()) {}
+                AlertsSettingsContent(
+                    AlertsUi(AlertSettings(), AlertUiState(), sources = true, highCheck = true),
+                    null,
+                    clock,
+                    AlertsActions(),
+                ) {}
             },
             Scene("alert sources", SearchTarget.Page(SettingsRoute.AlertSources)) {
                 AlertSourcesContent(

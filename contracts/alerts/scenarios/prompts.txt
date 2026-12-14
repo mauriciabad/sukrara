@@ -1,0 +1,160 @@
+# Pump users' prompts (docs/54 L3, SPEC §9): the unexplained-high checklist. `set day N` = her pump's set went in N days ago (day 0 = the day it went in), `set changed` = a new set now, `set unknown` = a pump user whose set Sukrara doesn't know; `swipe check` = she swipes it away; `highcheck=on|off` its switch (Settings, or the notification's Turn off). Expectations `Set check` (it asks) and `clear set_check` (format: SPEC §7)
+
+scenario A high that doesn't come down 90 min after her bolus, set on day 3: the checklist asks once, at notification volume
+settings very_high.repeat=60 high=off extremely_high=off
+sound
+ 0  set day 3, glucose 270  => Very high glucose
+ 1  insulin 3               => clear very_high
+61                          => Very high glucose · still high after insulin
+91                          => Set check
+121                         => Very high glucose · still high after insulin
+180
+
+scenario A high falling after her bolus: the insulin works, nothing asks
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 330
+ 1  insulin 4
+60  glucose 330 moving -1                               # 299 at 91, 250 at 140
+160
+
+scenario The fall stalls while still high: it asks once the readings stop coming down (10 mg/dL in 15 min)
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 300
+ 1  insulin 4
+60  glucose 300 moving -1
+100 glucose 260                                         # 15 min before it was 275, at 106 only 269
+106                         => Set check
+140
+
+scenario Not yet 90 min after her bolus: it waits; a second bolus waits again from the newest
+settings high=off very_high=off extremely_high=off
+ 0  set day 4, glucose 280
+ 1  insulin 3
+60  insulin 2                                           # the newest bolus: 90 min from here
+120                                                     # 119 min after the first: the newest is only 60 min old
+150                         => Set check
+170
+
+scenario The set on day 1: nothing asks (a new set is the least likely cause)
+settings high=off very_high=off extremely_high=off
+ 0  set day 1, glucose 280
+ 1  insulin 3
+200
+
+scenario A set changed this morning (day 0): nothing asks
+settings high=off very_high=off extremely_high=off
+ 0  set changed, glucose 280
+ 1  insulin 3
+200
+
+scenario Day 2 is the first day it asks
+settings high=off very_high=off extremely_high=off
+ 0  set day 2, glucose 280
+ 1  insulin 3
+91                          => Set check
+100
+
+scenario A pump user whose set Sukrara doesn't know: it asks (the set can't be ruled out)
+settings high=off very_high=off extremely_high=off
+ 0  set unknown, glucose 280
+ 1  insulin 3
+91                          => Set check
+100
+
+scenario Not a pump user: a high after insulin never asks about a set
+settings high=off very_high=off extremely_high=off
+ 0  glucose 280
+ 1  insulin 3
+200
+
+scenario Only automatic doses during the high: not after her insulin, nothing asks (SPEC §2 "Automatic doses")
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 280
+ 1  pump 0.6 carelink activationType=AUTOCORRECTION
+30  pump 0.5 carelink activationType=AUTOCORRECTION
+200
+
+scenario No bolus for 4 h: her insulin's action is over, nothing asks
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 200
+ 1  insulin 3
+245 glucose 280                                         # 244 min after the bolus: its action is over (4 h)
+280
+
+scenario Turned off: nothing asks
+settings high=off very_high=off extremely_high=off highcheck=off
+ 0  set day 3, glucose 280
+ 1  insulin 3
+200
+
+scenario Turned off from its notification: it goes, and nothing asks again
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 280
+ 1  insulin 3
+91                          => Set check
+95  set highcheck=off       => clear set_check
+200 insulin 2
+300
+
+scenario Repeated highs: once per high; the next high after one back under the high threshold asks again
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 280
+ 1  insulin 3
+91                          => Set check
+100 insulin 2                                           # the same high: it doesn't ask again
+120 glucose 200                                         # under 250, still high: the same high
+200 glucose 280
+290
+300 glucose 150             => clear set_check          # back under 180: the high is over
+360 glucose 280
+361 insulin 3
+451                         => Set check
+460
+
+scenario She changes the set: the checklist goes
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 280
+ 1  insulin 3
+91                          => Set check
+110 set changed             => clear set_check
+200
+
+scenario Swiped away: it stays away for the rest of the high, a restart too
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 280
+ 1  insulin 3
+91                          => Set check
+95  swipe check
+100 restart
+200
+
+scenario A restart while it is up shows it again without sound
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 280
+ 1  insulin 3
+91                          => Set check
+100 restart                 => resume set_check
+120
+
+scenario Mute all holds it; when Mute all ends it asks at once
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 280
+ 1  insulin 3
+80  mute all 2h
+200                         => Set check
+210
+
+scenario A HI counts as high; a HI that stays doesn't come down
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 401
+ 1  insulin 3
+91                          => Set check
+100
+
+scenario Her Alert sources: the pump rings, Sukrara is quiet: the checklist is shown without sound
+settings high=off very_high=off extremely_high=off rings=pump
+sound
+ 0  set day 3, glucose 280
+ 1  insulin 3
+91                          => Set check (silent)
+100

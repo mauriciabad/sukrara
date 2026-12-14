@@ -59,6 +59,19 @@ struct AlertsRangesPane: View {
                     Text(L10n.t("Where should your alarms ring?"))
                 }
             }
+            // SPEC §9: a high that won't come down after her bolus asks her to check the set and ketones (its
+            // notification's Turn Off lands here)
+            if SettingsModel.pumpOffered && (model.pumpUser || model.pumpState().source != nil) {
+                Section {
+                    Toggle(L10n.t("High that won't come down"), isOn: alertBinding(\.highCheck))
+                } footer: {
+                    Text(
+                        L10n.t(
+                            "After your bolus, asks you once to check the set and ketones when a high isn't coming down. Never a dose."
+                        )
+                    ).formFooter()
+                }
+            }
             nightSection
             // #39: the wearer's very low nobody answered on its phone, escalated to this Mac: only while their settings
             // apply (the wearer's alerts are mirrored), never where it does nothing (Appendix G finding 9)

@@ -18,9 +18,12 @@ import app.mauri.sukrara.alerts.AlertState
 import app.mauri.sukrara.alerts.AlertStatus
 import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.HighCheck
+import app.mauri.sukrara.alerts.HighCheckEffect
 import app.mauri.sukrara.alerts.PumpAlertEffect
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.PumpAlerts
+import app.mauri.sukrara.alerts.PumpSetNow
 import app.mauri.sukrara.alerts.QuietReason
 import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.alerts.SensorWindow
@@ -92,6 +95,8 @@ class AlertRuntime(
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     /** Whether the phone is locked now ([PhoneLock]): read at every ring, for the wrist (#248); unknown = locked. */
     private val locked: () -> Boolean = { true },
+    /** The unexplained-high checklist's notification (SPEC §9); null = not wired (it never asks). */
+    private val highCheckPresenter: HighCheckPresenter? = null,
 ) : AlertControls {
     private val mutex = Mutex()
     private var started = false
@@ -171,6 +176,10 @@ class AlertRuntime(
     private var pumpAlerts = PumpAlerts()
     private var pumpFeed: PumpAlarmsNow? = null
 
+    /** SPEC §9: the unexplained-high checklist on the wearer's own phone, and her pump's set (null = no pump). */
+    private var highCheck = HighCheck()
+    private var pumpSet: PumpSetNow? = null
+
     /** An update held back by the guard after a ring: when it may be posted (the runtime wakes then). */
     private var deferredAt: Long? = null
 
@@ -187,6 +196,7 @@ class AlertRuntime(
         remoteEvents: Flow<AlertEvent>,
         phoneLocked: Flow<Boolean> = emptyFlow(),
         pumpAlarms: Flow<PumpAlarmsNow?> = emptyFlow(),
+        pumpSet: Flow<PumpSetNow?> = emptyFlow(),
     ) {
         scope.launch { store.settings.collect { safely { onSettings(it) } } }
         scope.launch { wearerSettings.collect { safely { onWearerSettings(it) } } }
@@ -197,6 +207,7 @@ class AlertRuntime(
         scope.launch { remoteEvents.collect { safely { process(AlertInput.Remote(it)) } } }
         scope.launch { phoneLocked.filter { !it }.collect { safely { unlocked() } } }
         scope.launch { pumpAlarms.distinctUntilChanged().collect { safely { onPumpAlarms(it) } } }
+        scope.launch { pumpSet.distinctUntilChanged().collect { safely { onPumpSet(it) } } }
     }
 
     /**
@@ -224,6 +235,7 @@ class AlertRuntime(
             applyPump(pumpAlerts.clearAll())
             pumpAlerts = PumpAlerts()
             pumpFeed = null
+            applyHigh(highCheck.clearAll())
             firing.clear()
             lastFired.clear()
             mutedCards.clear()
@@ -386,6 +398,47 @@ class AlertRuntime(
         }
     }
 
+    /** The wearer's pump set as the checklist reads it (SPEC §9): null = not a pump wearer. */
+    internal suspend fun onPumpSet(set: PumpSetNow?) {
+        mutex.withLock {
+            ensureStarted()
+            pumpSet = set
+            highStep(now())
+            attempt(Step.Save) { save() }
+        }
+    }
+
+    /** The person swiped the checklist away (SPEC §9): it stays away for the rest of the high. */
+    suspend fun highCheckSeen() {
+        mutex.withLock {
+            ensureStarted()
+            highCheck.seen()
+            attempt(Step.Save) { save() }
+        }
+    }
+
+    /**
+     * SPEC §9 at [now]: the checklist on the wearer's own phone (this phone's own settings, her boluses, Mute all); on any
+     * other role it never asks (what was up goes).
+     */
+    private suspend fun highStep(now: Long) {
+        val m = machine ?: return
+        latest?.let(highCheck::reading)
+        val set = pumpSet.takeIf { m.role == AlertRole.WEARER }
+        applyHigh(highCheck.evaluate(own, set, doses.rapid, m.uiState(now).muteAllUntil, now, zone()))
+    }
+
+    private suspend fun applyHigh(effects: List<HighCheckEffect>) {
+        val p = highCheckPresenter ?: return
+        for (e in effects) {
+            when (e) {
+                is HighCheckEffect.Ask -> attempt(Step.Notify) { p.ask(silent = e.quiet) }
+                HighCheckEffect.Resume -> attempt(Step.Notify) { p.ask(silent = true) }
+                HighCheckEffect.Clear -> attempt(Step.Notify) { p.clear() }
+            }
+        }
+    }
+
     /** The person swiped a pump alarm away (SPEC §8): it stays away until its next ring. */
     suspend fun pumpSeen(kind: String) {
         mutex.withLock {
@@ -467,6 +520,8 @@ class AlertRuntime(
         // a follower's pump alarms still up show again without sound (a swiped one stays away)
         pumpAlerts = PumpAlerts(record.pump)
         applyPump(pumpAlerts.resume())
+        highCheck = HighCheck(record.highCheck)
+        applyHigh(highCheck.resume())
         val saved = record.machine ?: return emptyList()
         latest = saved.local.last
         role = if (saved.role == AlertRole.WEARER) AlertSide.Wearer else AlertSide.Stream
@@ -609,6 +664,8 @@ class AlertRuntime(
         reconcileMutedCards(now)
         // the pump alarms with this input's settings and Mute all (its end wakes the engine: SPEC §8)
         pumpStep(now)
+        // the unexplained-high checklist with this input's reading, boluses and settings (SPEC §9)
+        highStep(now)
         // a value on screen that turns late or stale needs a wake before the engine's own next check
         if (scheduled.isNotEmpty()) {
             val want = earliest(scheduled.last().at, valueStepAt(now))
@@ -891,6 +948,7 @@ class AlertRuntime(
                 dismissed = dismissed.toSet(),
                 wrist = onWrist.toSet(),
                 pump = pumpAlerts.snapshot(),
+                highCheck = highCheck.snapshot(),
             )
         }
         // the machine's settings already have no data off before monitoring started

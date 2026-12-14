@@ -44,6 +44,8 @@ data class AlertsUi(
      * the pump's settings, while she uses a pump, one is linked or she answered (an answer always has its row).
      */
     val sources: Boolean = false,
+    /** The unexplained-high checklist's switch shows (SPEC §9): this phone's own alerts, while she uses a pump. */
+    val highCheck: Boolean = false,
 ) {
     /**
      * The escalation rows only where they act (docs/44 Appendix G finding 9): the wearer's *tell followers* where this
@@ -195,7 +197,10 @@ class AlertsViewModel(
                         spec?.owner == true,
                 )
             }.combine(pumpShown) { ui, pump ->
-                ui.copy(sources = deps.pumpOffered && !ui.follower && (pump || ui.settings.rings.isNotEmpty()))
+                ui.copy(
+                    sources = deps.pumpOffered && !ui.follower && (pump || ui.settings.rings.isNotEmpty()),
+                    highCheck = deps.pumpOffered && !ui.follower && ui.owner && pump,
+                )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     fun setSeparate(on: Boolean) {

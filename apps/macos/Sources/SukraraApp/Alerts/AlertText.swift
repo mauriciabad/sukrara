@@ -215,6 +215,18 @@ struct AlertText: Equatable {
     var remindLess: String { language == .en ? "Remind Less" : "Avisar menos" }
     var remindAsUsual: String { language == .en ? "Remind as Usual" : "Avisar como siempre" }
     var unmute: String { language == .en ? "Unmute" : "Reactivar" }
+
+    // the unexplained-high checklist (contracts/alerts/SPEC.md §9): never a dose
+    var highCheckTitle: String { language == .en ? "Still high after your bolus" : "Sigue alta tras tu bolo" }
+    var highCheckBody: String {
+        language == .en
+            ? "Site: wet, sore, red, or the cannula out?\nTubing or pod: air, a kink, a leak?\n"
+                + "Ketones: test them, and follow your care team’s plan."
+            : "Zona: ¿mojada, dolorida, roja o la cánula fuera?\nTubo o pod: ¿aire, un pliegue, una fuga?\n"
+                + "Cetonas: mídelas y sigue el plan de tu equipo médico."
+    }
+    var highCheckChanged: String { language == .en ? "Set Changed" : "Equipo cambiado" }
+    var highCheckOff: String { language == .en ? "Turn Off" : "Desactivar" }
     var treatment: String { language == .en ? "Treatment" : "Tratamiento" }
     var update: String { language == .en ? "Update" : "Actualizar" }
 }

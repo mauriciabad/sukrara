@@ -2227,6 +2227,16 @@ pump* off (Settings › Pump: the answer is cleared, so no preset outlives the r
 page; it goes once she answers), close (for good; Android's *Undo* and Settings › *Show closed tips*), it goes by
 itself once answered; the Mac's *Choose…* (Settings › Alerts) / *Not Now* (for good). TalkBack reads each box as a
 check box with its state and its note; VoiceOver the Mac's check boxes.
+*The unexplained-high checklist* (L3, contracts/alerts/SPEC.md §9) → shown as its notification (Android `pump.care`,
+the Mac's own, *Still high after your bolus* with the site / tubing or pod / ketones lines; never a dose) and its
+switch's state in Settings › Alerts (*High that won't come down*, pump users only). Ways out: *Set changed* (logs a
+new set now: it goes; the set change has the lists' *Undo*), *Turn off* (the switch off; Settings › Alerts turns it
+on again), a swipe / dismissal (away for the rest of that high, a restart too), the high ending (a reading under the
+high alert's threshold: it goes by itself and may ask again in a later high), a set change from any place, the alerts
+switch off or *I use an insulin pump* off. Mute all holds it (it asks when Mute all ends, if still true); a restart
+shows it again without sound while it is up. Without the notification: the switch in Settings › Alerts (TalkBack /
+VoiceOver read it as a switch with its summary); the checklist itself is the notification's (expanded on Android).
+A follower never gets it, and a Mac that mirrors her phone leaves it to the phone.
 
 ## Metrics beside the value
 

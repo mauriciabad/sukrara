@@ -231,6 +231,8 @@ public struct AlertSettings: Equatable, Sendable {
     public var source = AlertSource.wearer
     /// Where her alarms ring (SPEC §2 "Alert sources"): each device's own, applied on her own devices only.
     public var rings: Set<AlertRinger> = []
+    /// The unexplained-high checklist (SPEC §9): each device's own, never mirrored.
+    public var highCheck = true
     /// A fact of the device running the rules, never stored: this is the wearer's own phone's run. Only there may carbs
     /// (#2) and a rise back into range (#193) quiet very low (SPEC §2); the wearer's run for the followers, every
     /// follower and this Mac keep alerting on very low.
@@ -326,7 +328,7 @@ extension AlertSettings: Codable {
         case v, on, alerts, muteAfterInsulin, muteFallingHigh, muteRisingLow, muteAfterCarbs, sounds,
             notificationActions
         case persistence
-        case night, escalation, pump, source, rings
+        case night, escalation, pump, source, rings, highCheck
     }
 
     private struct DynamicKey: CodingKey {
@@ -456,6 +458,7 @@ extension AlertSettings: Codable {
         if let p = root["pump"]?.string { pump = PumpAlertKind.decode(p) }
         if let s = root["source"]?.string.flatMap(AlertSource.init(rawValue:)) { source = s }
         if let r = root["rings"]?.string { rings = AlertRinger.parse(r) }
+        if let h = root["highCheck"]?.bool { highCheck = h }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -480,6 +483,7 @@ extension AlertSettings: Codable {
         try c.encode(PumpAlertKind.encode(pump), forKey: .pump)
         try c.encode(source, forKey: .source)
         try c.encode(AlertRinger.wire(rings), forKey: .rings)
+        try c.encode(highCheck, forKey: .highCheck)
     }
 
     private func encodeRule(

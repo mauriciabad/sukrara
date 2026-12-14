@@ -201,6 +201,8 @@ func applySetting(_ s: inout AlertSettings, _ kv: String) throws {
     case "night.from", "night.to":
         guard let m = Scenario.clockMinutes(v) else { throw ScenarioError.bad("not a time: \(kv)") }
         if k == "night.from" { s.night.from = m } else { s.night.to = m }
+    // SPEC §9: the unexplained-high checklist (Settings, or the notification's Turn Off)
+    case "highcheck": s.highCheck = v == "on"
     // SPEC §2 "Alert sources": where her alarms ring, joined by `+` (`none` = not answered)
     case "rings":
         let words = v == "none" ? [] : v.split(separator: "+").map(String.init)
@@ -473,6 +475,25 @@ func runScenario(_ sc: Scenario) throws -> [String] {
     /// The follower's Mute all end as an epoch s (`muteAllForever` = never ends).
     func epoch(_ d: Date) -> Int64 { d == muteAllForever ? Int64.max : Int64(d.timeIntervalSince1970) }
 
+    // SPEC §9: the unexplained-high checklist on her own device, and her pump's set (`set day N`, `set changed`,
+    // `set unknown`)
+    var highCheck = HighCheck()
+    var pumpSet: PumpSetNow?
+    func highSaw(_ effects: [HighCheckEffect]) {
+        for e in effects {
+            switch e {
+            case .ask(let quiet): record("Set check" + (sc.sound && quiet ? " (silent)" : ""))
+            case .resume: record("resume set_check")
+            case .clear: record("clear set_check")
+            }
+        }
+    }
+    func highEvaluate() {
+        let boluses = live().filter { $0.kind == .rapidInsulin }.map(\.at)
+        highSaw(
+            highCheck.evaluate(
+                s, pump: pumpSet, boluses: boluses, muteAllUntil: wearer.muteAllEnd(at: clock), now: clock, zone: utc))
+    }
     var glucose = 0.0
     /// `moving`: mg/dL a minute from `movingFrom` (scenario s) on.
     var moving: Double?
@@ -611,6 +632,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             case "unrelax": wearerDo(.remindAsUsual(try side(w[1])), answer: try side(w[1]) == .low)
             // the wearer's phone locks or unlocks; the person swipes its alert away (SPEC §1 "On the wrist")
             case "lock", "unlock": wearerWrist.lock(w[0] == "lock")
+            case "swipe" where w.count > 1 && w[1] == "check": highCheck.seen()
             case "swipe":
                 guard w.count > 1, let k = AlertKind(rawValue: w[1]) else {
                     throw ScenarioError.bad("unknown event: \(ev)")
@@ -654,6 +676,11 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                 case ("unrelax", let k): followerShow(follower.remindAsUsual(try side(k), at: real))
                 default: throw ScenarioError.bad("unknown event: \(ev)")
                 }
+            case "set" where w.count > 2 && w[1] == "day":
+                guard let n = Double(w[2]) else { throw ScenarioError.bad("unknown event: \(ev)") }
+                pumpSet = PumpSetNow(start: clock.addingTimeInterval(-n * 86400))
+            case "set" where w.count > 1 && w[1] == "changed": pumpSet = PumpSetNow(start: clock)
+            case "set" where w.count > 1 && w[1] == "unknown": pumpSet = PumpSetNow(start: nil)
             case "set":
                 for kv in w.dropFirst() where try !setTrend(kv) { try applySetting(&s, kv) }
                 both(.settings(s))
@@ -663,6 +690,10 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                     AlertEngine.Snapshot.decode(wearer.snapshot.encoded()), context: wearer.context, at: clock)
                 wearer = restarted
                 wearerEffects(resumed)
+                let saved = try JSONDecoder().decode(
+                    HighCheck.State.self, from: try JSONEncoder().encode(highCheck.state))
+                highCheck = HighCheck(saved)
+                highSaw(highCheck.resume())
                 // the followers' alerts stay as they are
                 shared =
                     AlertEngine.restore(
@@ -686,6 +717,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             let tr = annotated?.trend
             let rd = GlucoseSample(at: stamp, mgdl: mgdl, rate: tr?.rate, band: tr?.band, held: tr?.held)
             both(.reading(rd))
+            highCheck.reading(rd)
             var fr = rd
             fr.at = rd.at.addingTimeInterval(-offset)
             followerReading(fr)
@@ -697,6 +729,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             followerReading(wearer.context.latest)
         }
         followerExpire()
+        highEvaluate()
         tellWrist()
         func onScenarioTime(_ d: Date?) -> Int? { d.map { Int(($0.timeIntervalSince1970 - offset).rounded(.up)) } }
         timer = onScenarioTime(

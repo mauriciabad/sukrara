@@ -214,6 +214,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         contextMenu.updates = model.updates
         services.openPanel = { [weak statusItem] in statusItem?.showPanel() }
         services.updateSukrara = links.updateSukrara
+        services.setChangedNow = { [weak windows] in windows?.setChangedNow() }
         windows.follow.updateSukrara = links.updateSukrara
         windows.openPanel = { [weak statusItem] in statusItem?.showPanel() }
         // a notification's Treatment: only where Add Treatment can open, an answer to that side's alert (THE kinds' order

@@ -7,6 +7,7 @@ import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.alerts.AlertState
+import app.mauri.sukrara.alerts.HighCheckState
 import app.mauri.sukrara.alerts.PumpAlertsState
 import app.mauri.sukrara.alerts.SensorWindow
 import app.mauri.sukrara.core.data.settings.SchemaSettings
@@ -42,6 +43,8 @@ data class AlertRecord(
     val wrist: Set<AlertGroup> = emptySet(),
     /** A follower's pump alarms up (SPEC §8): the same alarm never rings twice, a swiped one stays away. */
     val pump: PumpAlertsState? = null,
+    /** The unexplained-high checklist (SPEC §9): asked in this high, up, swiped, and its recent readings. */
+    val highCheck: HighCheckState? = null,
 )
 
 /** [SensorWindow] as saved. */

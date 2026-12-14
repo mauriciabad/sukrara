@@ -51,6 +51,8 @@ final class AppServices: ServiceStarting {
     var openPanel: (() -> Void)?
     /// A follower's *No data* alarm's *Update* (docs/48): what the panel's *Update…* does.
     var updateSukrara: (() -> Void)?
+    /// The unexplained-high checklist's *Set Changed* (SPEC §9): logs a new set now.
+    var setChangedNow: (() -> Void)?
     let defaults: UserDefaults
     /// What this build's provisioning profile grants (none without one): Time Sensitive alarms and the
     /// data-protection keychain.
@@ -97,6 +99,13 @@ final class AppServices: ServiceStarting {
         guard s != alerts.settings else { return }
         alerts.settings(s)
         sounds?.sync(s)
+    }
+
+    /// The unexplained-high checklist's *Turn Off* (SPEC §9): its switch off in this Mac's own alert settings (the rules
+    /// follow through `settingsChanged`); Settings › Alerts turns it on again.
+    func highCheckOff() {
+        AlertSettingsStore(store: DefaultsSettingsStore(defaults: defaults)).update { $0.highCheck = false }
+        settingsChanged()
     }
 
     func wearerSettings(_ settings: WearerSettings?) {
@@ -151,6 +160,18 @@ final class AppServices: ServiceStarting {
                 notifier: notifier, wake: TaskWake())
             alerts = controller
             responder.handle = { [weak self] actionID, side, typed, firing in
+                // the unexplained-high checklist (SPEC §9): dismissed or clicked = away for the rest of the high
+                if side == Notifier.highCheckSide {
+                    switch actionID {
+                    case AlertNotificationIDs.highCheckChangedAction: self?.setChangedNow?()
+                    case AlertNotificationIDs.highCheckOffAction: self?.highCheckOff()
+                    case UNNotificationDefaultActionIdentifier:
+                        self?.alerts?.highCheckSeen()
+                        self?.openPanel?()
+                    default: self?.alerts?.highCheckSeen()
+                    }
+                    return
+                }
                 // a pump alarm (SPEC §8): dismissed or clicked = seen until its next ring; a click opens the panel
                 if let pump = side.flatMap(PumpAlertKind.init(rawValue:)) {
                     if actionID == UNNotificationDismissActionIdentifier
@@ -327,7 +348,9 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         let actionID = response.actionIdentifier
         // a pump alarm's kind (SPEC §8) rides in the side's place: its ids (`pump_…`) are no side's
         let info = response.notification.request.content.userInfo
-        let side = (info[Notifier.sideKey] as? String) ?? (info[Notifier.pumpKey] as? String)
+        let side =
+            (info[Notifier.sideKey] as? String) ?? (info[Notifier.pumpKey] as? String)
+            ?? (info[Notifier.highCheckKey] as? String)
         let typed = (response as? UNTextInputNotificationResponse)?.userText
         let firing = response.notification.request.content.userInfo[Notifier.firingKey] as? String
         await MainActor.run { handle?(actionID, side, typed, firing) }

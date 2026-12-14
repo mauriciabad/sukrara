@@ -26,6 +26,20 @@ public enum PumpDays {
     /// "3d", "0d", "−1d".
     public static func text(_ left: Int) -> String { (left < 0 ? PumpAmount.minus : "") + "\(abs(left))d" }
 
+    /// The day (epoch day) the set and the sensor are both due (contracts/pump/README.md "Set days", cases/days.json
+    /// `sameDay`): the set's due day (day 0 + `lifeDays`) is the pump day the sensor ends, and that day is today or
+    /// later; nil = another day, or one of them unknown.
+    public static func sameDay(
+        start: Int64?, lifeDays: Int?, sensorEnd: Int64?, now: Int64, dayStartMin: Int, zone: TimeZone
+    ) -> Int64? {
+        guard let start, let lifeDays, let sensorEnd else { return nil }
+        let due = dayOf(start, dayStartMin: dayStartMin, zone: zone) + Int64(lifeDays)
+        guard due == dayOf(sensorEnd, dayStartMin: dayStartMin, zone: zone),
+            due >= dayOf(now, dayStartMin: dayStartMin, zone: zone)
+        else { return nil }
+        return due
+    }
+
     /// Days since 1970-01-01 of a civil date (Howard Hinnant's days_from_civil).
     static func epochDay(_ y0: Int, _ m: Int, _ d: Int) -> Int64 {
         let y = m <= 2 ? y0 - 1 : y0

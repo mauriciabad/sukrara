@@ -10,6 +10,7 @@ import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
+import app.mauri.sukrara.alerts.PumpSetNow
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.data.history.FillMemory
 import app.mauri.sukrara.core.data.libreview.email
@@ -650,6 +651,17 @@ class AppGraph(
                         val c = SetReminderSettings.flow(data.settings).first()
                         SetReminderSettings.set(data.settings, c.copy(on = false))
                     }
+                },
+            // the unexplained-high checklist (contracts/alerts/SPEC.md §9): her own glucose with a pump (she said so, or
+            // one is linked or a set is logged) and when the set went in
+            pumpSet =
+                flow {
+                    ready.await()
+                    emitAll(
+                        combine(setCareInputs(), data.settings.flow(GraphSettings.Pump.User)) { i, user ->
+                            if (i.wearer && (user || i.site != null)) PumpSetNow(i.site?.start) else null
+                        },
+                    )
                 },
         )
     }

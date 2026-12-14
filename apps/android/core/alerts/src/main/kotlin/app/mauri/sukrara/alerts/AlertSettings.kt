@@ -176,6 +176,8 @@ data class AlertSettings(
     val source: AlertSource = AlertSource.WEARER,
     /** Where her alarms ring (SPEC §2 "Alert sources"): each device's own, applied on her own devices only. */
     val rings: Set<AlertRinger> = emptySet(),
+    /** The unexplained-high checklist (SPEC §9): each device's own, never mirrored. */
+    val highCheck: Boolean = true,
     /**
      * A fact of the device running the rules, never stored: this is the wearer's own phone's run. Only there may carbs
      * (#2) and a rise back into range (#193) quiet very low (SPEC §2); its run for the followers, every follower and the

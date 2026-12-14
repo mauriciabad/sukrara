@@ -11,7 +11,8 @@ import app.mauri.sukrara.monitor.runAsync
 
 /**
  * The set reminder's and the reservoir prompt's buttons (non-exported; immutable PendingIntents): *Changed now*,
- * *Snooze 1 h*, *Turn off*, *Yes, now*, *No, only insulin*. They work from the lock screen without opening the app.
+ * *Snooze 1 h*, *Turn off*, *Yes, now*, *No, only insulin*; the unexplained-high checklist's *Set changed* (the same as
+ * *Changed now*), *Turn off* and swipe. They work from the lock screen without opening the app.
  */
 class SetCareReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -20,7 +21,20 @@ class SetCareReceiver : BroadcastReceiver() {
     ) {
         val action = intent.action ?: return
         runAsync(action) {
-            val care = context.awaitAlertsModule()?.setCare ?: return@runAsync
+            val alerts = context.awaitAlertsModule() ?: return@runAsync
+            // the unexplained-high checklist (contracts/alerts/SPEC.md §9): its switch and its swipe
+            when (action) {
+                HIGH_CHECK_OFF -> {
+                    alerts.highCheckOff()
+                    return@runAsync
+                }
+
+                HIGH_CHECK_SEEN -> {
+                    alerts.runtime.highCheckSeen()
+                    return@runAsync
+                }
+            }
+            val care = alerts.setCare ?: return@runAsync
             when (action) {
                 CHANGED -> care.changedNow()
                 SNOOZE -> care.snooze()
@@ -37,5 +51,7 @@ class SetCareReceiver : BroadcastReceiver() {
         const val OFF = "app.mauri.sukrara.set.OFF"
         const val REFILL_SET = "app.mauri.sukrara.set.REFILL_SET"
         const val REFILL_ONLY = "app.mauri.sukrara.set.REFILL_ONLY"
+        const val HIGH_CHECK_OFF = "app.mauri.sukrara.set.HIGH_CHECK_OFF"
+        const val HIGH_CHECK_SEEN = "app.mauri.sukrara.set.HIGH_CHECK_SEEN"
     }
 }

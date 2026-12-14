@@ -299,7 +299,9 @@ public final class AppModel {
     /// Her set settings (Sets I use, *A new set is*, her own length): this Mac's own, never mirrored (`PumpSets`).
     var setConfig = SetConfig()
     /// *I use an insulin pump* on this Mac (`pump.user`): *Set changed* is offered while it is on or a pump is attached.
-    var pumpUser = false
+    var pumpUser = false {
+        didSet { if pumpUser != oldValue { feedHighCheck() } }
+    }
     /// The widgets' card settings: the same, with the Widgets place's own time shown and sensor time left.
     var widgetGraph = GraphConfig() {
         didSet {
@@ -415,7 +417,9 @@ public final class AppModel {
 
     /// THE pump hub's state (docs/54 A2; contracts/pump/README.md "The hub"): the chosen source's status and series.
     /// Every pump surface reads it, with `pump.now(…)` for the A1 logic at its own moment.
-    private(set) var pump = PumpState.none
+    private(set) var pump = PumpState.none {
+        didSet { feedHighCheck() }
+    }
     /// Every attached pump source's feed (`attachPump`); `pump` is its pick.
     @ObservationIgnored private var pumpHub = PumpHub()
     @ObservationIgnored private var pumpTasks: [String: Task<Void, Never>] = [:]
@@ -1092,6 +1096,20 @@ public final class AppModel {
             })
         marks = CardAlertsMapping.marks(shown)
         treatments = shown
+        feedHighCheck()
+    }
+
+    /// The unexplained-high checklist's pump (SPEC §9): she uses one (said so, or one is attached) and when the set went
+    /// in (the newer of the pump's own change and her *Set changed*; nil = not known).
+    private func feedHighCheck() {
+        guard pumpLinked else {
+            alerts?.setPumpSet(nil)
+            return
+        }
+        let pumpStart = pump.parts.filter { $0.kind == .site }.map(\.start).max()
+        let logged = siteEntries.filter { !$0.deleted }.map(\.t).max()
+        let start = [pumpStart, logged].compactMap { $0 }.max()
+        alerts?.setPumpSet(PumpSetNow(start: start.map { Date(timeIntervalSince1970: TimeInterval($0)) }))
     }
 
     /// The card's sensor life and the alert rules' sensor window follow the monitored source.

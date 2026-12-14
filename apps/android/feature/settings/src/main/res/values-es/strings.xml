@@ -1245,4 +1245,6 @@
     <string name="st_guide_chart_parts">Las piezas de tu bomba sobre los días del sensor: batería, insulina restante y días del set.</string>
     <string name="st_pump_sets">Equipos y recordatorios</string>
     <string name="st_pump_sets_summary">Los equipos que usas y cuándo cambiarlos</string>
+    <string name="st_high_check">Alta que no baja</string>
+    <string name="st_high_check_summary">Tras tu bolo, te pide revisar el equipo y las cetonas</string>
 </resources>

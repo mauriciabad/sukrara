@@ -1,6 +1,38 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "High that won't come down" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High that won't come down"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alta que no baja"
+          }
+        }
+      }
+    },
+    "After your bolus, asks you once to check the set and ketones when a high isn't coming down. Never a dose." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After your bolus, asks you once to check the set and ketones when a high isn't coming down. Never a dose."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras tu bolo, te pide una vez revisar el equipo y las cetonas cuando una alta no baja. Nunca una dosis."
+          }
+        }
+      }
+    },
     "Couldn't reach EasyView" : {
       "localizations" : {
         "en" : {

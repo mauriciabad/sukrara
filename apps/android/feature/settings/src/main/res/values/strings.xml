@@ -1257,4 +1257,6 @@
     <string name="st_guide_chart_parts">Your pump\'s parts over the sensor\'s days: battery, insulin left and the set\'s days.</string>
     <string name="st_pump_sets">Sets and reminders</string>
     <string name="st_pump_sets_summary">The sets you use and when to change them</string>
+    <string name="st_high_check">High that won\'t come down</string>
+    <string name="st_high_check_summary">After your bolus, asks you to check the set and ketones</string>
 </resources>

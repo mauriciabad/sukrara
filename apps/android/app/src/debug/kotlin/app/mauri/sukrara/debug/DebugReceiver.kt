@@ -88,7 +88,7 @@ object DebugFakes {
 
     /**
      * `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei every 5]
-     * [--ei hours 40] [--ei history 90]`: the synthetic wearer source replaces the sensor (and makes this
+     * [--ei hours 40] [--ei history 90] [--ei level 280]`: the synthetic wearer source replaces the sensor (and makes this
      * phone the wearer if setup hasn't chosen a role), or goes away again. `cycle` puts "now" at minute M of the curve's
      * 3-hour cycle (135 = its lowest point, 45 mg/dL; 45 = its highest); `endsInMin` makes the sensor end N minutes from now
      * (the sensor-end warning shows from 6 h before); `warmupMin` makes it a new sensor warming up for W more minutes (no
@@ -96,7 +96,8 @@ object DebugFakes {
      * readings (5: a MiniMed-like source), `hours` = the backfill (40: a new source's first days; default three days),
      * `history` = days of the same curve stored straight into the history before the backfill, as an import would (90:
      * the glucose report's longest period; 1095: three years, the long-history measure with `HISTORY_BENCH`; through the
-     * hub, weeks of readings take minutes). The monitoring service
+     * hub, weeks of readings take minutes), `level` = a flat value instead of the curve (a high that stays: the
+     * unexplained-high checklist, contracts/alerts/SPEC.md §9). The monitoring service
      * restarts with the
      * new source; from the background Android may refuse that start (then "Monitoring stopped" shows: open the app).
      */
@@ -139,6 +140,7 @@ object DebugFakes {
                 readyAt = readyAt,
                 every = every,
                 hours = hours,
+                level = intent.getIntExtra("level", 0).coerceIn(0, 400),
             )
             if (on) graph.source.update { if (it.spec == null) SourceRecord.of(SourceSpec.YourSensor) else it }
             context.stopService(Intent(context, MonitoringService::class.java))

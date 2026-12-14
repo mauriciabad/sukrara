@@ -635,6 +635,8 @@ object SettingsIndex {
                 DsR.string.ds_rings_sukrara to null,
                 pumpOnly = true,
             )
+            // the unexplained-high checklist's switch (SPEC §9), beside Alert sources
+            rows(alerts, null, R.string.st_high_check to R.string.st_high_check_summary, pumpOnly = true, seen = Seen.Wearer)
             // each alert's row opens its page
             for ((kind, group) in kindGroups) pageRow(SettingsRoute.AlertKindPage(kind), group)
             pageRow(SettingsRoute.NightAlerts, null, R.string.st_night_use_summary)
