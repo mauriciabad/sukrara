@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
@@ -141,6 +142,47 @@ class HistoryFillTest {
                 )
             assertEquals(c.str("name"), c.getValue("expect").jsonPrimitive.boolean, HistoryFill.due(memory, now))
         }
+    }
+
+    @Test
+    fun `what a fill reads next`() {
+        val now = Instant.parse("2026-12-13T12:00:00Z")
+        for (e in contract.getValue("plan").jsonArray) {
+            val c = e.jsonObject
+            val m = c.getValue("memory").jsonObject
+            val ago = m.getValue("triedAgoMinutes").jsonPrimitive.intOrNull
+            var memory =
+                FillMemory(
+                    "https://ns.example.org",
+                    off = m.getValue("off").jsonPrimitive.boolean,
+                    failures = m.getValue("failures").jsonPrimitive.int,
+                    triedAt = ago?.let { (now - Duration.ofMinutes(it.toLong())).epochSecond } ?: 0,
+                    whole = m.getValue("whole").jsonPrimitive.boolean,
+                    wholeTo =
+                        m
+                            .getValue("wholeTo")
+                            .jsonPrimitive.contentOrNull
+                            ?.let { Instant.parse(it).epochSecond } ?: 0,
+                )
+            if (c["ask"]?.jsonPrimitive?.boolean == true) memory = HistoryFill.ask(memory, now)
+            val x = c.getValue("expect").jsonObject
+            val want =
+                when (x.str("read")) {
+                    "none" -> FillPlan.None
+                    "missing" -> FillPlan.Missing
+                    else -> FillPlan.Whole(Instant.parse(x.str("until")))
+                }
+            assertEquals(c.str("name"), want, HistoryFill.plan(memory, c.getValue("own").jsonPrimitive.boolean, now))
+        }
+    }
+
+    @Test
+    fun `a read-back of everything keeps where it got to, the second holding it read again`() {
+        val m = HistoryFill.reached(FillMemory("s"), Instant.ofEpochMilli(1_700_000_000_123))
+        assertEquals(1_700_000_001L, m.wholeTo)
+        assertEquals(1_700_000_000L, HistoryFill.reached(FillMemory("s"), Instant.ofEpochMilli(1_700_000_000_000)).wholeTo)
+        val done = HistoryFill.wholeDone(m.copy(failures = 2))
+        assertEquals(FillMemory("s", whole = true), done)
     }
 
     @Test

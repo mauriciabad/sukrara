@@ -1008,6 +1008,15 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   Tidepool's *Glucose and treatments from Nightscout* is off (*your site may send them to Tidepool itself, and twice
   would count double*); Health Connect, Sukrara followers (your glucose) and Sukrara Aura get it; app broadcasts don't
   (they carry a Libre 3's reading). Someone else's site: nothing is shared or uploaded. A Mac on its own uploads nothing.
+- **Everything comes back by itself, once** (#299, both apps; `HistoryFill.plan`, contracts/history/fill.json `plan`):
+  your own site's first read (at setup, a new site, a first connect after an update) is followed by a read-back of
+  everything the site has, newest first, a page of 1000 every second at most, back to its first reading. It goes on
+  where it got to after the app ended (30 minutes after its start at the soonest: never a restart loop; Android keeps
+  its place a page behind what was handed on, the Mac at each 10,000 readings stored), after a failure (the back-off
+  below) or a *Stop* (sticks; the person's ask continues it). A full page of this install's own uploads still leads further
+  back. Once it reached the first reading, only missing days come back by themselves; the person's *Bring back your
+  history* reads everything again. The Mac: a new round (Try Again, a treatment written, the network back) lets it go
+  on at once, never as a stop.
 - **Missing days come back by themselves** (#299, both apps; THE rule `HistoryFill`, contracts/history/fill.json):
   after each read that worked, the days of the last 90 (the fill's look-back: it never asks for older ones by itself)
   whose part older than the live 24 hours holds under 80 % of its 5-minute stretches are read back from the site, only
@@ -1018,12 +1027,13 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   apart; another site starts over. Android: your own site only (someone else's never fills by itself); home re-reads
   its older days when a read-back brought readings. The Mac never asks whose glucose (`source.person` is Android's), so
   it fills the last 90 days for the site it reads; the panel's history is read again when a read-back ends. Setup's *Bring
-  your history back* for your own site is *Your history is coming back* ("Your last 90 days come back from your
-  Nightscout site by themselves…", *Continue* only).
+  your history back* for your own site is *Your history is coming back* ("Everything your Nightscout site has comes back
+  by itself: the last days first, then years if it has them…", *Continue* only).
 - **Settings › Source › Nightscout** (Android `NightscoutSourceRows`, Mac `NightscoutRows`): *Site* (the host; opens
   Connect), the status (*Sign in again* / *Try again* where the person can act, else the line), *Treatments both ways*,
   *Open Nightscout* (the site in the browser, never the token), *Bring back your history* (Android, yours: every
-  reading the site has, #302, newest first, a page of 1000 every second at most until the site's first reading; its
+  reading the site has, #302, newest first, a page of 1000 every second at most until the site's first reading, or on
+  from where a stopped one got to; its
   summary is the fill's state: *Missing days come back by themselves*, *Bringing back readings: back to 3 Mar 2025 · tap
   to stop* (the oldest reading it got back to; a tap stops it, what came stays), *Stopped: tap to continue*, *Your
   site didn't answer: it tries again later*), Mac *History* (the same states, with *Bring Back Your History*, or
@@ -1045,8 +1055,10 @@ site* back). Live / Late: nothing to do. Nothing new / no glucose yet: *Open Nig
 look; clears with the next reading. No internet / asked to wait: clear by themselves. No answer: *Try again* / *Site*.
 Signed out: *Sign in again* (home, Settings › Source; Connect with the address filled). Treatments both ways: on / off
 any time; read-only → a new token or off and on. A site entry: read-only here, changed on the site. History:
-*filling by itself* → running (Android: the row, a tap stops; Mac: *Stop*) → filled, *stopped* (sticks; *Bring back your
-history* / *Bring Back Your History* or home's tip continue) or *retrying* (by itself later, or the same buttons now); your
+the first read of everything → running (Android: the row, a tap stops; Mac: *Stop*) → *filling by itself*, *stopped*
+(sticks; *Bring back your history* / *Bring Back Your History* or home's tip continue from where it got to) or
+*retrying* (by itself later from where it got to, or the same buttons now); the app ending mid-way → it goes on by
+itself 30 minutes after its start. Then *filling by itself* → running → filled, stopped or retrying, as above; your
 own site only on Android. Upload to the same site: paused with its reason; a different site resumes it. Leaving
 Nightscout: Settings › Source › *Where it comes from* (the site and token stay for coming back). Mac: *Do you have
 Sukrara on your phone?* → either card → Back → Welcome; Settings › Source changes it later. TalkBack / VoiceOver read

@@ -412,9 +412,74 @@ class NightscoutSourceTest {
     // MARK: the automatic fill (#299)
 
     @Test
+    fun `your own new site brings back everything it has by itself once, then only missing days`() =
+        runBlocking {
+            ranged = true
+            val s = source(connect(), own = true)
+            val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
+            val f = withTimeout(20_000) { state.data.first { it.fill.whole } }.fill
+            assertEquals(0L, f.wholeTo)
+            // newest first, from where the live 24 hours start back to the site's first reading
+            assertEquals((now - Duration.ofHours(24)).toEpochMilli(), pulls().first().second)
+            assertTrue(pulls().size > 30)
+            assertTrue(
+                withTimeout(10_000) {
+                    while (stored.none { it.t <= firstOnSite + Duration.ofHours(1) }) kotlinx.coroutines.delay(50)
+                    true
+                },
+            )
+            // only the last 90 days settle, never the years
+            val today = LocalDate.of(2026, 11, 18).toEpochDay()
+            assertTrue(f.settled.isNotEmpty() && f.settled.keys.all { it > today - 90 })
+            // later reads ask for nothing: the whole history came back once
+            val pages = pulls().size
+            val asked = requests.size
+            clock.instant = now + Duration.ofHours(1)
+            s.kick()
+            withTimeout(10_000) { while (requests.size == asked) kotlinx.coroutines.delay(50) }
+            kotlinx.coroutines.delay(500)
+            assertEquals(pages, pulls().size)
+            job.cancel()
+        }
+
+    @Test
+    fun `a read-back of everything cut short by the app ending goes on where it got to, not before 30 minutes`() =
+        runBlocking {
+            ranged = true
+            val a = connect()
+            val first = source(a, own = true)
+            var pages = 0
+            lateinit var job: kotlinx.coroutines.Job
+            onPull = { if (++pages == 4) job.cancel() }
+            job = launch(Dispatchers.IO) { first.readings.collect { stored += it } }
+            job.join()
+            onPull = {}
+            val cut = state.data.first().fill
+            assertTrue("${cut.wholeTo}", cut.wholeTo > 0 && !cut.whole && !cut.off && cut.failures == 0)
+            // a page behind the last one handed on, never ahead of what was read
+            assertTrue(cut.wholeTo * 1000 >= pulls().last().second)
+            val before = pulls().size
+            // the app starts again 10 minutes later: the glucose comes, the read-back waits
+            clock.instant = now + Duration.ofMinutes(10)
+            val again = source(a, own = true)
+            val asked = requests.size
+            val job2 = launch(Dispatchers.IO) { again.readings.collect { stored += it } }
+            withTimeout(10_000) { while (requests.size == asked) kotlinx.coroutines.delay(50) }
+            kotlinx.coroutines.delay(500)
+            assertEquals(before, pulls().size)
+            // 30 minutes after it started: it goes on from where it got to, and ends at the site's first reading
+            clock.instant = now + Duration.ofMinutes(31)
+            again.kick()
+            withTimeout(20_000) { state.data.first { it.fill.whole } }
+            assertEquals(cut.wholeTo * 1000, pulls()[before].second)
+            job2.cancel()
+        }
+
+    @Test
     fun `your own site's missing days come back by themselves after the live read, only those days, never twice`() =
         runBlocking {
             ranged = true
+            wholeDone()
             hold(now - Duration.ofDays(91), now, Instant.parse("2026-11-10T00:00:00Z")..Instant.parse("2026-11-12T23:59:00Z"))
             val s = source(connect(), own = true)
             val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
@@ -449,6 +514,11 @@ class NightscoutSourceTest {
             job.cancel()
         }
 
+    /** The site's whole history came back once already: only missing days by themselves. */
+    private suspend fun wholeDone() {
+        state.update { it.copy(fill = it.fill.copy(account = NightscoutSite.parse(root).root, whole = true)) }
+    }
+
     @Test
     fun `a stop sticks until the person brings the history back by hand`() =
         runBlocking {
@@ -467,11 +537,18 @@ class NightscoutSourceTest {
             withTimeout(10_000) { while (requests.size == asked) kotlinx.coroutines.delay(50) }
             kotlinx.coroutines.delay(500)
             assertEquals(1, pulls().size)
-            // *Bring back your history*: everything the site has, and the fill is on again
+            // *Bring back your history*: it goes on where the stop left it, to everything the site has; the fill is on again
+            val stoppedAt =
+                state.data
+                    .first()
+                    .fill.wholeTo
+            assertTrue(stoppedAt > 0)
             s.pullHistory()
-            val after = withTimeout(10_000) { state.data.first { !it.fill.off && it.pullFromS == 0L && it.fill.settled.isNotEmpty() } }
+            val after = withTimeout(10_000) { state.data.first { !it.fill.off && it.fill.whole && it.fill.settled.isNotEmpty() } }
             assertEquals(0, after.fill.failures)
+            assertEquals(0L, after.fill.wholeTo)
             assertTrue(pulls().size > 1)
+            assertEquals(stoppedAt * 1000, pulls()[1].second)
             // #302: back to the site's first reading, past the 90 days; only those 90 days settle
             assertTrue(pulls().minOf { it.first } <= firstOnSite.toEpochMilli())
             assertTrue(

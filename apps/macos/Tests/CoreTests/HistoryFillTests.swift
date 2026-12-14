@@ -86,6 +86,38 @@ import Testing
         }
     }
 
+    @Test func whatAFillReadsNext() {
+        let now = Self.date("2026-12-13T12:00:00Z")
+        for c in Self.list("plan") {
+            let m = c["memory"] as! [String: Any]
+            let ago = m["triedAgoMinutes"] as? Int
+            var memory = FillMemory(
+                account: "https://ns.example.org", off: m["off"] as! Bool, failures: m["failures"] as! Int,
+                triedAt: ago.map { now.timeIntervalSince1970 - Double($0) * 60 } ?? 0, whole: m["whole"] as! Bool,
+                wholeTo: (m["wholeTo"] as? String).map { Self.date($0).timeIntervalSince1970 } ?? 0)
+            if c["ask"] as? Bool == true { memory = HistoryFill.ask(memory, now: now) }
+            let x = c["expect"] as! [String: Any]
+            let want: FillPlan =
+                switch x["read"] as! String {
+                case "none": .none
+                case "missing": .missing
+                default: .whole(until: Self.date(x["until"] as! String))
+                }
+            #expect(HistoryFill.plan(memory, own: c["own"] as! Bool, now: now) == want, "\(c["name"] ?? "")")
+        }
+    }
+
+    @Test func aReadBackOfEverythingKeepsWhereItGotTo() {
+        let m = HistoryFill.reached(FillMemory(account: "s"), Date(timeIntervalSince1970: 1_700_000_000.123))
+        #expect(m.wholeTo == 1_700_000_001)
+        #expect(
+            HistoryFill.reached(FillMemory(account: "s"), Date(timeIntervalSince1970: 1_700_000_000)).wholeTo
+                == 1_700_000_000)
+        var failed = m
+        failed.failures = 2
+        #expect(HistoryFill.wholeDone(failed) == FillMemory(account: "s", whole: true))
+    }
+
     @Test func whichDaysAnAskSettles() {
         for c in Self.list("settle") {
             let zone = TimeZone(identifier: c["zone"] as! String)!

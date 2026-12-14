@@ -4,7 +4,8 @@
 import Foundation
 
 /// What the automatic history fill remembers (#299): the site it is about, the days already asked, the person's
-/// *Stop*, its back-off. Kept in the Nightscout source's `state.json`.
+/// *Stop*, its back-off, and how far its one read-back of everything has got. Kept in the source's own state (the
+/// Nightscout source's `state.json`).
 public struct FillMemory: Codable, Equatable, Sendable {
     /// The site (its root) this memory is about; another starts over.
     public var account: String
@@ -18,10 +19,15 @@ public struct FillMemory: Codable, Equatable, Sendable {
     public var triedAt: TimeInterval
     /// Days asked (`yyyy-MM-dd`) → when (epoch s): one asked under `retryOpen` ago isn't asked again yet.
     public var asked: [String: TimeInterval]
+    /// The source's whole history came back once, to its first reading (`HistoryFill.plan`): missing days only after.
+    public var whole: Bool
+    /// A read-back of everything under way: the epoch s it got back to (what is older comes next; kept through the
+    /// app ending, a failure and a stop); 0 = none under way.
+    public var wholeTo: TimeInterval
 
     public init(
         account: String = "", settled: [String: Int] = [:], off: Bool = false, failures: Int = 0,
-        triedAt: TimeInterval = 0, asked: [String: TimeInterval] = [:]
+        triedAt: TimeInterval = 0, asked: [String: TimeInterval] = [:], whole: Bool = false, wholeTo: TimeInterval = 0
     ) {
         self.account = account
         self.settled = settled
@@ -29,6 +35,8 @@ public struct FillMemory: Codable, Equatable, Sendable {
         self.failures = failures
         self.triedAt = triedAt
         self.asked = asked
+        self.whole = whole
+        self.wholeTo = wholeTo
     }
 
     public init(from decoder: Decoder) throws {
@@ -39,7 +47,19 @@ public struct FillMemory: Codable, Equatable, Sendable {
         failures = try c.decodeIfPresent(Int.self, forKey: .failures) ?? 0
         triedAt = try c.decodeIfPresent(TimeInterval.self, forKey: .triedAt) ?? 0
         asked = try c.decodeIfPresent([String: TimeInterval].self, forKey: .asked) ?? [:]
+        whole = try c.decodeIfPresent(Bool.self, forKey: .whole) ?? false
+        wholeTo = try c.decodeIfPresent(TimeInterval.self, forKey: .wholeTo) ?? 0
     }
+}
+
+/// What a fill reads next (`HistoryFill.plan`, fill.json `plan`).
+public enum FillPlan: Equatable, Sendable {
+    /// Nothing now (not due, stopped, someone else's source not asked for).
+    case none
+    /// The missing days of the look-back (`HistoryFill.missing`).
+    case missing
+    /// Everything the source has older than `until`, newest first.
+    case whole(until: Date)
 }
 
 /// What the automatic fill is doing, for Settings › Source.
@@ -95,6 +115,45 @@ public enum HistoryFill {
         if since < minGap { return false }
         if m.failures == 0 { return true }
         return since >= backOff[min(m.failures, backOff.count) - 1]
+    }
+
+    /// What a source that keeps more than the look-back (Nightscout) reads next, when `due`: a read-back of everything
+    /// under way goes on where it got to (`wholeTo`); an `own` source's whole history once, from where the live window
+    /// starts; then only the missing days. Not `own`: nothing by itself (the Mac's Nightscout source is always its own:
+    /// it never asks whose).
+    public static func plan(_ m: FillMemory, own: Bool, now: Date) -> FillPlan {
+        guard due(m, now: now) else { return .none }
+        if m.wholeTo > 0 { return .whole(until: Date(timeIntervalSince1970: m.wholeTo)) }
+        guard own else { return .none }
+        return m.whole ? .missing : .whole(until: now.addingTimeInterval(-live))
+    }
+
+    /// The person's *Bring Back Your History* at `now`: their stop and the back-off are lifted (it starts now), and a
+    /// read-back of everything goes on where it got to, else starts from where the live window starts.
+    public static func ask(_ m: FillMemory, now: Date) -> FillMemory {
+        var out = m
+        out.off = false
+        out.failures = 0
+        out.triedAt = 0
+        if out.wholeTo <= 0 { out.wholeTo = now.timeIntervalSince1970 - live }
+        return out
+    }
+
+    /// `m` with a read-back of everything got back to `t` (rounded up to the second: the second holding it is read
+    /// again).
+    public static func reached(_ m: FillMemory, _ t: Date) -> FillMemory {
+        var out = m
+        out.wholeTo = ceil(t.timeIntervalSince1970)
+        return out
+    }
+
+    /// `m` after a read-back of everything reached the source's first reading.
+    public static func wholeDone(_ m: FillMemory) -> FillMemory {
+        var out = m
+        out.whole = true
+        out.wholeTo = 0
+        out.failures = 0
+        return out
     }
 
     /// The missing days of the `days` up to today (oldest first, `yyyy-MM-dd`) from the stretches held per epoch hour.

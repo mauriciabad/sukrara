@@ -623,7 +623,7 @@
     <string name="sh_setup_site_waiting">Esperando la primera lectura de tu sitio…</string>
     <string name="sh_setup_site_change">Cambiar de sitio</string>
     <string name="sh_setup_site_keep">Mantener este sitio</string>
-    <string name="sh_setup_history_site_coming">Tus últimos 90 días vuelven solos desde tu sitio de Nightscout. Aparecen en tu gráfico e informes en unos minutos.</string>
+    <string name="sh_setup_history_site_coming">Todo lo que tiene tu sitio de Nightscout vuelve solo: primero los últimos días, luego años si los tiene. Aparecen en tu gráfico e informes según llegan.</string>
     <string name="sh_link_keep_title">¿Seguir siguiendo a %1$s?</string>
     <string name="sh_link_keep_title_yours">¿Seguir siguiendo tu otro móvil?</string>
     <string name="sh_link_keep_title_unnamed">¿Seguir siguiendo este Sukrara?</string>

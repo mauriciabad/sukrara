@@ -11,8 +11,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * What the automatic fill remembers (in [CareLinkImportProgress], #299): whose CareLink it is about, the days CareLink
- * was already asked for, the person's *Stop*, and its back-off.
+ * What the automatic fill remembers (#299; CareLink's in [CareLinkImportProgress], Nightscout's in the source's state):
+ * whose account or site it is about, the days already asked for, the person's *Stop*, its back-off, and (a source that
+ * keeps more than [HistoryFill]'s look-back: Nightscout) how far its one read-back of everything has got.
  */
 @Serializable
 data class FillMemory(
@@ -31,7 +32,26 @@ data class FillMemory(
     val triedAt: Long = 0,
     /** Days asked (epoch day) → when (epoch s): one asked under [HistoryFill.RETRY_OPEN] ago isn't asked again yet. */
     val asked: Map<Long, Long> = emptyMap(),
+    /** The source's whole history came back once, to its first reading ([HistoryFill.plan]): from then on missing days only. */
+    val whole: Boolean = false,
+    /**
+     * A read-back of everything under way: the epoch s it got back to (what is older comes next; kept through the app
+     * ending, a failure and a stop); 0 = none under way.
+     */
+    val wholeTo: Long = 0,
 )
+
+/** What a fill reads next ([HistoryFill.plan], fill.json `plan`). */
+sealed interface FillPlan {
+    /** Nothing now (not due, stopped, someone else's site not asked for). */
+    data object None : FillPlan
+
+    /** The missing days of the look-back ([HistoryFill.missing]). */
+    data object Missing : FillPlan
+
+    /** Everything the source has older than [until], newest first. */
+    data class Whole(val until: Instant) : FillPlan
+}
 
 /** What the automatic fill is doing, for the CareLink page's row and home's tip (the tip is only the fallback). */
 enum class FillStatus {
@@ -118,6 +138,49 @@ object HistoryFill {
         if (memory.failures == 0) return true
         return since >= BACK_OFF[minOf(memory.failures, BACK_OFF.size) - 1]
     }
+
+    /**
+     * What a source that keeps more than the look-back (Nightscout) reads next, when [due]: a read-back of everything under
+     * way goes on where it got to ([FillMemory.wholeTo]; the person's on someone else's site too); your own ([own]) source's
+     * whole history once, from where the live window starts; then only the missing days. Someone else's: nothing by itself.
+     */
+    fun plan(
+        memory: FillMemory,
+        own: Boolean,
+        now: Instant,
+    ): FillPlan =
+        when {
+            !due(memory, now) -> FillPlan.None
+            memory.wholeTo > 0 -> FillPlan.Whole(Instant.ofEpochSecond(memory.wholeTo))
+            !own -> FillPlan.None
+            !memory.whole -> FillPlan.Whole(now - LIVE)
+            else -> FillPlan.Missing
+        }
+
+    /**
+     * The person's *Bring back your history* at [now]: a stop of theirs and the back-off are lifted (it starts now), and
+     * a read-back of everything goes on where it got to, else starts from where the live window starts.
+     */
+    fun ask(
+        memory: FillMemory,
+        now: Instant,
+    ): FillMemory =
+        memory.copy(
+            off = false,
+            failures = 0,
+            triedAt = 0,
+            wholeTo =
+                memory.wholeTo.takeIf { it > 0 } ?: (now - LIVE).epochSecond,
+        )
+
+    /** [memory] with a read-back of everything got back to [t] (rounded up: the second holding it is read again). */
+    fun reached(
+        memory: FillMemory,
+        t: Instant,
+    ): FillMemory = memory.copy(wholeTo = Math.floorDiv(t.toEpochMilli() + 999, 1000L))
+
+    /** [memory] after a read-back of everything reached the source's first reading. */
+    fun wholeDone(memory: FillMemory): FillMemory = memory.copy(whole = true, wholeTo = 0, failures = 0)
 
     /**
      * The missing days of the [days] up to today (oldest first), from the stretches stored per epoch hour ([slots]):

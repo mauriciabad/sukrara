@@ -1,5 +1,5 @@
 {
-  "_about": "THE automatic history fill (#299, docs/52 'Automatic'): which days of the history a device keeps miss readings, when a fill may start by itself, which days an ask settles, and what the person sees. Android's HistoryFill (CareLink and Nightscout, 90 days) and the Mac's HistoryFill (Nightscout, 90 days) pass every case. Times: `now` is UTC; days and `holes` are local to `zone`. `held`: runs of local days (both included) holding every 5-minute stretch (12 an hour); `holes`: [local start, hours, stretches left an hour] taken out of them. `expect` of `missing`: `days` (the list) or `range` (every day from the first to the last). `liveFrom` (optional, UTC): where the live channel's span starts when it left out what came before it (CareLink couldn't tell two pump clocks apart after one was set by hand, docs/51 'Clocks'): the part of a day before it is looked at too (the hour holding it counts). `asked` (optional, local day -> UTC): when a day was last asked; one asked under `retryOpenHours` ago isn't asked again yet (today never settles: it isn't asked at every read).",
+  "_about": "THE automatic history fill (#299, docs/52 'Automatic'): which days of the history a device keeps miss readings, when a fill may start by itself, which days an ask settles, and what the person sees. Android's HistoryFill (CareLink and Nightscout, 90 days) and the Mac's HistoryFill (Nightscout, 90 days) pass every case. `plan` (docs/52 'Everything by itself'): what a source that keeps more than the fill's 90 days (Nightscout) reads next: its **whole** history once (your own site at its first connection, or the person's *Bring back your history* on any site), going on where it got to (`wholeTo`, UTC) after the app ended, a failure or a stop, then only the **missing** days; Its cases and `due`'s are at 2026-12-13T12:00:00Z; `ask`: the person's ask, applied at that time first. CareLink keeps no more than the 90 days, so its first fill is already all it has: it has no plan. Times: `now` is UTC; days and `holes` are local to `zone`. `held`: runs of local days (both included) holding every 5-minute stretch (12 an hour); `holes`: [local start, hours, stretches left an hour] taken out of them. `expect` of `missing`: `days` (the list) or `range` (every day from the first to the last). `liveFrom` (optional, UTC): where the live channel's span starts when it left out what came before it (CareLink couldn't tell two pump clocks apart after one was set by hand, docs/51 'Clocks'): the part of a day before it is looked at too (the hour holding it counts). `asked` (optional, local day -> UTC): when a day was last asked; one asked under `retryOpenHours` ago isn't asked again yet (today never settles: it isn't asked at every read).",
   "rules": {
     "liveHours": 24,
     "minCover": 0.8,
@@ -141,6 +141,36 @@
       "asked": ["2026-12-11", "2026-12-12"],
       "expect": {"2026-12-11": 288}
     }
+  ],
+  "plan": [
+    {"name": "your new site: its whole history, from where the live 24 hours start", "own": true,
+     "memory": {"whole": false, "wholeTo": null, "off": false, "failures": 0, "triedAgoMinutes": null}, "expect": {"read": "whole", "until": "2026-12-12T12:00:00Z"}},
+    {"name": "your site's whole history came back once: only missing days from then on", "own": true,
+     "memory": {"whole": true, "wholeTo": null, "off": false, "failures": 0, "triedAgoMinutes": null}, "expect": {"read": "missing"}},
+    {"name": "someone else's site: nothing by itself", "own": false,
+     "memory": {"whole": false, "wholeTo": null, "off": false, "failures": 0, "triedAgoMinutes": null}, "expect": {"read": "none"}},
+    {"name": "someone else's site, the person asked: everything", "own": false, "ask": true,
+     "memory": {"whole": false, "wholeTo": null, "off": false, "failures": 0, "triedAgoMinutes": 5}, "expect": {"read": "whole", "until": "2026-12-12T12:00:00Z"}},
+    {"name": "cut short (the app ended): it goes on where it got to", "own": true,
+     "memory": {"whole": false, "wholeTo": "2025-03-01T08:15:00Z", "off": false, "failures": 0, "triedAgoMinutes": 30}, "expect": {"read": "whole", "until": "2025-03-01T08:15:00Z"}},
+    {"name": "cut short, 29 minutes after its start: not yet (never a restart loop)", "own": true,
+     "memory": {"whole": false, "wholeTo": "2025-03-01T08:15:00Z", "off": false, "failures": 0, "triedAgoMinutes": 29}, "expect": {"read": "none"}},
+    {"name": "someone else's site, cut short after the person asked: it goes on too", "own": false,
+     "memory": {"whole": false, "wholeTo": "2025-03-01T08:15:00Z", "off": false, "failures": 0, "triedAgoMinutes": 45}, "expect": {"read": "whole", "until": "2025-03-01T08:15:00Z"}},
+    {"name": "a failure mid-way: 59 minutes later, not yet", "own": true,
+     "memory": {"whole": false, "wholeTo": "2025-03-01T08:15:00Z", "off": false, "failures": 1, "triedAgoMinutes": 59}, "expect": {"read": "none"}},
+    {"name": "a failure mid-way: after the hour it goes on where it got to", "own": true,
+     "memory": {"whole": false, "wholeTo": "2025-03-01T08:15:00Z", "off": false, "failures": 1, "triedAgoMinutes": 60}, "expect": {"read": "whole", "until": "2025-03-01T08:15:00Z"}},
+    {"name": "stopped mid-way: it waits for the person", "own": true,
+     "memory": {"whole": false, "wholeTo": "2025-03-01T08:15:00Z", "off": true, "failures": 0, "triedAgoMinutes": 43200}, "expect": {"read": "none"}},
+    {"name": "the person's ask after a stop goes on where it got to", "own": true, "ask": true,
+     "memory": {"whole": false, "wholeTo": "2025-03-01T08:15:00Z", "off": true, "failures": 0, "triedAgoMinutes": 5}, "expect": {"read": "whole", "until": "2025-03-01T08:15:00Z"}},
+    {"name": "the person's ask after the whole history came back: everything again", "own": true, "ask": true,
+     "memory": {"whole": true, "wholeTo": null, "off": false, "failures": 2, "triedAgoMinutes": 5}, "expect": {"read": "whole", "until": "2026-12-12T12:00:00Z"}},
+    {"name": "the missing days' fill stopped: it sticks", "own": true,
+     "memory": {"whole": true, "wholeTo": null, "off": true, "failures": 0, "triedAgoMinutes": 600}, "expect": {"read": "none"}},
+    {"name": "the missing days' fill backs off as before", "own": true,
+     "memory": {"whole": true, "wholeTo": null, "off": false, "failures": 2, "triedAgoMinutes": 239}, "expect": {"read": "none"}}
   ],
   "status": [
     {"name": "it fills by itself", "online": true, "running": false, "off": false, "failures": 0, "expect": "fills", "needsHand": false},

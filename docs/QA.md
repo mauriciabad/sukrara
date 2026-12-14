@@ -1443,18 +1443,22 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       read-only token says so on Settings › Source. Upload to the same site says *Your source…*; Tidepool shows its
       *Glucose and treatments from Nightscout* switch off.
 - [ ] Sensor life: a *Sensor Start* on the site 30 min ago → warming up; 16 days ago → *Sensor ended*, no no-data alarm.
-- [ ] Missing days by themselves (#299; a local synthetic site serving 90 days with `find[date][$gte]` / `$lt` / `count`
-      honoured, `adb reverse`): a fresh install connects your own site → right after *Reading received* the site logs
-      read-back pages (`$lt`) for the 89 days before the live one; setup's last step says *Your history is coming back*
-      (*Continue* only); home shows the 7- and 30-day metrics without a tip; Settings › Source › *Bring back your
-      history* says *Missing days come back by themselves*, and nothing older than 90 days is asked by itself. A tap on
-      it (a site serving 3 years): pages back about one a second, *Bringing back readings: back to …* the day moving back,
-      until the site's first reading; the graph scrolls back years and the site logs no page twice. Slow pages: a tap
-      while it runs → *Stopped: tap to continue*, what came stays, nothing by itself on the next reads; a tap reads
-      everything again (nothing twice). Pages answering 500: *Your site didn't answer: it tries again later*, the
-      glucose stays live. Someone else's site: no read-back by itself. Mac (a site on this Mac or the snapshots
-      `settings-source-nightscout-fill-*`): *History* says the same, *Stop* / *Bring Back Your History* reads everything;
-      the panel's metrics and the Glucose Report include the days read back once it ends.
+- [ ] Everything, then missing days, by themselves (#299; a local synthetic site serving 3 years with
+      `find[date][$gte]` / `$lt` / `count` honoured, `adb reverse`): a fresh install connects your own site → right
+      after *Reading received* the site logs read-back pages (`$lt`) about one a second, from the live day back to its
+      first reading; setup's last step says *Your history is coming back* ("Everything your Nightscout site has…",
+      *Continue* only); Settings › Source › *Bring back your history* says *Bringing back readings: back to …*, the day
+      moving back; home shows the 7- and 30-day metrics without a tip; the graph scrolls back years; then *Missing days
+      come back by themselves*, and later reads ask nothing older than 90 days by themselves. Force-stop mid-way and
+      open again: the glucose comes at once, the read-back waits until 30 minutes after it started, then goes on from
+      about where it got to (the site logs the last page or two again, never from the live day). A tap while it runs →
+      *Stopped: tap to continue*, what came stays, nothing by itself on the next reads; a tap goes on where it stopped;
+      once everything came, a tap reads everything again (nothing twice). Pages answering 500: *Your site didn't answer:
+      it tries again later*, the glucose stays live, the next try goes on where it got to. Someone else's site: no
+      read-back by itself. Mac (a site on this Mac or the snapshots `settings-source-nightscout-fill-*`): the same on
+      *History* with *Stop* / *Bring Back Your History*; quitting mid-way and opening again goes on from the last 10,000
+      readings stored; *Add Treatment* during a read-back lets it go on (never *Stopped*); the panel's metrics and the
+      Glucose Report include the days read back once it ends.
 - [ ] Sensor start and length (decision 10): a site without a *Sensor Start* → Settings › Sensor says *Start not known*
   with *Set start*; the dialog refuses a time later than now and a start whose length is over; *Save* → warming up /
   running, the reminders follow; a *Sensor Start* posted on the site later replaces it; *Remove* → not known again;

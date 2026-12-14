@@ -187,7 +187,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   with progress and *Stop*; CareLink's last 90 days, all it keeps (downloaded with the MiniMed source's CareLink
   sign-in, or its export file: glucose, manual boluses and meals, never automatic doses) (Settings › Share with apps ›
   Import history). A CSV you open with Sukrara (*Open* on your browser's download, *Open with* in Files) is imported at
-  once. Your own Nightscout site's *Bring back your history* reads everything the site has. With your own CareLink
+  once. Your own Nightscout site brings back everything it has by itself once, at setup or its first connection (it goes
+  on where it got to if the app closes), and its *Bring back your history* reads it all again. With your own CareLink
   signed in or your own Nightscout site, missing days of the last 90 come back by themselves: at setup, after a
   reinstall or a gap, never twice (a stop sticks). In a new source's first days, while the metrics lack readings, home
   offers it once: *Bring back 90 days from CareLink* or *Bring back your history from Nightscout* (when it couldn't
