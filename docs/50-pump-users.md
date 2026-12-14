@@ -421,7 +421,8 @@ decided for her:
   time left (`Durations.whole`). Battery: the drop since the last rise over the
   last 72 h, at least 6 h of it, else the typical life × the level.
 - **Overrides:** a pause over counts from its set end; Safe Basal and manual come from the pump's automation too
-  (automation off is manual); a mode past its set end with no end said is over. The bolus's place waits for round 17.
+  (automation off is manual); a mode past its set end with no end said is over; a bolus or an extended bolus takes its
+  place (4, 5) only while insulin flows or holds (a stop or a pause cancels it).
 - **Reading traps** as code: `PumpDelivery.fromTemps` (a cancel, a 0 temp, absolute over percent, Nightscout's percent
   as a change from scheduled).
 

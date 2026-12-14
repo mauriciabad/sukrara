@@ -86,6 +86,16 @@ class PumpContractTest {
                 t = st.min("t", now) ?: now,
                 automation = PumpAutomation(auto, st.s("automationName"), st.min("automationSince", now), now),
                 delivery = delivery,
+                bolus =
+                    st.opt("bolus")?.jsonObject?.let {
+                        PumpBolus(
+                            BolusPhase.of(it.s("phase"))!!,
+                            delivered = it.d("delivered"),
+                            programmed = it.d("programmed"),
+                            end = it.min("end", now),
+                            t = now,
+                        )
+                    },
             )
         val slots = mutableMapOf<Long, AutoSlot>()
 

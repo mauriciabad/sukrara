@@ -236,6 +236,8 @@ enum class OverrideKind(
     Stopped("stopped"),
     PauseOver("pauseOver"),
     Paused("paused"),
+    Bolus("bolus"),
+    Extended("extended"),
     Limited("limited"),
     Manual("manual"),
     More("more"),

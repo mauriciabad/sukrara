@@ -1,9 +1,10 @@
 {
   "_about": [
     "The states that take a header slot, most important first (docs/50 'Slots and their priority'): stopped, pause over,",
-    "paused, automation limited, manual, more insulin, less insulin, a treatment logged in Sukrara (the caller says),",
-    "sleep. Each with since and its set end (null: none: a square in the slot; an end: a ring). Holding is no override",
-    "(the shape says it). A bolus going in waits for round 17. Status, modes and times (minutes from now) as rate.json;",
+    "paused, a bolus going in, an extended bolus's slow part, automation limited, manual, more insulin, less insulin, a",
+    "treatment logged in Sukrara (the caller says), sleep. Each with since and its set end (null: none: a square in the",
+    "slot; an end: a ring). Holding is no override (the shape says it); a stop or a pause cancels any bolus. Status,",
+    "modes and times (minutes from now) as rate.json, plus the status's bolus {phase, delivered, programmed, end};",
     "'treatment': [since, end] of the last treatment's mute or null."
   ],
   "now": 1800000000,
@@ -22,6 +23,12 @@
     {"name": "a mode that hasn't started yet", "modes": [{"kind": "more", "start": 10, "expectedEnd": 70}], "expect": []},
     {"name": "a mode past its set end with no end said is over", "modes": [{"kind": "less", "start": -120, "expectedEnd": -1}], "expect": []},
     {"name": "holding takes no slot", "status": {"delivery": {"kind": "suspended", "why": "low"}}, "expect": []},
+    {"name": "a bolus going in", "status": {"bolus": {"phase": "delivering", "delivered": 3.0, "programmed": 6.5}}, "expect": [{"kind": "bolus", "since": null, "end": null}]},
+    {"name": "a bolus before a mode", "status": {"bolus": {"phase": "starting", "programmed": 4.0}}, "modes": [{"kind": "less", "start": -30, "expectedEnd": 60}], "expect": [{"kind": "bolus", "since": null, "end": null}, {"kind": "less", "since": -30, "end": 60}]},
+    {"name": "an extended bolus's slow part ranks over automation limited", "status": {"automation": "limited", "automationSince": -45, "bolus": {"phase": "extended", "delivered": 4.9, "programmed": 6.5, "end": 62}}, "expect": [{"kind": "extended", "since": null, "end": 62}, {"kind": "limited", "since": -45, "end": null}]},
+    {"name": "an extended bolus past its end takes no slot", "status": {"bolus": {"phase": "extended", "end": -1}}, "expect": []},
+    {"name": "a pause cancels the bolus", "status": {"bolus": {"phase": "delivering", "delivered": 1.0, "programmed": 6.5}}, "modes": [{"kind": "pause", "start": -1, "expectedEnd": 29}], "expect": [{"kind": "paused", "since": -1, "end": 29}]},
+    {"name": "a finished bolus takes no slot", "status": {"bolus": {"phase": "finished", "delivered": 6.5, "programmed": 6.5}}, "expect": []},
     {"name": "every kind at once, in order", "status": {"automation": "manual"}, "modes": [{"kind": "sleep", "start": -1}, {"kind": "less", "start": -2}, {"kind": "more", "start": -3}, {"kind": "limited", "start": -4}, {"kind": "stopped", "start": -5}], "treatment": [-6, 30], "expect": [{"kind": "stopped", "since": -5, "end": null}, {"kind": "limited", "since": -4, "end": null}, {"kind": "manual", "since": null, "end": null}, {"kind": "more", "since": -3, "end": null}, {"kind": "less", "since": -2, "end": null}, {"kind": "treatment", "since": -6, "end": 30}, {"kind": "sleep", "since": -1, "end": null}]}
   ]
 }

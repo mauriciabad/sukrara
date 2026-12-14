@@ -25,7 +25,8 @@ object PumpOverrides {
         val out = mutableListOf<PumpOverride>()
         val running = modes.filter { it.start <= now && (it.end == null || it.end > now) }.sortedByDescending { it.start }
         val d = status.delivery
-        when (PumpRate.stateFlow(now, status, modes)) {
+        val flow = PumpRate.stateFlow(now, status, modes)
+        when (flow) {
             PumpFlow.Stopped -> {
                 val m = running.firstOrNull { it.kind == ModeKind.Stopped }
                 out += PumpOverride(OverrideKind.Stopped, m?.start, null)
@@ -48,6 +49,15 @@ object PumpOverrides {
 
             else -> {
                 Unit
+            }
+        }
+        // a stop or a pause cancels any bolus on every pump: a bolus only beside insulin that flows
+        val b = status.bolus
+        if (b != null && (flow == null || flow == PumpFlow.Holding)) {
+            when (b.phase) {
+                BolusPhase.Starting, BolusPhase.Delivering -> out += PumpOverride(OverrideKind.Bolus, null, null)
+                BolusPhase.Extended -> if (b.end == null || b.end > now) out += PumpOverride(OverrideKind.Extended, null, b.end)
+                else -> Unit
             }
         }
         for (m in running) {

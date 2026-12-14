@@ -52,7 +52,12 @@ import Testing
             t: minutes(st["t"], now) ?? now,
             automation: PumpAutomation(
                 state: auto, name: str(st["automationName"]), since: minutes(st["automationSince"], now), t: now),
-            delivery: delivery)
+            delivery: delivery,
+            bolus: (st["bolus"] as? J).map {
+                PumpBolus(
+                    phase: BolusPhase(rawValue: $0["phase"] as! String)!, delivered: num($0["delivered"]),
+                    programmed: num($0["programmed"]), end: minutes($0["end"], now), t: now)
+            })
         var slots: [Int64: AutoSlot] = [:]
         func add(_ start: Int64, _ basal: Double, _ bolus: Double) {
             let o = slots[start] ?? AutoSlot(start: start)

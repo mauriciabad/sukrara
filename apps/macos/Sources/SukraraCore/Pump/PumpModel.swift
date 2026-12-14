@@ -89,7 +89,7 @@ public enum PumpFlow: String, CaseIterable, Sendable, Codable {
 
 /// The states that take a header slot, most important first (docs/50 "Slots and their priority"; `PumpOverrides`).
 public enum OverrideKind: String, CaseIterable, Sendable, Codable, Comparable {
-    case stopped, pauseOver, paused, limited, manual, more, less, treatment, sleep
+    case stopped, pauseOver, paused, bolus, extended, limited, manual, more, less, treatment, sleep
 
     /// The priority: lower first.
     public var rank: Int { Self.allCases.firstIndex(of: self)! }

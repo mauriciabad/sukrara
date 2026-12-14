@@ -27,7 +27,8 @@ public enum PumpOverrides {
         let running = modes.filter { $0.start <= now && ($0.end.map { $0 > now } ?? true) }
             .sorted { $0.start > $1.start }
         let d = status.delivery
-        switch PumpRate.stateFlow(now, status: status, modes: modes) {
+        let flow = PumpRate.stateFlow(now, status: status, modes: modes)
+        switch flow {
         case .stopped:
             let m = running.first { $0.kind == .stopped }
             out.append(PumpOverride(kind: .stopped, since: m?.start, end: nil))
@@ -41,6 +42,15 @@ public enum PumpOverrides {
                 out.append(PumpOverride(kind: .paused, since: nil, end: d?.until))
             }
         default: break
+        }
+        // a stop or a pause cancels any bolus on every pump: a bolus only beside insulin that flows
+        if let b = status.bolus, flow == nil || flow == .holding {
+            switch b.phase {
+            case .starting, .delivering: out.append(PumpOverride(kind: .bolus, since: nil, end: nil))
+            case .extended:
+                if b.end.map({ $0 > now }) ?? true { out.append(PumpOverride(kind: .extended, since: nil, end: b.end)) }
+            default: break
+            }
         }
         for m in running {
             if let e = m.expectedEnd, e <= now { continue }
