@@ -13,6 +13,7 @@ import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * THE source of [GraphConfig]: the `graph.*` settings of the schema, read by schema id (store and key from the
@@ -32,9 +33,9 @@ object GraphSettings {
     val RingMarks = SchemaSettings.bool("graph.ringMarks", default = GraphConfig().ringMarks)
     val RingRange = SchemaSettings.text("graph.ringRange", GraphConfig().ringRange.name, TirRange.entries.map { it.name }.toSet())
 
-    /** *Arrow style* (schema option `arrowStyle`): Sukrara's turning arrow or stacked arrows ([ArrowStyle]). */
+    /** *Arrow style* (schema option `arrowStyle`): like the pump, Sukrara's turning arrow, stacked arrows or in steps ([ArrowStyle]). */
     val Arrows =
-        SchemaSettings.text("graph.arrowStyle", ArrowStyle.TURNING.key, SettingsSpec.OPTIONS.getValue("arrowStyle").toSet())
+        SchemaSettings.text("graph.arrowStyle", ArrowStyle.PUMP.key, SettingsSpec.OPTIONS.getValue("arrowStyle").toSet())
 
     /** The last treatment beside the value, and where it sits (schema option `lastPlace`: next to the value or the end). */
     val Last = SchemaSettings.bool("graph.last", default = GraphConfig().lastOn)
@@ -158,7 +159,10 @@ object GraphSettings {
     private fun placeIndex(p: GraphPlace): Int = GraphPlace.OWN_NAMES.indexOf(p.name).also { require(it >= 0) { "$p has no own value" } }
 
     /** The person's graph settings, a new [GraphConfig] on every change (ranges always in order: [Bands.sane]). */
-    fun config(settings: SettingsRepository): Flow<GraphConfig> {
+    fun config(
+        settings: SettingsRepository,
+        pump: Flow<Boolean> = flowOf(false),
+    ): Flow<GraphConfig> {
         val bands = combine(Bands.map(settings::flow)) { v -> bandsOf(v.map(Double::toInt)) }
         val numbers =
             combine(settings.flow(Hours), settings.flow(GridHours), settings.flow(Last)) { h, g, last ->
@@ -169,8 +173,8 @@ object GraphSettings {
                 Triple(side, crown, marks)
             }
         val enums =
-            combine(settings.flow(RingRange), settings.flow(LastPlace), settings.flow(Arrows)) { range, last, arrows ->
-                Triple(range, last, arrows)
+            combine(settings.flow(RingRange), settings.flow(LastPlace), settings.flow(Arrows), pump) { range, last, arrows, p ->
+                Triple(range, last, ArrowStyle.of(arrows).drawn(p))
             }
         val texts = combine(listOf(Slots, RingOrder, Lines, LastElse, Marks).map(settings::flow)) { it.toList() }
         val hours =
@@ -227,7 +231,7 @@ object GraphSettings {
                 sensorPlace = sensor.second,
                 marks = MarkShow.parse(t[4]),
                 unit = unit,
-                arrows = ArrowStyle.of(e.third),
+                arrows = e.third,
                 pump = pump,
             )
         }.distinctUntilChanged()

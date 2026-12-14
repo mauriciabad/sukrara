@@ -97,6 +97,12 @@ interface SettingsDeps {
      */
     fun coverage(windowS: Long): Flow<Double?> = flowOf(null)
 
+    /**
+     * The readings come from a pump that sends its own arrow (#289, `PumpArrows`): the Trend arrow and Arrow style
+     * offer *From the pump* / *As on the pump* and show what they draw.
+     */
+    val pumpArrows: Flow<Boolean> get() = flowOf(false)
+
     /** What the phone runs on (Settings › Source's overview row; docs/44 Person × Source). */
     val source: Flow<app.mauri.sukrara.core.model.SourceSpec?> get() = flowOf(null)
 

@@ -29,9 +29,11 @@ import app.mauri.sukrara.feature.settings.graph.PreviewCard
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.GraphSettings
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import app.mauri.sukrara.core.designsystem.R as DsR
@@ -45,7 +47,9 @@ data class GraphPrefs(
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
     val trend: TrendSetting = TrendSetting.DEFAULT,
     /** *Arrow style* (`graph.arrowStyle`). */
-    val arrows: ArrowStyle = ArrowStyle.TURNING,
+    val arrows: ArrowStyle = ArrowStyle.PUMP,
+    /** The readings come from a pump that sends its own arrow (#289): the pump's choices are offered. */
+    val pump: Boolean = false,
 ) {
     val isDefault: Boolean get() = bands == SchemaPrefs.Bands.map { it.default }
 }
@@ -70,6 +74,7 @@ object BandOrder {
 /** Reads and writes the ranges. */
 class GraphPrefsViewModel(
     private val settings: SettingsRepository,
+    pump: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     /** Null until the stored values have loaded (edits are never checked against defaults). */
     val prefs: StateFlow<GraphPrefs?> =
@@ -78,7 +83,8 @@ class GraphPrefsViewModel(
             settings.flow(GraphSettings.GlucoseUnitSetting),
             TrendReadings.setting(settings),
             settings.flow(GraphSettings.Arrows),
-        ) { bands, unit, trend, arrows -> GraphPrefs(bands, GlucoseUnit.of(unit), trend, ArrowStyle.of(arrows)) }
+            pump,
+        ) { bands, unit, trend, arrows, p -> GraphPrefs(bands, GlucoseUnit.of(unit), trend, ArrowStyle.of(arrows), p) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun set(
@@ -156,11 +162,11 @@ fun ReadingsContent(
             NavigationRow(
                 stringResource(R.string.st_trend_title),
                 onTrend,
-                summary = trendChoiceName(prefs.trend),
+                summary = trendChoiceName(prefs.trend.shown(prefs.pump)),
                 icon = DsR.drawable.ds_ic_trending_up,
             )
         }
-        ArrowStyleGroup(prefs.arrows, onArrows, readOnly)
+        ArrowStyleGroup(prefs.arrows, onArrows, readOnly, prefs.pump)
         val words = spanWords()
         SettingsGroup(title = stringResource(R.string.st_ranges_title)) {
             SchemaPrefs.Bands.forEachIndexed { i, setting ->

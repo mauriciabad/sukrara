@@ -138,6 +138,8 @@
     <string name="st_special_until_turned_off">Hasta que lo desactives</string>
     <string name="st_ranges_title">Rangos</string>
     <string name="st_arrow_style">Estilo de flecha</string>
+    <string name="st_arrow_style_pump">Como en la bomba</string>
+    <string name="st_arrow_style_pump_summary">El aspecto de tu bomba: de 0 a 3 flechas en MiniMed.</string>
     <string name="st_arrow_style_turning">Ángulo preciso</string>
     <string name="st_arrow_style_turning_summary">Una flecha que gira con la tendencia.</string>
     <string name="st_arrow_style_stacked">Número de flechas</string>
@@ -153,6 +155,8 @@
     <string name="st_trend_shared_footer">La misma elección que Lecturas › Flecha de tendencia: todas las flechas y la tendencia leída en voz alta también la siguen.</string>
     <string name="st_trend_quick">Rápida</string>
     <string name="st_trend_quick_summary">De las lecturas: gira antes, se mueve más.</string>
+    <string name="st_trend_pump">De la bomba</string>
+    <string name="st_trend_pump_summary">Las flechas de la propia bomba, como las muestra. Equilibrada cuando no envía ninguna.</string>
     <string name="st_trend_balanced">Equilibrada</string>
     <string name="st_trend_balanced_summary">De las lecturas: unos 4 minutos de retraso, estable. Recomendada.</string>
     <string name="st_trend_smooth">Suave</string>
@@ -164,6 +168,7 @@
     <string name="st_trend_preview_compare">El sensor dice %1$s %2$s</string>
     <string name="st_trend_preview_fallback">Pocas lecturas: la del sensor, %1$s</string>
     <string name="st_trend_preview_sensor">Del sensor: %1$s</string>
+    <string name="st_trend_preview_pump">De la bomba: %1$s</string>
     <string name="st_trend_preview_none">Aún sin tendencia: pocas lecturas.</string>
     <string name="st_trend_preview_no_rate">Sin tendencia: el sensor no envió ninguna.</string>
     <string name="st_trend_preview_no_readings">Aún no hay lecturas</string>

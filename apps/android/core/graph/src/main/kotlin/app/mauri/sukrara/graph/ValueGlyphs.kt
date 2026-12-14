@@ -154,7 +154,7 @@ object ValueGlyphs {
             return
         }
         when (arrows) {
-            ArrowStyle.TURNING, ArrowStyle.STEPPED -> {
+            ArrowStyle.TURNING, ArrowStyle.STEPPED, ArrowStyle.PUMP -> {
                 cv.save()
                 cv.rotate(deg ?: TrendAngle.markDeg(rate, band, arrows))
                 arrow(cv, length, p, TrendAngle.isDouble(band))

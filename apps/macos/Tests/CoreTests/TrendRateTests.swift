@@ -37,7 +37,8 @@ import Testing
     @Test func theConstantsAreTheContracts() throws {
         let c = try #require(Self.file("rate.json")["constants"] as? [String: Any])
         let tau = try #require(c["tauS"] as? [String: NSNumber])
-        for s in TrendSetting.allCases where s != .sensor { #expect(tau[s.rawValue]?.doubleValue == s.tau) }
+        for s in TrendSetting.allCases where s.tau != nil { #expect(tau[s.rawValue]?.doubleValue == s.tau) }
+        #expect(c["pumpElse"] as? String == TrendSetting.pumpElse.rawValue)
         #expect((c["settings"] as? [String]) == TrendSetting.allCases.map(\.rawValue))
         #expect(c["default"] as? String == TrendSetting(stored: nil).rawValue)
         #expect(Self.num(c["windowTaus"]) == TrendRate.windowTaus)
@@ -65,7 +66,7 @@ import Testing
                 }
             return Reading(t: t, mgdl: mgdl, sensorRate: Self.num(r[2]))
         }
-        let got = TrendRate.annotate(readings, setting: setting)
+        let got = TrendRate.annotate(readings, setting: setting, pump: c.o["pump"] as? Bool ?? false)
         #expect(got.count == readings.count)
         #expect(zip(got, got.dropFirst()).allSatisfy { $0.t <= $1.t })
         let byTime = Dictionary(got.map { ($0.t.timeIntervalSince1970, $0.trend) }, uniquingKeysWith: { a, _ in a })
@@ -193,7 +194,19 @@ import Testing
 
     @Test func theSettingReadsAnyStoredValue() {
         #expect(TrendSetting(stored: "quick") == .quick)
-        #expect(TrendSetting(stored: "fast") == .balanced)
-        #expect(TrendSetting(stored: nil) == .balanced)
+        #expect(TrendSetting(stored: "pump") == .pump)
+        #expect(TrendSetting(stored: "fast") == .pump)
+        #expect(TrendSetting(stored: nil) == .pump)
+    }
+
+    /// #289: the readings come from a pump that sends its own arrow on MiniMed, or following a wearer whose source is.
+    @Test func pumpArrowsComeFromAPumpSource() {
+        #expect(PumpArrows.of(miniMed: true, wearer: nil))
+        #expect(PumpArrows.of(miniMed: false, wearer: "miniMed"))
+        #expect(!PumpArrows.of(miniMed: false, wearer: "sensor"))
+        #expect(!PumpArrows.of(miniMed: false, wearer: nil))
+        #expect(TrendSetting.pump.shown(pump: false) == .balanced)
+        #expect(TrendSetting.pump.shown(pump: true) == .pump)
+        #expect(!TrendSetting.choices(pump: false).contains(.pump))
     }
 }

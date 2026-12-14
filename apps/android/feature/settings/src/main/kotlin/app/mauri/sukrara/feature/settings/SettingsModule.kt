@@ -74,6 +74,8 @@ class SettingsModule(
     /** What the phone runs on and the name a stream follows ([SettingsDeps.source], [SettingsDeps.sourceName]). */
     source: Flow<app.mauri.sukrara.core.model.SourceSpec?> = flowOf(null),
     sourceName: Flow<String?> = flowOf(null),
+    /** The readings come from a pump that sends its own arrow ([SettingsDeps.pumpArrows], #289). */
+    pumpArrows: Flow<Boolean> = flowOf(false),
     /** The stored readings from a time on, updated live (Settings › Metrics' coverage, [SettingsDeps.coverage]). */
     stored: (java.time.Instant) -> Flow<List<Reading>> = { flowOf(emptyList()) },
     /** Settings › Insulin pump exists in this build ([SettingsDeps.pumpOffered]). */
@@ -145,6 +147,7 @@ class SettingsModule(
             override val sourceName = sourceName
             override val pumpOffered = pumpOffered
             override val pump = pump
+            override val pumpArrows = pumpArrows
         }
 
     /** When the alert thresholds were confirmed (null = never): home's Finish-setup card asks until they are. */

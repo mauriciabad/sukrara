@@ -425,7 +425,7 @@ private fun SettingsPages(
         }
 
         SettingsRoute.Readings -> {
-            val vm = viewModel { GraphPrefsViewModel(deps.settings) }
+            val vm = viewModel { GraphPrefsViewModel(deps.settings, deps.pumpArrows) }
             val prefs by vm.prefs.collectAsStateWithLifecycle()
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
             prefs?.let {
@@ -446,7 +446,7 @@ private fun SettingsPages(
         }
 
         SettingsRoute.TrendArrow -> {
-            val vm = viewModel { TrendArrowViewModel(deps.settings, deps.recent, deps.clock) }
+            val vm = viewModel { TrendArrowViewModel(deps.settings, deps.recent, deps.clock, deps.pumpArrows) }
             val ui by vm.ui.collectAsStateWithLifecycle()
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
             ui?.let {
@@ -660,7 +660,7 @@ private fun SettingsPages(
         }
 
         SettingsRoute.StatusBar -> {
-            val vm = viewModel { StatusBarViewModel(deps.settings, deps.systemAccess, deps.recent, deps.clock) }
+            val vm = viewModel { StatusBarViewModel(deps.settings, deps.systemAccess, deps.recent, deps.clock, deps.pumpArrows) }
             val prefs by vm.prefs.collectAsStateWithLifecycle()
             val access by vm.access.collectAsStateWithLifecycle()
             val busy by vm.busy.collectAsStateWithLifecycle()
@@ -843,7 +843,8 @@ private fun RateTrendRow(
 ) {
     val scope = rememberCoroutineScope()
     val choice by remember(deps.settings) { TrendReadings.setting(deps.settings) }.collectAsStateWithLifecycle(null)
-    choice?.let { c -> TrendChoiceRow(c, { s -> scope.launch { deps.settings.set(TrendReadings.TrendArrow, s.id) } }, readOnly) }
+    val pump by remember(deps) { deps.pumpArrows }.collectAsStateWithLifecycle(false)
+    choice?.let { c -> TrendChoiceRow(c, { s -> scope.launch { deps.settings.set(TrendReadings.TrendArrow, s.id) } }, readOnly, pump) }
 }
 
 /**

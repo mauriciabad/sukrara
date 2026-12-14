@@ -8,7 +8,8 @@ One module per platform works it out (Android `:core:model` `TrendRate`, Mac `Su
 place** per platform (Android: the readings repository's reads, `TrendReadings`; Mac: `AppModel`), for every reading at
 its own time from the readings at or before it. Every arrow, spoken word, alert text, output and the fast alerts read
 that; the sensor's own rate (`sensorRate`) is only stored, sent on the wire and written to LibreView / Tidepool / the
-CSV (device records), and is the fallback.
+CSV (device records), and is the fallback. A pump that sends its own arrow is the exception (#289, below): by default
+its arrow is THE trend.
 
 ## The rate
 
@@ -16,8 +17,9 @@ The setting *Trend arrow* (`glucose.trend`, mirrored from the wearer as `graph.t
 
 | Choice | What | ±1 mg/dL/min reached (owner's readings) | Band changes / h |
 |---|---|---|---|
+| `pump` (default) | the pump's own arrow when the readings come from a pump that sends one, else `balanced` | as the pump | as the pump |
 | `quick` | from the readings, τ = 2 min | 3 min after the hindsight slope | 10.2 |
-| `balanced` (default) | from the readings, τ = 3 min | 4 min | 6.5 |
+| `balanced` | from the readings, τ = 3 min | 4 min | 6.5 |
 | `smooth` | from the readings, τ = 5 min | 6 min | 2.8 |
 | `sensor` | the sensor's own rate | 7 min (p90 17), half the turns missed | 1.0 |
 
@@ -26,6 +28,17 @@ step over 12.5 min between two readings; at least 2 readings spanning at least 3
 weights `exp(−age / τ)` (time in s from the newest reading, sums oldest first, `Σw·(dt − t̄)·(v − v̄) × 60 /
 Σw·(dt − t̄)²`). **Fallback**: no rate from the readings → the reading's own sensor rate → no trend (the ring). A LO /
 HI has no trend. 5-min sources use the same numbers.
+
+**The pump's own arrow** (`pump`, the default, #289; the owner: Sukrara never contradicts what the pump shows). The
+readings come from a pump that sends its own arrow (`PumpArrows`: this device reads a MiniMed, Android
+`SourceKind.MiniMed` / the Mac's CareLink, or follows a Sukrara whose source status `src` is `miniMed`); its 0–3
+arrows reach Sukrara as the reading's sensor rate, ±1.5 / 2.5 / 3.5 (docs/51 D3). Then each reading with that arrow
+has it as its trend, `from` `pump`: its band is the plain band (the arrows the pump shows: no hysteresis, no 2-min hold,
+⇈ with its first 3 arrows) and the fast alerts judge it as it is (`held` = the rate, like *From the sensor*). A reading
+without the pump's arrow has Balanced from the readings (its band carries on from the one before), and so has every
+reading that isn't a pump's: without a pump `pump` is `balanced` (its row isn't offered; the pickers show Balanced).
+The setting stays the person's: Quick / Balanced / Smooth / From the sensor work on a pump's readings as before.
+Followers get the setting mirrored as it is and each works out `PumpArrows` from what it follows, so no wire change.
 
 ## The arrow
 
@@ -39,8 +52,9 @@ HI has no trend. 5-min sources use the same numbers.
   more delay; a third minute buys little (6.7 a day for another minute at p90). `investigations/204-trend/holds.py`.
 - **Drawn angle**: continuous, `deg = −clamp(rate / 3, −1, 1) × 90°` (y-down: negative = up), doubled with the band,
   animated with a ~300 ms spring between readings (none with reduced motion). Places that can't rotate draw the band.
-- **Arrow style** (schema `graph.arrowStyle`, #295): only the look. *Sukrara's arrow* (`turning`, the default) is
-  the drawn angle above; *Stacked arrows* (`stacked`, MiniMed's look) draws the band as straight arrows side by side
+- **Arrow style** (schema `graph.arrowStyle`, #295): only the look. *As on the pump* (`pump`, the default, #289) is
+  the pump's own look, *Stacked arrows*, while the readings are a pump's (`PumpArrows`), else *Sukrara's arrow*; without
+  a pump it isn't offered and shows as Sukrara's arrow. *Sukrara's arrow* (`turning`) is the drawn angle above; *Stacked arrows* (`stacked`, MiniMed's look) draws the band as straight arrows side by side
   (`bands.json` `stack`: how many, + up / − down, none at 0), each `length` 0.92 of the mark box's height with a
   notched head, `pitch` 0.35 of the height apart in a square box (three fill it) and up to `pitchMax` 0.42 in a wider
   one (`stackFits`). *Arrow in steps* (`stepped`, the Libre's look) draws Sukrara's arrow at its band's angle
@@ -53,7 +67,7 @@ HI has no trend. 5-min sources use the same numbers.
 
 | File | Cases | Run by |
 |---|---|---|
-| `rate.json` | readings + sensor rates + the setting → at every reading: rate, from, band, held | Android `TrendRateTest`, Mac `TrendRateTests` |
+| `rate.json` | readings + sensor rates + the setting (+ `pump`: the readings are a pump's) → at every reading: rate, from, band, held | Android `TrendRateTest`, Mac `TrendRateTests` |
 | `bands.json` | the arrow per band (text, doubled, stacked, stepped angle, words en / es, Nightscout), plain bands, angles, the stacked arrows' geometry, band sequences | Android `TrendRateTest` + `TrendFixtureTest`, Mac `TrendRateTests` + `TrendFixtureTests` |
 | `clear.json` | the #193 quiets' clear-move rule (SPEC §2), unchanged | Android `TrendRateTest`, Mac `TrendRateTests` |
 

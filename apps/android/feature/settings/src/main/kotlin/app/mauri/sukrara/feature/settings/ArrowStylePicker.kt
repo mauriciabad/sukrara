@@ -136,7 +136,9 @@ private fun SweepMarkPicture(
 }
 
 /**
- * *Arrow style* on Settings › Readings (schema `graph.arrowStyle`, #295): Sukrara's arrow turning with the trend's
+ * *Arrow style* on Settings › Readings (schema `graph.arrowStyle`, #295): with a [pump]'s readings first *As on the pump*
+ * (its own look, MiniMed's stacked arrows, #289; without one it isn't offered and the default shows as Sukrara's arrow),
+ * Sukrara's arrow turning with the trend's
  * rate, stacked arrows (0–3 by the band, none when steady, MiniMed's look) or the arrow in 45° steps (the band's
  * angle, the Libre's look). Every choice shows its live preview, the renderer's mark following one rate that sweeps
  * continuously through a rise and a fall, in step with the others ([ArrowSweep]; reduced motion: still, rising fast);
@@ -147,6 +149,7 @@ internal fun ArrowStyleGroup(
     arrows: ArrowStyle,
     onChoose: (ArrowStyle) -> Unit,
     readOnly: Boolean,
+    pump: Boolean = false,
 ) {
     val reduced = LocalReducedMotion.current
     val phase: (() -> Float)? =
@@ -163,24 +166,25 @@ internal fun ArrowStyleGroup(
             remember(sweep) { { sweep.value } }
         }
     SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_arrow_style)) {
-        for (a in ArrowStyle.entries) {
+        for (a in ArrowStyle.choices(pump)) {
             val (title, summary) =
                 when (a) {
+                    ArrowStyle.PUMP -> R.string.st_arrow_style_pump to R.string.st_arrow_style_pump_summary
                     ArrowStyle.TURNING -> R.string.st_arrow_style_turning to R.string.st_arrow_style_turning_summary
                     ArrowStyle.STACKED -> R.string.st_arrow_style_stacked to R.string.st_arrow_style_stacked_summary
                     ArrowStyle.STEPPED -> R.string.st_arrow_style_stepped to R.string.st_arrow_style_stepped_summary
                 }
             RadioRow(
                 stringResource(title),
-                a == arrows,
+                a == arrows.shown(pump),
                 { onChoose(a) },
                 summary = stringResource(summary),
                 enabled = !readOnly,
                 leading = {
                     if (phase != null) {
-                        SweepMarkPicture(phase, a, 28.dp)
+                        SweepMarkPicture(phase, a.drawn(pump), 28.dp)
                     } else {
-                        TrendMarkPicture(ArrowSweep.STILL, TrendRate.plainBand(ArrowSweep.STILL), a, 28.dp)
+                        TrendMarkPicture(ArrowSweep.STILL, TrendRate.plainBand(ArrowSweep.STILL), a.drawn(pump), 28.dp)
                     }
                 },
             )

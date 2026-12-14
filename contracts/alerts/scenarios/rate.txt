@@ -111,3 +111,41 @@ settings rising_fast=on very_low=off low=off trend=sensor
 21:22 glucose 97 rate 1.0
 22:22 glucose 99 rate 1.06
 23
+
+# The trend follows the pump (#289, contracts/trend): with a pump that sends its own arrow (`source=pump`, MiniMed's
+# 0-3 arrows as the readings' rate, ±1.5 / 2.5 / 3.5) the default *Trend arrow* is the pump's arrow, judged as it is;
+# Sukrara's trend where it sends none, and for every other source (`source=sensor`, the default).
+
+scenario A pump's two arrows down: falling fast at once, as the pump shows  # #289
+settings falling_fast=on source=pump
+ 0  readings every 5, glucose 170 moving -1 rate -2.5   => Falling fast   # the pump's ↓↓ (-2.5) as it is: no hold
+20
+
+scenario The same pump with Balanced: the readings fall 1 a minute, never fast  # #289
+settings falling_fast=on source=pump trend=balanced
+ 0  readings every 5, glucose 170 moving -1 rate -2.5   # the first reading has the pump's -2.5, not held; then -1
+20
+
+scenario A pump's one arrow up isn't rising fast, however fast the readings climb  # #289
+settings rising_fast=on source=pump
+ 0  readings every 5, glucose 120 moving 3 rate 1.5     # the pump's ↗ (1.5): the pump doesn't say fast, nor does Sukrara
+15
+
+scenario The pump sends no arrow: Sukrara's trend from the readings, held 5 min  # #289
+settings falling_fast=on source=pump
+ 0  readings every 5, glucose 170 moving -3             # 170, 155, 140: no arrow from the pump
+ 5
+10                         => Falling fast              # Balanced: -3 at 10 and at 5
+16
+
+scenario Without a pump the default is Balanced: the sensor's -3 can't hold 5 min, so nothing  # #289
+settings falling_fast=on source=sensor
+ 0  glucose 120 rate -3     # as before #289: minutes 0-2 the sensor's -3 (the fallback), from 3 the readings' 0
+15
+
+scenario Switching from the pump's arrow to Balanced mid-fall: from that reading the readings' trend is judged  # #289
+settings falling_fast=on source=pump
+ 0  readings every 5, glucose 170 moving -1 rate -2.5   => Falling fast
+10  set trend=balanced     => clear falling_fast        # the readings fall 1 a minute
+15  set trend=pump                                      # the pump's ↓↓ again: it matches, no ring due (the episode's repeat is 30 min after 0)
+20

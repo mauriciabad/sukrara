@@ -6,18 +6,22 @@ import SukraraGraph
 import SwiftUI
 
 /// Settings › Readings › Trend arrow (#204, contracts/trend): where every arrow, spoken trend and the fast alerts take
-/// the trend from: Quick / Balanced / Smooth from the readings, or From the sensor. A live preview of the newest value
+/// the trend from: with a pump that sends its own arrow first From the pump (the default, #289), then Quick / Balanced /
+/// Smooth from the readings, or From the sensor. A live preview of the newest value
 /// and its arrow on top (registered glyph surface `trend-preview`); outside Custom the choice is read-only with where
 /// it comes from, like the other mirrored settings (the exit: Settings from › Custom, at the top of General).
 struct TrendArrowSection: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
+        let pump = model.pumpArrows()
         Section {
-            TrendPreview(reading: model.newestReading(), setting: model.trend, unit: model.unit, arrows: model.arrows)
+            TrendPreview(
+                reading: model.newestReading(), setting: model.trendShown, unit: model.unit,
+                arrows: model.arrows.drawn(pump: pump))
             if model.editable {
-                Picker(L10n.t("Trend from"), selection: $model.trend) {
-                    ForEach(TrendSetting.allCases, id: \.self) { s in
+                Picker(L10n.t("Trend from"), selection: $model.trendShown) {
+                    ForEach(TrendSetting.choices(pump: pump), id: \.self) { s in
                         VStack(alignment: .leading, spacing: 1) {
                             Text(Self.name(s))
                             Text(Self.line(s)).font(.callout).foregroundStyle(.secondary)
@@ -29,7 +33,7 @@ struct TrendArrowSection: View {
                 .pickerStyle(.radioGroup)
             } else {
                 LabeledContent(L10n.t("Trend from")) {
-                    ReadOnlyValue(value: Self.name(model.trend), source: model.mirrorSource)
+                    ReadOnlyValue(value: Self.name(model.trendShown), source: model.mirrorSource)
                 }
             }
         } header: {
@@ -43,6 +47,7 @@ struct TrendArrowSection: View {
     /// A choice's name.
     static func name(_ s: TrendSetting) -> String {
         switch s {
+        case .pump: L10n.t("From the pump")
         case .quick: L10n.t("Quick")
         case .balanced: L10n.t("Balanced")
         case .smooth: L10n.t("Smooth")
@@ -53,6 +58,7 @@ struct TrendArrowSection: View {
     /// A choice's one line.
     static func line(_ s: TrendSetting) -> String {
         switch s {
+        case .pump: L10n.t("The pump's own arrows, as it shows them. Balanced when it sends none.")
         case .quick: L10n.t("From the readings: turns soonest, moves more.")
         case .balanced: L10n.t("From the readings: about 4 minutes behind, steady. Recommended.")
         case .smooth: L10n.t("From the readings: the calmest, about 6 minutes behind.")
@@ -138,6 +144,7 @@ struct TrendPreview: View {
                 ? L10n.t("No trend: the sensor sent no rate.") : L10n.t("No trend yet: too few readings.")
         }
         switch (t.from, setting) {
+        case (.pump, _): return L10n.t("From the pump: \(rateText(t.rate, unit))")
         case (.sensor, .sensor): return L10n.t("From the sensor: \(rateText(t.rate, unit))")
         case (.sensor, _): return L10n.t("Too few readings: the sensor's rate, \(rateText(t.rate, unit))")
         case (.readings, _):
@@ -161,7 +168,7 @@ struct ArrowMark: View {
 
     var body: some View {
         switch arrows {
-        case .turning, .stepped:
+        case .turning, .stepped, .pump:
             let deg = TrendAngle.markDeg(rate: rate, band: band, arrows)
             if let cg = GlucoseCard.trendImage(rate: 0, band: band, arrows: .turning, size: size, color: .black) {
                 Image(decorative: cg, scale: 2).renderingMode(.template)
@@ -185,7 +192,8 @@ struct ArrowMark: View {
     }
 }
 
-/// Settings › Readings › Arrow style (#295, schema `graph.arrowStyle`, mirrored): Sukrara's arrow turning with the
+/// Settings › Readings › Arrow style (#295, schema `graph.arrowStyle`, mirrored): with a pump that sends its own arrow
+/// first As on the pump (the default, #289: its own look, MiniMed's stacked arrows), then Sukrara's arrow turning with the
 /// trend's rate, stacked arrows (0–3 by the band, none when steady, MiniMed's look) or the arrow in 45° steps (the
 /// band's angle, the Libre's look). Each choice shows its live preview, THE renderer's mark following one rate that
 /// sweeps continuously through a rise and a fall, in step with the others (`ArrowStylePreview`, `ArrowSweep`);
@@ -194,17 +202,18 @@ struct ArrowStyleSection: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
+        let pump = model.pumpArrows()
         Section {
             if model.editable {
-                Picker(L10n.t("Arrow style"), selection: $model.arrows) {
-                    ForEach(ArrowStyle.allCases, id: \.self) { a in
+                Picker(L10n.t("Arrow style"), selection: $model.arrowsShown) {
+                    ForEach(ArrowStyle.choices(pump: pump), id: \.self) { a in
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(Self.name(a))
                                 Text(Self.line(a)).font(.callout).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 8)
-                            ArrowStylePreview(arrows: a)
+                            ArrowStylePreview(arrows: a.drawn(pump: pump))
                         }
                         .padding(.vertical, 2)
                         .tag(a)
@@ -214,8 +223,8 @@ struct ArrowStyleSection: View {
             } else {
                 LabeledContent(L10n.t("Arrow style")) {
                     HStack(spacing: 8) {
-                        ArrowStylePreview(arrows: model.arrows)
-                        ReadOnlyValue(value: Self.name(model.arrows), source: model.mirrorSource)
+                        ArrowStylePreview(arrows: model.arrows.drawn(pump: pump))
+                        ReadOnlyValue(value: Self.name(model.arrowsShown), source: model.mirrorSource)
                     }
                 }
             }
@@ -226,6 +235,7 @@ struct ArrowStyleSection: View {
 
     static func name(_ a: ArrowStyle) -> String {
         switch a {
+        case .pump: L10n.t("As on the pump")
         case .turning: L10n.t("Precise angle")
         case .stacked: L10n.t("Number of arrows")
         case .stepped: L10n.t("45° steps")
@@ -234,6 +244,7 @@ struct ArrowStyleSection: View {
 
     static func line(_ a: ArrowStyle) -> String {
         switch a {
+        case .pump: L10n.t("Your pump's own look: 0 to 3 arrows on MiniMed.")
         case .turning: L10n.t("One arrow that turns with the trend.")
         case .stacked: L10n.t("0 to 3 straight arrows by speed, as on MiniMed pumps.")
         case .stepped: L10n.t("One arrow at 0°, 45° or 90°, as on FreeStyle Libre.")

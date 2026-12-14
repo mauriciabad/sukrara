@@ -102,7 +102,7 @@ extension CardSurface {
         st.sensor = sensor
         st.pause = pause
         st.pump = pump
-        st.arrows = cfg.arrows
+        st.arrows = cfg.drawnArrows
         return st.speaking(words)
     }
 }

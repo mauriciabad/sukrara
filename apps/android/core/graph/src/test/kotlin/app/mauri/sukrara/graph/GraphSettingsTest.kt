@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.TirRange
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -38,6 +39,15 @@ class GraphSettingsTest {
     @Test fun defaultsAreTheSchemas() =
         runTest {
             assertEquals(GraphConfig(), GraphSettings.config(settings).first())
+        }
+
+    /** #289: *As on the pump* (the default) draws the pump's stacked arrows with a pump's readings, else Sukrara's arrow. */
+    @Test fun likeThePumpDrawsThePumpsLookOnlyWithAPump() =
+        runTest {
+            assertEquals(ArrowStyle.TURNING, GraphSettings.config(settings, flowOf(false)).first().arrows)
+            assertEquals(ArrowStyle.STACKED, GraphSettings.config(settings, flowOf(true)).first().arrows)
+            settings.set(GraphSettings.Arrows, ArrowStyle.STEPPED.key)
+            assertEquals("a picked look stays", ArrowStyle.STEPPED, GraphSettings.config(settings, flowOf(true)).first().arrows)
         }
 
     @Test fun everyReadKeyLandsInTheConfig() =

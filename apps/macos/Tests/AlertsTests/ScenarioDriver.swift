@@ -217,9 +217,19 @@ func runScenario(_ sc: Scenario) throws -> [String] {
     let t0 = sc.at.map { base - base % 86400 + $0 * 60 } ?? base
     let utc = TimeZone(identifier: "UTC")!
     var s = AlertSettings()
-    // the *Trend arrow* setting (`trend=`, #204): not an alert setting, it decides the readings' trend
-    var trend = TrendSetting.balanced
+    // the *Trend arrow* setting (`trend=`, #204) and whether the readings are a pump's (`source=`, #289): not alert
+    // settings, they decide the readings' trend
+    var trend = TrendSetting.standard
+    var pump = false
     func setTrend(_ kv: String) throws -> Bool {
+        if kv.hasPrefix("source=") {
+            switch kv.dropFirst(7) {
+            case "pump": pump = true
+            case "sensor": pump = false
+            default: throw ScenarioError.bad("bad setting \(kv)")
+            }
+            return true
+        }
         guard kv.hasPrefix("trend=") else { return false }
         guard let v = TrendSetting(rawValue: String(kv.dropFirst(6))) else {
             throw ScenarioError.bad("bad setting \(kv)")
@@ -538,7 +548,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             let mgdl = moving.map { (glucose + $0 * Double(t - movingFrom) / 60 + 0.5).rounded(.down) } ?? glucose
             let stamp = clock.addingTimeInterval(TimeInterval(-age * 60))
             delivered.append(Reading(t: stamp, mgdl: Int(mgdl), sensorRate: rate))
-            let annotated = TrendRate.annotate(delivered, setting: trend).last { $0.t == stamp }
+            let annotated = TrendRate.annotate(delivered, setting: trend, pump: pump).last { $0.t == stamp }
             let tr = annotated?.trend
             let rd = GlucoseSample(at: stamp, mgdl: mgdl, rate: tr?.rate, band: tr?.band, held: tr?.held)
             both(.reading(rd))

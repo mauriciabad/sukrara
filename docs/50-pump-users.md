@@ -787,6 +787,27 @@ are on for everyone. Details decided for her:
   the pump yet (CareLink's answer carries both with the doses, a pump source mixing two cadences would infer false holds).
   Automation history before linking (`AUTO_MODE_STATUS` markers) isn't rebuilt.
 
+**I2, the trend follows the pump (#289, landed on both apps):** with readings from a pump that sends its own arrow
+(MiniMed: the notification's arrows or CareLink's `lastSGTrend`, ±1.5 / 2.5 / 3.5 as the reading's rate, [51](51-minimed-source.md)
+D3; on a follower, a wearer whose source status says `miniMed`) the default *Trend arrow* is **From the pump** and the
+default *Arrow style* **As on the pump** (MiniMed's stacked arrows): every arrow, word and fast alert shows the pump's
+arrow at the band it shows, ⇈ with its first 3 arrows, judged as it is (two arrows reach the default 2.0; timelines in
+`scenarios/rate.txt`). Sukrara's Balanced is the fallback for a reading without the pump's arrow; Quick / Balanced /
+Smooth / From the sensor and the other looks stay in Settings. Decided for her:
+
+- **New values as the default, not a default that moves with the source:** `pump` in `glucose.trend` and
+  `graph.arrowStyle` ([contracts/trend](../contracts/trend/README.md)). One default in the schema, a choice she can see
+  and leave, and the same stored value whatever the source; without a pump it works out as Balanced / Sukrara's arrow,
+  the rows aren't offered and the pickers show Balanced / *Precise angle*, so people without a pump see no change.
+- **No wire change:** followers mirror `pump` as it is and work out whether the readings are a pump's from what they
+  follow (the source status's `src`), so a follower's arrows, looks and alerts match the wearer's. An older app reads
+  `pump` as its own default, Balanced, as before #289: no format version.
+- **The pump's band as it shows it:** no hysteresis and no 2-min hold before ⇈ (they are for a computed rate's
+  noise), and `held` is the arrow as it is, like *From the sensor*: holding a 5-min pump's arrow for 5 min would ring
+  after the pump already shows it.
+- **Discarded:** the pump's arrow as THE trend only through *From the sensor* (docs/51 D3; it held ⇈ back a reading
+  and left no fallback), and a trend that follows the pump whatever the setting (she could no longer pick Sukrara's).
+
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
 alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the

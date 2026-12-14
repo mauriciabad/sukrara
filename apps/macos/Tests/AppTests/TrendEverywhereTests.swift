@@ -117,4 +117,35 @@ import Testing
         model.graph.trend = .quick
         #expect(model.statusTitle == "182 ↗")
     }
+
+    /// #289: the same readings from a MiniMed wearer, two arrows up (2.5) on each: the default *From the pump* shows the
+    /// pump's ↑ in its own look (stacked arrows); a wearer without a pump: Balanced's ↗ and Sukrara's arrow.
+    @Test func thePumpsArrowByDefaultWhenTheReadingsAreAPumps() throws {
+        let (rise, _) = try Self.rise()
+        let readings = rise.map { Reading(t: $0.t, mgdl: $0.mgdl, sensorRate: 2.5) }
+        let clock = FakeClock(readings.last!.t.addingTimeInterval(30))
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .isolated(root: URL(fileURLWithPath: "/tmp")))
+        let model = AppModel(plan: plan, clock: clock)
+        model.graph = GraphConfig()
+        var snapshot = FollowerSnapshot.empty
+        snapshot.link = .following(wearer: "Ana", canWrite: false)
+        snapshot.readings = readings
+        snapshot.wearerStatus = WearerStatus(src: "sensor", st: "live", at: 0)
+        model.apply(snapshot)
+        #expect(!model.pumpArrows && model.graph.trend == .pump)
+        #expect(model.statusTitle == "182 ↗")
+        #expect(model.graph.drawnArrows == .turning)
+
+        snapshot.wearerStatus = WearerStatus(src: PumpArrows.miniMedSource, st: "live", at: 0)
+        model.apply(snapshot)
+        #expect(model.pumpArrows)
+        #expect(model.statusTitle == "182 ↑")
+        #expect(model.newestReading?.trend?.from == .pump)
+        #expect(model.graph.drawnArrows == .stacked)
+        #expect(model.widgetGraph.drawnArrows == .stacked)
+
+        model.graph.trend = .balanced
+        #expect(model.statusTitle == "182 ↗")
+        #expect(model.graph.drawnArrows == .stacked, "the look stays the pump's while the readings are")
+    }
 }

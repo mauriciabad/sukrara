@@ -30,6 +30,7 @@ import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.MoveRules
 import app.mauri.sukrara.core.model.PenDuplicates
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.PumpArrows
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorTiming
@@ -296,7 +297,7 @@ class AppGraph(
      * The readings (the current person's: a change of whose glucose deletes the others), with THE trend: what the
      * history, the report, the export and the uploads read.
      */
-    val readings by lazy { TrendReadings(data.readings, trendSetting) }
+    val readings by lazy { TrendReadings(data.readings, trendSetting, pumpArrows) }
 
     /**
      * The *Trend arrow* in use (`glucose.trend`; a follower's per *Settings from*): every read of [readings] and the
@@ -304,8 +305,26 @@ class AppGraph(
      */
     private val trendSetting by lazy { TrendReadings.setting(followerSettings.settings) }
 
+    /**
+     * The readings come from a pump that sends its own arrow ([PumpArrows], #289): MiniMed is the source, or the followed
+     * wearer's source is (its source status; the follow is read once unlocked). What *From the pump* (the trend) and
+     * *As on the pump* (the arrow style) go by.
+     */
+    val pumpArrows: Flow<Boolean> by lazy {
+        combine(spec, unlocked) { s, u -> s to u }
+            .distinctUntilChanged()
+            .flatMapLatest { (s, u) ->
+                if (s?.stream == true && u) {
+                    follower.engine.state.map { PumpArrows.of(s.kind, (it as? FollowState.Following)?.source?.kind) }
+                } else {
+                    flowOf(PumpArrows.of(s?.kind, null))
+                }
+            }.distinctUntilChanged()
+            .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
+    }
+
     /** THE hub's readings with THE trend: what the hub, and the xDrip+ broadcast's live reading, read. */
-    private val hubTrendReadings by lazy { TrendReadings(hubReadings, trendSetting) }
+    private val hubTrendReadings by lazy { TrendReadings(hubReadings, trendSetting, pumpArrows) }
 
     /**
      * THE hub's readings ([app.mauri.sukrara.core.data.readings.HubReadings]): [readings] once [unlocked], before that
@@ -689,6 +708,7 @@ class AppGraph(
             moreSearch = AppsSearch.entries,
             source = spec,
             sourceName = flow { emitAll(monitor.hub.state) }.map { it.name }.distinctUntilChanged(),
+            pumpArrows = pumpArrows,
             advanced = {
                 AppAdvanced(
                     spec,
@@ -1370,7 +1390,7 @@ class AppGraph(
                 .map { it.night.toMin }
                 .onStart { emit(GraphConfig.DAY_START_MIN) }
                 .distinctUntilChanged()
-        combine(GraphSettings.config(followerSettings.settings), dayStart) { c, d -> c.copy(dayStartMin = d) }
+        combine(GraphSettings.config(followerSettings.settings, pumpArrows), dayStart) { c, d -> c.copy(dayStartMin = d) }
             .distinctUntilChanged()
             .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
     }

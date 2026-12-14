@@ -261,8 +261,8 @@ answer "is it clearly still moving?": a weighted slope notices a stall 1–2 min
 holds an alert.
 
 **Fast alerts read the trend** (#204; [`contracts/trend`](../trend/README.md), docs/34): `falling_fast` / `rising_fast`
-judge THE trend every arrow shows (the setting *Trend arrow*: Quick / Balanced / Smooth from the readings, or From the
-sensor; mirrored from the wearer like the thresholds), **held**: from the readings, the rate must be past the threshold
+judge THE trend every arrow shows (the setting *Trend arrow*: From the pump, Quick / Balanced / Smooth from the
+readings, or From the sensor; mirrored from the wearer like the thresholds), **held**: from the readings, the rate must be past the threshold
 at every reading of the last 5 min (back to the first reading at or before 5 min earlier, none more than 12.5 min after
 the one before, each with a trend); `held` is the rate nearest zero among them (0 when they disagree in sign, none
 when they don't reach back 5 min). From the sensor, the sensor's rate counts at once, as before: it is already
@@ -274,7 +274,11 @@ such a move, a median 9 min after the move began (p90 10) and missing 1 of 39 su
 alerts): 1.9 a day, 11 min (p90 19), missing 32 of 39. Held 2 or 3 min: 16 / 14 a day; 10 min: misses almost all; a
 5-min average or a 15-min delta: no better. At 3.0: 3.2 a day (`investigations/204-trend/holds.py`). `held` is worked out with the trend for every reading
 (`TrendRate`, contracts/trend/rate.json), so a restart, a follower with the same readings or a backfill judge the same.
-A change of the setting counts from the next reading. The alert's text (its arrow and "falling 3 mg/dL/min") is the
+**From the pump** (the default, #289; the owner, 2026-12-14: "Sukrara never contradicts what the pump shows"): with
+readings from a pump that sends its own arrow (MiniMed's 0–3 arrows as ±1.5 / 2.5 / 3.5, docs/51 D3), each reading's
+arrow counts at once, as the pump shows it, like the sensor's rate above: two arrows (2–3 mg/dL/min) reach the default
+2.0, one arrow never does. A reading without the pump's arrow, and every reading without a pump, has Balanced (scenarios
+`rate.txt`). A change of the setting counts from the next reading. The alert's text (its arrow and "falling 3 mg/dL/min") is the
 trend now, as on the card. The #193 quiets keep their own rule (above).
 
 **Notification actions** (round f30; the user, 2026-10-21: "two kinds of buttons … Mute 30 min doesn't conceptually
@@ -611,10 +615,11 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   actions are expected as `follower <headline>` / `follower clear <kind>` / `follower back <side>`, compared
   apart from the wearer's (the order between the two within a minute is free); the follower's own `no_data` isn't run.
 - The readings' trend: the driver keeps every reading it delivered and gives the engine the newest with THE trend
-  of contracts/trend (`TrendRate.annotate` over them, as the app does: its rate and `held`); `trend=quick|balanced|
-  smooth|sensor` sets the *Trend arrow* setting (default `balanced`), from the next reading on. A follower (`mirror`)
-  gets the same readings.
-- Settings keys: `trend=…`, `alerts=on|off`, `<kind>=on|off|<threshold>`, `<kind>.repeat=<min>`,
+  of contracts/trend (`TrendRate.annotate` over them, as the app does: its rate and `held`); `trend=pump|quick|balanced|
+  smooth|sensor` sets the *Trend arrow* setting (default `pump`: Balanced unless the readings are a pump's), from the
+  next reading on; `source=pump|sensor` says whether the readings come from a pump that sends its own arrow as their
+  `rate` (MiniMed, #289; default `sensor`). A follower (`mirror`) gets the same readings.
+- Settings keys: `trend=…`, `source=…`, `alerts=on|off`, `<kind>=on|off|<threshold>`, `<kind>.repeat=<min>`,
   `carbs.mute|insulin.mute|falling.mute|rising.mute=off|<min>`, `mute.min=<min>`, `relax.min=<min>`, `back.mgdl=<mg/dL>`,
   `back.min=<min>`, `persist.low=<min>`, `persist.high=<min>`, `persist.margin=<mg/dL>`, `night=on|off`,
   `night.from=HH:MM`, `night.to=HH:MM`, `night.<kind>=on|off|<threshold>`, `night.<kind>.repeat=<min>`,

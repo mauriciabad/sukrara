@@ -381,8 +381,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A defaults change (Settings window, another process): the alert rules, the unit and the card follow.
     private func settingsChanged() {
         services.settingsChanged()
-        let graph = GraphConfig.load(from: store, wearer: wearer)
-        let widgetGraph = GraphConfig.load(from: store, wearer: wearer, place: .widget)
+        var graph = GraphConfig.load(from: store, wearer: wearer)
+        var widgetGraph = GraphConfig.load(from: store, wearer: wearer, place: .widget)
+        graph.pumpArrows = model.pumpArrows
+        widgetGraph.pumpArrows = model.pumpArrows
         let changed = model.unit != store.unit || model.graph != graph || model.widgetGraph != widgetGraph
         if model.unit != store.unit { model.unit = store.unit }
         if model.graph != graph { model.graph = graph }

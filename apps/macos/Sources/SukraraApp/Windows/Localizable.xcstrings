@@ -16564,6 +16564,86 @@
           }
         }
       }
+    },
+    "From the pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De la bomba"
+          }
+        }
+      }
+    },
+    "The pump's own arrows, as it shows them. Balanced when it sends none." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump's own arrows, as it shows them. Balanced when it sends none."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las flechas de la propia bomba, como las muestra. Equilibrada cuando no envía ninguna."
+          }
+        }
+      }
+    },
+    "From the pump: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the pump: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De la bomba: %@"
+          }
+        }
+      }
+    },
+    "As on the pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As on the pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como en la bomba"
+          }
+        }
+      }
+    },
+    "Your pump's own look: 0 to 3 arrows on MiniMed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump's own look: 0 to 3 arrows on MiniMed."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El aspecto de tu bomba: de 0 a 3 flechas en MiniMed."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

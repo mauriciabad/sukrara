@@ -293,10 +293,20 @@ object AlertScenarios {
      * minute that differs, empty when it all matches.
      */
     fun run(sc: Scenario, device: (AlertSettings, Long) -> ScenarioDevice = ::MachineDevice): List<String> {
-        // the trend setting isn't an alert setting: it decides how the readings are annotated (SPEC §7)
+        // the trend setting and the source aren't alert settings: they decide how the readings are annotated (SPEC §7)
         fun trendOf(kv: String) = TrendSetting.entries.first { it.id == kv.substringAfter('=') }
+
+        fun pumpOf(kv: String) =
+            when (kv.substringAfter('=')) {
+                "pump" -> true
+                "sensor" -> false
+                else -> error("unknown source: $kv")
+            }
+
+        fun annotates(kv: String) = kv.startsWith("trend=") || kv.startsWith("source=")
         var trend = sc.settings.lastOrNull { it.startsWith("trend=") }?.let(::trendOf) ?: TrendSetting.DEFAULT
-        var s = sc.settings.filterNot { it.startsWith("trend=") }.fold(AlertSettings()) { acc, kv -> set(acc, kv) }
+        var pump = sc.settings.lastOrNull { it.startsWith("source=") }?.let(::pumpOf) ?: false
+        var s = sc.settings.filterNot(::annotates).fold(AlertSettings()) { acc, kv -> set(acc, kv) }
         val got = HashMap<Int, MutableList<String>>()
         val t0 = sc.at?.let { DAY0 + it * 60L } ?: T0
         // the scenario's time (the monotonic clock); the wearer's own clock is `wall()`, moved by `clock back`
@@ -683,7 +693,8 @@ object AlertScenarios {
 
                     "set" -> {
                         w.drop(1).filter { it.startsWith("trend=") }.forEach { trend = trendOf(it) }
-                        s = w.drop(1).filterNot { it.startsWith("trend=") }.fold(s) { acc, kv -> set(acc, kv) }
+                        w.drop(1).filter { it.startsWith("source=") }.forEach { pump = pumpOf(it) }
+                        s = w.drop(1).filterNot(::annotates).fold(s) { acc, kv -> set(acc, kv) }
                         follow(AlertInput.Settings(followerSettings()))
                         wearerDid(wearer(AlertInput.Settings(s)))
                     }
@@ -703,7 +714,7 @@ object AlertScenarios {
                 // stamped by the wearer's clock; the follower gets it with the wearer's own time
                 val mgdl = floor(glucose + moving * (t - movingFrom) / 60.0 + 0.5).toInt()
                 delivered += Reading(Instant.ofEpochSecond(t - age * 60L), mgdl, rate, SourceId.Libre3)
-                val tr = TrendRate.annotate(delivered, trend).last { it.t.epochSecond == t - age * 60L }.trend
+                val tr = TrendRate.annotate(delivered, trend, pump).last { it.t.epochSecond == t - age * 60L }.trend
                 val r = AlertReading(wall() - age * 60L, mgdl, tr?.rate, tr?.held)
                 wearerDid(wearer(AlertInput.Reading(r)))
                 follow(AlertInput.Reading(r.copy(t = t - age * 60L)))

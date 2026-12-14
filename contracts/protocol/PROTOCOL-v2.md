@@ -292,9 +292,11 @@ per-place windows and sensor time, the alerts main switch) is per device and nev
   `"KIND:windowS:dimmed:on,…"`, e.g. `"TIR:86400:1:1,TIR:604800:1:1,GMI:1209600:1:0"`; a missing field reads as 1), `ringRange` (`IN_RANGE` / `TIGHT`), `ringOrder` (the six bands
   comma-separated, `TIGHT,TARGET,HIGH,VERY_HIGH,VERY_LOW,LOW`), `ringMarks`, `side`, `columnCrown` (bools), `lines`
   (`"100,120"`), `gridHours` (h, 0 = off), `last` (bool: the last treatment beside the value), `lastPlace` (`NEAR_VALUE` / `END`),
-  `lastElse` (one metric, its last field on / off), plus `countdownHours` (the sensor countdown, h) and `trend` (the *Trend arrow* setting, #204: `quick` /
-  `balanced` / `smooth` / `sensor`, [contracts/trend](../trend/README.md)). Each device works the trend out from the
-  readings it has with this setting (the wire's `r` / `rate100` stay the sensor's own rate). Settings › Pump's mirrored
+  `lastElse` (one metric, its last field on / off), plus `countdownHours` (the sensor countdown, h) and `trend` (the *Trend arrow* setting, #204: `pump` /
+  `quick` / `balanced` / `smooth` / `sensor`, [contracts/trend](../trend/README.md)). Each device works the trend out
+  from the readings it has with this setting (the wire's `r` / `rate100` stay the sensor's own rate; `pump`, #289: the
+  pump's own arrow when the readings are a pump's, which a follower tells from the source status's `src`, else
+  `balanced`; an app that doesn't know it reads its default). Settings › Pump's mirrored
   rows (docs/50 "Settings"): `pumpCorrections` (bool), `pumpWindow` (min: 15 / 30 / 60), `pumpFull` (`usual` /
   `fixed`), `pumpFixed` (u/h), `pumpBadges` (`both` / `units` / `time` / `timeFirst`), `pumpModeNames` (a JSON object
   as text, `{"less":"Gym"}`), `pumpIcons` (bool), `pumpIconKinds` and `pumpBands` (state ids comma-separated) and

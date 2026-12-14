@@ -28,7 +28,8 @@ import java.time.Instant
 /**
  * THE one place readings get their trend on Android (contracts/trend, #204): every read of [base] comes back with each
  * reading's [Reading.trend] at its own time ([TrendRate.annotate] under the *Trend arrow* [setting], the follower's
- * mirrored one when it mirrors the wearer), and its [Reading.every] ([ReadingCadence]: when the card turns it old).
+ * mirrored one when it mirrors the wearer, with [pump]: the readings come from a pump that sends its own arrow,
+ * [app.mauri.sukrara.core.model.PumpArrows], #289), and its [Reading.every] ([ReadingCadence]: when the card turns it old).
  * The hub (card, every surface, the glucose notification, the alerts), the history, the uploads, the local endpoints and the export all read through it, so a late or backfilled reading
  * corrects itself and the ones after it, and a setting change applies at once. Each read reaches [LOOKBACK] further
  * back than asked, so the first readings asked for have the readings their trend needs. Writes pass through.
@@ -36,10 +37,13 @@ import java.time.Instant
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrendReadings(
     private val base: ReadingsRepository,
-    private val setting: Flow<TrendSetting>,
+    setting: Flow<TrendSetting>,
+    pump: Flow<Boolean> = flowOf(false),
 ) : ReadingsRepository {
+    private val choice: Flow<Pair<TrendSetting, Boolean>> = combine(setting, pump, ::Pair).distinctUntilChanged()
+
     override fun window(from: Instant): Flow<List<Reading>> =
-        combine(base.window(from.minus(LOOKBACK)), setting.distinctUntilChanged()) { list, s -> annotated(list, s, from) }
+        combine(base.window(from.minus(LOOKBACK)), choice) { list, c -> annotated(list, c, from) }
             .distinctUntilChanged()
 
     override fun latest(): Flow<Reading?> =
@@ -52,7 +56,7 @@ class TrendReadings(
     override suspend fun range(
         from: Instant,
         to: Instant,
-    ): List<Reading> = annotated(base.range(from.minus(LOOKBACK), to), setting.first(), from)
+    ): List<Reading> = annotated(base.range(from.minus(LOOKBACK), to), choice.first(), from)
 
     override suspend fun upsert(readings: List<Reading>) = base.upsert(readings)
 
@@ -67,9 +71,9 @@ class TrendReadings(
 
     private fun annotated(
         readings: List<Reading>,
-        s: TrendSetting,
+        c: Pair<TrendSetting, Boolean>,
         from: Instant,
-    ): List<Reading> = ReadingCadence.annotate(TrendRate.annotate(readings, s)).filter { !it.t.isBefore(from) }
+    ): List<Reading> = ReadingCadence.annotate(TrendRate.annotate(readings, c.first, c.second)).filter { !it.t.isBefore(from) }
 
     companion object {
         /** The *Trend arrow* setting (`glucose.trend`, mirrored from the wearer). */

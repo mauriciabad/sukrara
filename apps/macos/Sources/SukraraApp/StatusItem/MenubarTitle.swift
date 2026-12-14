@@ -239,7 +239,7 @@ struct MenubarTitle: Equatable {
             switch look.trend {
             case .arrow:
                 if let rate = look.rate, let band = look.band {
-                    mark = .arrow(rate: rate, band: band, arrows: config.arrows)
+                    mark = .arrow(rate: rate, band: band, arrows: config.drawnArrows)
                 } else {
                     mark = .ring
                 }

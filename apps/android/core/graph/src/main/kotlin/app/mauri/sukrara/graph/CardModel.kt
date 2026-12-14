@@ -138,7 +138,7 @@ object TrendAngle {
         style: ArrowStyle,
     ): String =
         when (style) {
-            ArrowStyle.TURNING -> {
+            ArrowStyle.TURNING, ArrowStyle.PUMP -> {
                 if (isDouble(band)) "arrow double" else "arrow single"
             }
 
@@ -178,11 +178,18 @@ object TrendAngle {
 /**
  * How the drawn trend arrow looks (schema `graph.arrowStyle`, #295): only the look, on every surface that draws the
  * arrow ([ValueGlyphs.trend]); the trend, its band, the words and the text arrows ([TrendAngle.symbol]) are the same.
+ * [PUMP] is a choice, never a look: the config draws it as [drawn] ([GraphSettings.config]).
  */
 enum class ArrowStyle(
     val key: String,
 ) {
-    /** Sukrara's arrow (the default): one arrow turning with the rate ([TrendAngle.deg]), doubled at ±3. */
+    /**
+     * As on the pump (the default, #289): the pump's own look, MiniMed's [STACKED] arrows, while the readings come from a
+     * pump that sends its own arrow ([app.mauri.sukrara.core.model.PumpArrows]), else Sukrara's arrow ([TURNING]).
+     */
+    PUMP("pump"),
+
+    /** Sukrara's arrow: one arrow turning with the rate ([TrendAngle.deg]), doubled at ±3. */
     TURNING("turning"),
 
     /**
@@ -198,9 +205,25 @@ enum class ArrowStyle(
     STEPPED("stepped"),
     ;
 
+    /** The look this choice draws: [PUMP] is [STACKED] with a [pump]'s readings, else [TURNING]; the others are their own. */
+    fun drawn(pump: Boolean): ArrowStyle =
+        if (this != PUMP) {
+            this
+        } else if (pump) {
+            STACKED
+        } else {
+            TURNING
+        }
+
+    /** The choice a picker shows as picked: without a [pump]'s readings [PUMP] is [TURNING] (its row isn't offered). */
+    fun shown(pump: Boolean): ArrowStyle = if (this == PUMP && !pump) TURNING else this
+
     companion object {
         /** A stored value; anything else reads as the default. */
-        fun of(key: String?): ArrowStyle = entries.firstOrNull { it.key == key } ?: TURNING
+        fun of(key: String?): ArrowStyle = entries.firstOrNull { it.key == key } ?: PUMP
+
+        /** The looks a person picks from with ([pump]) or without a pump's readings: *As on the pump* only with one. */
+        fun choices(pump: Boolean): List<ArrowStyle> = if (pump) entries else entries - PUMP
     }
 }
 

@@ -128,8 +128,12 @@ class TrendEverywhereTest {
     private val now: Instant = rise.last().t.plusSeconds(30)
     private val nowS = now.epochSecond
     private val setting = MutableStateFlow(TrendSetting.Balanced)
-    private val readings =
-        TrendReadings(InMemoryReadingsRepository().also { runBlocking { it.upsert(rise) } }, setting)
+    private val pump = MutableStateFlow(false)
+
+    private fun trendReadings(list: List<Reading>) =
+        TrendReadings(InMemoryReadingsRepository().also { runBlocking { it.upsert(list) } }, setting, pump)
+
+    private var readings = trendReadings(rise)
 
     /** The hub's state from the one annotate point. */
     private fun state(): GlucoseState {
@@ -193,7 +197,7 @@ class TrendEverywhereTest {
         GlucoseCard.faceObserver = { surface, _ -> if (Thread.currentThread() == me) asked += surface }
         val preview =
             try {
-                TrendArrowPreview.of(s.recent, now, GlucoseUnit.MGDL).getValue(setting.value).look!!
+                TrendArrowPreview.of(s.recent, now, GlucoseUnit.MGDL, pump.value).getValue(setting.value).look!!
             } finally {
                 GlucoseCard.faceObserver = null
             }
@@ -237,6 +241,28 @@ class TrendEverywhereTest {
         val sensorArrows = arrows(state())
         assertTrue(sensorArrows.toString(), sensorArrows.values.all { it == "→" })
         assertEquals(readingsArrows.keys, sensorArrows.keys)
+    }
+
+    /**
+     * #289: the same readings from a pump that sends its own arrow, two arrows up (2.5) on each: the default *From the
+     * pump* shows the pump's ↑ everywhere; without a pump the default is Balanced's ↗; Balanced with the pump too.
+     */
+    @Test fun `every place shows the pump's arrow by default when the readings are a pump's`() {
+        readings = trendReadings(rise.map { it.copy(sensorRate = 2.5, source = SourceId.MiniMed) })
+        setting.value = TrendSetting.DEFAULT
+        pump.value = true
+        val pumpArrows = arrows(state())
+        assertTrue(pumpArrows.toString(), pumpArrows.values.all { it == "↑" })
+
+        pump.value = false
+        val noPump = arrows(state())
+        assertTrue(noPump.toString(), noPump.values.all { it == "↗" })
+
+        pump.value = true
+        setting.value = TrendSetting.Balanced
+        val balanced = arrows(state())
+        assertTrue(balanced.toString(), balanced.values.all { it == "↗" })
+        assertEquals(pumpArrows.keys, balanced.keys)
     }
 
     @Test fun `the xDrip+ broadcast sends the trend's rate under its own names, never the sensor's own rate`() {

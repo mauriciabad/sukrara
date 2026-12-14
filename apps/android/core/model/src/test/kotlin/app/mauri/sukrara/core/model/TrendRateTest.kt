@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,6 +43,7 @@ class TrendRateTest {
         val taus = constants.getValue("tauS").jsonObject
         TrendSetting.entries.filter { it.tauS != null }.forEach { assertEquals(taus.getValue(it.id).jsonPrimitive.long, it.tauS) }
         assertEquals(TrendSetting.DEFAULT.id, constants.getValue("default").jsonPrimitive.content)
+        assertEquals(TrendSetting.PUMP_ELSE.id, constants.getValue("pumpElse").jsonPrimitive.content)
         assertEquals(TrendRate.MAX_STEP_S, constants.getValue("maxStepS").jsonPrimitive.long)
         assertEquals(TrendRate.HYSTERESIS, constants.getValue("hysteresis").jsonPrimitive.double, 0.0)
         assertEquals(TrendRate.ALERT_HOLD_S, constants.getValue("alertHoldS").jsonPrimitive.long)
@@ -62,7 +64,8 @@ class TrendRateTest {
                         else -> Reading(t, v.toInt(), sensor, SourceId.Libre3)
                     }
                 }
-            val got = TrendRate.annotate(readings, setting)
+            val pump = c["pump"]?.jsonPrimitive?.boolean == true
+            val got = TrendRate.annotate(readings, setting, pump)
             assertEquals("$name: every reading, ascending", readings.size, got.size)
             assertEquals(name, got.sortedBy { it.t }, got)
             val byT = got.groupBy { it.t.epochSecond }
@@ -139,7 +142,19 @@ class TrendRateTest {
     @Test fun theSettingReadsItsStoredValue() {
         assertEquals(TrendSetting.Quick, TrendSetting.of("quick"))
         assertEquals(TrendSetting.Sensor, TrendSetting.of("sensor"))
-        assertEquals(TrendSetting.Balanced, TrendSetting.of(null))
-        assertEquals(TrendSetting.Balanced, TrendSetting.of("whatever"))
+        assertEquals(TrendSetting.Pump, TrendSetting.of("pump"))
+        assertEquals(TrendSetting.Pump, TrendSetting.of(null))
+        assertEquals(TrendSetting.Pump, TrendSetting.of("whatever"))
+    }
+
+    /** #289: the readings come from a pump that sends its own arrow on MiniMed, or following a wearer whose source is. */
+    @Test fun pumpArrowsComeFromAPumpSource() {
+        assertTrue(PumpArrows.of(SourceKind.MiniMed, null))
+        assertTrue(PumpArrows.of(SourceKind.Sukrara, SourceKind.MiniMed))
+        assertFalse(PumpArrows.of(SourceKind.Sukrara, SourceKind.Sensor))
+        assertFalse(PumpArrows.of(SourceKind.Sukrara, null))
+        assertFalse(PumpArrows.of(SourceKind.Sensor, SourceKind.MiniMed))
+        assertFalse(PumpArrows.of(SourceKind.LibreLinkUp, null))
+        assertFalse(PumpArrows.of(null, null))
     }
 }

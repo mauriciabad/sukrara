@@ -44,6 +44,7 @@ final class WindowCoordinator {
         settings.newestReading = { [weak model] in model?.newestReading }
         settings.pumpState = { [weak model] in model?.pump ?? .none }
         settings.pumpParams = { [weak model] in model?.pumpParams ?? PumpParams() }
+        settings.pumpArrows = { [weak model] in model?.pumpArrows ?? false }
         settings.source.following = { [weak model] in model?.link.isFollowing ?? false }
         setup = SetupModel(settings: settings)
         treatments = TreatmentsModel(rows: [], canWrite: false, actions: adapter)
@@ -53,7 +54,7 @@ final class WindowCoordinator {
             model?.readings(since: Date().addingTimeInterval(-Double(TreatmentsModel.shownDays + 1) * 86_400)) ?? []
         }
         treatments.unit = { [weak model] in model?.unit ?? .mgdl }
-        treatments.arrows = { [weak model] in model?.graph.arrows ?? .turning }
+        treatments.arrows = { [weak model] in model?.graph.drawnArrows ?? .turning }
         report = ReportModel(store: store, app: model)
         setup.requestNotifications = requestNotifications
         setup.loginItem = model.loginItem

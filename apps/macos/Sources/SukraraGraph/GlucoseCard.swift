@@ -873,7 +873,7 @@ public enum GlucoseCard {
         _ ctx: CGContext, rate: Double, band: Int, style: ArrowStyle, box: CGFloat, color: CGColor
     ) {
         switch style {
-        case .turning, .stepped:
+        case .turning, .stepped, .pump:
             ctx.saveGState()
             ctx.rotate(by: CGFloat(TrendAngle.markDeg(rate: rate, band: band, style)) * .pi / 180)
             drawArrow(ctx, scale: box * 1.05, color: color, double: TrendAngle.isDouble(band: band))

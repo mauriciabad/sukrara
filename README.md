@@ -77,7 +77,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   says why.
 - Can read a MiniMed 780G pump's glucose while the pump keeps its sensor and its alarms. On the phone, from MiniMed
   Mobile's notification: offline, every 5 minutes, about a minute after the pump, the pump's arrow kept with each
-  reading (*Trend arrow › From the sensor* shows it); Sukrara checks each MiniMed Mobile version on the phone before it
+  reading (the trend follows it by default, shown as the pump's stacked arrows); Sukrara checks each MiniMed Mobile version on the phone before it
   shows a value from it, and says plainly when it can't read one. CareLink, set up together with it, adds the last 24
   hours, exact times, the sensor's end and the boluses and meals given on the pump (read-only, never the automatic
   doses). With MiniMed Mobile on an iPhone, on a Mac without Sukrara on the phone, or to follow someone's 780G with a
@@ -109,7 +109,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   also as their own notifications for your watch.
 - Optionally, alarms can ring loud, even in Do Not Disturb.
 - Configure how alarms repeat while your glucose stays out of range.
-- Falling fast / rising fast alerts on the readings' trend, once the fast move has lasted 5 minutes.
+- Falling fast / rising fast alerts on the readings' trend, once the fast move has lasted 5 minutes (with a MiniMed
+  pump, on the pump's own arrows as it shows them).
 - Unacknowledged very lows can alert the people who follow you.
 - Quick actions in notifications: Treatment, Remind less, Mute (15 min to 2 h, or a length you type).
 - On a Garmin watch with the Sukrara watch app: the alert on your wrist with the same three actions when it rings on
@@ -180,6 +181,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   one of Sukrara's apps but sending is off.
 - A trend arrow you can trust: worked out from your readings (minutes sooner than the sensor's own arrow), turning
   smoothly with how fast glucose moves, and the same on every screen. Quick, Balanced, Smooth, or the sensor's own.
+  With a MiniMed pump, the pump's own arrows by default, so Sukrara never says something else than the pump.
   Or the number of arrows like a MiniMed pump (one to three straight arrows by speed, none when steady), or 45° steps
   like a FreeStyle Libre.
 - [Planned]: Android Auto, Home Assistant, Pebble...

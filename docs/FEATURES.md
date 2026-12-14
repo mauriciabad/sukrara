@@ -2067,8 +2067,18 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   (`sensorRate`) is still stored, sent on the wire (followers work the trend out from the readings they have, with the
   wearer's setting) and written to LibreView, Tidepool and the CSV (device records). A repo check (`trend`) fails on
   any other place that reads it, writes a trend or writes an arrow itself.
-- **The setting *Trend arrow*** (`glucose.trend`, mirrored from the wearer): *Quick* (τ 2 min: turns soonest, moves
-  more), *Balanced* (τ 3 min, the default: about 4 min behind, steady), *Smooth* (τ 5 min: the calmest, about 6 min
+- **The pump's own arrow** (#289, the owner 2026-12-14: Sukrara never contradicts what the pump shows): when the
+  readings come from a pump that sends its own arrow (MiniMed: the notification's 0–3 arrows or CareLink's, stored as
+  the reading's rate ±1.5 / 2.5 / 3.5; on a follower, a wearer whose source is MiniMed, from the source status), the
+  default *From the pump* makes it THE trend: every arrow, word and output shows the arrows the pump shows (⇈ with its
+  first 3 arrows, no hold), and the fast alerts judge it as it is (two arrows reach the default 2.0, one never does).
+  A reading without the pump's arrow has Balanced from the readings. The default arrow style *As on the pump* draws it
+  as MiniMed's stacked arrows. Without a pump neither choice is offered and the defaults work out as *Balanced* and
+  *Precise angle*: nothing changes for people without a pump. `contracts/trend` `rate.json` (`pump` cases), scenarios
+  `rate.txt` (#289), `TrendEverywhereTest` / `TrendEverywhereTests` (the pump's ↑ everywhere).
+- **The setting *Trend arrow*** (`glucose.trend`, mirrored from the wearer): with a pump that sends its own arrow
+  first *From the pump* (the default: the pump's arrows, as it shows them; Balanced when it sends none), then *Quick*
+  (τ 2 min: turns soonest, moves more), *Balanced* (τ 3 min, the default without a pump: about 4 min behind, steady), *Smooth* (τ 5 min: the calmest, about 6 min
   behind), *From the sensor* (the sensor's own trend, as before). Android: Settings › Readings › *Trend arrow* (a row
   under the glucose unit; also on the Falling fast / Rising fast pages, the same setting, as *Trend from* in a *Trend arrow* group of its own whose footer says it is Readings' choice and that every arrow and spoken trend follow it); Mac: Settings › Readings › *Trend arrow* (also *Trend from* in those alerts' Details…). The page shows a live
   preview on top: the newest value and its arrow under the choice in use, turning with a short spring when the choice
@@ -2093,10 +2103,12 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   a trend: never a made-up 0 that reads as flat on a watch), and the xDrip+ broadcast's slope (with xDrip+'s own names,
   doubled from 3.5, for the apps that read it). Android `TrendEverywhereTest` and Mac `TrendEverywhereTests` run the
   owner's rise through the one place and check every one of them: ↗ from the readings, → from the sensor.
-- **The fast alerts** judge the trend held for 5 min (SPEC §2 *Fast alerts read the trend*; scenarios `rate.txt`).
+- **The fast alerts** judge the trend held for 5 min (SPEC §2 *Fast alerts read the trend*; scenarios `rate.txt`); the
+  pump's own arrow and *From the sensor* count as they are.
 - **Arrow style** (#295, schema `graph.arrowStyle`, mirrored from the wearer like the card's other looks, so a follower
-  sees the arrows the wearer reads; *This device's own* in Settings from picks its own): *Precise angle* (the
-  default: Sukrara's arrow turning with the rate), *Number of arrows* (MiniMed's look, "trend arrows" counted in its guides: as many straight arrows as the band,
+  sees the arrows the wearer reads; *This device's own* in Settings from picks its own): with a pump that sends its own
+  arrow first *As on the pump* (the default, #289: the pump's own look, MiniMed's stacked arrows; without a pump it
+  isn't offered and the default is *Precise angle*), *Precise angle* (Sukrara's arrow turning with the rate), *Number of arrows* (MiniMed's look, "trend arrows" counted in its guides: as many straight arrows as the band,
   ↑ / ↑↑ / ↑↑↑ rising from 1 / 2 / 3 mg/dL/min, ↓ / ↓↓ / ↓↓↓ falling, nothing when steady; the same bands, hysteresis
   and 2-min hold for the third) or *45° steps* (FreeStyle Libre's look, the owner: "the 45deg increments instead
   of continuous angle": Sukrara's arrow at its band's angle, → steady, ↗ / ↘ at ±1, ↑ / ↓ at ±2 and ⇈ / ⇊ doubled at
@@ -2127,7 +2139,8 @@ about 7 min and reads a third of how fast glucose moves: on 2026-11-14 it said �
   preview follows the choice. Footer: only the look.
   Garmin apps keep the turning arrow (their own renderers; not part of this setting yet).
 
-**States and exits**: *Balanced* (default), *Quick*, *Smooth* or *From the sensor*: chosen on the Trend arrow page on
+**States and exits**: *From the pump* (default with a pump that sends its own arrow; offered only then), *Balanced*
+(default without one), *Quick*, *Smooth* or *From the sensor*: chosen on the Trend arrow page on
 both apps (Android Settings › Readings › Trend arrow, also the Falling fast / Rising fast pages; Mac Settings › Readings › Trend arrow, also those alerts' Details…), changed there at any time;
 every arrow follows at once, the fast alerts from the next reading. *Too few readings* (a new sensor, after a gap or a
 LO / HI): the arrow is the sensor's own rate until there are 3 min of readings; the preview says so ("Too few readings:
@@ -2136,7 +2149,11 @@ value): the hollow ring wherever an arrow goes, and the preview says why; it end
 mirroring the wearer* (Settings from: Wearer): the wearer's choice, read-only on the page with the note that opens
 *Settings from* (leave with *Custom*); a wearer's change reaches it with the settings publish (3 s). TalkBack /
 VoiceOver read the preview as one sentence (the value, the trend in words, where it came from) and the choices as radio
-buttons. *Arrow style*: *Precise angle* (default), *Number of arrows* or *45° steps*, picked on Settings › Readings on both apps
+buttons. *The pump sends no arrow* (MiniMed Mobile's notification without one, CareLink's `NONE`): that reading has
+Balanced, the preview says "From the readings"; it ends with the next arrow. *The source changes* (MiniMed on or off,
+a followed wearer's source): the default turns to the pump's arrow and look or back to Balanced and Precise angle at
+once; a picked choice stays. *Arrow style*: *As on the pump* (default with a pump; offered only then), *Precise angle*
+(default without one), *Number of arrows* or *45° steps*, picked on Settings › Readings on both apps
 and changed back there at any time; every surface redraws at once. *Steady* in Number of arrows: no arrow (the value's
 words still say "steady"); it ends with the next band. A follower mirroring the wearer sees the wearer's style,
 read-only (leave with *Custom*). TalkBack / VoiceOver read each choice as a radio button with its line; the previews are

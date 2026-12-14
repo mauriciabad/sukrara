@@ -6,32 +6,60 @@ import Foundation
 /// The setting *Trend arrow* (`glucose.trend`, mirrored from the wearer as `graph.trend`): where every arrow, spoken
 /// trend and the fast alerts take the trend from (contracts/trend, #204).
 public enum TrendSetting: String, CaseIterable, Codable, Sendable {
+    /// The pump's own arrow when the readings come from a pump that sends one (`PumpArrows`), else Balanced (the
+    /// default, #289).
+    case pump
     /// From the readings, weighted over about 2 minutes.
     case quick
-    /// From the readings, weighted over about 3 minutes (the default).
+    /// From the readings, weighted over about 3 minutes.
     case balanced
     /// From the readings, weighted over about 5 minutes.
     case smooth
     /// The sensor's own rate.
     case sensor
 
-    /// The weighting's time constant, seconds; nil = the sensor's own rate.
+    /// The weighting's time constant, seconds; nil = the sensor's own rate (and the pump's: see `computed`).
     public var tau: TimeInterval? {
         switch self {
         case .quick: 120
         case .balanced: 180
         case .smooth: 300
-        case .sensor: nil
+        case .sensor, .pump: nil
         }
     }
 
+    /// The default (`glucose.trend`).
+    public static let standard = TrendSetting.pump
+    /// What `pump` is for a reading without the pump's own arrow (and for readings that aren't a pump's).
+    public static let pumpElse = TrendSetting.balanced
+
+    /// What this choice works out from the readings: `pump` without a pump's arrow is Balanced.
+    public var computed: TrendSetting { self == .pump ? Self.pumpElse : self }
+
+    /// The choice a picker shows as picked: without a pump's readings `pump` is Balanced (its row isn't offered).
+    public func shown(pump: Bool) -> TrendSetting { self == .pump && !pump ? Self.pumpElse : self }
+
+    /// The choices a person picks from with or without a pump's readings: *From the pump* only with one.
+    public static func choices(pump: Bool) -> [TrendSetting] { pump ? allCases : allCases.filter { $0 != .pump } }
+
     /// A stored or received value; anything else is the default.
-    public init(stored: String?) { self = stored.flatMap(Self.init(rawValue:)) ?? .balanced }
+    public init(stored: String?) { self = stored.flatMap(Self.init(rawValue:)) ?? Self.standard }
 }
 
-/// Where a reading's trend came from.
+/// Where a reading's trend came from: the readings, the sensor's own rate, or the pump's own arrow (#289).
 public enum TrendFrom: String, Sendable {
-    case readings, sensor
+    case readings, sensor, pump
+}
+
+/// Whether the readings come from a pump that sends its own arrow as their sensor rate (#289, docs/51 D3): this Mac
+/// reads a MiniMed (CareLink), or follows a Sukrara whose wearer's source says it does (the source status's `src`).
+/// What `TrendSetting.pump` and the arrow style *As on the pump* go by; Android's `PumpArrows` is the same rule.
+public enum PumpArrows {
+    /// The status `src` of a MiniMed wearer (contracts/sources/sources.json).
+    public static let miniMedSource = "miniMed"
+
+    /// `miniMed`: this Mac reads a MiniMed; `wearer`: the followed wearer's source status `src` (nil: not following).
+    public static func of(miniMed: Bool, wearer: String?) -> Bool { miniMed || wearer == miniMedSource }
 }
 
 /// A reading's trend (contracts/trend): the rate (mg/dL/min) every arrow and word shows, its text band (-3 … 3, with
@@ -80,8 +108,10 @@ public enum TrendRate {
     public static let alertHold: TimeInterval = 300
 
     /// `readings` sorted by time (stable), each with the trend of its own time (`Reading.trend`); a reading of the same
-    /// time as another: the last one given counts for the computation.
-    public static func annotate(_ readings: [Reading], setting: TrendSetting) -> [Reading] {
+    /// time as another: the last one given counts for the computation. `pump`: the readings come from a pump that sends
+    /// its own arrow as their sensor rate (`PumpArrows`): under `.pump` a reading's own arrow is its trend, at the band
+    /// the pump shows (no hysteresis, no hold) and judged by the fast alerts as it is (#289).
+    public static func annotate(_ readings: [Reading], setting: TrendSetting, pump: Bool = false) -> [Reading] {
         guard !readings.isEmpty else { return [] }
         var byTime: [TimeInterval: (v: Double?, s: Double?)] = [:]
         for r in readings {
@@ -90,7 +120,7 @@ public enum TrendRate {
         }
         let ts = byTime.keys.sorted()
         let trends = trends(
-            ts: ts, values: ts.map { byTime[$0]!.v }, sensor: ts.map { byTime[$0]!.s }, setting: setting)
+            ts: ts, values: ts.map { byTime[$0]!.v }, sensor: ts.map { byTime[$0]!.s }, setting: setting, pump: pump)
         let at = Dictionary(uniqueKeysWithValues: zip(ts, trends))
         let sorted = readings.enumerated().sorted { a, b in
             a.element.t == b.element.t ? a.offset < b.offset : a.element.t < b.element.t
@@ -104,17 +134,20 @@ public enum TrendRate {
 
     /// The trend at each time `ts` (ascending, one per time): `values` mg/dL (nil = LO / HI), `sensor` the sensor's
     /// rate. From the readings (the setting's τ), else the sensor's own rate, else none; From the sensor: its rate only;
-    /// a LO / HI: none.
-    public static func trends(ts: [TimeInterval], values: [Double?], sensor: [Double?], setting: TrendSetting)
-        -> [ReadingTrend?]
-    {
+    /// From the pump with `pump`: the reading's own arrow, else Balanced; a LO / HI: none.
+    public static func trends(
+        ts: [TimeInterval], values: [Double?], sensor: [Double?], setting: TrendSetting, pump: Bool = false
+    ) -> [ReadingTrend?] {
         var rates: [(Double, TrendFrom)?] = []
+        let arrows = pump && setting == .pump
         for i in ts.indices {
             guard values[i] != nil else {
                 rates.append(nil)
                 continue
             }
-            if let tau = setting.tau, let r = fromReadings(ts: ts, values: values, i, tau: tau) {
+            if arrows, let s = sensor[i] {
+                rates.append((s, .pump))
+            } else if let tau = setting.computed.tau, let r = fromReadings(ts: ts, values: values, i, tau: tau) {
                 rates.append((r, .readings))
             } else if let s = sensor[i] {
                 rates.append((s, .sensor))
@@ -123,10 +156,10 @@ public enum TrendRate {
             }
         }
         let points = rates.map { $0?.0 }
-        let bs = bands(ts: ts, rates: points)
+        let bs = bands(ts: ts, rates: points, fixed: rates.map { $0?.1 == .pump })
         return ts.indices.map { i in
             guard let (r, from) = rates[i], let b = bs[i] else { return nil }
-            let h = setting == .sensor ? r : held(ts: ts, rates: points, i)
+            let h = setting == .sensor || from == .pump ? r : held(ts: ts, rates: points, i)
             return ReadingTrend(rate: r, band: b, from: from, held: h)
         }
     }
@@ -201,12 +234,17 @@ public enum TrendRate {
     /// The text band at each time (ascending, one per time; nil without a rate). The band before is remembered while
     /// readings follow within 12.5 min with a rate (else it starts fresh: the plain band); a band is left only once the
     /// rate is 0.2 past its edge. Band ±3 (the doubled arrow) is entered when the rate was at least 3 that way at every
-    /// reading of the last 2 min (that hold is its way in, instead of the 0.2), and left with the 0.2.
-    public static func bands(ts: [TimeInterval], rates: [Double?]) -> [Int?] {
+    /// reading of the last 2 min (that hold is its way in, instead of the 0.2), and left with the 0.2. `fixed[i]`: a
+    /// pump's own arrow, its plain band as the pump shows it.
+    public static func bands(ts: [TimeInterval], rates: [Double?], fixed: [Bool] = []) -> [Int?] {
         var out: [Int?] = []
         for i in ts.indices {
             guard let r = rates[i] else {
                 out.append(nil)
+                continue
+            }
+            if i < fixed.count, fixed[i] {
+                out.append(plainBand(r))
                 continue
             }
             let prev: Int? = i > 0 && ts[i] - ts[i - 1] <= maxStep ? out[i - 1] : nil

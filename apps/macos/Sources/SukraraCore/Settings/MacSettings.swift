@@ -54,10 +54,11 @@ public enum MacSettings {
     public static let reportDays = SettingSpec(key: SettingsSpec.Keys.reportDays, defaultValue: 14)
     public static let settingsFrom = SettingSpec(key: SettingsSpec.Keys.settingsFrom, defaultValue: "wearer")
     public static let unit = SettingSpec(key: SettingsSpec.Keys.unit, defaultValue: GlucoseUnit.mgdl.rawValue)
-    /// *Trend arrow* (schema `glucose.trend`, mirrored as `graph.trend`): quick / balanced / smooth / sensor.
-    public static let trend = SettingSpec(key: SettingsSpec.Keys.trend, defaultValue: TrendSetting.balanced.rawValue)
-    /// *Arrow style* (schema `graph.arrowStyle`, mirrored): Sukrara's turning arrow or stacked arrows (#295).
-    public static let arrowStyle = SettingSpec(key: SettingsSpec.Keys.arrowStyle, defaultValue: "turning")
+    /// *Trend arrow* (schema `glucose.trend`, mirrored as `graph.trend`): pump / quick / balanced / smooth / sensor.
+    public static let trend = SettingSpec(key: SettingsSpec.Keys.trend, defaultValue: TrendSetting.standard.rawValue)
+    /// *Arrow style* (schema `graph.arrowStyle`, mirrored): as on the pump, Sukrara's turning arrow, stacked arrows or
+    /// in steps (#295, #289).
+    public static let arrowStyle = SettingSpec(key: SettingsSpec.Keys.arrowStyle, defaultValue: "pump")
     // Settings › Pump (schema section `pump`; read into `PumpLook` by `GraphConfig.load`)
     /// She uses an insulin pump (the first-run question, the Pump pane's switch): each device's own.
     public static let pumpUser = SettingSpec(key: SettingsSpec.Keys.pumpUser, defaultValue: false)

@@ -37,7 +37,7 @@ extension GlucoseCard {
         ctx.translateBy(x: size / 2, y: size / 2)
         if let rate {
             switch arrows {
-            case .turning, .stepped:
+            case .turning, .stepped, .pump:
                 let deg = TrendAngle.markDeg(rate: rate, band: band ?? TrendRate.plainBand(rate), arrows)
                 ctx.rotate(by: CGFloat(deg) * .pi / 180)
                 drawArrow(ctx, scale: size, color: color, double: band.map { TrendAngle.isDouble(band: $0) } ?? false)

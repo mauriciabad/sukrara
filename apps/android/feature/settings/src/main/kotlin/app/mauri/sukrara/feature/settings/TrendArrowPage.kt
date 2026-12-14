@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -90,10 +91,15 @@ data class TrendArrowUi(
     val choice: TrendSetting,
     val previews: Map<TrendSetting, TrendPreview>,
     val unit: GlucoseUnit,
-    /** How the previews draw the arrow (*Arrow style*). */
+    /** How the previews draw the arrow (*Arrow style*, the look it draws). */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
+    /** The readings come from a pump that sends its own arrow (#289): *From the pump* is offered. */
+    val pump: Boolean = false,
 ) {
-    val shown: TrendPreview get() = previews.getValue(choice)
+    /** The choice shown as picked ([TrendSetting.shown]: without a pump the default is Balanced). */
+    val picked: TrendSetting get() = choice.shown(pump)
+
+    val shown: TrendPreview get() = previews.getValue(picked)
 }
 
 /**
@@ -105,6 +111,7 @@ class TrendArrowViewModel(
     private val settings: SettingsRepository,
     recent: Flow<List<Reading>>,
     private val clock: Clock,
+    pump: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     val ui: StateFlow<TrendArrowUi?> =
         combine(
@@ -112,8 +119,11 @@ class TrendArrowViewModel(
             recent,
             settings.flow(GraphSettings.GlucoseUnitSetting),
             settings.flow(GraphSettings.Arrows),
-        ) { choice, readings, unit, arrows ->
-            GlucoseUnit.of(unit).let { u -> TrendArrowUi(choice, TrendArrowPreview.of(readings, clock.now(), u), u, ArrowStyle.of(arrows)) }
+            pump,
+        ) { choice, readings, unit, arrows, p ->
+            GlucoseUnit.of(unit).let { u ->
+                TrendArrowUi(choice, TrendArrowPreview.of(readings, clock.now(), u, p), u, ArrowStyle.of(arrows).drawn(p), p)
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun choose(s: TrendSetting) {
@@ -127,15 +137,17 @@ object TrendArrowPreview {
      * What each choice shows for [readings] (oldest first) at [now]: the newest reading's face under that choice (THE
      * trend worked out as the app's one place does, here for every choice), in [unit]. Over all of [readings] (the
      * hub's window): the text band's hysteresis remembers the band for as long as the readings follow, so a shorter read
-     * could start a slow drift's band afresh and preview another arrow than the card shows.
+     * could start a slow drift's band afresh and preview another arrow than the card shows. [pump]: the readings come
+     * from a pump that sends its own arrow (#289).
      */
     fun of(
         readings: List<Reading>,
         now: Instant,
         unit: GlucoseUnit,
+        pump: Boolean = false,
     ): Map<TrendSetting, TrendPreview> =
         TrendSetting.entries.associateWith { s ->
-            val newest = TrendRate.annotate(readings, s).lastOrNull()
+            val newest = TrendRate.annotate(readings, s, pump).lastOrNull()
             TrendPreview(
                 newest?.let { GlucoseCard.face(it.toPoint(), now.epochSecond, null, CardSurface.TREND_PREVIEW, unit) },
                 newest?.trend?.from,
@@ -145,8 +157,9 @@ object TrendArrowPreview {
 
 /**
  * Readings › Trend arrow: the live preview (the arrow turns with a spring as the choice changes; none with
- * reduced motion), the four choices each with the arrow it would show now, and what the setting reaches. [readOnly] = a
- * follower mirroring the wearer: the choice in use, not changeable here ([note] says why and opens *Settings from*).
+ * reduced motion), the choices (with a pump first *From the pump*, #289) each with the arrow it would show now, and
+ * what the setting reaches. [readOnly] = a follower mirroring the wearer: the choice in use, not changeable here
+ * ([note] says why and opens *Settings from*).
  */
 @Composable
 fun TrendArrowContent(
@@ -161,10 +174,10 @@ fun TrendArrowContent(
         note()
         TrendPreviewCard(ui)
         SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_trend_from)) {
-            for (s in TrendSetting.entries) {
+            for (s in TrendSetting.choices(ui.pump)) {
                 RadioRow(
                     stringResource(s.title),
-                    selected = ui.choice == s,
+                    selected = ui.picked == s,
                     onSelect = { onChoose(s) },
                     summary = stringResource(s.summary),
                     enabled = !readOnly,
@@ -179,6 +192,7 @@ fun TrendArrowContent(
 private val TrendSetting.title: Int
     get() =
         when (this) {
+            TrendSetting.Pump -> R.string.st_trend_pump
             TrendSetting.Quick -> R.string.st_trend_quick
             TrendSetting.Balanced -> R.string.st_trend_balanced
             TrendSetting.Smooth -> R.string.st_trend_smooth
@@ -188,6 +202,7 @@ private val TrendSetting.title: Int
 private val TrendSetting.summary: Int
     get() =
         when (this) {
+            TrendSetting.Pump -> R.string.st_trend_pump_summary
             TrendSetting.Quick -> R.string.st_trend_quick_summary
             TrendSetting.Balanced -> R.string.st_trend_balanced_summary
             TrendSetting.Smooth -> R.string.st_trend_smooth_summary
@@ -201,7 +216,7 @@ fun trendChoiceName(s: TrendSetting): String = stringResource(s.title)
 /**
  * The *Trend arrow* choice as a row of the fast alerts' pages (docs/35 §7: a setting editable where people expect it,
  * the same setting and store as Readings › Trend arrow, never a copy): *Trend from* and the choice in use (the page's
- * *Trend arrow* group says what it is), a tap opens the four choices (SPA's ListPreference dialog). [readOnly] = a
+ * *Trend arrow* group says what it is), a tap opens the choices (SPA's ListPreference dialog). [readOnly] = a
  * follower mirroring the wearer's.
  */
 @Composable
@@ -209,11 +224,12 @@ fun TrendChoiceRow(
     choice: TrendSetting,
     onChoose: (TrendSetting) -> Unit,
     readOnly: Boolean = false,
+    pump: Boolean = false,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     ValueRow(
         stringResource(R.string.st_trend_from),
-        stringResource(choice.title),
+        stringResource(choice.shown(pump).title),
         { choosing = true },
         icon = DsR.drawable.ds_ic_trending_up,
         readOnly = readOnly,
@@ -221,8 +237,8 @@ fun TrendChoiceRow(
     if (choosing) {
         ChoiceDialog(
             stringResource(R.string.st_trend_from),
-            TrendSetting.entries.map { Choice(stringResource(it.title), it, sub = stringResource(it.summary)) },
-            choice,
+            TrendSetting.choices(pump).map { Choice(stringResource(it.title), it, sub = stringResource(it.summary)) },
+            choice.shown(pump),
             { choosing = false },
             onChoose = onChoose,
         )
@@ -248,12 +264,16 @@ private fun TrendPreviewCard(ui: TrendArrowUi) {
                 }
 
                 rate == null -> {
-                    val none = if (ui.choice == TrendSetting.Sensor) R.string.st_trend_preview_no_rate else R.string.st_trend_preview_none
+                    val none = if (ui.picked == TrendSetting.Sensor) R.string.st_trend_preview_no_rate else R.string.st_trend_preview_none
                     add(stringResource(none))
                 }
 
-                ui.choice == TrendSetting.Sensor -> {
+                ui.picked == TrendSetting.Sensor -> {
                     add(stringResource(R.string.st_trend_preview_sensor, signed(rate, ui.unit, locale)))
+                }
+
+                ui.shown.from == TrendFrom.Pump -> {
+                    add(stringResource(R.string.st_trend_preview_pump, signed(rate, ui.unit, locale)))
                 }
 
                 ui.shown.from == TrendFrom.Sensor -> {
@@ -265,7 +285,7 @@ private fun TrendPreviewCard(ui: TrendArrowUi) {
                 }
             }
             val sensorSays = sensor?.rate?.takeIf { sensor.trend == TrendMark.ARROW }
-            if (ui.choice != TrendSetting.Sensor && sensorSays != null && ui.shown.from == TrendFrom.Readings) {
+            if (ui.picked != TrendSetting.Sensor && sensorSays != null && ui.shown.from == TrendFrom.Readings) {
                 add(stringResource(R.string.st_trend_preview_compare, TrendAngle.text(sensor.band), signed(sensorSays, ui.unit, locale)))
             }
         }

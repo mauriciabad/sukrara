@@ -214,7 +214,8 @@ public final class SettingsModel {
         set { updateGraph { $0.trend = newValue } }
     }
 
-    /// *Arrow style* (Readings): Sukrara's turning arrow or stacked arrows; mirrored like the trend.
+    /// *Arrow style* (Readings): as on the pump, Sukrara's turning arrow, stacked arrows or in steps; mirrored like the
+    /// trend.
     public var arrows: ArrowStyle {
         get { graph.arrows }
         set { updateGraph { $0.arrows = newValue } }
@@ -281,6 +282,22 @@ public final class SettingsModel {
     public var muteLines: Bool {
         get { PumpLook.muteLines(graph.marks) }
         set { updateGraph { $0.marks = PumpLook.marks($0.marks, pump: !newValue) } }
+    }
+
+    /// The readings come from a pump that sends its own arrow (`AppModel.pumpArrows`, #289): the Trend arrow and the
+    /// Arrow style offer *From the pump* / *As on the pump*; without one their default shows as Balanced / Sukrara's.
+    @ObservationIgnored public var pumpArrows: () -> Bool = { false }
+
+    /// The *Trend arrow* as its pickers show it picked (`TrendSetting.shown`); a pick stores it as it is.
+    public var trendShown: TrendSetting {
+        get { trend.shown(pump: pumpArrows()) }
+        set { trend = newValue }
+    }
+
+    /// The *Arrow style* as its picker shows it picked (`ArrowStyle.shown`); a pick stores it as it is.
+    public var arrowsShown: ArrowStyle {
+        get { arrows.shown(pump: pumpArrows()) }
+        set { arrows = newValue }
     }
 
     /// The newest reading the app shows, with its trend (Readings › Trend arrow's preview); nil = none.

@@ -138,6 +138,8 @@
     <string name="st_special_until_turned_off">Until you turn it off</string>
     <string name="st_ranges_title">Ranges</string>
     <string name="st_arrow_style">Arrow style</string>
+    <string name="st_arrow_style_pump">As on the pump</string>
+    <string name="st_arrow_style_pump_summary">Your pump\'s own look: 0 to 3 arrows on MiniMed.</string>
     <string name="st_arrow_style_turning">Precise angle</string>
     <string name="st_arrow_style_turning_summary">One arrow that turns with the trend.</string>
     <string name="st_arrow_style_stacked">Number of arrows</string>
@@ -152,6 +154,8 @@
     <string name="st_trend_from">Trend from</string>
     <!-- the fast alerts' pages: the footer of their Trend arrow group (the same setting as Readings › Trend arrow) -->
     <string name="st_trend_shared_footer">The same choice as Readings › Trend arrow: every arrow and spoken trend follow it too.</string>
+    <string name="st_trend_pump">From the pump</string>
+    <string name="st_trend_pump_summary">The pump\'s own arrows, as it shows them. Balanced when it sends none.</string>
     <string name="st_trend_quick">Quick</string>
     <string name="st_trend_quick_summary">From the readings: turns soonest, moves more.</string>
     <string name="st_trend_balanced">Balanced</string>
@@ -165,6 +169,7 @@
     <string name="st_trend_preview_compare">The sensor says %1$s %2$s</string>
     <string name="st_trend_preview_fallback">Too few readings: the sensor\'s rate, %1$s</string>
     <string name="st_trend_preview_sensor">From the sensor: %1$s</string>
+    <string name="st_trend_preview_pump">From the pump: %1$s</string>
     <string name="st_trend_preview_none">No trend yet: too few readings.</string>
     <string name="st_trend_preview_no_rate">No trend: the sensor sent no rate.</string>
     <string name="st_trend_preview_no_readings">No reading yet</string>

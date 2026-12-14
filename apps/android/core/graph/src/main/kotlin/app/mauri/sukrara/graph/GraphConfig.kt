@@ -91,7 +91,10 @@ data class GraphConfig(
      * contracts/settings/units.json). Not a `graph.*` setting, but every card surface draws from this config.
      */
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
-    /** *Arrow style* (`graph.arrowStyle`, mirrored, #295): how every surface draws the trend arrow; only the look. */
+    /**
+     * *Arrow style* (`graph.arrowStyle`, mirrored, #295): how every surface draws the trend arrow; only the look. The look
+     * drawn: *As on the pump* is already the pump's or Sukrara's here ([ArrowStyle.drawn], #289).
+     */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
     /** Settings › Pump (schema section `pump`): the shape, the rate, the badges, the mode names, the chart's marks. */
     val pump: PumpLook = PumpLook(),

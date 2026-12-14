@@ -92,10 +92,16 @@ class StatusBarViewModel(
     private val systemAccess: SystemAccessPort,
     recent: Flow<List<Reading>> = flowOf(emptyList()),
     private val clock: Clock? = null,
+    pump: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     private val look: Flow<Pair<GlucoseLook?, ArrowStyle>> =
-        combine(recent, settings.flow(GraphSettings.GlucoseUnitSetting), settings.flow(GraphSettings.Arrows)) { readings, unit, arrows ->
-            clock?.let { NotificationIconPreview.look(readings, it.now(), GlucoseUnit.of(unit)) } to ArrowStyle.of(arrows)
+        combine(
+            recent,
+            settings.flow(GraphSettings.GlucoseUnitSetting),
+            settings.flow(GraphSettings.Arrows),
+            pump,
+        ) { readings, unit, arrows, p ->
+            clock?.let { NotificationIconPreview.look(readings, it.now(), GlucoseUnit.of(unit)) } to ArrowStyle.of(arrows).drawn(p)
         }.onStart { emit(null to ArrowStyle.TURNING) }
 
     val prefs: StateFlow<NotificationPagePrefs?> =

@@ -558,12 +558,14 @@ private struct TrendSourceSection: View {
     var body: some View {
         Section {
             if model.editable {
-                Picker(L10n.t("Trend from"), selection: $model.trend) {
-                    ForEach(TrendSetting.allCases, id: \.self) { Text(TrendArrowSection.name($0)).tag($0) }
+                Picker(L10n.t("Trend from"), selection: $model.trendShown) {
+                    ForEach(TrendSetting.choices(pump: model.pumpArrows()), id: \.self) {
+                        Text(TrendArrowSection.name($0)).tag($0)
+                    }
                 }
             } else {
                 LabeledContent(L10n.t("Trend from")) {
-                    ReadOnlyValue(value: TrendArrowSection.name(model.trend), source: model.mirrorSource)
+                    ReadOnlyValue(value: TrendArrowSection.name(model.trendShown), source: model.mirrorSource)
                 }
             }
         } header: {
@@ -571,7 +573,7 @@ private struct TrendSourceSection: View {
         } footer: {
             Text(
                 L10n.t(
-                    "The same choice as Readings › Trend arrow: every arrow and spoken trend follow it too. \(TrendArrowSection.line(model.trend))"
+                    "The same choice as Readings › Trend arrow: every arrow and spoken trend follow it too. \(TrendArrowSection.line(model.trendShown))"
                 )
             )
             .formFooter()

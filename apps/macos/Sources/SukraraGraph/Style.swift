@@ -426,9 +426,14 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     public var marks = MarkShow.defaults
     /// The *Trend arrow* setting (`glucose.trend`, mirrored): where every arrow takes the trend from (contracts/trend).
     /// Read by the one place that works the trend out (`AppModel`), not by the renderer.
-    public var trend = TrendSetting.balanced
-    /// *Arrow style* (`graph.arrowStyle`, mirrored, #295): Sukrara's turning arrow or stacked arrows; only the look.
-    public var arrows = ArrowStyle.turning
+    public var trend = TrendSetting.standard
+    /// *Arrow style* (`graph.arrowStyle`, mirrored, #295): the choice, as stored; every surface draws `drawnArrows`.
+    public var arrows = ArrowStyle.standard
+    /// The readings come from a pump that sends its own arrow (`PumpArrows`, #289): not a setting, the source's; set by
+    /// `AppModel` for *From the pump* (the trend) and *As on the pump* (`drawnArrows`).
+    public var pumpArrows = false
+    /// The look every surface draws: the arrow style with *As on the pump* worked out (`ArrowStyle.drawn`).
+    public var drawnArrows: ArrowStyle { arrows.drawn(pump: pumpArrows) }
     /// Settings › Pump (schema section `pump`): the shape, the rate, the badges, the mode names, the chart's marks.
     public var pump = PumpLook()
 
