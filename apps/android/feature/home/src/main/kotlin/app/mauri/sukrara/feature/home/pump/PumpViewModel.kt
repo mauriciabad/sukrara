@@ -129,7 +129,7 @@ class PumpViewModel(
 
     private val _logged = MutableStateFlow<Treatment?>(null)
 
-    /** The change logged from this page (its confirmation line), null after *Undo* or before any. */
+    /** The change logged from this page (its confirmation line), null after *Undo*, once it ran out, or before any. */
     val logged: StateFlow<Treatment?> = _logged.asStateFlow()
 
     fun changed(
@@ -147,6 +147,11 @@ class PumpViewModel(
     fun undo() {
         val entry = _logged.value ?: return
         viewModelScope.launch { if (deps.undo(entry)) _logged.value = null }
+    }
+
+    /** The confirmation ran out (the app's Undo time): the change stays, *Undo* and *Change* go. */
+    fun loggedGone() {
+        _logged.value = null
     }
 
     fun setConfig(config: SetConfig) {

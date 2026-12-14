@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
@@ -39,6 +40,18 @@ class PumpPartLine internal constructor(
             words: CardWords,
         ): List<PumpPartLine> = PumpBadges.items(parts, words).map { PumpPartLine(it.kind, it.text, it.spoken, it.level, it) }
     }
+}
+
+/**
+ * The colour [level] has on the card's badges (a warning the high amber, an error the low red; ok = null): for the words
+ * a page writes beside a part (the Pump page's set day count), so the page and the badge say it alike. The Mac's twin
+ * is `PumpPartLine.color`.
+ */
+@Composable
+fun pumpLevelColor(level: CareLevel): Color? {
+    if (level == CareLevel.Ok) return null
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return Color(PumpBadges.color(level, GraphPalette.of(dark)))
 }
 
 /** [line]'s badge as the card draws it, [height] tall (decoration: the row says [PumpPartLine.spoken]). */

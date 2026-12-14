@@ -2143,11 +2143,16 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   is* picks already on; a note typed alone is the set's), the Pump page's *Changed now* with *30 min ago*, *1 h ago*,
   *Pick a time…*, the Mac's menu, a follower allowed to add treatments (its *Add treatment* shows the chip once the
   wearer's log has a set change). The **Pump page** opens from a tap on the card's shape or its parts' badges (and
-  the card's TalkBack action *Pump*): where the data comes from, what active insulin counts and how old it is; the set
-  with its type, days left / due today / days late and when it changed; the other parts as the card's badges say them;
+  the card's TalkBack action *Pump*): where the data comes from (one name per source on both apps: *CareLink*, *AAPS
+  on this phone*, *Nightscout*, *Medtrum EasyView*, *Sukrara* for a followed wearer's), what active insulin counts and
+  how old it is; the set with its type, days left / due today (the badge's warning colour) / days late (its error
+  colour) and when it changed; the other parts as the card's badges say them;
   *Sets I use* (the pump maker's types, then her own with its length: one type is never asked), *A new set is* (the
   same as last time / always the default, and the default). The confirmation under *Changed now* names the time and
-  type ("Set changed 20:14 · Extended, 7 days") with *Change* (two or more types) and *Undo*.
+  type ("Set changed 20:14 · Extended, 7 days") with *Change* (two or more types) and *Undo*, for the app's Undo time
+  (10 s, as the snackbar's / the Mac's Treatments toast; Android raises it for TalkBack and *Time to take action*, and
+  holds it while the type dialog is open; the Mac's *Undo* answers ⌘Z); then it goes and *Changed now* is back (the
+  change stays: the treatment lists delete it).
 - **The set's reminders and the reservoir prompt** (S3, Android `:monitor` `pumpcare/SetCareNotifier`; the wearer's
   phone only, as the sensor's reminders: the Mac has none and logs a change from its menu). The Pump page's
   *Reminders* (the sensor's reminder list reused; schema `pump.setReminders`): *Remind me to change it* (with *Next:

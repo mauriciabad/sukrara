@@ -238,7 +238,7 @@ fun AlertsSettingsContent(
                             }
                         },
                         { actions.openKind(kind) },
-                        summary = if (rule.on) kindSummary(s, kind) else stringResource(R.string.st_off),
+                        summary = if (rule.on) kindSummary(ui.ringing, kind) else stringResource(R.string.st_off),
                         enabled = s.on,
                         icon = kindIcon(kind),
                         switchEnabled = s.on && !ui.mirrors(kind),

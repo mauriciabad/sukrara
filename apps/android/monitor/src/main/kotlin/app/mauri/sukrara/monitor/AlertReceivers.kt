@@ -68,9 +68,11 @@ class AlertActionReceiver : BroadcastReceiver() {
                     runtime.unmute(kind)
                 }
 
-                // a follower's pump alarm swiped away (SPEC §8): it stays away until its next ring
+                // a follower's pump alarm swiped away (SPEC §8): it stays away until its next ring; its group is
+                // tidied up like a separate glucose alert's
                 PUMP_SEEN -> {
                     runtime.pumpSeen(kind)
+                    NotificationGroups.tidy(context, NotificationGroups.Group.ALERTS)
                 }
 
                 TIDY -> {

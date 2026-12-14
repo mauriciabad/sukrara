@@ -8,11 +8,11 @@ import SukraraGraph
 import SwiftUI
 
 /// The Pump page's own state: the set change it just logged, which its confirmation offers to take back (*Undo*) or
-/// to give another type (*Change*) for `undoSeconds`. Logging goes through the Treatments window's model, so the entry
+/// to give another type (*Change*) for `undoSeconds`, the app's Undo time (the Treatments window's). Logging goes through the Treatments window's model, so the entry
 /// travels, edits and deletes like every other.
 @Observable
 final class PumpPageModel {
-    static let undoSeconds: TimeInterval = 10
+    static let undoSeconds = TreatmentsModel.undoSeconds
 
     struct Logged: Equatable {
         var treatment: Treatment
@@ -91,13 +91,17 @@ enum PumpPageText {
             "Changed \(d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) \(Clock.time(d))")
     }
 
-    /// The source's name ("MiniMed", "Nightscout"…).
+    /// The source's name, one per source and the same as Android's Pump page ("CareLink", "Nightscout", "Medtrum
+    /// EasyView"…); an unknown source its id.
     static func source(_ id: String) -> String {
         switch id {
-        case "minimed", "carelink": "MiniMed"
-        case "nightscout": "Nightscout"
-        case "synthetic": L10n.t("Debug pump")
-        default: id.hasPrefix("nightscout:") ? "Nightscout" : id.prefix(1).uppercased() + id.dropFirst()
+        case "minimed", "carelink": "CareLink"
+        case "medtrum": "Medtrum EasyView"
+        case "sukrara": "Sukrara"
+        case "tidepool": "Tidepool"
+        case "tandem-source": "Tandem Source"
+        case "synthetic": L10n.t("the test pump")
+        default: id == "nightscout" || id.hasPrefix("nightscout:") ? "Nightscout" : id
         }
     }
 
@@ -135,6 +139,7 @@ struct PumpPageView: View {
     @State private var pickTime = false
     @State private var sets = SetConfig()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -186,8 +191,9 @@ struct PumpPageView: View {
                 let left = PumpDays.left(
                     start: site.start, lifeDays: life, now: nowS, dayStartMin: params.dayStartMin, zone: params.zone)
                 LabeledContent {
+                    // as the card's badge colours it: due today the warning, late the error
                     Text(PumpPageText.setState(left: left, life: life))
-                        .foregroundStyle(left < 0 ? .red : left == 0 ? .orange : .secondary)
+                        .foregroundStyle(levelStyle(left < 0 ? .error : left == 0 ? .warning : .ok))
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(SetTypeLook.name(site.type))
@@ -256,12 +262,18 @@ struct PumpPageView: View {
                 .fixedSize()
             }
             Button(L10n.t("Undo")) { Task { await page.undo() } }
+                .keyboardShortcut("z", modifiers: .command)
         }
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95)))
         .task(id: l.until) {
             try? await Task.sleep(for: .seconds(PumpPageModel.undoSeconds))
             if page.logged?.until == l.until { page.dismiss() }
         }
+    }
+
+    /// A level's colour as the card's badge has it (`PumpPartLine.color`); ok = secondary.
+    private func levelStyle(_ level: CareLevel) -> Color {
+        PumpPartLine.color(level, dark: scheme == .dark).map { Color(cgColor: $0) } ?? .secondary
     }
 
     @ViewBuilder private func parts(now: Date) -> some View {
@@ -287,7 +299,7 @@ struct PumpPageView: View {
             }
         LabeledContent {
             Text(p.text).monospacedDigit()
-                .foregroundStyle(p.level == .error ? .red : p.level == .warning ? .orange : .secondary)
+                .foregroundStyle(levelStyle(p.level))
                 .accessibilityLabel(p.spoken)
         } label: {
             VStack(alignment: .leading, spacing: 2) {

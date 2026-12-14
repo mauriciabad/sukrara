@@ -126,7 +126,7 @@ states, layers and layout; only the outline differs.
 | An extended bolus | the shape keeps showing active insulin for its whole length; the slow part lives in slot 2 (priority 5) and on the floor line. Alone: the outside ring shows the time left around the active insulin |
 | Pump holding basal back (the algorithm working) | the round body, the insulin fill, "0u/h"; no icon, no pill |
 | Paused / stopped / pause over, beside its slot | an **octagon** (not normal operation: her action, or one she must take) on the insulin fill, no coloured border, "0u/h" |
-| Paused, alone (only one slot fits) | the grey octagon, the pause icon, "0u/h" |
+| Paused, alone (only one slot fits) | the grey octagon and the pause icon, which sits above the number in place of the rate line (no "0u/h", as a mode's icon alone) |
 | Stopped / pause over, alone | the red octagon, "stopped" |
 | A mode, alone | its icon on the insulin fill, its ink fitted to 0.5 R (clearly bigger than an icon there usually is), on the rate's line; modes never tint the fill |
 | Old data | grey, the number struck, "22m ago" |

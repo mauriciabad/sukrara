@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.SensorReminder
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.pump.AapsSystem
+import app.mauri.sukrara.core.model.pump.CareLevel
 import app.mauri.sukrara.core.model.pump.IobCounts
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
@@ -72,6 +74,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.undoMillis
 import app.mauri.sukrara.feature.home.R
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
@@ -81,9 +84,11 @@ import app.mauri.sukrara.graph.PumpPartLine
 import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.TreatmentKindMark
 import app.mauri.sukrara.graph.TreatmentMarks
+import app.mauri.sukrara.graph.pumpLevelColor
 import app.mauri.sukrara.settings.SettingsSpec
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.widget.dialog.SettingsDialog
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -98,6 +103,8 @@ data class PumpCallbacks(
     val onChanged: (Instant?) -> Unit = {},
     val onRetype: (String) -> Unit = {},
     val onUndo: () -> Unit = {},
+    /** The set change's confirmation ran out (*Undo* and *Change* gone, as the app's other *Undo*s go). */
+    val onLoggedGone: () -> Unit = {},
     val onConfig: (SetConfig) -> Unit = {},
     val onReminders: (SetReminderConfig) -> Unit = {},
     /** The reservoir prompt's answer: *Yes, now* (true) or *No, only insulin*. */
@@ -173,12 +180,46 @@ private fun sourceLine(
     words: CardWords,
 ): String {
     val src = state.pump.source ?: return stringResource(R.string.pump_no_source)
+    // one name per source, the same as the Mac's Pump page (PumpPageText.source); an unknown source its id
     val name =
         when (src.id) {
-            "synthetic" -> stringResource(R.string.pump_source_test)
-            "minimed" -> stringResource(R.string.pump_source_carelink)
-            AapsSystem.ID -> stringResource(R.string.pump_source_aaps)
-            else -> if (src.id.startsWith("nightscout")) "Nightscout" else src.model ?: src.id
+            "synthetic" -> {
+                stringResource(R.string.pump_source_test)
+            }
+
+            "minimed" -> {
+                stringResource(R.string.pump_source_carelink)
+            }
+
+            AapsSystem.ID -> {
+                stringResource(R.string.pump_source_aaps)
+            }
+
+            "medtrum" -> {
+                stringResource(R.string.pump_source_easyview)
+            }
+
+            "sukrara" -> {
+                stringResource(R.string.pump_source_sukrara)
+            }
+
+            "tidepool" -> {
+                stringResource(R.string.pump_source_tidepool)
+            }
+
+            "tandem-source" -> {
+                stringResource(R.string.pump_source_tandem)
+            }
+
+            else -> {
+                if (src.id == "nightscout" ||
+                    src.id.startsWith("nightscout:")
+                ) {
+                    stringResource(R.string.pump_source_nightscout)
+                } else {
+                    src.id
+                }
+            }
         }
     val counts =
         when (
@@ -229,7 +270,15 @@ private fun SetGroup(
                         site?.let { listOfNotNull(SetText.name(res, it.type), days?.let { d -> daysText(d) }).joinToString(" · ") }
                             ?: stringResource(R.string.pump_set_none),
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (days != null && days < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        // as the card's badge colours it: due today the warning, late the error
+                        color =
+                            pumpLevelColor(
+                                when {
+                                    days == null || days > 0 -> CareLevel.Ok
+                                    days == 0 -> CareLevel.Warning
+                                    else -> CareLevel.Error
+                                },
+                            ) ?: MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.testTag("pump-set-days"),
                     )
                     site?.let {
@@ -286,6 +335,15 @@ private fun SetGroup(
                         label = { Text(stringResource(R.string.pump_pick)) },
                         modifier = Modifier.testTag("pump-pick"),
                     )
+                }
+            }
+            // the confirmation (*Change*, *Undo*) goes after the app's Undo time, as a snackbar's Undo does; not while
+            // the type dialog is open
+            val undoMs = undoMillis()
+            LaunchedEffect(logged, retyping) {
+                if (logged != null && !retyping) {
+                    delay(undoMs)
+                    callbacks.onLoggedGone()
                 }
             }
             Reveal(logged != null) {

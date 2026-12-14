@@ -17717,18 +17717,18 @@
         }
       }
     },
-    "Debug pump" : {
+    "the test pump" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Debug pump"
+            "value" : "the test pump"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bomba de prueba"
+            "value" : "la bomba de prueba"
           }
         }
       }

@@ -384,6 +384,11 @@
     <string name="pump_just_now">just now</string>
     <string name="pump_source_carelink">CareLink</string>
     <string name="pump_source_aaps">AAPS on this phone</string>
+    <string name="pump_source_nightscout" translatable="false">Nightscout</string>
+    <string name="pump_source_easyview" translatable="false">Medtrum EasyView</string>
+    <string name="pump_source_sukrara" translatable="false">Sukrara</string>
+    <string name="pump_source_tidepool" translatable="false">Tidepool</string>
+    <string name="pump_source_tandem" translatable="false">Tandem Source</string>
     <string name="pump_set">Set</string>
     <string name="pump_pod">Pod</string>
     <string name="pump_set_none">No set change logged yet</string>

@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -116,6 +117,22 @@ suspend fun SnackbarHostState.showUndo(
     message: String,
     undo: String,
 ): Boolean = showSnackbar(message, undo, withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
+
+/** How long an *Undo* stays: M3's long snackbar, what [showUndo] shows ([undoMillis] raises it). */
+const val UNDO_MS = 10_000L
+
+/**
+ * How long an *Undo* that isn't in a snackbar stays (the Pump page's set change; the Mac's is 10 s too): [UNDO_MS],
+ * raised as the snackbar host raises [showUndo]'s (TalkBack, Android's *Time to take action*).
+ */
+@Composable
+fun undoMillis(): Long {
+    val a11y = LocalAccessibilityManager.current
+    return remember(a11y) {
+        a11y?.calculateRecommendedTimeoutMillis(UNDO_MS, containsIcons = false, containsText = true, containsControls = true)
+            ?: UNDO_MS
+    }
+}
 
 /** Behind a row being swiped: the delete icon at the end, uncovered as the row leaves. */
 @Composable

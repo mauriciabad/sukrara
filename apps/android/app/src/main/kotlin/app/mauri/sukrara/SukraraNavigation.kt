@@ -686,6 +686,7 @@ fun SukraraNavigation(
                                 onChanged = { vm.changed(it) },
                                 onRetype = vm::retype,
                                 onUndo = vm::undo,
+                                onLoggedGone = vm::loggedGone,
                                 onConfig = vm::setConfig,
                                 onReminders = vm::setReminders,
                                 onRefill = vm::answerRefill,

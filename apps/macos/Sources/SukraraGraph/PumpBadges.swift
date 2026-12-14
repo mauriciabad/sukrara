@@ -416,4 +416,11 @@ public struct PumpPartLine: Equatable {
             PumpPartLine(kind: $0.kind, text: $0.text, spoken: $0.spoken, level: $0.level)
         }
     }
+
+    /// The colour `level` has on the card's badges (a warning the high amber, an error the low red; ok = nil): for the
+    /// words a page writes beside a part (the Pump page's set state and parts), so the page and the badge say it alike.
+    /// Android's twin is `pumpLevelColor`.
+    public static func color(_ level: CareLevel, dark: Bool) -> CGColor? {
+        level == .ok ? nil : PumpBadges.color(level, GraphPalette.of(dark: dark))
+    }
 }
