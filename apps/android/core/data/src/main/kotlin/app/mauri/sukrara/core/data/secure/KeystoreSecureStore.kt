@@ -57,6 +57,9 @@ object SecretName {
      */
     const val CARELINK_SOURCE = "careLinkSource"
 
+    /** The Medtrum pump source's EasyView follower account (schema `pump.easyViewSecret`): email, password, cookie. */
+    const val EASY_VIEW_PUMP = "easyViewPump"
+
     val ALL =
         setOf(
             IDENTITY_OWNER,
@@ -67,6 +70,7 @@ object SecretName {
             NIGHTSCOUT_SOURCE,
             LIBRE_LINK_UP_SOURCE,
             CARELINK_SOURCE,
+            EASY_VIEW_PUMP,
             TIDEPOOL,
             TIDEPOOL_EMAIL,
             LIBREVIEW,

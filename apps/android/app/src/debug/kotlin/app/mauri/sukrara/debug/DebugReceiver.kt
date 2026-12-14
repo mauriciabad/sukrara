@@ -67,6 +67,7 @@ object DebugFakes {
             PREFIX + "MINIMED" to ::miniMed,
             PREFIX + "CARELINK" to ::careLink,
             PREFIX + "TANDEM" to ::tandem,
+            PREFIX + "MEDTRUM" to ::medtrum,
             PREFIX + "CARELINK_REPORT" to ::careLinkReport,
             PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
             PREFIX + "HISTORY_BENCH" to HistoryBench::run,
@@ -416,6 +417,44 @@ object DebugFakes {
     }
 
     private const val PROBE_TAG = "Sukrara.CareLinkProbe"
+
+    /**
+     * `MEDTRUM --es server http://127.0.0.1:8768|off`: the Medtrum EasyView pump source (docs/54 I5) signs in and reads
+     * from a local fake EasyView (synthetic answers; `adb reverse tcp:8768 tcp:8768` and 127.0.0.1) instead of
+     * `easyview.medtrum.eu` / `.fr`, whichever server the sign-in picks. Saved, then the app process ends: open the app.
+     * `off` = Medtrum's hosts again. Release builds have no such choice.
+     */
+    private fun medtrum(
+        context: Context,
+        intent: Intent,
+    ) {
+        val server = intent.getStringExtra("server")?.trim().orEmpty()
+        val prefs = context.getSharedPreferences(MEDTRUM_PREFS, Context.MODE_PRIVATE)
+        if (server == "off") {
+            prefs.edit(commit = true) { clear() }
+        } else {
+            // cleartext reaches 10.0.2.2 / loopback only (the debug network security config)
+            val url = server.toHttpUrlOrNull()
+            if (url == null || url.encodedPath != "/" || url.query != null) {
+                Log.w("SukraraDebug", "MEDTRUM: '$server' isn't off or a server URL such as http://127.0.0.1:8768; nothing changed")
+                return
+            }
+            prefs.edit(commit = true) { putString("server", server) }
+        }
+        Log.i("SukraraDebug", "MEDTRUM: $server from the next start; ending the app process now")
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    /** The `MEDTRUM` command's fake (scheme to host:port, BuildVariant), or null: Medtrum's hosts. */
+    fun easyViewServer(context: Context): Pair<String, String>? {
+        // its preferences are credential-encrypted: none before the first unlock
+        if (!context.userUnlocked) return null
+        val server = context.getSharedPreferences(MEDTRUM_PREFS, Context.MODE_PRIVATE).getString("server", null)
+        val url = server?.toHttpUrlOrNull() ?: return null
+        return url.scheme to "${url.host}:${url.port}"
+    }
+
+    private const val MEDTRUM_PREFS = "debug_medtrum"
 
     /** The `CARELINK` command's fake (scheme to host:port, BuildVariant), or null: Medtronic's hosts. */
     fun careLinkServer(context: Context): Pair<String, String>? {

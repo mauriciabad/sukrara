@@ -130,6 +130,13 @@ public final class AppModel {
     @ObservationIgnored var onCareLink: ((CareLinkSnapshot) -> Void)?
     /// Every Juggluco snapshot, after the model took its part (the treatment windows).
     @ObservationIgnored var onLan: ((LanSnapshot) -> Void)?
+    /// Medtrum EasyView, a pump source (docs/54 I5; nil when the plan doesn't allow it: dev, fixture and snapshot runs).
+    @ObservationIgnored let easyView: (any EasyViewSourcing)?
+    /// What the EasyView source last said (Settings › Pump's Medtrum EasyView rows).
+    private(set) var easyViewSnapshot = EasyViewSnapshot.off
+    @ObservationIgnored private var easyViewTask: Task<Void, Never>?
+    /// Every EasyView snapshot, after the model took its part (Settings › Pump, the pump defaults on its first data).
+    @ObservationIgnored var onEasyView: ((EasyViewSnapshot) -> Void)?
     /// Where the glucose comes from as answered (`source.kind`, docs/44); nil = not answered yet: the Mac reads what it
     /// is set up to read (following someone wins, Juggluco while nobody is followed, as before the question).
     var sourceKind: SourceKind? {
@@ -521,6 +528,80 @@ public final class AppModel {
 
     @ObservationIgnored private var pumpMoves: Task<Void, Never>?
 
+    /// The Medtrum pump (docs/54 I5): EasyView's pump data feeds the hub while a follower account is signed in, each
+    /// update once, whatever the glucose source; signing out detaches it (its rows stay as history). Another person's
+    /// pump read with the same account: the one before's rows go (Android deletes them with a change of person too).
+    @ObservationIgnored private var easyViewPump: AsyncStream<PumpUpdate>.Continuation?
+    @ObservationIgnored private var easyViewPumpSeq = 0
+    @ObservationIgnored private var easyViewPumpWhose: String?
+
+    /// What the EasyView source said: the pump hub follows it, then Settings › Pump.
+    func apply(easyView snapshot: EasyViewSnapshot) {
+        easyViewSnapshot = snapshot
+        syncEasyViewPump()
+        onEasyView?(snapshot)
+    }
+
+    private func syncEasyViewPump() {
+        let snap = easyViewSnapshot
+        let id = EasyViewPumpMap.info.id
+        if !snap.signedIn {
+            if easyViewPump != nil {
+                easyViewPump?.finish()
+                easyViewPump = nil
+                detachPump(id)
+            }
+            return
+        }
+        if let was = easyViewPumpWhose, !snap.picked.isEmpty, was != snap.picked {
+            easyViewPump?.finish()
+            easyViewPump = nil
+            pumpTasks[id]?.cancel()
+            pumpTasks[id] = nil
+            pumpHub.detach(id)
+            publishPump()
+            if let store = pumpStore { Task { _ = try? await store.take(id) } }
+        }
+        if !snap.picked.isEmpty { easyViewPumpWhose = snap.picked }
+        if easyViewPump == nil {
+            let (stream, cont) = AsyncStream.makeStream(of: PumpUpdate.self)
+            easyViewPump = cont
+            // only a new answer feeds the hub (the snapshot may hold the one it already had)
+            easyViewPumpSeq = snap.pumpSeq - (snap.pump == nil ? 0 : 1)
+            attachPump(StreamPump(info: EasyViewPumpMap.info, updates: stream))
+        }
+        if snap.pumpSeq != easyViewPumpSeq, let u = snap.pump {
+            easyViewPumpSeq = snap.pumpSeq
+            easyViewPump?.yield(u)
+        }
+    }
+
+    /// Runs `step` on the EasyView source after every earlier one.
+    private func toEasyView(_ step: @escaping @Sendable (any EasyViewSourcing) async -> Void) {
+        guard let easyView else { return }
+        let previous = easyViewTask
+        easyViewTask = Task {
+            await previous?.value
+            await step(easyView)
+        }
+    }
+
+    /// *Sign In* to EasyView (Settings › Pump); nil when this run has no EasyView source.
+    func connectEasyView(email: String, password: String, server: String) async -> EasyViewConnectResult? {
+        guard let easyView else { return nil }
+        await easyViewTask?.value
+        return await easyView.connect(email: email, password: password, server: server)
+    }
+
+    /// Whose pump among the people the account follows.
+    func pickEasyView(_ uid: String) { toEasyView { await $0.pick(uid) } }
+
+    /// *Try Again* on the EasyView source.
+    func retryEasyView() { toEasyView { await $0.retry() } }
+
+    /// *Sign Out* of EasyView (confirmed): the account goes, the pump leaves the card; its rows stay as history.
+    func signOutEasyView() { toEasyView { await $0.signOut() } }
+
     /// The site's pump the Nightscout source found (docs/54 I1), attached while Nightscout is the source.
     @ObservationIgnored private var nightscoutPump: PumpSourceInfo?
 
@@ -648,8 +729,8 @@ public final class AppModel {
         plan: LaunchPlan, clock: any TimeSource = SystemClock(), alerts: AlertController? = nil,
         updates: Updates? = nil, loginItem: LoginItem? = nil, follower: (any FollowerService)? = nil,
         widget: WidgetFeed? = nil, lan: (any LanSourcing)? = nil, nightscout: (any NightscoutSourcing)? = nil,
-        libreLinkUp: (any LibreLinkUpSourcing)? = nil, careLink: (any CareLinkSourcing)? = nil, kept: URL? = nil,
-        pumpStore: (any PumpStoring)? = nil
+        libreLinkUp: (any LibreLinkUpSourcing)? = nil, careLink: (any CareLinkSourcing)? = nil,
+        easyView: (any EasyViewSourcing)? = nil, kept: URL? = nil, pumpStore: (any PumpStoring)? = nil
     ) {
         self.plan = plan
         self.pumpStore = pumpStore
@@ -664,6 +745,7 @@ public final class AppModel {
         self.nightscout = nightscout
         self.libreLinkUp = libreLinkUp
         self.careLink = careLink
+        self.easyView = easyView
         now = clock.now
         alerts?.setWhy { [weak self] in self?.alertWhy }
         alerts?.onUIChange = { [weak self] in
@@ -698,6 +780,13 @@ public final class AppModel {
             feeds.append(
                 Task { [weak self] in
                     for await snapshot in await careLink.snapshots() { self?.apply(careLink: snapshot) }
+                })
+        }
+        if let easyView {
+            toEasyView { await $0.set(on: true) }
+            feeds.append(
+                Task { [weak self] in
+                    for await snapshot in await easyView.snapshots() { self?.apply(easyView: snapshot) }
                 })
         }
         guard let follower else { return }
@@ -1864,6 +1953,7 @@ public final class AppModel {
         retryNightscout()
         retryLibreLinkUp()
         retryCareLink()
+        if easyViewSnapshot.signedIn { retryEasyView() }
     }
 
     /// The Mac's network path changed: the online sources say *No internet* while it is down and ask again when it's
@@ -1872,6 +1962,7 @@ public final class AppModel {
         toNightscout { await $0.network(online: online) }
         toLibreLinkUp { await $0.network(online: online) }
         toCareLink { await $0.network(online: online) }
+        toEasyView { await $0.network(online: online) }
     }
 
     /// The clock changed (also small NTP corrections): re-read the time and re-check the alerts; the connections stay.
@@ -1911,10 +2002,12 @@ public final class AppModel {
         toLibreLinkUp { await $0.set(nil) }
         careLinkSent = nil
         toCareLink { await $0.set(nil) }
+        toEasyView { await $0.set(on: false) }
         await lanTask?.value
         await nightscoutTask?.value
         await libreLinkUpTask?.value
         await careLinkTask?.value
+        await easyViewTask?.value
         await follower?.stop()
     }
 }

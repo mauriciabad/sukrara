@@ -77,6 +77,7 @@ class SchemaSearchTest {
             put("source.libreLinkUpPatient", R.string.st_source_llu_whose to source)
             put("source.libreLinkUpSecret", R.string.st_source_llu_account to source)
             put("source.careLinkSecret", R.string.st_source_carelink_account to source)
+            put("pump.easyViewSecret", R.string.st_pump_medtrum to page(SettingsRoute.Pump))
             put("source.careLinkCountry", R.string.st_source_carelink_region to source)
             put("source.careLinkPatient", R.string.st_source_carelink_whose to source)
             put("source.careLinkTreatments", R.string.st_source_carelink_treatments to source)

@@ -620,4 +620,36 @@
     <string name="in_import_err_tandem_signed_out">The Tandem sign-in didn\'t finish. Sign in again: what was added stays.</string>
     <string name="in_import_err_tandem_refused">Tandem Source doesn\'t let Sukrara download your history right now. Tandem may have changed it: try again after a Sukrara update.</string>
     <string name="in_import_err_tandem_unavailable">Tandem Source isn\'t answering. What was added stays: import again later.</string>
+    <string name="in_mt_title" translatable="false">Medtrum EasyView</string>
+    <string name="in_mt_intro">Shows a Medtrum patch pump on the card: its state, active insulin, insulin left and the patch\'s time. Sign in with an EasyView follower account (the one EasyFollow uses).</string>
+    <string name="in_mt_account">Account</string>
+    <string name="in_mt_sign_in">Sign in</string>
+    <string name="in_mt_sign_in_again">Sign in again</string>
+    <string name="in_mt_whose">Whose pump</string>
+    <string name="in_mt_whose_none">Not chosen yet</string>
+    <string name="in_mt_status">Status</string>
+    <string name="in_mt_status_connecting">Connecting…</string>
+    <string name="in_mt_status_live">Last pump data %1$s</string>
+    <string name="in_mt_status_offline">No internet on this phone: it catches up when it\'s back</string>
+    <string name="in_mt_status_unreachable">EasyView doesn\'t answer: Sukrara tries again by itself</string>
+    <string name="in_mt_status_signed_out">EasyView refused the password: sign in again</string>
+    <string name="in_mt_status_rate_limited">EasyView asked to wait: Sukrara tries again later</string>
+    <string name="in_mt_status_nobody">No one with a Medtrum pump shares with this account</string>
+    <string name="in_mt_status_pick">Several people share with this account: pick whose pump</string>
+    <string name="in_mt_status_no_pump">Their account has no pump data</string>
+    <string name="in_mt_sign_out">Sign out</string>
+    <string name="in_mt_sign_out_title">Sign out of EasyView?</string>
+    <string name="in_mt_sign_out_text">The pump leaves the card until you sign in again. What it showed stays in the history.</string>
+    <string name="in_mt_dialog_title">Sign in to EasyView</string>
+    <string name="in_mt_email">Email</string>
+    <string name="in_mt_password">Password</string>
+    <string name="in_mt_password_note">Sent only to Medtrum</string>
+    <string name="in_mt_server">Server</string>
+    <string name="in_mt_server_eu">Europe and others</string>
+    <string name="in_mt_server_fr">France</string>
+    <string name="in_mt_signing_in">Signing in…</string>
+    <string name="in_mt_bad_credentials">EasyView refused the email or password</string>
+    <string name="in_mt_sign_in_failed">Couldn\'t reach EasyView</string>
+    <string name="in_mt_sign_in_wait">EasyView asked to wait: try again later</string>
+    <string name="in_mt_footer">Read the way EasyFollow reads it. Boluses aren\'t shown: EasyView doesn\'t say which were automatic.</string>
 </resources>

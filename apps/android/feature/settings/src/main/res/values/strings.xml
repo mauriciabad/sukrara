@@ -1128,7 +1128,9 @@
     <string name="st_sensor_status_warming_pump">Warming up · MiniMed Mobile says when it\'s ready</string>
     <string name="st_pump_title">Insulin pump</string>
     <string name="st_overview_pump">Active insulin, badges, the chart</string>
-    <string name="st_pump_keywords">pump, insulin pump, active insulin, IOB, basal, drop, cookie, AAPS</string>
+    <string name="st_pump_keywords">pump, insulin pump, active insulin, IOB, basal, drop, cookie, AAPS, Medtrum, EasyView</string>
+    <string name="st_pump_medtrum" translatable="false">Medtrum EasyView</string>
+    <string name="st_pump_medtrum_none">Sign in to show a Medtrum pump</string>
     <string name="st_pump_user">I use an insulin pump</string>
     <string name="st_pump_user_off">On: the card shows your pump\'s active insulin, its state and its parts once its data comes to Sukrara.</string>
     <string name="st_pump_no_source">No pump linked yet: these settings apply once its data comes to Sukrara.</string>

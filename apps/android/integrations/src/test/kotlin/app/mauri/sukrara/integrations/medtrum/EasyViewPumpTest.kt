@@ -1,0 +1,255 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.integrations.medtrum
+
+import app.mauri.sukrara.core.data.medtrum.EasyView
+import app.mauri.sukrara.core.model.OnlineHealth
+import app.mauri.sukrara.core.model.pump.ModeKind
+import app.mauri.sukrara.core.testing.Contracts
+import app.mauri.sukrara.core.testing.FakeClock
+import app.mauri.sukrara.core.testing.InMemorySecureStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.URLDecoder
+import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * The Medtrum pump source against a fake EasyView (MockWebServer on loopback, contracts/sources/medtrum's synthetic
+ * answers): the sign-in, the cookie sent, a cookie EasyView stops taking (one sign-in again), a refused password
+ * (signed out, never retried), whose pump. No real account is ever contacted.
+ */
+class EasyViewPumpTest {
+    private val server = MockWebServer()
+    private val monitor = Json.parseToJsonElement(Contracts.file("sources/medtrum/monitor.json").readText()).jsonObject
+
+    private fun body(name: String): JsonObject =
+        monitor
+            .getValue("cases")
+            .jsonArray
+            .map { it.jsonObject }
+            .single { (it["name"] as JsonPrimitive).content.startsWith(name) }
+            .getValue("body")
+            .jsonObject
+
+    @Volatile private var answer: JsonObject = body("the trace")
+
+    @Volatile private var password = "right"
+
+    @Volatile private var cookie = "session=1"
+
+    private val logins = AtomicInteger(0)
+    private val forms = CopyOnWriteArrayList<Map<String, String>>()
+    private val cookiesSeen = CopyOnWriteArrayList<String?>()
+    private val tags = CopyOnWriteArrayList<String?>()
+
+    init {
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    tags += request.getHeader("AppTag")
+                    return when (request.requestUrl!!.encodedPath) {
+                        EasyView.LOGIN -> {
+                            logins.incrementAndGet()
+                            val f =
+                                request.body.readUtf8().split('&').associate {
+                                    URLDecoder.decode(it.substringBefore('='), "UTF-8") to
+                                        URLDecoder.decode(it.substringAfter('='), "UTF-8")
+                                }
+                            forms += f
+                            if (f["password"] == password) {
+                                MockResponse()
+                                    .setBody(
+                                        """{"res":"OK","uid":80001,"usertype":"M"}""",
+                                    ).addHeader("Set-Cookie", "$cookie; Path=/; HttpOnly")
+                            } else {
+                                MockResponse().setBody("""{"res":"ERR","msg":"made-up"}""")
+                            }
+                        }
+
+                        "/mobile/ajax/monitor" -> {
+                            val c = request.getHeader("Cookie")
+                            cookiesSeen += c
+                            if (c == cookie) MockResponse().setBody(answer.toString()) else MockResponse().setBody("""{"res":"ERR"}""")
+                        }
+
+                        else -> {
+                            MockResponse().setResponseCode(404)
+                        }
+                    }
+                }
+            }
+        server.start()
+    }
+
+    @After
+    fun stop() = server.shutdown()
+
+    private val secure = InMemorySecureStore()
+    private val state = InMemoryEasyViewState()
+
+    private fun pump() =
+        EasyViewPump(
+            secure,
+            EasyView(OkHttpClient(), "http", "127.0.0.1:${server.port}"),
+            state,
+            FakeClock(Instant.ofEpochSecond(1752563600)),
+            Dispatchers.IO,
+        ) { true }
+
+    @Test
+    fun signsInAndReadsThePump() =
+        runBlocking {
+            val p = pump()
+            assertEquals(EvSignIn.Done, p.signIn(" ana@example.com ", "right", "fr"))
+            assertTrue(p.on.value)
+            val u = withTimeout(10_000) { p.updates.first() }
+            assertEquals(1752563491L, u.status!!.t)
+            assertEquals(0.5, u.status!!.iob!!.units, 0.0)
+            // the form as calls.json says, the cookie sent back, EasyFollow's tag on every call
+            assertEquals(
+                mapOf(
+                    "apptype" to "Follow",
+                    "user_type" to "M",
+                    "platform" to "google",
+                    "user_name" to "ana@example.com",
+                    "password" to "right",
+                ),
+                forms.single(),
+            )
+            assertEquals(listOf("session=1"), cookiesSeen)
+            assertTrue(tags.all { it == EasyView.APP_TAG })
+            // the one with a pump picked, named on the page
+            assertEquals("70002", p.view.value.uid)
+            assertEquals("Lucía", p.view.value.name)
+            assertEquals(OnlineHealth.Live, p.view.value.health)
+        }
+
+    @Test
+    fun aCookieNoLongerTakenSignsInOnceMore() =
+        runBlocking {
+            val p = pump()
+            p.signIn("ana@example.com", "right", "eu")
+            cookie = "session=2"
+            val u = withTimeout(10_000) { p.updates.first() }
+            assertEquals(1752563491L, u.status!!.t)
+            assertEquals(2, logins.get())
+            assertEquals(listOf("session=1", "session=2"), cookiesSeen)
+        }
+
+    @Test
+    fun aRefusedPasswordSignsOutAndIsNeverRetried() =
+        runBlocking {
+            val p = pump()
+            p.signIn("ana@example.com", "right", "eu")
+            // the password changed on EasyView's side and the session ended
+            password = "new"
+            cookie = "session=2"
+            val job = launch(Dispatchers.IO) { p.updates.collect {} }
+            withTimeout(10_000) { p.view.first { it.health == OnlineHealth.SignedOut } }
+            job.cancel()
+            assertFalse(p.on.value)
+            assertFalse(p.view.value.signedIn)
+            assertEquals("ana@example.com", p.view.value.email)
+            assertEquals(2, logins.get())
+            // a new sign-in brings it back
+            assertEquals(EvSignIn.Done, p.signIn("ana@example.com", "new", "eu"))
+            assertTrue(p.on.value)
+        }
+
+    @Test
+    fun aRefusedSignInSavesNothing() =
+        runBlocking {
+            val p = pump()
+            assertEquals(EvSignIn.Refused, p.signIn("ana@example.com", "wrong", "eu"))
+            assertFalse(p.on.value)
+            assertEquals("", p.view.value.email)
+        }
+
+    @Test
+    fun severalPumpsAskWhoseThenRead() =
+        runBlocking {
+            answer = body("two pump users, none picked")
+            val p = pump()
+            p.signIn("ana@example.com", "right", "eu")
+            val job = launch(Dispatchers.IO) { p.updates.collect {} }
+            withTimeout(10_000) { p.view.first { it.pick } }
+            assertNull(p.view.value.uid)
+            job.cancel()
+            p.choose("70003")
+            val u = withTimeout(10_000) { p.updates.first() }
+            assertEquals(1.25, u.status!!.iob!!.units, 0.0)
+            assertEquals("Marc", p.view.value.name)
+        }
+
+    @Test
+    fun signOutForgetsTheAccountAndTheMemory() =
+        runBlocking {
+            answer =
+                JsonObject(
+                    mapOf(
+                        "res" to JsonPrimitive("OK"),
+                        "monitorlist" to
+                            JsonArray(
+                                listOf(
+                                    JsonObject(
+                                        body("the trace").getValue("monitorlist").jsonArray[1].jsonObject +
+                                            (
+                                                "pump_status" to
+                                                    JsonObject(
+                                                        body("the trace")
+                                                            .getValue("monitorlist")
+                                                            .jsonArray[1]
+                                                            .jsonObject
+                                                            .getValue("pump_status")
+                                                            .jsonObject + ("status" to JsonPrimitive(69)),
+                                                    )
+                                            ),
+                                    ),
+                                ),
+                            ),
+                    ),
+                )
+            val p = pump()
+            p.signIn("ana@example.com", "right", "eu")
+            val u = withTimeout(10_000) { p.updates.first() }
+            assertEquals(ModeKind.Pause, u.modes.single().kind)
+            assertTrue(
+                state.data
+                    .first()
+                    .memory.modes
+                    .isNotEmpty(),
+            )
+            p.signOut()
+            assertFalse(p.on.value)
+            assertEquals("", p.view.value.email)
+            assertTrue(
+                state.data
+                    .first()
+                    .memory.modes
+                    .isEmpty(),
+            )
+        }
+}

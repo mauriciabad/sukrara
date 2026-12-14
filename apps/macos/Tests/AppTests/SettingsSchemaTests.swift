@@ -267,6 +267,7 @@ import Testing
             "source.nightscoutSecret": MacSettings.nightscoutSecretAccount,
             "source.libreLinkUpSecret": MacSettings.libreLinkUpSecretAccount,
             "source.careLinkSecret": MacSettings.careLinkSecretAccount,
+            "pump.easyViewSecret": MacSettings.easyViewSecretAccount,
         ]
         #expect(Set(secrets.map(\.id)) == Set(accounts.keys))
         for info in secrets { #expect(info.mac == "keychain:\(accounts[info.id] ?? "")", "\(info.id)") }

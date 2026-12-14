@@ -1,0 +1,88 @@
+{
+ "_about": [
+  "When the Medtrum source asks EasyView (README.md 'Polling'). After an answer: 'every_s' (EasyFollow's own",
+  "cadence, about 2 min). Failures in a row ('network', 'server'): 'backoff_s' by their count (the last step",
+  "repeats). Asked to wait (429): at least 'rateLimited_min_s', or Retry-After when longer. 'expired' signs in",
+  "once with the saved password and asks again in the same round; a refused password ('refused') or no",
+  "account: nothing until the person signs in. Nobody with a pump shares with the account: 'notShared_s'.",
+  "'hosts': the server the person picks (EasyView's two: Medtrum's global and France's); https only."
+ ],
+ "every_s": 120,
+ "backoff_s": [
+  120,
+  300,
+  600,
+  900
+ ],
+ "rateLimited_min_s": 600,
+ "notShared_s": 900,
+ "hosts": {
+  "eu": "easyview.medtrum.eu",
+  "fr": "easyview.medtrum.fr"
+ },
+ "cases": [
+  {
+   "name": "an answer",
+   "outcome": "ok",
+   "failures": 0,
+   "retryAfter_s": null,
+   "wait_s": 120
+  },
+  {
+   "name": "one failure",
+   "outcome": "network",
+   "failures": 1,
+   "retryAfter_s": null,
+   "wait_s": 120
+  },
+  {
+   "name": "two",
+   "outcome": "server",
+   "failures": 2,
+   "retryAfter_s": null,
+   "wait_s": 300
+  },
+  {
+   "name": "four",
+   "outcome": "network",
+   "failures": 4,
+   "retryAfter_s": null,
+   "wait_s": 900
+  },
+  {
+   "name": "nine: the last step",
+   "outcome": "server",
+   "failures": 9,
+   "retryAfter_s": null,
+   "wait_s": 900
+  },
+  {
+   "name": "asked to wait",
+   "outcome": "rateLimited",
+   "failures": 1,
+   "retryAfter_s": null,
+   "wait_s": 600
+  },
+  {
+   "name": "asked to wait longer",
+   "outcome": "rateLimited",
+   "failures": 1,
+   "retryAfter_s": 1800,
+   "wait_s": 1800
+  },
+  {
+   "name": "nobody with a pump",
+   "outcome": "notShared",
+   "failures": 0,
+   "retryAfter_s": null,
+   "wait_s": 900
+  },
+  {
+   "name": "refused",
+   "outcome": "refused",
+   "failures": 0,
+   "retryAfter_s": null,
+   "wait_s": null
+  }
+ ]
+}

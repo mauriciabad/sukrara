@@ -130,6 +130,8 @@ class SettingsPagesTest {
             "source.careLinkPatient",
             "source.careLinkSecret",
             "source.careLinkTreatments",
+            // Settings › Insulin pump › Medtrum EasyView (`:integrations`' EasyViewPage; the account through its sign-in)
+            "pump.easyViewSecret",
             // Settings › Source › MiniMed Mobile (`:integrations`' MiniMedNotificationSwitch; the picker's two rows)
             "source.careLinkOnly",
             // Settings › Status bar & notification and Settings › Sensor end

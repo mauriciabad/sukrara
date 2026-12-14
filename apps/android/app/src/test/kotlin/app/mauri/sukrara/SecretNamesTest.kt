@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.libreview.LibreViewUploader
 import app.mauri.sukrara.integrations.localserver.NightscoutApiServer
+import app.mauri.sukrara.integrations.medtrum.EasyViewPump
 import app.mauri.sukrara.integrations.nightscout.NightscoutUploader
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutAccount
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
@@ -40,6 +41,7 @@ class SecretNamesTest {
                 PairingStore.NAME,
                 SecretName.JUGGLUCO, // JugglucoSecret writes it by this name
                 SecretName.CARELINK_SOURCE, // the MiniMed source's CareLink account (docs/51 M3 writes it)
+                EasyViewPump.NAME,
             )
         assertEquals(SecretName.ALL, used)
     }

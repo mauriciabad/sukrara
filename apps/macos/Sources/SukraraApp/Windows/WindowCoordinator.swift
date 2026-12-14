@@ -172,6 +172,13 @@ final class WindowCoordinator {
         flow.save(to: settings.store)
     }
 
+    /// An EasyView snapshot (the Medtrum pump, docs/54 I5): Settings › Pump redraws; its first pump data takes the pump
+    /// question as a yes once, as the other pump sources do.
+    func apply(easyView snapshot: EasyViewSnapshot) {
+        settings.easyView.revision += 1
+        usePumpOnFirstLink(spoke: snapshot.pump?.status != nil)
+    }
+
     func apply(careLink snapshot: CareLinkSnapshot) {
         guard model.sourceKind == .miniMed else { return }
         usePumpOnFirstLink(spoke: snapshot.pump?.status != nil)

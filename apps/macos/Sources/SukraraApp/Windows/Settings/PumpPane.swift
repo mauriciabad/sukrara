@@ -56,6 +56,7 @@ struct PumpPane: View {
                     .formFooter()
                 }
             }
+            EasyViewSection(model: model.easyView)
             if linked || model.pumpUser {
                 SettingsFromSection(model: model)
                 activeSection

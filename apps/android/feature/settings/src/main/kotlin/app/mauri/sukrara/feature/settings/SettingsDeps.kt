@@ -76,6 +76,9 @@ interface SettingsDeps {
                 .PumpState(),
         )
 
+    /** Medtrum EasyView's account (docs/54 I5) on Settings › Insulin pump: whose pump, else the email; null = not signed in. */
+    val medtrum: Flow<String?> get() = flowOf(null)
+
     /** Whether this phone reads insulin pens (the wearer's phone with NFC): Settings shows *Insulin pens* only then. */
     fun pensAvailable(): Boolean = false
 

@@ -104,6 +104,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   boluses as *1.5u?* with the pile of balls, automatic doses as one row per stretch (*Automatic: 9 doses, 2.4u*) that
   opens to its doses; *Add treatment* offers *Pen (pump off)* instead of *Rapid* while a pump is linked and asks before
   logging a dose next to a pump bolus, so nothing counts twice.
+- Shows a Medtrum patch pump on the card (both apps) from an EasyView follower account (Settings › Insulin pump ›
+  Medtrum EasyView), whatever the glucose source: active insulin, insulin left, the patch's time, a pause, holding
+  before a low and a stop with its alarm (occlusion, patch expired, empty reservoir…), read every 2 minutes.
 - Asks a pump user where her alarms should ring (the pump, its app, Sukrara, any mix: in setup, in Settings › Alerts ›
   Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
   without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and

@@ -86,6 +86,8 @@ class SettingsModule(
             app.mauri.sukrara.core.model.pump
                 .PumpState(),
         ),
+    /** Medtrum EasyView's account ([SettingsDeps.medtrum]). */
+    medtrum: Flow<String?> = flowOf(null),
 ) {
     val deps: SettingsDeps =
         object : SettingsDeps {
@@ -147,6 +149,7 @@ class SettingsModule(
             override val sourceName = sourceName
             override val pumpOffered = pumpOffered
             override val pump = pump
+            override val medtrum = medtrum
             override val pumpArrows = pumpArrows
         }
 

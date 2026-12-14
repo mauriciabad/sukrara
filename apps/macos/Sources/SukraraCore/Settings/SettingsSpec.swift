@@ -301,6 +301,7 @@ public enum SettingsSpec {
         SettingInfo(id: "pump.setDefault", type: "string", number: nil, mirror: false, wire: nil, android: "graph:pumpSetDefault", mac: "defaults:pumpSetDefault", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.setReminders", type: "group", number: nil, mirror: false, wire: nil, android: "graph:pumpSetReminders", mac: "", path: nil, only: "android", reason: "The wearer's phone reminds its wearer, as the sensor's reminders (sensor.reminders); the Mac logs a change and shows the set's days", mirrorExcept: []),
         SettingInfo(id: "pump.iobBeside", type: "bool", number: nil, mirror: false, wire: nil, android: "statusbar:pumpIobBeside", mac: "defaults:menubarPumpIob", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.easyViewSecret", type: "secret", number: nil, mirror: false, wire: nil, android: "secure:easyViewPump", mac: "keychain:easyViewPumpSecret", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "healthConnect.on", type: "bool", number: nil, mirror: false, wire: nil, android: "integrations:healthConnect", mac: "", path: nil, only: "android", reason: "Health Connect is an Android platform store; macOS has none for a follower", mirrorExcept: []),
     ]
 

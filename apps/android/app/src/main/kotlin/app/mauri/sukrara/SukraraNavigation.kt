@@ -115,6 +115,7 @@ import app.mauri.sukrara.integrations.history.ImportPage
 import app.mauri.sukrara.integrations.libreview.LibreViewPage
 import app.mauri.sukrara.integrations.localserver.NightscoutApiPage
 import app.mauri.sukrara.integrations.localserver.XdripPage
+import app.mauri.sukrara.integrations.medtrum.EasyViewPage
 import app.mauri.sukrara.integrations.nightscout.NightscoutPage
 import app.mauri.sukrara.integrations.tidepool.TidepoolPage
 import kotlinx.coroutines.Dispatchers
@@ -225,6 +226,10 @@ data object LibreViewRoute : NavKey
 /** Settings › Share with apps › Tidepool. */
 @Serializable
 data object TidepoolRoute : NavKey
+
+/** Settings › Insulin pump › Medtrum EasyView (docs/54 I5). */
+@Serializable
+data object MedtrumRoute : NavKey
 
 /** Settings › Share with apps › Nightscout API on this phone. */
 @Serializable
@@ -921,6 +926,7 @@ fun SukraraNavigation(
                             openSource = { backStack.push(SourceKey) },
                             // Settings › Insulin pump's *Sets and reminders*: the Pump page (the set's home)
                             openPumpPage = { backStack.push(PumpRoute) },
+                            openMedtrum = { backStack.push(MedtrumRoute) },
                             // Settings › Sharing: share / QR, followers, requests (no identity yet: its Set up opens setup)
                             openSharing = { backStack.push(SharingRoute) },
                             openApps = { backStack.push(AppsRoute) },
@@ -1040,6 +1046,11 @@ fun SukraraNavigation(
                     entry<HealthConnectRoute> {
                         SettingsPage(stringResource(IntegrationsR.string.in_hc_title), { backStack.pop(HealthConnectRoute) }) {
                             HealthConnectPage(viewModel(factory = graph.integrations.healthConnectViewModels), graph.clock::now)
+                        }
+                    }
+                    entry<MedtrumRoute> {
+                        SettingsPage(stringResource(IntegrationsR.string.in_mt_title), { backStack.pop(MedtrumRoute) }) {
+                            EasyViewPage(viewModel(factory = graph.integrations.easyViewViewModels))
                         }
                     }
                     entry<TidepoolRoute> {

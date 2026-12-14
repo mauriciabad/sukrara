@@ -31,6 +31,10 @@ internal object BuildVariant {
     @Suppress("UNUSED_PARAMETER")
     fun libreLinkUpServer(context: Context): Pair<String, String>? = null
 
+    /** EasyView is always Medtrum's (https, `easyview.medtrum.eu` / `.fr`). */
+    @Suppress("UNUSED_PARAMETER")
+    fun easyViewServer(context: Context): Pair<String, String>? = null
+
     /** CareLink is always Medtronic's (https, `*.minimed.eu` / `*.minimed.com` from discovery). */
     @Suppress("UNUSED_PARAMETER")
     fun careLinkServer(context: Context): Pair<String, String>? = null

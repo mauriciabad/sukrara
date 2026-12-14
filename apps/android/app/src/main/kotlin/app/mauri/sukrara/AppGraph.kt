@@ -113,6 +113,7 @@ import app.mauri.sukrara.integrations.libreview.LvState
 import app.mauri.sukrara.integrations.libreview.LvUnsent
 import app.mauri.sukrara.integrations.localserver.LanPin
 import app.mauri.sukrara.integrations.localserver.LanState
+import app.mauri.sukrara.integrations.medtrum.EasyViewState
 import app.mauri.sukrara.integrations.minimed.CareLinkAccount
 import app.mauri.sukrara.integrations.minimed.CareLinkConfig
 import app.mauri.sukrara.integrations.minimed.CareLinkSettings
@@ -744,6 +745,7 @@ class AppGraph(
             // until a pump source ships (docs/54 I1) only debug builds, with their synthetic pump, have the pump's page
             pumpOffered = PUMP_OFFERED,
             pump = monitor.pumpHub.state,
+            medtrum = integrations.medtrumSummary,
             clinicBanner =
                 combine(integrations.clinicUploadSet, home.bannerMemory.data) { set, memory ->
                     set == false && !memory.dismissed(BannerKind.ShareWithClinic, clock.now())
@@ -963,6 +965,9 @@ class AppGraph(
             miniMedPackage = BuildVariant.miniMedPackage(app),
             careLinkServer = BuildVariant.careLinkServer(app),
             tandemServer = BuildVariant.tandemServer(app),
+            easyViewServer = BuildVariant.easyViewServer(app),
+            // a lost one only opens the modes and alarms said now again (the stored rows stay)
+            easyViewState = data.typedStore("medtrum-pump", EasyViewState.serializer(), EasyViewState(), whenCorrupt = EasyViewState()),
             importedPump = { info, u -> monitor.pumpHubImpl.imported(info, u) },
             careLinkWebView = BuildVariant.careLinkWebView(app),
             libreViewWeb = BuildVariant.libreViewWeb(app),
@@ -2023,7 +2028,10 @@ class AppGraph(
                     monitor.pumpHub.state.first { s ->
                         val id = s.source?.id ?: return@first false
                         s.status != null &&
-                            (id == integrations.miniMedPump.info.id || id.startsWith(NsPump.SOURCE_ID) || id == AapsSystem.ID)
+                            (
+                                id == integrations.miniMedPump.info.id || id == integrations.medtrumPump.info.id ||
+                                    id.startsWith(NsPump.SOURCE_ID) || id == AapsSystem.ID
+                            )
                     }
                     val answered =
                         SetupStep.Pump in
@@ -2033,6 +2041,16 @@ class AppGraph(
                     if (!answered && !data.settings.flow(GraphSettings.Pump.User).first()) {
                         GraphSettings.usePump(data.settings, true)
                         setup.setupStore.update(SetupMachine::completePump)
+                    }
+                }
+                // a Medtrum EasyView account (docs/54 I5) feeds the hub while signed in, whatever the glucose source
+                scope.launch {
+                    integrations.medtrumPumpOn.collectLatest { on ->
+                        if (on) {
+                            monitor.pumpHub.attach(integrations.medtrumPump)
+                        } else {
+                            monitor.pumpHubImpl.detach(integrations.medtrumPump.info.id)
+                        }
                     }
                 }
                 scope.launch {

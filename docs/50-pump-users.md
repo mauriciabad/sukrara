@@ -1059,6 +1059,35 @@ Sukrara's exported receiver turns it into a pump source of rank *app on the phon
 - **Not yet:** a follower sees AAPS's bolus without its share (sharing format 4 carries amounts only); a pod's
   reservoir from the broadcast is the number AAPS sends (its site badge waits for the Nightscout site's pod events).
 
+**I5, a Medtrum patch pump through EasyView (landed, both apps):** Settings › Insulin pump › *Medtrum EasyView* signs
+in with an EasyView follower account and, while signed in, the pump of the person it follows is a pump source whatever
+the glucose source ([contracts/sources/medtrum](../contracts/sources/medtrum/README.md): the calls, whose pump, the
+mapping, the polling; built from GlucoDataHandler's real follower trace and client, the Home Assistant integration's
+status codes and fields, xDrip4iOS's client, each pinned and cited there). Decided for her:
+
+- **The follower API, not the patient one.** EasyFollow's login (`/mobile/ajax/login`, `apptype=Follow`) and its
+  monitor list are the only EasyView answers published with a whole real `pump_status` for a followed person; the
+  patient API (`/v3/api/v2.0/login`, `/api/v2.1/monitor/{uid}/status`, used by Home Assistant and xDrip4iOS) has no
+  published answer. Sukrara sends EasyFollow's `AppTag` as both clients do, its own User-Agent, no device model.
+- **Added:** the status code as delivery (running; holding for a low or a predicted low; her suspend or a new patch
+  being filled, primed, inserted as a pause; the pump stopping itself with its alarm: occlusion, patch expired, empty,
+  battery, else *Delivery stopped* with Medtrum's code kept); active insulin; insulin left; the patch as a 3-day pod
+  whose start is its `remainingTime` before its end (kept while within an hour of the last one said, so the answer's
+  time doesn't make new patches; a new patch after the filling codes starts a new one). Every 120 s, failures backing
+  off to 15 min, 429 at least 10 min; an expired cookie signs in once with the saved password; a refused one is
+  forgotten and never retried by itself.
+- **Discarded until a real account shows what it means:** `basalRate` (the one real answer says 0 U/h while the code
+  says delivering basal and `autobasalstatus` is 2: under automation its meaning is unknown, so no live rate and no
+  rate line); automation (`autobasalstatus`, `AutoModeEnabledNew`, `AutoModeSGTarget`, `bGTarget`: no source explains
+  them, so unknown and *Take insulin* stays); boluses (`bolusDeliveried`, `lastBolusType`: no source says which are
+  automatic, so none becomes a treatment or a dose, and *Automatic corrections* is hidden: `separatesAutoBoluses`
+  false, docs/54 Risks); `runningMins`, `suspendRemainingTime`, exercise fields (unexplained); `sensor_status` (glucose
+  stays the glucose source's: EasyView as a glucose source is a separate step).
+- **The pump defaults** apply once when it first speaks on an install that never answered the pump question, as for
+  MiniMed and Nightscout. A person change keeps nothing of the old person's pump memory.
+- **Not verified on a real account:** the login without GlucoDataHandler's `DevInfo`, the cookie's life, the codes as
+  the follower API sends them (the trace shows only 32), `remainingTime` against a real patch end, what `iob` counts.
+
 **H1, the card guide (landed, for everyone; the pump's items for pump users):** [`contracts/guide/guide.json`](../contracts/guide/guide.json)
 is THE guide: its sections, items (the card part each picture draws, its width, *pump*) and their sentences in English
 and Spanish. Android (Settings › *Card guide*, `:core:graph` `Guide`, `:feature:settings` `guide/GuidePage.kt`), the

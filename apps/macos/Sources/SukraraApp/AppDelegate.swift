@@ -138,6 +138,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         careLink.finish = { [weak model] callback in await model?.finishCareLink(callback: callback) }
         careLink.recheckSource = { [weak model] saved in await model?.recheckCareLink(saved: saved) }
         careLink.signOutSource = { [weak model] in model?.signOutCareLink() }
+        let easyView = windows.settings.easyView
+        easyView.available = { [weak model] in model?.easyView != nil }
+        easyView.snapshot = { [weak model] in model?.easyViewSnapshot ?? .off }
+        easyView.signIn = { [weak model] email, password, server in
+            await model?.connectEasyView(email: email, password: password, server: server)
+        }
+        easyView.pickSource = { [weak model] uid in model?.pickEasyView(uid) }
+        easyView.retry = { [weak model] in model?.retryEasyView() }
+        easyView.signOutSource = { [weak model] in model?.signOutEasyView() }
+        model.onEasyView = { [weak windows] snapshot in windows?.apply(easyView: snapshot) }
         windows.settings.need = { [weak model] window in model?.slots?.need(window) }
         let alsoSaved = windows.settings.alsoSaved
         alsoSaved.keptNotShown = { [weak model] in model?.keptNotShown() ?? [] }

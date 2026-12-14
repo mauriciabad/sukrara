@@ -36,7 +36,8 @@ treatment, an unknown type unconfirmed and never a treatment).
 
 What the point says is going in now, in u/h (`PumpRate`):
 
-- **A source that reports its own basal rate** (`PumpDeliveryNow.rate`: Loop, AAPS, Trio, Tandem, Medtrum) shows that
+- **A source that reports its own basal rate** (`PumpDeliveryNow.rate`: Loop, AAPS, Trio, Tandem; not Medtrum's EasyView until its
+  `basalRate` is understood, contracts/sources/medtrum) shows that
   rate, never windowed, plus every automatic bolus (`AutoSlot.bolus`) of the window spread over it. Control-IQ's
   auto-bolus counts over 1 h whatever the setting (the source's `bolusWindowMin`, at most one an hour).
 - **A source that sends only doses** (780G) counts all automatic insulin of the window (`basal` + `bolus`).

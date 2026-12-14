@@ -33,6 +33,9 @@ final class AppServices: ServiceStarting {
     /// MiniMed's CareLink: created idle, switched on and off by `AppModel` while MiniMed is the person's source (its
     /// tokens in the Keychain).
     private(set) var careLink: CareLinkSource?
+    /// Medtrum EasyView, a pump source: created idle, switched on by `AppModel`; it calls EasyView only while a follower
+    /// account is signed in (its account in the Keychain).
+    private(set) var easyView: EasyViewPumpSource?
     /// Hands the card to the widgets (App Group file + timeline reloads). Fed by `AppModel` on every change.
     private(set) var widget: WidgetFeed?
     /// Makes the Mac's camera for the QR scanner (`SystemCamera`; it opens the camera only while the scanner is on
@@ -227,6 +230,10 @@ final class AppServices: ServiceStarting {
             careLink = CareLinkSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "carelink", directoryHint: .isDirectory),
                 kept: plan.data.paths.kept, secrets: secrets)
+        case .easyView:
+            easyView = EasyViewPumpSource.files(
+                directory: plan.data.paths.appSupport.appending(path: "easyview", directoryHint: .isDirectory),
+                secrets: secrets)
         }
     }
 
@@ -276,7 +283,7 @@ final class AppServices: ServiceStarting {
         let model = AppModel(
             plan: plan, clock: clock, alerts: alerts, updates: updates, loginItem: loginItem, follower: follower,
             widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, careLink: careLink,
-            kept: plan.data.paths.kept,
+            easyView: easyView, kept: plan.data.paths.kept,
             pumpStore: PumpFileStore(
                 directory: plan.data.paths.appSupport.appending(
                     path: PumpFileStore.folderName, directoryHint: .isDirectory)))

@@ -940,7 +940,7 @@ object SettingsIndex {
             // Settings › Insulin pump (docs/50 "Settings"): only in a build that has it; found also while she says no (the
             // way back to *I use an insulin pump*)
             val pump = SettingsRoute.Pump
-            rows(pump, null, R.string.st_pump_user to null, pumpOnly = true)
+            rows(pump, null, R.string.st_pump_user to null, R.string.st_pump_medtrum to null, pumpOnly = true)
             // the shape's tiles: found as their group (the tiles are one choice, no row of their own)
             add(
                 SearchEntry(

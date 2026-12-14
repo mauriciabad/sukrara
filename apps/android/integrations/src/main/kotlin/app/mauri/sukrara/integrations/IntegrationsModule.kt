@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.data.libreview.LibreViewStatus
 import app.mauri.sukrara.core.data.libreview.email
+import app.mauri.sukrara.core.data.medtrum.EasyView
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
@@ -88,6 +89,10 @@ import app.mauri.sukrara.integrations.localserver.NightscoutApiViewModel
 import app.mauri.sukrara.integrations.localserver.NsApiState
 import app.mauri.sukrara.integrations.localserver.XdripServer
 import app.mauri.sukrara.integrations.localserver.XdripViewModel
+import app.mauri.sukrara.integrations.medtrum.EasyViewPump
+import app.mauri.sukrara.integrations.medtrum.EasyViewState
+import app.mauri.sukrara.integrations.medtrum.EasyViewViewModel
+import app.mauri.sukrara.integrations.medtrum.InMemoryEasyViewState
 import app.mauri.sukrara.integrations.minimed.AndroidMiniMedPhone
 import app.mauri.sukrara.integrations.minimed.CareLinkAccount
 import app.mauri.sukrara.integrations.minimed.CareLinkChannel
@@ -230,6 +235,10 @@ class IntegrationsModule(
     careLinkServer: Pair<String, String>? = null,
     /** A debug build's fake Tandem Source (scheme to host:port, the `TANDEM` command), null = Tandem's hosts (release: always). */
     tandemServer: Pair<String, String>? = null,
+    /** The Medtrum pump source's mapping memory (typed state file `medtrum-pump`). */
+    easyViewState: StateStore<EasyViewState> = InMemoryEasyViewState(),
+    /** A debug build's fake EasyView (scheme to host:port), null = Medtrum's hosts (release: always). */
+    easyViewServer: Pair<String, String>? = null,
     /** Import history's pump rows to the pump hub's imported history (`PumpHubImpl.imported`). */
     importedPump: suspend (PumpSourceInfo, PumpUpdate) -> Unit = { _, _ -> },
     /** A debug build's choice: CareLink's sign-in in the WebView even where an Auth Tab could open (release: never). */
@@ -364,6 +373,26 @@ class IntegrationsModule(
 
     /** MiniMed is the source (CareLink may read): its pump feeds the hub. */
     val miniMedPumpOn: Flow<Boolean> = careLinkConfig.data.map { it != null }.distinctUntilChanged()
+
+    /**
+     * The Medtrum EasyView pump source (docs/54 I5): its follower account (the secure store) and, while signed in
+     * ([medtrumPumpOn]), its pump for the hub whatever the glucose source.
+     */
+    val medtrumPump =
+        EasyViewPump(
+            secure,
+            easyViewServer?.let { (scheme, host) -> EasyView(http, scheme, host) } ?: EasyView(http),
+            easyViewState,
+            clock,
+            dispatchers.io,
+            network::online,
+        )
+
+    /** A Medtrum account is signed in: its pump feeds the hub. */
+    val medtrumPumpOn: Flow<Boolean> = medtrumPump.on
+
+    /** Medtrum EasyView's row on Settings › Insulin pump: whose pump, else the email; null = not signed in. */
+    val medtrumSummary: Flow<String?> = medtrumPump.view.map { v -> if (v.email.isEmpty()) null else v.name.ifEmpty { v.email } }
 
     /** Glucose from a MiniMed pump, when it is the source (docs/51): MiniMed Mobile's notification and CareLink. */
     val miniMedSource: MiniMedSource =
@@ -628,6 +657,7 @@ class IntegrationsModule(
         nightscoutAccount.load()
         libreLinkUpAccount.load()
         careLinkAccount.load()
+        medtrumPump.load()
         libreView.load()
         tidepool.load()
         // a shared export never lingers in the cache
@@ -655,6 +685,9 @@ class IntegrationsModule(
 
     val appsViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { AppsViewModel(this@IntegrationsModule, context, dispatchers.io) } }
+
+    val easyViewViewModels: ViewModelProvider.Factory
+        get() = viewModelFactory { initializer { EasyViewViewModel(medtrumPump) { clock.now() } } }
 
     val tidepoolViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { TidepoolViewModel(tidepool) { clock.now() } } }

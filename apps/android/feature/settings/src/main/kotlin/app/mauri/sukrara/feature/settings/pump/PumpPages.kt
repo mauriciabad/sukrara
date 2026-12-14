@@ -111,6 +111,8 @@ data class PumpUi(
     val iconKinds: Set<FloorKind> = PumpLook.ICONS,
     /** Every pump source the hub holds (`PumpState.attached`): AAPS's broadcast among them once it spoke. */
     val attached: List<String> = emptyList(),
+    /** Medtrum EasyView's account: whose pump, else the email; null = not signed in. */
+    val medtrum: String? = null,
 ) {
     /** The page's rows show: a pump is linked, or she says she uses one. */
     val on: Boolean get() = source != null || user
@@ -148,6 +150,8 @@ class PumpActions(
     val openBands: () -> Unit = {},
     /** The Pump page: the set's types and reminders live there. */
     val openPumpPage: () -> Unit = {},
+    /** Settings › Insulin pump › Medtrum EasyView. */
+    val openMedtrum: () -> Unit = {},
 )
 
 /** The pump pages' state and edits: [GraphSettings.Pump]'s settings over the pump hub's [pump] state. */
@@ -158,6 +162,7 @@ class PumpViewModel(
     readOnly: Flow<Boolean>,
     /** She no longer uses a pump: her Alert sources answer goes too (SPEC §2: no preset outlives its page). */
     private val forgetRings: suspend () -> Unit = {},
+    medtrum: Flow<String?> = kotlinx.coroutines.flow.flowOf(null),
 ) : ViewModel() {
     private val p = GraphSettings.Pump
 
@@ -168,8 +173,8 @@ class PumpViewModel(
                 listOf(u, i, on) to PumpLook.kinds(k)
             },
             pump,
-            readOnly,
-        ) { c, (flags, kinds), state, ro ->
+            combine(readOnly, medtrum) { ro, m -> ro to m },
+        ) { c, (flags, kinds), state, (ro, medtrum) ->
             val (user, iob, iconsOn) = flags
             val now = clock.now().epochSecond
             val n = state.now(now, c.pumpParams())
@@ -187,6 +192,7 @@ class PumpViewModel(
                 iconsOn = iconsOn,
                 iconKinds = kinds,
                 attached = state.attached,
+                medtrum = medtrum,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -364,6 +370,16 @@ fun PumpContent(
         when {
             ui.source?.id == AapsSystem.ID -> FooterText(stringResource(R.string.st_pump_aaps_on))
             aaps && AapsSystem.ID !in ui.attached -> FooterText(stringResource(R.string.st_pump_aaps_off))
+        }
+        // a pump read from its maker's cloud: Medtrum EasyView's follower account (docs/54 I5), whether or not she said
+        // she uses a pump yet (signing in is how a Medtrum pump comes to Sukrara)
+        SettingsGroup {
+            NavigationRow(
+                stringResource(R.string.st_pump_medtrum),
+                actions.openMedtrum,
+                summary = ui.medtrum ?: stringResource(R.string.st_pump_medtrum_none),
+                icon = DsR.drawable.ds_ic_cloud,
+            )
         }
         if (!ui.on) return@SettingsPage
 

@@ -34,6 +34,9 @@ internal object BuildVariant {
      */
     fun libreLinkUpServer(context: Context): Pair<String, String>? = DebugFakes.libreLinkUpServer(context)
 
+    /** The `MEDTRUM` command's local fake EasyView (scheme to host:port), or null: Medtrum's hosts. */
+    fun easyViewServer(context: Context): Pair<String, String>? = DebugFakes.easyViewServer(context)
+
     /** The `CARELINK` command's local fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), or null: Medtronic's. */
     fun careLinkServer(context: Context): Pair<String, String>? = DebugFakes.careLinkServer(context)
 

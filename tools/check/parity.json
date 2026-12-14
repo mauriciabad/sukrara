@@ -212,6 +212,16 @@
       }
     },
     {
+      "name": "medtrum-pump",
+      "level": "fail",
+      "why": "Medtrum EasyView's pump source (docs/54 I5, contracts/sources/medtrum): Android EasyView / EasyViewPumpMap and Mac EasyView / EasyViewPumpMap read EasyView's answers, pick whose pump and map its pump_status into the pump model case for case (EasyViewContractTest, EasyViewTests)",
+      "sides": {
+        "contracts": ["contracts/sources/medtrum/*"],
+        "android": ["apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/medtrum/*"],
+        "mac": ["apps/macos/Sources/SukraraCore/Medtrum/*"]
+      }
+    },
+    {
       "name": "pump-store",
       "level": "fail",
       "why": "THE pump stores (contracts/pump/README.md 'The stores'): Android's Room pump.db and the Mac's PumpFileStore keep, merge, replay and delete the same rows case for case (PumpStoreContractTest, PumpStoreTests)",

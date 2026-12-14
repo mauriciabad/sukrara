@@ -1,6 +1,134 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Couldn't reach EasyView" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reach EasyView"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conectar con EasyView"
+          }
+        }
+      }
+    },
+    "EasyView asked to wait: Sukrara tries again later" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView asked to wait: Sukrara tries again later"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView pidió esperar: Sukrara lo intentará más tarde"
+          }
+        }
+      }
+    },
+    "EasyView asked to wait: try again later" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView asked to wait: try again later"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView pidió esperar: inténtalo más tarde"
+          }
+        }
+      }
+    },
+    "EasyView doesn't answer: Sukrara tries again by itself" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView doesn't answer: Sukrara tries again by itself"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView no responde: Sukrara lo vuelve a intentar"
+          }
+        }
+      }
+    },
+    "EasyView refused the email or password" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView refused the email or password"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView rechazó el correo o la contraseña"
+          }
+        }
+      }
+    },
+    "EasyView refused the password: sign in again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView refused the password: sign in again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyView rechazó la contraseña: vuelve a iniciar sesión"
+          }
+        }
+      }
+    },
+    "Europe and others" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Europe and others"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Europa y otros"
+          }
+        }
+      }
+    },
+    "France" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "France"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Francia"
+          }
+        }
+      }
+    },
     "Juggluco's history comes back by itself" : {
       "localizations" : {
         "en" : {
@@ -49,6 +177,70 @@
         }
       }
     },
+    "Last pump data %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last pump data %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos datos de la bomba: %@"
+          }
+        }
+      }
+    },
+    "Medtrum EasyView" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medtrum EasyView"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medtrum EasyView"
+          }
+        }
+      }
+    },
+    "No internet on this Mac: it catches up when it's back" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet on this Mac: it catches up when it's back"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin internet en este Mac: se pone al día cuando vuelva"
+          }
+        }
+      }
+    },
+    "No one with a Medtrum pump shares with this account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No one with a Medtrum pump shares with this account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie con una bomba Medtrum comparte con esta cuenta"
+          }
+        }
+      }
+    },
     "Read every reading Juggluco has again, never twice" : {
       "localizations" : {
         "en" : {
@@ -77,6 +269,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historial"
+          }
+        }
+      }
+    },
+    "Read the way EasyFollow reads it. Boluses aren't shown: EasyView doesn't say which were automatic." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read the way EasyFollow reads it. Boluses aren't shown: EasyView doesn't say which were automatic."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se lee como lo lee EasyFollow. Los bolos no se muestran: EasyView no dice cuáles fueron automáticos."
+          }
+        }
+      }
+    },
+    "Sent only to Medtrum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent only to Medtrum"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se envía a Medtrum"
+          }
+        }
+      }
+    },
+    "Server" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor"
+          }
+        }
+      }
+    },
+    "Several people share with this account: pick whose pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Several people share with this account: pick whose pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varias personas comparten con esta cuenta: elige de quién es la bomba"
+          }
+        }
+      }
+    },
+    "Shows a Medtrum patch pump on the card: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows a Medtrum patch pump on the card: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra una bomba de parche Medtrum en la tarjeta: su estado, la insulina activa, la insulina que queda y el tiempo del parche. Inicia sesión con una cuenta de seguidor de EasyView (la que usa EasyFollow)."
+          }
+        }
+      }
+    },
+    "Sign in to EasyView" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to EasyView"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión en EasyView"
+          }
+        }
+      }
+    },
+    "Sign in to show a Medtrum pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to show a Medtrum pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión para mostrar una bomba Medtrum"
+          }
+        }
+      }
+    },
+    "Sign out of EasyView?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out of EasyView?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión en EasyView?"
+          }
+        }
+      }
+    },
+    "Signing in…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciando sesión…"
           }
         }
       }
@@ -173,6 +509,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detenido: los días que faltan esperan a que lo pidas"
+          }
+        }
+      }
+    },
+    "The pump leaves the card until you sign in again. What it showed stays in the history." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump leaves the card until you sign in again. What it showed stays in the history."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba deja la tarjeta hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial."
+          }
+        }
+      }
+    },
+    "Their account has no pump data" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Their account has no pump data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su cuenta no tiene datos de bomba"
+          }
+        }
+      }
+    },
+    "Whose pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whose pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De quién es la bomba"
           }
         }
       }

@@ -1,0 +1,1219 @@
+{
+ "_about": [
+  "The status call's answer -> whose pump (README.md 'Whose pump'). 'people' = [uid as text, real_name trimmed,",
+  "has a pump_status] for each monitorlist entry with a numeric uid, in order. 'pick' = the saved uid while the",
+  "list has it, else the only person with a pump_status, else null (several: the person picks; none: 'no pump",
+  "shared'). The picked person's pump_status goes to pump.json's mapping ('pumpUpdateTime' its updateTime;",
+  "null = none). sensor_status is not read (glucose comes from the glucose source)."
+ ],
+ "cases": [
+  {
+   "name": "the trace: one CGM user, one pump user: the pump user",
+   "body": {
+    "monitorlist": [
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Anna",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70001,
+      "username": "anna@example.com"
+     },
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms,pump",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Lucía",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70002,
+      "username": "lucia@example.com",
+      "pump_status": {
+       "AutoModeEnabledNew": 1,
+       "AutoModeSGTarget": 100,
+       "appName": "EasyPatch",
+       "autobasalicon": 3,
+       "autobasalstatus": 2,
+       "bGTarget": 100,
+       "basalDeliveried": 0,
+       "basalDeliveriedTime": 1752562800,
+       "basalDelivery": 0,
+       "basalDuration": 0,
+       "basalPatternTotal": 21.6,
+       "basalPercent": 0,
+       "basalRate": 0,
+       "basalSum": 0,
+       "basalType": 10,
+       "bolusDeliveried": 2,
+       "bolusDeliveriedTime": 1752525180,
+       "bolusSet": 0,
+       "bolusSum": 0,
+       "bolusType": 0,
+       "deviceType": 88,
+       "exerciseDuration": 120,
+       "exerciseRemainTime": 120,
+       "exerciseStatus": 0,
+       "extendBolusDeliveried": 0,
+       "extendBolusDuration": 0,
+       "extendBolusSet": 0,
+       "iob": 0.5,
+       "lastBolusType": 1,
+       "platform": "google",
+       "pumpId": 132,
+       "remainingDose": 67.79999542236328,
+       "remainingTime": 930,
+       "runningMins": 3389,
+       "serial": 100000001,
+       "state": 32,
+       "status": 32,
+       "suspendRemainingTime": -6067255,
+       "suspendTime": 1388527200,
+       "updateTime": 1752563491
+      }
+     }
+    ],
+    "res": "OK"
+   },
+   "saved": null,
+   "people": [
+    [
+     "70001",
+     "Anna",
+     false
+    ],
+    [
+     "70002",
+     "Lucía",
+     true
+    ]
+   ],
+   "pick": "70002",
+   "pumpUpdateTime": 1752563491
+  },
+  {
+   "name": "two pump users, none picked yet: ask",
+   "body": {
+    "monitorlist": [
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Anna",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70001,
+      "username": "anna@example.com"
+     },
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms,pump",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Lucía",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70002,
+      "username": "lucia@example.com",
+      "pump_status": {
+       "AutoModeEnabledNew": 1,
+       "AutoModeSGTarget": 100,
+       "appName": "EasyPatch",
+       "autobasalicon": 3,
+       "autobasalstatus": 2,
+       "bGTarget": 100,
+       "basalDeliveried": 0,
+       "basalDeliveriedTime": 1752562800,
+       "basalDelivery": 0,
+       "basalDuration": 0,
+       "basalPatternTotal": 21.6,
+       "basalPercent": 0,
+       "basalRate": 0,
+       "basalSum": 0,
+       "basalType": 10,
+       "bolusDeliveried": 2,
+       "bolusDeliveriedTime": 1752525180,
+       "bolusSet": 0,
+       "bolusSum": 0,
+       "bolusType": 0,
+       "deviceType": 88,
+       "exerciseDuration": 120,
+       "exerciseRemainTime": 120,
+       "exerciseStatus": 0,
+       "extendBolusDeliveried": 0,
+       "extendBolusDuration": 0,
+       "extendBolusSet": 0,
+       "iob": 0.5,
+       "lastBolusType": 1,
+       "platform": "google",
+       "pumpId": 132,
+       "remainingDose": 67.79999542236328,
+       "remainingTime": 930,
+       "runningMins": 3389,
+       "serial": 100000001,
+       "state": 32,
+       "status": 32,
+       "suspendRemainingTime": -6067255,
+       "suspendTime": 1388527200,
+       "updateTime": 1752563491
+      }
+     },
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms,pump",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Marc",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70003,
+      "username": "marc@example.com",
+      "pump_status": {
+       "AutoModeEnabledNew": 1,
+       "AutoModeSGTarget": 100,
+       "appName": "EasyPatch",
+       "autobasalicon": 3,
+       "autobasalstatus": 2,
+       "bGTarget": 100,
+       "basalDeliveried": 0,
+       "basalDeliveriedTime": 1752562800,
+       "basalDelivery": 0,
+       "basalDuration": 0,
+       "basalPatternTotal": 21.6,
+       "basalPercent": 0,
+       "basalRate": 0,
+       "basalSum": 0,
+       "basalType": 10,
+       "bolusDeliveried": 2,
+       "bolusDeliveriedTime": 1752525180,
+       "bolusSet": 0,
+       "bolusSum": 0,
+       "bolusType": 0,
+       "deviceType": 88,
+       "exerciseDuration": 120,
+       "exerciseRemainTime": 120,
+       "exerciseStatus": 0,
+       "extendBolusDeliveried": 0,
+       "extendBolusDuration": 0,
+       "extendBolusSet": 0,
+       "iob": 1.25,
+       "lastBolusType": 1,
+       "platform": "google",
+       "pumpId": 132,
+       "remainingDose": 150.0,
+       "remainingTime": 930,
+       "runningMins": 3389,
+       "serial": 100000001,
+       "state": 32,
+       "status": 32,
+       "suspendRemainingTime": -6067255,
+       "suspendTime": 1388527200,
+       "updateTime": 1752563491
+      }
+     }
+    ],
+    "res": "OK"
+   },
+   "saved": null,
+   "people": [
+    [
+     "70001",
+     "Anna",
+     false
+    ],
+    [
+     "70002",
+     "Lucía",
+     true
+    ],
+    [
+     "70003",
+     "Marc",
+     true
+    ]
+   ],
+   "pick": null,
+   "pumpUpdateTime": null
+  },
+  {
+   "name": "two pump users, one picked",
+   "body": {
+    "monitorlist": [
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Anna",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70001,
+      "username": "anna@example.com"
+     },
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms,pump",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Lucía",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70002,
+      "username": "lucia@example.com",
+      "pump_status": {
+       "AutoModeEnabledNew": 1,
+       "AutoModeSGTarget": 100,
+       "appName": "EasyPatch",
+       "autobasalicon": 3,
+       "autobasalstatus": 2,
+       "bGTarget": 100,
+       "basalDeliveried": 0,
+       "basalDeliveriedTime": 1752562800,
+       "basalDelivery": 0,
+       "basalDuration": 0,
+       "basalPatternTotal": 21.6,
+       "basalPercent": 0,
+       "basalRate": 0,
+       "basalSum": 0,
+       "basalType": 10,
+       "bolusDeliveried": 2,
+       "bolusDeliveriedTime": 1752525180,
+       "bolusSet": 0,
+       "bolusSum": 0,
+       "bolusType": 0,
+       "deviceType": 88,
+       "exerciseDuration": 120,
+       "exerciseRemainTime": 120,
+       "exerciseStatus": 0,
+       "extendBolusDeliveried": 0,
+       "extendBolusDuration": 0,
+       "extendBolusSet": 0,
+       "iob": 0.5,
+       "lastBolusType": 1,
+       "platform": "google",
+       "pumpId": 132,
+       "remainingDose": 67.79999542236328,
+       "remainingTime": 930,
+       "runningMins": 3389,
+       "serial": 100000001,
+       "state": 32,
+       "status": 32,
+       "suspendRemainingTime": -6067255,
+       "suspendTime": 1388527200,
+       "updateTime": 1752563491
+      }
+     },
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms,pump",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Marc",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70003,
+      "username": "marc@example.com",
+      "pump_status": {
+       "AutoModeEnabledNew": 1,
+       "AutoModeSGTarget": 100,
+       "appName": "EasyPatch",
+       "autobasalicon": 3,
+       "autobasalstatus": 2,
+       "bGTarget": 100,
+       "basalDeliveried": 0,
+       "basalDeliveriedTime": 1752562800,
+       "basalDelivery": 0,
+       "basalDuration": 0,
+       "basalPatternTotal": 21.6,
+       "basalPercent": 0,
+       "basalRate": 0,
+       "basalSum": 0,
+       "basalType": 10,
+       "bolusDeliveried": 2,
+       "bolusDeliveriedTime": 1752525180,
+       "bolusSet": 0,
+       "bolusSum": 0,
+       "bolusType": 0,
+       "deviceType": 88,
+       "exerciseDuration": 120,
+       "exerciseRemainTime": 120,
+       "exerciseStatus": 0,
+       "extendBolusDeliveried": 0,
+       "extendBolusDuration": 0,
+       "extendBolusSet": 0,
+       "iob": 1.25,
+       "lastBolusType": 1,
+       "platform": "google",
+       "pumpId": 132,
+       "remainingDose": 150.0,
+       "remainingTime": 930,
+       "runningMins": 3389,
+       "serial": 100000001,
+       "state": 32,
+       "status": 32,
+       "suspendRemainingTime": -6067255,
+       "suspendTime": 1388527200,
+       "updateTime": 1752563491
+      }
+     }
+    ],
+    "res": "OK"
+   },
+   "saved": "70003",
+   "people": [
+    [
+     "70001",
+     "Anna",
+     false
+    ],
+    [
+     "70002",
+     "Lucía",
+     true
+    ],
+    [
+     "70003",
+     "Marc",
+     true
+    ]
+   ],
+   "pick": "70003",
+   "pumpUpdateTime": 1752563491
+  },
+  {
+   "name": "the one picked stopped sharing: the only pump left",
+   "body": {
+    "monitorlist": [
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Anna",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70001,
+      "username": "anna@example.com"
+     },
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms,pump",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Lucía",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70002,
+      "username": "lucia@example.com",
+      "pump_status": {
+       "AutoModeEnabledNew": 1,
+       "AutoModeSGTarget": 100,
+       "appName": "EasyPatch",
+       "autobasalicon": 3,
+       "autobasalstatus": 2,
+       "bGTarget": 100,
+       "basalDeliveried": 0,
+       "basalDeliveriedTime": 1752562800,
+       "basalDelivery": 0,
+       "basalDuration": 0,
+       "basalPatternTotal": 21.6,
+       "basalPercent": 0,
+       "basalRate": 0,
+       "basalSum": 0,
+       "basalType": 10,
+       "bolusDeliveried": 2,
+       "bolusDeliveriedTime": 1752525180,
+       "bolusSet": 0,
+       "bolusSum": 0,
+       "bolusType": 0,
+       "deviceType": 88,
+       "exerciseDuration": 120,
+       "exerciseRemainTime": 120,
+       "exerciseStatus": 0,
+       "extendBolusDeliveried": 0,
+       "extendBolusDuration": 0,
+       "extendBolusSet": 0,
+       "iob": 0.5,
+       "lastBolusType": 1,
+       "platform": "google",
+       "pumpId": 132,
+       "remainingDose": 67.79999542236328,
+       "remainingTime": 930,
+       "runningMins": 3389,
+       "serial": 100000001,
+       "state": 32,
+       "status": 32,
+       "suspendRemainingTime": -6067255,
+       "suspendTime": 1388527200,
+       "updateTime": 1752563491
+      }
+     }
+    ],
+    "res": "OK"
+   },
+   "saved": "70003",
+   "people": [
+    [
+     "70001",
+     "Anna",
+     false
+    ],
+    [
+     "70002",
+     "Lucía",
+     true
+    ]
+   ],
+   "pick": "70002",
+   "pumpUpdateTime": 1752563491
+  },
+  {
+   "name": "a CGM user only: nobody to read",
+   "body": {
+    "monitorlist": [
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Anna",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70001,
+      "username": "anna@example.com"
+     }
+    ],
+    "res": "OK"
+   },
+   "saved": null,
+   "people": [
+    [
+     "70001",
+     "Anna",
+     false
+    ]
+   ],
+   "pick": null,
+   "pumpUpdateTime": null
+  },
+  {
+   "name": "the CGM user picked: read, no pump in it",
+   "body": {
+    "monitorlist": [
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Anna",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70001,
+      "username": "anna@example.com"
+     }
+    ],
+    "res": "OK"
+   },
+   "saved": "70001",
+   "people": [
+    [
+     "70001",
+     "Anna",
+     false
+    ]
+   ],
+   "pick": "70001",
+   "pumpUpdateTime": null
+  },
+  {
+   "name": "nobody shares",
+   "body": {
+    "monitorlist": [],
+    "res": "OK"
+   },
+   "saved": null,
+   "people": [],
+   "pick": null,
+   "pumpUpdateTime": null
+  },
+  {
+   "name": "a person without a uid is skipped",
+   "body": {
+    "monitorlist": [
+     {
+      "real_name": "X",
+      "pump_status": {
+       "AutoModeEnabledNew": 1,
+       "AutoModeSGTarget": 100,
+       "appName": "EasyPatch",
+       "autobasalicon": 3,
+       "autobasalstatus": 2,
+       "bGTarget": 100,
+       "basalDeliveried": 0,
+       "basalDeliveriedTime": 1752562800,
+       "basalDelivery": 0,
+       "basalDuration": 0,
+       "basalPatternTotal": 21.6,
+       "basalPercent": 0,
+       "basalRate": 0,
+       "basalSum": 0,
+       "basalType": 10,
+       "bolusDeliveried": 2,
+       "bolusDeliveriedTime": 1752525180,
+       "bolusSet": 0,
+       "bolusSum": 0,
+       "bolusType": 0,
+       "deviceType": 88,
+       "exerciseDuration": 120,
+       "exerciseRemainTime": 120,
+       "exerciseStatus": 0,
+       "extendBolusDeliveried": 0,
+       "extendBolusDuration": 0,
+       "extendBolusSet": 0,
+       "iob": 0.5,
+       "lastBolusType": 1,
+       "platform": "google",
+       "pumpId": 132,
+       "remainingDose": 67.79999542236328,
+       "remainingTime": 930,
+       "runningMins": 3389,
+       "serial": 100000001,
+       "state": 32,
+       "status": 32,
+       "suspendRemainingTime": -6067255,
+       "suspendTime": 1388527200,
+       "updateTime": 1752563491
+      }
+     },
+     {
+      "birth_date": "",
+      "create_time": 1752430287,
+      "data_limit": null,
+      "device_option": "cgms,pump",
+      "gender": "GDRNF",
+      "monitor_setting": {
+       "enable": true,
+       "high_limit": {
+        "enable": true,
+        "value": 153
+       },
+       "low_limit": {
+        "enable": true,
+        "value": 90
+       },
+       "no_data_received": {
+        "enable": true,
+        "time": 60
+       },
+       "no_pump_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "no_sensor_data_received": {
+        "enable": true,
+        "time": 15
+       },
+       "snoose": {
+        "enable": false,
+        "time": 30
+       }
+      },
+      "real_name": "Lucía",
+      "sensor_status": {
+       "appName": "EasyPatch",
+       "batteryPercent": 0.85,
+       "current": 1761,
+       "deviceType": "TG158",
+       "glucose": 7.1,
+       "glucoseRate": 8,
+       "nextSequenceNeedCalibrate": 22061,
+       "platform": "google",
+       "rssi": 0,
+       "sensorId": 23,
+       "sensorLifetimeTotalCount": 10079,
+       "sequence": 727,
+       "serial": 100000002,
+       "status": 3,
+       "updateTime": 1752563388
+      },
+      "uid": 70002,
+      "username": "lucia@example.com",
+      "pump_status": {
+       "AutoModeEnabledNew": 1,
+       "AutoModeSGTarget": 100,
+       "appName": "EasyPatch",
+       "autobasalicon": 3,
+       "autobasalstatus": 2,
+       "bGTarget": 100,
+       "basalDeliveried": 0,
+       "basalDeliveriedTime": 1752562800,
+       "basalDelivery": 0,
+       "basalDuration": 0,
+       "basalPatternTotal": 21.6,
+       "basalPercent": 0,
+       "basalRate": 0,
+       "basalSum": 0,
+       "basalType": 10,
+       "bolusDeliveried": 2,
+       "bolusDeliveriedTime": 1752525180,
+       "bolusSet": 0,
+       "bolusSum": 0,
+       "bolusType": 0,
+       "deviceType": 88,
+       "exerciseDuration": 120,
+       "exerciseRemainTime": 120,
+       "exerciseStatus": 0,
+       "extendBolusDeliveried": 0,
+       "extendBolusDuration": 0,
+       "extendBolusSet": 0,
+       "iob": 0.5,
+       "lastBolusType": 1,
+       "platform": "google",
+       "pumpId": 132,
+       "remainingDose": 67.79999542236328,
+       "remainingTime": 930,
+       "runningMins": 3389,
+       "serial": 100000001,
+       "state": 32,
+       "status": 32,
+       "suspendRemainingTime": -6067255,
+       "suspendTime": 1388527200,
+       "updateTime": 1752563491
+      }
+     }
+    ],
+    "res": "OK"
+   },
+   "saved": null,
+   "people": [
+    [
+     "70002",
+     "Lucía",
+     true
+    ]
+   ],
+   "pick": "70002",
+   "pumpUpdateTime": 1752563491
+  }
+ ]
+}

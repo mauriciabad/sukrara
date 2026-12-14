@@ -1,0 +1,2574 @@
+{
+ "_about": [
+  "EasyView's pump_status -> the Medtrum source's PumpUpdate for the pump hub (README.md 'The mapping'; contracts/",
+  "pump). Each case's steps run in order with the memory of the step before (modes, alarms, the low suspend,",
+  "the patch's start); null = no update (no updateTime). status: t = updateTime; model medtrum_nano; delivery",
+  "[kind, why, t] from the status code; iob [units, counts, t] (EasyView's iob, said to count boluses);",
+  "insulin [remainingDose, t]; alarm [kind, the pump's code, since] = the newest open one. iob rows [t, units].",
+  "modes [id, kind, start, end, by]: a pause (codes 1-5 changing the patch, 69 suspend) by her, stopped by the",
+  "pump (codes 66-68, 96-103, 128), id 'medtrum-<kind>-<start>', open while said, ended at the first answer",
+  "that no longer says it. alarms [kind, code, t, cleared] the same way (an alarm whose code changes is a new",
+  "one). intervals [kind, why, start, end]: a suspend before / at a low (64, 65), open until another code.",
+  "parts [kind, look, type, lifeDays, start, by]: the patch (a 3-day pod-like patch) while one is on (6, 32,",
+  "33, 64-69, 96-103) and remainingTime > 0: start = t + remainingTime min - 3 days, kept while a new one is",
+  "within 3600 s of it. Never a rate (basalRate isn't read), automation (not sent in a way any source",
+  "explains), battery level, bolus, dose or treatment. 'codes': each status code alone, from a fresh memory."
+ ],
+ "info": {
+  "id": "medtrum",
+  "model": "medtrum_nano",
+  "algorithm": "unknown",
+  "rank": "online",
+  "everyS": 120,
+  "delayS": 120,
+  "caps": {
+   "liveRate": false,
+   "separatesAutoBoluses": false,
+   "sendsIob": true,
+   "sendsMinus": false,
+   "sendsMax": false,
+   "liveBolus": false
+  }
+ },
+ "cases": [
+  {
+   "name": "the trace: delivering basal, active insulin, insulin left, the patch's start from its time left",
+   "steps": [
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 930,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563491
+     },
+     "expect": {
+      "status": {
+       "t": 1752563491,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752563491
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563491
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563491
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563491,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "suspended by her, then delivering again: a pause that ends",
+   "steps": [
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 930,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563491
+     },
+     "expect": {
+      "status": {
+       "t": 1752563491,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752563491
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563491
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563491
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563491,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 928,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 69,
+      "status": 69,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563611
+     },
+     "expect": {
+      "status": {
+       "t": 1752563611,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "person",
+        1752563611
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563611
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563611
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563611,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-pause-1752563611",
+        "pause",
+        1752563611,
+        null,
+        "person"
+       ]
+      ],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 920,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752564091
+     },
+     "expect": {
+      "status": {
+       "t": 1752564091,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752564091
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752564091
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752564091
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752564091,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-pause-1752563611",
+        "pause",
+        1752563611,
+        1752564091,
+        "person"
+       ]
+      ],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "an occlusion: stopped by the pump, its alarm, both closed when it delivers again",
+   "steps": [
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 930,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563491
+     },
+     "expect": {
+      "status": {
+       "t": 1752563491,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752563491
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563491
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563491
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563491,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 928,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 96,
+      "status": 96,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563611
+     },
+     "expect": {
+      "status": {
+       "t": 1752563611,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "fault",
+        1752563611
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563611
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563611
+       ],
+       "alarm": [
+        "occlusion",
+        "96",
+        1752563611
+       ]
+      },
+      "iob": [
+       [
+        1752563611,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-stopped-1752563611",
+        "stopped",
+        1752563611,
+        null,
+        "pump"
+       ]
+      ],
+      "alarms": [
+       [
+        "occlusion",
+        "96",
+        1752563611,
+        null
+       ]
+      ],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 926,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 96,
+      "status": 96,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563731
+     },
+     "expect": {
+      "status": {
+       "t": 1752563731,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "fault",
+        1752563731
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563731
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563731
+       ],
+       "alarm": [
+        "occlusion",
+        "96",
+        1752563611
+       ]
+      },
+      "iob": [
+       [
+        1752563731,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-stopped-1752563611",
+        "stopped",
+        1752563611,
+        null,
+        "pump"
+       ]
+      ],
+      "alarms": [
+       [
+        "occlusion",
+        "96",
+        1752563611,
+        null
+       ]
+      ],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 900,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752565291
+     },
+     "expect": {
+      "status": {
+       "t": 1752565291,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752565291
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752565291
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752565291
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752565291,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-stopped-1752563611",
+        "stopped",
+        1752563611,
+        1752565291,
+        "pump"
+       ]
+      ],
+      "alarms": [
+       [
+        "occlusion",
+        "96",
+        1752563611,
+        1752565291
+       ]
+      ],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a predictive low suspend, then at the low, then delivering: one holding interval",
+   "steps": [
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 930,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563491
+     },
+     "expect": {
+      "status": {
+       "t": 1752563491,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752563491
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563491
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563491
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563491,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 928,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 65,
+      "status": 65,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563611
+     },
+     "expect": {
+      "status": {
+       "t": 1752563611,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "low",
+        1752563611
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563611
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563611
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563611,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [
+       [
+        "suspended",
+        "low",
+        1752563611,
+        null
+       ]
+      ],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 920,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 64,
+      "status": 64,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752564091
+     },
+     "expect": {
+      "status": {
+       "t": 1752564091,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "low",
+        1752564091
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752564091
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752564091
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752564091,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [
+       [
+        "suspended",
+        "low",
+        1752563611,
+        null
+       ]
+      ],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 905,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752564991
+     },
+     "expect": {
+      "status": {
+       "t": 1752564991,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752564991
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752564991
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752564991
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752564991,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [
+       [
+        "suspended",
+        "low",
+        1752563611,
+        1752564991
+       ]
+      ],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a new patch: the old one near its end, filling and priming (a pause, no patch said), then the new one",
+   "steps": [
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 30,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563491
+     },
+     "expect": {
+      "status": {
+       "t": 1752563491,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752563491
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563491
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563491
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563491,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752306091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 0,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 1,
+      "status": 1,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752564091
+     },
+     "expect": {
+      "status": {
+       "t": 1752564091,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "person",
+        1752564091
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752564091
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752564091
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752564091,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-pause-1752564091",
+        "pause",
+        1752564091,
+        null,
+        "person"
+       ]
+      ],
+      "alarms": [],
+      "intervals": [],
+      "parts": []
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 0,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 3,
+      "status": 3,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752564391
+     },
+     "expect": {
+      "status": {
+       "t": 1752564391,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "person",
+        1752564391
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752564391
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752564391
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752564391,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-pause-1752564091",
+        "pause",
+        1752564091,
+        null,
+        "person"
+       ]
+      ],
+      "alarms": [],
+      "intervals": [],
+      "parts": []
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 4320,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 6,
+      "status": 6,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752564691
+     },
+     "expect": {
+      "status": {
+       "t": 1752564691,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752564691
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752564691
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752564691
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752564691,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-pause-1752564091",
+        "pause",
+        1752564091,
+        1752564691,
+        "person"
+       ]
+      ],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752564691,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 4318,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752564811
+     },
+     "expect": {
+      "status": {
+       "t": 1752564811,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752564811
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752564811
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752564811
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752564811,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752564691,
+        "pump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "the patch's start said a minute apart: the same patch; three hours apart: a new one",
+   "steps": [
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 930,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563491
+     },
+     "expect": {
+      "status": {
+       "t": 1752563491,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752563491
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563491
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563491
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563491,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 929,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563611
+     },
+     "expect": {
+      "status": {
+       "t": 1752563611,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752563611
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563611
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563611
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563611,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 1100,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563731
+     },
+     "expect": {
+      "status": {
+       "t": 1752563731,
+       "model": "medtrum_nano",
+       "delivery": [
+        "unknown",
+        null,
+        1752563731
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563731
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563731
+       ],
+       "alarm": null
+      },
+      "iob": [
+       [
+        1752563731,
+        0.5
+       ]
+      ],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752370531,
+        "pump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "the occlusion changes to an empty reservoir: one alarm cleared, the other raised, the stop runs on",
+   "steps": [
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 930,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 96,
+      "status": 96,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563491
+     },
+     "expect": {
+      "status": {
+       "t": 1752563491,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "fault",
+        1752563491
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563491
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563491
+       ],
+       "alarm": [
+        "occlusion",
+        "96",
+        1752563491
+       ]
+      },
+      "iob": [
+       [
+        1752563491,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-stopped-1752563491",
+        "stopped",
+        1752563491,
+        null,
+        "pump"
+       ]
+      ],
+      "alarms": [
+       [
+        "occlusion",
+        "96",
+        1752563491,
+        null
+       ]
+      ],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    },
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 925,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 98,
+      "status": 98,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563791
+     },
+     "expect": {
+      "status": {
+       "t": 1752563791,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "fault",
+        1752563791
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563791
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563791
+       ],
+       "alarm": [
+        "insulin_empty",
+        "98",
+        1752563791
+       ]
+      },
+      "iob": [
+       [
+        1752563791,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-stopped-1752563491",
+        "stopped",
+        1752563491,
+        null,
+        "pump"
+       ]
+      ],
+      "alarms": [
+       [
+        "insulin_empty",
+        "98",
+        1752563791,
+        null
+       ],
+       [
+        "occlusion",
+        "96",
+        1752563491,
+        1752563791
+       ]
+      ],
+      "intervals": [],
+      "parts": [
+       [
+        "site",
+        "pod",
+        "patch",
+        3,
+        1752360091,
+        "pump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "expired: no time left, no patch said",
+   "steps": [
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 0,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 97,
+      "status": 97,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200,
+      "updateTime": 1752563491
+     },
+     "expect": {
+      "status": {
+       "t": 1752563491,
+       "model": "medtrum_nano",
+       "delivery": [
+        "suspended",
+        "fault",
+        1752563491
+       ],
+       "iob": [
+        0.5,
+        "bolus",
+        1752563491
+       ],
+       "insulin": [
+        67.79999542236328,
+        1752563491
+       ],
+       "alarm": [
+        "pod_expired",
+        "97",
+        1752563491
+       ]
+      },
+      "iob": [
+       [
+        1752563491,
+        0.5
+       ]
+      ],
+      "modes": [
+       [
+        "medtrum-stopped-1752563491",
+        "stopped",
+        1752563491,
+        null,
+        "pump"
+       ]
+      ],
+      "alarms": [
+       [
+        "pod_expired",
+        "97",
+        1752563491,
+        null
+       ]
+      ],
+      "intervals": [],
+      "parts": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "no time: nothing for the hub",
+   "steps": [
+    {
+     "pump_status": {
+      "AutoModeEnabledNew": 1,
+      "AutoModeSGTarget": 100,
+      "appName": "EasyPatch",
+      "autobasalicon": 3,
+      "autobasalstatus": 2,
+      "bGTarget": 100,
+      "basalDeliveried": 0,
+      "basalDeliveriedTime": 1752562800,
+      "basalDelivery": 0,
+      "basalDuration": 0,
+      "basalPatternTotal": 21.6,
+      "basalPercent": 0,
+      "basalRate": 0,
+      "basalSum": 0,
+      "basalType": 10,
+      "bolusDeliveried": 2,
+      "bolusDeliveriedTime": 1752525180,
+      "bolusSet": 0,
+      "bolusSum": 0,
+      "bolusType": 0,
+      "deviceType": 88,
+      "exerciseDuration": 120,
+      "exerciseRemainTime": 120,
+      "exerciseStatus": 0,
+      "extendBolusDeliveried": 0,
+      "extendBolusDuration": 0,
+      "extendBolusSet": 0,
+      "iob": 0.5,
+      "lastBolusType": 1,
+      "platform": "google",
+      "pumpId": 132,
+      "remainingDose": 67.79999542236328,
+      "remainingTime": 930,
+      "runningMins": 3389,
+      "serial": 100000001,
+      "state": 32,
+      "status": 32,
+      "suspendRemainingTime": -6067255,
+      "suspendTime": 1388527200
+     },
+     "expect": null
+    }
+   ]
+  },
+  {
+   "name": "only a time: the pump said nothing else",
+   "steps": [
+    {
+     "pump_status": {
+      "updateTime": 1752563491
+     },
+     "expect": {
+      "status": {
+       "t": 1752563491,
+       "model": "medtrum_nano",
+       "delivery": null,
+       "iob": null,
+       "insulin": null,
+       "alarm": null
+      },
+      "iob": [],
+      "modes": [],
+      "alarms": [],
+      "intervals": [],
+      "parts": []
+     }
+    }
+   ]
+  }
+ ],
+ "codes": [
+  {
+   "code": 0,
+   "delivery": null,
+   "mode": [],
+   "alarm": null,
+   "interval": false,
+   "patch": false
+  },
+  {
+   "code": 1,
+   "delivery": [
+    "suspended",
+    "person"
+   ],
+   "mode": [
+    "pause"
+   ],
+   "alarm": null,
+   "interval": false,
+   "patch": false
+  },
+  {
+   "code": 2,
+   "delivery": [
+    "suspended",
+    "person"
+   ],
+   "mode": [
+    "pause"
+   ],
+   "alarm": null,
+   "interval": false,
+   "patch": false
+  },
+  {
+   "code": 3,
+   "delivery": [
+    "suspended",
+    "person"
+   ],
+   "mode": [
+    "pause"
+   ],
+   "alarm": null,
+   "interval": false,
+   "patch": false
+  },
+  {
+   "code": 4,
+   "delivery": [
+    "suspended",
+    "person"
+   ],
+   "mode": [
+    "pause"
+   ],
+   "alarm": null,
+   "interval": false,
+   "patch": false
+  },
+  {
+   "code": 5,
+   "delivery": [
+    "suspended",
+    "person"
+   ],
+   "mode": [
+    "pause"
+   ],
+   "alarm": null,
+   "interval": false,
+   "patch": false
+  },
+  {
+   "code": 6,
+   "delivery": [
+    "unknown",
+    null
+   ],
+   "mode": [],
+   "alarm": null,
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 32,
+   "delivery": [
+    "unknown",
+    null
+   ],
+   "mode": [],
+   "alarm": null,
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 33,
+   "delivery": [
+    "unknown",
+    null
+   ],
+   "mode": [],
+   "alarm": null,
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 64,
+   "delivery": [
+    "suspended",
+    "low"
+   ],
+   "mode": [],
+   "alarm": null,
+   "interval": true,
+   "patch": true
+  },
+  {
+   "code": 65,
+   "delivery": [
+    "suspended",
+    "low"
+   ],
+   "mode": [],
+   "alarm": null,
+   "interval": true,
+   "patch": true
+  },
+  {
+   "code": 66,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "delivery_stopped",
+    "66"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 67,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "delivery_stopped",
+    "67"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 68,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "delivery_stopped",
+    "68"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 69,
+   "delivery": [
+    "suspended",
+    "person"
+   ],
+   "mode": [
+    "pause"
+   ],
+   "alarm": null,
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 96,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "occlusion",
+    "96"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 97,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "pod_expired",
+    "97"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 98,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "insulin_empty",
+    "98"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 99,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "delivery_stopped",
+    "99"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 100,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "delivery_stopped",
+    "100"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 101,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "delivery_stopped",
+    "101"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 102,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "battery_empty",
+    "102"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 103,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "delivery_stopped",
+    "103"
+   ],
+   "interval": false,
+   "patch": true
+  },
+  {
+   "code": 128,
+   "delivery": [
+    "suspended",
+    "fault"
+   ],
+   "mode": [
+    "stopped"
+   ],
+   "alarm": [
+    "delivery_stopped",
+    "128"
+   ],
+   "interval": false,
+   "patch": false
+  },
+  {
+   "code": 255,
+   "delivery": null,
+   "mode": [],
+   "alarm": null,
+   "interval": false,
+   "patch": false
+  }
+ ]
+}

@@ -139,6 +139,8 @@ public enum MacSettings {
     public static let careLinkPatient = SettingSpec(key: SettingsSpec.Keys.careLinkPatient, defaultValue: "")
     /// The Keychain account of the MiniMed source's CareLink sign-in (schema `source.careLinkSecret`).
     public static let careLinkSecretAccount = "careLinkSourceSecret"
+    /// The Keychain account of the Medtrum EasyView pump source's follower account (schema `pump.easyViewSecret`).
+    public static let easyViewSecretAccount = "easyViewPumpSecret"
     /// How long a sensor read through MiniMed lasts (minutes: CareLink says the time left, never the start).
     public static let miniMedWear = number("source.miniMedWear", SettingsSpec.Keys.miniMedWear, SettingsSpec.wear)
     /// How long a sensor read through the Nightscout source lasts (minutes), also a manual start's length.
