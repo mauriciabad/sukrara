@@ -83,7 +83,9 @@ enum TreatmentMarks {
         // the "Now" pill over a scrolled chart (StatusBadge.backToNow): SF Symbol arrow.right (Android: Material arrow_forward)
         case "now":
             let size = r * 2.2
-            _ = SensorBadge.symbol(ctx, "arrow.right", x: x - size / 2, y: y - size / 2, size: size, color: c)
+            SensorBadge.symbol(
+                ctx, "arrow.right", centredIn: CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size),
+                size: size, color: c)
         default:
             let p = CGMutablePath(), q = r * 0.67
             p.move(to: CGPoint(x: x, y: y - q)); p.addLine(to: CGPoint(x: x + q, y: y))
@@ -209,6 +211,9 @@ enum TreatmentMarks {
         return best
     }
 
+    /// The mute lines' strength (0xB0), the whole set faded as one layer.
+    static let muteAlpha: CGFloat = 0xB0 / 255.0
+
     /// Draw `marks` (live entries) into the plot `left`…`right` × …`bottom`: markers, mute lines (`muteUntil`, nil =
     /// none; `now` = the plot's right edge), then `layout`'s labels with baselines `base0` / `base1`. Each label's
     /// outline (3 dp) is first erased (`.destinationOut`) from what is under it, so it reads over anything on any
@@ -227,28 +232,33 @@ enum TreatmentMarks {
         let back = items.sorted { order[$0.0.k]! > order[$1.0.k]! }  // notes at the back, insulin in front
 
         if let muteUntil {
-            ctx.saveGState()
-            ctx.setLineWidth(2 * d); ctx.setLineCap(.round); ctx.setLineJoin(.round)
-            // Insulin's line just above the lane's middle, carbs' just below: a meal's two lines lie side by side.
-            for (m, px) in back where show.has(m.k, MarkShow.line) {
-                guard let until = muteUntil(m) else { continue }
-                let ly = cy + (m.k == "carbs" ? 1.5 : -1.5) * d
-                let running = now.map { until > $0 } ?? false
-                let ex = running ? right : min(x(until), right)
-                if ex <= px + d { continue }
-                ctx.setStrokeColor(color(m.k, dark: dark).copy(alpha: 0xB0 / 255.0)!)
-                ctx.strokeLineSegments(between: [CGPoint(x: px, y: ly), CGPoint(x: ex, y: ly)])
-                if running {
-                    if ex - px > 8 * d {  // still muting: a chevron at the edge
-                        ctx.move(to: CGPoint(x: ex - 3 * d, y: ly - 3 * d)); ctx.addLine(to: CGPoint(x: ex, y: ly))
-                        ctx.addLine(to: CGPoint(x: ex - 3 * d, y: ly + 3 * d)); ctx.strokePath()
+            // one layer at the lines' strength, opaque inside: a chevron or tick over its line's cap, two mutes of a
+            // kind on one y, a chevron across the other kind's line never add up to a darker patch
+            let room = CGRect(x: left - 6 * d, y: cy - 8 * d, width: right - left + 12 * d, height: 16 * d)
+            ctx.oneLayer(alpha: muteAlpha, in: room) {
+                ctx.saveGState()
+                ctx.setLineWidth(2 * d); ctx.setLineCap(.round); ctx.setLineJoin(.round)
+                // Insulin's line just above the lane's middle, carbs' just below: a meal's two lines lie side by side.
+                for (m, px) in back where show.has(m.k, MarkShow.line) {
+                    guard let until = muteUntil(m) else { continue }
+                    let ly = cy + (m.k == "carbs" ? 1.5 : -1.5) * d
+                    let running = now.map { until > $0 } ?? false
+                    let ex = running ? right : min(x(until), right)
+                    if ex <= px + d { continue }
+                    ctx.setStrokeColor(color(m.k, dark: dark))
+                    ctx.strokeLineSegments(between: [CGPoint(x: px, y: ly), CGPoint(x: ex, y: ly)])
+                    if running {
+                        if ex - px > 8 * d {  // still muting: a chevron at the edge
+                            ctx.move(to: CGPoint(x: ex - 3 * d, y: ly - 3 * d)); ctx.addLine(to: CGPoint(x: ex, y: ly))
+                            ctx.addLine(to: CGPoint(x: ex - 3 * d, y: ly + 3 * d)); ctx.strokePath()
+                        }
+                    } else {
+                        // over: a tick
+                        ctx.strokeLineSegments(between: [CGPoint(x: ex, y: ly - 3 * d), CGPoint(x: ex, y: ly + 3 * d)])
                     }
-                } else {
-                    // over: a tick
-                    ctx.strokeLineSegments(between: [CGPoint(x: ex, y: ly - 3 * d), CGPoint(x: ex, y: ly + 3 * d)])
                 }
+                ctx.restoreGState()
             }
-            ctx.restoreGState()
         }
         for (m, px) in back where show.has(m.k, MarkShow.point) {
             marker(ctx, m.k, x: px, y: cy, r: 4.5 * d, color: color(m.k, dark: dark))

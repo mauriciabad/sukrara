@@ -84,11 +84,13 @@ enum StatusBadge {
     /// Immutable, as `bellPath`.
     nonisolated(unsafe) private static let bellOffPath: CGPath = SVGPath.parse(bellOff)
 
-    /// The bell, `size` square, top-left at (`x`, `y`); `off` = the "notifications off" one (Mute all).
+    /// The bell, `size` square, its ink centred in the square at (`x`, `y`) (Glyphs.drawCentred on Android); `off` =
+    /// the "notifications off" one (Mute all).
     static func bell(_ ctx: CGContext, x: CGFloat, y: CGFloat, size: CGFloat, color: CGColor, off: Bool = false) {
-        var t = CGAffineTransform(translationX: x, y: y).scaledBy(x: size / 960, y: size / 960).translatedBy(
-            x: 0, y: 960)
-        guard let p = (off ? bellOffPath : bellPath).copy(using: &t) else { return }
+        let path = off ? bellOffPath : bellPath, ink = path.boundingBoxOfPath, k = size / 960
+        var t = CGAffineTransform(translationX: x + size / 2 - ink.midX * k, y: y + size / 2 - ink.midY * k)
+            .scaledBy(x: k, y: k)
+        guard let p = path.copy(using: &t) else { return }
         ctx.saveGState(); ctx.addPath(p); ctx.setFillColor(color); ctx.fillPath(); ctx.restoreGState()
     }
 
@@ -293,9 +295,24 @@ enum Slots {
             guard laurel(item), case let .metric(_, _, e) = item else { return nil }
             return (pal.knockout ? CGColor(gray: 1, alpha: 1) : pal.tight).a(e)
         }
+        guard colors.contains(where: { $0 != nil }), let lo = cx.min(), let hi = cx.max() else { return }
+        // one group: each laurel and flower replaces what it covers in it (`replacing`), so where two faded laurels
+        // meet, or a flower sits on its leaves, nothing adds up to a darker patch; the fainter laurels first, so the
+        // stronger one shows where two cross
+        ctx.group(
+            in: CGRect(x: lo - 2.5 * radius, y: cy - 2.5 * radius, width: hi - lo + 5 * radius, height: 5 * radius)
+        ) {
+            drawUnder(ctx, items, colors, cx: cx, cy: cy, radius: radius, pal)
+        }
+    }
+
+    private static func drawUnder(
+        _ ctx: CGContext, _ items: [SlotItem], _ colors: [CGColor?], cx: [CGFloat], cy: CGFloat, radius: CGFloat,
+        _ pal: GraphPalette
+    ) {
         let order = items.indices.sorted { cx[$0] < cx[$1] }  // left to right
         func side(_ n: Int?) -> Laurel.Side { n.flatMap { colors[$0] } != nil ? .merged : .full }
-        for (p, i) in order.enumerated() {
+        for (p, i) in order.enumerated().sorted(by: { (colors[$0.1]?.alpha ?? 0) < (colors[$1.1]?.alpha ?? 0) }) {
             guard let c = colors[i] else { continue }
             let l = p > 0 ? order[p - 1] : nil, r = p + 1 < order.count ? order[p + 1] : nil
             Laurel.draw(ctx, center: CGPoint(x: cx[i], y: cy), r: radius, c, left: side(l), right: side(r))

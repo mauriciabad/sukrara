@@ -248,10 +248,28 @@ object Slots {
         pal: GraphPalette,
     ) {
         val colors = items.map { if (hasLaurel(it)) ColorUtils.setAlphaComponent(pal.tight, (255 * it.emphasis).toInt()) else null }
+        if (colors.all { it == null } || cx.isEmpty()) return
+        // one group: each laurel and flower replaces what it covers in it ([replacing]), so where two faded laurels
+        // meet, or a flower sits on its leaves, nothing adds up to a darker patch; the fainter laurels first, so the
+        // stronger one shows where two cross
+        cv.group(RectF(cx.min() - 2.5f * radius, cy - 2.5f * radius, cx.max() + 2.5f * radius, cy + 2.5f * radius)) {
+            drawUnder(cv, items, colors, cx, cy, radius, pal)
+        }
+    }
+
+    private fun drawUnder(
+        cv: Canvas,
+        items: List<SlotItem>,
+        colors: List<Int?>,
+        cx: List<Float>,
+        cy: Float,
+        radius: Float,
+        pal: GraphPalette,
+    ) {
         val order = items.indices.sortedBy { cx[it] } // left to right
 
         fun side(n: Int?) = if (n != null && colors[n] != null) Laurel.Side.MERGED else Laurel.Side.FULL
-        for ((p, i) in order.withIndex()) {
+        for ((p, i) in order.withIndex().sortedBy { (_, i) -> colors[i]?.ushr(24) ?: 0 }) {
             val c = colors[i] ?: continue
             Laurel.draw(cv, cx[i], cy, radius, c, side(order.getOrNull(p - 1)), side(order.getOrNull(p + 1)))
         }

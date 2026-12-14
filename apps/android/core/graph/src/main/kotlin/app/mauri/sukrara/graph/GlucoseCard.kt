@@ -188,10 +188,11 @@ object GlucoseCard {
         cv.drawRoundRect(box, bh / 2, bh / 2, bg)
         val clip = cv.save()
         cv.clipRect(box)
+        val iconBox = RectF(box.left + padX, box.centerY() - icon / 2, box.left + padX + icon, box.centerY() + icon / 2)
         when {
             warmup != null -> SensorBadge.disc(cv, box.left + padX, box.centerY() - icon / 2, icon, checkNotNull(sensor), pal)
-            ended -> SensorBadge.flag(cv, box.left + padX, box.centerY() - icon / 2, icon, pal.inkSoft)
-            icon > 0 -> Glyphs.drawSymbol(cv, Glyphs.noReadings, box.left + padX, box.centerY() - icon / 2, icon, pal.inkSoft)
+            ended -> SensorBadge.flag(cv, iconBox, icon, pal.inkSoft)
+            icon > 0 -> Glyphs.drawCentred(cv, Glyphs.noReadings, iconBox, icon, pal.inkSoft)
         }
         cv.drawText(text, box.left + padX + icon + gap, box.centerY() + size * 0.36f, ink)
         cv.restoreToCount(clip)

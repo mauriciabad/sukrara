@@ -95,7 +95,7 @@ internal object Crown {
 /**
  * The laurel: two branches of leaves up the sides of a ring of radius r, stems on a circle of 1.25 r. Between two
  * laurelled rings the facing sides ([Side.MERGED]) keep their stem and inner leaves only, so the wreaths meet. A faded
- * colour fades the whole laurel as one layer.
+ * colour fades the whole laurel as one layer ([replacing]: drawn in [Slots.drawUnder]'s group).
  */
 internal object Laurel {
     enum class Side { FULL, MERGED }
@@ -109,12 +109,13 @@ internal object Laurel {
         left: Side,
         right: Side,
     ) {
-        val a = color ushr 24
-        val layer = if (a < 255) cv.saveLayerAlpha(null, a) else -1
+        // one layer, only as large as the wreath can reach, replacing what is under it in [Slots.drawUnder]'s group:
+        // a neighbour's merged side crosses this one's leaves and stem
         val c = color or (0xFF shl 24)
-        branch(cv, cx, cy, r, c, true, left)
-        branch(cv, cx, cy, r, c, false, right)
-        if (layer >= 0) cv.restoreToCount(layer)
+        cv.replacing(color ushr 24, RectF(cx - 2.5f * r, cy - 2.5f * r, cx + 2.5f * r, cy + 2.5f * r)) {
+            branch(cv, cx, cy, r, c, true, left)
+            branch(cv, cx, cy, r, c, false, right)
+        }
     }
 
     private fun branch(
@@ -340,7 +341,25 @@ internal object MetricGauge {
         w: CardWords,
         glucose: GlucoseUnit,
     ) {
-        val alpha = (255 * emphasis).toInt()
+        // faded as one layer: the arc over the track and the goal tick over both would add up (double opacity)
+        val room = radius * 1.5f
+        cv.oneLayer((255 * emphasis).toInt(), RectF(cx - room, cy - room, cx + room, cy + room)) {
+            draw(cv, cx, cy, radius, m, spec, pal, d, w, glucose)
+        }
+    }
+
+    private fun draw(
+        cv: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        m: GlucoseMetrics,
+        spec: RingSpec,
+        pal: GraphPalette,
+        d: Float,
+        w: CardWords,
+        glucose: GlucoseUnit,
+    ) {
         val sw = radius * 0.2f
         val oval = RectF(cx - radius + sw / 2, cy - radius + sw / 2, cx + radius - sw / 2, cy + radius - sw / 2)
         val ring =
@@ -348,19 +367,19 @@ internal object MetricGauge {
                 style = Paint.Style.STROKE
                 strokeWidth = sw
                 strokeCap = Paint.Cap.ROUND
-                color = ColorUtils.setAlphaComponent(pal.grid, alpha)
+                color = pal.grid
             }
         cv.drawOval(oval, ring)
         val (lo, hi, goal) = scale(spec.kind)
         if (!m.empty) {
             val f = ((value(spec.kind, m) - lo) / (hi - lo)).coerceIn(0.02, 1.0).toFloat()
-            ring.color = ColorUtils.setAlphaComponent(if (met(spec.kind, m)) pal.tight else pal.high, alpha)
+            ring.color = if (met(spec.kind, m)) pal.tight else pal.high
             cv.drawArc(oval, -90f, 360f * f, false, ring)
         }
         val ga = Math.toRadians(-90.0 + 360.0 * (goal - lo) / (hi - lo))
         val tick =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = ColorUtils.setAlphaComponent(pal.ink, alpha)
+                color = pal.ink
                 strokeWidth = 1.6f * d
             }
         val r0 = radius - sw * 1.15f
@@ -374,7 +393,7 @@ internal object MetricGauge {
         )
         val num =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = ColorUtils.setAlphaComponent(pal.ink, alpha)
+                color = pal.ink
                 typeface = RoundedFont.typeface(TirRing.NUMBER_WEIGHT)
                 textSize = radius * 0.62f
             }
@@ -388,7 +407,7 @@ internal object MetricGauge {
                 textAlign = Paint.Align.CENTER
                 textSize = radius * 0.3f
                 typeface = RoundedFont.typeface(600)
-                color = ColorUtils.setAlphaComponent(pal.inkSoft, alpha)
+                color = pal.inkSoft
             }
         val (v, u) = if (m.empty) "–" to "" else text(spec.kind, m, glucose, w.locale)
         val tw = num.measureText(v) + unit.measureText(u)

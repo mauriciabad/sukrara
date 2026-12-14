@@ -40,6 +40,49 @@ object GlucoseGraph {
     /** Readings per dp of plot from which the line is drawn as columns. */
     const val DENSE_PER_DP = 6f
 
+    /** The glucose line's strength between its dots (0xBF, the whole line one layer). */
+    internal const val LINE_ALPHA = 0xBF
+
+    /** A piece of the line between two dots, in the colour of the later reading's band. */
+    internal class Segment(
+        val x0: Float,
+        val y0: Float,
+        val x1: Float,
+        val y1: Float,
+        val color: Int,
+    )
+
+    /**
+     * The line between the dots: each segment round-capped, all in one layer at [LINE_ALPHA], opaque inside, so where
+     * two meet at a sharp peak or one crosses a dot nothing adds up to a darker spot.
+     */
+    internal fun drawSegments(
+        cv: Canvas,
+        segs: List<Segment>,
+        width: Float,
+    ) {
+        if (segs.isEmpty()) return
+        // the layer only as large as the line (a chart-sized one costs every scroll step)
+        val bounds =
+            RectF(
+                segs.minOf { min(it.x0, it.x1) } - width,
+                segs.minOf { min(it.y0, it.y1) } - width,
+                segs.maxOf { max(it.x0, it.x1) } + width,
+                segs.maxOf { max(it.y0, it.y1) } + width,
+            )
+        val paint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeWidth = width
+                strokeCap = Paint.Cap.ROUND
+            }
+        cv.oneLayer(LINE_ALPHA, bounds) {
+            for (s in segs) {
+                paint.color = s.color
+                cv.drawLine(s.x0, s.y0, s.x1, s.y1, paint)
+            }
+        }
+    }
+
     /** The Now pill's height and its inset from the plot's top-right corner (dp). */
     const val NOW_PILL_DP = 22f
     const val NOW_INSET_DP = 4f
@@ -593,17 +636,20 @@ object GlucoseGraph {
                 k = j
             }
         }
-        for (i in pts.indices) {
-            if (dense && i != pts.lastIndex) continue
+        val shown = pts.indices.filter { i -> (!dense || i == pts.lastIndex) && pts[i].t >= from }
+        // the segments between the dots in one layer ([drawSegments]), the dots over them
+        if (spacing > 5 * d) {
+            val segs =
+                shown.filter { i -> i > 0 && pts[i].t - pts[i - 1].t <= GlucoseStats.MAX_GAP_S }.map { i ->
+                    Segment(x(pts[i - 1].t), y(pts[i - 1].sgv.toFloat()), x(pts[i].t), y(pts[i].sgv.toFloat()), pal.at(b, pts[i].sgv))
+                }
+            drawSegments(cv, segs, 1.6f * d)
+        }
+        for (i in shown) {
             val p = pts[i]
-            if (p.t < from) continue
             val px = x(p.t)
             val py = y(p.sgv.toFloat())
             val c = pal.at(b, p.sgv)
-            if (spacing > 5 * d && i > 0 && p.t - pts[i - 1].t <= GlucoseStats.MAX_GAP_S) {
-                seg.color = ColorUtils.setAlphaComponent(c, 0xBF)
-                cv.drawLine(x(pts[i - 1].t), y(pts[i - 1].sgv.toFloat()), px, py, seg)
-            }
             if (i == pts.lastIndex && (latestT == null || p.t >= latestT)) {
                 // the newest reading: a bigger dot with a background halo
                 dot.color = pal.bg

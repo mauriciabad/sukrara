@@ -109,7 +109,8 @@ internal class ValueFace(
         if (tw > box.width() - iconRoom) p.textSize *= ((box.width() - iconRoom) / tw).coerceAtLeast(0.45f)
         val base = textBox.centerY() + p.textSize * 0.36f
         val fs = p.textSize * 1.2f
-        SensorBadge.flag(cv, box.left - fs * 0.2f, base - p.textSize * 0.72f - (fs - p.textSize * 0.72f) / 2, fs, pal.inkSoft)
+        val flagTop = base - p.textSize * 0.72f - (fs - p.textSize * 0.72f) / 2
+        SensorBadge.flag(cv, RectF(box.left - fs * 0.2f, flagTop, box.left + fs * 0.8f, flagTop + fs), fs, pal.inkSoft)
         val textW = flagW() + p.measureText(w.sensorEnded)
         cv.drawText(w.sensorEnded, box.left + flagW(), base, p)
         rec.add("value.ended", RectF(box.left, textBox.top, box.left + textW, textBox.bottom))
@@ -293,7 +294,12 @@ internal class ValueFace(
         if (widest + iconW() > box.width() - 8 * d && widest > 0) big.textSize *= max(0.4f, (box.width() - 8 * d) / (widest + iconW()))
         val y = box.centerY() - if (line2 == null) -big.textSize / 3 else big.textSize * 0.15f
         val icon = if (r != null) big.textSize * 2.1f else 0f
-        if (r != null) Glyphs.drawSymbol(cv, Glyphs.noReadings, box.left, y - big.textSize * 0.95f, icon, pal.inkSoft)
+        val iconTop = y - big.textSize * 0.95f
+        if (r !=
+            null
+        ) {
+            Glyphs.drawCentred(cv, Glyphs.noReadings, RectF(box.left, iconTop, box.left + icon, iconTop + icon), icon, pal.inkSoft)
+        }
         val x = box.left + if (r != null) icon + big.textSize * 0.35f else 0f
         cv.drawText(line1, x, y, big)
         if (line2 != null) {

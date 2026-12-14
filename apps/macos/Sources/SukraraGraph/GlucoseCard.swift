@@ -288,14 +288,13 @@ public enum GlucoseCard {
         }
         ctx.saveGState()
         ctx.clip(to: box)
+        let iconBox = CGRect(x: box.minX + padX, y: box.midY - icon / 2, width: icon, height: icon)
         if warmup != nil, let sensor {
             SensorBadge.draw(ctx, x: box.minX + padX, y: box.midY - icon / 2, h: icon, sensor, pal, label: false)
         } else if ended {
-            _ = SensorBadge.flag(ctx, x: box.minX + padX, y: box.midY - icon / 2, size: icon, color: pal.inkSoft)
+            SensorBadge.flag(ctx, centredIn: iconBox, size: icon, color: pal.inkSoft)
         } else if icon > 0 {
-            _ = SensorBadge.symbol(
-                ctx, GlucoseLook.noReadingsSymbol, x: box.minX + padX, y: box.midY - icon / 2, size: icon,
-                color: pal.inkSoft)
+            SensorBadge.symbol(ctx, GlucoseLook.noReadingsSymbol, centredIn: iconBox, size: icon, color: pal.inkSoft)
         }
         Ink.draw(ctx, text, x: box.minX + padX + icon + gap, y: box.midY + size * 0.36, font, pal.inkSoft)
         ctx.restoreGState()
@@ -337,9 +336,10 @@ public enum GlucoseCard {
             let big = Ink.font(size, .semibold)
             let y = box.midY - (lines.count == 1 ? -size / 3 : size * 0.15)
             if r != nil {
-                _ = SensorBadge.symbol(
-                    ctx, GlucoseLook.noReadingsSymbol, x: box.minX, y: y - size * 0.95, size: size * 2.1,
-                    color: pal.inkSoft)
+                SensorBadge.symbol(
+                    ctx, GlucoseLook.noReadingsSymbol,
+                    centredIn: CGRect(x: box.minX, y: y - size * 0.95, width: size * 2.1, height: size * 2.1),
+                    size: size * 2.1, color: pal.inkSoft)
             }
             let x = box.minX + iconW(size)
             Ink.draw(ctx, lines[0], x: x, y: y, big, pal.inkSoft)
@@ -556,7 +556,9 @@ public enum GlucoseCard {
         if tw > box.width - iconRoom, tw > 0 { size *= max(0.45, (box.width - iconRoom) / tw) }
         let f = Ink.font(size, .semibold)
         let base = textBox.midY + size * 0.36, fs = size * 1.05, cap = CTFontGetCapHeight(f)
-        SensorBadge.flag(ctx, x: box.minX, y: base - cap - (fs - cap) / 2, size: fs, color: pal.inkSoft)
+        SensorBadge.flag(
+            ctx, centredIn: CGRect(x: box.minX, y: base - cap - (fs - cap) / 2, width: fs, height: fs), size: fs,
+            color: pal.inkSoft)
         Ink.draw(ctx, words, x: box.minX + size * 1.25, y: base, f, pal.inkSoft)
         rec.add(
             "value.ended",

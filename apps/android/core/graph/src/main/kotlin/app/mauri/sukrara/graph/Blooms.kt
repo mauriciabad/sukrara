@@ -108,15 +108,12 @@ internal object Blooms {
         faded(cv, maxOf(la, ra)) { centerPiece(cv, b, (x1 + x2) / 2, y, unit(r, 1.3f), pal) }
     }
 
+    /** Faded as one layer that replaces the laurel under it ([Slots.drawUnder]'s group): no leaf shows through a flower. */
     private inline fun faded(
         cv: Canvas,
         alpha: Int,
         block: () -> Unit,
-    ) {
-        val layer = if (alpha < 255) cv.saveLayerAlpha(null, alpha) else -1
-        block()
-        if (layer >= 0) cv.restoreToCount(layer)
-    }
+    ) = cv.replacing(alpha, null, block)
 
     private fun at(
         x: Float,

@@ -8,6 +8,7 @@ import android.content.res.AssetManager
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import kotlin.math.abs
@@ -22,19 +23,23 @@ internal object Glyphs {
             "116.5T814-260ZM697-377l-62-62q2-10 3.5-20t1.5-21q0-33-12.5-62T593-593l57-57q32 32 51 75.5t19 94.5q0 28-6 54t-17 49Z"
     val noReadings: Path by lazy { PathParser.createPathFromPathData(NO_READINGS) }
 
-    /** [path] (a 960-unit symbol), [size] px square, top-left at ([x], [y]). */
-    fun drawSymbol(
+    /**
+     * [path] (a 960-unit symbol) [size] px square, its ink centred in [box] (both axes), not its 960 box: a symbol
+     * whose drawing is off its box's middle would sit off-centre in a pill or a mark (SensorBadge.symbol on the Mac).
+     */
+    fun drawCentred(
         cv: Canvas,
         path: Path,
-        x: Float,
-        y: Float,
+        box: RectF,
         size: Float,
         color: Int,
     ) {
+        val ink = RectF()
+        path.computeBounds(ink)
+        val k = size / 960f
         cv.save()
-        cv.translate(x, y)
-        cv.scale(size / 960f, size / 960f)
-        cv.translate(0f, 960f)
+        cv.translate(box.centerX() - ink.centerX() * k, box.centerY() - ink.centerY() * k)
+        cv.scale(k, k)
         cv.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
         cv.restore()
     }

@@ -4,7 +4,6 @@
 package app.mauri.sukrara.graph
 
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -153,15 +152,7 @@ object StatusBadge {
         color: Int,
         off: Boolean,
     ) {
-        val p = Path(if (off) bellOff else bellPaused)
-        p.transform(
-            Matrix().apply {
-                setTranslate(0f, 960f)
-                postScale(size / 960f, size / 960f)
-                postTranslate(x, y)
-            },
-        )
-        cv.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+        Glyphs.drawCentred(cv, if (off) bellOff else bellPaused, RectF(x, y, x + size, y + size), size, color)
     }
 
     private class Paints(

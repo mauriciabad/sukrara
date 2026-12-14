@@ -295,16 +295,22 @@ enum GlucoseGraph {
                 k = j
             }
         }
-        ctx.setLineWidth(1.6 * d)
-        for (i, p) in pts.enumerated() where p.t >= from && (!dense || i == pts.count - 1) {
+        // the segments between the dots in one layer (`drawSegments`), the dots over them
+        let shown = pts.enumerated().filter { $0.element.t >= from && (!dense || $0.offset == pts.count - 1) }
+        if spacing > 5 * d {
+            let segs = shown.filter { $0.offset > 0 && $0.element.t - pts[$0.offset - 1].t <= GlucoseStats.maxGap }.map
+            {
+                (i, p) in
+                (
+                    CGPoint(x: x(pts[i - 1].t), y: y(Double(pts[i - 1].sgv))), CGPoint(x: x(p.t), y: y(Double(p.sgv))),
+                    pal.at(b, Double(p.sgv))
+                )
+            }
+            Self.drawSegments(ctx, segs, width: 1.6 * d, room: area)
+        }
+        for (i, p) in shown {
             let px = x(p.t), py = y(Double(p.sgv))
             let c = pal.at(b, Double(p.sgv))
-            if spacing > 5 * d, i > 0, p.t - pts[i - 1].t <= GlucoseStats.maxGap {
-                ctx.setStrokeColor(c.a(0.75))
-                ctx.strokeLineSegments(between: [
-                    CGPoint(x: x(pts[i - 1].t), y: y(Double(pts[i - 1].sgv))), CGPoint(x: px, y: py),
-                ])
-            }
             if i == pts.count - 1 && p.t >= (latestT ?? -.infinity) {
                 // the gap around the latest dot: background-coloured, or (tinted) cut out of the lines and band below
                 ctx.saveGState()
@@ -476,6 +482,26 @@ enum GlucoseGraph {
 
     /// Readings per pt of plot from which the line is drawn as columns (GlucoseGraph.kt `DENSE_PER_DP`).
     static let densePerDp: CGFloat = 6
+    /// The glucose line's strength between its dots (the whole line one layer).
+    static let lineAlpha: CGFloat = 0.75
+
+    /// The line between the dots: each segment (from, to, colour) round-capped, all in one layer at `lineAlpha`,
+    /// opaque inside, so where two meet at a sharp peak or one crosses a dot nothing adds up to a darker spot.
+    static func drawSegments(
+        _ ctx: CGContext, _ segs: [(CGPoint, CGPoint, CGColor)], width: CGFloat, room: CGRect
+    ) {
+        guard !segs.isEmpty else { return }
+        ctx.oneLayer(alpha: lineAlpha, in: room) {
+            ctx.saveGState()
+            ctx.setLineWidth(width)
+            ctx.setLineCap(.round)
+            for (a, b, c) in segs {
+                ctx.setStrokeColor(c)
+                ctx.strokeLineSegments(between: [a, b])
+            }
+            ctx.restoreGState()
+        }
+    }
 
     /// The step (hours) between the vertical lines and their labels: the user's step at least, else the first whose
     /// labels are ≥ 44 pt apart: 1, 2, 3, 4, 6, 12 h, then 1, 2, 3 days, a week (GlucoseGraph.kt `gridStep`).

@@ -6,6 +6,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 import SukraraCore
+import Synchronization
 
 // MARK: - Sensor life (SensorLife.kt, SensorBadge.kt)
 
@@ -164,13 +165,14 @@ enum SensorBadge {
     }
 
     /// The "sensor ended" flag: SF Symbol `flag.checkered` (Android: Material Symbols `sports_score`), `size` pt tall, its
-    /// top-left at (`x`, `y`) in the card's y-down context, tinted `color`. Returns its width (0 if the symbol is missing).
-    @discardableResult
-    static func flag(_ ctx: CGContext, x: CGFloat, y: CGFloat, size: CGFloat, color: CGColor) -> CGFloat {
-        symbol(ctx, "flag.checkered", x: x, y: y, size: size, color: color)
+    /// ink centred in `box` of the card's y-down context, tinted `color`.
+    static func flag(_ ctx: CGContext, centredIn box: CGRect, size: CGFloat, color: CGColor) {
+        symbol(ctx, "flag.checkered", centredIn: box, size: size, color: color)
     }
 
-    /// An SF Symbol `name` `size` tall in `color`, top-left at (`x`, `y`) of a y-down context; returns its width.
+    /// An SF Symbol `name` `size` tall in `color`, top-left at (`x`, `y`) of a y-down context; returns its width. The
+    /// image box includes the symbol's padding: to place a symbol by what it shows, `symbol(_:_:centredIn:size:color:)`.
+    @discardableResult
     static func symbol(_ ctx: CGContext, _ name: String, x: CGFloat, y: CGFloat, size: CGFloat, color: CGColor)
         -> CGFloat
     {
@@ -180,17 +182,70 @@ enum SensorBadge {
         else { return 0 }
         let k = size / max(sym.size.height, 1)
         let rect = NSRect(x: x, y: y, width: sym.size.width * k, height: size)
+        // tinted opaque (a translucent tint over the black symbol let it show through), faded as a whole when drawn
+        let solid = NSColor(cgColor: color.copy(alpha: 1) ?? color) ?? .gray
         let tinted = NSImage(size: sym.size, flipped: false) { r in
             sym.draw(in: r)
-            (NSColor(cgColor: color) ?? .gray).set()
+            solid.set()
             r.fill(using: .sourceAtop)
             return true
         }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
-        tinted.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        tinted.draw(
+            in: rect, from: .zero, operation: .sourceOver, fraction: color.alpha, respectFlipped: true, hints: nil)
         NSGraphicsContext.restoreGraphicsState()
         return rect.width
+    }
+
+    /// `name`'s ink (what it shows, without the symbol's padding) at `size`, relative to the top-left `symbol` draws it
+    /// at: measured once per symbol and size from a raster 8× as fine.
+    static func symbolInk(_ name: String, size: CGFloat) -> CGRect {
+        let key = "\(name)@\(Int((size * 100).rounded()))"
+        if let ink = inkCache.withLock({ $0[key] }) { return ink }
+        let s: CGFloat = 8, pad: CGFloat = 4
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue
+        let probe = CGContext(
+            data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info)!
+        let w = symbol(probe, name, x: 0, y: 0, size: size, color: CGColor(gray: 0, alpha: 1))
+        let W = Int(((w + 2 * pad) * s).rounded(.up)), H = Int(((size + 2 * pad) * s).rounded(.up))
+        guard w > 0,
+            let ctx = CGContext(
+                data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: space, bitmapInfo: info),
+            let data = ctx.data?.assumingMemoryBound(to: UInt8.self)
+        else { return CGRect(x: 0, y: 0, width: w, height: size) }
+        ctx.translateBy(x: 0, y: CGFloat(H))
+        ctx.scaleBy(x: s, y: -s)
+        symbol(ctx, name, x: pad, y: pad, size: size, color: CGColor(gray: 0, alpha: 1))
+        var x0 = W, x1 = -1, y0 = H, y1 = -1
+        for yy in 0..<H {
+            for xx in 0..<W where data[(yy * W + xx) * 4 + 3] > 96 {
+                x0 = min(x0, xx); x1 = max(x1, xx); y0 = min(y0, yy); y1 = max(y1, yy)
+            }
+        }
+        let ink =
+            x1 < 0
+            ? CGRect(x: 0, y: 0, width: w, height: size)
+            : CGRect(
+                x: CGFloat(x0) / s - pad, y: CGFloat(y0) / s - pad, width: CGFloat(x1 - x0 + 1) / s,
+                height: CGFloat(y1 - y0 + 1) / s)
+        inkCache.withLock { $0[key] = ink }
+        return ink
+    }
+
+    private static let inkCache = Mutex<[String: CGRect]>([:])
+
+    /// `name` `size` tall with its ink centred in `box` (both axes), not its image box: SF Symbols carry uneven padding,
+    /// so a symbol placed by its box sits off-centre in a pill or a mark. Returns the ink as drawn.
+    @discardableResult
+    static func symbol(_ ctx: CGContext, _ name: String, centredIn box: CGRect, size: CGFloat, color: CGColor)
+        -> CGRect
+    {
+        let ink = symbolInk(name, size: size)
+        let x = box.midX - ink.midX, y = box.midY - ink.midY
+        symbol(ctx, name, x: x, y: y, size: size, color: color)
+        return ink.offsetBy(dx: x, dy: y)
     }
 
     /// The ring over a slot of `radius` (the slot rings' stroke is radius × 0.2): ink on a background-coloured halo

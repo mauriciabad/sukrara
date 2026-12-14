@@ -93,10 +93,10 @@ enum Blooms {
         CGRect(x: min(lx, rx) - 2.5 * r, y: cy - 2.5 * r, width: abs(rx - lx) + 5 * r, height: 5 * r)
     }
 
+    /// Faded as one layer that replaces the laurel under it (`Slots.drawUnder`'s group), so its leaves never show
+    /// through a faded flower.
     private static func faded(_ ctx: CGContext, _ a: CGFloat, _ room: CGRect, _ block: () -> Void) {
-        ctx.saveGState(); ctx.setAlpha(a); ctx.beginTransparencyLayer(in: room, auxiliaryInfo: nil)
-        block()
-        ctx.endTransparencyLayer(); ctx.restoreGState()
+        ctx.replacing(alpha: a, in: room, block)
     }
     private static func at(_ x: CGFloat, _ y: CGFloat, _ d: CGFloat, _ deg: CGFloat) -> CGPoint {
         CGPoint(x: x + d * cos(deg * .pi / 180), y: y + d * sin(deg * .pi / 180))
@@ -332,16 +332,13 @@ enum Laurel {
     static func draw(
         _ ctx: CGContext, center c: CGPoint, r: CGFloat, _ color: CGColor, left: Side = .full, right: Side = .full
     ) {
-        ctx.saveGState()
-        ctx.setAlpha(color.alpha)
-        // the layer only as large as the wreath can reach (a card-sized one made every scroll step of the panel slow)
-        ctx.beginTransparencyLayer(
-            in: CGRect(x: c.x - 2.5 * r, y: c.y - 2.5 * r, width: 5 * r, height: 5 * r), auxiliaryInfo: nil)
+        // one layer, only as large as the wreath can reach (a card-sized one made every scroll step of the panel
+        // slow), replacing what is under it: a neighbour's merged side crosses this one's leaves and stem
         let col = color.copy(alpha: 1) ?? color
-        branch(ctx, c, r, col, isLeft: true, left)
-        branch(ctx, c, r, col, isLeft: false, right)
-        ctx.endTransparencyLayer()
-        ctx.restoreGState()
+        ctx.replacing(alpha: color.alpha, in: CGRect(x: c.x - 2.5 * r, y: c.y - 2.5 * r, width: 5 * r, height: 5 * r)) {
+            branch(ctx, c, r, col, isLeft: true, left)
+            branch(ctx, c, r, col, isLeft: false, right)
+        }
     }
 
     /// One side's branch: climbing from below the middle (135° / 45°) to above it (210° / -30°), an outer and an inner
@@ -501,16 +498,30 @@ enum MetricGauge {
         _ ctx: CGContext, center c: CGPoint, radius: CGFloat, m: GlucoseMetrics, spec: RingSpec,
         _ pal: GraphPalette, emphasis: CGFloat, d: CGFloat, glucose: GlucoseUnit, words: CardWords
     ) {
+        // faded as one layer: the arc over the track and the goal tick over both would add up (double opacity)
+        ctx.oneLayer(
+            alpha: emphasis,
+            in: CGRect(x: c.x - radius, y: c.y - radius, width: 2 * radius, height: 2 * radius).insetBy(
+                dx: -radius * 0.5, dy: -radius * 0.5)
+        ) {
+            draw(ctx, center: c, radius: radius, m: m, spec: spec, pal, d: d, glucose: glucose, words: words)
+        }
+    }
+
+    private static func draw(
+        _ ctx: CGContext, center c: CGPoint, radius: CGFloat, m: GlucoseMetrics, spec: RingSpec,
+        _ pal: GraphPalette, d: CGFloat, glucose: GlucoseUnit, words: CardWords
+    ) {
         let sw = radius * 0.2, rr = radius - sw / 2
         ctx.saveGState()
         ctx.setLineWidth(sw)
         ctx.setLineCap(.round)
-        ctx.setStrokeColor(pal.grid.a(emphasis))
+        ctx.setStrokeColor(pal.grid)
         ctx.strokeEllipse(in: CGRect(x: c.x - rr, y: c.y - rr, width: 2 * rr, height: 2 * rr))
         let (lo, hi, goal) = scale(spec.kind)
         if !m.empty {
             let f = min(max((value(spec.kind, m) - lo) / (hi - lo), 0.02), 1)
-            ctx.setStrokeColor((met(spec.kind, m) ? pal.tight : pal.high).a(emphasis))
+            ctx.setStrokeColor(met(spec.kind, m) ? pal.tight : pal.high)
             ctx.addArc(
                 center: c, radius: rr, startAngle: -.pi / 2, endAngle: -.pi / 2 + 2 * .pi * CGFloat(f), clockwise: false
             )
@@ -521,7 +532,7 @@ enum MetricGauge {
         let r0 = radius - sw * 1.15, r1 = radius + sw * 0.15
         ctx.setLineCap(.butt)
         ctx.setLineWidth(1.6 * d)
-        ctx.setStrokeColor(pal.ink.a(emphasis))
+        ctx.setStrokeColor(pal.ink)
         ctx.strokeLineSegments(between: [
             CGPoint(x: c.x + r0 * CGFloat(cos(ga)), y: c.y + r0 * CGFloat(sin(ga))),
             CGPoint(x: c.x + r1 * CGFloat(cos(ga)), y: c.y + r1 * CGFloat(sin(ga))),
@@ -532,10 +543,10 @@ enum MetricGauge {
         let (v, u) = m.empty ? ("–", "") : text(spec.kind, m, unit: glucose, locale: words.locale)
         let w = Ink.width(v, num) + Ink.width(u, unit)
         let base = c.y + radius * 0.62 * 0.3
-        Ink.draw(ctx, v, x: c.x - w / 2, y: base, num, pal.ink.a(emphasis))
-        Ink.draw(ctx, u, x: c.x - w / 2 + Ink.width(v, num), y: base, unit, pal.ink.a(emphasis))
+        Ink.draw(ctx, v, x: c.x - w / 2, y: base, num, pal.ink)
+        Ink.draw(ctx, u, x: c.x - w / 2 + Ink.width(v, num), y: base, unit, pal.ink)
         Ink.draw(
             ctx, "\(words.short(spec.kind)) \(words.period(spec.window))", x: c.x, y: base + radius * 0.3 * 1.25, unit,
-            pal.inkSoft.a(emphasis), align: 0.5)
+            pal.inkSoft, align: 0.5)
     }
 }

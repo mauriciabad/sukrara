@@ -155,14 +155,13 @@ object SensorBadge {
 
     private val flagPath by lazy { PathParser.createPathFromPathData(SensorLife.FLAG_PATH) }
 
-    /** The "sensor ended" flag, [size] px square, top-left at ([x], [y]). */
+    /** The "sensor ended" flag, [size] px square, its ink centred in [box]. */
     internal fun flag(
         cv: Canvas,
-        x: Float,
-        y: Float,
+        box: RectF,
         size: Float,
         color: Int,
-    ) = Glyphs.drawSymbol(cv, flagPath, x, y, size, color)
+    ) = Glyphs.drawCentred(cv, flagPath, box, size, color)
 
     /** Just the disc (warm-up: the figure beside it says the time). */
     internal fun disc(

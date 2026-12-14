@@ -61,6 +61,19 @@ enum Spark {
     /// y of `v` unsqueezed (y-down).
     static func y0(_ v: Double, mid: Double) -> CGFloat { top + h / 2 - CGFloat(v - mid) * perMgdl }
 
+    /// The squeeze's opacity (`squeeze`) by height, top to bottom of the picture: a mask for the line
+    /// (`.destinationIn`), so the line fades as one layer.
+    static func fade() -> CGGradient {
+        let bottom = top + h, H = size.height
+        let stops: [(CGFloat, CGFloat)] = [
+            (top - band, 0.15), (top - band / 2, 0.45), (top, 1), (bottom, 1), (bottom + band / 2, 0.45),
+            (bottom + band, 0.15),
+        ]
+        return CGGradient(
+            colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+            colorComponents: stops.flatMap { [0, 0, 0, $0.1] }, locations: stops.map { $0.0 / H }, count: stops.count)!
+    }
+
     /// `y0` squeezed into the band past the edge it crossed, and the opacity there: 1 inside, 0.45 halfway into the
     /// band, 0.15 at its end.
     static func squeeze(_ y0: CGFloat) -> (y: CGFloat, alpha: CGFloat) {
@@ -114,52 +127,43 @@ extension GlucoseCard {
             ctx.fill(CGRect(x: 0, y: yHigh, width: Spark.w, height: yLow - yHigh))
         }
 
-        // the line: oldest to newest, broken at a missed reading; a run at full opacity is one path (clean joins)
-        ctx.setLineWidth(Spark.line)
-        ctx.setLineCap(.round)
-        ctx.setLineJoin(.round)
-        let pts: [(p: CGPoint, a: CGFloat)?] = series.reversed().map { s in
-            s.v.map { v in
-                let q = Spark.squeeze(Spark.y0(v, mid: mid))
-                return (CGPoint(x: Spark.x(s.age), y: q.y), q.alpha)
-            }
-        }
-        var solid = CGMutablePath()
-        func flush() {
-            guard !solid.isEmpty else { return }
-            ctx.addPath(solid)
-            ctx.setStrokeColor(faded(ink, dim))
-            ctx.strokePath()
-            solid = CGMutablePath()
+        // the line: oldest to newest, broken at a missed reading, every run one path (clean joins), drawn opaque in
+        // one layer; the squeezed bands fade by height afterwards (`.destinationIn`, `Spark.fade`), so no joint of two
+        // faded pieces adds up to a darker spot
+        let runs = CGMutablePath()
+        var dots: [CGPoint] = []
+        let pts: [CGPoint?] = series.reversed().map { s in
+            s.v.map { CGPoint(x: Spark.x(s.age), y: Spark.squeeze(Spark.y0($0, mid: mid)).y) }
         }
         for i in pts.indices {
-            guard let a = pts[i] else {
-                flush()
-                continue
-            }
+            guard let a = pts[i] else { continue }
             let prev = i > 0 ? pts[i - 1] : nil
             let next = i + 1 < pts.count ? pts[i + 1] : nil
             if prev == nil && next == nil {
-                // a lone reading between two gaps: a dot
-                ctx.setFillColor(faded(ink, dim * a.a))
-                let r = Spark.line / 2
-                ctx.fillEllipse(in: CGRect(x: a.p.x - r, y: a.p.y - r, width: 2 * r, height: 2 * r))
-                continue
-            }
-            guard let b = next else { continue }
-            let alpha = min(a.a, b.a)
-            if alpha >= 1 {
-                if solid.isEmpty || solid.currentPoint != a.p { solid.move(to: a.p) }
-                solid.addLine(to: b.p)
-            } else {
-                flush()
-                ctx.move(to: a.p)
-                ctx.addLine(to: b.p)
-                ctx.setStrokeColor(faded(ink, dim * alpha))
-                ctx.strokePath()
+                dots.append(a)  // a lone reading between two gaps: a dot
+            } else if let b = next {
+                if prev == nil { runs.move(to: a) }
+                runs.addLine(to: b)
             }
         }
-        flush()
+        ctx.saveGState()
+        ctx.setAlpha(ink.alpha * dim)
+        ctx.group {
+            let solid = ink.copy(alpha: 1) ?? ink
+            ctx.setLineWidth(Spark.line)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            ctx.setStrokeColor(solid)
+            ctx.addPath(runs)
+            ctx.strokePath()
+            ctx.setFillColor(solid)
+            let r = Spark.line / 2
+            for p in dots { ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)) }
+            ctx.setBlendMode(.destinationIn)
+            ctx.drawLinearGradient(
+                Spark.fade(), start: .zero, end: CGPoint(x: 0, y: Spark.size.height), options: [])
+        }
+        ctx.restoreGState()
 
         // the ray at the trend's angle and the end dot, at the newest reading
         let end = CGPoint(x: Spark.x(first.age), y: Spark.squeeze(Spark.y0(last, mid: mid)).y)

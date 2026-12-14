@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.PathParser
@@ -187,9 +188,14 @@ object TreatmentMarks {
         up: Boolean = false,
     ): String = w.shortDuration(s, up)
 
-    private val arrowBack: Path by lazy {
-        PathParser.createPathFromPathData("m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z")
+    private val arrowForward: Path by lazy {
+        PathParser.createPathFromPathData("m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z").apply {
+            transform(Matrix().apply { setScale(-1f, 1f, 480f, 0f) })
+        }
     }
+
+    /** The mute lines' strength (0xB0), the whole set faded as one layer. */
+    internal const val MUTE_ALPHA = 0xB0
 
     private val ORDER = mapOf("rapid" to 0, "long" to 1, "carbs" to 2, "note" to 3)
 
@@ -248,19 +254,8 @@ object TreatmentMarks {
 
             // the "Now" pill over a scrolled chart: "arrow_back" mirrored to "arrow_forward"
             "now" -> {
-                cv.drawPath(
-                    Path(arrowBack).apply {
-                        transform(
-                            Matrix().apply {
-                                setScale(-1f, 1f, 480f, 0f)
-                                postTranslate(0f, 960f)
-                                postScale(r * 2.2f / 960f, r * 2.2f / 960f)
-                                postTranslate(x - r * 1.1f, y - r * 1.1f)
-                            },
-                        )
-                    },
-                    fill,
-                )
+                val size = r * 2.2f
+                Glyphs.drawCentred(cv, arrowForward, RectF(x - size / 2, y - size / 2, x + size / 2, y + size / 2), size, fill.color)
             }
 
             else -> {
@@ -447,35 +442,39 @@ object TreatmentMarks {
         val cy = bottom - 5 * d
         val back = items.sortedByDescending { ORDER.getValue(it.first.k) }
         if (muteUntil != null) {
-            val line =
-                Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    strokeWidth = 2 * d
-                    strokeCap = Paint.Cap.ROUND
-                    style = Paint.Style.STROKE
-                }
-            // insulin's line just above the lane's middle, carbs' just below: a meal's two lines lie side by side
-            for ((tr, px) in back) {
-                if (!show.has(tr.k, MarkShow.LINE)) continue
-                val until = muteUntil(tr) ?: continue
-                val ly = cy + if (tr.k == "carbs") 1.5f * d else -1.5f * d
-                val running = nowS != null && until > nowS
-                val ex = if (running) right else x(until).coerceAtMost(right)
-                if (ex <= px + 1 * d) continue
-                line.color = ColorUtils.setAlphaComponent(color(pal, tr.k), 0xB0)
-                cv.drawLine(px, ly, ex, ly, line)
-                if (running) {
-                    if (ex - px > 8 * d) {
-                        cv.drawPath(
-                            Path().apply {
-                                moveTo(ex - 3 * d, ly - 3 * d)
-                                lineTo(ex, ly)
-                                lineTo(ex - 3 * d, ly + 3 * d)
-                            },
-                            line,
-                        )
+            // one layer at the lines' strength, opaque inside: a chevron or tick over its line's cap, two mutes of a
+            // kind on one y, a chevron across the other kind's line never add up to a darker patch
+            cv.oneLayer(MUTE_ALPHA, RectF(left - 6 * d, cy - 8 * d, right + 6 * d, cy + 8 * d)) {
+                val line =
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        strokeWidth = 2 * d
+                        strokeCap = Paint.Cap.ROUND
+                        style = Paint.Style.STROKE
                     }
-                } else {
-                    cv.drawLine(ex, ly - 3 * d, ex, ly + 3 * d, line)
+                // insulin's line just above the lane's middle, carbs' just below: a meal's two lines lie side by side
+                for ((tr, px) in back) {
+                    if (!show.has(tr.k, MarkShow.LINE)) continue
+                    val until = muteUntil(tr) ?: continue
+                    val ly = cy + if (tr.k == "carbs") 1.5f * d else -1.5f * d
+                    val running = nowS != null && until > nowS
+                    val ex = if (running) right else x(until).coerceAtMost(right)
+                    if (ex <= px + 1 * d) continue
+                    line.color = color(pal, tr.k)
+                    cv.drawLine(px, ly, ex, ly, line)
+                    if (running) {
+                        if (ex - px > 8 * d) {
+                            cv.drawPath(
+                                Path().apply {
+                                    moveTo(ex - 3 * d, ly - 3 * d)
+                                    lineTo(ex, ly)
+                                    lineTo(ex - 3 * d, ly + 3 * d)
+                                },
+                                line,
+                            )
+                        }
+                    } else {
+                        cv.drawLine(ex, ly - 3 * d, ex, ly + 3 * d, line)
+                    }
                 }
             }
         }
