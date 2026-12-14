@@ -57,18 +57,26 @@ stays a viewer: no dose advice, no pump commands, no active insulin of its own.
   | 1 | Pump stopped (an alarm) | octagon · red | square, time since, "stopped" |
   | 2 | Pause over, not restarted | ❙❙ · red | square, time since, "stopped" |
   | 3 | Paused by her | ❙❙ · grey | ring with time left when it has an end; square with time since ("15m" · "paused") when not |
-  | 4 | Automation limited (Safe Basal, Omnipod 5 Limited, a phone loop that lost the pump) | half-shield · soft-ink grey | ring "2h 15m · limited" when it ends; square when not |
-  | 5 | Manual mode | hand · soft-ink grey | square |
-  | 6 | More insulin (Boost, Pre-Meal, Eating soon, override > 100 %) | rocket · amber | ring with an end; square without |
-  | 7 | Less insulin (sport: Temp Target, Activity, Exercise, Ease-off, override < 100 %) | runner · violet | ring with an end; square without |
-  | 8 | A treatment logged in Sukrara | its kind | today's last-treatment slot (time since + mute ring) |
-  | 9 | Sleep (Tandem Sleep, Diabeloop Night) | moon · indigo | ring / square |
+  | 4 | A bolus going in | ▼ · insulin blue | ring filling to the dose: "3.0" · "of 6.5u" (the pump's own count-up) |
+  | 5 | An extended bolus still going in (the slow part) | ▼ with its stretch · insulin blue | ring emptying with the time left: "1h 2m" · "+1.6u" (insulin still to come) |
+  | 6 | Automation limited (Safe Basal, Omnipod 5 Limited, a phone loop that lost the pump) | half-shield · soft-ink grey | ring "2h 15m · limited" when it ends; square when not |
+  | 7 | Manual mode | hand · soft-ink grey | square |
+  | 8 | More insulin (Boost, Pre-Meal, Eating soon, override > 100 %) | rocket · amber (#B38600 light / #FFD045 dark; words in a deeper gold for 4.5:1) | ring with an end; square without |
+  | 9 | Less insulin (sport: Temp Target, Activity, Exercise, Ease-off, override < 100 %) | runner · violet | ring with an end; square without |
+  | 10 | A treatment logged in Sukrara | its kind | today's last-treatment slot (time since + mute ring) |
+  | 11 | Sleep (Tandem Sleep, Diabeloop Night) | moon · indigo | ring / square |
   | — | none | — | time in range, 7 days |
 
-  - **A bolus or an extended bolus still going in** takes slot 2 too, as a ring with its time left, high in the order:
-    a slow bolus she forgot can cause a low (the owner, round 17).
-    **TODO (round 17):** its exact place in this table, the ring's words (delivered of programmed, time left), and
-    whether a normal bolus of a minute or two also takes the slot or only the shape's progress shows it.
+  - **Boluses in the order (round 17):** a stop or a pause cancels any bolus on every pump, so 1–3 never compete with
+    4–5. An extended bolus is extra insulin for hours that she can still cancel, if she sees it (a slow bolus she
+    forgot can cause a low, the owner), so it ranks over automation limited and manual, which keep their band, floor
+    segment and pill. A normal bolus takes the slot too, for its minute or two: the shape then keeps showing active
+    insulin instead of hiding it.
+  - **The shape always shows active insulin** (fill, number, rate) while a bolus or an extended bolus goes in, when a
+    slot shows that bolus. With **one slot** (the shape alone): a bolus keeps the decided "A · outside" progress on
+    the shape; an extended bolus becomes the shape's outside ring (time left) around the active insulin, its number
+    and rate. A dual-wave on the two-slot panel: the bolus part in slot 2 during its first minute, the slow part on
+    the shape's outside ring until the bolus ends, then in slot 2.
   - Pump boluses never take the treatment place: the shape covers them. Carbs logged during sport leave the slot to
     sport (the pill counts down the carbs' mute).
 - **Slot 3** (only where a third slot fits: the 332×138 widget; the panel and the notification fit two) shows the
@@ -114,8 +122,8 @@ states, layers and layout; only the outline differs.
 |---|---|
 | Fresh | the fill, the point, the rate |
 | 0u / negative | hollow; "−0.3" when the source sends a minus |
-| A bolus going in | "A · outside": the fill steps back by a band and a gap, the band runs on the edge as its own ring (grey track, insulin-blue progress, 100 % = that bolus). **TODO (round 17):** whether this stays with the slot-2 bolus ring |
-| An extended bolus | the shape keeps showing active insulin for its whole length; the slow part lives in slot 2 and on the floor line. **TODO (round 17):** the final drawing |
+| A bolus going in | with a slot showing the bolus (slot 2, priority 4): the shape keeps its active-insulin face. Alone (one slot): "A · outside": the fill steps back by a band and a gap, the band runs on the edge as its own ring (grey track, insulin-blue progress, 100 % = that bolus) |
+| An extended bolus | the shape keeps showing active insulin for its whole length; the slow part lives in slot 2 (priority 5) and on the floor line. Alone: the outside ring shows the time left around the active insulin |
 | Pump holding basal back (the algorithm working) | the round body, the insulin fill, "0u/h"; no icon, no pill |
 | Paused / stopped / pause over, beside its slot | an **octagon** (not normal operation: her action, or one she must take) on the insulin fill, no coloured border, "0u/h" |
 | Paused, alone (only one slot fits) | the grey octagon, the pause icon, "0u/h" |
@@ -164,7 +172,7 @@ is alone.
   | Less insulin | violet | runner, at its start |
   | More insulin | amber | rocket |
   | Sleep | — | moon |
-  | An extended bolus still going in | a stretch like the treatment mute line (round 17) | **TODO (round 17)** |
+  | An extended bolus still going in | a stretch drawn like a treatment's mute line: 2 dp, round caps, insulin colour (0xB0 pre-blended opaque), from its ▼ to the slow part's end; a chevron at the plot edge while it runs, a tick where it ended | ▼ (the marker itself) |
   | Insulin flowing normally | a solid line, **off by default** | — |
   | No data | nothing | — |
 
@@ -272,10 +280,13 @@ rocket and the hue band carry it. [53](53-more-pumps.md) §1.2 has each system's
 - **Automatic doses never become treatments** and never quiet an alert. The list never shows one row per dose (a
   grouped run per stretch, "Automatic: 9 doses, 2.4u, 14:20–15:05", from round 1).
 - **An unconfirmed bolus** (Omnipod 5 estimated, Loop cancelling, uncertain delivery): a ▼ made of a **3-2-1 pile of
-  small balls** in the rapid colour, labelled "1.5u?", **an icon of the treatment set** beside the ▼ and the carbs dot
+  small balls** (radius 0.25 of the marker's) in the rapid colour, labelled "1.5u?", **an icon of the treatment set** beside the ▼ and the carbs dot
   (not a one-off). It never counts as delivered or as nothing.
 - **Meals announced by size** (iLet, Medtrum, Diabeloop: "less", "usual", "more"): **an icon per size** with the word
-  as its label. **TODO (round 17):** the icon set; the recommended one is used unless the owner objects once built.
+  as its label. The icon is **a plate** (round 17's pick): a plate ring in the carbs colour holding a small, medium
+  or full portion. It reads on its own, says "announced, not grams", and stays inside the marker's box. The
+  alternatives drawn (one dot at three sizes, a dot filled from the bottom, a bowl) lost: "usual" equalled a normal
+  carbs dot, or the bowl was unreadable at chart size. The owner may still pick another.
 - **Carbs for a low** use the normal carbs dot.
 - **An extended bolus** (part now, part over time, e.g. 3u now + 3u over 2h for pizza): one marker with the total, a
   floor-line stretch for the slow part, and the slot-2 ring while it runs (round 17).
@@ -418,11 +429,9 @@ rows; the help guide.
 
 ## Decisions for the owner
 
-None open. One detail is being drawn now:
-
-- **TODO (round 17):** the extended and regular bolus in slot 2 (place in the priority order, words, whether a normal
-  bolus takes the slot), the floor-line stretch's look, the shape's progress band alongside it, and the meal-size
-  icons. To be filled in from the round-17 handoff.
+None open. Round 17 settled the last ones (the boluses in slot 2, the extended bolus's floor stretch, the meal-size
+plate, the smaller balls). In dark the more-insulin ring (#FFD045) sits near a logged-carbs ring (#FFB74D, ΔE00 ≈ 10);
+the rocket against the carbs dot tells them apart.
 
 ## Research
 
