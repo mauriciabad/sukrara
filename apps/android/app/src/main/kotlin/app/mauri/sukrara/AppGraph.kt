@@ -1439,6 +1439,9 @@ class AppGraph(
         )
     }
 
+    /** The Pump page (S3): the pump hub, the set's changes, the card's pump settings. */
+    val pumpPage by lazy { PumpPageDeps(clock, monitor.pumpHub.state, data.treatments, graphConfig, treatments.sets, data.settings) }
+
     val home by lazy {
         HomeModule(
             data = data,
@@ -1782,6 +1785,8 @@ class AppGraph(
             pen = { pens.takeIf { it.available() }?.let(::DialogPenOf) },
             // THE kinds' order: the other insulin after a pen read
             newestPenRead = { pens.newestRead() },
+            // the set: whether she has a pump and its maker
+            pump = monitor.pumpHub.state,
         )
     }
 

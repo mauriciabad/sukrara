@@ -13,6 +13,7 @@ enum TreatmentKindLook {
         case .long: L10n.t("Long")
         case .carbs: L10n.t("Carbs")
         case .note: L10n.t("Note")
+        case .site: L10n.t("Set changed")
         }
     }
 
@@ -60,8 +61,25 @@ public final class AddTreatmentFocus {
     }
 }
 
+/// What Add Treatment offers for the pump's set (nil = no pump: no *Set changed*): her types, the type a change records
+/// now (`PumpSets.next`) and her own type's length.
+public struct SetOffer: Equatable, Sendable {
+    public var types: [String]
+    public var next: String
+    public var ownDays: Int
+
+    public init(types: [String], next: String, ownDays: Int) {
+        self.types = types
+        self.next = next
+        self.ownDays = ownDays
+    }
+}
+
 public struct AddTreatmentView: View {
     @State private var fields = TreatmentForm.Fields()
+    /// *Set changed* is on, and the type it records.
+    @State private var siteOn = false
+    @State private var siteType: String?
     @State private var when = TreatmentForm.When.now
     @State private var pickTime = false
     @State private var saved = false
@@ -80,13 +98,17 @@ public struct AddTreatmentView: View {
     var now: () -> Date = Date.init
     /// Focus moves asked for while the window is open.
     var focusRequests: AddTreatmentFocus?
+    /// The pump's set (nil = no *Set changed* toggle).
+    var setOffer: SetOffer?
 
     public init(
         focus: Treatment.Kind, focusRequests: AddTreatmentFocus? = nil,
         quiet: @escaping (Bool, Bool, Int64) -> String? = { _, _, _ in nil },
         penDuplicate: @escaping ([Treatment]) -> Treatment? = { _ in nil },
+        setOffer: SetOffer? = nil,
         save: @escaping ([Treatment], Bool) -> Void, cancel: @escaping () -> Void
     ) {
+        self.setOffer = setOffer
         initialFocus = focus
         self.focusRequests = focusRequests
         self.quiet = quiet
@@ -150,6 +172,7 @@ public struct AddTreatmentView: View {
                         .accessibilityLabel(L10n.t("\(Treatment.noteBytes - bytes) characters left"))
                 }
             }
+            if let offer = setOffer { siteRow(offer) }
             if let q = quietLine {
                 Label(q, systemImage: "bell.slash").foregroundStyle(.secondary)
             }
@@ -157,7 +180,7 @@ public struct AddTreatmentView: View {
                 Text(L10n.t("Insulin up to 100u, carbs up to 500g."))
                     .font(.callout).foregroundStyle(.red)
             }
-            DialogButtons(L10n.t("Save"), enabled: fields.canSave, cancel: cancel, confirm: commit)
+            DialogButtons(L10n.t("Save"), enabled: canSave, cancel: cancel, confirm: commit)
         }
         .padding(20)
         .frame(width: 440)
@@ -219,12 +242,46 @@ public struct AddTreatmentView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Something to save: an amount or a note, or *Set changed* (with no invalid amount).
+    private var canSave: Bool { fields.canSave || (siteOn && setOffer != nil && !fields.hasInvalidAmount) }
+
+    /// *Set changed*: a switch, and with two or more types the type it records (the same as last time, or her default).
+    private func siteRow(_ offer: SetOffer) -> some View {
+        HStack(spacing: 10) {
+            Toggle(isOn: $siteOn) {
+                HStack(spacing: 5) {
+                    KindBadge(kind: .site, size: 15)
+                    Text(L10n.t("Set changed"))
+                }
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            if siteOn, offer.types.count > 1 {
+                Picker(L10n.t("Set type"), selection: Binding(get: { siteType ?? offer.next }, set: { siteType = $0 }))
+                {
+                    ForEach(offer.types, id: \.self) { Text(SetTypeLook.name($0)).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel(L10n.t("Set type"))
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy, value: siteOn)
+    }
+
     private func commit() {
         // one Return can reach both the field's submit and the default button: save once
-        guard fields.canSave, !saved else { return }
+        guard canSave, !saved else { return }
         let d = now()
         let t = when.resolve(now: Int64(d.timeIntervalSince1970))
-        let entries = fields.treatments(at: t, u: TreatmentsModel.millis(d))
+        var entries = fields.treatments(at: t, u: TreatmentsModel.millis(d))
+        if siteOn, let offer = setOffer {
+            let type = siteType ?? offer.next
+            entries.append(
+                Treatment(
+                    k: .site, a: 0, t: t, u: TreatmentsModel.millis(d), o: .mac, st: type,
+                    sd: PumpSets.days(type: type, ownDays: offer.ownDays)))
+        }
         guard !entries.isEmpty, penAsk == nil else { return }
         if let pen = penDuplicate(entries) {
             penAsk = (pen, entries)
@@ -417,13 +474,14 @@ public struct TreatmentsView: View {
         }
         .animation(reduceMotion ? nil : .snappy, value: model.undo)
         .sheet(item: $editing) { row in
+            let sets = model.setTypes()
             EditTreatmentView(
                 treatment: row.treatment,
-                save: { amount, note, at in
+                save: { amount, note, at, set in
                     editing = nil
-                    Task { await model.edit(row, amount: amount, note: note, at: at) }
+                    Task { await model.edit(row, amount: amount, note: note, at: at, set: set) }
                 },
-                cancel: { editing = nil })
+                cancel: { editing = nil }, setTypes: sets.mine, ownDays: sets.ownDays)
         }
         .toolbar {
             Button(action: add) { Label(L10n.t("Add treatment"), systemImage: "plus") }
@@ -530,6 +588,7 @@ public struct TreatmentsView: View {
         case .long: return L10n.t("\(a)u long-acting insulin")
         case .carbs: return L10n.t("\(a)g carbs")
         case .note: return t.n
+        case .site: return SetTypeLook.entry(t)
         }
     }
 }

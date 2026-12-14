@@ -53,6 +53,7 @@ class TreatmentLog(
                     note = entry.note,
                     modifiedAt = now,
                     origin = TreatmentOrigin.Phone,
+                    site = entry.site,
                 )
             write(TreatmentRecord(treatment, creator = writer.key, author = writer.key, via = via, delivery = writer.delivery))
             treatment

@@ -135,13 +135,14 @@ object GlucoseCsv {
             }
             for (rec in treatments) {
                 val tr = rec.treatment
-                if (tr.deleted || tr.at < from || tr.at >= to) continue
+                // the LibreView CSV has no record type for a set change
+                if (tr.deleted || tr.at < from || tr.at >= to || tr.kind == TreatmentKind.SiteChange) continue
                 val f =
                     when (tr.kind) {
                         TreatmentKind.RapidInsulin -> base(tr.at, "4").also { it[7] = units(tr.amount) }
                         TreatmentKind.LongInsulin -> base(tr.at, "4").also { it[12] = units(tr.amount) }
                         TreatmentKind.Carbs -> base(tr.at, "5").also { it[9] = Math.round(tr.amount).toString() }
-                        TreatmentKind.Note -> base(tr.at, "6")
+                        TreatmentKind.Note, TreatmentKind.SiteChange -> base(tr.at, "6")
                     }
                 f[13] = textCell(tr.note)
                 f[21] = origin(tr.origin)

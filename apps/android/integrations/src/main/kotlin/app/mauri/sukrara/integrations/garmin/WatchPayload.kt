@@ -427,7 +427,7 @@ object WatchPayload {
         val rule = muteRuleOf(state.alerts)
         val status = state.alerts.status
         val taken = status as? CardStatus.Taken
-        val logged = treatments.filter { !it.deleted && it.at.epochSecond <= nowS }
+        val logged = treatments.filter { !it.deleted && it.at.epochSecond <= nowS && it.kind != TreatmentKind.SiteChange }
 
         fun at(s: Long): Map<String, Any?>? {
             val st = if (taken != null && s >= taken.until) CardStatus.None else status

@@ -144,9 +144,9 @@ enum CardAlertsMapping {
         return LastTreatment.Info(tr: tr, until: until, carbs: carbs)
     }
 
-    /// The live treatments as the chart's marks, oldest first.
+    /// The live treatments as the chart's marks, oldest first (a *Set changed* is the site badge's, never a mark).
     static func marks(_ treatments: [Treatment]) -> [GraphMark] {
-        treatments.filter { !$0.del }.map {
+        treatments.filter { !$0.del && $0.k != .site }.map {
             GraphMark(t: TimeInterval($0.t), k: $0.k.rawValue, a: $0.a, n: $0.n, id: $0.id)
         }.sorted { $0.t < $1.t }
     }

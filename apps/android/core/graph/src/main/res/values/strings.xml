@@ -267,4 +267,18 @@
     <string name="live_pump">Pump</string>
     <!-- Android 16's line: the pump stopped by an alarm -->
     <string name="live_line_stopped">Pump stopped</string>
+    <!-- the set (docs/50 "The infusion set"): Sets I use's types, the Set changed entry -->
+    <string name="pump_set_changed">Set changed</string>
+    <string name="pump_set_set3">3-day set</string>
+    <string name="pump_set_set2">2-day set</string>
+    <string name="pump_set_extended">Extended</string>
+    <string name="pump_set_tubeless">Tubeless set</string>
+    <string name="pump_set_pod">Pod</string>
+    <string name="pump_set_patch">Patch</string>
+    <string name="pump_set_patch7">7-day patch</string>
+    <string name="pump_set_own">Your own</string>
+    <plurals name="pump_set_named">
+        <item quantity="one">%1$s, %2$d day</item>
+        <item quantity="other">%1$s, %2$d days</item>
+    </plurals>
 </resources>

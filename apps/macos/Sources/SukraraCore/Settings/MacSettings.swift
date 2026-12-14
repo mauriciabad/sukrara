@@ -84,6 +84,12 @@ public enum MacSettings {
         key: SettingsSpec.Keys.pumpBands, defaultValue: "less,more,paused,limited,manual")
     /// Insulin flowing as a line.
     public static let pumpFlow = SettingSpec(key: SettingsSpec.Keys.pumpFlow, defaultValue: false)
+    /// *Sets I use* (options `setType`, comma-separated; "" = the pump maker's first), her own type's length, *A new set
+    /// is* (`last` / `default`) and the default type ("" = the first she uses): `PumpSets`, never mirrored.
+    public static let pumpSets = SettingSpec(key: SettingsSpec.Keys.pumpSets, defaultValue: "")
+    public static let pumpSetOwnDays = number("pump.setOwnDays", SettingsSpec.Keys.pumpSetOwnDays, SettingsSpec.setDays)
+    public static let pumpSetNew = SettingSpec(key: SettingsSpec.Keys.pumpSetNew, defaultValue: "last")
+    public static let pumpSetDefault = SettingSpec(key: SettingsSpec.Keys.pumpSetDefault, defaultValue: "")
     /// Active insulin beside the glucose in the menu bar ("124 2.4u"): this Mac's own.
     public static let menubarPumpIob = SettingSpec(key: SettingsSpec.Keys.menubarPumpIob, defaultValue: false)
     /// *Read Glucose Aloud* from any app with Control-Shift-Command-G (on by default; off when another app needs the keys).
@@ -191,5 +197,17 @@ extension SettingsStoring {
     /// The *Settings from* answer as stored (kept for a link while another source runs this Mac's own).
     public var storedSettingsFrom: SettingsFrom {
         SettingsFrom(rawValue: value(MacSettings.settingsFrom)) ?? .wearer
+    }
+}
+
+extension SetConfig {
+    /// Her set settings as stored (`pump.sets`, `pump.setNew`, `pump.setDefault`, `pump.setOwnDays`).
+    public init(store: any SettingsStoring) {
+        self.init(
+            chosen: store.value(MacSettings.pumpSets).split(separator: ",").map {
+                $0.trimmingCharacters(in: .whitespaces)
+            },
+            rule: SetNew.of(store.value(MacSettings.pumpSetNew)), default: store.value(MacSettings.pumpSetDefault),
+            ownDays: Int(store.value(MacSettings.pumpSetOwnDays.spec)))
     }
 }

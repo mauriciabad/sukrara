@@ -7,33 +7,44 @@ import SwiftUI
 
 /// Edit Treatment (a sheet over the Treatments window, for an entry this Mac wrote): its amount, or a note's text, and
 /// *When?* (the entry's own time until another is picked). The same limits as Add Treatment; Save is off while
-/// nothing changed or the amount is outside them. Return saves, Escape cancels.
+/// nothing changed or the amount is outside them. Return saves, Escape cancels. A *Set changed* entry edits its note,
+/// its time and, when she uses two or more set types, its type.
 struct EditTreatmentView: View {
     let treatment: Treatment
-    /// The new amount (0 for a note), note and time (epoch s).
-    let save: (_ amount: Double, _ note: String, _ at: Int64) -> Void
+    /// The new amount (0 for a note or a set change), note, time (epoch s) and a set change's type and length (nil =
+    /// kept).
+    let save: (_ amount: Double, _ note: String, _ at: Int64, _ set: (type: String, days: Int)?) -> Void
     let cancel: () -> Void
     var now: () -> Date = Date.init
+    /// Her set types (a set change's picker shows with two or more) and her own type's length.
+    var setTypes: [String] = []
+    var ownDays = 3
     @State private var text: String
+    @State private var setType: String?
     /// nil = the entry's own time.
     @State private var when: TreatmentForm.When?
     @State private var pickTime = false
     @FocusState private var focused: Treatment.Kind?
 
     init(
-        treatment: Treatment, save: @escaping (Double, String, Int64) -> Void, cancel: @escaping () -> Void
+        treatment: Treatment, save: @escaping (Double, String, Int64, (type: String, days: Int)?) -> Void,
+        cancel: @escaping () -> Void, setTypes: [String] = [], ownDays: Int = 3
     ) {
         self.treatment = treatment
         self.save = save
         self.cancel = cancel
+        self.setTypes = setTypes
+        self.ownDays = ownDays
         _text = State(initialValue: Self.text(of: treatment))
+        _setType = State(initialValue: treatment.st)
     }
 
     /// What the field starts with: the amount as the rows write it ("4.5"), or the note.
-    static func text(of t: Treatment) -> String { t.k == .note ? t.n : TreatmentsView.amount(t.a) }
+    static func text(of t: Treatment) -> String { t.k == .note || t.k == .site ? t.n : TreatmentsView.amount(t.a) }
 
     /// The edit as typed: (amount, note), or nil when it can't be saved (an amount outside the limits, an empty note).
     static func edited(_ t: Treatment, text: String) -> (amount: Double, note: String)? {
+        if t.k == .site { return (0, Treatment.truncated(text.trimmingCharacters(in: .whitespacesAndNewlines))) }
         if t.k == .note {
             let n = text.trimmingCharacters(in: .whitespacesAndNewlines)
             return n.isEmpty ? nil : (0, Treatment.truncated(n))
@@ -53,15 +64,24 @@ struct EditTreatmentView: View {
 
     private var at: Int64 { when?.resolve(now: Int64(now().timeIntervalSince1970)) ?? treatment.t }
 
+    /// The set change's new type and length (nil = unchanged).
+    private var newSet: (type: String, days: Int)? {
+        guard treatment.k == .site, let setType, setType != treatment.st,
+            let days = PumpSets.days(type: setType, ownDays: ownDays)
+        else { return nil }
+        return (setType, days)
+    }
+
     private var result: (amount: Double, note: String)? {
         guard let e = Self.edited(treatment, text: text),
-            e.amount != treatment.a || e.note != treatment.n || at != treatment.t
+            e.amount != treatment.a || e.note != treatment.n || at != treatment.t || newSet != nil
         else { return nil }
         return e
     }
 
     private var invalid: Bool {
-        treatment.k != .note && TreatmentForm.parse(text, grams: treatment.k == .carbs) == .invalid
+        treatment.k != .note && treatment.k != .site
+            && TreatmentForm.parse(text, grams: treatment.k == .carbs) == .invalid
     }
 
     /// The chip: the entry's day and time ("Today 14:05", "Monday 26 Oct 14:05") until another time is picked.
@@ -99,7 +119,12 @@ struct EditTreatmentView: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 KindLabel(kind: treatment.k)
-                if treatment.k == .note {
+                if treatment.k == .site, setTypes.count > 1 {
+                    Picker(L10n.t("Set type"), selection: $setType) {
+                        ForEach(setTypes, id: \.self) { Text(SetTypeLook.name($0)).tag(String?.some($0)) }
+                    }
+                }
+                if treatment.k == .note || treatment.k == .site {
                     TextInput(
                         label: L10n.t("Note"),
                         text: Binding(get: { text }, set: { text = TreatmentForm.filterNote($0, old: text) })
@@ -118,12 +143,12 @@ struct EditTreatmentView: View {
         .padding(20)
         .frame(width: 360)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { focused = treatment.k }
+        .onAppear { focused = treatment.k == .site ? .note : treatment.k }
     }
 
     private func commit() {
         guard let r = result else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        save(r.amount, r.note, at)
+        save(r.amount, r.note, at, newSet)
     }
 }

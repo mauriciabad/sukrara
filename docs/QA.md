@@ -1870,6 +1870,17 @@ CareLink (`tools/carelink-probe/fake.py`).
       check box with its note; the Mac's Settings › Alerts section and the panel's tip (`SUKRARA_PUMP=auto`) the same
       with VoiceOver, in Spanish too.
 
+- [ ] The set (S3) on the emulator with the debug pump (`PUMP --es state set-late`, then `auto`): tap the card's shape
+      and the badge stack: the Pump page opens (TalkBack: the card's *Pump* action and the two buttons); the source line,
+      the set "−1 d"-late in red, the parts as the badges say them. *Changed now*: the confirmation "Set changed 20:14 ·
+      …" with *Undo*, back home the site badge says the type's days; *Undo* brings the late badge back; *30 min ago* /
+      *1 h ago* / *Pick a time…* log at that time; tick a second type in *Sets I use*: *Change* appears and the dialog
+      retypes the entry, *Add treatment* shows the type chips; *A new set is* › *Always the default* makes the next
+      change the default. *Add treatment* › *Set changed* (with a note) logs it; the treatment list shows "Set changed ·
+      …" with the set icon, its edit sheet *Edit set change* changes the type and time, a swipe deletes it. The Mac
+      (synced, with its synthetic pump) shows the same site badge; Nightscout upload (if on) has a `Site Change`.
+      A reservoir refill alone (`PUMP --es state insulin-low` then a full one) keeps the set's days.
+
 ## Q29 Website
 
 sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Automated already: `npm run check`

@@ -5,6 +5,7 @@ package app.mauri.sukrara.core.data.db
 
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingRank
+import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
@@ -20,6 +21,13 @@ import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.time.Instant
 
 /**
@@ -174,7 +182,8 @@ internal fun TreatmentRecord.toEntity() =
         via = via,
         receivedAt = receivedAt?.toEpochMilli(),
         delivery = delivery.name,
-        penJson = penJson,
+        // a Set changed entry's type and length ride the extras column the pen keys use (no schema change: docs/54 A3)
+        penJson = treatment.site?.let(::siteJson) ?: penJson,
         importedFrom = importedFrom?.id,
     )
 
@@ -190,12 +199,25 @@ internal fun TreatmentEntity.toRecord() =
                 modifiedAt = Instant.ofEpochMilli(modifiedAt),
                 deleted = deleted,
                 origin = TreatmentOrigin.valueOf(origin),
+                site = if (kind == TreatmentKind.SiteChange.name) site(penJson) else null,
             ),
         creator = creator,
         author = author,
         via = via,
         receivedAt = receivedAt?.let(Instant::ofEpochMilli),
         delivery = TreatmentDelivery.valueOf(delivery),
-        penJson = penJson,
+        penJson = penJson.takeIf { kind != TreatmentKind.SiteChange.name },
         importedFrom = ImportSource.of(importedFrom),
     )
+
+/** A *Set changed* entry's `st` / `sd` as the `pen_json` column keeps them. */
+private fun siteJson(s: SiteSet): String =
+    buildJsonObject {
+        s.type?.let { put("st", it) }
+        s.days?.let { put("sd", it) }
+    }.toString()
+
+private fun site(json: String?): SiteSet {
+    val o = json?.let { runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull() } ?: return SiteSet()
+    return SiteSet(o["st"]?.jsonPrimitive?.contentOrNull, o["sd"]?.jsonPrimitive?.intOrNull)
+}

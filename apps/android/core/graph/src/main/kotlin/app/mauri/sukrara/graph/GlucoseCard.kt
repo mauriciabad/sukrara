@@ -54,7 +54,7 @@ object GlucoseCard {
         val rec = CardLayout(surface, part, st, w, h, d)
         val nowS = model.nowS
         val latest = model.latest
-        val last = if (st.last != LastPlace.OFF) LastTreatment.of(model.treatments, model.muteRule, model.status, nowS) else null
+        val last = if (st.last != LastPlace.OFF) LastTreatment.of(model.marks, model.muteRule, model.status, nowS) else null
         val fr = Freshness.of(latest, nowS)
         val sl = SensorBadge.look(model.sensor, nowS, latest?.t, model.words)
         val graph = st.graph?.takeIf { fr.showGraph }?.let { g -> view?.spanS?.let { g.copy(windowS = it) } ?: g }
@@ -96,7 +96,7 @@ object GlucoseCard {
             val input =
                 GlucoseGraph.Input(
                     model.readings,
-                    model.treatments,
+                    model.marks,
                     nowS,
                     model.muteRule?.let { r ->
                         r::muteUntil
@@ -382,7 +382,7 @@ object GlucoseCard {
         max: Int,
     ): List<SlotItem> {
         val bands = st.bands.sane()
-        val last = if (st.last != LastPlace.OFF) LastTreatment.of(model.treatments, model.muteRule, model.status, model.nowS) else null
+        val last = if (st.last != LastPlace.OFF) LastTreatment.of(model.marks, model.muteRule, model.status, model.nowS) else null
         val (rings, fallback) = slotInputs(st, last, model, bands)
         if (model.pump != null) {
             val pill = st.badge && StatusBadge.card(model.status, model.pump, model.nowS, model.words) != null

@@ -186,6 +186,9 @@ class QuickTreatmentActivity : ComponentActivity() {
             // editing: nothing until the entry is read (a moment), then its own form
             if (editId != null && edited == null) return@setContent
             form = if (edited != null) rememberEditFormState(edited) else rememberTreatmentFormState(startAt)
+            // *Set changed* while a pump is known (its types and the one a change records now)
+            val sets by module.sets.choice.collectAsState()
+            form.sets = sets
             SukraraTheme {
                 val c = confirmation
                 if (c != null) {

@@ -256,6 +256,11 @@ object TreatmentMarks {
                 cv.drawCircle(x, y, r * 0.8f, fill)
             }
 
+            // a Set changed entry (the treatment lists only: never a chart mark): the site badge's set D
+            "site" -> {
+                PumpBadges.siteMark(cv, x, y, r, color)
+            }
+
             // a bolus the pump hasn't confirmed (MarkLook.UNCONFIRMED): the ▼'s outline built from a 3-2-1 pile of
             // balls 0.25 of r, same box and centre as the ▼ (docs/50 "Treatments")
             "unconfirmed" -> {

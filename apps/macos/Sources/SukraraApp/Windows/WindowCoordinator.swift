@@ -18,6 +18,9 @@ final class WindowCoordinator {
     let settings: SettingsModel
     let treatments: TreatmentsModel
     let report: ReportModel
+    /// The Pump page's state (the set change it just logged, with Undo and Change).
+    let pumpPage: PumpPageModel
+    private let store: any SettingsStoring
     private let model: AppModel
     private let adapter: FollowerAdapter?
     /// The treatment windows' actions while Nightscout is the source: this Mac's own log.
@@ -56,6 +59,14 @@ final class WindowCoordinator {
         treatments.unit = { [weak model] in model?.unit ?? .mgdl }
         treatments.arrows = { [weak model] in model?.graph.drawnArrows ?? .turning }
         report = ReportModel(store: store, app: model)
+        self.store = store
+        pumpPage = PumpPageModel(treatments: treatments, app: model)
+        treatments.setTypes = { [weak model] in
+            guard let model else { return ([], 3) }
+            return (
+                PumpSets.mine(chosen: model.setConfig.chosen, model: model.pump.status?.model), model.setConfig.ownDays
+            )
+        }
         setup.requestNotifications = requestNotifications
         setup.loginItem = model.loginItem
         follow.searchNearby = { [weak adapter] on in adapter?.searchNearby(on) }
@@ -246,6 +257,29 @@ final class WindowCoordinator {
         }
     }
 
+    /// The Pump page: the card's badge stack or shape, the panel's *Pump…*, the right-click menu.
+    func openPump() {
+        windows.show(.pump, title: L10n.t("Pump")) {
+            PumpPageView(
+                app: model, page: pumpPage, store: store,
+                openSettings: { [weak self] in self?.openSettings() })
+        }
+    }
+
+    /// *Set Changed Now* (the panel, the right-click menu): logged at once, then the Pump page shows it with Undo and
+    /// Change.
+    func setChangedNow() {
+        guard treatments.canWrite else { return openPump() }
+        Task { await pumpPage.changed(at: Int64(Date().timeIntervalSince1970)) }
+        openPump()
+    }
+
+    /// What Add Treatment offers for the set: nil without a pump.
+    private var setOffer: SetOffer? {
+        guard model.pumpLinked else { return nil }
+        return SetOffer(types: pumpPage.mine, next: pumpPage.nextType, ownDays: model.setConfig.ownDays)
+    }
+
     func openReport() {
         windows.show(.report, title: L10n.t("Glucose Report")) { ReportView(model: report) }
     }
@@ -274,6 +308,7 @@ final class WindowCoordinator {
                         settings: model?.alerts?.settings, mirroring: model?.alerts?.mirroring ?? false)
                 },
                 penDuplicate: { [weak self] entries in self?.treatments.penDuplicate(of: entries) },
+                setOffer: setOffer,
                 save: { [weak self] entries, close in
                     guard let self else { return }
                     Task { await self.treatments.add(entries) }

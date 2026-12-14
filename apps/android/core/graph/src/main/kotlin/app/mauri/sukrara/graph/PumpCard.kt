@@ -5,12 +5,14 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.Automation
 import app.mauri.sukrara.core.model.pump.BolusPhase
 import app.mauri.sukrara.core.model.pump.CareLevel
 import app.mauri.sukrara.core.model.pump.ModeKind
 import app.mauri.sukrara.core.model.pump.OverrideKind
+import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpDays
 import app.mauri.sukrara.core.model.pump.PumpFlow
@@ -19,9 +21,11 @@ import app.mauri.sukrara.core.model.pump.PumpMode
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpPart
 import app.mauri.sukrara.core.model.pump.PumpPeak
+import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpTimeLeft
 import app.mauri.sukrara.core.model.pump.PumpUsual
+import app.mauri.sukrara.core.model.pump.SiteEntry
 import app.mauri.sukrara.core.model.pump.SiteLook
 
 /**
@@ -137,6 +141,7 @@ data class PumpCard(
             now: Long,
             params: PumpParams = PumpParams(),
             boluses: List<Pair<Long, Double>> = emptyList(),
+            sites: List<SiteEntry> = emptyList(),
         ): PumpCard? {
             val src = state.source ?: return null
             val st = state.status ?: return null
@@ -172,7 +177,7 @@ data class PumpCard(
                 chart = PumpFloor.chart(state, now),
                 automation = st.automation?.state,
                 automationT = st.automation?.t,
-                parts = parts(state, now, params, boluses),
+                parts = parts(state, now, params, boluses, sites),
             )
         }
 
@@ -188,12 +193,15 @@ data class PumpCard(
             now: Long,
             params: PumpParams = PumpParams(),
             boluses: List<Pair<Long, Double>> = emptyList(),
+            sites: List<SiteEntry> = emptyList(),
         ): List<Part> {
             val st = state.status ?: return emptyList()
             val newest = HashMap<PartKind, PumpPart>()
             for (p in state.parts) {
                 if (p.start <= now && p.start >= (newest[p.kind]?.start ?: Long.MIN_VALUE)) newest[p.kind] = p
             }
+            // the set: the pump's own part or her *Set changed* entries, whichever is newer (contracts/pump/cases/sets.json)
+            site(state, now, params, sites)?.let { newest[PartKind.Site] = it } ?: newest.remove(PartKind.Site)
             val alarms =
                 state.alarms
                     .filter { it.cleared == null && it.t <= now }
@@ -298,7 +306,33 @@ data class PumpCard(
         ): PumpCard? {
             if (state.source == null || state.status == null) return null
             val boluses = treatments.filter { it.kind == TreatmentKind.RapidInsulin && !it.deleted }.map { it.at.epochSecond to it.amount }
-            return of(state, now, params, boluses)
+            return of(state, now, params, boluses, siteEntries(treatments))
+        }
+
+        /** Her *Set changed* entries as the set's rules read them (a writer follower's as [PartBy.Follower]). */
+        fun siteEntries(treatments: List<Treatment>): List<SiteEntry> =
+            treatments.filter { it.kind == TreatmentKind.SiteChange }.map {
+                SiteEntry(
+                    it.at.epochSecond,
+                    it.site?.type,
+                    it.site?.days,
+                    if (it.origin == TreatmentOrigin.Follower) PartBy.Follower else PartBy.Person,
+                    it.deleted,
+                )
+            }
+
+        /**
+         * The set the site badge counts from at [now]: [PumpSets.site] over the source's parts and [sites], a type
+         * missing taking the one a change would record now ([PumpSets.next] for her settings and the pump's maker).
+         */
+        fun site(
+            state: PumpState,
+            now: Long,
+            params: PumpParams,
+            sites: List<SiteEntry>,
+        ): PumpPart? {
+            val fallback = PumpSets.next(params.sets, state.status?.model ?: state.source?.model, sites)
+            return PumpSets.site(state.parts, sites, now, fallback, params.sets.ownDays)
         }
 
         /**

@@ -5,6 +5,7 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpParams
+import app.mauri.sukrara.core.model.pump.SetConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -33,12 +34,14 @@ data class PumpLook(
     val icons: Set<FloorKind> = ICONS,
     val bands: Set<FloorKind> = PumpBands.DEFAULTS,
     val flow: Boolean = false,
+    /** Her set settings (Sets I use, *A new set is*, her own length): the site badge's type and length. */
+    val sets: SetConfig = SetConfig(),
 ) {
     /** The pump logic's settings: the rate's window, corrections, *Full at*; the day starts at [dayStartMin]. */
     fun params(
         dayStartMin: Int,
         zone: ZoneId = ZoneId.systemDefault(),
-    ) = PumpParams(windowMin, corrections, fullFixed, dayStartMin, zone)
+    ) = PumpParams(windowMin, corrections, fullFixed, dayStartMin, zone, sets)
 
     companion object {
         /** Every state the floor line marks with an icon (flowing has none). */
@@ -47,6 +50,9 @@ data class PumpLook(
         /** The modes she can rename (schema options `pumpMode`), by their stored id. */
         val MODES: Map<String, OverrideKind> =
             mapOf("less" to OverrideKind.Less, "more" to OverrideKind.More, "sleep" to OverrideKind.Sleep)
+
+        /** A stored comma list (`set3,extended`) as its ids, blanks left out. */
+        fun list(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
         /** A stored icon / band list (`holding,paused`) as floor kinds; an unknown id is left out. */
         fun kinds(text: String): Set<FloorKind> =

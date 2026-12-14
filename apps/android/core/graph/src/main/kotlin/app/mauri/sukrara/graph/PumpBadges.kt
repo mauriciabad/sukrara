@@ -4,6 +4,7 @@
 package app.mauri.sukrara.graph
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -447,6 +448,38 @@ internal object PumpBadges {
                 )
             }
         }
+    }
+
+    /**
+     * A *Set changed* entry's marker (the treatment lists' badge, `TreatmentMarks.marker("site")`): set D in [color],
+     * [r] = half its height, centred on ([x], [y]); the pad in the colour at 42 % (the badge's soft piece).
+     */
+    fun siteMark(
+        cv: Canvas,
+        x: Float,
+        y: Float,
+        r: Float,
+        color: Int,
+    ) {
+        val h = 2 * r
+        val ink = PumpRgb.of(color)
+        val ps = pieces(Item(PartKind.Site, Icon.SET, "", CareLevel.Ok, 0.0, false, ""), h, ink, ink)
+        val b = inkBounds(ps)
+        val paint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+        cv.save()
+        cv.translate(x - b.centerX(), y - b.centerY())
+        for ((k, p) in ps.withIndex()) {
+            paint.color = color
+            if (k == 0) paint.alpha = (Color.alpha(color) * 0.42f).toInt()
+            paint.style = if (p.stroke > 0f) Paint.Style.STROKE else Paint.Style.FILL
+            paint.strokeWidth = p.stroke
+            cv.drawPath(p.path, paint)
+        }
+        cv.restore()
     }
 
     /** The icon in [box], its ink centred vertically and starting at the box's left. */

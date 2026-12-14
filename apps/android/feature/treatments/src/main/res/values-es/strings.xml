@@ -13,6 +13,7 @@
     <string name="treatment_edit_long">Editar insulina lenta</string>
     <string name="treatment_edit_carbs">Editar hidratos</string>
     <string name="treatment_edit_note">Editar nota</string>
+    <string name="treatment_edit_site">Editar cambio de equipo</string>
     <string name="treatment_edit_gone">Este tratamiento ya no se puede cambiar</string>
     <string name="treatment_rapid">Rápida</string>
     <string name="treatment_long">Lenta</string>

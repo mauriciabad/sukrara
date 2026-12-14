@@ -81,6 +81,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.graph.A11y
@@ -210,6 +211,8 @@ fun PanelCard(
     older: List<GlucosePoint> = emptyList(),
     /** A pump card's active insulin and state ([PumpCard.of]): the shape in the main slot; null = no pump. */
     pump: PumpCard? = null,
+    /** The Pump page (S3): a tap on the shape or the parts' badges, and the card's TalkBack action. */
+    onPump: (() -> Unit)? = null,
 ) {
     val resources = LocalContext.current.resources
     val words = remember(resources) { CardWords.of(resources) }
@@ -343,12 +346,14 @@ fun PanelCard(
     val zoomIn = stringResource(R.string.home_chart_zoom_in)
     val zoomOut = stringResource(R.string.home_chart_zoom_out)
     val backToNow = stringResource(R.string.home_chart_back)
+    val pumpLabel = stringResource(R.string.home_pump_open)
     val threeHours = stringResource(R.string.home_chart_three_hours)
     val chartActions =
         if (base == null) {
             emptyList()
         } else {
             buildList {
+                if (onPump != null && pump != null) add(CustomAccessibilityAction(pumpLabel) { true.also { onPump() } })
                 if (olderLeft) add(CustomAccessibilityAction(earlier) { true.also { page(forward = false) } })
                 if (scrolledBack) add(CustomAccessibilityAction(later) { true.also { page(forward = true) } })
                 if (canZoomOut) add(CustomAccessibilityAction(zoomOut) { true.also { scroll.step(out = true, default, first, latestNow) } })
@@ -436,6 +441,12 @@ fun PanelCard(
         val box = laid.pill
         if (box != null && pill != PillAction.None) {
             PillButton(box, pillWords.orEmpty(), pillLabel(pill)) { onPill(pill) }
+        }
+        // the Pump page from the shape and the parts' badges (the renderer's boxes: `slot.pump`, `chart.pump.badges`)
+        if (onPump != null && pump != null) {
+            val open = stringResource(R.string.home_pump_open)
+            laid.shape?.let { PumpTap(it, open, "pump-shape", onPump) }
+            laid.badges?.let { PumpTap(it, open, "pump-badges", onPump) }
         }
     }
 }
@@ -607,6 +618,35 @@ private fun PillButton(
 }
 
 /**
+ * A tap target over a pump element the renderer drew ([box], px in the card: the shape, the badge stack) that opens the
+ * Pump page: at least 48 dp, a ripple in the box's shape, a button for TalkBack ([label]).
+ */
+@Composable
+private fun PumpTap(
+    box: RectF,
+    label: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val d = LocalDensity.current
+    val min = with(d) { 48.dp.toPx() }
+    val w = maxOf(box.width(), min)
+    val h = maxOf(box.height(), min)
+    val haptics = rememberHaptics()
+    Box(
+        Modifier
+            .offset { IntOffset((box.centerX() - w / 2).roundToInt(), (box.centerY() - h / 2).roundToInt()) }
+            .size(with(d) { w.toDp() }, with(d) { h.toDp() })
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClickLabel = label) {
+                haptics.tick()
+                onClick()
+            }.semantics { contentDescription = label }
+            .testTag(tag),
+    )
+}
+
+/**
  * Two fingers zoom the time axis at their centroid and move it with them (one finger is the scroll's). Only the fingers
  * down in both the previous and this event count, so a finger landing or lifting never makes the centroid or the spread
  * jump. After a pinch the remaining finger pans 1:1 and, lifted, flings ([onFling], px/s) — it never zooms.
@@ -675,6 +715,10 @@ private class Laid {
     /** Where the value's number was last drawn (kept while none is): the live region's place. */
     var number by mutableStateOf<RectF?>(null)
 
+    /** A pump card's shape and badge stack: the Pump page's tap targets. */
+    var shape by mutableStateOf<RectF?>(null)
+    var badges by mutableStateOf<RectF?>(null)
+
     fun read(rec: CardLayout) {
         rec.first("chart.plot")?.box?.let { b ->
             plotW = b.width()
@@ -686,6 +730,10 @@ private class Laid {
         val box = (rec.all("value.status") + rec.all("value.pill")).firstNotNullOfOrNull { it.box }
         if (box != pill) pill = box?.let(::RectF)
         rec.first("value.number")?.box?.let { if (it != number) number = RectF(it) }
+        val s = rec.first("slot.pump")?.box
+        if (s != shape) shape = s?.let(::RectF)
+        val b = rec.first("chart.pump.badges")?.box
+        if (b != badges) badges = b?.let(::RectF)
     }
 }
 

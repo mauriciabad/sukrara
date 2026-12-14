@@ -57,6 +57,7 @@ data class LvEntry(
                 TreatmentKind.LongInsulin -> "long"
                 TreatmentKind.Carbs -> "carbs"
                 TreatmentKind.Note -> "note"
+                TreatmentKind.SiteChange -> "site"
             }
     }
 }

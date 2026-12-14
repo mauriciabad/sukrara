@@ -171,6 +171,7 @@
     <string name="home_treatment_rapid">%1$s de insulina rápida</string>
     <string name="home_treatment_long">%1$s de insulina lenta</string>
     <string name="home_treatment_carbs">%1$s de hidratos</string>
+    <string name="home_pump_open">Bomba</string>
     <string name="home_treatment_note">Nota</string>
     <!-- TalkBack: un tratamiento que registró una pluma (el icono de pluma de su fila) -->
     <string name="home_treatment_pen_source">de la pluma</string>
@@ -322,4 +323,52 @@
     <string name="banner_rings_title">¿Dónde quieres que suenen tus alarmas?</string>
     <string name="banner_rings_text">Tu bomba, su app y Sukrara pueden sonar por la misma bajada. Elige dónde quieres oírla.</string>
     <string name="banner_rings_action">Elegir</string>
+    <!-- the Pump page (docs/50 "Badges and parts", S3) -->
+    <string name="pump_no_source">No hay ninguna bomba conectada. Un cambio de equipo que anotes aquí sigue contando sus días.</string>
+    <string name="pump_from">De %1$s</string>
+    <string name="pump_source_test">la bomba de prueba</string>
+    <string name="pump_counts_bolus">la insulina activa cuenta solo los bolos</string>
+    <string name="pump_counts_net">la insulina activa cuenta lo que supera tu basal</string>
+    <string name="pump_counts_delivered">la insulina activa cuenta toda la insulina administrada</string>
+    <string name="pump_ago">hace %1$s</string>
+    <string name="pump_just_now">ahora mismo</string>
+    <string name="pump_source_carelink">CareLink</string>
+    <string name="pump_set">Equipo</string>
+    <string name="pump_pod">Pod</string>
+    <string name="pump_set_none">Aún no has anotado ningún cambio de equipo</string>
+    <string name="pump_set_since">Cambiado %1$s</string>
+    <string name="pump_set_by_pump">según la bomba</string>
+    <plurals name="pump_days_left">
+        <item quantity="one">queda %d día</item>
+        <item quantity="other">quedan %d días</item>
+    </plurals>
+    <string name="pump_due_today">cambiar hoy</string>
+    <plurals name="pump_days_late">
+        <item quantity="one">%d día de retraso</item>
+        <item quantity="other">%d días de retraso</item>
+    </plurals>
+    <string name="pump_changed_now">Cambiado ahora</string>
+    <string name="pump_30m">Hace 30 min</string>
+    <string name="pump_1h">Hace 1 h</string>
+    <string name="pump_pick">Elegir hora…</string>
+    <string name="pump_when">¿Cuándo lo pusiste?</string>
+    <string name="pump_ok">Aceptar</string>
+    <string name="pump_cancel">Cancelar</string>
+    <string name="pump_close">Cerrar</string>
+    <string name="pump_logged">Equipo cambiado %1$s · %2$s</string>
+    <string name="pump_change">Cambiar</string>
+    <string name="pump_undo">Deshacer</string>
+    <string name="pump_which_set">¿Qué equipo?</string>
+    <string name="pump_parts">Partes</string>
+    <string name="pump_sets_title">Equipos que uso</string>
+    <plurals name="pump_days">
+        <item quantity="one">%d día</item>
+        <item quantity="other">%d días</item>
+    </plurals>
+    <string name="pump_own_days">Tu equipo dura</string>
+    <string name="pump_new_is">Un equipo nuevo es</string>
+    <string name="pump_new_last">El mismo que la última vez</string>
+    <string name="pump_new_default">Siempre el predeterminado</string>
+    <string name="pump_default">Equipo predeterminado</string>
+    <string name="pump_settings">Ajustes de la bomba de insulina</string>
 </resources>

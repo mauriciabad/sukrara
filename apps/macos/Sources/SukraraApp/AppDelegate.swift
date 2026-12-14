@@ -41,6 +41,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.graph = GraphConfig.load(from: store, wearer: nil)
         model.menubarStyle = MenubarStyle(store: store)
         model.widgetGraph = GraphConfig.load(from: store, wearer: nil, place: .widget)
+        model.setConfig = SetConfig(store: store)
+        model.pumpUser = store.value(MacSettings.pumpUser)
         if model.lan != nil || model.nightscout != nil {
             secrets = services.secrets
             lanSecret = JugglucoModel.secret(secrets)
@@ -158,6 +160,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         contextMenu.openAbout = { [weak windows] in windows?.openAbout() }
         contextMenu.openTreatments = { [weak windows] in windows?.openTreatments() }
         contextMenu.openReport = { [weak windows] in windows?.openReport() }
+        contextMenu.openPump = { [weak windows] in windows?.openPump() }
+        contextMenu.setChangedNow = { [weak windows] in windows?.setChangedNow() }
+        contextMenu.pumpLinked = { [weak model] in model?.pumpLinked ?? false }
         var links = PanelLinks(
             setup: windows.setup, treatments: windows.treatments,
             openSetup: { [weak self] in self?.fromPanel { $0.openSetup() } },
@@ -167,6 +172,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             openReport: { [weak self] in self?.fromPanel { $0.openReport() } },
             openSettings: { [weak self] in self?.fromPanel { $0.openSettings() } },
             openSettingsPane: { [weak self] pane in self?.fromPanel { $0.openSettings(pane: pane) } })
+        links.openPump = { [weak self] in self?.fromPanel { $0.openPump() } }
+        links.setChangedNow = { [weak self] in self?.fromPanel { $0.setChangedNow() } }
         links.updateSukrara = { [weak model] in
             guard let model else { return }
             if let updates = model.updates {
@@ -401,6 +408,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.libreLinkUpConfig = libreLinkUpConfig
         model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
+        model.setConfig = SetConfig(store: store)
+        model.pumpUser = store.value(MacSettings.pumpUser)
         shortcut?.set(on: store.value(MacSettings.readAloudShortcut))
     }
 

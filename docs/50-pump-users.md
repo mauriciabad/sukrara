@@ -955,6 +955,34 @@ rows; the help guide.
 | A dashed ▼ outline for an unconfirmed bolus; a plate with a portion dot, dots at three sizes, a bowl for meal sizes | the pile reads as "not one dose yet"; "usual" equalled a normal carbs dot, the bowl was unreadable at chart size (the owner picked the level) |
 | Alert ticks or icons along the plot's top edge, every alert by severity | only what the curve can't show, on the treatment row where the eye already looks for events |
 
+**S3, the set (part one landed: the treatment kind, *Changed now*, the Pump page; reminders and the reservoir prompt
+still to come):** *Set changed* is a treatment kind (`site`, with `st` the type and `sd` its length in days:
+[SPEC §1](../contracts/treatments/SPEC.md), treatment format 2 on both apps); the set's rules are
+[`sets.json`](../contracts/pump/sets.json) and [`cases/sets.json`](../contracts/pump/cases/sets.json) on both apps;
+the Pump page opens from the card's shape and badges. Decided for her:
+
+- **A kind of its own, not a note:** it carries a type and a length, syncs and uploads as what it is (Nightscout's
+  `Site Change`, which its CAGE pill, AAPS and LoopFollow read: [Nightscout care portal](https://nightscout.github.io/nightscout/setup_variables/)),
+  and its edit and undo are the list's. It is never a chart mark nor the last treatment (the badge says it), never in
+  the LibreView upload or the CSV export (no record for it there) and not yet on Tidepool (its `deviceEvent` `prime`
+  with `primeTarget: cannula` fits: later).
+- **The entry records the length she had then** (`sd`), so a later change of *Sets I use* never moves an old set's due
+  day; a missing type takes the one a change would record now.
+- **The pump's own change and her tap are one change within 6 h** (the pump's time, her type): a 780G reports a fill
+  of the cannula minutes after she inserts the set; a tap a day later is a new set.
+- **Sets I use per maker** (MiniMed 3-day / Extended / 2-day, MiniMed Fit 7-day patch, Omnipod pod, Tandem Mobi 3-day /
+  tubeless, t:slim, Medtrum patch, Accu-Chek; any other: every type) plus her own length (1–30 days); with nothing
+  ticked the maker's first, so one type is never asked.
+- **The Pump page holds Sets I use and *A new set is*** until Settings › Pump (S2) exists; its *Pump settings* link
+  appears when that page does. It is reachable without a notification: the shape and the badge stack are buttons,
+  and the card's TalkBack actions add *Pump*.
+- **A follower allowed to add treatments** gets the *Set changed* chip while the wearer's pump is shared (P1) or once
+  the wearer's log has a set change; the entry syncs back like any writer's, and every follower's badge (P1's pump
+  card) counts from it.
+- **Not yet:** the set's reminders (the sensor's list reused: the due evening at 20:00 and once more the next evening,
+  each with *Changed now*, snooze and turn off), the reservoir-jump prompt (`refill`, `first` and `jump` in the cases are
+  ready for it), and the Mac's prompt once it has a pump source.
+
 ## Decisions for the owner
 
 None open. Round 17 settled the last ones (the boluses in slot 2, the extended bolus's floor stretch, the meal-size

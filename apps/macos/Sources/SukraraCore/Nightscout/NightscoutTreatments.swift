@@ -212,6 +212,8 @@ public enum NightscoutTreatments {
             d["carbs"] = t.a
         case .note:
             d["eventType"] = "Note"
+        case .site:
+            d["eventType"] = "Site Change"
         }
         let long = t.k == .long ? "Long-acting insulin \(units(t.a)) U" : nil
         let notes = [long, t.n.isEmpty ? nil : t.n].compactMap { $0 }

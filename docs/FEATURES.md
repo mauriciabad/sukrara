@@ -2007,6 +2007,24 @@ the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   to her own glucose and she hasn't answered (*Where should your alarms ring?*: *Choose* opens the page, close / *Not
   Now* for good). An alert her preset quiets says *Without sound (Alert sources)* in its row's summary.
 
+- **The set: *Set changed*, *Changed now* and the Pump page** (S3; contracts/pump/sets.json + cases/sets.json, Android
+  `PumpSets` / Mac `PumpSets`; contracts/treatments SPEC §1 "Set changed entries", treatment format 2): a set, pod or
+  patch going in is a treatment kind of its own (`site`, with its type and its length in days), synced to followers
+  and the Mac, uploaded to Nightscout as `Site Change` (never to LibreView or Tidepool, never in the CSV export, never
+  a chart mark or the last treatment; the treatment lists show it with the set's icon: "Set changed · Extended, 7
+  days"). The site badge counts from the newest of the pump's own change and her entries (an entry within 6 h of the
+  pump's is the same change: the pump's time, her type), so *Changed now* on the phone resets the badge on every card
+  of the phone and of the Mac it syncs to; a reservoir alone never moves the set's clock. Ways to say it: *Add
+  treatment* › the *Set changed* chip (with two or more types she uses, the type chips under it, the one *A new set
+  is* picks already on; a note typed alone is the set's), the Pump page's *Changed now* with *30 min ago*, *1 h ago*,
+  *Pick a time…*, the Mac's menu, a follower allowed to add treatments (its *Add treatment* shows the chip once the
+  wearer's log has a set change). The **Pump page** opens from a tap on the card's shape or its parts' badges (and
+  the card's TalkBack action *Pump*): where the data comes from, what active insulin counts and how old it is; the set
+  with its type, days left / due today / days late and when it changed; the other parts as the card's badges say them;
+  *Sets I use* (the pump maker's types, then her own with its length: one type is never asked), *A new set is* (the
+  same as last time / always the default, and the default). The confirmation under *Changed now* names the time and
+  type ("Set changed 20:14 · Extended, 7 days") with *Change* (two or more types) and *Undo*.
+
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
 Sukrara never commands (the floor line's stretches and the area are history: a stretch ends where the pump's state
@@ -2035,8 +2053,13 @@ automatic and that is fresh: it comes back by itself when automation leaves auto
 pauses or stops, or the pump data or its automation state gets old; the high alert itself rings throughout and keeps its
 Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;
 *Unmute* / *Alert me anyway* lift it); automatic doses have no quiet to leave. A badge's warning or error leaves when the part changes: a new set or pod (the pump's
-change event; S3 adds *Changed now*), a full reservoir, a charged or new battery; a charging battery is never a warning.
-Until then the badge only says it (no pill, no prompt; the reminders are S3's). The treatment row's pump marks are history too: an
+change event, or *Changed now* / *Set changed* from any of its places), a full reservoir, a charged or new battery; a
+charging battery is never a warning. Until then the badge only says it (no pill; the set's reminders and the
+reservoir-jump prompt are still to come). A logged set change leaves with *Undo* on its confirmation, a swipe or
+*Delete* in the treatment lists (the set's clock goes back to the change before), *Change* or the entry's edit sheet
+(its type and time; *Edit set change*); *Sets I use* and *A new set is* change only what the next change records (a
+logged change keeps the length it had). No pump known (no source, *I use an insulin pump* off, no set change in the
+last month): no *Set changed* chip; the Pump page itself opens only from a pump card. The treatment row's pump marks are history too: an
 unconfirmed bolus's pile stays until the pump says what happened (a confirmed bolus becomes her ▼ treatment and the
 pile goes; nothing to undo in Sukrara, nothing it quiets), a meal's level icon and an alarm's icon scroll out of the
 window with time (scrolling back shows them; *Now* returns); an alarm's own way out is on the pump (its pill above). Every

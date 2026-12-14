@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.PenReadAt
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
@@ -24,6 +25,7 @@ import app.mauri.sukrara.graph.stats.Bands
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -59,8 +61,22 @@ class TreatmentsModule(
     val pen: () -> DialogPen? = { null },
     /** The newest pen read on this phone (the kinds' order), null without pens or reads; a function: pens are built later. */
     private val newestPenRead: suspend () -> PenReadAt? = { null },
+    /** THE pump hub's state: whether she has a pump and its maker (the set's types). */
+    pump: StateFlow<PumpState> = MutableStateFlow(PumpState()),
 ) {
     val log = TreatmentLog(repository, sync, clock)
+
+    /** *Set changed*: what a change records now and the writes (*Changed now*, *Add treatment* › *Set changed*). */
+    val sets =
+        SetCare(
+            log,
+            pump,
+            GraphSettings.pumpLook(settings).map { it.sets },
+            settings.flow(GraphSettings.Pump.User),
+            repository.since(clock.now().minusSeconds(SetCare.RECENT_S)),
+            scope,
+            ::canAdd,
+        )
 
     /** Seconds the quick dialog stays over the lock screen (schema `lock.treatmentTime`). */
     val lockSeconds: StateFlow<Double> = settings.flow(LockTreatmentTime).stateIn(scope, SharingStarted.Eagerly, LockTreatmentTime.default)
@@ -105,7 +121,7 @@ class TreatmentsModule(
         at: Instant?,
     ): Saved? {
         if (!canAdd()) return null
-        val changed = original.copy(amount = entry.amount, note = entry.note, at = at ?: clock.now())
+        val changed = original.copy(amount = entry.amount, note = entry.note, at = at ?: clock.now(), site = entry.site ?: original.site)
         val previous = scope.async { runCatching { log.edit(changed) }.getOrNull() }
         return Saved { scope.launch { runCatching { previous.await()?.let { log.undo(it) } } } }
     }

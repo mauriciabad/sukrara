@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.share.owner.usecase
 
+import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
@@ -128,6 +129,7 @@ object TreatmentWire {
             TreatmentKind.LongInsulin to "long",
             TreatmentKind.Carbs to "carbs",
             TreatmentKind.Note to "note",
+            TreatmentKind.SiteChange to "site",
         )
 
     fun toPayload(r: TreatmentRecord): TreatmentPayload {
@@ -145,6 +147,8 @@ object TreatmentWire {
             primed = pen?.get("pr")?.jsonPrimitive?.doubleOrNull,
             pen = pen?.get("pen")?.jsonPrimitive?.contentOrNull,
             penDoses = pen?.get("pd") as? JsonArray,
+            siteType = t.site?.type,
+            siteDays = t.site?.days,
         )
     }
 
@@ -158,6 +162,7 @@ object TreatmentWire {
             modifiedAt = Instant.ofEpochMilli(p.u),
             deleted = p.deleted,
             origin = TreatmentOrigin.entries.firstOrNull { it.wire == p.origin } ?: TreatmentOrigin.Follower,
+            site = if (p.kind == "site") SiteSet(p.siteType, p.siteDays) else null,
         )
 
     /**

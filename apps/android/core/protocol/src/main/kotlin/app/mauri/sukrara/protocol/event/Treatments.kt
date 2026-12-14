@@ -19,7 +19,8 @@ import kotlinx.serialization.json.put
 /**
  * A treatment entry (contracts/treatments/SPEC.md §1 without `lv`; PROTOCOL-v2 §Treatments). [u] = merge version (ms),
  * [origin] = `phone` | `mac` | `follower`. Pen entries carry [primed], [pen] and [penDoses] exactly as received: every
- * publisher and receiver keeps them unchanged, so the doses stay raw JSON.
+ * publisher and receiver keeps them unchanged, so the doses stay raw JSON. *Set changed* entries (`site`) carry
+ * [siteType] (`st`) and [siteDays] (`sd`).
  */
 data class TreatmentPayload(
     val id: String,
@@ -33,6 +34,8 @@ data class TreatmentPayload(
     val primed: Double? = null,
     val pen: String? = null,
     val penDoses: JsonArray? = null,
+    val siteType: String? = null,
+    val siteDays: Int? = null,
 ) {
     /** Health data: never in logs. */
     override fun toString() = "TreatmentPayload($id, $kind${if (deleted) ", deleted" else ""})"
@@ -42,12 +45,14 @@ data class TreatmentPayload(
 }
 
 object TreatmentCodec {
-    val KINDS = setOf("rapid", "long", "carbs", "note")
+    val KINDS = setOf("rapid", "long", "carbs", "note", "site")
     const val ORIGIN_FOLLOWER = "follower"
     private val UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     private const val NOTE_MAX_BYTES = 100
     private const val PEN_MAX_BYTES = 32
     private const val DOSES_MAX = 20
+    private const val SITE_TYPE_MAX_BYTES = 32
+    private val SITE_DAYS = 1..30
 
     fun encode(tr: TreatmentPayload): String =
         buildJsonObject {
@@ -63,6 +68,10 @@ object TreatmentCodec {
             tr.primed?.let { put("pr", amount(it)) }
             tr.pen?.let { put("pen", it) }
             tr.penDoses?.let { put("pd", it) }
+            if (tr.kind == "site") {
+                tr.siteType?.let { put("st", it) }
+                tr.siteDays?.let { put("sd", it) }
+            }
         }.toString()
 
     /** Whole amounts go out as integers (`"a":8`), fractional ones as decimals (`"a":8.5`). */
@@ -82,6 +91,15 @@ object TreatmentCodec {
         if (primed != null && primed < 0) throw InvalidPayload("negative pr")
         val pen = if ("pen" in o) o.string("pen") ?: throw InvalidPayload("pen must be a string") else null
         if (pen != null && pen.toByteArray().size > PEN_MAX_BYTES) throw InvalidPayload("pen longer than 32 bytes")
+        val siteType = if (kind == "site" && "st" in o) o.string("st") ?: throw InvalidPayload("st must be a string") else null
+        if (siteType != null && siteType.toByteArray().size > SITE_TYPE_MAX_BYTES) throw InvalidPayload("st longer than 32 bytes")
+        val siteDays =
+            if (kind == "site" && "sd" in o) {
+                o.numberOrNull("sd")?.takeIf { it == Math.floor(it) && it.toInt() in SITE_DAYS }?.toInt()
+                    ?: throw InvalidPayload("sd must be whole days 1-30")
+            } else {
+                null
+            }
         return TreatmentPayload(
             id = id,
             kind = kind,
@@ -94,6 +112,8 @@ object TreatmentCodec {
             primed = primed,
             pen = pen,
             penDoses = o["pd"]?.let(::doses),
+            siteType = siteType,
+            siteDays = siteDays,
         )
     }
 

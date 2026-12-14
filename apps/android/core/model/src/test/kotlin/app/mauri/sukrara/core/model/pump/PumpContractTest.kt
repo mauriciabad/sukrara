@@ -283,6 +283,103 @@ class PumpContractTest {
         }
     }
 
+    @Test
+    fun `the set`() {
+        val d = doc("cases/sets.json")
+        val catalog = doc("sets.json")
+        assertEquals(catalog.getValue("types").jsonArray.map { it.jsonObject.s("id") }, PumpSets.TYPES.map { it.id })
+        for (t in catalog.getValue("types").jsonArray.map { it.jsonObject }) {
+            val mine = PumpSets.type(t.s("id"))!!
+            assertEquals(t.s("id"), t.s("look"), mine.look.id)
+            assertEquals(t.s("id"), t.opt("days")?.jsonPrimitive?.int, mine.days)
+        }
+        assertEquals(
+            catalog.getValue("makers").jsonArray.map { m ->
+                m.jsonObject.s("model") to
+                    m.jsonObject
+                        .getValue("types")
+                        .jsonArray
+                        .map { it.jsonPrimitive.content }
+            },
+            PumpSets.MAKERS,
+        )
+
+        fun JsonObject.ids(key: String) = getValue(key).jsonArray.map { it.jsonPrimitive.content }
+        for (c in d.cases("offered")) assertEquals(c.name(), c.ids("expect"), PumpSets.offered(c.s("model")))
+        for (c in d.cases("mine")) assertEquals(c.name(), c.ids("expect"), PumpSets.mine(c.ids("chosen"), c.s("model")))
+        for (c in d.cases("next")) {
+            assertEquals(c.name(), c.s("expect"), PumpSets.next(c.ids("mine"), SetNew.of(c.s("rule")), c.s("default")!!, c.s("last")))
+        }
+        for (c in d.cases("site")) {
+            val parts =
+                c.getValue("parts").jsonArray.map { it.jsonObject }.map { p ->
+                    PumpPart(
+                        PartKind.Site,
+                        SiteLook.of(p.s("look")),
+                        p.s("type"),
+                        p.opt("lifeDays")?.jsonPrimitive?.int,
+                        p.getValue("start").jsonPrimitive.long,
+                        PartBy.of(p.s("by"))!!,
+                    )
+                }
+            val entries =
+                c.getValue("entries").jsonArray.map { it.jsonObject }.map { e ->
+                    SiteEntry(
+                        e.getValue("t").jsonPrimitive.long,
+                        e.s("type"),
+                        e.opt("days")?.jsonPrimitive?.int,
+                        PartBy.of(e.s("by"))!!,
+                        e.opt("deleted")?.jsonPrimitive?.boolean ?: false,
+                    )
+                }
+            val got =
+                PumpSets.site(
+                    parts,
+                    entries,
+                    c.getValue("now").jsonPrimitive.long,
+                    c.s("fallback")!!,
+                    c.getValue("ownDays").jsonPrimitive.int,
+                )
+            val e = c.opt("expect")?.jsonObject
+            if (e == null) {
+                assertNull(c.name(), got)
+            } else {
+                val want =
+                    PumpPart(
+                        PartKind.Site,
+                        SiteLook.of(e.s("look")),
+                        e.s("type"),
+                        e.getValue("lifeDays").jsonPrimitive.int,
+                        e.getValue("start").jsonPrimitive.long,
+                        PartBy.of(e.s("by"))!!,
+                    )
+                assertEquals(c.name(), want, got)
+            }
+        }
+        for (c in d.cases("refill")) {
+            val got =
+                PumpSets.refillAsk(
+                    c.getValue("now").jsonPrimitive.long,
+                    c.getValue("refill").jsonPrimitive.long,
+                    c.opt("site")?.jsonPrimitive?.long,
+                    c.opt("asked")?.jsonPrimitive?.long,
+                )
+            assertEquals(c.name(), c.getValue("expect").jsonPrimitive.boolean, got)
+        }
+        for (c in d.cases("first")) {
+            assertEquals(
+                c.name(),
+                c.s("expect"),
+                PumpSets.first(c.opt("typeDays")?.jsonPrimitive?.int, c.opt("left")?.jsonPrimitive?.int).id,
+            )
+        }
+        for (c in d.cases(
+            "jump",
+        )) {
+            assertEquals(c.name(), c.getValue("expect").jsonPrimitive.boolean, PumpSets.jumped(c.d("before"), c.d("after")))
+        }
+    }
+
     /** The card's English duration words (values/strings.xml), as the sensor badge writes a time left. */
     private val words = DurationWords("%1\$dm", "%1\$dh", "%1\$dh %2\$dm", "%1\$dd", "%1\$d min", "%1\$d h", "%1\$d h %2\$d min")
 

@@ -82,6 +82,9 @@ public enum GlucoseCsv {
                 f[9] = String(Int64(tr.a.rounded()))
             case .note:
                 f = row(tr.t, "6")
+            case .site:
+                // LibreView's export has no record for a set change (contracts/treatments/SPEC.md)
+                continue
             }
             f[13] = textCell(tr.n)
             f[21] = tr.o.rawValue

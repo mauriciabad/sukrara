@@ -243,4 +243,18 @@
     <string name="live_on_for">Desde hace</string>
     <string name="live_pump">Bomba</string>
     <string name="live_line_stopped">Bomba parada</string>
+    <!-- the set (docs/50 "The infusion set"): Sets I use's types, the Set changed entry -->
+    <string name="pump_set_changed">Equipo cambiado</string>
+    <string name="pump_set_set3">Equipo de 3 días</string>
+    <string name="pump_set_set2">Equipo de 2 días</string>
+    <string name="pump_set_extended">Extended</string>
+    <string name="pump_set_tubeless">Equipo sin tubo</string>
+    <string name="pump_set_pod">Pod</string>
+    <string name="pump_set_patch">Parche</string>
+    <string name="pump_set_patch7">Parche de 7 días</string>
+    <string name="pump_set_own">El tuyo</string>
+    <plurals name="pump_set_named">
+        <item quantity="one">%1$s, %2$d día</item>
+        <item quantity="other">%1$s, %2$d días</item>
+    </plurals>
 </resources>

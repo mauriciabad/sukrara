@@ -40,6 +40,9 @@ data class CardModel(
 ) {
     val latest: GlucosePoint? by lazy { readings.maxByOrNull { it.t } }
 
+    /** The entries the card draws and names: a *Set changed* entry is the site badge's, never a mark or the last treatment. */
+    val marks: List<Treatment> by lazy { treatments.filter { it.kind != TreatmentKind.SiteChange } }
+
     fun metrics(
         spec: RingSpec,
         bands: Bands,
@@ -86,6 +89,7 @@ val TreatmentKind.id: String
             TreatmentKind.LongInsulin -> "long"
             TreatmentKind.Carbs -> "carbs"
             TreatmentKind.Note -> "note"
+            TreatmentKind.SiteChange -> "site"
         }
 
 /**

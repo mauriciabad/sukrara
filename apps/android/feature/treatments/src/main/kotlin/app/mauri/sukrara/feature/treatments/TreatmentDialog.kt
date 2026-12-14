@@ -19,6 +19,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -82,6 +84,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -92,8 +95,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import app.mauri.sukrara.core.model.Durations
+import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.pump.SetChoice
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
@@ -107,12 +112,14 @@ import app.mauri.sukrara.designsystem.time.LengthWheel
 import app.mauri.sukrara.designsystem.time.nearestIndex
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.TreatmentKindLabel
 import app.mauri.sukrara.graph.TreatmentKindMark
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import app.mauri.sukrara.core.designsystem.R as DsR
+import app.mauri.sukrara.core.graph.R as GraphR
 
 /**
  * What the form holds while the person types: the three amounts and the note as typed (after the input filters)
@@ -130,6 +137,10 @@ class TreatmentFormState(
     ago: Int? = null,
     /** Editing one stored entry of this kind (home's list): one amount field and its note, one entry; null = adding. */
     val editing: TreatmentKind? = null,
+    site: Boolean = false,
+    siteType: String? = null,
+    /** An edited *Set changed* entry's length as recorded (kept while its type stays). */
+    private val siteDays: Int? = null,
 ) {
     internal val rapidText = TextFieldState(rapid)
     internal val longText = TextFieldState(long)
@@ -150,6 +161,23 @@ class TreatmentFormState(
         set(value) = noteText.put(value)
     var at by mutableStateOf(at)
 
+    /** *Set changed* is on (adding), and its type (null = what [sets] picks). */
+    var site by mutableStateOf(site)
+    var siteType by mutableStateOf(siteType)
+
+    /** What a set change records now (the dialog's host sets it); null = no pump known: no *Set changed*. */
+    var sets by mutableStateOf<SetChoice?>(null)
+
+    /** The *Set changed* entry the form makes, its length as she has it now (an edit keeps the recorded one). */
+    private fun siteSet(): SiteSet {
+        val c = sets
+        val type = siteType ?: c?.next
+        val keep = editing == TreatmentKind.SiteChange && siteDays != null && type == initialType
+        return SiteSet(type, if (keep) siteDays else type?.let { c?.days(it) } ?: siteDays)
+    }
+
+    private val initialType = siteType
+
     /** Minutes before the moment of saving (the *Minutes ago* mode) instead of [at]; null = not relative. */
     var ago by mutableStateOf(ago)
 
@@ -160,14 +188,24 @@ class TreatmentFormState(
     val entries: List<NewEntry>?
         get() =
             when (editing) {
-                null -> TreatmentForm.entries(rapid, long, carbs, note)
+                null -> TreatmentForm.entries(rapid, long, carbs, note)?.let(::withSite)
                 TreatmentKind.RapidInsulin -> TreatmentForm.edited(editing, rapid, note)
                 TreatmentKind.LongInsulin -> TreatmentForm.edited(editing, long, note)
                 TreatmentKind.Carbs -> TreatmentForm.edited(editing, carbs, note)
                 TreatmentKind.Note -> TreatmentForm.edited(editing, "", note)
+                TreatmentKind.SiteChange -> listOf(NewEntry(TreatmentKind.SiteChange, 0.0, note.trim(), siteSet()))
             }
+
+    /** Adding with *Set changed* on: its entry too; a note typed alone is the set's (where it went in). */
+    private fun withSite(list: List<NewEntry>): List<NewEntry> {
+        if (!site || sets == null) return list
+        val entry = NewEntry(TreatmentKind.SiteChange, 0.0, site = siteSet())
+        val only = list.singleOrNull()
+        return if (only?.kind == TreatmentKind.Note) listOf(entry.copy(note = only.note)) else list + entry
+    }
+
     val canSave: Boolean get() = entries?.isNotEmpty() == true
-    val hasInput: Boolean get() = listOf(rapid, long, carbs, note).any { it.isNotBlank() }
+    val hasInput: Boolean get() = listOf(rapid, long, carbs, note).any { it.isNotBlank() } || site
 
     /** Takes every field of [other] (a kept draft, or an empty form for *Discard*). */
     fun fill(other: TreatmentFormState) {
@@ -177,12 +215,27 @@ class TreatmentFormState(
         note = other.note
         at = other.at
         ago = other.ago
+        site = other.site
+        siteType = other.siteType
     }
 
     companion object {
         val Saver: Saver<TreatmentFormState, Any> =
             listSaver(
-                save = { listOf(it.rapid, it.long, it.carbs, it.note, it.at?.toEpochMilli(), it.ago, it.editing?.name) },
+                save = {
+                    listOf(
+                        it.rapid,
+                        it.long,
+                        it.carbs,
+                        it.note,
+                        it.at?.toEpochMilli(),
+                        it.ago,
+                        it.editing?.name,
+                        it.site,
+                        it.siteType,
+                        it.siteDays,
+                    )
+                },
                 restore = {
                     TreatmentFormState(
                         it[0] as String,
@@ -192,6 +245,9 @@ class TreatmentFormState(
                         (it[4] as Long?)?.let(Instant::ofEpochMilli),
                         it[5] as Int?,
                         (it[6] as String?)?.let(TreatmentKind::valueOf),
+                        it[7] as Boolean,
+                        it[8] as String?,
+                        it[9] as Int?,
                     )
                 },
             )
@@ -209,6 +265,9 @@ class TreatmentFormState(
                 note = t.note,
                 at = t.at,
                 editing = t.kind,
+                site = t.kind == TreatmentKind.SiteChange,
+                siteType = t.site?.type,
+                siteDays = t.site?.days,
             )
         }
     }
@@ -315,7 +374,7 @@ fun TreatmentDialogContent(
         entrance()
         runCatching {
             when (kind) {
-                TreatmentKind.Note -> noteFocus
+                TreatmentKind.Note, TreatmentKind.SiteChange -> noteFocus
                 TreatmentKind.Carbs -> carbsFocus
                 TreatmentKind.LongInsulin -> longFocus
                 TreatmentKind.RapidInsulin -> first
@@ -364,7 +423,7 @@ fun TreatmentDialogContent(
                     )
                 }
             }
-            if (form.editing != TreatmentKind.Note) {
+            if (form.editing != TreatmentKind.Note && form.editing != TreatmentKind.SiteChange) {
                 Spacer(Modifier.height(GAP))
                 if (stacked || form.editing != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { fields(Modifier.fillMaxWidth()) }
@@ -372,6 +431,7 @@ fun TreatmentDialogContent(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { fields(Modifier.weight(1f)) }
                 }
             }
+            SiteRow(form)
             Spacer(Modifier.height(GAP))
             NoteField(form, onDone = { save() }, modifier = Modifier.fillMaxWidth().focusRequester(noteFocus).testTag("treatment-note"))
             penLine?.let { line -> Box(Modifier.padding(top = GAP)) { line() } }
@@ -581,6 +641,49 @@ private fun NoteField(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         onKeyboardAction = { onDone() },
     )
+}
+
+/**
+ * *Set changed* (docs/50 "The infusion set"), while a pump is known ([TreatmentFormState.sets]): adding, a filter chip
+ * with the set's mark (on = a *Set changed* entry at the form's time); with two or more types she uses, the type chips
+ * under it, the one *A new set is* picks already on. Editing a set change: its type chips only (one type: nothing).
+ */
+@Composable
+private fun SiteRow(form: TreatmentFormState) {
+    val c = form.sets ?: return
+    val editing = form.editing == TreatmentKind.SiteChange
+    if (form.editing != null && !editing) return
+    val haptics = rememberHaptics()
+    val res = LocalContext.current.resources
+    Column(Modifier.padding(top = GAP)) {
+        if (!editing) {
+            FilterChip(
+                selected = form.site,
+                onClick = {
+                    haptics.tick()
+                    form.site = !form.site
+                },
+                label = { Text(stringResource(GraphR.string.pump_set_changed)) },
+                leadingIcon = { TreatmentKindMark("site", size = 16.dp) },
+                modifier = Modifier.testTag("treatment-site"),
+            )
+        }
+        Reveal(c.asks && (form.site || editing)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { isTraversalGroup = true }) {
+                val picked = form.siteType ?: c.next
+                for (type in c.types) {
+                    FilterChip(
+                        selected = type == picked,
+                        onClick = {
+                            haptics.tick()
+                            form.siteType = type
+                        },
+                        label = { Text(SetText.named(res, type, null, c.ownDays)) },
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** No line breaks and at most [TreatmentForm.NOTE_BYTES] bytes. */
@@ -981,6 +1084,7 @@ private fun editTitle(kind: TreatmentKind?): Int =
         TreatmentKind.LongInsulin -> R.string.treatment_edit_long
         TreatmentKind.Carbs -> R.string.treatment_edit_carbs
         TreatmentKind.Note -> R.string.treatment_edit_note
+        TreatmentKind.SiteChange -> R.string.treatment_edit_site
     }
 
 private const val STACK_FONT_SCALE = 1.3f

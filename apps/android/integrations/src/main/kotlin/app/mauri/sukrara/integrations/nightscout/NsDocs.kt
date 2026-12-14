@@ -173,6 +173,11 @@ object NsDocs {
                 TreatmentKind.Note -> {
                     put("eventType", "Note")
                 }
+
+                // Nightscout's CAGE, AAPS and LoopFollow read the set's age from it (contracts/treatments SPEC §1)
+                TreatmentKind.SiteChange -> {
+                    put("eventType", "Site Change")
+                }
             }
             val long = if (t.kind == TreatmentKind.LongInsulin) "Long-acting insulin ${units(t.amount)} U" else null
             val notes = listOfNotNull(long, t.note.ifBlank { null })
@@ -248,6 +253,7 @@ object NsDocs {
                 TreatmentKind.RapidInsulin -> "insulin"
                 TreatmentKind.Carbs -> "carbs"
                 TreatmentKind.LongInsulin, TreatmentKind.Note -> "notes"
+                TreatmentKind.SiteChange -> "site"
             }
         val ourNotes = treatment(t, "", ZoneOffset.UTC)["notes"]?.jsonPrimitive?.contentOrNull
         return docs
@@ -262,6 +268,7 @@ object NsDocs {
                 when (t.kind) {
                     TreatmentKind.RapidInsulin -> d.number("insulin")?.let { abs(it - t.amount) <= 0.01 } == true
                     TreatmentKind.Carbs -> d.number("carbs")?.let { abs(it - t.amount) <= 0.5 } == true
+                    TreatmentKind.SiteChange -> d.text("eventType") == "Site Change"
                     else -> d.text("eventType") == "Note" && ourNotes != null && d.text("notes")?.trim() == ourNotes
                 }
             }.minByOrNull { d -> abs(d.time()!!.epochSecond - t.at.epochSecond) }

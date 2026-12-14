@@ -156,9 +156,10 @@ public struct PumpCard: Sendable, Equatable, Codable {
     /// The card's pump input from the pump hub's state at `now` (`PumpState.now`: the rate and flow, her usual, her
     /// typical peak, the overrides, the bolus now, the source's freshness, the parts); nil = no pump source, or nothing
     /// heard yet. `boluses` = her boluses (time, units) of the last 7 days: insulin's time left counts them in her
-    /// average daily dose.
+    /// average daily dose; `sites` = her *Set changed* entries (the site's clock, `PumpSets.site`).
     public static func of(
-        _ state: PumpState, now: Int64, params: PumpParams = PumpParams(), boluses: [(t: Int64, units: Double)] = []
+        _ state: PumpState, now: Int64, params: PumpParams = PumpParams(), boluses: [(t: Int64, units: Double)] = [],
+        sites: [SiteEntry] = []
     ) -> PumpCard? {
         guard let src = state.source, let st = state.status, let n = state.now(now, params: params) else { return nil }
         let b = n.bolus
@@ -186,7 +187,7 @@ public struct PumpCard: Sendable, Equatable, Codable {
             states: n.overrides.map { Self.state($0, modes: n.modes, automation: st.automation?.name) },
             alarm: n.alarm?.kind, stale: stale, lost: PumpFresh.lostAfterS(stale),
             chart: PumpFloor.chart(state, now: now), automation: st.automation?.state, automationT: st.automation?.t,
-            parts: parts(state, now: now, params: params, boluses: boluses))
+            parts: parts(state, now: now, params: params, boluses: boluses, sites: sites))
     }
 
     /// The next moment after `now` a card of `card` changes by itself without new pump data (Android
@@ -208,9 +209,11 @@ public struct PumpCard: Sendable, Equatable, Codable {
     /// site's days (its type's life from the day it went in, `PumpDays`), insulin left with the sooner of her supply at
     /// her average daily dose and its own life (a cartridge's, else a pod's), the pump's battery with its drop since the
     /// part's start (a new or charged battery is full), the controller phone's battery; each with the pump's own level
-    /// from its uncleared alarms. Insulin's and the battery's time count from the status's own time.
+    /// from its uncleared alarms. Insulin's and the battery's time count from the status's own time. The site is
+    /// `PumpSets.site` over the source's site parts and her `sites` entries (a *Set changed* resets it).
     public static func parts(
-        _ state: PumpState, now: Int64, params: PumpParams = PumpParams(), boluses: [(t: Int64, units: Double)] = []
+        _ state: PumpState, now: Int64, params: PumpParams = PumpParams(), boluses: [(t: Int64, units: Double)] = [],
+        sites: [SiteEntry] = []
     ) -> [Part] {
         guard let st = state.status else { return [] }
         var newest: [PartKind: PumpPart] = [:]
@@ -220,7 +223,10 @@ public struct PumpCard: Sendable, Equatable, Codable {
             error.contains(where: alarms.contains) ? .error : warning.contains(where: alarms.contains) ? .warning : nil
         }
         var out: [Part] = []
-        let site = newest[.site]
+        let site = PumpSets.site(
+            parts: state.parts, entries: sites, now: now,
+            fallback: PumpSets.next(config: params.sets, model: st.model, entries: sites),
+            ownDays: params.sets.ownDays)
         if let site, let life = site.lifeDays {
             out.append(
                 Part(

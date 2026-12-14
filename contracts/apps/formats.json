@@ -21,11 +21,11 @@
     {
       "format": "treatment",
       "name": "Treatments",
-      "version": 1,
+      "version": 2,
       "spec": "contracts/treatments/SPEC.md",
       "apps": ["android", "mac"],
       "reads": "current",
-      "carries": "the treatment events (kind 30078, PROTOCOL-v2 'Treatments') of the wearer's log and of each writer",
+      "carries": "the treatment events (kind 30078, PROTOCOL-v2 'Treatments') of the wearer's log and of each writer (2: the site kind, Set changed, with its type and length)",
       "frozen": {
         "content": ["v", "id"]
       }

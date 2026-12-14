@@ -81,6 +81,7 @@ import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.Freshness
+import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.TreatmentKindBadge
 import app.mauri.sukrara.graph.TreatmentMarks
 import app.mauri.sukrara.graph.ValueGlyphs
@@ -413,6 +414,10 @@ internal fun treatmentLabel(
 
         TreatmentKind.Note -> {
             t.note.trim().ifEmpty { stringResource(R.string.home_treatment_note) }
+        }
+
+        TreatmentKind.SiteChange -> {
+            SetText.entry(LocalContext.current.resources, t.site)
         }
     }
 }

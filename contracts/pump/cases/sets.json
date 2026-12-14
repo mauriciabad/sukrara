@@ -1,0 +1,93 @@
+{
+  "_about": [
+    "The set's rules (contracts/pump/sets.json; docs/50 'The infusion set'). Times epoch s. 'offered': Sets I use's",
+    "row for the pump's model id (the maker's types, then 'own'; no match: every type). 'mine': her chosen types (the",
+    "setting, unknown ids dropped, the catalog's order) or, with none, the maker's first. 'next': the type a new change",
+    "records: her only type; else rule 'default' = pump.setDefault (if she uses it, else her first); rule 'last' = the",
+    "last change's type if she still uses it, else as 'default'. 'site': the set the card counts from: the newest of",
+    "the source's site parts and her Set changed entries (deleted ones and ones after now never count); an entry within",
+    "6 h of a part the pump reported is the same change (the pump's time; her type and length when the entry has a type,",
+    "else the part's); then no type takes 'fallback' (the type 'next' gives), no length its type's days ('own' =",
+    "ownDays); the look is the said type's, else the part's own, else the fallback's. 'refill': ask *New reservoir: new set",
+    "too?* once per refill: the refill is newer than the one asked about, no set started from the hour before it on, and",
+    "it is under 12 h old; 'first' = the prompt's first",
+    "button: 'site' (Set changed too) on a set of 3 days or less, or with a day or less left; else 'reservoir'. 'jump':",
+    "a source with no refill event of its own: units rising by 10 or more between two statuses are a refill."
+  ],
+  "offered": [
+    {"name": "a 780G: MiniMed's sets", "model": "minimed_780g", "expect": ["set3", "extended", "set2", "own"]},
+    {"name": "MiniMed Fit before MiniMed", "model": "minimed_fit", "expect": ["patch7", "own"]},
+    {"name": "Omnipod DASH", "model": "omnipod_dash", "expect": ["pod", "own"]},
+    {"name": "Tandem Mobi", "model": "tandem_mobi", "expect": ["set3", "tubeless", "set2", "own"]},
+    {"name": "t:slim X2", "model": "tandem_tslim_x2", "expect": ["set3", "set2", "own"]},
+    {"name": "unknown model: every type", "model": "dana_i", "expect": ["set3", "set2", "extended", "tubeless", "pod", "patch", "patch7", "own"]},
+    {"name": "no model said", "model": null, "expect": ["set3", "set2", "extended", "tubeless", "pod", "patch", "patch7", "own"]}
+  ],
+  "mine": [
+    {"name": "nothing chosen: the maker's first", "model": "minimed_780g", "chosen": [], "expect": ["set3"]},
+    {"name": "nothing chosen, a pod", "model": "omnipod_5", "chosen": [], "expect": ["pod"]},
+    {"name": "nothing chosen, no model", "model": null, "chosen": [], "expect": ["set3"]},
+    {"name": "two types, catalog order", "model": "minimed_780g", "chosen": ["extended", "set3"], "expect": ["set3", "extended"]},
+    {"name": "unknown ids dropped", "model": "minimed_780g", "chosen": ["extended", "weird"], "expect": ["extended"]},
+    {"name": "only unknown ids: the maker's first", "model": "minimed_780g", "chosen": ["weird"], "expect": ["set3"]}
+  ],
+  "next": [
+    {"name": "one type: never asked", "mine": ["extended"], "rule": "last", "default": "", "last": "set3", "expect": "extended"},
+    {"name": "the same as last time", "mine": ["set3", "extended"], "rule": "last", "default": "set3", "last": "extended", "expect": "extended"},
+    {"name": "no change yet: the default", "mine": ["set3", "extended"], "rule": "last", "default": "extended", "last": null, "expect": "extended"},
+    {"name": "no change, no default: her first", "mine": ["set3", "extended"], "rule": "last", "default": "", "last": null, "expect": "set3"},
+    {"name": "last time's type no longer used", "mine": ["set3", "extended"], "rule": "last", "default": "", "last": "pod", "expect": "set3"},
+    {"name": "always the default", "mine": ["set3", "extended"], "rule": "default", "default": "extended", "last": "set3", "expect": "extended"},
+    {"name": "a default she no longer uses", "mine": ["set3", "extended"], "rule": "default", "default": "pod", "last": "extended", "expect": "set3"}
+  ],
+  "site": [
+    {"name": "nothing known", "now": 1000000, "parts": [], "entries": [], "fallback": "set3", "ownDays": 3, "expect": null},
+    {"name": "the pump's own part", "now": 1000000, "parts": [{"start": 900000, "type": "extended", "lifeDays": 7, "look": "set", "by": "pump"}], "entries": [], "fallback": "set3", "ownDays": 3,
+     "expect": {"start": 900000, "type": "extended", "lifeDays": 7, "look": "set", "by": "pump"}},
+    {"name": "her entry after the pump's: Changed now resets the clock", "now": 1000000, "parts": [{"start": 300000, "type": "extended", "lifeDays": 7, "look": "set", "by": "pump"}], "entries": [{"t": 999000, "type": "set3", "days": 3, "by": "person"}], "fallback": "extended", "ownDays": 3,
+     "expect": {"start": 999000, "type": "set3", "lifeDays": 3, "look": "set", "by": "person"}},
+    {"name": "the pump's part within 6 h of her entry: the pump's time, her type", "now": 1000000, "parts": [{"start": 990000, "type": null, "lifeDays": null, "look": null, "by": "pump"}], "entries": [{"t": 999000, "type": "extended", "days": 7, "by": "person"}], "fallback": "set3", "ownDays": 3,
+     "expect": {"start": 990000, "type": "extended", "lifeDays": 7, "look": "set", "by": "pump"}},
+    {"name": "the pump reports after her tap: the pump's time, her type", "now": 1000000, "parts": [{"start": 995000, "type": null, "lifeDays": null, "look": null, "by": "pump"}], "entries": [{"t": 994000, "type": "extended", "days": 7, "by": "person"}], "fallback": "set3", "ownDays": 3,
+     "expect": {"start": 995000, "type": "extended", "lifeDays": 7, "look": "set", "by": "pump"}},
+    {"name": "an entry without a type or length takes the fallback's", "now": 1000000, "parts": [], "entries": [{"t": 999000, "type": null, "days": null, "by": "follower"}], "fallback": "extended", "ownDays": 3,
+     "expect": {"start": 999000, "type": "extended", "lifeDays": 7, "look": "set", "by": "follower"}},
+    {"name": "her own length", "now": 1000000, "parts": [], "entries": [{"t": 999000, "type": "own", "days": null, "by": "person"}], "fallback": "set3", "ownDays": 4,
+     "expect": {"start": 999000, "type": "own", "lifeDays": 4, "look": "set", "by": "person"}},
+    {"name": "the length the entry recorded wins over today's", "now": 1000000, "parts": [], "entries": [{"t": 999000, "type": "own", "days": 5, "by": "person"}], "fallback": "set3", "ownDays": 4,
+     "expect": {"start": 999000, "type": "own", "lifeDays": 5, "look": "set", "by": "person"}},
+    {"name": "a pod's look", "now": 1000000, "parts": [], "entries": [{"t": 999000, "type": "pod", "days": 3, "by": "person"}], "fallback": "pod", "ownDays": 3,
+     "expect": {"start": 999000, "type": "pod", "lifeDays": 3, "look": "pod", "by": "person"}},
+    {"name": "a deleted entry never counts", "now": 1000000, "parts": [{"start": 900000, "type": "set3", "lifeDays": 3, "look": "set", "by": "pump"}], "entries": [{"t": 999000, "type": "set3", "days": 3, "by": "person", "deleted": true}], "fallback": "set3", "ownDays": 3,
+     "expect": {"start": 900000, "type": "set3", "lifeDays": 3, "look": "set", "by": "pump"}},
+    {"name": "an entry after now waits", "now": 1000000, "parts": [], "entries": [{"t": 1000600, "type": "set3", "days": 3, "by": "person"}], "fallback": "set3", "ownDays": 3, "expect": null},
+    {"name": "a pod part that names no type keeps its look", "now": 1000000, "parts": [{"start": 900000, "type": null, "lifeDays": 3, "look": "pod", "by": "pump"}], "entries": [], "fallback": "set3", "ownDays": 3,
+     "expect": {"start": 900000, "type": "set3", "lifeDays": 3, "look": "pod", "by": "pump"}},
+    {"name": "the newest of two entries", "now": 1000000, "parts": [], "entries": [{"t": 700000, "type": "extended", "days": 7, "by": "person"}, {"t": 950000, "type": "set3", "days": 3, "by": "person"}], "fallback": "set3", "ownDays": 3,
+     "expect": {"start": 950000, "type": "set3", "lifeDays": 3, "look": "set", "by": "person"}}
+  ],
+  "refill": [
+    {"name": "a refill with no set change: ask", "now": 1000000, "refill": 999000, "site": 700000, "asked": null, "expect": true},
+    {"name": "asked about this refill already", "now": 1000000, "refill": 999000, "site": 700000, "asked": 999000, "expect": false},
+    {"name": "a newer refill than the one asked", "now": 1000000, "refill": 999000, "site": 700000, "asked": 800000, "expect": true},
+    {"name": "the set changed with it (before)", "now": 1000000, "refill": 999000, "site": 998000, "asked": null, "expect": false},
+    {"name": "the set changed with it (after)", "now": 1000000, "refill": 997000, "site": 999000, "asked": null, "expect": false},
+    {"name": "the set changed 2 h before: ask", "now": 1000000, "refill": 999000, "site": 991800, "asked": null, "expect": true},
+    {"name": "no set known: ask", "now": 1000000, "refill": 999000, "site": null, "asked": null, "expect": true},
+    {"name": "a refill 12 h old: too late to ask", "now": 1000000, "refill": 956800, "site": 700000, "asked": null, "expect": false}
+  ],
+  "first": [
+    {"name": "a 3-day set: set changed too", "typeDays": 3, "left": 2, "expect": "site"},
+    {"name": "an Extended set with days left: only the reservoir", "typeDays": 7, "left": 3, "expect": "reservoir"},
+    {"name": "an Extended set due tomorrow: set changed too", "typeDays": 7, "left": 1, "expect": "site"},
+    {"name": "an Extended set late", "typeDays": 7, "left": -1, "expect": "site"},
+    {"name": "no set known: set changed too", "typeDays": null, "left": null, "expect": "site"}
+  ],
+  "jump": [
+    {"name": "a full reservoir after a low one", "before": 12, "after": 290, "expect": true},
+    {"name": "10 units more", "before": 50, "after": 60, "expect": true},
+    {"name": "rounding noise", "before": 50, "after": 51, "expect": false},
+    {"name": "insulin used", "before": 60, "after": 52, "expect": false},
+    {"name": "no amount before", "before": null, "after": 200, "expect": false}
+  ]
+}

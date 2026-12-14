@@ -489,6 +489,9 @@ sealed interface HomeAction {
 
     data object AddTreatment : HomeAction
 
+    /** The Pump page (S3): a tap on the card's active-insulin shape or the parts' badges. */
+    data object OpenPump : HomeAction
+
     /** A row of the treatment list: the treatment dialog edits that entry (amount, time, note). */
     data class EditTreatment(
         val id: String,

@@ -59,6 +59,9 @@ import app.mauri.sukrara.feature.home.HomeViewModel
 import app.mauri.sukrara.feature.home.PanelPreview
 import app.mauri.sukrara.feature.home.TreatmentHistoryScreen
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
+import app.mauri.sukrara.feature.home.pump.PumpCallbacks
+import app.mauri.sukrara.feature.home.pump.PumpPage
+import app.mauri.sukrara.feature.home.pump.PumpViewModel
 import app.mauri.sukrara.feature.sensor.libreview.LibreViewSignInRoute
 import app.mauri.sukrara.feature.sensor.move.KeepHereRoute
 import app.mauri.sukrara.feature.sensor.move.KeepHereViewModel
@@ -210,6 +213,10 @@ data object ExportAllRoute : NavKey
 /** Home › Last 24 hours › See all: the Treatments page (#207). */
 @Serializable
 data object TreatmentsRoute : NavKey
+
+/** The Pump page (S3): the card's shape or its parts' badges. */
+@Serializable
+data object PumpRoute : NavKey
 
 /** Settings › Share with apps › LibreView. */
 @Serializable
@@ -646,6 +653,23 @@ fun SukraraNavigation(
                             viewModel = viewModel(factory = HomeViewModel.factory(graph.home, HomeViewModel.HISTORY_WINDOW)),
                             onAction = { route(it, backStack, context, graph.home) },
                             onBack = { backStack.pop(TreatmentsRoute) },
+                        )
+                    }
+                    entry<PumpRoute> {
+                        val vm: PumpViewModel = viewModel(factory = PumpViewModel.factory(graph.pumpPage))
+                        val state by vm.state.collectAsStateWithLifecycle()
+                        val logged by vm.logged.collectAsStateWithLifecycle()
+                        PumpPage(
+                            state,
+                            logged,
+                            PumpCallbacks(
+                                onBack = { backStack.pop(PumpRoute) },
+                                onChanged = { vm.changed(it) },
+                                onRetype = vm::retype,
+                                onUndo = vm::undo,
+                                onConfig = vm::setConfig,
+                                onSettings = { backStack.push(SettingsKey("pump")) },
+                            ),
                         )
                     }
                     entry<SharingRoute> {
@@ -1358,6 +1382,10 @@ private fun route(
 
         HomeAction.OpenTreatments -> {
             backStack.push(TreatmentsRoute)
+        }
+
+        HomeAction.OpenPump -> {
+            backStack.push(PumpRoute)
         }
 
         HomeAction.OpenTidepool -> {

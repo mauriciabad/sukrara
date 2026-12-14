@@ -1,0 +1,29 @@
+{
+  "_about": [
+    "The set (docs/50 'The infusion set: time left, late, one tap'; S3 in docs/54). 'types' = the set types Sets I use",
+    "offers (settings option setType; 'days' = the length a change records, null = her own, pump.setOwnDays; 'look' =",
+    "the badge's icon). 'makers' = the types the pump's maker offers, first match of the status's model id by prefix",
+    "(the first type is the default with nothing chosen); no match = every type. Android PumpSets (:core:model pump/)",
+    "and Mac PumpSets (SukraraCore/Pump) pass cases/sets.json."
+  ],
+  "types": [
+    {"id": "set3", "look": "set", "days": 3},
+    {"id": "set2", "look": "set", "days": 2},
+    {"id": "extended", "look": "set", "days": 7},
+    {"id": "tubeless", "look": "set", "days": 7},
+    {"id": "pod", "look": "pod", "days": 3},
+    {"id": "patch", "look": "pod", "days": 3},
+    {"id": "patch7", "look": "pod", "days": 7},
+    {"id": "own", "look": "set", "days": null}
+  ],
+  "makers": [
+    {"model": "minimed_fit", "types": ["patch7"]},
+    {"model": "minimed", "types": ["set3", "extended", "set2"]},
+    {"model": "omnipod", "types": ["pod"]},
+    {"model": "tandem_mobi", "types": ["set3", "tubeless", "set2"]},
+    {"model": "tandem", "types": ["set3", "set2"]},
+    {"model": "medtrum", "types": ["patch"]},
+    {"model": "accu_chek_solo", "types": ["set3"]},
+    {"model": "accu_chek", "types": ["set3", "set2"]}
+  ]
+}

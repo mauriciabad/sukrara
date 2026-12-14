@@ -7,6 +7,7 @@ import android.content.res.Resources
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.graph.SetText
 import app.mauri.sukrara.graph.TreatmentMarks
 import java.time.Instant
 
@@ -35,6 +36,7 @@ object EntryWords {
                 TreatmentKind.LongInsulin -> res.getString(R.string.treatment_entry_long, amount)
                 TreatmentKind.Carbs -> res.getString(R.string.treatment_entry_carbs, amount)
                 TreatmentKind.Note -> return e.note
+                TreatmentKind.SiteChange -> SetText.entry(res, e.site)
             }
         return if (e.note.isBlank()) kind else "$kind · ${e.note}"
     }

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.integrations.libreview
 
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
@@ -200,6 +201,8 @@ object LibreViewQueue {
             .asSequence()
             .filter { (hold.until(it) ?: 0L) <= nowS }
             .map { it to it.treatment }
+            // LibreView has no record for a set change (contracts/treatments SPEC §1 "Set changed entries")
+            .filter { (_, t) -> t.kind != TreatmentKind.SiteChange }
             .filter { (_, t) ->
                 // what LibreView has is always corrected (edited, moved or deleted), whenever it happened
                 // (a retracted one, v = 0, has nothing live there: it goes up again only as a new entry would)

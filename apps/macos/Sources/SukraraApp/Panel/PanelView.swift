@@ -85,7 +85,8 @@ struct PanelView: View {
                 if let updates = model.updates { UpdateRow(updates: updates) }
                 if let links {
                     ActionRows(
-                        links: links, add: AddTreatmentAvailability(model), returnAdds: !customMute)
+                        links: links, add: AddTreatmentAvailability(model), returnAdds: !customMute,
+                        pump: model.pumpLinked)
                 }
             }
             .padding(14)
@@ -320,6 +321,8 @@ struct PanelCard: View {
                     }
                 }
                 .overlay(alignment: .topLeading) { pill(data, at: rects.pill) }
+                .overlay(alignment: .topLeading) { pumpSpot(rects.pumpShape, label: L10n.t("Active insulin")) }
+                .overlay(alignment: .topLeading) { pumpSpot(rects.pumpBadges, label: L10n.t("Pump parts")) }
                 .overlay(alignment: .topLeading) {
                     if let now = rects.now, scroll.away {
                         Button {
@@ -335,6 +338,20 @@ struct PanelCard: View {
                 }
                 // the module reaches 6 pt past the card, into the panel's margin (the card keeps its size)
                 .background(PanelView.module(scheme: scheme, increased: increased).padding(-6))
+        }
+    }
+
+    /// The card's active-insulin shape and badge stack as a button to the Pump page (S3); VoiceOver reads it as one.
+    @ViewBuilder private func pumpSpot(_ rect: CGRect?, label: String) -> some View {
+        if let rect, let links {
+            Button(action: links.openPump) {
+                Color.clear.contentShape(Rectangle()).frame(width: rect.width, height: rect.height)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .accessibilityHint(L10n.t("Opens the Pump page"))
+            .help(L10n.t("Pump"))
+            .offset(x: rect.minX, y: rect.minY)
         }
     }
 
@@ -458,6 +475,9 @@ struct PanelLinks {
     let openSettingsPane: (SettingsModel.Pane) -> Void
     /// THE VERSION RULE's *Update…*: Sparkle's check (the GitHub version) or Sukrara's App Store page.
     var updateSukrara: () -> Void = {}
+    /// The Pump page (the card's badges and shape, *Pump…*) and *Set Changed Now*.
+    var openPump: () -> Void = {}
+    var setChangedNow: () -> Void = {}
 }
 
 /// A no-data reason in the panel: another version is the app's update notice (`UpdateNotice`, the Follow window's
@@ -606,6 +626,8 @@ private struct ActionRows: View {
     let add: AddTreatmentAvailability
     /// Return chooses Add Treatment… (off while a text field in the panel takes Return).
     var returnAdds = true
+    /// A pump is linked: *Set Changed Now* and *Pump…*.
+    var pump = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -627,8 +649,20 @@ private struct ActionRows: View {
                     .padding(.leading, 32)
                     .accessibilityHidden(true)  // already the row's hint
             }
+            if pump {
+                Button(action: links.setChangedNow) {
+                    PanelRowLabel(title: L10n.t("Set Changed Now"), symbol: "bandage", shortcut: nil)
+                }
+                .disabled(add != .available)
+                .help(add.reason ?? L10n.t("Logs a set change now: Undo and Change on the Pump page"))
+            }
             Button(action: links.openTreatments) {
                 PanelRowLabel(title: L10n.t("Treatments…"), symbol: "list.bullet", shortcut: nil)
+            }
+            if pump {
+                Button(action: links.openPump) {
+                    PanelRowLabel(title: L10n.t("Pump…"), symbol: "drop", shortcut: nil)
+                }
             }
             Button(action: links.openReport) {
                 PanelRowLabel(title: L10n.t("Glucose Report…"), symbol: "chart.bar.doc.horizontal", shortcut: nil)

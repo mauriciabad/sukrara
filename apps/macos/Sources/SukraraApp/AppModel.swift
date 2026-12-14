@@ -289,6 +289,10 @@ public final class AppModel {
             refreshSlots()
         }
     }
+    /// Her set settings (Sets I use, *A new set is*, her own length): this Mac's own, never mirrored (`PumpSets`).
+    var setConfig = SetConfig()
+    /// *I use an insulin pump* on this Mac (`pump.user`): *Set changed* is offered while it is on or a pump is attached.
+    var pumpUser = false
     /// The widgets' card settings: the same, with the Widgets place's own time shown and sensor time left.
     var widgetGraph = GraphConfig() {
         didSet {
@@ -570,6 +574,15 @@ public final class AppModel {
         followPumpSource = nil
         detachPump(id)
     }
+
+    #if DEBUG
+        /// Snapshots: the pump hub holds `u` from `info` at once (no task, no store).
+        func showPump(_ info: PumpSourceInfo, _ u: PumpUpdate) {
+            pumpHub.attach(info)
+            pumpHub.seed(info, u, now: pumpNow)
+            publishPump()
+        }
+    #endif
 
     private func publishPump() {
         let s = pumpHub.state(pumpNow)
@@ -1316,13 +1329,21 @@ public final class AppModel {
             alerts: cardAlerts, now: now.timeIntervalSince1970, slots: slots, pause: cardPause,
             pump: PumpCard.of(
                 pump, now: Int64(now.timeIntervalSince1970), params: pumpParams,
-                boluses: marks.filter { $0.k == "rapid" }.map { (t: Int64($0.t), units: $0.a) }))
+                boluses: marks.filter { $0.k == "rapid" }.map { (t: Int64($0.t), units: $0.a) }, sites: siteEntries))
     }
+
+    /// Her *Set changed* entries (live, synced or this Mac's), the site badge's clock.
+    var siteEntries: [SiteEntry] { treatments.compactMap(SiteEntry.init) }
+
+    /// *Set changed* belongs here: a pump is attached, or she said she uses one.
+    var pumpLinked: Bool { pumpUser || pump.source != nil }
 
     /// The pump logic's settings: Settings › Pump's (`GraphConfig.pump`), the day starting when THE night window ends
     /// (`alerts.night.to`, docs/50 "The infusion set").
     var pumpParams: PumpParams {
-        graph.pump.params(dayStartMin: alerts?.settings.night.to ?? NightSettings.defaultTo)
+        var p = graph.pump.params(dayStartMin: alerts?.settings.night.to ?? NightSettings.defaultTo)
+        p.sets = setConfig
+        return p
     }
 
     /// The card's alert decision: the engine's state, or while mirroring the wearer's alerts the same rules over the

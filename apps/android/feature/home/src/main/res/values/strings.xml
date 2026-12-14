@@ -199,6 +199,7 @@
     <string name="home_treatment_rapid">%1$s rapid insulin</string>
     <string name="home_treatment_long">%1$s long insulin</string>
     <string name="home_treatment_carbs">%1$s carbs</string>
+    <string name="home_pump_open">Pump</string>
     <string name="home_treatment_note">Note</string>
     <!-- TalkBack: a treatment an insulin pen logged (its row's pen icon) -->
     <string name="home_treatment_pen_source">from the pen</string>
@@ -355,4 +356,52 @@
     <string name="banner_rings_title">Where should your alarms ring?</string>
     <string name="banner_rings_text">Your pump, its app and Sukrara can all ring for the same low. Choose where you want to hear it.</string>
     <string name="banner_rings_action">Choose</string>
+    <!-- the Pump page (docs/50 "Badges and parts", S3) -->
+    <string name="pump_no_source">No pump connected. A set change you log here still counts its days.</string>
+    <string name="pump_from">From %1$s</string>
+    <string name="pump_source_test">the test pump</string>
+    <string name="pump_counts_bolus">active insulin counts boluses only</string>
+    <string name="pump_counts_net">active insulin counts what is above your basal</string>
+    <string name="pump_counts_delivered">active insulin counts all insulin delivered</string>
+    <string name="pump_ago">%1$s ago</string>
+    <string name="pump_just_now">just now</string>
+    <string name="pump_source_carelink">CareLink</string>
+    <string name="pump_set">Set</string>
+    <string name="pump_pod">Pod</string>
+    <string name="pump_set_none">No set change logged yet</string>
+    <string name="pump_set_since">Changed %1$s</string>
+    <string name="pump_set_by_pump">from the pump</string>
+    <plurals name="pump_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <string name="pump_due_today">change today</string>
+    <plurals name="pump_days_late">
+        <item quantity="one">%d day late</item>
+        <item quantity="other">%d days late</item>
+    </plurals>
+    <string name="pump_changed_now">Changed now</string>
+    <string name="pump_30m">30 min ago</string>
+    <string name="pump_1h">1 h ago</string>
+    <string name="pump_pick">Pick a time…</string>
+    <string name="pump_when">When did it go in?</string>
+    <string name="pump_ok">OK</string>
+    <string name="pump_cancel">Cancel</string>
+    <string name="pump_close">Close</string>
+    <string name="pump_logged">Set changed %1$s · %2$s</string>
+    <string name="pump_change">Change</string>
+    <string name="pump_undo">Undo</string>
+    <string name="pump_which_set">Which set?</string>
+    <string name="pump_parts">Parts</string>
+    <string name="pump_sets_title">Sets I use</string>
+    <plurals name="pump_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="pump_own_days">Your own set lasts</string>
+    <string name="pump_new_is">A new set is</string>
+    <string name="pump_new_last">The same as last time</string>
+    <string name="pump_new_default">Always the default</string>
+    <string name="pump_default">Default set</string>
+    <string name="pump_settings">Insulin pump settings</string>
 </resources>

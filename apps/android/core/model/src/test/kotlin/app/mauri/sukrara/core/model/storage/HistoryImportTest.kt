@@ -138,7 +138,7 @@ class HistoryImportTest {
             when (kind) {
                 TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin -> (1 + r.nextInt(80)) / 4.0
                 TreatmentKind.Carbs -> (5 + r.nextInt(60)).toDouble()
-                TreatmentKind.Note -> 0.0
+                TreatmentKind.Note, TreatmentKind.SiteChange -> 0.0
             }
         val note = if (kind == TreatmentKind.Note) listOf("walk", "pizza", "sick day").random(r) else ""
         return entry(id, kind, amount, r.nextInt(6 * 3600).toLong(), note, deleted = r.nextInt(8) == 0, from = from)
@@ -157,7 +157,7 @@ class HistoryImportTest {
         val rounded =
             when (t.kind) {
                 TreatmentKind.Carbs -> Math.round(t.amount).toDouble()
-                TreatmentKind.Note -> 0.0
+                TreatmentKind.Note, TreatmentKind.SiteChange -> 0.0
                 else -> Math.round(t.amount * 10) / 10.0
             }
         val id = if (r.nextInt(3) == 0) t.id else HistoryImport.treatmentId(from, "copy-$n")

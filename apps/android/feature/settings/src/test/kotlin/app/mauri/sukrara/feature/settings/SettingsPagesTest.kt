@@ -181,6 +181,11 @@ class SettingsPagesTest {
             "source.nightscoutWear",
             "source.jugglucoWear",
             "sensor.manualStart",
+            // the Pump page (home, S3): Sets I use, her own length, A new set is and its default
+            "pump.sets",
+            "pump.setOwnDays",
+            "pump.setNew",
+            "pump.setDefault",
         ) + SettingsSpec.SETTINGS.map { it.id }.filter { it.startsWith("pens.") || it.startsWith("apps.") } +
             setOf("healthConnect.on")
 
@@ -197,6 +202,8 @@ class SettingsPagesTest {
             "lock.hideNotification",
             "lock.background",
             "lock.appearance",
+            // the set's reminders: their editor comes with S3's second part
+            "pump.setReminders",
         )
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())

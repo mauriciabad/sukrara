@@ -8,6 +8,8 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
     /// What a treatment entry is (contracts/treatments, SPEC §1 `k`).
     public enum Kind: String, Sendable, Codable, CaseIterable {
         case rapid, long, carbs, note
+        /// *Set changed*: an infusion set, pod or patch went in (`a` 0; its type `st` and length `sd`).
+        case site
     }
 
     /// Who wrote a treatment entry (SPEC §1 `o`): the wearer's phone, this Mac, or a follower.
@@ -35,6 +37,9 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
     public var pr: Double?
     public var pen: String?
     public var pd: [PenDose]?
+    /// Site entries only: the set type's id (contracts/pump/sets.json) and its length in whole days when it went in.
+    public var st: String?
+    public var sd: Int?
 
     /// One dose a pen recorded: when, units, and whether it was priming.
     public struct PenDose: Sendable, Hashable, Codable {
@@ -62,11 +67,16 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
     public static let noteBytes = 100
     public static let penMaxBytes = 32
     public static let pdMax = 20
+    public static let stMaxBytes = 32
+    public static let sdRange = 1...30
 
     public init(
         id: String = UUID().uuidString.lowercased(), k: Kind, a: Double, t: Int64, n: String = "", u: Int64,
-        del: Bool = false, o: Origin, pr: Double? = nil, pen: String? = nil, pd: [PenDose]? = nil
+        del: Bool = false, o: Origin, pr: Double? = nil, pen: String? = nil, pd: [PenDose]? = nil,
+        st: String? = nil, sd: Int? = nil
     ) {
+        self.st = st
+        self.sd = sd
         self.id = id
         self.k = k
         self.a = a
@@ -90,7 +100,7 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
         return out
     }
 
-    private enum CodingKeys: String, CodingKey { case id, k, a, t, n, u, del, o, pr, pen, pd }
+    private enum CodingKeys: String, CodingKey { case id, k, a, t, n, u, del, o, pr, pen, pd, st, sd }
 
     /// Missing optional keys take their defaults; an entry that breaks the receiver rules (OGS D§6.1: negative
     /// priming, an over-long pen serial, too many / negative / unordered doses, an unknown kind) fails to decode, so
@@ -108,10 +118,14 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
         pr = try c.decodeIfPresent(Double.self, forKey: .pr)
         pen = try c.decodeIfPresent(String.self, forKey: .pen)
         pd = try c.decodeIfPresent([PenDose].self, forKey: .pd)
+        st = try c.decodeIfPresent(String.self, forKey: .st)
+        sd = try c.decodeIfPresent(Int.self, forKey: .sd)
         func bad(_ why: String) -> DecodingError {
             .dataCorrupted(.init(codingPath: c.codingPath, debugDescription: why))
         }
         if let pr, pr < 0 { throw bad("negative pr") }
+        if let st, st.utf8.count > Self.stMaxBytes { throw bad("st over \(Self.stMaxBytes) bytes") }
+        if let sd, !Self.sdRange.contains(sd) { throw bad("sd out of 1–30") }
         if let pen, pen.utf8.count > Self.penMaxBytes { throw bad("pen over \(Self.penMaxBytes) bytes") }
         if let pd {
             if pd.count > Self.pdMax { throw bad("more than \(Self.pdMax) doses") }

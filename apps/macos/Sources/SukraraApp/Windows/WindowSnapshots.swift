@@ -524,6 +524,10 @@
                             .init(t: t0 - 2400, a: 8.5),
                         ]),
                     delivery: nil),
+                .init(
+                    treatment: Treatment(
+                        id: "6", k: .site, a: 0, t: t0 - 20_000, u: 1, o: .phone, st: "extended", sd: 7),
+                    delivery: nil),
             ]
             let tm = TreatmentsModel(rows: rows, canWrite: true, actions: nil)
             tm.wearer = "Marta"
@@ -539,16 +543,17 @@
                 })
             tm.readings = { glucose.allReadings }
             out.append(("treatments", AnyView(TreatmentsView(model: tm, add: {}).frame(width: 460, height: 380))))
+            out += pumpScenes(t0: t0)
             // Edit Treatment on an amount and on a note (nothing changed yet: Save off)
             out.append(
                 (
                     "treatment-edit",
-                    AnyView(EditTreatmentView(treatment: rows[0].treatment, save: { _, _, _ in }, cancel: {}))
+                    AnyView(EditTreatmentView(treatment: rows[0].treatment, save: { _, _, _, _ in }, cancel: {}))
                 ))
             out.append(
                 (
                     "treatment-edit-note",
-                    AnyView(EditTreatmentView(treatment: rows[3].treatment, save: { _, _, _ in }, cancel: {}))
+                    AnyView(EditTreatmentView(treatment: rows[3].treatment, save: { _, _, _, _ in }, cancel: {}))
                 ))
             out.append(
                 (
@@ -596,6 +601,37 @@
         /// Settings › Source while an online source picked waits to connect (#267): its Connect in its own section under
         /// the picker, the glucose still coming from Sukrara on a phone (Marta followed). Nightscout (the form, a
         /// pasted address's problem), LibreLinkUp (the form, refused), MiniMed CareLink (signed out, signing in, refused, choose).
+        /// The Pump page (S3) over the synthetic pump with a late set, its confirmation after *Changed now*, and Add
+        /// Treatment's *Set changed* with two types.
+        private static func pumpScenes(t0: Int64) -> [(String, AnyView)] {
+            func page(_ states: Set<String>, chosen: String, logged: Bool) -> AnyView {
+                let app = AppModel(
+                    plan: LaunchPlan(
+                        mode: .normal, services: .none, data: .isolated(root: URL(fileURLWithPath: "/tmp"))))
+                app.showPump(SyntheticPump.info(.pump), SyntheticPump.day(t0, kind: .pump, states: states))
+                let store = InMemorySettingsStore()
+                store.set(chosen, for: MacSettings.pumpSets)
+                app.setConfig = SetConfig(store: store)
+                let tm = TreatmentsModel(rows: [], canWrite: true, actions: nil)
+                let model = PumpPageModel(treatments: tm, app: app)
+                if logged { Task { @MainActor in await model.changed(at: t0 - 120) } }
+                return AnyView(
+                    PumpPageView(app: app, page: model, store: store, openSettings: {}).frame(width: 440, height: 760))
+            }
+            return [
+                ("pump-page", page(["set-late", "insulin-low"], chosen: "set3,extended", logged: false)),
+                ("pump-page-one-type", page(["set-new"], chosen: "", logged: false)),
+                (
+                    "treatment-add-site",
+                    AnyView(
+                        AddTreatmentView(
+                            focus: .rapid,
+                            setOffer: SetOffer(types: ["set3", "extended"], next: "extended", ownDays: 3),
+                            save: { _, _ in }, cancel: {}))
+                ),
+            ]
+        }
+
         private static func waitingScenes(follow: FollowModel) -> [(String, AnyView)] {
             var out: [(String, AnyView)] = []
             let now = Date()

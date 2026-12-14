@@ -165,6 +165,7 @@ object HistoryImport {
             TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin -> abs(a.amount - b.amount) <= INSULIN_UNITS + 1e-9
             TreatmentKind.Carbs -> abs(a.amount - b.amount) <= CARB_GRAMS + 1e-9
             TreatmentKind.Note -> a.note.trim() == b.note.trim()
+            TreatmentKind.SiteChange -> true
         }
     }
 

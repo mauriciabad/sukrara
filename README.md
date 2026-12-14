@@ -101,6 +101,11 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
   without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and
   followers get every alert. On Android a button opens the pump app's notification settings.
+- Counts your infusion set's days (both apps): *Set changed* in *Add treatment*, or *Changed now* on the Pump page that
+  opens from the card's active insulin or its badges (also 30 min / 1 h ago or a picked time, with *Undo*), resets the
+  set badge on your phone and Mac; *Sets I use* (your pump maker's types or your own length) and *A new set is* decide
+  the type it records. The Pump page also says where the pump data comes from, what active insulin counts and each
+  part's time left. A set change goes to Nightscout as a site change; a reservoir alone never restarts the set.
 - Everything stays on your phone by default.
 - [Planned]: Define a formal open standard for sharing glucose over Nostr.
 

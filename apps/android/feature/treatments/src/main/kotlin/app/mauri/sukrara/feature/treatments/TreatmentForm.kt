@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.treatments
 
 import app.mauri.sukrara.core.model.AmountText
+import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.TreatmentKind
 import java.time.Duration
 import java.time.Instant
@@ -16,6 +17,8 @@ data class NewEntry(
     val kind: TreatmentKind,
     val amount: Double,
     val note: String = "",
+    /** A *Set changed* entry's type and length. */
+    val site: SiteSet? = null,
 )
 
 /**

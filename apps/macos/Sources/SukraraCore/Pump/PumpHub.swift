@@ -259,11 +259,14 @@ public struct PumpParams: Hashable, Sendable {
     /// When a day starts, minutes after midnight (`alerts.night.to`).
     public var dayStartMin = 420
     public var zone = TimeZone.current
+    /// Her set settings: the site badge's type and length (`PumpSets`).
+    public var sets = SetConfig()
 
     public init(
         windowMin: Int = 30, corrections: Bool = true, fixedFull: Double? = nil, dayStartMin: Int = 420,
-        zone: TimeZone = .current
+        zone: TimeZone = .current, sets: SetConfig = SetConfig()
     ) {
+        self.sets = sets
         self.windowMin = windowMin
         self.corrections = corrections
         self.fixedFull = fixedFull

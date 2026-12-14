@@ -169,7 +169,8 @@ object TidepoolData {
                     }
                 }
 
-                TreatmentKind.Note -> {
+                // a set change: not sent yet (contracts/treatments SPEC §1 "Set changed entries")
+                TreatmentKind.Note, TreatmentKind.SiteChange -> {
                     return null
                 }
             }

@@ -185,7 +185,11 @@ class SchemaSearchTest {
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
-        )
+        ) + SET_ROWS.associateWith { "the Pump page (S3, opened from the card) holds them; Settings › Insulin pump links to it" }
+
+    private companion object {
+        val SET_ROWS = listOf("pump.sets", "pump.setOwnDays", "pump.setNew", "pump.setDefault", "pump.setReminders")
+    }
 
     /** The pages a schema `section` may be on (the section of the overview row the page is under). */
     private val sections: Map<String, Set<Section>> =

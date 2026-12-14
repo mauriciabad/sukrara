@@ -1,0 +1,398 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.feature.home.pump
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.IobCounts
+import app.mauri.sukrara.core.model.pump.PartBy
+import app.mauri.sukrara.core.model.pump.PartKind
+import app.mauri.sukrara.core.model.pump.PumpDays
+import app.mauri.sukrara.core.model.pump.PumpPart
+import app.mauri.sukrara.core.model.pump.PumpSets
+import app.mauri.sukrara.core.model.pump.SetConfig
+import app.mauri.sukrara.core.model.pump.SetNew
+import app.mauri.sukrara.core.model.pump.SiteLook
+import app.mauri.sukrara.designsystem.dialog.NumberDialog
+import app.mauri.sukrara.designsystem.dialog.NumberInput
+import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.motion.Reveal
+import app.mauri.sukrara.designsystem.rows.CardRow
+import app.mauri.sukrara.designsystem.rows.CheckboxRow
+import app.mauri.sukrara.designsystem.rows.FooterText
+import app.mauri.sukrara.designsystem.rows.NavigationRow
+import app.mauri.sukrara.designsystem.rows.RadioRow
+import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
+import app.mauri.sukrara.feature.home.R
+import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.PumpCard
+import app.mauri.sukrara.graph.PumpPartBadge
+import app.mauri.sukrara.graph.PumpPartLine
+import app.mauri.sukrara.graph.SetText
+import app.mauri.sukrara.graph.TreatmentKindMark
+import app.mauri.sukrara.graph.TreatmentMarks
+import app.mauri.sukrara.settings.SettingsSpec
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import app.mauri.sukrara.core.designsystem.R as DsR
+
+/** What the Pump page can ask for. */
+data class PumpCallbacks(
+    val onBack: () -> Unit = {},
+    /** *Changed now* (null) or a chip's time. */
+    val onChanged: (Instant?) -> Unit = {},
+    val onRetype: (String) -> Unit = {},
+    val onUndo: () -> Unit = {},
+    val onConfig: (SetConfig) -> Unit = {},
+    /** Settings › Pump (the source, active insulin, the badges); null = not on this build yet. */
+    val onSettings: (() -> Unit)? = null,
+)
+
+/**
+ * The Pump page (docs/50 "Badges and parts"; S3): opened by a tap on the card's shape or its parts' badges (and the
+ * card's TalkBack action). Where the data comes from and what active insulin counts; the set with its days and *Changed
+ * now* (chips *30 min ago*, *1 h ago*, *Pick a time…*; the confirmation names the type with *Change* and *Undo*); the
+ * other parts as the card's badges say them; *Sets I use*, *A new set is*; a link to Settings › Pump.
+ */
+@Composable
+fun PumpPage(
+    state: PumpPageState,
+    logged: Treatment?,
+    callbacks: PumpCallbacks,
+    modifier: Modifier = Modifier,
+    zone: ZoneId = ZoneId.systemDefault(),
+) {
+    val res = LocalContext.current.resources
+    val words = remember(res) { CardWords.of(res) }
+    val nowS = state.now.epochSecond
+    val sites = remember(state.treatments) { PumpCard.siteEntries(state.treatments) }
+    val site = remember(state.pump, nowS, state.params, sites) { PumpCard.site(state.pump, nowS, state.params, sites) }
+    val parts =
+        remember(state.pump, nowS, state.params, state.treatments) {
+            PumpCard.forCard(state.pump, nowS, state.treatments, state.params)?.parts.orEmpty()
+        }
+    val lines = remember(parts, words) { PumpPartLine.of(parts, words).filter { it.kind != PartKind.Site } }
+    SettingsScaffoldPage(stringResource(R.string.home_pump_open), callbacks.onBack, modifier) {
+        FooterText(sourceLine(state, words), Modifier.testTag("pump-source"))
+        SetGroup(state, site, logged, callbacks, zone)
+        if (lines.isNotEmpty()) {
+            SettingsGroup(title = stringResource(R.string.pump_parts)) {
+                for (l in lines) {
+                    CardRow {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = l.spoken },
+                        ) {
+                            PumpPartBadge(l, height = 22.dp)
+                            Text(
+                                l.spoken,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 16.dp).weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        SetsGroup(state, callbacks)
+        callbacks.onSettings?.let { open ->
+            SettingsGroup {
+                NavigationRow(stringResource(R.string.pump_settings), open, icon = DsR.drawable.ds_ic_settings)
+            }
+        }
+    }
+}
+
+/** "From the test pump · counts boluses only · 2m ago"; no pump attached: what still works. */
+@Composable
+private fun sourceLine(
+    state: PumpPageState,
+    words: CardWords,
+): String {
+    val src = state.pump.source ?: return stringResource(R.string.pump_no_source)
+    val name =
+        when (src.id) {
+            "synthetic" -> stringResource(R.string.pump_source_test)
+            "minimed" -> stringResource(R.string.pump_source_carelink)
+            else -> src.model ?: src.id
+        }
+    val counts =
+        when (
+            state.pump.status
+                ?.iob
+                ?.counts
+        ) {
+            IobCounts.Bolus -> stringResource(R.string.pump_counts_bolus)
+            IobCounts.Net -> stringResource(R.string.pump_counts_net)
+            IobCounts.Delivered -> stringResource(R.string.pump_counts_delivered)
+            null -> null
+        }
+    val age =
+        state.pump.status
+            ?.t
+            ?.let { state.now.epochSecond - it }
+            ?.let {
+                if (it < 60) {
+                    stringResource(R.string.pump_just_now)
+                } else {
+                    stringResource(R.string.pump_ago, TreatmentMarks.duration(it, words))
+                }
+            }
+    return listOfNotNull(stringResource(R.string.pump_from, name), counts, age).joinToString(" · ")
+}
+
+@Composable
+private fun SetGroup(
+    state: PumpPageState,
+    site: PumpPart?,
+    logged: Treatment?,
+    callbacks: PumpCallbacks,
+    zone: ZoneId,
+) {
+    val res = LocalContext.current.resources
+    val haptics = rememberHaptics()
+    val pod = site?.look == SiteLook.Pod
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var retyping by rememberSaveable { mutableStateOf(false) }
+    val choice = state.choice
+    SettingsGroup(title = stringResource(if (pod) R.string.pump_pod else R.string.pump_set)) {
+        CardRow {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TreatmentKindMark("site", size = 20.dp)
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    val days = site?.lifeDays?.let { PumpDays.left(site.start, it, state.now.epochSecond, state.params.dayStartMin, zone) }
+                    Text(
+                        site?.let { listOfNotNull(SetText.name(res, it.type), days?.let { d -> daysText(d) }).joinToString(" · ") }
+                            ?: stringResource(R.string.pump_set_none),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (days != null && days < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("pump-set-days"),
+                    )
+                    site?.let {
+                        val by = if (it.by == PartBy.Pump) stringResource(R.string.pump_set_by_pump) else null
+                        Text(
+                            listOfNotNull(stringResource(R.string.pump_set_since, ClockText.dayTime(it.start)), by).joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (choice != null) {
+                Button(
+                    onClick = {
+                        haptics.confirm()
+                        callbacks.onChanged(null)
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("pump-changed-now"),
+                ) {
+                    Icon(painterResource(DsR.drawable.ds_ic_check), contentDescription = null)
+                    Text(stringResource(R.string.pump_changed_now), Modifier.padding(start = 8.dp))
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (min in listOf(30, 60)) {
+                        AssistChip(
+                            onClick = {
+                                haptics.tick()
+                                callbacks.onChanged(state.now.minusSeconds(min * 60L))
+                            },
+                            label = { Text(stringResource(if (min == 30) R.string.pump_30m else R.string.pump_1h)) },
+                        )
+                    }
+                    AssistChip(
+                        onClick = { picking = true },
+                        label = { Text(stringResource(R.string.pump_pick)) },
+                        modifier = Modifier.testTag("pump-pick"),
+                    )
+                }
+            }
+            Reveal(logged != null) {
+                val l = logged ?: return@Reveal
+                val text =
+                    stringResource(
+                        R.string.pump_logged,
+                        ClockText.time(l.at.epochSecond),
+                        SetText.named(res, l.site?.type, l.site?.days, choice?.ownDays ?: 3),
+                    )
+                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("pump-logged")) {
+                    Text(text, style = MaterialTheme.typography.bodyMedium)
+                    Row {
+                        if (choice?.asks == true) TextButton(onClick = { retyping = true }) { Text(stringResource(R.string.pump_change)) }
+                        TextButton(
+                            onClick = {
+                                haptics.tick()
+                                callbacks.onUndo()
+                            },
+                            modifier = Modifier.testTag("pump-undo"),
+                        ) { Text(stringResource(R.string.pump_undo)) }
+                    }
+                }
+            }
+        }
+    }
+    if (picking) {
+        PickTime(state.now, zone, onDone = { picking = false }) { callbacks.onChanged(it) }
+    }
+    if (retyping && choice != null) {
+        AlertDialog(
+            onDismissRequest = { retyping = false },
+            title = { Text(stringResource(R.string.pump_which_set)) },
+            text = {
+                Column {
+                    for (t in choice.types) {
+                        RadioRow(
+                            SetText.named(res, t, null, choice.ownDays),
+                            selected = t == logged?.site?.type,
+                            onSelect = {
+                                callbacks.onRetype(t)
+                                retyping = false
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { retyping = false }) { Text(stringResource(R.string.pump_close)) } },
+        )
+    }
+}
+
+@Composable
+private fun daysText(d: Int): String =
+    when {
+        d > 0 -> pluralStringResource(R.plurals.pump_days_left, d, d)
+        d == 0 -> stringResource(R.string.pump_due_today)
+        else -> pluralStringResource(R.plurals.pump_days_late, -d, -d)
+    }
+
+/** *Pick a time…*: the time it went in, today (a time later than now is yesterday's), as the treatment dialog picks. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PickTime(
+    now: Instant,
+    zone: ZoneId,
+    onDone: () -> Unit,
+    onPick: (Instant) -> Unit,
+) {
+    val local = now.atZone(zone)
+    val picker = rememberTimePickerState(local.hour, local.minute, ClockText.hour24)
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.pump_when)) },
+        text = { TimePicker(picker) },
+        confirmButton = {
+            Button(onClick = {
+                val day = now.atZone(zone).toLocalDate()
+                var at = day.atTime(LocalTime.of(picker.hour, picker.minute)).atZone(zone).toInstant()
+                if (at.isAfter(now)) at = at.minusSeconds(86_400)
+                onPick(at)
+                onDone()
+            }) { Text(stringResource(R.string.pump_ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.pump_cancel)) } },
+    )
+}
+
+/**
+ * *Sets I use* (the maker's types, then her own with its length) and, with two or more, *A new set is*: the same as
+ * last time or always the default (each type a choice of default).
+ */
+@Composable
+private fun SetsGroup(
+    state: PumpPageState,
+    callbacks: PumpCallbacks,
+) {
+    val res = LocalContext.current.resources
+    val config = state.params.sets
+    val model = state.pump.status?.model ?: state.pump.source?.model
+    val mine = PumpSets.mine(config.chosen, model)
+    var ownDialog by rememberSaveable { mutableStateOf(false) }
+    SettingsGroup(title = stringResource(R.string.pump_sets_title)) {
+        for (t in PumpSets.offered(model)) {
+            val days = PumpSets.days(t, config.ownDays) ?: config.ownDays
+            CheckboxRow(
+                SetText.name(res, t),
+                checked = t in mine,
+                onCheckedChange = { on ->
+                    val next = if (on) mine + t else mine - t
+                    // at least one type: the last one stays ticked
+                    if (next.isNotEmpty()) callbacks.onConfig(config.copy(chosen = next))
+                },
+                summary = pluralStringResource(R.plurals.pump_days, days, days),
+            )
+        }
+        if (PumpSets.OWN in mine) {
+            NavigationRow(
+                stringResource(R.string.pump_own_days),
+                { ownDialog = true },
+                summary = pluralStringResource(R.plurals.pump_days, config.ownDays, config.ownDays),
+            )
+        }
+    }
+    if (mine.size > 1) {
+        SettingsGroup(title = stringResource(R.string.pump_new_is)) {
+            RadioRow(
+                stringResource(R.string.pump_new_last),
+                selected = config.rule == SetNew.Last,
+                onSelect = { callbacks.onConfig(config.copy(rule = SetNew.Last)) },
+            )
+            RadioRow(
+                stringResource(R.string.pump_new_default),
+                selected = config.rule == SetNew.Default,
+                onSelect = { callbacks.onConfig(config.copy(rule = SetNew.Default)) },
+            )
+        }
+        val default = config.default.takeIf { it in mine } ?: mine.first()
+        SettingsGroup(title = stringResource(R.string.pump_default)) {
+            for (t in mine) {
+                RadioRow(SetText.name(res, t), selected = t == default, onSelect = { callbacks.onConfig(config.copy(default = t)) })
+            }
+        }
+    }
+    if (ownDialog) {
+        NumberDialog(
+            title = stringResource(R.string.pump_own_days),
+            input = NumberInput(SettingsSpec.SET_DAYS),
+            selected = config.ownDays.toDouble(),
+            label = { res.getQuantityString(R.plurals.pump_days, it.toInt(), it.toInt()) },
+            onClose = { ownDialog = false },
+        ) { callbacks.onConfig(config.copy(ownDays = it.toInt())) }
+    }
+}

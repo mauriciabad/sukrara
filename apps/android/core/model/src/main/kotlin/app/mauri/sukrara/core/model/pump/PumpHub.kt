@@ -286,6 +286,8 @@ data class PumpParams(
     /** When a day starts, minutes after midnight (`alerts.night.to`). */
     val dayStartMin: Int = 420,
     val zone: ZoneId = ZoneId.systemDefault(),
+    /** Her set settings: the site badge's type and length ([PumpSets]). */
+    val sets: SetConfig = SetConfig(),
 )
 
 /**

@@ -1221,6 +1221,10 @@ extension GlucoseCard {
         public let plot: CGRect?
         public let now: CGRect?
         public let pill: CGRect?
+        /// The pump's active-insulin shape (its slot) and the badge stack (`chart.pump.badges`): the Pump page opens
+        /// from them (S3); nil = not drawn.
+        public var pumpShape: CGRect? = nil
+        public var pumpBadges: CGRect? = nil
         /// The room around the card in `image`, on every side (`overflowRoom`).
         public var overflow: CGFloat { GlucoseCard.overflowRoom }
     }
@@ -1239,9 +1243,15 @@ extension GlucoseCard {
             size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style,
             Self.palette(surface, dark: dark, contrast: contrast), surface: surface, metricsOf: data.metrics,
             alerts: data.alerts, overflow: overflowRoom, view: view)
+        let els = r?.layout.elements ?? []
+        // the shape's slot: the first "slot" after its "slot.pump" (the slot's record follows its drawing)
+        let shape = els.firstIndex { $0.name == "slot.pump" }.flatMap { i in
+            els[i...].first { $0.name == "slot" }?.box
+        }
         return Picture(
             image: r?.image, plot: r?.layout.first("chart.plot")?.box, now: r?.layout.first("chart.now")?.box,
-            pill: r?.layout.first("value.pill")?.box)
+            pill: r?.layout.first("value.pill")?.box, pumpShape: shape,
+            pumpBadges: r?.layout.first("chart.pump.badges")?.box)
     }
 
     /// The length of `surface`'s chart window (s) with `config`: what a zoom starts from (nil = no chart).

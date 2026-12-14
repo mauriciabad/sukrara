@@ -990,14 +990,16 @@ public actor FollowerRuntime: FollowerService {
         return Treatment(
             id: p.id, k: kind, a: p.amount, t: Int64(p.t), n: p.note, u: Int64(p.u), del: p.deleted, o: origin,
             pr: p.primed, pen: p.pen,
-            pd: p.doses?.map { Treatment.PenDose(t: Int64($0.t), a: $0.a, p: $0.primed ?? false) })
+            pd: p.doses?.map { Treatment.PenDose(t: Int64($0.t), a: $0.a, p: $0.primed ?? false) }, st: p.setType,
+            sd: p.setDays)
     }
 
     static func payload(_ t: Treatment) -> TreatmentPayload {
         TreatmentPayload(
             id: t.id, kind: t.k.rawValue, amount: t.a, t: Int(t.t), note: t.n, u: Int(t.u), deleted: t.del,
             origin: t.o.rawValue, primed: t.pr, pen: t.pen,
-            doses: t.pd?.map { TreatmentPayload.Dose(t: Int($0.t), a: $0.a, primed: $0.p) })
+            doses: t.pd?.map { TreatmentPayload.Dose(t: Int($0.t), a: $0.a, primed: $0.p) }, setType: t.st,
+            setDays: t.sd)
     }
 }
 

@@ -275,9 +275,10 @@ public struct StatusPayload: Equatable, Sendable {
     }
 }
 
-/// Treatment entry (contracts/treatments/SPEC.md §1, wire `v` 1), incl. the pen keys of investigation 29.
+/// Treatment entry (contracts/treatments/SPEC.md §1, wire `v` 2), incl. the pen keys of investigation 29 and a
+/// *Set changed* entry's type and length (`st`, `sd`).
 public struct TreatmentPayload: Equatable, Sendable {
-    public static let kinds = ["rapid", "long", "carbs", "note"]
+    public static let kinds = ["rapid", "long", "carbs", "note", "site"]
 
     public struct Dose: Equatable, Sendable {
         public let t: Int
@@ -304,11 +305,16 @@ public struct TreatmentPayload: Equatable, Sendable {
     public var primed: Double?
     public var pen: String?
     public var doses: [Dose]?
+    /// Site entries: the set type's id and its length in days.
+    public var setType: String?
+    public var setDays: Int?
 
     public init(
         id: String, kind: String, amount: Double, t: Int, note: String, u: Int, deleted: Bool, origin: String,
-        primed: Double? = nil, pen: String? = nil, doses: [Dose]? = nil
+        primed: Double? = nil, pen: String? = nil, doses: [Dose]? = nil, setType: String? = nil, setDays: Int? = nil
     ) {
+        self.setType = setType
+        self.setDays = setDays
         self.id = id
         self.kind = kind
         self.amount = amount
@@ -343,10 +349,17 @@ public struct TreatmentPayload: Equatable, Sendable {
             guard let p = o.string("pen"), p.utf8.count <= 32 else { throw PayloadError("pen must be ≤ 32 bytes") }
             pen = p
         }
+        var setType: String?
+        if o.has("st") {
+            guard let st = o.string("st"), st.utf8.count <= 32 else { throw PayloadError("st must be ≤ 32 bytes") }
+            setType = st
+        }
+        let setDays = try o.optionalInt("sd")
+        if let setDays, !(1...30).contains(setDays) { throw PayloadError("sd must be 1–30") }
         return TreatmentPayload(
             id: id, kind: kind, amount: amount, t: try o.int("t"), note: note, u: try o.int("u"),
             deleted: o.raw["del"] as? Bool ?? false, origin: o.string("o") ?? "", primed: primed, pen: pen,
-            doses: try doses(o))
+            doses: try doses(o), setType: setType, setDays: setDays)
     }
 
     private static func doses(_ o: JSONObject) throws(PayloadError) -> [Dose]? {
@@ -373,7 +386,7 @@ public struct TreatmentPayload: Equatable, Sendable {
         return out
     }
 
-    /// The wire body (`v` 1), pen keys only when present.
+    /// The wire body (`v` 2), pen and set keys only when present.
     public func wireObject() -> [String: Any] {
         var body: [String: Any] = [
             "v": Wire.treatmentVersion, "id": id, "k": kind, "a": amount, "t": t, "n": note, "u": u, "del": deleted,
@@ -381,6 +394,8 @@ public struct TreatmentPayload: Equatable, Sendable {
         ]
         if let primed { body["pr"] = primed }
         if let pen { body["pen"] = pen }
+        if let setType { body["st"] = setType }
+        if let setDays { body["sd"] = setDays }
         if let doses {
             body["pd"] = doses.map { d -> [String: Any] in
                 var o: [String: Any] = ["t": d.t, "a": d.a]

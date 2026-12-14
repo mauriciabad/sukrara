@@ -315,4 +315,74 @@ import Testing
             #expect(got == c["automatic"] as? Bool, "\(c["name"] as! String)")
         }
     }
+
+    /// The set's rules (contracts/pump/sets.json, cases/sets.json; Android's `PumpContractTest` the same).
+    @Test func sets() {
+        let catalog = Self.doc("sets.json")
+        let types = catalog["types"] as! [J]
+        #expect(PumpSets.types.map(\.id) == types.map { $0["id"] as! String })
+        #expect(PumpSets.types.map(\.look.rawValue) == types.map { $0["look"] as! String })
+        #expect(PumpSets.types.map(\.days) == types.map { ($0["days"] as? NSNumber)?.intValue })
+        let makers = catalog["makers"] as! [J]
+        #expect(PumpSets.makers.map(\.model) == makers.map { $0["model"] as! String })
+        #expect(PumpSets.makers.map(\.types) == makers.map { $0["types"] as! [String] })
+        let d = Self.doc("cases/sets.json")
+        func cases(_ k: String) -> [J] { d[k] as! [J] }
+        func i64(_ v: Any?) -> Int64? { (v as? NSNumber)?.int64Value }
+        func int(_ v: Any?) -> Int? { (v as? NSNumber)?.intValue }
+        for c in cases("offered") {
+            #expect(PumpSets.offered(model: c["model"] as? String) == c["expect"] as! [String], "\(c["name"]!)")
+        }
+        for c in cases("mine") {
+            #expect(
+                PumpSets.mine(chosen: c["chosen"] as! [String], model: c["model"] as? String)
+                    == c["expect"] as! [String], "\(c["name"]!)")
+        }
+        for c in cases("next") {
+            let got = PumpSets.next(
+                mine: c["mine"] as! [String], rule: SetNew.of(c["rule"] as? String), default: c["default"] as! String,
+                last: c["last"] as? String)
+            #expect(got == c["expect"] as! String, "\(c["name"]!)")
+        }
+        for c in cases("site") {
+            let parts = (c["parts"] as! [J]).map {
+                PumpPart(
+                    kind: .site, look: ($0["look"] as? String).flatMap(SiteLook.init), type: $0["type"] as? String,
+                    lifeDays: int($0["lifeDays"]), start: i64($0["start"])!, by: PartBy(rawValue: $0["by"] as! String)!)
+            }
+            let entries = (c["entries"] as! [J]).map {
+                SiteEntry(
+                    t: i64($0["t"])!, type: $0["type"] as? String, days: int($0["days"]),
+                    by: PartBy(rawValue: $0["by"] as! String)!, deleted: $0["deleted"] as? Bool ?? false)
+            }
+            let got = PumpSets.site(
+                parts: parts, entries: entries, now: i64(c["now"])!, fallback: c["fallback"] as! String,
+                ownDays: int(c["ownDays"])!)
+            let name = c["name"] as! String
+            guard let e = c["expect"] as? J else {
+                #expect(got == nil, "\(name)")
+                continue
+            }
+            #expect(got?.kind == .site, "\(name)")
+            #expect(got?.start == i64(e["start"]), "\(name)")
+            #expect(got?.type == e["type"] as? String, "\(name)")
+            #expect(got?.lifeDays == int(e["lifeDays"]), "\(name)")
+            #expect(got?.look?.rawValue == e["look"] as? String, "\(name)")
+            #expect(got?.by.rawValue == e["by"] as? String, "\(name)")
+        }
+        for c in cases("refill") {
+            let got = PumpSets.refillAsk(
+                now: i64(c["now"])!, refill: i64(c["refill"])!, site: i64(c["site"]), asked: i64(c["asked"]))
+            #expect(got == c["expect"] as! Bool, "\(c["name"]!)")
+        }
+        for c in cases("first") {
+            #expect(
+                PumpSets.first(typeDays: int(c["typeDays"]), left: int(c["left"])).rawValue == c["expect"] as! String,
+                "\(c["name"]!)")
+        }
+        for c in cases("jump") {
+            let got = PumpSets.jumped(before: Self.num(c["before"]), after: Self.num(c["after"]))
+            #expect(got == c["expect"] as! Bool, "\(c["name"]!)")
+        }
+    }
 }

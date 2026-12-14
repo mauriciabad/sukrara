@@ -13,6 +13,7 @@
     <string name="treatment_edit_long">Edit long insulin</string>
     <string name="treatment_edit_carbs">Edit carbs</string>
     <string name="treatment_edit_note">Edit note</string>
+    <string name="treatment_edit_site">Edit set change</string>
     <string name="treatment_edit_gone">This treatment can\'t be changed any more</string>
     <string name="treatment_rapid">Rapid</string>
     <string name="treatment_long">Long</string>

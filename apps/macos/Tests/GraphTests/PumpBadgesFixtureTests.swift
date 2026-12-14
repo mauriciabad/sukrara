@@ -124,4 +124,27 @@ import Testing
         #expect(abs(battery - (1_728_000 - 3600)) <= 60 && p[2].alarm == nil)
         #expect(p[3].pct == 46)
     }
+
+    /// A *Set changed* entry (this Mac's, or the phone's synced over the link) resets the site badge's clock; a
+    /// deleted one gives it back; a reservoir alone never moves it (S3).
+    @Test func aSetChangedEntryResetsTheSite() {
+        let t: Int64 = 1_800_000_000, now = t + 3600
+        let utc = TimeZone(identifier: "UTC")!
+        var s = PumpState()
+        s.status = PumpStatus(t: t, model: "minimed_780g", insulin: PumpInsulin(units: 112, t: t))
+        s.parts = [
+            PumpPart(kind: .site, look: .set, type: "set3", lifeDays: 3, start: t - 4 * 86_400, by: .pump),
+            PumpPart(kind: .insulin, start: t - 600, by: .pump),
+        ]
+        let params = PumpParams(zone: utc, sets: SetConfig(chosen: ["set3", "extended"]))
+        let before = PumpCard.parts(s, now: now, params: params)
+        #expect(before.first?.kind == .site && (before.first?.days ?? 0) < 0)
+        let synced = Treatment(k: .site, a: 0, t: now - 60, u: 1, o: .phone, st: "extended", sd: 7)
+        let after = PumpCard.parts(s, now: now, params: params, sites: [SiteEntry(synced)!])
+        #expect(after.first?.days == 7)
+        var deleted = synced
+        deleted.del = true
+        #expect(
+            PumpCard.parts(s, now: now, params: params, sites: [SiteEntry(deleted)!]).first?.days == before.first?.days)
+    }
 }

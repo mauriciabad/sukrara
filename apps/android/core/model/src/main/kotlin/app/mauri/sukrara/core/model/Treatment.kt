@@ -6,7 +6,7 @@ package app.mauri.sukrara.core.model
 import java.time.Instant
 
 /**
- * One insulin / carbs / note entry as the app works with it. The wire and storage encodings (field names, `v`) are
+ * One insulin / carbs / note / *Set changed* entry as the app works with it. The wire and storage encodings (field names, `v`) are
  * defined by the treatments contract and live with their codecs (`:core:protocol`, `:core:data`); the merge every
  * store applies is [supersedes].
  */
@@ -23,9 +23,21 @@ data class Treatment(
     val deleted: Boolean = false,
     /** Which device wrote it. */
     val origin: TreatmentOrigin,
+    /** A *Set changed* entry's type and length (contract `st`, `sd`); null on every other kind. */
+    val site: SiteSet? = null,
 )
 
-enum class TreatmentKind { RapidInsulin, LongInsulin, Carbs, Note }
+/**
+ * *Set changed* (`k` = `site`): the set type's id (contracts/pump/sets.json, null = not said) and its length in whole
+ * days when it went in (null = the type's).
+ */
+data class SiteSet(
+    val type: String? = null,
+    val days: Int? = null,
+)
+
+/** [SiteChange] = *Set changed* (an infusion set, pod or patch went in; amount 0). */
+enum class TreatmentKind { RapidInsulin, LongInsulin, Carbs, Note, SiteChange }
 
 /**
  * Who created the entry: the wearer's phone, the Mac (legacy link) or a follower allowed to add entries (writer).

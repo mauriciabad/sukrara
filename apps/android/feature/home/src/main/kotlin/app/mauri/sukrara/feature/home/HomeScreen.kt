@@ -730,6 +730,7 @@ private fun GlucoseSection(
                     actions = if (canMute) a11y else emptyList(),
                     pill = pill,
                     pillWords = pillWords(state, resources),
+                    onPump = { callbacks.onAction(HomeAction.OpenPump) },
                     onPill = { action ->
                         when (action) {
                             PillAction.Treat -> {

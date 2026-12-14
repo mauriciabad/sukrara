@@ -15,7 +15,7 @@ One JSON object per treatment. The same shape is stored on disk, sent over BLE a
 | key | meaning |
 |---|---|
 | `id` | UUID v4, lowercase, created once by the device that creates the treatment. Never changes. |
-| `k` | `rapid` \| `long` (insulin units) · `carbs` (grams) · `note` (text only). Immutable after creation. |
+| `k` | `rapid` \| `long` (insulin units) · `carbs` (grams) · `note` (text only) · `site` (*Set changed*: an infusion set, pod or patch went in; `a` = `0`). Immutable after creation. |
 | `a` | amount: insulin with 1 decimal when typed, as dosed when read from a pump (to 0.001 u: a MiniMed's 0.025 u steps, `1.725`), carbs whole grams, `0` for notes. Shown to the person exactly as stored (`amounts.json`) |
 | `t` | when it happened, epoch **seconds** (UTC) |
 | `n` | free text (LibreView: a `note`'s text, and an insulin's or carbs' note as its own note record, §3); ≤ 100 UTF-8 bytes |
@@ -26,6 +26,20 @@ One JSON object per treatment. The same shape is stored on disk, sent over BLE a
 | `pr` | *pen entries only* (insulin): primed units (air shots before or between doses), 1 decimal; never injected, never uploaded |
 | `pen` | *pen entries only*: serial (string) of the insulin pen the entry was read from |
 | `pd` | *pen entries only*: the pen's doses for this injection, time order: `[{"t":<epoch s>,"a":<units>,"p":<bool>}…]`, `p` = priming (absent = `false`) |
+| `st` | *site entries only*: the set type's id ([`contracts/pump/sets.json`](../pump/sets.json) `types`: `set3`, `extended`, `pod`, …), ≤ 32 UTF-8 bytes; absent = not said (the card takes her usual type) |
+| `sd` | *site entries only*: the set's length in whole days when it went in (1–30); absent = the type's |
+
+**Set changed entries** (`k` = `site`, docs/50 "The infusion set", treatment format 2): the moment a set, pod or
+patch went in, with its type (`st`) and its length in days (`sd`) as she had them then, so a later change of *Sets
+I use* never moves an old set's due day. The pump card counts the set's days from the newest of these and the pump's
+own site part (contracts/pump/cases/sets.json `site`); a reservoir alone is never an entry, so it never restarts the
+set's clock. Every implementation keeps `st` and `sd` through merge, storage, edits and re-publish, like the pen keys;
+an edit changes `t`, `n`, `st` and `sd`. Uploads: Nightscout `{"eventType":"Site Change"}` (with `notes` = `n`);
+never to LibreView (no record for it); Tidepool not yet. Glucose alerts never read them.
+
+```json
+{"id":"…","k":"site","a":0,"t":1792075020,"n":"","u":1792075200000,"del":false,"o":"phone","lv":0,"st":"extended","sd":7}
+```
 
 **Pen entries** (investigation 29, [novopen-android/DESIGN.md](../novopen-android/DESIGN.md) §4–§5): an insulin entry
 read from a NovoPen carries `pr`, `pen`, `pd`; a hand-typed one has none of them. `a` stays the **injected** units
@@ -257,7 +271,7 @@ tags:    [["d", H("cgm2:tr:" + sid + ":" + id)],
           ["c", H("cgm2:treatments:" + sid)],                // opaque, same for every treatment → `#c` filter
           ["gk", hex(sha256(G_n.pub))[:8]],                  // which read-key epoch encrypted it (v2 convention)
           ["expiration", now + 30 days]]
-content: nip44_encrypt(author.sec, G_n.pub, {"v":1, …§1 treatment JSON without "lv"})
+content: nip44_encrypt(author.sec, G_n.pub, {"v":2, …§1 treatment JSON without "lv"})
 created_at = now (publish time)
 ```
 - **Tags derive from `sid`, not `G`**, so they survive read-key rotation; the `gk` tag tells the reader which `G_n`
@@ -285,7 +299,7 @@ uploads; entries it creates reach LibreView through the phone after the §1 grac
 
 **Nightscout adapter (03's tier 1)** can serve `/api/v1/treatments.json` from the same log instead of `[]`:
 rapid → `{"eventType":"Correction Bolus","insulin":a}`, carbs → `{"eventType":"Carb Correction","carbs":a}`,
-note → `{"eventType":"Note","notes":n}`, with `_id`/`identifier` = `id`, `created_at` = ISO of `t`. Long-acting
+note → `{"eventType":"Note","notes":n}`, site → `{"eventType":"Site Change","notes":n}`, with `_id`/`identifier` = `id`, `created_at` = ISO of `t`. Long-acting
 has no single standard eventType in Nightscout (open question).
 
 **Code seams**: GlucoBridge `TreatmentStore.onChange` → listener list (BLE + Nostr); all GATT notifications through

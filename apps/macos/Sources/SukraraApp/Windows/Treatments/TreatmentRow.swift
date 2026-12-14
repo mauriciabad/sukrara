@@ -151,7 +151,16 @@ struct KindBadge: View {
 
     var body: some View {
         Group {
-            if let cg = GlucoseCard.treatmentBadge(kind: kind.rawValue, size: size, scale: 3, dark: scheme == .dark) {
+            if kind == .site {
+                // a set change is no chart marker: the set's own symbol on the pump's tint
+                Image(systemName: "bandage.fill")
+                    .font(.system(size: size * 0.55))
+                    .foregroundStyle(.blue)
+                    .frame(width: size, height: size)
+                    .background(Circle().fill(Color.blue.opacity(0.16)))
+            } else if let cg = GlucoseCard.treatmentBadge(
+                kind: kind.rawValue, size: size, scale: 3, dark: scheme == .dark)
+            {
                 Image(decorative: cg, scale: 3)
             } else {
                 Color.clear
