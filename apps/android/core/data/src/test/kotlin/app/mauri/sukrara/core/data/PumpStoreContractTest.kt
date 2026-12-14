@@ -91,6 +91,44 @@ class PumpStoreContractTest {
     @Test
     fun fake() = cases { FakePumpStore() to {} }
 
+    /** Another person's pump read by one source: its rows and status go, the other sources' stay (the Mac's `take`). */
+    @Test
+    fun deleteDropsOneSource() =
+        runTest {
+            val db =
+                Room
+                    .inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), PumpDatabase::class.java)
+                    .allowMainThreadQueries()
+                    .build()
+            try {
+                for (store in listOf(RoomPumpStore(db.pump()), FakePumpStore())) {
+                    fun info(id: String) = PumpSourceInfo(id, null, PumpAlgorithm.Pump, caps(null), PumpRank.Online, 300, 60)
+                    val u =
+                        PumpUpdate(
+                            status = PumpStatus(now, insulin = PumpInsulin(80.0, t = now)),
+                            iob = listOf(IobPoint(now, 1.5)),
+                            doses = listOf(AutoDose(now, 0.1, bolus = true)),
+                            intervals = listOf(DeliveryInterval(DeliveryKind.Suspended, now - 600, now)),
+                            modes = listOf(PumpMode("m", ModeKind.Pause, start = now - 600)),
+                            parts = listOf(PumpPart(PartKind.Insulin, start = now - 86_400)),
+                            alarms = listOf(PumpAlarm(AlarmKind.Occlusion, t = now)),
+                            boluses = listOf(PumpBolusDetail("r", now, "t", 2.0)),
+                        )
+                    for (id in listOf("a", "b")) {
+                        store.attach(info(id))
+                        store.store(info(id), u)
+                    }
+                    store.delete("a")
+                    assertEquals(null, store.rows("a"))
+                    assertEquals(listOf("b"), store.attached().map { it.id })
+                    assertEquals(u.modes, store.rows("b")!!.modes)
+                    assertEquals(u.iob, store.rows("b")!!.iob)
+                }
+            } finally {
+                db.close()
+            }
+        }
+
     private fun cases(make: () -> Pair<PumpStore, () -> Unit>) =
         runTest {
             for (c in doc.getValue("cases").jsonArray.map { it.jsonObject }) {

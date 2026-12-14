@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.data.libreview.LibreViewStatus
 import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.medtrum.EasyView
+import app.mauri.sukrara.core.data.medtrum.EasyViewPumpMap
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
@@ -241,6 +242,8 @@ class IntegrationsModule(
     easyViewServer: Pair<String, String>? = null,
     /** Import history's pump rows to the pump hub's imported history (`PumpHubImpl.imported`). */
     importedPump: suspend (PumpSourceInfo, PumpUpdate) -> Unit = { _, _ -> },
+    /** A pump source reads another person's pump: its rows go and it starts again (`PumpHubImpl.restart`). */
+    restartPump: suspend (String) -> Unit = {},
     /** A debug build's choice: CareLink's sign-in in the WebView even where an Auth Tab could open (release: never). */
     val careLinkWebView: Boolean = false,
     /** A debug build's `LIBREVIEW_WEB` fake page instead of LibreView's site in Import history (release: always null). */
@@ -388,7 +391,8 @@ class IntegrationsModule(
             easyViewState,
             clock,
             dispatchers.io,
-            network::online,
+            newPerson = { restartPump(EasyViewPumpMap.INFO.id) },
+            online = network::online,
         )
 
     /** A Medtrum account is signed in: its pump feeds the hub. */

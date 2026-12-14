@@ -42,6 +42,11 @@ class FakePumpStore : PumpStore {
 
     override suspend fun rows(id: String): PumpUpdate? = feeds[id]?.toUpdate()
 
+    override suspend fun delete(id: String) {
+        feeds -= id
+        attachedIds -= id
+    }
+
     override suspend fun deleteAll() {
         feeds.clear()
         attachedIds.clear()

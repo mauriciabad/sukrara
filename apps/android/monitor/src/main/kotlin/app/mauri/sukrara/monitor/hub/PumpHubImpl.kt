@@ -154,6 +154,27 @@ class PumpHubImpl(
         }
 
     /**
+     * Source [id] reads another person's pump now (Medtrum EasyView's *Whose pump*, another account): its stored rows go
+     * and it starts again from nothing, so the one before's insulin, modes and parts never show as theirs (the Mac's the
+     * same). Call it before the new person's first update.
+     */
+    suspend fun restart(id: String) =
+        withContext(serial) {
+            lock.withLock {
+                store?.let { s -> safe("delete $id") { s.delete(id) } }
+                pending -= id
+                val info = feeds[id]?.info
+                if (info != null && id in jobs) {
+                    feeds[id] = PumpFeed(info)
+                    store?.let { s -> safe("attach $id") { s.attach(info) } }
+                } else {
+                    feeds -= id
+                }
+                publish()
+            }
+        }
+
+    /**
      * Source [id] was removed while it isn't attached (only replayed): it leaves the hub and no longer replays at start;
      * its rows stay as history. An attached source leaves by cancelling its [attach].
      */

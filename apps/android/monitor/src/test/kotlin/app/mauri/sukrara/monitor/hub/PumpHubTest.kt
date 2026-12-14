@@ -284,6 +284,48 @@ class PumpHubTest {
         }
 
     @Test
+    fun restartDropsOneSourcesRowsAndKeepsItAttached() =
+        runTest {
+            val store = FakePumpStore()
+            val hub = hub()
+            hub.open(store)
+            val mm = pump("medtrum", PumpRank.Online)
+            val other = pump("minimed", PumpRank.PhoneApp)
+            backgroundScope.launch { hub.attach(mm) }
+            backgroundScope.launch { hub.attach(other) }
+            runCurrent()
+            mm.emitted.emit(status(1.4).copy(iob = listOf(IobPoint(now(), 1.4))))
+            other.emitted.emit(status(0.8))
+            runCurrent()
+            // another person's pump read by the same source: the one before's rows go, the source stays attached
+            hub.restart("medtrum")
+            runCurrent()
+            assertNull(store.rows("medtrum")?.iob?.takeIf { it.isNotEmpty() })
+            assertEquals(listOf("medtrum", "minimed"), store.attached().map { it.id }.sorted())
+            assertEquals(
+                0.8,
+                store
+                    .rows("minimed")!!
+                    .status!!
+                    .iob!!
+                    .units,
+                1e-9,
+            )
+            mm.emitted.emit(status(2.0))
+            runCurrent()
+            assertEquals(emptyList<IobPoint>(), store.rows("medtrum")!!.iob)
+            assertEquals(
+                2.0,
+                store
+                    .rows("medtrum")!!
+                    .status!!
+                    .iob!!
+                    .units,
+                1e-9,
+            )
+        }
+
+    @Test
     fun aReplayedSourceRemovedLeaves() =
         runTest {
             val store = FakePumpStore()

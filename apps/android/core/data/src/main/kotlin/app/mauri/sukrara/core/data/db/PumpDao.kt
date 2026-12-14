@@ -202,6 +202,43 @@ interface PumpDao {
     @Query("DELETE FROM pump_bolus")
     suspend fun deleteBoluses()
 
+    @Query("DELETE FROM pump_status WHERE source = :source")
+    suspend fun deleteStatus(source: String)
+
+    @Query("DELETE FROM iob WHERE source = :source")
+    suspend fun deleteIob(source: String)
+
+    @Query("DELETE FROM auto_dose WHERE source = :source")
+    suspend fun deleteDoses(source: String)
+
+    @Query("DELETE FROM delivery WHERE source = :source")
+    suspend fun deleteIntervals(source: String)
+
+    @Query("DELETE FROM mode WHERE source = :source")
+    suspend fun deleteModes(source: String)
+
+    @Query("DELETE FROM pump_part WHERE source = :source")
+    suspend fun deleteParts(source: String)
+
+    @Query("DELETE FROM pump_alarm WHERE source = :source")
+    suspend fun deleteAlarms(source: String)
+
+    @Query("DELETE FROM pump_bolus WHERE source = :source")
+    suspend fun deleteBoluses(source: String)
+
+    /** Another person's pump read by [source]: its rows and status go, in one transaction. */
+    @Transaction
+    suspend fun deleteSource(source: String) {
+        deleteStatus(source)
+        deleteIob(source)
+        deleteDoses(source)
+        deleteIntervals(source)
+        deleteModes(source)
+        deleteParts(source)
+        deleteAlarms(source)
+        deleteBoluses(source)
+    }
+
     /** A change of whose glucose: every table emptied, in one transaction. */
     @Transaction
     suspend fun deleteAll() {

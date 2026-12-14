@@ -38,6 +38,12 @@ interface PumpStore {
 
     /** A change of whose glucose: every pump row and bolus detail goes, no source stays attached. */
     suspend fun deleteAll()
+
+    /**
+     * Source [id] reads another person's pump (Medtrum EasyView's *Whose pump*): its rows and status go, so the one
+     * before's never show as theirs (the Mac's `take`).
+     */
+    suspend fun delete(id: String)
 }
 
 /**

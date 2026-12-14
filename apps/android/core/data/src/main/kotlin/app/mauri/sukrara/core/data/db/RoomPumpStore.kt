@@ -104,6 +104,8 @@ class RoomPumpStore(
 
     override suspend fun deleteAll() = dao.deleteAll()
 
+    override suspend fun delete(id: String) = dao.deleteSource(id)
+
     private companion object {
         fun entity(
             info: PumpSourceInfo,

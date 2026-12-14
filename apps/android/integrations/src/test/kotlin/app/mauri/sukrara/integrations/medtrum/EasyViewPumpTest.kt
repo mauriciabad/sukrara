@@ -109,6 +109,7 @@ class EasyViewPumpTest {
 
     private val secure = InMemorySecureStore()
     private val state = InMemoryEasyViewState()
+    private val restarts = AtomicInteger(0)
 
     private fun pump() =
         EasyViewPump(
@@ -117,6 +118,7 @@ class EasyViewPumpTest {
             state,
             FakeClock(Instant.ofEpochSecond(1752563600)),
             Dispatchers.IO,
+            newPerson = { restarts.incrementAndGet() },
         ) { true }
 
     @Test
@@ -202,10 +204,30 @@ class EasyViewPumpTest {
             val u = withTimeout(10_000) { p.updates.first() }
             assertEquals(1.25, u.status!!.iob!!.units, 0.0)
             assertEquals("Marc", p.view.value.name)
+            // the first person read: nobody's rows to drop
+            assertEquals(0, restarts.get())
         }
 
     @Test
-    fun signOutForgetsTheAccountAndTheMemory() =
+    fun anotherPersonsPumpDropsTheRowsOfTheOneBefore() =
+        runBlocking {
+            answer = body("two pump users, none picked")
+            val p = pump()
+            p.signIn("ana@example.com", "right", "eu")
+            p.choose("70002")
+            withTimeout(10_000) { p.updates.first() }
+            assertEquals(0, restarts.get())
+            p.choose("70003")
+            val u = withTimeout(10_000) { p.updates.first() }
+            assertEquals(1.25, u.status!!.iob!!.units, 0.0)
+            assertEquals(1, restarts.get())
+            // the same person again: nothing dropped
+            withTimeout(10_000) { p.updates.first() }
+            assertEquals(1, restarts.get())
+        }
+
+    @Test
+    fun signOutForgetsTheAccountAndSigningInAgainEndsAnOpenPause() =
         runBlocking {
             answer =
                 JsonObject(
@@ -245,11 +267,19 @@ class EasyViewPumpTest {
             p.signOut()
             assertFalse(p.on.value)
             assertEquals("", p.view.value.email)
+            // the pause open at sign-out is remembered: the next answer without it ends it (never stuck paused)
             assertTrue(
                 state.data
                     .first()
                     .memory.modes
-                    .isEmpty(),
+                    .isNotEmpty(),
             )
+            answer = body("the trace")
+            p.signIn("ana@example.com", "right", "eu")
+            val again = withTimeout(10_000) { p.updates.first() }
+            val pause = again.modes.single()
+            assertEquals(ModeKind.Pause, pause.kind)
+            assertEquals(again.status!!.t, pause.end)
+            assertEquals(0, restarts.get())
         }
 }

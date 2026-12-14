@@ -163,6 +163,36 @@ final class FakeEasyViewHTTP: EasyViewHTTP {
         #expect(snap.pump?.status?.iob?.units == 1.25)
     }
 
+    @Test func signingInAgainEndsAPauseOpenAtSignOut() async throws {
+        let trace = try Self.monitor(0)
+        var doc = try #require(try JSONSerialization.jsonObject(with: trace) as? [String: Any])
+        var list = try #require(doc["monitorlist"] as? [[String: Any]])
+        var ps = try #require(list[1]["pump_status"] as? [String: Any])
+        ps["status"] = 69
+        list[1]["pump_status"] = ps
+        doc["monitorlist"] = list
+        let paused = try JSONSerialization.data(withJSONObject: doc)
+        let answer = Mutex(paused)
+        let http = FakeEasyViewHTTP { r, _ in
+            r.url.path() == EasyView.loginPath ? Self.ok : EasyViewAnswer(status: 200, body: answer.withLock { $0 })
+        }
+        let s = source(http)
+        await s.set(on: true)
+        _ = await s.connect(email: "me@example.com", password: "pw", server: "eu")
+        let first = try await wait(s) { $0.pumpSeq > 0 }
+        #expect(first.pump?.modes.map(\.kind) == [.pause])
+        #expect(first.pump?.modes.first?.end == nil)
+        await s.signOut()
+        // the pause is gone when she signs in again: the first answer ends it
+        answer.withLock { $0 = trace }
+        _ = await s.connect(email: "me@example.com", password: "pw", server: "eu")
+        let again = try await wait(s) { $0.pumpSeq > 0 }
+        let pause = try #require(again.pump?.modes.first)
+        #expect(pause.kind == .pause)
+        #expect(pause.end == again.pump?.status?.t)
+        await s.signOut()
+    }
+
     @Test func noAnswerIsUnreachable() async throws {
         let http = FakeEasyViewHTTP { r, _ in r.url.path() == EasyView.loginPath ? Self.ok : nil }
         let s = source(http)

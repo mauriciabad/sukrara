@@ -228,10 +228,11 @@ public actor EasyViewPumpSource: EasyViewSourcing {
         restart()
     }
 
+    /// The account goes; whose pump and the memory stay (`state.json`): signing in again ends a pause or stop that was
+    /// open then (never stuck paused), and another person's pump starts its memory over.
     public func signOut() async {
         stop()
         try? secrets.delete(account: MacSettings.easyViewSecretAccount)
-        try? await state.save(nil)
         holdUntil = nil
         publish(.off)
     }

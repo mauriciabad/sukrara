@@ -1002,6 +1002,7 @@ class AppGraph(
             // a lost one only opens the modes and alarms said now again (the stored rows stay)
             easyViewState = data.typedStore("medtrum-pump", EasyViewState.serializer(), EasyViewState(), whenCorrupt = EasyViewState()),
             importedPump = { info, u -> monitor.pumpHubImpl.imported(info, u) },
+            restartPump = { id -> monitor.pumpHubImpl.restart(id) },
             careLinkWebView = BuildVariant.careLinkWebView(app),
             libreViewWeb = BuildVariant.libreViewWeb(app),
             // a lost one only makes each watch follow the app's settings again

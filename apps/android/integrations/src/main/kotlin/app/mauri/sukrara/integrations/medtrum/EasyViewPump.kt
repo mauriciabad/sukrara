@@ -82,6 +82,11 @@ class EasyViewPump(
     private val store: StateStore<EasyViewState>,
     private val clock: Clock,
     private val io: CoroutineDispatcher,
+    /**
+     * Another person's pump is read now (*Whose pump*, another account): the hub drops this source's rows before their
+     * first update (`PumpHubImpl.restart`), so the one before's insulin, modes and parts never show as theirs.
+     */
+    private val newPerson: suspend () -> Unit = {},
     private val online: () -> Boolean,
 ) : PumpSource {
     override val info: PumpSourceInfo = EasyViewPumpMap.INFO
@@ -178,11 +183,13 @@ class EasyViewPump(
             }
         }
 
-    /** *Sign out*: the account and the memory go; the pump leaves the card (its stored rows stay as history). */
+    /**
+     * *Sign out*: the account goes; the pump leaves the card (its stored rows stay as history). Whose pump and the memory
+     * stay: signing in again ends a pause or stop that was open then, and another person's pump starts clean.
+     */
     suspend fun signOut() =
         mutex.withLock {
             secure.delete(NAME)
-            store.update { EasyViewState() }
             show(null)
         }
 
@@ -277,6 +284,8 @@ class EasyViewPump(
             return Round("notShared")
         }
         val st = store.data.first()
+        // another person's pump: the rows of the one before go first
+        if (st.uid != null && st.uid != uid) newPerson()
         val memory = if (st.uid == uid) st.memory else EasyViewPumpMemory()
         val (u, m) = EasyViewPumpMap.update(ps, memory)
         store.update { EasyViewState(uid, m) }
