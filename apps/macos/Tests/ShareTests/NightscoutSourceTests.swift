@@ -184,17 +184,26 @@ import Testing
         }
     }
 
-    /// The first snapshot after a read-back has run (`bringingBackTo` seen set, then cleared) that satisfies `ok` (nil
-    /// after 5 s): its end, never the snapshot published just before it starts, which has the same fill status while
-    /// its first page may already be asked (on a busy CI runner the test read that one and went on mid-read-back).
-    func waitReadBack(_ source: NightscoutSource, _ ok: @escaping @Sendable (NightscoutSnapshot) -> Bool) async
-        -> NightscoutSnapshot?
-    {
-        let ran = Mutex(false)
-        return await wait(source) { s in
-            if s.bringingBackTo != nil { ran.withLock { $0 = true } }
-            return s.bringingBackTo == nil && ran.withLock { $0 } && ok(s)
+    /// A read-back's end: the source's snapshot as it is once `started` (a page of it was asked), when it no longer
+    /// says the read-back runs and satisfies `ok` (nil after 5 s). From its first page to its last snapshot, published
+    /// after its readings and log are saved, every snapshot says `.running`; so a snapshot read after one of its pages
+    /// was asked and not running is its end. A subscriber's snapshot can be stale on a busy runner: the one published
+    /// just before the read-back starts (`.fills` too) arrived after its first page, and its `.running` ones can all
+    /// pass before a late subscriber looks.
+    func waitReadBack(
+        _ source: NightscoutSource, started: @escaping @Sendable () -> Bool,
+        _ ok: @escaping @Sendable (NightscoutSnapshot) -> Bool
+    ) async -> NightscoutSnapshot? {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
+            if started() {
+                // a new subscription's first value is the snapshot now
+                var now = await source.snapshots().makeAsyncIterator()
+                if let s = await now.next(), s.fill != .running, s.bringingBackTo == nil, ok(s) { return s }
+            }
+            try? await Task.sleep(for: .milliseconds(10))
         }
+        return nil
     }
 
     @Test func aTokenSignsInAndTheLastDayArrives() async throws {
@@ -430,7 +439,7 @@ import Testing
         let r = rig(site)
         defer { try? FileManager.default.removeItem(at: r.dir) }
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
-        let s = try #require(await waitReadBack(r.source) { $0.fill == .fills })
+        let s = try #require(await waitReadBack(r.source, started: { !pulls(r).isEmpty }) { $0.fill == .fills })
         #expect(s.bringingBackTo == nil)
         // the 89 days before the live day are in the store, from the site's own read-back
         let old = try await r.store.load(since: clock.now.addingTimeInterval(-90 * 86_400))
@@ -472,8 +481,7 @@ import Testing
         #expect(pulls(r).count == asked)
         // *Bring Back Your History*: it reads back, and fills by itself again after
         await r.source.bringBack()
-        _ = try #require(await waitReadBack(r.source) { $0.fill == .fills })
-        #expect(pulls(r).count > asked)
+        _ = try #require(await waitReadBack(r.source, started: { pulls(r).count > asked }) { $0.fill == .fills })
         await r.source.set(nil)
     }
 
@@ -503,14 +511,14 @@ import Testing
         let r = rig(site)
         defer { try? FileManager.default.removeItem(at: r.dir) }
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
-        _ = try #require(await waitReadBack(r.source) { $0.fill == .fills })
+        _ = try #require(await waitReadBack(r.source, started: { !pulls(r).isEmpty }) { $0.fill == .fills })
         let filled = pulls(r).count
         // the fill alone stayed inside its 90 days
         let byItself = try await r.store.load(since: .distantPast)
         #expect(try #require(byItself.first).t > clock.now.addingTimeInterval(-91 * 86_400))
         r.pauses.taken.withLock { $0 = [] }
         await r.source.bringBack()
-        _ = try #require(await waitReadBack(r.source) { $0.fill == .fills })
+        _ = try #require(await waitReadBack(r.source, started: { pulls(r).count > filled }) { $0.fill == .fills })
         let asked = Array(pulls(r).dropFirst(filled))
         // from the epoch, newest page first, until the site's first reading (a short page)
         #expect(asked.allSatisfy { $0.query("find[date][$gte]") == "0" })
@@ -536,7 +544,7 @@ import Testing
         let r = rig(site)
         defer { try? FileManager.default.removeItem(at: r.dir) }
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
-        _ = try #require(await waitReadBack(r.source) { $0.fill == .fills })
+        _ = try #require(await waitReadBack(r.source, started: { !pulls(r).isEmpty }) { $0.fill == .fills })
         // *Stop* once 50 pages are in (a page is 1,000 readings, 3.5 days: back to about 175 days ago)
         r.pauses.taken.withLock { $0 = [] }
         r.pauses.holdAt.withLock { $0 = 50 }
