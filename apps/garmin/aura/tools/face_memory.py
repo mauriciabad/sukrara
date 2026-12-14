@@ -204,7 +204,6 @@ def build(work):
 
 def run(frames, keep):
     work = keep or tempfile.mkdtemp(prefix="face-memory-")
-    own = sys.platform != "darwin"  # the simulator this run starts and stops (below)
     if keep:
         shutil.rmtree(work, ignore_errors=True)
         os.makedirs(work)
@@ -218,15 +217,11 @@ def run(frames, keep):
             print(b.stdout[-4000:], b.stderr[-4000:])
             raise SystemExit("face_memory: the probe build failed")
         lines = []
-        # Linux (CI): each step runs under its own xvfb-run, and a simulator an earlier step left (link-test.sh) is on
-        # a display that went with it: on it the probe ran no frame (the first attempt's 150 s lost) or 2 of 60 (#300).
-        # This run starts its own and stops it after.
-        if own and gt.simulator_running():
-            gt.stop_simulator()
         for attempt in range(2):
             if not gt.simulator_running():
                 gt.start_simulator()
             log = os.path.join(work, "run%d.log" % attempt)
+            began = time.time()
             with open(log, "w") as f:
                 proc = subprocess.Popen([os.path.join(gt.sdk(), "bin", "monkeydo"), prg, DEVICE], stdout=f,
                                         stderr=subprocess.STDOUT, env=gt.env())
@@ -239,14 +234,14 @@ def run(frames, keep):
                 proc.kill()
             text = open(log, encoding="utf-8", errors="replace").read()
             lines = [l for l in text.splitlines() if l.startswith("MEM|")]
+            print("face_memory: attempt %d, %d frames in %d s" % (attempt + 1, len(lines), time.time() - began))
             if len(lines) >= frames - 2 or "crash" in text or "Out Of Memory" in text:
                 break
-            # monkeydo lost the simulator, or it ran only some frames (garmin_test.py's run does the same)
+            # monkeydo lost the simulator or ran only some frames (on CI the first try often ran none, now and then 2 of
+            # 60, and the try on a new simulator all of them, #300); garmin_test.py's run does the same
             gt.stop_simulator()
         return report(text, lines, frames)
     finally:
-        if own and gt.simulator_running():
-            gt.stop_simulator()
         if not keep:
             shutil.rmtree(work, ignore_errors=True)
 
