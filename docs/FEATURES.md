@@ -2237,6 +2237,11 @@ switch off or *I use an insulin pump* off. Mute all holds it (it asks when Mute 
 shows it again without sound while it is up. Without the notification: the switch in Settings › Alerts (TalkBack /
 VoiceOver read it as a switch with its summary); the checklist itself is the notification's (expanded on Android).
 A follower never gets it, and a Mac that mirrors her phone leaves it to the phone.
+*The set-and-sensor hint* (L3, Android, silent: no notification) → a line under the set on the Pump page, "Set and
+sensor both due Thursday: change them together?" (today / tomorrow / the weekday), while her set's due day is the day
+her own sensor ends (a pump day: an end before THE night's end counts for the evening before) and it is today or later.
+Ways out: its ✕ (closed for that day; another shared day shows again; TalkBack reads the line and *Close*), changing
+either (the days no longer match), the day passing. The Mac and a follower don't show it (the phone that reminds does).
 
 ## Metrics beside the value
 

@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -82,8 +85,10 @@ import app.mauri.sukrara.settings.SettingsSpec
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.widget.dialog.SettingsDialog
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.TextStyle
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** What the Pump page can ask for. */
@@ -99,6 +104,8 @@ data class PumpCallbacks(
     val onRefill: (Boolean) -> Unit = {},
     /** Settings › Pump (the source, active insulin, the badges); null = not on this build yet. */
     val onSettings: (() -> Unit)? = null,
+    /** The set-and-sensor hint's close, for that day (epoch day). */
+    val onCloseSameDay: (Long) -> Unit = {},
 )
 
 /**
@@ -234,6 +241,20 @@ private fun SetGroup(
                     }
                 }
             }
+            // docs/54 L3: the set and the sensor due the same day, a silent hint she can close (her own phone's)
+            val both =
+                PumpDays
+                    .sameDay(
+                        site?.start,
+                        site?.lifeDays,
+                        state.sensorEnd?.epochSecond,
+                        state.now.epochSecond,
+                        state.params.dayStartMin,
+                        zone,
+                    )?.takeIf { it != state.sameDayClosed && state.reminders != null }
+            Reveal(both != null) {
+                both?.let { SameDayHint(it, state, zone, callbacks.onCloseSameDay) }
+            }
             val refill = state.pendingRefill?.takeIf { state.now.epochSecond - it < PumpSets.ASK_WITHIN_S }
             if (refill != null && choice != null) {
                 RefillQuestion(refill, state, site, zone, callbacks.onRefill)
@@ -313,6 +334,50 @@ private fun SetGroup(
             },
             confirmButton = { TextButton(onClick = { retyping = false }) { Text(stringResource(R.string.pump_close)) } },
         )
+    }
+}
+
+/** "Both due Thursday: change them together?" (today, tomorrow, the weekday), with a close. */
+@Composable
+private fun SameDayHint(
+    day: Long,
+    state: PumpPageState,
+    zone: ZoneId,
+    onClose: (Long) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val today = PumpDays.dayOf(state.now.epochSecond, state.params.dayStartMin, zone)
+    val locale = LocalConfiguration.current.locales[0]
+    val text =
+        when (day - today) {
+            0L -> stringResource(R.string.pump_same_day_today)
+            1L -> stringResource(R.string.pump_same_day_tomorrow)
+            else -> stringResource(R.string.pump_same_day, LocalDate.ofEpochDay(day).dayOfWeek.getDisplayName(TextStyle.FULL, locale))
+        }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("pump-same-day"),
+    ) {
+        Icon(
+            painterResource(DsR.drawable.ds_ic_calendar_month),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp).weight(1f),
+        )
+        IconButton(
+            onClick = {
+                haptics.tick()
+                onClose(day)
+            },
+        ) {
+            Icon(painterResource(DsR.drawable.ds_ic_close), contentDescription = stringResource(R.string.pump_close))
+        }
     }
 }
 

@@ -34,6 +34,8 @@ data class SetCareMemory(
     val units: Double? = null,
     val unitsT: Long = 0,
     val jump: Long = 0,
+    /** The day (epoch day) whose set-and-sensor hint she closed on the Pump page (0 = none): it stays closed that day. */
+    val sameDayClosed: Long = 0,
 ) {
     val known: Boolean get() = siteStart > 0
 

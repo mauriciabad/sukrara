@@ -35,6 +35,7 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.PumpArrows
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorConflict
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
@@ -1532,6 +1533,13 @@ class AppGraph(
                     .distinctUntilChanged(),
             pendingRefill = flow { emitAll(alerts.setCare?.pendingRefill ?: flowOf(null)) },
             answer = { alerts.setCare?.answerRefill(it) },
+            // the set-and-sensor hint (docs/54 L3): her own sensor's end, and the day she closed it for
+            sensorEnd =
+                monitor.hub.state
+                    .map { s -> (s.sensor as? SensorState.Active)?.endsAt?.takeIf { s.spec?.owner == true } }
+                    .distinctUntilChanged(),
+            sameDayClosed = flow { emitAll(alerts.setCare?.sameDayClosed ?: flowOf(0L)) },
+            closeDay = { alerts.setCare?.closeSameDay(it) },
         )
     }
 

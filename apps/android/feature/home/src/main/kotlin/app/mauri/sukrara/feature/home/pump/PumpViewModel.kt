@@ -71,6 +71,14 @@ interface PumpDeps {
 
     /** The reservoir prompt's answer: *Yes, now* ([setToo]) or *No, only insulin*. */
     suspend fun answerRefill(setToo: Boolean)
+
+    /** When her sensor ends (her own glucose's; null = not known, or not hers): the set-and-sensor hint (docs/54 L3). */
+    val sensorEnd: Flow<Instant?>
+
+    /** The day (epoch day) whose hint she closed (0 = none). */
+    val sameDayClosed: Flow<Long>
+
+    suspend fun closeSameDay(day: Long)
 }
 
 /** What the Pump page shows now. */
@@ -82,6 +90,8 @@ data class PumpPageState(
     val choice: SetChoice? = null,
     val reminders: SetReminderConfig? = null,
     val pendingRefill: Long? = null,
+    val sensorEnd: Instant? = null,
+    val sameDayClosed: Long = 0,
 )
 
 /**
@@ -107,7 +117,9 @@ class PumpViewModel(
             },
             deps.reminders,
             deps.pendingRefill,
-        ) { s, r, refill -> s.copy(reminders = r, pendingRefill = refill) }
+            deps.sensorEnd,
+            deps.sameDayClosed,
+        ) { s, r, refill, end, closed -> s.copy(reminders = r, pendingRefill = refill, sensorEnd = end, sameDayClosed = closed) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PumpPageState(deps.clock.now()))
 
     private val _logged = MutableStateFlow<Treatment?>(null)
@@ -142,6 +154,10 @@ class PumpViewModel(
 
     fun answerRefill(setToo: Boolean) {
         viewModelScope.launch { deps.answerRefill(setToo) }
+    }
+
+    fun closeSameDay(day: Long) {
+        viewModelScope.launch { deps.closeSameDay(day) }
     }
 
     companion object {

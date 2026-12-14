@@ -20,6 +20,7 @@ import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 
@@ -35,6 +36,9 @@ class PumpPageDeps(
     wearer: Flow<Boolean>,
     override val pendingRefill: Flow<Long?>,
     private val answer: suspend (Boolean) -> Unit,
+    override val sensorEnd: Flow<Instant?> = flowOf(null),
+    override val sameDayClosed: Flow<Long> = flowOf(0L),
+    private val closeDay: suspend (Long) -> Unit = {},
 ) : PumpDeps {
     override val treatments: Flow<List<Treatment>> = treatments.since(clock.now().minusSeconds(SetCare.RECENT_S))
 
@@ -60,6 +64,8 @@ class PumpPageDeps(
     override suspend fun setReminders(config: SetReminderConfig) = SetReminderSettings.set(settings, config)
 
     override suspend fun answerRefill(setToo: Boolean) = answer(setToo)
+
+    override suspend fun closeSameDay(day: Long) = closeDay(day)
 
     override suspend fun setConfig(config: SetConfig) {
         settings.set(GraphSettings.Pump.Sets, config.chosen.joinToString(","))

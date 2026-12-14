@@ -1017,6 +1017,15 @@ phone, the *Pump care* channel), Mac `SukraraAlerts` `HighCheck` (on the Mac's o
 - **Dropped:** a dose suggestion or "inject with a pen" (dose advice; her care plan says it); asking on day 0–1 (a new
   set is the least likely cause, and the docs chose day 2+); a model of expected fall per unit (needs her ISF, which
   Sukrara doesn't hold); a repeat while the high lasts (alarm fatigue).
+- **The set-and-sensor hint (Android, silent):** a line under the set on the Pump page, "Set and sensor both due
+  Thursday: change them together?", while the set's due day is the pump day her own sensor ends (`PumpDays.sameDay`,
+  contracts/pump `cases/days.json` `sameDay`) and it is today or later; ✕ closes it for that day (the `set_care`
+  state). No notification: it is planning, not an action now (docs/50 "Notifications": "a silent planning hint"). Not
+  on the Mac or a follower: the phone that reminds about the set plans it.
+- **Not yet: the new-time-zone prompt.** CareLink's answers already give the pump clock's offset (`CareLinkAnchor.offsetS`
+  = −the pump's UTC offset; `zoneDiff` ≠ 0 when the pump's clock differs from MiniMed Mobile's phone); the prompt is
+  left for a follow-up (the handoff has the design: once per mismatch of ≥ 30 min against this phone's zone, a *Pump
+  care* notification, CareLink only, where Sukrara can tell).
 **I1, a Nightscout site's pump (landed; the first pump people reach):** while Nightscout is the source, the site's
 `devicestatus`, treatments and profile become the pump card ([contracts/sources/nightscout](../contracts/sources/nightscout/README.md):
 `devicestatus.json`, `treatments.json` `pump`, built from AAPS's, Loop's, Trio's, oref0's, tconnectsync's and

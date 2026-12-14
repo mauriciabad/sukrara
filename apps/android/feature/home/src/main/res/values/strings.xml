@@ -447,4 +447,7 @@
     <string name="pump_reminder_remove">Remove</string>
     <string name="pump_reminder_duplicate">Already in the list</string>
     <string name="pump_save">Save</string>
+    <string name="pump_same_day_today">Set and sensor both due today: change them together?</string>
+    <string name="pump_same_day_tomorrow">Set and sensor both due tomorrow: change them together?</string>
+    <string name="pump_same_day">Set and sensor both due %1$s: change them together?</string>
 </resources>

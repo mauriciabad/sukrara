@@ -690,6 +690,7 @@ fun SukraraNavigation(
                                 onReminders = vm::setReminders,
                                 onRefill = vm::answerRefill,
                                 onSettings = { backStack.push(SettingsKey("pump")) },
+                                onCloseSameDay = vm::closeSameDay,
                             ),
                         )
                     }

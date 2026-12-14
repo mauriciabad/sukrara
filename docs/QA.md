@@ -1978,6 +1978,10 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       or a high with only automatic doses never asks. The Mac (`I use an insulin pump`, its own rules) asks the same
       with *Set Changed* / *Turn Off*; mirroring her phone it doesn't. Spanish, TalkBack and VoiceOver read the switch
       and the notification.
+- [ ] The set-and-sensor hint (L3, Android): `SYNTHETIC --ei endsInMin N` so the sensor ends on the set's due day
+      (a 3-day set logged 2 days ago, the sensor ending tomorrow evening): the Pump page shows "Set and sensor both due
+      tomorrow: change them together?" under the set; ✕ closes it (gone after leaving and reopening the page); a set
+      logged now (another due day) takes it away. Spanish ("El equipo y el sensor tocan mañana…") and TalkBack.
 
 ## Q35 Card guide
 

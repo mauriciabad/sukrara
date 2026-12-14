@@ -93,6 +93,12 @@ class SetCareNotifier(
     /** The refill the prompt asks about and she hasn't answered (the Pump page asks the same), or null. */
     val pendingRefill: Flow<Long?> = store.data.map { it.pendingRefill(clock.now().epochSecond) }.distinctUntilChanged()
 
+    /** The day whose set-and-sensor hint she closed (docs/54 L3; 0 = none). */
+    val sameDayClosed: Flow<Long> = store.data.map { it.sameDayClosed }.distinctUntilChanged()
+
+    /** The hint's close: that day's hint stays away (another shared day shows again). */
+    suspend fun closeSameDay(day: Long) = mutex.withLock { store.update { it.copy(sameDayClosed = day) } }
+
     suspend fun update(
         inputs: SetCareInputs,
         s: SetCareSettings,
