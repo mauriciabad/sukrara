@@ -8,6 +8,8 @@ import app.mauri.sukrara.core.data.carelink.CareLinkRole
 import app.mauri.sukrara.core.data.carelink.ReportAnswer
 import app.mauri.sukrara.core.data.carelink.ReportStatus
 import app.mauri.sukrara.core.data.carelink.ReportWindow
+import app.mauri.sukrara.core.data.history.FillMemory
+import app.mauri.sukrara.core.data.history.HistoryFill
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.minimed.CareLinkAccount

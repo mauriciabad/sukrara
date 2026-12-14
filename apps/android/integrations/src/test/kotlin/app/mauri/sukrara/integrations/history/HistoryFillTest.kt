@@ -3,6 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.history
 
+import app.mauri.sukrara.core.data.history.FillMemory
+import app.mauri.sukrara.core.data.history.FillPlan
+import app.mauri.sukrara.core.data.history.FillStatus
+import app.mauri.sukrara.core.data.history.HistoryFill
 import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject

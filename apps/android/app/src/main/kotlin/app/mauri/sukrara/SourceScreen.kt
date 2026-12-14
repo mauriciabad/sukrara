@@ -26,6 +26,7 @@ import app.mauri.sukrara.feature.settings.search.SectionIcon
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsActions
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsViewModel
 import app.mauri.sukrara.feature.settings.source.AlsoSaved
+import app.mauri.sukrara.feature.settings.source.JugglucoHistoryRow
 import app.mauri.sukrara.feature.settings.source.SourceActions
 import app.mauri.sukrara.feature.settings.source.SourcePageContent
 import app.mauri.sukrara.feature.settings.source.SourcePageState
@@ -40,6 +41,7 @@ import app.mauri.sukrara.integrations.minimed.MiniMedSourceActions
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceRows
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSourceActions
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSourceRows
+import app.mauri.sukrara.sensor.juggluco.JugglucoHistoryView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -277,6 +279,12 @@ internal fun SourceScreen(
                             stopPull = graph.integrations.nightscoutSource::stopPull,
                         ),
                     )
+                }
+            },
+            jugglucoHistory = {
+                graph.sensor.source.jugglucoHistory?.let { h ->
+                    val v by h.view.collectAsStateWithLifecycle(JugglucoHistoryView())
+                    JugglucoHistoryRow(v.pulling, v.fill, pull = { pageScope.launch { h.pull() } }, stop = h::stop)
                 }
             },
             streamRows = {

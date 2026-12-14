@@ -268,14 +268,23 @@
             // Juggluco on this network: on, in each state (its own defaults: the switch is on there)
             let lanStore = InMemorySettingsStore()
             lanStore.set(SourceKind.lanJuggluco.rawValue, for: MacSettings.sourceKind)
-            let lanStates: [(String, LanState)] = [
-                ("looking", .looking), ("notfound", .notFound), ("connected", .connected("192.168.1.23")),
-                ("secret", .unauthorized("192.168.1.23")), ("localnetwork", .localNetworkDenied),
+            // its history row (#299): everything Juggluco has coming back, stopped by the person, retrying
+            let lanStates: [(String, LanState, FillStatus)] = [
+                ("looking", .looking, .none), ("notfound", .notFound, .none),
+                ("connected", .connected("192.168.1.23"), .fills), ("secret", .unauthorized("192.168.1.23"), .none),
+                ("localnetwork", .localNetworkDenied, .none),
+                ("history-running", .connected("192.168.1.23"), .running),
+                ("history-stopped", .connected("192.168.1.23"), .stopped),
+                ("history-retrying", .connected("192.168.1.23"), .retrying),
             ]
-            for (name, state) in lanStates {
+            for (name, state, fill) in lanStates {
                 let m = SettingsModel(store: lanStore, follow: follow(.notFollowing), version: "0.12.0")
                 m.juggluco.available = { true }
                 m.juggluco.state = { state }
+                var lan = LanSnapshot(state: state, readings: [], monitoring: fill != .none)
+                lan.fill = fill
+                if fill == .running { lan.bringingBackTo = Date().addingTimeInterval(-700 * 86_400) }
+                m.juggluco.snapshot = { lan }
                 m.pane = .source
                 out.append(
                     (

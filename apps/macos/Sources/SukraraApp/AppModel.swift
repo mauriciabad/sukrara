@@ -625,6 +625,8 @@ public final class AppModel {
     /// treatment log the marks, the quiets and the export.
     func apply(lan snapshot: LanSnapshot) {
         let wasMonitoring = monitoring
+        // a read-back of Juggluco's history just ended (#299): the history is read again for the metrics and the report
+        let readBack = lanSnapshot.bringingBackTo != nil && snapshot.bringingBackTo == nil
         lanSnapshot = snapshot
         monitoringChanged(from: wasMonitoring)
         onLan?(snapshot)
@@ -633,6 +635,7 @@ public final class AppModel {
         applySensor()
         apply(readings: monitoredReadings)
         feedWidget()
+        if readBack { loadHistory() }
     }
 
     /// What the Nightscout source said: its readings feed the card and the alerts while it is the source, its
@@ -1021,6 +1024,18 @@ public final class AppModel {
     func retryLan() {
         guard lanSent != nil else { return }
         toLan { await $0.retry() }
+    }
+
+    /// *Bring Back Your History* on the Juggluco source (everything Juggluco holds, or on from where it stopped; #299).
+    func bringBackLan() {
+        guard lanSent != nil else { return }
+        toLan { await $0.bringBack() }
+    }
+
+    /// *Stop* on its running read-back (it sticks).
+    func stopLanBringBack() {
+        guard lanSent != nil else { return }
+        toLan { await $0.stopBringingBack() }
     }
 
     /// Hands the card's current input to the widgets: every follower snapshot, every alert badge change, and the unit

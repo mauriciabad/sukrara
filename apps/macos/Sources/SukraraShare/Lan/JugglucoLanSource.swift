@@ -39,6 +39,10 @@ public struct LanSnapshot: Sendable, Equatable {
     /// This Mac's treatment log with Juggluco (live entries, oldest first): Juggluco's web server brings none, so the
     /// treatments logged here are the log (Appendix G finding 8: never the followed phone's).
     public var treatments: [Treatment]
+    /// The read-back of everything Juggluco holds (#299): what Settings › Source says of it.
+    public var fill: FillStatus = .none
+    /// A read-back is running: how far back it has got (nil: none runs).
+    public var bringingBackTo: Date?
 
     public init(
         state: LanState, readings: [Reading], monitoring: Bool, sensor: WearerSensor? = nil,
@@ -78,6 +82,10 @@ public protocol LanSourcing: Sendable {
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone) in its log; false = not taken (off).
     func write(_ treatment: Treatment) async -> Bool
+    /// *Bring Back Your History*: everything Juggluco holds again, or on from where a stopped read-back got to.
+    func bringBack() async
+    /// *Stop* on a running read-back: it ends after its page and sticks.
+    func stopBringingBack() async
 }
 
 /// Plain-http GETs on the home network (`URLSessionLanHTTP`; tests use a fake that never touches the network).
@@ -94,6 +102,9 @@ public protocol LanHTTP: Sendable {
 /// IPv4 networks on :17580 for `status.json` saying "juggluco"), loads the history, then holds the live stream open;
 /// every reading goes into its own store (all kept, apart from a followed wearer's, which an unfollow wipes).
 /// Reconnects with backoff (5 s → 60 s). Plain http, only ever to RFC 1918 addresses: the person turns it on.
+/// Once connected, everything Juggluco holds comes back by itself once (#299, `HistoryFill.plan`; docs/52
+/// "Everything by itself"): every sensor it stored, newest page first, going on where it got to after the app ended,
+/// a failure or a *Stop*.
 public actor JugglucoLanSource: LanSourcing {
     private let http: any LanHTTP
     private let store: any ReadingsStoring
@@ -104,6 +115,27 @@ public actor JugglucoLanSource: LanSourcing {
     /// This Mac's treatment log with Juggluco (`treatments.json`; nil = kept in memory only).
     private let treatmentLog: JSONFileStore<TreatmentLog>?
     private var logLoaded = false
+    /// The read-back of everything's memory (`history.json`; nil = kept in memory only).
+    private let history: JSONFileStore<FillMemory>?
+    /// The memory as last saved (read once).
+    private var memory: FillMemory?
+    /// The wait between two read-back pages (`pagePause`).
+    private let pause: @Sendable (Double) async throws -> Void
+    /// The read-back running (or waiting for its next check) for this generation's connections (`backGen`).
+    private var backTask: Task<Void, Never>?
+    private var backGen = -1
+    /// A read-back's pages are being read (never two at once).
+    private var backRunning = false
+    /// Where the connection of this generation reads Juggluco: the read-back's address.
+    private var connectedTo: (base: URL, headers: [String: String], gen: Int)?
+    /// *Stop* on a running read-back.
+    private var stopAsked = false
+    /// Between two read-back pages (s): 5,000 readings, about 17 days.
+    public static let pagePause: TimeInterval = 1
+    /// A read-back's readings go into the store this many at a time (and its place is kept then).
+    static let mergeEvery = 10_000
+    /// The account the memory is about: Juggluco on this network (one, whatever its address).
+    static let account = "juggluco"
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "juggluco")
     /// Seconds between sweeps while nothing was found, and between tries with a refused secret.
     static let sweepAgain: Double = 60
@@ -124,11 +156,15 @@ public actor JugglucoLanSource: LanSourcing {
         http: any LanHTTP, store: any ReadingsStoring, clock: any TimeSource = SystemClock(),
         interfaces: @escaping @Sendable () -> [LanInterface] = LanInterface.current,
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
-        backoff: Backoff = Backoff(base: 5, cap: 60), treatmentLog: JSONFileStore<TreatmentLog>? = nil
+        backoff: Backoff = Backoff(base: 5, cap: 60), treatmentLog: JSONFileStore<TreatmentLog>? = nil,
+        history: JSONFileStore<FillMemory>? = nil,
+        pause: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
         self.http = http
         self.store = store
         self.treatmentLog = treatmentLog
+        self.history = history
+        self.pause = pause
         self.clock = clock
         self.interfaces = interfaces
         self.sleep = sleep
@@ -155,6 +191,7 @@ public actor JugglucoLanSource: LanSourcing {
         task?.cancel()
         task = nil
         generation += 1
+        endBack()
         guard let config else {
             var off = LanSnapshot.off
             off.treatments = current.treatments
@@ -189,6 +226,7 @@ public actor JugglucoLanSource: LanSourcing {
         guard let config else { return }
         task?.cancel()
         generation += 1
+        endBack()
         start(config)
     }
 
@@ -267,6 +305,10 @@ public actor JugglucoLanSource: LanSourcing {
                 s.monitoring = true
                 publish(s, gen: gen)
                 await readSensor(base, headers: headers, gen: gen)
+                if gen == generation {
+                    connectedTo = (base, headers, gen)
+                    startBack()
+                }
                 let (liveStatus, lines) = try await http.lines(JugglucoApi.liveURL(base), headers: headers)
                 try Self.check(liveStatus)
                 var parser = SseParser()
@@ -308,6 +350,155 @@ public actor JugglucoLanSource: LanSourcing {
         }
     }
 
+    // MARK: - the read-back of everything (#299)
+
+    public func bringBack() async {
+        var m = await loadMemory()
+        m = HistoryFill.ask(m, now: clock.now)
+        await saveMemory(m)
+        publishFill(running: current.bringingBackTo != nil)
+        startBack(now: true)
+    }
+
+    public func stopBringingBack() async { stopAsked = true }
+
+    /// The memory, read once (another account's starts over).
+    private func loadMemory() async -> FillMemory {
+        if let memory { return memory }
+        let m = HistoryFill.memory(await history?.load(), for: Self.account)
+        memory = m
+        return m
+    }
+
+    private func saveMemory(_ m: FillMemory) async {
+        memory = m
+        try? await history?.save(m)
+    }
+
+    private func publishFill(running: Bool) {
+        guard let m = memory else { return }
+        var s = current
+        s.fill = FillStatus.of(online: s.monitoring, running: running, memory: m)
+        if s != current { publish(s) }
+    }
+
+    /// The read-back's loop for this generation: a read-back when `HistoryFill.plan` says so, then again every
+    /// `minGap` (the back-off's end) until a switch or Try Again. A reconnect keeps it; `now` (the person's ask) wakes
+    /// it from its wait.
+    private func startBack(now: Bool = false) {
+        guard let to = connectedTo, to.gen == generation else { return }
+        if !now, backTask != nil, backGen == to.gen { return }
+        if !backRunning { backTask?.cancel() } else if backGen == to.gen { return }
+        backGen = to.gen
+        backTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.readBack(to.base, headers: to.headers, gen: to.gen)
+                guard let self, await self.isCurrent(to.gen) else { return }
+                do { try await self.sleep(HistoryFill.minGap) } catch { return }
+            }
+        }
+    }
+
+    private func isCurrent(_ gen: Int) -> Bool { gen == generation && !Task.isCancelled }
+
+    /// The connection ended (a switch, Try Again, the stream lost): its read-back ends after its page.
+    private func endBack() {
+        backTask?.cancel()
+        backTask = nil
+        connectedTo = nil
+    }
+
+    /// One read-back when it is due: everything before where the live day starts (or where the last one got to), newest
+    /// page first, `pagePause` between pages, into the store `mergeEvery` readings at a time (its place kept then).
+    private func readBack(_ base: URL, headers: [String: String], gen: Int) async {
+        let now = clock.now
+        var m = await loadMemory()
+        publishFill(running: false)
+        // the missing days of a source that keeps everything are its own connection's history to read
+        guard !backRunning, case .whole(let to) = HistoryFill.plan(m, own: true, now: now) else { return }
+        backRunning = true
+        defer { backRunning = false }
+        let until = min(to, now.addingTimeInterval(-HistoryFill.live))
+        m = HistoryFill.reached(m, until)
+        m.triedAt = now.timeIntervalSince1970
+        await saveMemory(m)
+        stopAsked = false
+        Self.log.info(
+            "juggluco: bringing back everything before \(HistoryFill.day(of: until, .current), privacy: .public)")
+        var progress = current
+        progress.bringingBackTo = until
+        progress.fill = .running
+        publish(progress, gen: gen)
+        var upper = until
+        var storedTo = until
+        var pending: [Reading] = []
+        var outcome = "ok"
+        var pages = 0
+        while true {
+            if pages > 0 { try? await pause(Self.pagePause) }
+            if stopAsked {
+                outcome = "stopped"
+                break
+            }
+            if gen != generation || Task.isCancelled {
+                outcome = "interrupted"
+                break
+            }
+            pages += 1
+            let ms = Int64((upper.timeIntervalSince1970 * 1000).rounded())
+            guard
+                let (status, body) = try? await http.get(
+                    JugglucoApi.historyURL(base, beforeMs: ms), headers: headers, timeout: 30),
+                status == 200, let sent = (try? JSONSerialization.jsonObject(with: body)) as? [Any],
+                let readings = try? JugglucoApi.entries(body, now: now)
+            else {
+                outcome = gen != generation || Task.isCancelled ? "interrupted" : "failed"
+                break
+            }
+            pending += readings
+            guard let oldest = readings.first?.t, sent.count >= JugglucoApi.historyPage, oldest < upper else { break }
+            if pending.count >= Self.mergeEvery {
+                try? await store.merge(pending)
+                pending = []
+                storedTo = oldest
+                await saveMemory(HistoryFill.reached(await loadMemory(), storedTo))
+            }
+            upper = oldest
+            if gen == generation {
+                var p = current
+                p.bringingBackTo = oldest
+                publish(p)
+            }
+        }
+        if !pending.isEmpty {
+            try? await store.merge(pending)
+            storedTo = upper
+        }
+        m = await loadMemory()
+        switch outcome {
+        case "ok": m = HistoryFill.wholeDone(m)
+        case "stopped":
+            m = HistoryFill.reached(m, storedTo)
+            m.off = true
+        case "interrupted":
+            // not a failure: the next connection goes on at once
+            m = HistoryFill.reached(m, storedTo)
+            m.triedAt = 0
+        default:
+            m = HistoryFill.reached(m, storedTo)
+            m.failures += 1
+            m.triedAt = now.timeIntervalSince1970
+            Self.log.info("juggluco: bringing back failed")
+        }
+        await saveMemory(m)
+        guard gen == generation else { return }
+        var done = current
+        done.bringingBackTo = nil
+        publish(done)
+        publishFill(running: false)
+        await refreshReadings(gen: gen)
+    }
+
     /// The running sensor's life from Juggluco (best effort: an older Juggluco or a failed request keeps the last
     /// one known; the readings go on either way).
     private func readSensor(_ base: URL, headers: [String: String], gen: Int) async {
@@ -333,13 +524,13 @@ public actor JugglucoLanSource: LanSourcing {
         publish(s, gen: gen)
     }
 
-    /// How many minutes of history to ask for: everything since the newest stored reading (a night asleep included),
-    /// at least `againCount`, at most `firstCount`.
+    /// How many minutes of history to ask for: everything since the newest stored reading (a night asleep, days away),
+    /// at least `againCount`, at most `gapCount` (a sensor's life); `firstCount` with nothing stored that recent.
     private func historyCount() async -> Int {
-        let since = clock.now.addingTimeInterval(-Double(JugglucoApi.firstCount) * 60)
+        let since = clock.now.addingTimeInterval(-Double(JugglucoApi.gapCount) * 60)
         guard let newest = (try? await store.load(since: since))?.last else { return JugglucoApi.firstCount }
         let minutes = Int(clock.now.timeIntervalSince(newest.t) / 60) + 10
-        return min(JugglucoApi.firstCount, max(JugglucoApi.againCount, minutes))
+        return min(JugglucoApi.gapCount, max(JugglucoApi.againCount, minutes))
     }
 
     /// The first host on this Mac's networks whose status says Juggluco, or else one that refused for want of the

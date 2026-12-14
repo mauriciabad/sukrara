@@ -203,7 +203,8 @@ final class AppServices: ServiceStarting {
             lan = JugglucoLanSource(
                 http: URLSessionLanHTTP(), store: ReadingsFileStore(directory: juggluco),
                 treatmentLog: JSONFileStore(
-                    url: juggluco.appending(path: TreatmentFileStore.fileName, directoryHint: .notDirectory)))
+                    url: juggluco.appending(path: TreatmentFileStore.fileName, directoryHint: .notDirectory)),
+                history: JSONFileStore(url: juggluco.appending(path: "history.json", directoryHint: .notDirectory)))
         case .nightscout:
             nightscout = NightscoutSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "nightscout", directoryHint: .isDirectory),

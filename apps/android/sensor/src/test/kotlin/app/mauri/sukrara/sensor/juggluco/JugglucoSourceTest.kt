@@ -87,7 +87,7 @@ class JugglucoSourceTest {
         assertEquals(listOf(JugglucoEntry(readings[0], "3MH01GFXNU8", 17243)), named)
     }
 
-    /** The first history reaches back to the current sensor's start (Sukrara may come mid-sensor); later ones 3 h. */
+    /** The first history reaches back to the current sensor's start (Sukrara may come mid-sensor); later ones to the newest reading. */
     @Test
     fun theFirstHistoryIsTheSensorsWholeLife() {
         val now = 1_794_745_716L
@@ -100,6 +100,10 @@ class JugglucoSourceTest {
         assertEquals("/api/v1/entries.json?count=1600&interval=0", JugglucoSource.historyPath(true, null, now))
         // a start too long ago (or ahead) isn't a sensor's life
         assertEquals("/api/v1/entries.json?count=1600&interval=0", JugglucoSource.historyPath(true, now - 20 * 86_400L, now))
+        // a reconnect after hours without Juggluco reads everything since the newest reading, at most a sensor's life
+        assertEquals("/api/v1/entries.json?count=180&interval=0", JugglucoSource.historyPath(false, start, now, now - 120))
+        assertEquals("/api/v1/entries.json?count=310&interval=0", JugglucoSource.historyPath(false, start, now, now - 5 * 3600))
+        assertEquals("/api/v1/entries.json?count=23040&interval=0", JugglucoSource.historyPath(false, start, now, now - 40 * 86_400L))
     }
 
     /** A fake Juggluco on loopback: history, then the SSE stream feeds readings in order. */

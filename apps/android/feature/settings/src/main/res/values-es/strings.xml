@@ -1021,6 +1021,15 @@
     <string name="st_source_juggluco_unreachable">Juggluco no responde, así que Sukrara no recibe lecturas.</string>
     <string name="st_source_juggluco_missing">Juggluco no está instalado en este móvil, así que Sukrara no recibe lecturas.</string>
     <string name="st_source_open_juggluco_summary">Activa allí su servidor web (Ajustes › Servidor web)</string>
+    <string name="st_juggluco_history">Recuperar tu historial</string>
+    <string name="st_juggluco_history_summary">Todas las lecturas que tiene Juggluco, nunca dos veces</string>
+    <string name="st_juggluco_history_pulling">Recuperando lecturas, hasta el %1$s · toca para detener</string>
+    <string name="st_juggluco_history_fills">El historial de Juggluco vuelve solo</string>
+    <string name="st_juggluco_history_running">Volviendo ahora</string>
+    <string name="st_juggluco_history_stopped">Detenido: toca para continuar</string>
+    <string name="st_juggluco_history_retrying">Juggluco no respondió: lo intenta de nuevo más tarde</string>
+    <string name="st_juggluco_history_action">recuperarlo</string>
+    <string name="st_juggluco_history_stop_action">detener</string>
     <string name="st_source_footer">Cambiar de quién es la glucosa borra el historial de este móvil (Sukrara pregunta antes). Cambiar el origen lo conserva.</string>
     <string name="st_source_import">Importar historial</string>
     <string name="st_source_import_summary">Recupera tu historial desde LibreView, Tidepool, CareLink o un archivo</string>

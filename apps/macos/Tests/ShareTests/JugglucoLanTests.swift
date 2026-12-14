@@ -252,6 +252,11 @@ import Testing
         #expect(await count(recent) == "180")
         let night = InMemoryReadingsStore([Reading(t: clock.now.addingTimeInterval(-8 * 3600), mgdl: 100)])
         #expect(await count(night) == "490")
+        // days away: everything since, up to a sensor's life
+        let away = InMemoryReadingsStore([Reading(t: clock.now.addingTimeInterval(-3 * 86_400), mgdl: 100)])
+        #expect(await count(away) == "4330")
+        let long = InMemoryReadingsStore([Reading(t: clock.now.addingTimeInterval(-15.999 * 86_400), mgdl: 100)])
+        #expect(await count(long) == "23040")
     }
 
     /// #136: the sensor's life comes from Juggluco after the history, and again when the live stream names a new
@@ -313,6 +318,160 @@ import Testing
         http.dropLive()
         let s = await wait(source) { $0.state == .unreachable(Self.phone) }
         #expect(s?.monitoring == true)  // the no-data alert covers the gap
+        await source.set(nil)
+    }
+
+    // MARK: the read-back of everything Juggluco holds (#299)
+
+    /// Juggluco at `phone` holding a reading every 5 minutes for `days`: a history page (`$lt`) answers the `count`
+    /// newest before it, whole seconds; each page's `$lt` goes into `pages`.
+    static func holding(_ now: Date, days: Double, pages: Pages) -> FakeLanHTTP {
+        FakeLanHTTP(
+            answer: { url, _ in
+                guard url.host() == phone else { return nil }
+                if url.path().hasSuffix("status.json") { return (200, Data(#"{"name": "Juggluco"}"#.utf8)) }
+                guard url.path().hasSuffix("entries.json") else { return (404, Data()) }
+                let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+                guard let lt = items.first(where: { $0.name == "find[date][$lt]" })?.value.flatMap({ Int64($0) })
+                else { return (200, entries(now)) }
+                pages.asked.withLock { $0.append(lt) }
+                #expect(items.first { $0.name == "interval" }?.value == "270")
+                let count = Int(items.first { $0.name == "count" }?.value ?? "") ?? 0
+                let first = Int64(now.timeIntervalSince1970 - days * 86_400)
+                var t = (lt / 1000 - 1) / 300 * 300
+                var out: [String] = []
+                while t >= first && out.count < count {
+                    out.append(#"{"date": \#(t * 1000), "sgv": 120, "delta": 0, "direction": "Flat"}"#)
+                    t -= 300
+                }
+                return (200, Data(("[" + out.joined(separator: ",") + "]").utf8))
+            },
+            live: { url in
+                guard url.host() == phone else { return nil }
+                return (
+                    200,
+                    [
+                        "event: glucose",
+                        "data: {\"timestamp\": \(Int(now.timeIntervalSince1970)), \"glucoseMgDl\": 123}",
+                    ]
+                )
+            })
+    }
+
+    /// The history pages a fake Juggluco was asked for (their `$lt`, ms).
+    final class Pages: Sendable {
+        let asked = Mutex<[Int64]>([])
+        var all: [Int64] { asked.withLock { $0 } }
+    }
+
+    func backSource(
+        _ http: FakeLanHTTP, store: InMemoryReadingsStore, history: JSONFileStore<FillMemory>? = nil,
+        pauses: NightscoutSourceTests.Pauses
+    ) -> JugglucoLanSource {
+        JugglucoLanSource(
+            http: http, store: store, clock: clock, interfaces: { Self.mac },
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) }, history: history,
+            pause: { s in await pauses.take(s) })
+    }
+
+    /// Polls `ok` for up to 5 s.
+    func until(_ ok: @escaping @Sendable () async -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
+            if await ok() { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return false
+    }
+
+    /// Once connected, everything Juggluco holds comes back by itself: newest page first from where the live day
+    /// starts, 5,000 a page with a pause between, to its first reading; then nothing more by itself.
+    @Test func everythingJugglucoHoldsComesBackOnceByItself() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "lan-back-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let history = JSONFileStore<FillMemory>(url: dir.appending(path: "history.json"))
+        let pages = Pages()
+        let store = InMemoryReadingsStore()
+        let pauses = NightscoutSourceTests.Pauses()
+        let source = backSource(
+            Self.holding(clock.now, days: 60, pages: pages), store: store, history: history, pauses: pauses)
+        await source.set(LanConfig(address: Self.phone))
+        #expect(await until { await history.load()?.whole == true })
+        let asked = pages.all
+        #expect(asked.first == Int64((clock.now.timeIntervalSince1970 - 86_400) * 1000))
+        #expect(asked.count == 4)  // 59 days of a reading every 5 minutes: 16,992
+        #expect(asked == asked.sorted(by: >))
+        #expect(pauses.taken.withLock { $0 } == Array(repeating: JugglucoLanSource.pagePause, count: 3))
+        let all = await store.load(since: .distantPast)
+        #expect(try #require(all.first).t < clock.now.addingTimeInterval(-59.9 * 86_400))
+        #expect(await wait(source) { $0.fill == .fills && $0.bringingBackTo == nil } != nil)
+        // connected again later: nothing more
+        clock.advance(by: 7_200)
+        await source.retry()
+        _ = await wait(source) { $0.state == .connected(Self.phone) }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(pages.all.count == 4)
+        await source.set(nil)
+    }
+
+    /// The app ends in the middle: the next start goes on where what was stored reaches, 30 minutes after it began.
+    @Test func aReadBackCutShortGoesOnWhereItGotTo() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "lan-back-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "history.json")
+        let pages = Pages()
+        let http = Self.holding(clock.now, days: 200, pages: pages)
+        let store = InMemoryReadingsStore()
+        let pauses = NightscoutSourceTests.Pauses()
+        // held before page 6: pages 1–4 are stored (10,000 at a time), the place kept where page 4 ends
+        pauses.holdAt.withLock { $0 = 5 }
+        let first = backSource(http, store: store, history: JSONFileStore(url: file), pauses: pauses)
+        await first.set(LanConfig(address: Self.phone))
+        #expect(await until { pauses.taken.withLock { $0.count } == 5 })
+        let cut = try #require(await JSONFileStore<FillMemory>(url: file).load())
+        #expect(!cut.whole && !cut.off && cut.wholeTo > 0)
+        #expect(Int64(cut.wholeTo * 1000) == pages.all[4])
+        let read = pages.all.count
+        let again = backSource(
+            http, store: store, history: JSONFileStore(url: file), pauses: NightscoutSourceTests.Pauses())
+        clock.advance(by: 600)
+        await again.set(LanConfig(address: Self.phone))
+        _ = await wait(again) { $0.state == .connected(Self.phone) }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(pages.all.count == read)
+        clock.advance(by: 21 * 60)
+        await again.retry()
+        #expect(await until { await JSONFileStore<FillMemory>(url: file).load()?.whole == true })
+        #expect(pages.all[read] == Int64(cut.wholeTo * 1000))
+        await again.set(nil)
+        await first.set(nil)
+        pauses.go()
+    }
+
+    /// *Stop* sticks (a day later nothing by itself); *Bring Back Your History* goes on where it stopped.
+    @Test func aStopSticksUntilThePersonContinuesIt() async throws {
+        let pages = Pages()
+        let pauses = NightscoutSourceTests.Pauses()
+        pauses.holdAt.withLock { $0 = 1 }
+        let source = backSource(
+            Self.holding(clock.now, days: 60, pages: pages), store: InMemoryReadingsStore(), pauses: pauses)
+        await source.set(LanConfig(address: Self.phone))
+        _ = try #require(await wait(source) { $0.fill == .running })
+        #expect(await until { pauses.taken.withLock { $0.count } == 1 })
+        await source.stopBringingBack()
+        pauses.go()
+        _ = try #require(await wait(source) { $0.fill == .stopped })
+        #expect(pages.all.count == 1)
+        clock.advance(by: 86_400)
+        await source.retry()
+        _ = await wait(source) { $0.state == .connected(Self.phone) }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(pages.all.count == 1)
+        await source.bringBack()
+        #expect(await until { pages.all.count >= 4 })
+        let asked = pages.all
+        #expect(asked[1] < asked[0])  // on from where it stopped, not from the top
+        _ = try #require(await wait(source) { $0.fill == .fills && $0.bringingBackTo == nil })
         await source.set(nil)
     }
 }

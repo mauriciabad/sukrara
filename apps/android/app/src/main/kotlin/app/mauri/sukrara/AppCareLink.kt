@@ -13,11 +13,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mauri.sukrara.core.data.history.FillStatus
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.sharing.setup.CareLinkPlace
 import app.mauri.sukrara.integrations.R
-import app.mauri.sukrara.integrations.history.FillStatus
 import app.mauri.sukrara.integrations.minimed.CareLinkFlow
 import app.mauri.sukrara.integrations.minimed.CareLinkPage
 import app.mauri.sukrara.integrations.minimed.CareLinkPageActions

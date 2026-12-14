@@ -1,7 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.integrations.history
+package app.mauri.sukrara.core.data.history
 
 import app.mauri.sukrara.core.model.storage.GLUCOSE_SLOT_S
 import kotlinx.serialization.Serializable
@@ -11,7 +11,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * What the automatic fill remembers (#299; CareLink's in [CareLinkImportProgress], Nightscout's in the source's state):
+ * What the automatic fill remembers (#299; CareLink's in `CareLinkImportProgress`, Nightscout's in the source's state):
  * whose account or site it is about, the days already asked for, the person's *Stop*, its back-off, and (a source that
  * keeps more than [HistoryFill]'s look-back: Nightscout) how far its one read-back of everything has got.
  */

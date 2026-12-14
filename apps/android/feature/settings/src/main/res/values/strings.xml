@@ -1025,6 +1025,18 @@
     <string name="st_source_juggluco_unreachable">Juggluco doesn’t answer, so Sukrara gets no readings.</string>
     <string name="st_source_juggluco_missing">Juggluco isn’t installed on this phone, so Sukrara gets no readings.</string>
     <string name="st_source_open_juggluco_summary">Turn on its web server there (Settings › Web server)</string>
+    <!-- Settings › Source with Juggluco: everything Juggluco has comes back once by itself (#299) -->
+    <string name="st_juggluco_history">Bring back your history</string>
+    <string name="st_juggluco_history_summary">Every reading Juggluco has, never twice</string>
+    <!-- %1$s = the oldest day read back so far, e.g. "3 Mar 2025" -->
+    <string name="st_juggluco_history_pulling">Bringing back readings: back to %1$s · tap to stop</string>
+    <string name="st_juggluco_history_fills">Juggluco\'s history comes back by itself</string>
+    <string name="st_juggluco_history_running">Coming back now</string>
+    <string name="st_juggluco_history_stopped">Stopped: tap to continue</string>
+    <string name="st_juggluco_history_retrying">Juggluco didn\'t answer: it tries again later</string>
+    <!-- TalkBack's "double tap to …" -->
+    <string name="st_juggluco_history_action">bring it back</string>
+    <string name="st_juggluco_history_stop_action">stop</string>
     <string name="st_source_footer">Changing whose glucose deletes the history on this phone (Sukrara asks first). Changing the source keeps it.</string>
     <string name="st_source_import">Import history</string>
     <string name="st_source_import_summary">Bring back your history from LibreView, Tidepool, CareLink or a file</string>

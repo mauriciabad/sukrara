@@ -105,6 +105,15 @@ internal class JugglucoSource(
 
         /** The longest sensor life read back (a 15-day sensor and a day of margin), minutes. */
         const val MAX_LIFE_MIN = 16 * 24 * 60
+
+        /** One page of the read-back of everything ([JugglucoHistory]): readings, newest first. */
+        const val HISTORY_PAGE = 5000
+
+        /**
+         * The read-back's readings at least this far apart (s): Juggluco's own default thinning, about one every 5
+         * minutes as every other history (the live stream and a connection's history keep every minute).
+         */
+        const val HISTORY_INTERVAL_S = 270
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_FORBIDDEN = 403
         private val json = Json { ignoreUnknownKeys = true }
@@ -155,15 +164,26 @@ internal class JugglucoSource(
 
         /**
          * The history request: at the [first] connection with the current sensor's start known ([startEpoch]), its whole
-         * life, every minute; else the last [FIRST_COUNT] / [AGAIN_COUNT] minutes.
+         * life, every minute; else the last [FIRST_COUNT] minutes, or after a reconnect everything since the newest
+         * reading this run got ([newestEpoch]: Juggluco unreachable for hours), [AGAIN_COUNT] to [MAX_LIFE_MIN] minutes.
          */
-        fun historyPath(first: Boolean, startEpoch: Long?, nowEpoch: Long): String {
+        fun historyPath(first: Boolean, startEpoch: Long?, nowEpoch: Long, newestEpoch: Long? = null): String {
+            val again =
+                newestEpoch?.let { ((nowEpoch - it) / 60 + 10).coerceIn(AGAIN_COUNT.toLong(), MAX_LIFE_MIN.toLong()) } ?: AGAIN_COUNT
             val start =
                 startEpoch?.takeIf { first && it in (nowEpoch - MAX_LIFE_MIN * 60L)..nowEpoch }
-                    ?: return "/api/v1/entries.json?count=${if (first) FIRST_COUNT else AGAIN_COUNT}&interval=0"
+                    ?: return "/api/v1/entries.json?count=${if (first) FIRST_COUNT.toLong() else again}&interval=0"
             val count = (nowEpoch - start) / 60 + 60
             return "/api/v1/entries.json?count=$count&interval=0&find[date][\$gte]=${start * 1000}"
         }
+
+        /**
+         * A page of everything Juggluco holds before [beforeMs] (epoch ms; Juggluco compares whole seconds, `$lt` leaves
+         * that second out), every sensor it stored (Juggluco's `getitems` walks them all, newest first), [HISTORY_PAGE]
+         * readings at most, [HISTORY_INTERVAL_S] apart.
+         */
+        fun historyPagePath(beforeMs: Long): String =
+            "/api/v1/entries.json?count=$HISTORY_PAGE&interval=$HISTORY_INTERVAL_S&find[date][\$lt]=$beforeMs"
 
         /**
          * Juggluco's `sensor_status` (watchserver.cpp `firstdata`): `"dd-mm-yy HH:MM (3d 5h)"`, the start in the phone's
@@ -199,16 +219,38 @@ internal class JugglucoSource(
 
     @Volatile private var liveCall: Call? = null
 
+    /** The read-back's open request ([historyPage]): cancelled with the others. */
+    @Volatile private var backCall: Call? = null
+
     /** The `api-secret` header value of this connection, null without a secret. */
     @Volatile private var hashed: String? = null
 
     /** The current sensor's serial (Juggluco's live events name only its index). */
     @Volatile private var serial: String? = null
 
+    /** The newest reading this run got (epoch s): a reconnect reads everything since. */
+    @Volatile private var newest: Long? = null
+
     /** Cancels the open requests, the live stream included (the coroutine running [run] must be cancelled too). */
     fun cancelCall() {
         call?.cancel()
         liveCall?.cancel()
+        backCall?.cancel()
+    }
+
+    /**
+     * One page of the read-back ([historyPagePath]): how many entries Juggluco sent (a short page is its oldest) and
+     * the readings among them. Blocking; the API secret as at the last connection; a refusal or any failure throws.
+     */
+    fun historyPage(beforeMs: Long): Pair<Int, List<Reading>> {
+        val req = request(historyPagePath(beforeMs)).build()
+        http.newCall(req).also { backCall = it }.execute().use { resp ->
+            answered(resp.code)
+            check(resp.isSuccessful) { "HTTP ${resp.code}" }
+            val body = resp.body?.string().orEmpty()
+            val sent = (json.parseToJsonElement(body) as JsonArray).size
+            return sent to parseEntries(body)
+        }
     }
 
     suspend fun run(sink: JugglucoSink) {
@@ -220,8 +262,9 @@ internal class JugglucoSource(
                 sink.onStatus(JugglucoStatus.FetchingHistory)
                 // the sensor first: the first history reaches back to its start
                 val info = sensor()
-                val (readings, named) = get(historyPath(first, info?.startEpoch, now()), ::parseHistory)
+                val (readings, named) = get(historyPath(first, info?.startEpoch, now(), newest), ::parseHistory)
                 sink.onReadings(readings, live = false)
+                readings.maxOfOrNull { it.t.epochSecond }?.let { t -> newest = maxOf(newest ?: t, t) }
                 if (named.isNotEmpty()) sink.onSensorReadings(named, live = false)
                 first = false
                 info?.let(sink::onSensor)
@@ -289,6 +332,7 @@ internal class JugglucoSource(
                     line.startsWith("data:") && event == "glucose" -> {
                         val live = parseLive(line.substring(5).trim()) ?: continue
                         onData()
+                        newest = maxOf(newest ?: 0, live.reading.t.epochSecond)
                         sink.onReadings(listOf(live.reading), live = true)
                         // a new sensor in Juggluco: read its start again
                         if (sensorId != -1 && live.sensorId != sensorId) {

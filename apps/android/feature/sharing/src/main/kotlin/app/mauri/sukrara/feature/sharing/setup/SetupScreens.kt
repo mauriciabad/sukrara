@@ -877,6 +877,12 @@ private fun ColumnScope.HistoryStep(
         )
         return
     }
+    // Juggluco on this phone keeps every sensor's: it comes back by itself (#299), nothing to choose
+    if ((u.facts.spec ?: u.facts.running)?.kind == SourceKind.PhoneApp) {
+        StepHeader(stringResource(R.string.sh_setup_history_coming_title), stringResource(R.string.sh_setup_history_juggluco_coming))
+        StepButtons(stringResource(R.string.sh_setup_continue), actions.historyComing)
+        return
+    }
     // your own site keeps the history: it comes back by itself (#299), nothing to choose
     if ((u.facts.spec ?: u.facts.running)?.online == true) {
         StepHeader(stringResource(R.string.sh_setup_history_coming_title), stringResource(R.string.sh_setup_history_site_coming))

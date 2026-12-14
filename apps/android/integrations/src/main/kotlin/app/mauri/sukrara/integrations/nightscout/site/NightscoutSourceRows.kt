@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import app.mauri.sukrara.core.data.history.FillStatus
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.designsystem.icons.Service
@@ -29,7 +30,6 @@ import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.integrations.R
-import app.mauri.sukrara.integrations.history.FillStatus
 import app.mauri.sukrara.integrations.ui.dayWithYear
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR

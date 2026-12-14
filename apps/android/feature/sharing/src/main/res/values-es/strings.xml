@@ -623,6 +623,7 @@
     <string name="sh_setup_site_waiting">Esperando la primera lectura de tu sitio…</string>
     <string name="sh_setup_site_change">Cambiar de sitio</string>
     <string name="sh_setup_site_keep">Mantener este sitio</string>
+    <string name="sh_setup_history_juggluco_coming">Todo lo que tiene Juggluco vuelve solo, de todos los sensores que guardó. Aparece en tu gráfico e informes según llega.</string>
     <string name="sh_setup_history_site_coming">Todo lo que tiene tu sitio de Nightscout vuelve solo: primero los últimos días, luego años si los tiene. Aparecen en tu gráfico e informes según llegan.</string>
     <string name="sh_link_keep_title">¿Seguir siguiendo a %1$s?</string>
     <string name="sh_link_keep_title_yours">¿Seguir siguiendo tu otro móvil?</string>

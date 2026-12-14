@@ -28,6 +28,7 @@ import app.mauri.sukrara.sensor.cgms.SmartGuideDriver
 import app.mauri.sukrara.sensor.dexcom.G6Driver
 import app.mauri.sukrara.sensor.dexcom.G7Driver
 import app.mauri.sukrara.sensor.juggluco.JugglucoEntry
+import app.mauri.sukrara.sensor.juggluco.JugglucoHistory
 import app.mauri.sukrara.sensor.juggluco.JugglucoSink
 import app.mauri.sukrara.sensor.juggluco.JugglucoSource
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
@@ -87,6 +88,8 @@ class SourceManager internal constructor(
     private val probe: LinkProbe = LinkProbe.None,
     /** A reader app installed and not force-stopped (checked when monitoring starts), null = none. */
     private val readerApp: () -> String? = { null },
+    /** Everything Juggluco holds, brought back once by itself while Juggluco is the source (null: never; tests). */
+    val jugglucoHistory: JugglucoHistory? = null,
 ) : ReadingSource {
     companion object {
         /** No reading for this long on a running (not warming, not ended) sensor → restart the link. */
@@ -647,6 +650,9 @@ class SourceManager internal constructor(
                 }
 
                 override fun onStatus(status: JugglucoStatus) {
+                    // the read-back of everything waits for Juggluco to answer, and stops with it
+                    if (status == JugglucoStatus.Live) jugglucoHistory?.connected(true)
+                    if (status is JugglucoStatus.Unreachable || status == JugglucoStatus.Refused) jugglucoHistory?.connected(false)
                     scope.launch {
                         publish(SensorStatus.Juggluco(status))
                         if (status is JugglucoStatus.Unreachable || status == JugglucoStatus.Refused) interrupted()
@@ -664,11 +670,13 @@ class SourceManager internal constructor(
         // as this source is cancelled (a switch, a restart, stop), so the next source never waits for it.
         coroutineScope {
             val reader = launch(io) { source.run(sink) }
+            val back = jugglucoHistory?.let { h -> launch(io) { h.run(source) { r -> scope.launch { deliver(r, live = false) } } } }
             try {
                 reader.join()
             } finally {
                 source.cancelCall()
                 reader.cancel()
+                back?.cancel()
             }
         }
     }

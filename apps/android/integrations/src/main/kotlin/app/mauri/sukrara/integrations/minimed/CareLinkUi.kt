@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.data.carelink.CareLinkParse
 import app.mauri.sukrara.core.data.carelink.CareLinkPatient
 import app.mauri.sukrara.core.data.carelink.CareLinkRole
+import app.mauri.sukrara.core.data.history.FillStatus
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
@@ -65,7 +66,6 @@ import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.integrations.R
-import app.mauri.sukrara.integrations.history.FillStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.Instant

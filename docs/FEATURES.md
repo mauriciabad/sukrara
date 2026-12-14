@@ -840,7 +840,8 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   to the source, where Back returns to the cards; Back from the cards changes nothing), *Last reading* (*Just now* /
   *2 minutes ago* / *None yet*, cross-fading as it changes; no live region, so TalkBack never speaks the minutes ticking by), then the source's own rows: the sensor → Settings › Sensor (it
   keeps the physical sensor: pairing, life, LibreView; its *Glucose from* row leads here); Juggluco → its state
-  (not installed, not answering: why, the rows under it being the way out; refused), *Open Juggluco* and the API secret; another Sukrara → the follow (who, waiting with its code,
+  (not installed, not answering: why, the rows under it being the way out; refused), *Open Juggluco*, *Bring back your
+  history* (Android) / *History* (Mac) and the API secret; another Sukrara → the follow (who, waiting with its code,
   the last reading, adding treatments, the relays, Bluetooth, *Reconnect* (Android: the relays and Bluetooth try again
   now), *Stop following*) and *Settings from*; Android while it follows, *Where it comes from* still lists every source,
   behind *Keep following?*. Android **Also saved on this phone** (Appendix G finding 12): what the phone keeps for a
@@ -934,7 +935,12 @@ questions; Mac also *Cancel* in the leave sheet: the link is the source again) o
 (*Later* → home's *Finish setup*), or home / Settings › Source. Unanswered (an update) → setup at *Whose glucose* /
 home's banner / Settings › Source's *Answer* (Mac *Answer…* / *Finish Setup…*; neither question has *Skip* on either
 app); monitoring runs meanwhile. Juggluco not installed → its connect step says so, *Later* / Back. Stream ended → *Join with a new link* / *Stop
-following* → setup's first question. Juggluco unreachable → *Open Juggluco*; refused → *Change API secret*. Android
+following* → setup's first question. Juggluco unreachable → *Open Juggluco*; refused → *Change API secret*. Juggluco's
+history: connected → the read-back of everything running (the row says how far back; Android: a tap stops it, Mac:
+*Stop*) → *Juggluco's history comes back by itself*, *stopped* (sticks; *Bring back your history* / *Bring Back Your
+History* goes on where it stopped) or *retrying* (Juggluco didn't answer: by itself after 1 h, 4 h, then daily, or the
+same buttons now); the app ending mid-way → on by itself 30 minutes after its start; once done, the same button reads
+everything again. Android
 *Also saved on this phone*: *Sign out of LibreLinkUp* / *Forget Nightscout site* → their confirmation (*Cancel* /
 *Sign out* / *Forget*) → the row goes (the group with its last row); picking that source again asks to sign in or
 connect. Mac *Also saved on this Mac*: *Sign Out…* / *Forget…* / *Delete…* → the confirmation (*Cancel* / Escape:
@@ -1671,9 +1677,19 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 
 ## Readings and backfill
 
-- Wearer phone (`:sensor` `SourceManager`, the hub's one `ReadingSource`): readings come only from the Libre 3 (one live value a minute plus its 5-minute historic point, 24 h backfill on every connection) or Juggluco (history of 1600 entries at start, 180 after a reconnect, then its live stream; backoff 5 s → 60 s; entries marked `device: Sukrara` are refused so the app never re-reads its own values as fresh). Nothing is invented, repeated as new or extrapolated; values outside 39–501 mg/dL are dropped. Plain `http://` is allowed only to this phone (127.0.0.1 / localhost: Juggluco); every other connection is https / wss (`network_security_config`). The source is `source.kind` (Settings › Source: the sensor read directly, or Juggluco); a switch, a new pairing, *Try again* or Bluetooth coming back fully closes the old source before the new one starts.
+- Wearer phone (`:sensor` `SourceManager`, the hub's one `ReadingSource`): readings come only from the Libre 3 (one live value a minute plus its 5-minute historic point, 24 h backfill on every connection) or Juggluco (history: at the first connection the current sensor's whole life, else 1600 minutes; after a reconnect everything since the newest reading, 180 minutes to 16 days; then its live stream; backoff 5 s → 60 s; entries marked `device: Sukrara` are refused so the app never re-reads its own values as fresh). Nothing is invented, repeated as new or extrapolated; values outside 39–501 mg/dL are dropped. Plain `http://` is allowed only to this phone (127.0.0.1 / localhost: Juggluco); every other connection is https / wss (`network_security_config`). The source is `source.kind` (Settings › Source: the sensor read directly, or Juggluco); a switch, a new pairing, *Try again* or Bluetooth coming back fully closes the old source before the new one starts.
 - Android user-facing errors are sentences in the app's language (one mapper, `:core:designsystem` `errors/UserErrors` → `Trouble`, en + es; `UserErrorsTest`), never an exception's class, an HTTP code or a socket address: the home panel's and the source page's source line (*Can't reach Juggluco. Open it and check that its web server is on.*, *Juggluco stopped sending readings. Reconnecting…*, *Bluetooth is off*, *No sensor paired*, *The sensor has ended. Pair a new one.*, *This sensor isn't supported*, *Lost the sensor. Reconnecting…*, the Nearby devices permission, else *Can't get readings from the sensor. Retrying…*), and the failures of LibreView / Tidepool sign-in, the Nightscout test, the Nightscout / Tidepool / LibreView upload status lines (*<reason> Trying again soon.*), the status-bar page's root / LSPosed actions, settings export / import, CSV export, invite lookup and password-manager restore (failures by kind, each with its next step: no internet / can't find the server / can't connect / didn't answer in time / secure connection failed / sign-in expired or wrong password or secret / the service has a problem / the service didn't accept the data / the address doesn't work; our own and LSPosed's short messages as written; else *Something went wrong. Try again.*). The technical text stays in the log. The home panel shows the newest of the engine's and the source's reading and takes the current time again when the app comes back to the front (round 22: it once showed a 3-min-old value).
 - Android: the phone keeps one person's readings, the current one's (docs/44). A change of whose glucose deletes every reading and treatment (they were the previous person's), only after the person confirms it (`AppSources.loss`, compared with what the phone runs on): Continue on the source step opens *Delete the earlier history?*, saying in plain words what goes and when (*You chose “Yours”. This deletes what this phone kept from before: 4 days of glucose and 12 treatments, from Oct 3, 2026 to Nov 10, 2026. It can’t be undone.*; the glucose said as time, as Export says it), with *Export CSV first* (Export data opened on *Everything on this phone*, so the file holds exactly what will go; Back returns to the same dialog), *Delete and continue* (error colour, confirm haptic) and *Cancel* (also Back / a tap outside: nothing deleted, the source unchanged) (`HistoryLossDialog`, `HistoryLossDialogTest`, `SetupViewModelTest`, `AppSourcesTest`; #125). A source change for the same person keeps the history: one continuous graph. A reading still on its way from the previous source after a change is dropped by the hub (its id belongs to another source). Whether a change also fences queued readings out of arming *no data* is the owner's decision (#128): not changed here.
+- **Everything Juggluco holds comes back by itself, once** (#299, both apps; `HistoryFill.plan`, contracts/history/fill.json
+  `plan`; Android `JugglucoHistory`, Mac `JugglucoLanSource`): once Juggluco answers, its web server's history of every
+  sensor it stored, newest first from where the live day starts, 5,000 readings a page (`interval=270`: Juggluco's own
+  5-minute thinning), a second between pages, to its first reading; no new setup (the source's address and API secret).
+  Whoever's glucose it is (it is already on the device). It goes on where it got to after the app ended (30 minutes after
+  its start), Juggluco not answering (1 h, 4 h, then daily) or a *Stop* (sticks until *Bring back your history*
+  continues it); once it reached the first reading, nothing more by itself (a reconnect reads since the newest reading).
+  The Mac (Juggluco on the network): the same, its place kept at each 10,000 readings stored. Setup's *Bring your
+  history back* with Juggluco (yours, Android) is *Your history is coming back* (*Continue* only). Juggluco serves only
+  the values it streamed: a sensor it only scanned isn't in it.
 - **No time limit** (both apps, #302; the owner, 2026-12-14: "I thought it kept data indefinitely"): readings and
   treatments are never deleted for their age, on the wearer's phone, a follower's phone and the Mac; no setting. Only
   a change of whose glucose, *Stop following* without keeping the history, or uninstalling deletes them. Every view
@@ -2854,8 +2870,9 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   confirm haptic), and *OK*.
 - **Bring your history back** (setup's last step, wearer): "Sukrara starts with an empty history…"; *Bring it back*
   records the step and opens Import history (LibreLinkUp: *Bring back your history from LibreView* opens LibreView's page in
-  Sukrara at once, Import history beneath it); *Start empty* skips it. MiniMed with your own CareLink signed in, or your
-  own Nightscout site: *Your history is coming back* with *Continue* only (it comes back by itself). Offered once: either answer is final and it
+  Sukrara at once, Import history beneath it); *Start empty* skips it. MiniMed with your own CareLink signed in, your
+  own Nightscout site, or Juggluco on this phone: *Your history is coming back* with *Continue* only (it comes back by
+  itself). Offered once: either answer is final and it
   isn't on the Finish-setup card. A wearer who finished setup before the step existed, or whose database an update
   replaced (empty), gets that one step on its own at the next launch (once per launch until answered; Back counts as
   *Start empty*).

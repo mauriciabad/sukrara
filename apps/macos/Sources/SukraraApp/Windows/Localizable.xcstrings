@@ -1,6 +1,70 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Juggluco's history comes back by itself" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco's history comes back by itself"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El historial de Juggluco vuelve solo"
+          }
+        }
+      }
+    },
+    "Every reading Juggluco has, never twice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every reading Juggluco has, never twice"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las lecturas que tiene Juggluco, nunca dos veces"
+          }
+        }
+      }
+    },
+    "Juggluco didn't answer: it tries again later" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco didn't answer: it tries again later"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco no respondió: lo intenta de nuevo más tarde"
+          }
+        }
+      }
+    },
+    "Read every reading Juggluco has again, never twice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read every reading Juggluco has again, never twice"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a leer todas las lecturas de Juggluco, nunca dos veces"
+          }
+        }
+      }
+    },
     "History" : {
       "localizations" : {
         "en" : {

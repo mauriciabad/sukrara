@@ -1423,6 +1423,18 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       ripple stays inside its rounded corners.
 - [ ] Their Sukrara: the follow rows and *Settings from* are on Settings › Source; Settings › Sharing says sharing is for
       your own glucose and leads there. *Stop following* → setup.
+- [ ] Juggluco's history (#299; emulator: a fake Juggluco on the phone's loopback serving synthetic months with
+      `count` / `interval` / `find[date][$lt]` honoured, e.g. `adb reverse tcp:17580 tcp:<port>`; never a real phone):
+      setup with Juggluco says *Your history is coming back* (*Continue* only); right after the first reading the fake
+      logs pages `count=5000&interval=270&find[date][$lt]=…` about one a second, each below the last, to its first
+      reading; Settings › Source › *Bring back your history* says *Bringing back readings: back to …*, the day moving
+      back, then *Juggluco's history comes back by itself*; the graph scrolls back months, the report has them. A tap
+      while it runs → *Stopped: tap to continue*, nothing by itself on the next connection; a tap goes on where it
+      stopped. The fake answering 500 → *Juggluco didn't answer: it tries again later*, the glucose stays live.
+      Force-stop mid-way: the glucose comes at once, the read-back goes on 30 minutes after it started, from about
+      where it got to. Juggluco stopped for 5 hours, then back: the gap fills (the reconnect asks ~310 minutes). Mac
+      (Juggluco on this network, the same fake on the LAN; or the snapshots `settings-source-juggluco-history-*`): the
+      *History* row with *Stop* / *Bring Back Your History*, the same states; VoiceOver reads each change.
 - [ ] An install updated from a version before #213 (wearer, Juggluco, follower): monitoring and alerts keep running;
       setup opens on *Whose glucose* preselected; answering the same deletes nothing; Back → home's *Finish setup*. A
       wearer with history but no pairing (emulator: `run-as app.mauri.sukrara rm files/state/source*.json` under

@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.history
 
+import app.mauri.sukrara.core.data.history.FillMemory
+import app.mauri.sukrara.core.data.history.FillStatus
+import app.mauri.sukrara.core.data.history.HistoryFill
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.storage.HistoryImport

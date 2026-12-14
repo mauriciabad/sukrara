@@ -113,6 +113,8 @@ fun SourcePageContent(
     streamRows: @Composable () -> Unit = {},
     /** An online source's rows (a Nightscout site, LibreLinkUp: account, health, …), from `:integrations`. */
     siteRows: @Composable () -> Unit = {},
+    /** Juggluco's *Bring back your history* ([JugglucoHistoryRow]), from the sensor module's read-back. */
+    jugglucoHistory: @Composable () -> Unit = {},
 ) = Column(modifier) {
     val spec = state.spec
     val context = LocalContext.current
@@ -222,6 +224,7 @@ fun SourcePageContent(
                     )
                 }
             }
+            jugglucoHistory()
             JugglucoGroup(sensor?.jugglucoSecret == true) { editingSecret = true }
             if (editingSecret) {
                 JugglucoSecretDialog(

@@ -23,6 +23,8 @@ public enum JugglucoApi {
     /// The history asked at the first connection (a day of minutes) and after a reconnect.
     public static let firstCount = 1600
     public static let againCount = 180
+    /// The most a reconnect asks for: a sensor's life (15 days and one of margin), as Android's first history.
+    public static let gapCount = 16 * 24 * 60
 
     public static func sha1hex(_ secret: String) -> String {
         Insecure.SHA1.hash(data: Data(secret.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -46,6 +48,22 @@ public enum JugglucoApi {
             URLQueryItem(name: "count", value: String(count)), URLQueryItem(name: "interval", value: "0"),
         ])
     }
+
+    /// One page of the read-back of everything (#299): readings before `beforeMs` (epoch ms; Juggluco compares whole
+    /// seconds, `$lt` leaves that second out) from every sensor Juggluco stored (its `getitems` walks them all, newest
+    /// first), `historyPage` at most, `historyInterval` seconds apart (Juggluco's own default thinning: about one every
+    /// 5 minutes). Juggluco decodes `%5B`, `%5D` and `%24` in the query (watchserver.cpp `rewriteperc`).
+    public static func historyURL(_ base: URL, beforeMs: Int64) -> URL {
+        base.appending(path: "api/v1/entries.json").appending(queryItems: [
+            URLQueryItem(name: "count", value: String(historyPage)),
+            URLQueryItem(name: "interval", value: String(historyInterval)),
+            URLQueryItem(name: "find[date][$lt]", value: String(beforeMs)),
+        ])
+    }
+
+    /// The read-back's page and the seconds between its readings.
+    public static let historyPage = 5000
+    public static let historyInterval = 270
 
     public static func liveURL(_ base: URL) -> URL { base.appending(path: "x/live") }
 

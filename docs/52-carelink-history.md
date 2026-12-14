@@ -651,6 +651,84 @@ stays as responsive as it is.
 | The automatic fill reaching back further | the owner: "should not re-ask years on every run"; years come back by the person's ask, once |
 | Asking Tidepool for its oldest datum first | its data API has no such query; a year of empty requests is a few dozen requests |
 
+## Everything by itself (#299, 2026-12-14)
+
+*The owner: "Nightscout should bring all, yes. All sources should if they can." E7 above is replaced for a site's first
+read: the automatic fill now reads everything once, then keeps to its 90 days.*
+
+**What Ana sees now**: she connects her own Nightscout site; *Reading received*; setup's last step says *Your history is
+coming back* ("Everything your Nightscout site has comes back by itself…"). Settings › Source › *Bring back your
+history* says *Bringing back readings: back to 3 Mar 2023*, the day moving back about a page a second; her graph
+scrolls back years; then *Missing days come back by themselves*. She closes the app half-way: the next start goes on
+from about where it got to. Marc reads Juggluco on his phone (or his Mac on the network): the same, *Every reading
+Juggluco has*, every sensor Juggluco kept.
+
+| Source | Android | Mac |
+|---|---|---|
+| Sukrara reads your sensor | the sensor's own: a Libre 3's last 24 h on each connection (unchanged; why below) | — |
+| Juggluco | **everything Juggluco holds, once by itself**; a reconnect reads everything since the newest reading (≤ 16 days) | the same (on the network) |
+| Nightscout | **everything the site has, once by itself** (your own site), then missing days of the last 90 | the same (the site it reads) |
+| LibreLinkUp | its 12 h; LibreView offered at setup and by home's tip (unchanged) | its 12 h; no Import history on the Mac |
+| MiniMed (CareLink) | its 90 days, all CareLink keeps, by itself (unchanged) | its 24 h (not built; why below) |
+| Sukrara on another phone | 24 h at join (unchanged): #304 | the same |
+
+| # | What | How |
+|---|---|---|
+| B1 | One rule | `HistoryFill.plan` (both apps, `contracts/history/fill.json` `plan`): a read-back of everything under way goes on where it got to; your own source's (the Mac: the one it reads; Juggluco: any, it is on the device) whole history once, from where the live day starts; then only the missing days. `FillMemory` gains `whole` and `wholeTo` |
+| B2 | Its place | kept as it goes: Android a page behind what was handed on (the hub may still be storing the newest page), the Mac at each 10,000 readings stored. After the app ended: on from there 30 min after its start (`minGap`: never a restart loop); after a failure: the back-off (1 h, 4 h, daily); after a *Stop*: the person's *Bring back your history* (`HistoryFill.ask`). Once done, that ask reads everything again |
+| B3 | Pace | a page every second (Nightscout 1,000, Juggluco 5,000), newest first; a full page of this install's own uploads still leads further back (it used to end a Nightscout read-back) |
+| B4 | Juggluco | its web server's Nightscout entries (no new setup: the source's address and API secret), `count=5000&interval=270&find[date][$lt]=…`: Juggluco's own 5-minute thinning, every sensor it stored. Android `JugglucoHistory` (`:sensor`, typed state `juggluco-history`), Mac `JugglucoLanSource` (`juggluco/history.json`); the row *Bring back your history* / *History* with the Nightscout row's states and Juggluco's words; Android setup's history step for Juggluco: *Your history is coming back* |
+| B5 | Juggluco's gaps | a reconnect reads everything since the newest reading (Android: of this run; the Mac: stored), 180 minutes to 16 days (`MAX_LIFE_MIN`, `gapCount`); it was 3 h (Android) and 26 h (the Mac) |
+| B6 | The Mac's Nightscout read-back, fixed on the way | a new round (Try Again, a treatment written, the network back) stopped it for good (`off`); now it goes on at once. Its log is read and saved with no wait between (a treatment written during a read-back stays); one cut by a switch to another site never stores into or saves over the new one |
+
+**Juggluco's history, checked in its source** (12.0.5, `81f5968`):
+- `/api/v1/entries.json` is answered by `sgvinterpret`, over every sensor Juggluco stored, mirrored ones included, none
+  deleted by age ([watchserver.cpp L1379–1393](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/net/watchserver/watchserver.cpp#L1379-L1393),
+  [getitems.hpp L7–58](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/net/watchserver/getitems.hpp#L7-L58)).
+- Newest first from just below the upper bound; `count` takes the newest N of `[$gte, $lt)`; `find[date]` is read in
+  ms and compared in whole seconds (`$lt` excludes); `interval` is seconds between values (default the Interval setting,
+  270 s; `0` = every value); no upper limit on `count`, the answer built whole (about 360 bytes reserved per value)
+  ([watchserver.cpp L3548–3648](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/net/watchserver/watchserver.cpp#L3548-L3648),
+  [L3285–3290](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/net/watchserver/watchserver.cpp#L3285-L3290),
+  [getitems.hpp L19–96](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/net/watchserver/getitems.hpp#L19-L96)).
+  `%5B`, `%5D` and `%24` are decoded in the query (`rewriteperc`, [L3505–3540](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/net/watchserver/watchserver.cpp#L3505-L3540)),
+  so the Mac's encoded query and Android's literal one read the same.
+- It serves stream values only (the 1-minute ones, a Libre 3's backfill included); the separate 5/15-minute history
+  is `/x/history` (tab-separated) ([L2563–2591](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/net/watchserver/watchserver.cpp#L2563-L2591)):
+  a sensor Juggluco only scanned (no stream) isn't in it. Read in its code, not tried: where two sensors overlap and
+  the older one's last value is newer, the newer sensor is skipped ([getitems.hpp L37–46](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/net/watchserver/getitems.hpp#L37-L46)).
+- Its help page names `count`, `interval`, `$gt` / `$lt` and `all_data` ("also displays values of previous sensors"),
+  no retention limit ([webserver.html](https://www.juggluco.nl/Juggluco/webserver.html)).
+
+**Not by itself, and why**:
+
+| Source | Why |
+|---|---|
+| A Libre 3 read here | the sensor keeps its wear's 5-minute values (14 days, 15 for a 3 Plus: [Abbott's manual](https://freestyleserver.com/Payloads/IFU/2025/q4/ART48742-003_rev-B-pub.pdf), p. 49), and Juggluco asks from the last value it has, the whole wear for a sensor new to it ([Libre3GattCallback.java L1776–1818](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/libre3/java/tk/glucodata/Libre3GattCallback.java#L1776-L1818), [bluetooth.cpp L271–289](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/libre3/bluetooth.cpp#L271-L289)). Sukrara asks 24 h on each connection. Asking from the newest stored value of that sensor is possible, but it changes the one link that carries the alerts and can only be proved on a real sensor: a round with a sensor walk, not changed blind here |
+| A Dexcom G7 / G6, SmartGuide, Aidex X | a G7 keeps 24 h ([Dexcom G7 user guide](https://advanceddiabetessupply.com/wp-content/uploads/2023/02/Dexcom-G7-User-Guide-%E2%80%93-English.pdf), specifications) and Sukrara takes the backfill the Dexcom app asks for (`G7Driver`, 288 records); a G6 sends the gap Sukrara asks; Aidex X only advertises its current value: nothing older to ask |
+| LibreLinkUp | a follower's 12 h; LibreView needs the person ([LibreView in Sukrara](#libreview-in-sukrara-299-2026-12-13)): setup's *Bring back your history from LibreView* and home's tip are the right moments (the first days, while the metrics lack readings). The Mac has no Import history: the wearer's phone has it (D11) |
+| The Mac's CareLink | possible: the Mac's CareLink source holds its own CareLink Connect session (a patient login reads its reports; a care partner's can't, H2), and the report calls are Android's (`CareLinkReports`). Not built: it needs `CareLinkCsv` and the clock anchoring (D7) on the Mac, `carelink-csv.json` / `carelink-reports.json` read by both apps, and a place to show it; about 1,100 lines of Kotlin to port and their contracts: its own round (D11) |
+| Following someone | a new follower gets 24 h, relay chunks live 7 days (`contracts/protocol/PROTOCOL-v2.md`): more needs a protocol change, #304 |
+
+**In Sukrara (both apps, `next`)**: `HistoryFill.plan` / `ask` / `reached` / `wholeDone`, `FillPlan`, `FillMemory.whole`
+/ `wholeTo` (Android: moved to `:core:data` `history/`, so the sensor module reads it); `NightscoutSource.bringBack`
+(both); `JugglucoHistory` + `JugglucoSource.historyPage` (Android), `JugglucoLanSource.readBack` +
+`JugglucoApi.historyURL` (Mac); the rows (Android `JugglucoHistoryRow`, Mac `HistoryRow` shared by Nightscout and
+Juggluco); setup's Juggluco step (Android). Tests: `HistoryFillTest` / `HistoryFillTests` (the `plan` cases),
+`NightscoutSourceTest` / `NightscoutSourceTests` (everything once then nothing; cut short and going on; a stop
+continued where it stopped; again on ask), `JugglucoHistoryTest` (Android: everything once, a page behind, cut short,
+stop, failure), `JugglucoLanTests` (Mac: the same, the reconnect's gap), `JugglucoSourceTest` (the reconnect's count).
+
+**Left out**:
+
+| Left out | Why |
+|---|---|
+| A separate first-connection step or card for the read-back | the history row says it and stops it; setup's step says it comes |
+| Missing days for Juggluco by the 90-day rule | Juggluco keeps everything on the device: a reconnect reads since the newest reading (16 days at most), the person's ask the rest |
+| Juggluco every minute in the read-back | `interval=270` is Juggluco's own default and the other histories' 5 minutes: a year is 105,000 readings, not 525,000 |
+| Someone else's Nightscout site by itself (Android) | the #299 rule stays: only the person's ask reads someone else's site |
+| Continuing at once after the app ended | a crash under a read-back would loop; 30 min after its start is the existing gap |
+
 ## Open with Sukrara (#299, 2026-12-13)
 
 *The owner chose to add it: the person downloads in their browser, taps* Open *on the download (or opens the file

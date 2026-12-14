@@ -16,6 +16,11 @@ public final class JugglucoModel {
     @ObservationIgnored var secrets: (any SecretStoring)?
     /// The source's state (the app model's), `.off` when nothing feeds it.
     @ObservationIgnored var state: () -> LanState = { .off }
+    /// The source's snapshot (its read-back of everything: the history row).
+    @ObservationIgnored var snapshot: () -> LanSnapshot = { .off }
+    /// *Bring Back Your History* and *Stop* on the history row (#299).
+    @ObservationIgnored var bringBack: () -> Void = {}
+    @ObservationIgnored var stopBringingBack: () -> Void = {}
     /// This run may read the network (false in dev, fixture and snapshot runs: the switch is dimmed).
     @ObservationIgnored var available: () -> Bool = { false }
     @ObservationIgnored var retry: () -> Void = {}
@@ -150,5 +155,20 @@ struct JugglucoRows: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// Juggluco's history row (#299): everything Juggluco holds comes back by itself once (`HistoryRow`, Juggluco's words).
+struct JugglucoHistoryRow: View {
+    @Bindable var model: JugglucoModel
+
+    var body: some View {
+        let snap = model.snapshot()
+        HistoryRow(
+            fill: snap.fill, to: snap.bringingBackTo, idle: L10n.t("Every reading Juggluco has, never twice"),
+            fills: L10n.t("Juggluco's history comes back by itself"),
+            retrying: L10n.t("Juggluco didn't answer: it tries again later"),
+            help: L10n.t("Read every reading Juggluco has again, never twice"), bringBack: model.bringBack,
+            stop: model.stopBringingBack)
     }
 }

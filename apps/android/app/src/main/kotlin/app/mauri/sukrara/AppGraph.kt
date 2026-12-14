@@ -11,6 +11,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.core.data.DataModule
+import app.mauri.sukrara.core.data.history.FillMemory
 import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
@@ -469,6 +470,8 @@ class AppGraph(
             },
             libreViewServer = BuildVariant.libreLinkUpServer(app),
             jugglucoWearMin = { jugglucoWear.value },
+            // a lost memory reads Juggluco's history once more (what is stored already isn't added twice)
+            jugglucoHistory = data.typedStore("juggluco-history", FillMemory.serializer(), FillMemory(), whenCorrupt = FillMemory()),
         )
     }
 

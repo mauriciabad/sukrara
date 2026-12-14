@@ -348,6 +348,7 @@ struct SourcePane: View {
                         model.juggluco.saveAddress()
                         model.juggluco.saveSecret()
                     }
+                    if model.juggluco.available() { Section { JugglucoHistoryRow(model: model.juggluco) } }
                 case .nightscout:
                     NightscoutRows(model: model.nightscout)
                         .onAppear(perform: model.nightscout.load)

@@ -3,6 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.nightscout.site
 
+import app.mauri.sukrara.core.data.history.FillMemory
+import app.mauri.sukrara.core.data.history.FillPlan
+import app.mauri.sukrara.core.data.history.FillStatus
+import app.mauri.sukrara.core.data.history.HistoryFill
 import app.mauri.sukrara.core.model.CallOutcome
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.LifeSettings
@@ -19,10 +23,6 @@ import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
-import app.mauri.sukrara.integrations.history.FillMemory
-import app.mauri.sukrara.integrations.history.FillPlan
-import app.mauri.sukrara.integrations.history.FillStatus
-import app.mauri.sukrara.integrations.history.HistoryFill
 import app.mauri.sukrara.integrations.nightscout.NightscoutUploader
 import app.mauri.sukrara.integrations.nightscout.NsApi
 import app.mauri.sukrara.integrations.nightscout.NsAuth

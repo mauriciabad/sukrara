@@ -357,45 +357,17 @@ struct NightscoutRows: View {
     }
 }
 
-/// The history row (#299, #302): what the automatic fill does with the last 90 days and how far a read-back has got, with
-/// its one action (*Stop* while one runs, *Bring Back Your History* otherwise: everything the site has), read by
-/// VoiceOver when it changes.
+/// The Nightscout source's history row (#299, #302): `HistoryRow` with the site's words.
 struct NightscoutHistoryRow: View {
     @Bindable var model: NightscoutModel
 
     var body: some View {
         let snap = model.snapshot()
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.t("History"))
-                Text(Self.line(snap))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.opacity)
-            }
-            Spacer()
-            if snap.fill == .running {
-                Button(L10n.t("Stop"), action: model.stopBringingBack)
-            } else {
-                Button(L10n.t("Bring Back Your History"), action: model.bringBack)
-                    .help(L10n.t("Read every reading your site has again, never twice"))
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .onChange(of: snap.fill) { _, _ in AccessibilityNotification.Announcement(Self.line(snap)).post() }
-    }
-
-    static func line(_ snap: NightscoutSnapshot) -> String {
-        switch snap.fill {
-        case .running:
-            let to = snap.bringingBackTo.map { $0.formatted(.dateTime.day().month(.abbreviated).year()) } ?? ""
-            return L10n.t("Bringing back readings: back to \(to)…")
-        case .fills: return L10n.t("Missing days come back by themselves")
-        case .stopped: return L10n.t("Stopped: missing days wait for you")
-        case .retrying: return L10n.t("Your site didn't answer: it tries again later")
-        case .none: return L10n.t("Every reading your site has, never twice")
-        }
+        HistoryRow(
+            fill: snap.fill, to: snap.bringingBackTo, idle: L10n.t("Every reading your site has, never twice"),
+            retrying: L10n.t("Your site didn't answer: it tries again later"),
+            help: L10n.t("Read every reading your site has again, never twice"), bringBack: model.bringBack,
+            stop: model.stopBringingBack)
     }
 }
 

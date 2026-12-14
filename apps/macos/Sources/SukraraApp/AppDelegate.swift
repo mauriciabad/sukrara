@@ -99,7 +99,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         juggluco.secrets = secrets
         juggluco.available = { [weak model] in model?.lan != nil }
         juggluco.state = { [weak model] in model?.lanSnapshot.state ?? .off }
+        juggluco.snapshot = { [weak model] in model?.lanSnapshot ?? .off }
         juggluco.retry = { [weak model] in model?.retryLan() }
+        juggluco.bringBack = { [weak model] in model?.bringBackLan() }
+        juggluco.stopBringingBack = { [weak model] in model?.stopLanBringBack() }
         juggluco.secretChanged = { [weak self] secret in
             self?.lanSecret = secret
             self?.settingsChanged()

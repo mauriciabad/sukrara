@@ -5,6 +5,7 @@ package app.mauri.sukrara.sensor
 
 import android.content.Context
 import android.util.Log
+import app.mauri.sukrara.core.data.history.FillMemory
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
@@ -14,6 +15,7 @@ import app.mauri.sukrara.sensor.ble.AndroidGatt
 import app.mauri.sukrara.sensor.ble.AndroidLinkProbe
 import app.mauri.sukrara.sensor.ble.AndroidScanner
 import app.mauri.sukrara.sensor.ble.activeReaderApp
+import app.mauri.sukrara.sensor.juggluco.JugglucoHistory
 import app.mauri.sukrara.sensor.juggluco.JugglucoSecret
 import app.mauri.sukrara.sensor.juggluco.JugglucoSource
 import app.mauri.sukrara.sensor.libre3.Libre3Crypto
@@ -53,6 +55,8 @@ class SensorModule(
     libreViewServer: Pair<String, String>? = null,
     /** How long a sensor read through Juggluco lasts (the person's `source.jugglucoWear`, minutes; 0 = the default). */
     jugglucoWearMin: () -> Int = { 0 },
+    /** The read-back of Juggluco's history's memory (typed state file `juggluco-history`, [JugglucoHistory]). */
+    jugglucoHistory: StateStore<FillMemory>,
 ) {
     companion object {
         private const val TAG = "Sukrara.sensor"
@@ -86,6 +90,7 @@ class SensorModule(
             log = log,
             probe = probe,
             readerApp = { activeReaderApp(app.packageManager) },
+            jugglucoHistory = JugglucoHistory(jugglucoHistory, clock, log = log),
         )
 
     val libreView =

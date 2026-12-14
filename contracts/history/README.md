@@ -4,7 +4,7 @@ What a file (or a service) brought back by *Import history* becomes on the phone
 missing days back by itself. The readers are **Android only**: the Mac has no Import history (the wearer's Mac follows
 her phone, docs/52 D11); when it gets one, it reads these same cases. That is why these files are not under `sources/`
 or `export/`, whose parity groups need both apps. `fill.json` is read by **both** apps (its own parity group,
-`history-fill`): the Mac's Nightscout source fills by the same rules.
+`history-fill`): the Nightscout and Juggluco sources of both apps fill by the same rules.
 
 | File | What | Read by |
 |---|---|---|
