@@ -1816,7 +1816,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   at midnight, so the list reads in time order; a tap opens its doses (Android: the sheet; Mac: *Doses* disclosure). They
   are never treatments and never quiet an alert (L1). On home's last 24 h and the Treatments page (Android, the hub's
   15 days) and the Mac's Treatments window. **Add treatment while a pump is linked** (a pump source attached; owner
-  decision E4): the rapid field is *Pen (pump off)* (wider, so its name fits), with the note *For insulin you inject:
+  decision E4): the rapid field is *Pen (pump off)* on a line of its own (its name never cut on a small phone; Long and Carbs side by side under it; the Mac keeps the three side by side), with the note under it *For insulin you inject:
   pump off or broken. Your pump's boluses come in by themselves.*; it saves rapid insulin she gave (it quiets highs as
   before). Saving it within 30 min of a pump bolus asks *Already given by your pump?* (*Your pump gave 3u at 14:02. Log
   this dose too?*: *Cancel* back to the form / *Log anyway*), as the pen question does. **Each unit once:** the

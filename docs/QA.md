@@ -1927,7 +1927,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
 - [ ] Treatments for pump users (S4): the goldens `treatment-list-pump-<theme>` (`:feature:home`, `*TreatmentListGoldenTest`)
       and `treatment-dialog-pump-<theme>`, `treatment-pump-question-light` (`:feature:treatments`): the lock on every pump
       row, *2.1 of 4u rapid insulin*, *3u now + 3u over 2h*, *1.5u?* with the ball pile, *Automatic: 9 doses, …* on the
-      neutral badge, *Pen (pump off)* whole beside Long and Carbs with its note.
+      neutral badge, *Pen (pump off)* on its own line with its note, Long and Carbs under it.
 - [ ] On the emulator with the fake CareLink (MiniMed source): home's last 24 h and the Treatments page show her pump
       boluses with the lock, the extended bolus as one row, the unconfirmed piles and the automatic runs between her
       rows; a tap on each opens its sheet (*Done*, swipe down, back close it), a pump row never swipes or edits; *Add

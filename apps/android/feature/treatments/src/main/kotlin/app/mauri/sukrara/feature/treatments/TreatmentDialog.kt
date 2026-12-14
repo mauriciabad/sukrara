@@ -407,15 +407,15 @@ fun TreatmentDialogContent(
             val stacked = LocalDensity.current.fontScale > STACK_FONT_SCALE
             val shown = form.editing?.let { setOf(it) } ?: setOf(TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin, TreatmentKind.Carbs)
             val pen = form.pump && form.editing == null
-            val fields: @Composable (Modifier, Modifier) -> Unit = { rapidModifier, fieldModifier ->
-                if (TreatmentKind.RapidInsulin in shown) {
-                    TreatmentAmountField(
-                        form.rapidText,
-                        "rapid",
-                        rapidModifier.focusRequester(first).testTag("treatment-rapid"),
-                        label = if (pen) stringResource(R.string.treatment_pen_pump_off) else null,
-                    )
-                }
+            val rapidField: @Composable (Modifier) -> Unit = { m ->
+                TreatmentAmountField(
+                    form.rapidText,
+                    "rapid",
+                    m.focusRequester(first).testTag("treatment-rapid"),
+                    label = if (pen) stringResource(R.string.treatment_pen_pump_off) else null,
+                )
+            }
+            val others: @Composable (Modifier) -> Unit = { fieldModifier ->
                 if (TreatmentKind.LongInsulin in shown) {
                     TreatmentAmountField(
                         form.longText,
@@ -433,17 +433,39 @@ fun TreatmentDialogContent(
             }
             if (form.editing != TreatmentKind.Note && form.editing != TreatmentKind.SiteChange) {
                 Spacer(Modifier.height(GAP))
-                if (stacked || form.editing != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { fields(Modifier.fillMaxWidth(), Modifier.fillMaxWidth()) }
-                } else {
-                    // *Pen (pump off)* takes the room its name needs (never cut to "Pen (pum…")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        fields(Modifier.weight(if (pen) PEN_WEIGHT else 1f), Modifier.weight(1f))
+                when {
+                    stacked || form.editing != null -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (TreatmentKind.RapidInsulin in shown) rapidField(Modifier.fillMaxWidth())
+                            others(Modifier.fillMaxWidth())
+                        }
+                    }
+
+                    pen -> {
+                        // *Pen (pump off)* on a line of its own with its note (its name never cut on a small phone),
+                        // then Long and Carbs side by side
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rapidField(Modifier.fillMaxWidth())
+                            Text(
+                                stringResource(R.string.treatment_pen_pump_off_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("treatment-pen-note"),
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { others(Modifier.weight(1f)) }
+                        }
+                    }
+
+                    else -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rapidField(Modifier.weight(1f))
+                            others(Modifier.weight(1f))
+                        }
                     }
                 }
             }
-            // the pump's boluses come in by themselves: the pen field says when it is for
-            if (pen) {
+            // stacked: the pen's note under the fields
+            if (pen && stacked) {
                 Text(
                     stringResource(R.string.treatment_pen_pump_off_note),
                     style = MaterialTheme.typography.bodySmall,
@@ -1118,6 +1140,3 @@ private val GAP = 16.dp
 
 /** The note's byte count shows from this many bytes before the limit. */
 private const val NOTE_COUNT_FROM = 20
-
-/** *Pen (pump off)*'s share of the fields' row beside Long and Carbs (1 each): room for its whole name. */
-private const val PEN_WEIGHT = 1.9f
