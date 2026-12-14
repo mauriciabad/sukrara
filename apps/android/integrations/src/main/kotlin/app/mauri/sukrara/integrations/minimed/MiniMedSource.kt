@@ -16,8 +16,11 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.minimed.MiniMedAlertState
+import app.mauri.sukrara.core.model.minimed.MiniMedAlerts
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.core.model.minimed.MiniMedDiagnostic
 import app.mauri.sukrara.core.model.minimed.MiniMedFacts
 import app.mauri.sukrara.core.model.minimed.MiniMedHealth
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
@@ -26,6 +29,8 @@ import app.mauri.sukrara.core.model.minimed.MiniMedRead
 import app.mauri.sukrara.core.model.minimed.MiniMedSlots
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedState
+import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.integrations.nightscout.site.NsSensor
 import app.mauri.sukrara.integrations.nightscout.site.NsSensorLife
@@ -113,6 +118,20 @@ data class MiniMedCheckRecord(
     val atS: Long = 0,
 )
 
+/**
+ * One of the pump's alerts from MiniMed Mobile's alerting posts (#288), as stored: the notification's [key], the alarm
+ * [kind] (an `AlarmKind` id; `other` = a title the table lacks), MiniMed's [title], raised at the post's time [t],
+ * [cleared] when the post went away (null = still showing).
+ */
+@Serializable
+data class MiniMedAlertRecord(
+    val key: String,
+    val kind: String,
+    val title: String? = null,
+    val t: Long,
+    val cleared: Long? = null,
+)
+
 /** A post waiting to settle (MiniMedSlots), as stored. */
 @Serializable
 data class MiniMedPendingPost(
@@ -150,6 +169,8 @@ data class MiniMedSourceState(
     val pending: MiniMedPendingPost? = null,
     /** *Show mmol/L in Sukrara too?* answered (asked once, when MiniMed's unit differs from Sukrara's). */
     val unitAsked: Boolean = false,
+    /** The pump's alerts: those showing and those cleared in the last [MiniMedSource.ALERTS_KEEP_S]. */
+    val alerts: List<MiniMedAlertRecord> = emptyList(),
 )
 
 /** A self-check running now: of [versionName], [done] of [total] cases. */
@@ -239,6 +260,22 @@ class MiniMedSource(
             val pkg: String,
         ) : Event
 
+        class Alert(
+            val pkg: String,
+            val versionCode: Long,
+            val key: String,
+            val snapshot: MiniMedSnapshot,
+            val vocabulary: LoadedVocabulary,
+        ) : Event
+
+        class AlertRemoved(
+            val key: String,
+        ) : Event
+
+        class AlertsShowing(
+            val keys: Set<String>,
+        ) : Event
+
         class Removed(
             val pkg: String,
         ) : Event
@@ -276,6 +313,18 @@ class MiniMedSource(
     val page: StateFlow<MiniMedPage> = pageFlow.asStateFlow()
 
     private val checking = MutableStateFlow<MiniMedChecking?>(null)
+
+    /**
+     * The pump's alarms from MiniMed Mobile's alerts (#288): showing, and cleared in the last [ALERTS_KEEP_S]. The
+     * MiniMed pump ([MiniMedPumpSource]) hands them to the pump hub with CareLink's.
+     */
+    val pumpAlarms: Flow<List<PumpAlarm>> =
+        store.data
+            .map { st -> st.alerts.map { PumpAlarm(AlarmKind.of(it.kind) ?: AlarmKind.Other, it.title, it.t, it.cleared) } }
+            .distinctUntilChanged()
+
+    /** The diagnostic lines already written in this process: one line per distinct post. */
+    private val logged = LinkedHashSet<String>()
 
     /**
      * The sensor's life (sources.json `maybeEnd`): CareLink's end less the wear length, or a manual start with it (the
@@ -361,6 +410,24 @@ class MiniMedSource(
         events.trySend(Event.Refused(pkg))
     }
 
+    override fun alert(
+        pkg: String,
+        versionCode: Long,
+        key: String,
+        snapshot: MiniMedSnapshot,
+        vocabulary: LoadedVocabulary,
+    ) {
+        events.trySend(Event.Alert(pkg, versionCode, key, snapshot, vocabulary))
+    }
+
+    override fun alertRemoved(key: String) {
+        events.trySend(Event.AlertRemoved(key))
+    }
+
+    override fun alertsShowing(keys: Set<String>) {
+        events.trySend(Event.AlertsShowing(keys))
+    }
+
     override fun removed(pkg: String) {
         events.trySend(Event.Removed(pkg))
     }
@@ -433,6 +500,18 @@ class MiniMedSource(
                 store.update { it.copy(removed = true) }
             }
 
+            is Event.Alert -> {
+                alert(e)
+            }
+
+            is Event.AlertRemoved -> {
+                clearAlerts { it.key == e.key }
+            }
+
+            is Event.AlertsShowing -> {
+                clearAlerts { it.key !in e.keys }
+            }
+
             is Event.Check -> {
                 val pkg = phone.installed() ?: return
                 val code = phone.versionCode(pkg) ?: return
@@ -474,6 +553,9 @@ class MiniMedSource(
             return
         }
         val post = MiniMedRead.decide(e.snapshot, e.vocabulary.words)
+        if (post.state == MiniMedState.Ignored || post.state == MiniMedState.NotRecognised) {
+            diagnostic(post.state.name, e.versionCode, e.snapshot)
+        }
         if (post.state == MiniMedState.Ignored) return
         val changed = st.lastState != post.state.name || st.message != post.message
         store.update {
@@ -490,6 +572,58 @@ class MiniMedSource(
             )
         }
         emit(slots.offer(MiniMedSlots.Post(t, post.state, post.mgdl, post.arrows)))
+    }
+
+    /**
+     * An alerting post (#288): a pump alert opens an alarm until its post goes; a documented glucose alert is not a pump
+     * alarm; any post Sukrara doesn't recognise writes its diagnostic line. Read only from a version whose check
+     * passed, never for CareLink alone.
+     */
+    private suspend fun alert(e: Event.Alert) {
+        if (careLinkOnly.value) return
+        val rec = record(store.data.first(), e.pkg, e.versionCode)
+        if (rec == null || rec.check == MiniMedCheck.Failed.id) return
+        val a = MiniMedAlerts.decide(e.snapshot, e.vocabulary.words.alerts)
+        if (a.state == MiniMedAlertState.NotRecognised || a.state == MiniMedAlertState.NotAlert) {
+            diagnostic("alert ${a.state.name}", e.versionCode, e.snapshot)
+        }
+        val t = e.snapshot.postTime.epochSecond
+        val kind = a.kind?.takeIf { a.state == MiniMedAlertState.Alarm || a.state == MiniMedAlertState.NotRecognised }
+        store.update { st ->
+            val same = st.alerts.any { it.key == e.key && it.cleared == null && it.kind == kind?.id && it.title == a.title }
+            if (same) return@update st
+            // the post updated with other words: the old alert ends there
+            val kept = st.alerts.map { if (it.key == e.key && it.cleared == null) it.copy(cleared = maxOf(it.t, t)) else it }
+            val added = kind?.let { listOf(MiniMedAlertRecord(e.key, it.id, a.title, t)) }.orEmpty()
+            st.copy(alerts = keep(kept + added))
+        }
+    }
+
+    /** The alerts showing that [gone] says went away end now. */
+    private suspend fun clearAlerts(gone: (MiniMedAlertRecord) -> Boolean) {
+        val now = clock.now().epochSecond
+        store.update { st ->
+            if (st.alerts.none { it.cleared == null && gone(it) }) return@update st
+            st.copy(alerts = keep(st.alerts.map { if (it.cleared == null && gone(it)) it.copy(cleared = maxOf(it.t, now)) else it }))
+        }
+    }
+
+    /** Those showing and those cleared in the last [ALERTS_KEEP_S], at most [MAX_ALERTS], oldest first. */
+    private fun keep(alerts: List<MiniMedAlertRecord>): List<MiniMedAlertRecord> {
+        val from = clock.now().epochSecond - ALERTS_KEEP_S
+        return alerts.filter { (it.cleared ?: Long.MAX_VALUE) >= from }.sortedBy { it.t }.takeLast(MAX_ALERTS)
+    }
+
+    /** The post's diagnostic line ([MiniMedDiagnostic]), once per distinct line in this process. */
+    private fun diagnostic(
+        why: String,
+        versionCode: Long,
+        snapshot: MiniMedSnapshot,
+    ) {
+        val line = MiniMedDiagnostic.line(why, versionCode, snapshot)
+        if (!logged.add(line)) return
+        if (logged.size > MAX_LOGGED) logged.remove(logged.first())
+        log(line)
     }
 
     /** Runs the self-check of [v], stores and returns its record. */
@@ -698,6 +832,11 @@ class MiniMedSource(
         private const val BUFFERED_BATCHES = 64
         private const val KEEP_CHECKS = 3
         private const val MAX_FAILED = 20
+        private const val MAX_ALERTS = 50
+        private const val MAX_LOGGED = 64
+
+        /** How long a cleared alert stays in [pumpAlarms] (the hub keeps its own history). */
+        const val ALERTS_KEEP_S = 86_400L
         val REBIND_AFTER: Duration = Duration.ofSeconds(3)
         val TOGGLE_AFTER: Duration = Duration.ofSeconds(15)
     }

@@ -1,0 +1,2352 @@
+{
+ "_about": [
+  "THE MiniMed Mobile alert reader (#288; docs/49 'Its other notifications', docs/50 'In Sukrara' #288): one",
+  "alerting post of MiniMed Mobile -> the pump's alarm. Run by Android MiniMedAlertsTest (:core:model, pure JVM).",
+  "'names': MiniMed's string resources whose text is an alert title -> its alarm kind (contracts/pump/model.json)",
+  "or 'glucose' (a glucose alert or a low suspend's message: never a pump alarm); the meanings from the 780G / 770G",
+  "system user guides. The reader loads these names' texts from the installed app in every language it carries.",
+  "'words': those texts from the app's own resources (MiniMed Mobile 3.3.0), English and Spanish, for the cases;",
+  "not yet seen live in a notification. 'vocabulary' (generate.py 'alert_vocabulary'): every language's texts",
+  "through 'norm' (a no-break space as a space): 'titles' text -> kind; 'formats' the text before a value",
+  "placeholder that ends the title ('Low SG %s') -> kind; a placeholder elsewhere is left out, and a text two kinds",
+  "share is dropped from both ('clash' shows it). The rule ('decide_alert'): an ongoing post, or one without the",
+  "alert layout's 'header' view (MiniMed's resource name) -> NOT_ALERT. The header's text normalised equal to a",
+  "title, or a format's text followed by ' <number>' and at most one word -> its kind: GLUCOSE, else ALARM. Anything",
+  "else (no text, a title not in the app's words, words after a value) -> NOT_RECOGNISED, kind 'other': a generic",
+  "pump alarm with MiniMed's words kept, never a guess at its kind. Known ambiguity: an empty reservoir's blocked",
+  "flow has the occlusion's title (the guide's body text differs), so it reads as 'occlusion', the pump's words.",
+  "'expect': state, kind (ALARM / NOT_RECOGNISED), title (the header's text as shown, null when blank)."
+ ],
+ "header": "notification_header",
+ "views": [
+  "notification_header",
+  "notification_detail",
+  "notification_time",
+  "notification_sg_value",
+  "notification_sg_units"
+ ],
+ "names": {
+  "BC_SID_INSULIN_FLOW_BLOCKED": "occlusion",
+  "BC_TITLE_RESERVOIR_ESTIMATE_AT_0U": "insulin_empty",
+  "BC_SID_NO_RESERVOIR_DETECTED": "insulin_empty",
+  "BC_SID_LOW_RESERVOIR_TEXT": "insulin_low",
+  "BC_SID_CRITICAL_PUMP_ERROR": "delivery_stopped",
+  "BC_SID_PUMP_ERROR": "delivery_stopped",
+  "BC_SID_PUMP_RESTARTED": "delivery_stopped",
+  "BC_SID_DELIVERY_LIMIT_EXCEEDED": "delivery_stopped",
+  "BC_SID_AUTO_SUSPEND": "delivery_stopped",
+  "BC_SID_POWER_ERROR_DETECTED": "delivery_stopped",
+  "BC_SID_MANAGE_SETTINGS_ERROR": "delivery_stopped",
+  "BC_SID_REWIND_REQUIRED": "delivery_stopped",
+  "BC_SID_INSERT_BATTERY": "battery_empty",
+  "BC_SID_REPLACE_BATTERY_NOW": "battery_empty",
+  "BC_SID_BATTERY_FAILED": "battery_empty",
+  "BC_SID_LOW_BATTERY_PUMP": "battery_low",
+  "BC_SID_REPLACE_BATTERY": "battery_low",
+  "BC_SID_SMART_GUARD_EXIT": "automation_exit",
+  "BC_SID_AUTO_MODE_EXIT": "automation_exit",
+  "BC_SID_ENTER_BG_NOW": "bg_required",
+  "BC_SID_CL_BG_REQUIRED": "bg_required",
+  "BC_SID_CALIBRATE_NOW": "bg_required",
+  "BC_SID_CAL_REQUIRED_FOR_AUTO_MODE": "bg_required",
+  "BC_SID_LOST_SENSOR_SIGNAL": "sensor_signal",
+  "BC_SID_SENSOR_SIGNAL_NOT_FOUND": "sensor_signal",
+  "BC_SID_POSSIBLE_SIGNAL_INTERFERENCE": "sensor_signal",
+  "BC_SID_ALERT_BEFORE_HIGH": "glucose",
+  "BC_SID_ALERT_BEFORE_LOW": "glucose",
+  "BC_TITLE_ALERT_ON_HIGH": "glucose",
+  "BC_TITLE_ALERT_ON_LOW": "glucose",
+  "BC_TITLE_LOW_SG": "glucose",
+  "BC_SID_HIGH_SG": "glucose",
+  "BC_SID_RISE_ALERT": "glucose",
+  "BC_SID_SUSPEND_BEFORE_LOW": "glucose",
+  "BC_SID_SUSPEND_ON_LOW": "glucose",
+  "BC_SID_BASAL_DELIVERY_RESUMED": "glucose"
+ },
+ "source": "from the app's own resources (MiniMed Mobile 3.3.0)",
+ "words": {
+  "en": {
+   "BC_SID_INSULIN_FLOW_BLOCKED": "Insulin flow blocked",
+   "BC_TITLE_RESERVOIR_ESTIMATE_AT_0U": "Reservoir estimate at 0 U",
+   "BC_SID_NO_RESERVOIR_DETECTED": "No reservoir detected",
+   "BC_SID_LOW_RESERVOIR_TEXT": "Low reservoir",
+   "BC_SID_CRITICAL_PUMP_ERROR": "Critical pump error",
+   "BC_SID_PUMP_ERROR": "Pump error",
+   "BC_SID_PUMP_RESTARTED": "Pump restarted",
+   "BC_SID_DELIVERY_LIMIT_EXCEEDED": "Delivery limit exceeded",
+   "BC_SID_AUTO_SUSPEND": "Auto Suspend",
+   "BC_SID_POWER_ERROR_DETECTED": "Power error detected",
+   "BC_SID_MANAGE_SETTINGS_ERROR": "Manage Settings error",
+   "BC_SID_REWIND_REQUIRED": "Rewind required",
+   "BC_SID_INSERT_BATTERY": "Insert battery",
+   "BC_SID_REPLACE_BATTERY_NOW": "Replace battery now",
+   "BC_SID_BATTERY_FAILED": "Battery failed",
+   "BC_SID_LOW_BATTERY_PUMP": "Low battery Pump",
+   "BC_SID_REPLACE_BATTERY": "Replace battery",
+   "BC_SID_SMART_GUARD_EXIT": "SmartGuard exit",
+   "BC_SID_AUTO_MODE_EXIT": "Auto Mode exit",
+   "BC_SID_ENTER_BG_NOW": "Enter BG Now",
+   "BC_SID_CL_BG_REQUIRED": "BG required",
+   "BC_SID_CALIBRATE_NOW": "Calibrate now",
+   "BC_SID_CAL_REQUIRED_FOR_AUTO_MODE": "Cal required for Auto Mode",
+   "BC_SID_LOST_SENSOR_SIGNAL": "Lost sensor signal",
+   "BC_SID_SENSOR_SIGNAL_NOT_FOUND": "Sensor signal not found",
+   "BC_SID_POSSIBLE_SIGNAL_INTERFERENCE": "Possible signal interference",
+   "BC_SID_ALERT_BEFORE_HIGH": "Alert before high",
+   "BC_SID_ALERT_BEFORE_LOW": "Alert before low",
+   "BC_TITLE_ALERT_ON_HIGH": "Alert on high %s",
+   "BC_TITLE_ALERT_ON_LOW": "Alert on low %s",
+   "BC_TITLE_LOW_SG": "Low SG %s",
+   "BC_SID_HIGH_SG": "High SG",
+   "BC_SID_RISE_ALERT": "Rise Alert",
+   "BC_SID_SUSPEND_BEFORE_LOW": "Suspend before low",
+   "BC_SID_SUSPEND_ON_LOW": "Suspend on low",
+   "BC_SID_BASAL_DELIVERY_RESUMED": "Basal delivery resumed"
+  },
+  "es": {
+   "BC_SID_INSULIN_FLOW_BLOCKED": "Infusión bloqueada",
+   "BC_TITLE_RESERVOIR_ESTIMATE_AT_0U": "Estimación reservorio 0 U",
+   "BC_SID_NO_RESERVOIR_DETECTED": "Reservorio no detectado",
+   "BC_SID_LOW_RESERVOIR_TEXT": "Reservorio bajo",
+   "BC_SID_CRITICAL_PUMP_ERROR": "Error grave bomba",
+   "BC_SID_PUMP_ERROR": "Error de la bomba",
+   "BC_SID_PUMP_RESTARTED": "Bomba reiniciada",
+   "BC_SID_DELIVERY_LIMIT_EXCEEDED": "Límite infusión superado",
+   "BC_SID_AUTO_SUSPEND": "Autoapagado",
+   "BC_SID_POWER_ERROR_DETECTED": "Error energía detectado",
+   "BC_SID_MANAGE_SETTINGS_ERROR": "Error gestión config.",
+   "BC_SID_REWIND_REQUIRED": "Es necesario rebobinar",
+   "BC_SID_INSERT_BATTERY": "Introducir pila",
+   "BC_SID_REPLACE_BATTERY_NOW": "Cambiar pila ahora",
+   "BC_SID_BATTERY_FAILED": "Error de pila",
+   "BC_SID_LOW_BATTERY_PUMP": "Pila baja bomba",
+   "BC_SID_REPLACE_BATTERY": "Cambiar pila",
+   "BC_SID_SMART_GUARD_EXIT": "Salida de SmartGuard",
+   "BC_SID_AUTO_MODE_EXIT": "Salida del modo automático",
+   "BC_SID_ENTER_BG_NOW": "Introducir GS ahora",
+   "BC_SID_CL_BG_REQUIRED": "GS necesaria",
+   "BC_SID_CALIBRATE_NOW": "Calibrar ahora",
+   "BC_SID_CAL_REQUIRED_FOR_AUTO_MODE": "Cal. neces. para Modo autom.",
+   "BC_SID_LOST_SENSOR_SIGNAL": "Señal perdida sensor",
+   "BC_SID_SENSOR_SIGNAL_NOT_FOUND": "Señal sensor no encontrada",
+   "BC_SID_POSSIBLE_SIGNAL_INTERFERENCE": "Posible interferencia señal",
+   "BC_SID_ALERT_BEFORE_HIGH": "Alert. antes lím. alto",
+   "BC_SID_ALERT_BEFORE_LOW": "Alert. antes lím. bajo",
+   "BC_TITLE_ALERT_ON_HIGH": "Alerta en límite alto %s",
+   "BC_TITLE_ALERT_ON_LOW": "Alerta en lím. bajo %s",
+   "BC_TITLE_LOW_SG": "SG baja %s",
+   "BC_SID_HIGH_SG": "SG alta",
+   "BC_SID_RISE_ALERT": "Alerta de ascenso",
+   "BC_SID_SUSPEND_BEFORE_LOW": "Susp. antes lím. bajo",
+   "BC_SID_SUSPEND_ON_LOW": "Susp. en lím. bajo",
+   "BC_SID_BASAL_DELIVERY_RESUMED": "Inf. basal reanudada"
+  }
+ },
+ "vocabulary": {
+  "titles": {
+   "insulin flow blocked": "occlusion",
+   "reservoir estimate at 0 u": "insulin_empty",
+   "no reservoir detected": "insulin_empty",
+   "low reservoir": "insulin_low",
+   "critical pump error": "delivery_stopped",
+   "pump error": "delivery_stopped",
+   "pump restarted": "delivery_stopped",
+   "delivery limit exceeded": "delivery_stopped",
+   "auto suspend": "delivery_stopped",
+   "power error detected": "delivery_stopped",
+   "manage settings error": "delivery_stopped",
+   "rewind required": "delivery_stopped",
+   "insert battery": "battery_empty",
+   "replace battery now": "battery_empty",
+   "battery failed": "battery_empty",
+   "low battery pump": "battery_low",
+   "replace battery": "battery_low",
+   "smartguard exit": "automation_exit",
+   "auto mode exit": "automation_exit",
+   "enter bg now": "bg_required",
+   "bg required": "bg_required",
+   "calibrate now": "bg_required",
+   "cal required for auto mode": "bg_required",
+   "lost sensor signal": "sensor_signal",
+   "sensor signal not found": "sensor_signal",
+   "possible signal interference": "sensor_signal",
+   "alert before high": "glucose",
+   "alert before low": "glucose",
+   "high sg": "glucose",
+   "rise alert": "glucose",
+   "suspend before low": "glucose",
+   "suspend on low": "glucose",
+   "basal delivery resumed": "glucose",
+   "infusión bloqueada": "occlusion",
+   "estimación reservorio 0 u": "insulin_empty",
+   "reservorio no detectado": "insulin_empty",
+   "reservorio bajo": "insulin_low",
+   "error grave bomba": "delivery_stopped",
+   "error de la bomba": "delivery_stopped",
+   "bomba reiniciada": "delivery_stopped",
+   "límite infusión superado": "delivery_stopped",
+   "autoapagado": "delivery_stopped",
+   "error energía detectado": "delivery_stopped",
+   "error gestión config.": "delivery_stopped",
+   "es necesario rebobinar": "delivery_stopped",
+   "introducir pila": "battery_empty",
+   "cambiar pila ahora": "battery_empty",
+   "error de pila": "battery_empty",
+   "pila baja bomba": "battery_low",
+   "cambiar pila": "battery_low",
+   "salida de smartguard": "automation_exit",
+   "salida del modo automático": "automation_exit",
+   "introducir gs ahora": "bg_required",
+   "gs necesaria": "bg_required",
+   "calibrar ahora": "bg_required",
+   "cal. neces. para modo autom.": "bg_required",
+   "señal perdida sensor": "sensor_signal",
+   "señal sensor no encontrada": "sensor_signal",
+   "posible interferencia señal": "sensor_signal",
+   "alert. antes lím. alto": "glucose",
+   "alert. antes lím. bajo": "glucose",
+   "sg alta": "glucose",
+   "alerta de ascenso": "glucose",
+   "susp. antes lím. bajo": "glucose",
+   "susp. en lím. bajo": "glucose",
+   "inf. basal reanudada": "glucose"
+  },
+  "formats": {
+   "alert on high": "glucose",
+   "alert on low": "glucose",
+   "low sg": "glucose",
+   "alerta en límite alto": "glucose",
+   "alerta en lím. bajo": "glucose",
+   "sg baja": "glucose"
+  }
+ },
+ "clash": {
+  "words": {
+   "BC_SID_LOW_RESERVOIR_TEXT": "Same words",
+   "BC_SID_REPLACE_BATTERY": "Same words",
+   "BC_SID_PUMP_ERROR": "Pump error %s and more"
+  },
+  "vocabulary": {
+   "titles": {},
+   "formats": {}
+  }
+ },
+ "cases": [
+  {
+   "name": "BC_SID_INSULIN_FLOW_BLOCKED in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Insulin flow blocked"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "occlusion",
+    "title": "Insulin flow blocked"
+   }
+  },
+  {
+   "name": "BC_SID_INSULIN_FLOW_BLOCKED in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Infusión bloqueada"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "occlusion",
+    "title": "Infusión bloqueada"
+   }
+  },
+  {
+   "name": "BC_TITLE_RESERVOIR_ESTIMATE_AT_0U in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Reservoir estimate at 0 U"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "insulin_empty",
+    "title": "Reservoir estimate at 0 U"
+   }
+  },
+  {
+   "name": "BC_TITLE_RESERVOIR_ESTIMATE_AT_0U in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Estimación reservorio 0 U"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "insulin_empty",
+    "title": "Estimación reservorio 0 U"
+   }
+  },
+  {
+   "name": "BC_SID_NO_RESERVOIR_DETECTED in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "No reservoir detected"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "insulin_empty",
+    "title": "No reservoir detected"
+   }
+  },
+  {
+   "name": "BC_SID_NO_RESERVOIR_DETECTED in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Reservorio no detectado"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "insulin_empty",
+    "title": "Reservorio no detectado"
+   }
+  },
+  {
+   "name": "BC_SID_LOW_RESERVOIR_TEXT in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Low reservoir"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "insulin_low",
+    "title": "Low reservoir"
+   }
+  },
+  {
+   "name": "BC_SID_LOW_RESERVOIR_TEXT in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Reservorio bajo"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "insulin_low",
+    "title": "Reservorio bajo"
+   }
+  },
+  {
+   "name": "BC_SID_CRITICAL_PUMP_ERROR in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Critical pump error"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Critical pump error"
+   }
+  },
+  {
+   "name": "BC_SID_CRITICAL_PUMP_ERROR in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Error grave bomba"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Error grave bomba"
+   }
+  },
+  {
+   "name": "BC_SID_PUMP_ERROR in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Pump error"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Pump error"
+   }
+  },
+  {
+   "name": "BC_SID_PUMP_ERROR in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Error de la bomba"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Error de la bomba"
+   }
+  },
+  {
+   "name": "BC_SID_PUMP_RESTARTED in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Pump restarted"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Pump restarted"
+   }
+  },
+  {
+   "name": "BC_SID_PUMP_RESTARTED in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Bomba reiniciada"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Bomba reiniciada"
+   }
+  },
+  {
+   "name": "BC_SID_DELIVERY_LIMIT_EXCEEDED in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Delivery limit exceeded"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Delivery limit exceeded"
+   }
+  },
+  {
+   "name": "BC_SID_DELIVERY_LIMIT_EXCEEDED in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Límite infusión superado"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Límite infusión superado"
+   }
+  },
+  {
+   "name": "BC_SID_AUTO_SUSPEND in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Auto Suspend"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Auto Suspend"
+   }
+  },
+  {
+   "name": "BC_SID_AUTO_SUSPEND in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Autoapagado"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Autoapagado"
+   }
+  },
+  {
+   "name": "BC_SID_POWER_ERROR_DETECTED in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Power error detected"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Power error detected"
+   }
+  },
+  {
+   "name": "BC_SID_POWER_ERROR_DETECTED in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Error energía detectado"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Error energía detectado"
+   }
+  },
+  {
+   "name": "BC_SID_MANAGE_SETTINGS_ERROR in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Manage Settings error"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Manage Settings error"
+   }
+  },
+  {
+   "name": "BC_SID_MANAGE_SETTINGS_ERROR in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Error gestión config."
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Error gestión config."
+   }
+  },
+  {
+   "name": "BC_SID_REWIND_REQUIRED in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Rewind required"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Rewind required"
+   }
+  },
+  {
+   "name": "BC_SID_REWIND_REQUIRED in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Es necesario rebobinar"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "delivery_stopped",
+    "title": "Es necesario rebobinar"
+   }
+  },
+  {
+   "name": "BC_SID_INSERT_BATTERY in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Insert battery"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_empty",
+    "title": "Insert battery"
+   }
+  },
+  {
+   "name": "BC_SID_INSERT_BATTERY in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Introducir pila"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_empty",
+    "title": "Introducir pila"
+   }
+  },
+  {
+   "name": "BC_SID_REPLACE_BATTERY_NOW in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Replace battery now"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_empty",
+    "title": "Replace battery now"
+   }
+  },
+  {
+   "name": "BC_SID_REPLACE_BATTERY_NOW in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Cambiar pila ahora"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_empty",
+    "title": "Cambiar pila ahora"
+   }
+  },
+  {
+   "name": "BC_SID_BATTERY_FAILED in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Battery failed"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_empty",
+    "title": "Battery failed"
+   }
+  },
+  {
+   "name": "BC_SID_BATTERY_FAILED in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Error de pila"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_empty",
+    "title": "Error de pila"
+   }
+  },
+  {
+   "name": "BC_SID_LOW_BATTERY_PUMP in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Low battery Pump"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_low",
+    "title": "Low battery Pump"
+   }
+  },
+  {
+   "name": "BC_SID_LOW_BATTERY_PUMP in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Pila baja bomba"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_low",
+    "title": "Pila baja bomba"
+   }
+  },
+  {
+   "name": "BC_SID_REPLACE_BATTERY in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Replace battery"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_low",
+    "title": "Replace battery"
+   }
+  },
+  {
+   "name": "BC_SID_REPLACE_BATTERY in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Cambiar pila"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_low",
+    "title": "Cambiar pila"
+   }
+  },
+  {
+   "name": "BC_SID_SMART_GUARD_EXIT in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "SmartGuard exit"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "automation_exit",
+    "title": "SmartGuard exit"
+   }
+  },
+  {
+   "name": "BC_SID_SMART_GUARD_EXIT in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Salida de SmartGuard"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "automation_exit",
+    "title": "Salida de SmartGuard"
+   }
+  },
+  {
+   "name": "BC_SID_AUTO_MODE_EXIT in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Auto Mode exit"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "automation_exit",
+    "title": "Auto Mode exit"
+   }
+  },
+  {
+   "name": "BC_SID_AUTO_MODE_EXIT in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Salida del modo automático"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "automation_exit",
+    "title": "Salida del modo automático"
+   }
+  },
+  {
+   "name": "BC_SID_ENTER_BG_NOW in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Enter BG Now"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "bg_required",
+    "title": "Enter BG Now"
+   }
+  },
+  {
+   "name": "BC_SID_ENTER_BG_NOW in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Introducir GS ahora"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "bg_required",
+    "title": "Introducir GS ahora"
+   }
+  },
+  {
+   "name": "BC_SID_CL_BG_REQUIRED in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "BG required"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "bg_required",
+    "title": "BG required"
+   }
+  },
+  {
+   "name": "BC_SID_CL_BG_REQUIRED in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "GS necesaria"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "bg_required",
+    "title": "GS necesaria"
+   }
+  },
+  {
+   "name": "BC_SID_CALIBRATE_NOW in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Calibrate now"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "bg_required",
+    "title": "Calibrate now"
+   }
+  },
+  {
+   "name": "BC_SID_CALIBRATE_NOW in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Calibrar ahora"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "bg_required",
+    "title": "Calibrar ahora"
+   }
+  },
+  {
+   "name": "BC_SID_CAL_REQUIRED_FOR_AUTO_MODE in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Cal required for Auto Mode"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "bg_required",
+    "title": "Cal required for Auto Mode"
+   }
+  },
+  {
+   "name": "BC_SID_CAL_REQUIRED_FOR_AUTO_MODE in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Cal. neces. para Modo autom."
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "bg_required",
+    "title": "Cal. neces. para Modo autom."
+   }
+  },
+  {
+   "name": "BC_SID_LOST_SENSOR_SIGNAL in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Lost sensor signal"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "sensor_signal",
+    "title": "Lost sensor signal"
+   }
+  },
+  {
+   "name": "BC_SID_LOST_SENSOR_SIGNAL in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Señal perdida sensor"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "sensor_signal",
+    "title": "Señal perdida sensor"
+   }
+  },
+  {
+   "name": "BC_SID_SENSOR_SIGNAL_NOT_FOUND in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Sensor signal not found"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "sensor_signal",
+    "title": "Sensor signal not found"
+   }
+  },
+  {
+   "name": "BC_SID_SENSOR_SIGNAL_NOT_FOUND in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Señal sensor no encontrada"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "sensor_signal",
+    "title": "Señal sensor no encontrada"
+   }
+  },
+  {
+   "name": "BC_SID_POSSIBLE_SIGNAL_INTERFERENCE in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Possible signal interference"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "sensor_signal",
+    "title": "Possible signal interference"
+   }
+  },
+  {
+   "name": "BC_SID_POSSIBLE_SIGNAL_INTERFERENCE in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Posible interferencia señal"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "sensor_signal",
+    "title": "Posible interferencia señal"
+   }
+  },
+  {
+   "name": "BC_SID_ALERT_BEFORE_HIGH in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alert before high"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alert before high"
+   }
+  },
+  {
+   "name": "BC_SID_ALERT_BEFORE_HIGH in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alert. antes lím. alto"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alert. antes lím. alto"
+   }
+  },
+  {
+   "name": "BC_SID_ALERT_BEFORE_LOW in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alert before low"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alert before low"
+   }
+  },
+  {
+   "name": "BC_SID_ALERT_BEFORE_LOW in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alert. antes lím. bajo"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alert. antes lím. bajo"
+   }
+  },
+  {
+   "name": "BC_TITLE_ALERT_ON_HIGH in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alert on high 65 mg/dL"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alert on high 65 mg/dL"
+   }
+  },
+  {
+   "name": "BC_TITLE_ALERT_ON_HIGH in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alerta en límite alto 65 mg/dL"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alerta en límite alto 65 mg/dL"
+   }
+  },
+  {
+   "name": "BC_TITLE_ALERT_ON_LOW in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alert on low 65 mg/dL"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alert on low 65 mg/dL"
+   }
+  },
+  {
+   "name": "BC_TITLE_ALERT_ON_LOW in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alerta en lím. bajo 65 mg/dL"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alerta en lím. bajo 65 mg/dL"
+   }
+  },
+  {
+   "name": "BC_TITLE_LOW_SG in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Low SG 65 mg/dL"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Low SG 65 mg/dL"
+   }
+  },
+  {
+   "name": "BC_TITLE_LOW_SG in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "SG baja 65 mg/dL"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "SG baja 65 mg/dL"
+   }
+  },
+  {
+   "name": "BC_SID_HIGH_SG in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "High SG"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "High SG"
+   }
+  },
+  {
+   "name": "BC_SID_HIGH_SG in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "SG alta"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "SG alta"
+   }
+  },
+  {
+   "name": "BC_SID_RISE_ALERT in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Rise Alert"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Rise Alert"
+   }
+  },
+  {
+   "name": "BC_SID_RISE_ALERT in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alerta de ascenso"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alerta de ascenso"
+   }
+  },
+  {
+   "name": "BC_SID_SUSPEND_BEFORE_LOW in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Suspend before low"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Suspend before low"
+   }
+  },
+  {
+   "name": "BC_SID_SUSPEND_BEFORE_LOW in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Susp. antes lím. bajo"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Susp. antes lím. bajo"
+   }
+  },
+  {
+   "name": "BC_SID_SUSPEND_ON_LOW in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Suspend on low"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Suspend on low"
+   }
+  },
+  {
+   "name": "BC_SID_SUSPEND_ON_LOW in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Susp. en lím. bajo"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Susp. en lím. bajo"
+   }
+  },
+  {
+   "name": "BC_SID_BASAL_DELIVERY_RESUMED in en",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Basal delivery resumed"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Basal delivery resumed"
+   }
+  },
+  {
+   "name": "BC_SID_BASAL_DELIVERY_RESUMED in es",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Inf. basal reanudada"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Inf. basal reanudada"
+   }
+  },
+  {
+   "name": "the case and spaces don't matter",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "  LOW   reservoir "
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "insulin_low",
+    "title": "  LOW   reservoir "
+   }
+  },
+  {
+   "name": "a line break in the title is a space",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Replace battery\nnow"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "battery_empty",
+    "title": "Replace battery\nnow"
+   }
+  },
+  {
+   "name": "a no-break space as a space",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Estimación reservorio 0 U"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "ALARM",
+    "kind": "insulin_empty",
+    "title": "Estimación reservorio 0 U"
+   }
+  },
+  {
+   "name": "a format's value in mmol/L on its own line",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "SG baja\n3,1 mmol/L"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "SG baja\n3,1 mmol/L"
+   }
+  },
+  {
+   "name": "a format's value without its unit",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Alert on high 250"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "kind": null,
+    "title": "Alert on high 250"
+   }
+  },
+  {
+   "name": "a plain title with a value after it: not a guess",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Low reservoir 20 U"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "kind": "other",
+    "title": "Low reservoir 20 U"
+   }
+  },
+  {
+   "name": "a format's text alone, without its value: not a guess",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Low SG"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "kind": "other",
+    "title": "Low SG"
+   }
+  },
+  {
+   "name": "words after a format's value: not a guess",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Low SG 54 mg/dL now"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "kind": "other",
+    "title": "Low SG 54 mg/dL now"
+   }
+  },
+  {
+   "name": "the user guide's wording where the app has its own: not a guess",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Salir de SmartGuard"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "kind": "other",
+    "title": "Salir de SmartGuard"
+   }
+  },
+  {
+   "name": "a title the table lacks: a generic pump alarm",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Bolus not delivered"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "kind": "other",
+    "title": "Bolus not delivered"
+   }
+  },
+  {
+   "name": "the header empty: a generic pump alarm",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "  "
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "kind": "other",
+    "title": null
+   }
+  },
+  {
+   "name": "no alert layout (CareLink's, an update): not an alert",
+   "snapshot": {
+    "ongoing": false,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": null
+   },
+   "expect": {
+    "state": "NOT_ALERT",
+    "kind": null,
+    "title": null
+   }
+  },
+  {
+   "name": "the status notification is never an alert",
+   "snapshot": {
+    "ongoing": true,
+    "channel": "PUMP_CHANNEL",
+    "postTime": 1797120000,
+    "title": null,
+    "text": null,
+    "views": {
+     "notification_header": {
+      "shown": true,
+      "text": "Insulin flow blocked"
+     },
+     "notification_time": {
+      "shown": true,
+      "text": "10:42"
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_ALERT",
+    "kind": null,
+    "title": null
+   }
+  }
+ ]
+}

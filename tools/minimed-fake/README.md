@@ -74,6 +74,30 @@ $F --ez cancel true                                         # gone
 adb -s $E logcat -s MMFAKE                                  # what it posted, and any refused command
 ```
 
+### Pump alerts (#288)
+
+`--es alert "<header>"` posts a pump alert instead: an alerting post (not ongoing) on the high-importance channel
+`PUMP_NOTIFICATIONS_FAKE`, layout `alarm_alert_notification_big` with MiniMed's view ids (`notification_header`,
+`notification_detail`, `notification_time`, `notification_sg_value`, `notification_sg_units`, `notification_icon`).
+The header is the text given. Sukrara loads the alert titles from the fake by MiniMed's resource names, and the fake
+carries three of them in our own words (`BC_SID_INSULIN_FLOW_BLOCKED` *Flow stuck*, `BC_SID_LOW_RESERVOIR_TEXT` *Little
+insulin left*, `BC_TITLE_LOW_SG` *Sensor low %s*; es / de too): post one to see it read as its kind (a blocked flow, low
+insulin, a glucose alert that is no pump alarm), anything else to see the generic alarm and its diagnostic line. No
+service involved.
+
+| Extra | Values | Default |
+|---|---|---|
+| `--es alert` | the header's text | — |
+| `--es alertDetail` / `--es alertSg` | the detail line / a glucose beside it (`mg/dL`) | empty |
+| `--ei alertId` | the post's id: several alerts at once | `1001` |
+| `--ez alertCancel` | takes the post `alertId` down (the alarm clears) | `false` |
+
+```sh
+$F --es alert "'Flow stuck'"                               # quoted twice: adb's shell, then the device's
+$F --es alert "'Something new'" --ei alertId 2              # a generic pump alarm; Sukrara's log gets its line
+$F --ez alertCancel true --ei alertId 2
+```
+
 ### The fake "updated"
 
 `assembleRenamed` builds version 2 of the same app, whose `system_status_notification` has `sg_value` renamed to

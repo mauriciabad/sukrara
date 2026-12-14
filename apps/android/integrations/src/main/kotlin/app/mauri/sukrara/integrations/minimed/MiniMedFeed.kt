@@ -27,6 +27,25 @@ object MiniMedFeed {
             vocabulary: LoadedVocabulary,
         )
 
+        /**
+         * An alerting post (not ongoing) of a trusted package (#288): the pump's alerts on *Pump Notifications*, or any
+         * other of MiniMed's notifications, read with MiniMed's words ([vocabulary]); [key] = the notification's key (its
+         * removal clears the alarm).
+         */
+        fun alert(
+            pkg: String,
+            versionCode: Long,
+            key: String,
+            snapshot: MiniMedSnapshot,
+            vocabulary: LoadedVocabulary,
+        )
+
+        /** The alerting post [key] went away (dismissed on the phone or by MiniMed). */
+        fun alertRemoved(key: String)
+
+        /** The alerting posts showing now ([keys]), after the listener handed them again at its connect. */
+        fun alertsShowing(keys: Set<String>)
+
         /** A post Sukrara can't read: a package not signed by Medtronic, or one whose words didn't load. */
         fun refused(pkg: String)
 

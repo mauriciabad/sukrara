@@ -467,8 +467,8 @@ actually the same, simply displayed as 2 in the source picker"):
 
 #### Notification listener, in detail
 
-- **Where**: `:integrations` `app.mauri.sukrara.integrations.minimed.MiniMedListener`. `exported=true`, `permission=BIND_NOTIFICATION_LISTENER_SERVICE`. Meta-data `default_filter_types="ongoing"` (Android 13+: it only receives ongoing notifications; pump alerts, a later round, add `alerting`). `directBootAware=false`: MiniMed isn't direct-boot aware and the cache is credential-encrypted.
-- **Filter**: package ∈ {`com.medtronic.diabetes.minimedmobile.eu`, `.us`} (both signed by one Medtronic key) and `isOngoing` and (the layout has `sg_value` or the channel starts with `STATUS_CHANNEL_ID`). Everything else returns on the first line and is never logged. And Medtronic's signing certificate pinned (`hasSigningCertificate`, the SHA-256 from E6); a mismatch → `notRecognised`: no other app can post a glucose Sukrara would read.
+- **Where**: `:integrations` `app.mauri.sukrara.integrations.minimed.MiniMedListener`. `exported=true`, `permission=BIND_NOTIFICATION_LISTENER_SERVICE`. Meta-data `default_filter_types="ongoing|alerting|silent"` (E7; since #288 the alerting posts are read too). `directBootAware=false`: MiniMed isn't direct-boot aware and the cache is credential-encrypted.
+- **Filter**: package ∈ {`com.medtronic.diabetes.minimedmobile.eu`, `.us`} (both signed by one Medtronic key); every other app's post returns on the first line and is never looked at. Ongoing posts with `sg_value` in the layout or a channel starting with `STATUS_CHANNEL_ID` go to the glucose reader; since #288 alerting posts go to the alert reader (`MiniMedAlerts`, [49](49-minimed.md) "Its other notifications"), and every MiniMed post neither reader recognises writes one diagnostic line (channel id, title, text and the layout's texts by view id, digits masked as `#`; once per distinct line). And Medtronic's signing certificate pinned (`hasSigningCertificate`, the SHA-256 from E6); a mismatch → `notRecognised`: no other app can post a glucose Sukrara would read.
 - **Callbacks** run on the main thread and only hand off: the work goes to one background looper.
 - **Lifecycle**:
   - `onListenerConnected`: reads `activeNotifications` (the current value).
@@ -646,11 +646,11 @@ and checks, so each lands complete. Agents in worktrees from `next`, two at a ti
 (`contracts/sources/carelink/pump.json`): active insulin, SmartGuard / Safe Basal / suspends / Temp Target, automatic
 doses, every bolus's details (an `UNDETERMINED` one as the unconfirmed ball pile, never a treatment), the reservoir and
 both batteries. CareLink polls every 5 min whether the notification is live or not (`slow_s` dropped: the pump's data
-comes only from CareLink). The pump's alerts (#288) wait for a capture; the trend follows the pump (#289).
+comes only from CareLink). The pump's alerts (#288) are read by MiniMed's own titles, not yet seen live (docs/50 "In Sukrara" #288); the trend follows the pump (#289).
 
 - **Active insulin, SmartGuard, reservoir, batteries, alarms**: parsed now and held in the typed state as a `PumpSnapshot` (value + time + channel), with no UI. The pump round moves them into `:core:model` `PumpState` and a `pump` hub flow, adds a slot on the card (`graph` group), and puts them on the wire for followers (**sharing v4**, `formats.json`).
 - **Automatic doses**: not stored this round (D4). The pump round adds a treatment kind or a `pump_events` table, so one DB bump (a history wipe). Import history can't restore MiniMed history (CareLink holds 24 h), so the pump round should land early, or add a CareLink CSV export reader to *Import history › File* first.
-- **Pump alerts** (the `alarm_alert_notification_big` layout, the alert's own time): later, the same listener with `default_filter_types="ongoing|alerting"`; the snapshot format already has room (`views` by id).
+- **Pump alerts** (the `alarm_alert_notification_big` layout): built in #288 with MiniMed's own titles by resource name (`contracts/sources/minimed/alerts.json`); the alert's own time (`notification_time`) isn't parsed, the post's time is the alarm's.
 - **Trend "pump arrow first"** (decision 7): a `contracts/trend` change, both apps.
 
 ### Risks

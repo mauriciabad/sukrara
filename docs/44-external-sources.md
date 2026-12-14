@@ -88,7 +88,7 @@ G6 in the receiver slot beside the Dexcom app. Out: Libre 2 EU beside LibreLink 
 
 **Offline paths per family** (the owner's ask): Libre 3 / 3 Plus / 2 US / Lingo **none known**, so LibreLinkUp or the
 move; Libre 2 EU none acceptable; Dexcom G7 family **the observer**, notification as fallback; Dexcom G6 notification
-(receiver slot unverified); Medtronic Guardian notification (Simplera's lacks the value); Eversense, Aidex, Sibionics,
+(receiver slot unverified); Medtronic Guardian and Simplera notifications (xDrip+ reads Simplera's since 2024, [53](53-more-pumps.md) §3.4.1); Eversense, Aidex, Sibionics,
 Medtrum, Ottai, iCan, CareSens Air notification; any CGM inside a loop app notification (value + IOB); SmartGuide none
 reliable. Per family with the online fallback: Appendix A. **With root** (Appendix F): the Libre, LibreLink, Medtronic
 and SmartGuide apps refuse to run, so nothing beside them; Eversense exact times and backfill, if its store is still
@@ -1336,7 +1336,7 @@ Fresh = from the sensor reading to Sukrara. Net = needs internet. ✚ = besides 
 | Libre 2 / 2 Plus EU | none acceptable (raw values) | LibreLinkUp |
 | Dexcom G7 / G7 15 Day / ONE+ / Stelo | **sensor observer (exists)**; notification as fallback | Share (not Stelo) |
 | Dexcom G6 / ONE | receiver slot (unverified with the app); notification | Share |
-| Medtronic Guardian / Simplera | notification (MiniMed / Guardian yes; Simplera's lacks the value) | CareLink (#216) |
+| Medtronic Guardian / Simplera | notification (MiniMed / Guardian / Simplera: xDrip+ reads all three, 53 §3.4.1) | CareLink (#216) |
 | Eversense E3 / 365 | notification (5 min) | DMS backfill (ESEL) |
 | Aidex X / LinX | advertisement (if it continues while connected) or the app's broadcast; notification | — |
 | Accu-Chek SmartGuide | none reliable (two apps steal each other's values); not in notification lists | Accu-Chek Care has "no direct interface to third-party software" ([Roche](https://www.accu-chek.co.uk/support/smartguide-cgm), unverified wording) |
@@ -1718,7 +1718,7 @@ grey-low; lifting keys, hooking or intercepting is out.
 | **Libre 3 / 3 Plus** (Libre 3 app, Libre app) | encrypted Realm, one key per install, kept wrapped in the app's settings and unwrapped by its native library (v3.4.2, [frdmtoplay 2023](https://www.frdmtoplay.com/freeing-glucose-data-from-the-freestyle-libre-3/)) | nothing beside it: the app stops on a rooted phone (F.4); only the takeover without LibreView | LibreLinkUp; the notification if it carries the value (Free Three's first feature was adding it, 2022, so it likely didn't; today unverified), on an unrooted phone; the move |
 | **Libre 2 / 2 Plus EU** (LibreLink) | plain SQLite `sas.db`: `realTimeReadings` each minute while Bluetooth is on, `historicReadings` every 15 min, UTC ms ([Libre2Link-Nightscout](https://github.com/steve8x8/Libre2Link-Nightscout), [insulinclub 2020](https://insulinclub.de/index.php?thread/32170-howto-daten-aus-libre2-auslesen/)); unverified since 2022 | LibreLink's own calibrated values (Abbott's algorithm already ran, so rule 1 wouldn't bite), but LibreLink crashes on root since 2.5.2 (F.4): only with root hidden from it | LibreLinkUp |
 | **Dexcom G6 / G7 / ONE+ / Stelo** | no open project reads it | nothing needed (and the apps warn on root) | G7 family: the observer; G6: notification |
-| **Medtronic Guardian / Simplera** | no open project | nothing: both apps refuse rooted phones (F.4), though Simplera's notification lacks the value ([xDrip #3025](https://github.com/NightscoutFoundation/xDrip/discussions/3025)) | Guardian: notification; Simplera: CareLink (#216) |
+| **Medtronic Guardian / Simplera** | no open project | nothing: both apps refuse rooted phones (F.4) (xDrip+ reads Simplera's notification since 2024; the #3025 discussion cited here before isn't about Simplera, 53 §3.4.1) | Guardian: notification; Simplera: CareLink (#216) |
 | **Eversense E3 / 365** | plain SQLite, table `glucosereadings` ([ESEL `Datareader.java#L19-L28`](https://github.com/AdrianLxM/Esel/blob/7d4f1e18078fb753e99730245dd71fcc7fc0dce7/app/src/main/java/esel/esel/esel/datareader/Datareader.java#L19-L28)); unverified since 2019 | the times and backfill notifications lack (notification readers report uneven and 13-min-old readings, [2026](https://gardinerbryant.com/how-i-got-eversense-365-readings-into-home-assistant/)) | notification (ESEL companion, xDrip+); the store later, if plain |
 | Sibionics, Medtrum, CareSens Air, Sinocare iCan | no open project | unknown | notification |
 | Aidex / LinX, Ottai, Syai | — | nothing needed | their apps send readings themselves ([AAPS](https://androidaps.readthedocs.io/en/latest/Getting-Started/CompatiblesCgms.html)) |

@@ -336,7 +336,7 @@ No modes, no bolus state. Use it only when xDrip+ is the person's hub, and prefe
 
 | App (package) | In the notification | Readers |
 |---|---|---|
-| Omnipod 5 (`com.insulet.myblue.pdm`) | the mode (Automated / Limited / Manual) and "IOB: x U"; dashes when unknown | xDrip+ reads the IOB with an English-only pattern ([UiBasedCollector][xd-ui]), GDH by a regex the person can edit ([PackageUtils][gdh-pkgs]), Gluroo the mode too |
+| Omnipod 5 (`com.insulet.myblue.pdm`) | the mode (Automated / Limited / Manual) and "IOB: x U" (the dashes when unknown are the app's dashboard tab, not the notification: §3.4.1) | xDrip+ reads the IOB with an English-only pattern ([UiBasedCollector][xd-ui]), GDH by a regex the person can edit ([PackageUtils][gdh-pkgs]), Gluroo the mode too |
 | CamAPS FX / mylife Loop (`com.camdiab.fx_alert.*`) | glucose and Auto mode on / Attempting / off (Quick Status Check, p.38) | xDrip+ and GDH, glucose only ([UiBasedCollector][xd-ui-pk]) |
 | MiniMed Mobile (`com.medtronic.*`) | glucose, arrow, active insulin, shield, status lines | Sukrara ([49](49-minimed.md)), by view id |
 | Medtrum, Diabeloop DBLG2 (`com.diabeloop.dblg2`) | glucose; the rest unverified | xDrip+, GDH |
@@ -344,6 +344,35 @@ No modes, no bolus state. Use it only when xDrip+ is the person's hub, and prefe
 Offline and immediate, but no reading time, no history and wording that changes with language and version. The
 pattern that holds up is [49](49-minimed.md)'s: read by **view id** from the custom layout, fall back to text, record
 the app version, and say *the app changed* when the layout stops matching.
+
+### 3.4.1 Omnipod 5, CamAPS FX, Guardian Connect: what a reader could rely on (#292, 2026-12-14)
+
+Desk research (official guides, public code) plus each app's **string resources**: `aapt2 dump resources` of the
+string table only, from APKs the owner downloaded (Omnipod 5 4.1.0, CamAPS FX mmol/L 1.4(189), Guardian Connect 3.5.0;
+nothing installed, run or decompiled). No open-source project reads any of these apps' **alarm** notifications; xDrip+
+and GlucoDataHandler read glucose or IOB only ([UiBasedCollector](https://github.com/NightscoutFoundation/xDrip/blob/e02fd01c1f16fe819a522d83a65e203a1089a41e/app/src/main/java/com/eveningoutpost/dexdrip/services/UiBasedCollector.java#L152-L260),
+[GDH NotificationReceiver](https://github.com/pachi81/GlucoDataHandler/blob/c1753629f7d24dfcb673215fb7cd9ed4d8c33892/common/src/main/java/de/michelinside/glucodatahandler/common/receiver/NotificationReceiver.kt#L707-L736)).
+
+| | Omnipod 5 | CamAPS FX / mylife | Guardian Connect / Simplera |
+|---|---|---|---|
+| Where it runs | the person's phone in the **US only**; Europe uses Insulet's locked Controller ([Insulet 2025](https://investors.insulet.com/news/news-details/2025/Insulet-Launches-Revolutionary-Omnipod-5-in-Five-More-Countries-in-Europe/default.aspx)) | Android, YpsoPump and Dana | Guardian Connect discontinued; Simplera on phones |
+| Status notification | title `%1$s (IOB: %2$s U)` (resource `status_bar_notification`, the same "IOB" in Spanish, ~90 languages), mode words `status_bar_automated_mode` / `status_bar_limited_mode`; live: `Automated Mode (IOB: 0.85 U)`, no text ([xDrip PR #4185](https://github.com/NightscoutFoundation/xDrip/pull/4185)) | id 1, channel `notification_info_channel`, ongoing, a custom view with *CamAPS FX*, *Auto mode*, the state, unit, value ([GDH #374](https://github.com/pachi81/GlucoDataHandler/issues/374)) | glucose (xDrip+ reads it), channel *Status Information* (`LS_Channel_Status_Notifications_Name`) |
+| Channels (names in resources; ids in code) | *Hazard Alarms*, *Advisory Alarms*, *Status*, *Custom Alerts*, *Reminders*, *Action Items* | not readable (below) | *Alerts*, *Status Information* |
+| Alarm titles | in resources by name (`occlusion_alarm` *Blockage Detected* / *Bloqueo detectado*, `pod_alarm`, `pod_expired`, `pod_shut_off`, `low_reservoir` *Low Pod Insulin*, `system_alarm`, `pdm_alarm`, `data_corruption_alarm`, `check_bg_header`, `missed_egvs_title`) and pictured on the lock screen in the US guides ([EN](https://www.omnipod.com/sites/default/files/Omnipod-5_User-guide.pdf) pp. 185–197, 390–394; [ES-US](https://www.omnipod.com/sites/default/files/Omnipod-5_User_Guide_US_Espanol.pdf) pp. 189–201); *Pod Out of Insulin* and *Start Insulin* not found by name. *Pod Expired* and *Pod Shut-Off* are both hazard and advisory (same title) | **resource names stripped** (numbers only) and this download carries English only: no by-name lookup; the manual lists alert settings, no notification titles ([manual](https://s3-eu-west-1.amazonaws.com/camdiab.user.manual/user_manual_fx_mmoll_commercial.pdf) p.55) | sensor alerts only (`LS_Alerts_*`: *Lost Communication*, *Calibrate Now*…), no pump |
+| Demo mode | none in the app (Insulet's *Omnipod 5 Simulator* is another package) | **yes**: the in-app training's virtual pump and CGM, which sounds no alarms (manual p.20, p.93) | none |
+
+**Verdict per app.** Omnipod 5: the evidence for a reader in the MiniMed pattern is the strongest (names and words in
+the app, every language, a format for the status line), but no tester, no channel ids or ongoing flag, no proof of when
+an alarm's post goes, and the US-only phone app: **findings only**, a reader waits for a US tester's capture.
+CamAPS FX: obfuscated names rule out reading by name, and text in one language is the English-only trap
+[49](49-minimed.md) warns about; its virtual mode is the cheapest capture (an account needed): **findings only**.
+Guardian Connect / Simplera: a CGM app whose alerts Sukrara rings itself; nothing to build. Corrected in [44](44-external-sources.md):
+Simplera's notification carries the value (xDrip+ has read it since 2024).
+
+**What it would take, per app (the capture #292 asks for):** a phone with the app, `adb shell dumpsys notification
+--noredact` in each state (automatic, limited, a pause, an alarm on screen and after it is acknowledged), with the
+app's version and the phone's language; for Omnipod 5 in English and Spanish. The strings are in hand: the extraction
+runs again with `python3 -I extract.py <out> <bundle>` (the #288 handoff).
 
 ### 3.5 Loop and Trio
 
@@ -703,8 +732,9 @@ its reason.
 
 ## In Sukrara
 
-Nothing yet. This is research for the pump round that follows [51](51-minimed-source.md) (#216's "microdoses later"
-issue and the other pumps), and for the next OGS draft.
+This report fed the pump round ([54](54-pump-implementation-plan.md); what landed is in [50](50-pump-users.md) "In
+Sukrara"). For #292 (2026-12-14) §3.4.1 adds what each official app's resources and guides say; **nothing built**: no
+reader without a capture from a tester (left out: an Omnipod 5 reader from strings alone, for the reasons there).
 
 [aaps-bc]: https://github.com/nightscout/AndroidAPS/blob/aa16db64196e570b15bf41e85422fc159c058308/plugins/sync/src/main/kotlin/app/aaps/plugins/sync/tizen/TizenPlugin.kt#L76-L205
 [aaps-bs]: https://github.com/nightscout/AndroidAPS/blob/aa16db64196e570b15bf41e85422fc159c058308/core/data/src/main/kotlin/app/aaps/core/data/model/BS.kt#L36-L39

@@ -35,4 +35,9 @@
 
     <string name="fake_channel_status">Estado de la bomba (falso)</string>
     <string name="fake_channel_control">Controles del falso</string>
+    <string name="fake_channel_alerts">Notificaciones de la bomba (falso)</string>
+    <!-- pump alert titles (#288): MiniMed's resource names, our words; FakeAlert's header is the command's text -->
+    <string name="BC_SID_INSULIN_FLOW_BLOCKED">Flujo atascado</string>
+    <string name="BC_SID_LOW_RESERVOIR_TEXT">Queda poca insulina</string>
+    <string name="BC_TITLE_LOW_SG">Sensor bajo %s</string>
 </resources>

@@ -58,8 +58,10 @@ data class MiniMedView(
 )
 
 /**
- * One post as the extractor read it: [views] by MiniMed's view id ([MiniMedVocabulary.VIEWS]; a missing key = the
- * layout has no such view), null = the notification has no custom layout.
+ * One post as the extractor read it: [views] by MiniMed's view id ([MiniMedVocabulary.VIEWS], [MiniMedAlerts.VIEWS]; a
+ * missing key = the layout has no such view), null = the notification has no custom layout. [texts] = every text the
+ * post shows (each text view of its layout by MiniMed's id name, and its big text), only for the diagnostic line of a
+ * post Sukrara doesn't recognise ([MiniMedDiagnostic]).
  */
 data class MiniMedSnapshot(
     val ongoing: Boolean,
@@ -68,12 +70,13 @@ data class MiniMedSnapshot(
     val title: String?,
     val text: String?,
     val views: Map<String, MiniMedView>?,
+    val texts: Map<String, String> = emptyMap(),
 )
 
 /**
  * MiniMed's own words, from the installed app in every language it carries (the loader), each through [norm]: its unit
- * words, the high / low phrases (→ the limit in mg/dL), its arrow pictures (name → arrows, + up, − down) and its sensor
- * messages (→ their kind). Nothing here is a table of MiniMed's texts.
+ * words, the high / low phrases (→ the limit in mg/dL), its arrow pictures (name → arrows, + up, − down), its sensor
+ * messages (→ their kind) and its alert titles ([alerts], #288). Nothing here is a table of MiniMed's texts.
  */
 data class MiniMedVocabulary(
     val mgdl: Set<String>,
@@ -82,6 +85,7 @@ data class MiniMedVocabulary(
     val low: Map<String, Int>,
     val arrows: Map<String, Int>,
     val messages: Map<String, MiniMedMessageKind>,
+    val alerts: MiniMedAlertWords = MiniMedAlertWords(),
 ) {
     companion object {
         /** The status layout's views the reader looks at (MiniMed's resource names). */

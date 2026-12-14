@@ -1679,6 +1679,13 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
 - [ ] TalkBack: each checklist line read with its state (*Done* / *To do* / *Working* / *Failed*), the Settings rows
       read with their state, changes announced politely; the fake's message in German (its README's
       language and state extras) is read in German inside the English sentence.
+- [ ] The pump's alerts (#288; with CareLink signed in to the fake, so the MiniMed pump is attached; the fake's alert
+      command is in its README › *Pump alerts*): the header *Flow stuck* → an occlusion on the card (the `PUMP` dump,
+      the chart's alarm icon) and a follower's *Insulin flow blocked* rings once; cancelling that post clears it.
+      *Sensor low 65 mg/dL* → no alarm. *Something new* as a second post → a generic pump alarm (no icon, no ring), and
+      *Copy report* holds one line `minimed post not recognised (alert NotRecognised)` with the channel id, the title
+      and the layout's texts, every digit as `#`; posting it again adds no line. *Flujo atascado* (the fake's Spanish
+      title) reads the same: the titles load in every language.
 - [ ] Spanish, dark theme, the largest font: no text cut on the checklist and the rows.
 
 ### Android (CareLink)

@@ -781,11 +781,49 @@ are on for everyone. Details decided for her:
   Sukrara takes it as a yes (the pump defaults) and marks it answered: a 780G is a pump.
 - **A change of person:** Android deletes the pump rows with the readings (as before); the Mac keeps them with that
   person's history (`KeptHistory` `pump.json`) and brings them back when they are read again.
-- **Not yet:** MiniMed Mobile's *Pump Notifications* (#288): only "Insulin flow blocked" of its ~200 alert texts is
-  documented and none fired live, so reading them waits for a capture (docs/49); CareLink's `lastAlarm` /
+- **Not yet (then):** MiniMed Mobile's *Pump Notifications* (#288, read since: below); CareLink's `lastAlarm` /
   `notificationHistory` aren't mapped (their codes unseen). The notification's own active insulin and shield don't feed
   the pump yet (CareLink's answer carries both with the doses, a pump source mixing two cadences would infer false holds).
   Automation history before linking (`AUTO_MODE_STATUS` markers) isn't rebuilt.
+
+**#288, the pump's alerts from MiniMed Mobile (landed, Android; not yet seen live):** MiniMed Mobile mirrors the
+pump's alarms and alerts as alerting posts (layout `alarm_alert_notification_big`, its title in `notification_header`).
+The same listener now reads them (`MiniMedAlerts`, [`contracts/sources/minimed/alerts.json`](../contracts/sources/minimed/alerts.json)):
+
+- **Which title is which kind:** 36 of MiniMed's string resources (`BC_SID_INSULIN_FLOW_BLOCKED` → occlusion,
+  `BC_SID_LOW_RESERVOIR_TEXT` → insulin low, `BC_SID_SMART_GUARD_EXIT` → automation exit, `BC_SID_ENTER_BG_NOW` → BG
+  required, `BC_TITLE_LOW_SG` (*Low SG %s*) → a glucose alert…), their meanings from the 780G / 770G system user guides'
+  alarm tables ([EN 780G Guardian 4](https://www.minimed.com/content/dam/documents/en-us/MiniMed-780G-system-user-guide-with-Guardian-4-sensor.pdf.coredownload.inline.pdf)
+  pp. 289–307, [ES](https://www.minimed.com/content/dam/documents/en-us/minimed-780g-con-el-sensor-guardian-4-gu%C3%ADa-del-usuario-del-sistema.pdf)
+  pp. 305–326, [EN 770G](https://www.minimed.com/content/dam/documents/en-us/MiniMed_770G_System_User_Guide.pdf)). The
+  texts come from the installed app by name in every language it carries, like the status words: nothing in Sukrara is
+  a table of MiniMed's words. The names were read from MiniMed Mobile 3.3.0's own resources (`aapt2 dump`, the
+  string table only, an APK the owner downloaded); the cases use its English and Spanish titles.
+- **Why the app's words, not the guide's:** the English titles match the guide; the Spanish ones often don't (the app
+  says *Salida de SmartGuard*, *Error de pila*, *SG baja %s*; the 2024 guide *Salir de SmartGuard*, *Fallo pila*,
+  *Gluco. sensor baja*). A table from the guides would have missed half the Spanish alerts.
+- **The rule:** the header's text, normalised, equal to a title, or a title that ends in its value (*Low SG %s*)
+  followed by a number and at most one unit word → its kind. A glucose alert or a low suspend's message is no pump
+  alarm (Sukrara rings its own). Anything else (a title not in the mapping, an abbreviation, words after a value) is a
+  **generic pump alarm** (`other`, MiniMed's words kept as its code): stored and sent to followers, no icon, no pill, no
+  ring. Never a guess at a kind. A text two kinds share is dropped.
+- **Its life:** raised at the post's time (the alert's own `notification_time` isn't parsed), cleared when the post
+  goes (dismissed on the phone or by MiniMed); posts that went while the listener was unbound end at its next connect.
+  Read only from a MiniMed version whose self-check passed, never for *CareLink alone*.
+- **Into the hub:** the MiniMed pump source merges them with CareLink's updates (`MiniMedPumpAlarms`): rows by kind and
+  time (badges' own levels, the chart's alarm icons, followers' pump alarms, SPEC §8), and the status's alarm is the
+  newest open of both (a generic one only when no known one is open): *Enter BG* shows as its pill, and a stop CareLink
+  says reads *Insulin flow blocked* when the alert was an occlusion. The source is attached while CareLink is signed in (as before): offline
+  alone, the alarms wait in the source's state.
+- **Diagnostics:** any MiniMed post neither reader recognises (an unknown alert title, a post without the alert layout,
+  an ongoing post that isn't the status) writes one line to the diagnostic log: its channel id, title, text and every
+  text its layout shows by MiniMed's view id, every digit masked as `#`, once per distinct line. Local; it leaves the
+  phone only when the person sends the report. The first real alert then confirms or corrects the mapping.
+- **Known gaps:** an empty reservoir's blocked flow has the occlusion's title (only the body differs), so it reads as
+  an occlusion, the pump's own words; several alarms at once reach the phone as one (guide p. 301); channel ids are in
+  MiniMed's code, not its resources (the channel's name, *MiniMed™ Pump Notifications*, is), so the reader keys on the
+  layout. No demo mode shows these alerts without a pump (MiniMed Mobile's guides; Medtronic's virtual pump is a web
+  tour), and the MiniMed fake (`tools/minimed-fake`, `--es alert`) stands in on the emulator.
 
 **I2, the trend follows the pump (#289, landed on both apps):** with readings from a pump that sends its own arrow
 (MiniMed: the notification's arrows or CareLink's `lastSGTrend`, ±1.5 / 2.5 / 3.5 as the reading's rate, [51](51-minimed-source.md)

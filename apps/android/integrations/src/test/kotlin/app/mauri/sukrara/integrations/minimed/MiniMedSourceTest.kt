@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.minimed.MiniMedAlerts
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
@@ -17,6 +18,8 @@ import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedView
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
+import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,6 +27,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -51,6 +55,18 @@ class MiniMedSourceTest {
             low = mapOf("under 40" to 40),
             arrows = MiniMedVocabulary.ARROWS,
             messages = mapOf("sensor getting ready" to MiniMedMessageKind.WarmUp),
+            alerts =
+                MiniMedAlerts.words(
+                    listOf(
+                        mapOf(
+                            "BC_SID_INSULIN_FLOW_BLOCKED" to "Flow stuck",
+                            "BC_SID_LOW_RESERVOIR_TEXT" to "Little insulin",
+                            "BC_SID_LOW_BATTERY_PUMP" to "Battery getting low",
+                            "BC_SID_REPLACE_BATTERY_NOW" to "Battery out",
+                            "BC_TITLE_LOW_SG" to "Sensor low %s",
+                        ),
+                    ),
+                ),
         )
 
     private inner class Phone(
@@ -132,11 +148,13 @@ class MiniMedSourceTest {
         val got: MutableList<Reading>,
     )
 
+    private val logged = mutableListOf<String>()
+
     private fun TestScope.run(
         phone: Phone = Phone(UnconfinedTestDispatcher(testScheduler)),
         careLink: CareLinkFeed = CareLinkFeed(),
     ): Run {
-        val source = MiniMedSource(phone, store, clock, careLink = careLink)
+        val source = MiniMedSource(phone, store, clock, careLink = careLink, log = { logged += it })
         source.start(backgroundScope)
         val got = mutableListOf<Reading>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { source.readings.collect { got += it } }
@@ -301,6 +319,128 @@ class MiniMedSourceTest {
             post(r, 65, value("120 mg/dL"))
             settle(r)
             assertTrue(r.got.none { it.source == SourceId.MiniMed })
+        }
+
+    /** MiniMed's alert layout (#288) with [header] as its title, posted as [key] [afterS] seconds on. */
+    private fun TestScope.alert(
+        r: Run,
+        afterS: Long,
+        key: String,
+        header: String?,
+        views: Map<String, MiniMedView>? = mapOf(MiniMedAlerts.HEADER to MiniMedView(true, text = header)),
+    ) {
+        clock.advance(Duration.ofSeconds(afterS))
+        val snap =
+            MiniMedSnapshot(
+                false,
+                "PUMP_CHANNEL",
+                clock.now(),
+                null,
+                null,
+                views,
+                views
+                    ?.mapNotNull { (k, v) ->
+                        v.text?.let {
+                            k to
+                                it
+                        }
+                    }?.toMap()
+                    .orEmpty(),
+            )
+        r.source.alert(PKG, (r.phone as Phone).code, key, snap, vocab(r.phone.code))
+        runCurrent()
+    }
+
+    private suspend fun alarms(r: Run) = r.source.pumpAlarms.first()
+
+    @Test
+    fun `a pump alert with a documented title opens its alarm until its post goes`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("120 mg/dL"))
+            val title = "Flow stuck"
+            alert(r, 10, "k1", title)
+            val t = clock.now().epochSecond
+            assertEquals(listOf(PumpAlarm(AlarmKind.Occlusion, title, t, null)), alarms(r))
+            // the same post handed again (the listener's connect) changes nothing
+            alert(r, 0, "k1", title)
+            assertEquals(1, alarms(r).size)
+            clock.advance(Duration.ofMinutes(3))
+            r.source.alertRemoved("k1")
+            runCurrent()
+            assertEquals(listOf(PumpAlarm(AlarmKind.Occlusion, title, t, t + 180)), alarms(r))
+            assertTrue("a recognised alert isn't logged", logged.none { it.contains("alert") })
+        }
+
+    @Test
+    fun `an unknown title is a generic pump alarm, written once to the diagnostic log with its numbers masked`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("120 mg/dL"))
+            alert(r, 10, "k1", "Pump said something 42")
+            assertEquals(listOf(AlarmKind.Other), alarms(r).map { it.kind })
+            assertEquals("Pump said something 42", alarms(r).single().code)
+            alert(r, 0, "k2", "Pump said something 42")
+            val lines = logged.filter { it.contains("alert NotRecognised") }
+            assertEquals(1, lines.size)
+            assertTrue(lines.single(), lines.single().contains("channel PUMP_CHANNEL"))
+            assertTrue(lines.single(), lines.single().contains("notification_header=\"Pump said something #\""))
+            assertTrue(lines.single(), !lines.single().contains("42"))
+        }
+
+    @Test
+    fun `a documented glucose alert is no pump alarm, and a post without the alert layout only logs`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("120 mg/dL"))
+            val glucose = "Sensor low 65 mg/dL"
+            alert(r, 10, "k1", glucose)
+            alert(r, 10, "k2", null, views = null)
+            assertEquals(emptyList<PumpAlarm>(), alarms(r))
+            assertEquals(1, logged.count { it.contains("alert NotAlert") })
+        }
+
+    @Test
+    fun `alerts that went while the listener was away end at its connect, a post with other words ends the old one`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("120 mg/dL"))
+            alert(r, 10, "k1", "Little insulin")
+            alert(r, 10, "k2", "Battery getting low")
+            alert(r, 10, "k2", "Battery out")
+            assertEquals(
+                setOf(AlarmKind.InsulinLow, AlarmKind.BatteryEmpty),
+                alarms(r).filter { it.cleared == null }.map { it.kind }.toSet(),
+            )
+            assertEquals(listOf(AlarmKind.BatteryLow), alarms(r).filter { it.cleared != null }.map { it.kind })
+            r.source.alertsShowing(setOf("k2"))
+            runCurrent()
+            assertEquals(listOf(AlarmKind.BatteryEmpty), alarms(r).filter { it.cleared == null }.map { it.kind })
+        }
+
+    @Test
+    fun `alerts are never read for CareLink alone, nor from a version whose check failed`() =
+        runTest {
+            val phone = Phone(UnconfinedTestDispatcher(testScheduler)).apply { result = MiniMedCheck.Failed }
+            val r = run(phone)
+            post(r, 65, value("120 mg/dL"))
+            alert(r, 10, "k1", "Pump said something")
+            assertEquals(emptyList<PumpAlarm>(), alarms(r))
+            phone.result = MiniMedCheck.Passed
+            phone.code = 2
+            post(r, 300, value("124 mg/dL"))
+            r.source.setCareLinkOnly(true)
+            alert(r, 10, "k1", "Pump said something")
+            assertEquals(emptyList<PumpAlarm>(), alarms(r))
+        }
+
+    @Test
+    fun `a status post Sukrara can't place writes its diagnostic line once`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("Lorem ipsum 7"))
+            post(r, 300, value("Lorem ipsum 7"))
+            assertEquals(1, logged.count { it.contains("(NotRecognised)") })
         }
 
     private companion object {

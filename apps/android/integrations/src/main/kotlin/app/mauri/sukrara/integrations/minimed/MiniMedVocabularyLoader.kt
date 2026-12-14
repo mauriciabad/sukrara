@@ -10,6 +10,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.Drawable
+import app.mauri.sukrara.core.model.minimed.MiniMedAlertWords
+import app.mauri.sukrara.core.model.minimed.MiniMedAlerts
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
 import kotlinx.serialization.Serializable
@@ -80,7 +82,11 @@ class MiniMedVocabularyLoader(
         memory?.takeIf { it.pkg == pkg && it.versionCode == versionCode }?.let { return it }
         val file = File(dir, "$pkg-$versionCode.json")
         val cached = runCatching { fromCache(JSON.decodeFromString(Cached.serializer(), file.readText())) }.getOrNull()
-        val v = cached?.takeIf { it.pkg == pkg && it.versionCode == versionCode } ?: fresh(pkg, versionCode).also { save(it, file) }
+        // a cache written before the alert layout's views were looked up loads MiniMed's words again (no alert words
+        // in it: its decoding fails above)
+        val v =
+            cached?.takeIf { it.pkg == pkg && it.versionCode == versionCode && it.ids.keys.containsAll(ALL_VIEWS) }
+                ?: fresh(pkg, versionCode).also { save(it, file) }
         memory = v
         return v
     }
@@ -96,7 +102,7 @@ class MiniMedVocabularyLoader(
             name: String,
             type: String,
         ) = res.getIdentifier(name, type, pkg)
-        val ids = MiniMedVocabulary.VIEWS.associateWith { rid(it, "id") }
+        val ids = ALL_VIEWS.associateWith { rid(it, "id") }
         val mg = HashSet<String>()
         val mmol = HashSet<String>()
         val high = HashMap<String, Int>()
@@ -104,6 +110,7 @@ class MiniMedVocabularyLoader(
         val messages = HashMap<String, MiniMedMessageKind>()
         val messageLangs = HashMap<String, MutableList<String>>()
         val translated = ArrayList<String>()
+        val alertTexts = ArrayList<Map<String, String>>()
         val updatingDefault = rid("BC_STATUS_UPDATING", "string").takeIf { it != 0 }?.let { res.getString(it) }
         for (tag in listOf("") + pctx.assets.locales.filter { it.isNotEmpty() }) {
             val lr = localised(pctx, res, tag)
@@ -124,6 +131,10 @@ class MiniMedVocabularyLoader(
                     }
                 }
             }
+            alertTexts +=
+                MiniMedAlerts.NAMES.keys
+                    .mapNotNull { name -> str(name)?.let { name to it } }
+                    .toMap()
             for ((name, kind) in MESSAGES) {
                 str(name)?.let {
                     val n = MiniMedVocabulary.norm(it)
@@ -145,6 +156,7 @@ class MiniMedVocabularyLoader(
                 low = low,
                 arrows = MiniMedVocabulary.ARROWS.filterKeys { it in masks },
                 messages = messages,
+                alerts = MiniMedAlerts.words(alertTexts),
             )
         return LoadedVocabulary(pkg, versionCode, ids, words, masks, translated, rid(LAYOUT, "layout") != 0, messageLangs)
     }
@@ -176,6 +188,8 @@ class MiniMedVocabularyLoader(
         val layout: Boolean,
         // no default: a cache written before it loads MiniMed's words again
         val messageLangs: Map<String, List<String>>,
+        val alertTitles: Map<String, String>,
+        val alertFormats: Map<String, String>,
     )
 
     private fun toCache(v: LoadedVocabulary) =
@@ -192,6 +206,8 @@ class MiniMedVocabularyLoader(
             v.translated,
             v.layout,
             v.messageLangs,
+            v.words.alerts.titles,
+            v.words.alerts.formats,
         )
 
     private fun fromCache(c: Cached): LoadedVocabulary {
@@ -207,6 +223,7 @@ class MiniMedVocabularyLoader(
                 c.low,
                 MiniMedVocabulary.ARROWS.filterKeys { it in masks },
                 c.messages.mapNotNull { (k, v) -> MiniMedMessageKind.of(v)?.let { k to it } }.toMap(),
+                MiniMedAlertWords(c.alertTitles, c.alertFormats),
             ),
             masks,
             c.translated,
@@ -218,6 +235,9 @@ class MiniMedVocabularyLoader(
     companion object {
         /** MiniMed's status layout. */
         const val LAYOUT = "system_status_notification"
+
+        /** The view ids looked up: the status layout's and the alert layout's (#288). */
+        val ALL_VIEWS: List<String> = MiniMedVocabulary.VIEWS + MiniMedAlerts.VIEWS
 
         // phrase resource → the limit it stands for, in mg/dL (MiniMed shows 40–400 mg/dL, 2.2–22.2 mmol/L)
         private val HIGH = mapOf("BC_STATUS_ABOVE_400_MG_DL" to 400, "BC_STATUS_ABOVE_22_2_MMOL_L" to 400)

@@ -368,8 +368,11 @@ class IntegrationsModule(
             log = log,
         )
 
-    /** The MiniMed source's pump for the pump hub (docs/54 I2): CareLink's pump data, while [miniMedPumpOn]. */
-    val miniMedPump: PumpSource = MiniMedPumpSource(careLinkChannel)
+    /**
+     * The MiniMed source's pump for the pump hub (docs/54 I2): CareLink's pump data and the pump's alerts from MiniMed
+     * Mobile's notifications (#288), while [miniMedPumpOn].
+     */
+    val miniMedPump: PumpSource by lazy { MiniMedPumpSource(careLinkChannel, miniMedSource.pumpAlarms) }
 
     /** MiniMed is the source (CareLink may read): its pump feeds the hub. */
     val miniMedPumpOn: Flow<Boolean> = careLinkConfig.data.map { it != null }.distinctUntilChanged()

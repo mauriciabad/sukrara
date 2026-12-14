@@ -665,3 +665,272 @@ dump("health.json", {
     "notification": chan,
     "combine": comb,
 })
+
+
+
+# ================================================================== alerts.json: an alerting post -> the pump's alarm
+# #288. The reader takes MiniMed Mobile's own alert titles from the installed app by resource name, in every language
+# it carries (as the status words above). 'names' (which resource is which alarm kind) is Sukrara's: the meanings come
+# from the 780G / 770G system user guides' alarm tables (docs/50 "In Sukrara" #288). 'words' are the titles as MiniMed
+# Mobile 3.3.0 carries them, English and Spanish: short factual strings, from the app's own resources, so the cases
+# test the real words; none seen live in a notification yet (the first real alert's diagnostic line confirms them).
+
+ALERT_HEADER = "notification_header"
+ALERT_VIEWS = [ALERT_HEADER, "notification_detail", "notification_time", "notification_sg_value", "notification_sg_units"]
+GLUCOSE = "glucose"  # a glucose alert or a low suspend's message: never a pump alarm (Sukrara rings its own)
+
+ALERT_NAMES = {
+    "BC_SID_INSULIN_FLOW_BLOCKED": "occlusion",
+    "BC_TITLE_RESERVOIR_ESTIMATE_AT_0U": "insulin_empty",
+    "BC_SID_NO_RESERVOIR_DETECTED": "insulin_empty",
+    "BC_SID_LOW_RESERVOIR_TEXT": "insulin_low",
+    "BC_SID_CRITICAL_PUMP_ERROR": "delivery_stopped",
+    "BC_SID_PUMP_ERROR": "delivery_stopped",
+    "BC_SID_PUMP_RESTARTED": "delivery_stopped",
+    "BC_SID_DELIVERY_LIMIT_EXCEEDED": "delivery_stopped",
+    "BC_SID_AUTO_SUSPEND": "delivery_stopped",
+    "BC_SID_POWER_ERROR_DETECTED": "delivery_stopped",
+    "BC_SID_MANAGE_SETTINGS_ERROR": "delivery_stopped",
+    "BC_SID_REWIND_REQUIRED": "delivery_stopped",
+    "BC_SID_INSERT_BATTERY": "battery_empty",
+    "BC_SID_REPLACE_BATTERY_NOW": "battery_empty",
+    "BC_SID_BATTERY_FAILED": "battery_empty",
+    "BC_SID_LOW_BATTERY_PUMP": "battery_low",
+    "BC_SID_REPLACE_BATTERY": "battery_low",
+    "BC_SID_SMART_GUARD_EXIT": "automation_exit",
+    "BC_SID_AUTO_MODE_EXIT": "automation_exit",
+    "BC_SID_ENTER_BG_NOW": "bg_required",
+    "BC_SID_CL_BG_REQUIRED": "bg_required",
+    "BC_SID_CALIBRATE_NOW": "bg_required",
+    "BC_SID_CAL_REQUIRED_FOR_AUTO_MODE": "bg_required",
+    "BC_SID_LOST_SENSOR_SIGNAL": "sensor_signal",
+    "BC_SID_SENSOR_SIGNAL_NOT_FOUND": "sensor_signal",
+    "BC_SID_POSSIBLE_SIGNAL_INTERFERENCE": "sensor_signal",
+    "BC_SID_ALERT_BEFORE_HIGH": GLUCOSE,
+    "BC_SID_ALERT_BEFORE_LOW": GLUCOSE,
+    "BC_TITLE_ALERT_ON_HIGH": GLUCOSE,
+    "BC_TITLE_ALERT_ON_LOW": GLUCOSE,
+    "BC_TITLE_LOW_SG": GLUCOSE,
+    "BC_SID_HIGH_SG": GLUCOSE,
+    "BC_SID_RISE_ALERT": GLUCOSE,
+    "BC_SID_SUSPEND_BEFORE_LOW": GLUCOSE,
+    "BC_SID_SUSPEND_ON_LOW": GLUCOSE,
+    "BC_SID_BASAL_DELIVERY_RESUMED": GLUCOSE,
+}
+
+# from the app's own resources (MiniMed Mobile 3.3.0): the titles of ALERT_NAMES, default (English) and Spanish
+ALERT_WORDS = {
+    "en": {
+        "BC_SID_INSULIN_FLOW_BLOCKED": "Insulin flow blocked",
+        "BC_TITLE_RESERVOIR_ESTIMATE_AT_0U": "Reservoir estimate at 0 U",
+        "BC_SID_NO_RESERVOIR_DETECTED": "No reservoir detected",
+        "BC_SID_LOW_RESERVOIR_TEXT": "Low reservoir",
+        "BC_SID_CRITICAL_PUMP_ERROR": "Critical pump error",
+        "BC_SID_PUMP_ERROR": "Pump error",
+        "BC_SID_PUMP_RESTARTED": "Pump restarted",
+        "BC_SID_DELIVERY_LIMIT_EXCEEDED": "Delivery limit exceeded",
+        "BC_SID_AUTO_SUSPEND": "Auto Suspend",
+        "BC_SID_POWER_ERROR_DETECTED": "Power error detected",
+        "BC_SID_MANAGE_SETTINGS_ERROR": "Manage Settings error",
+        "BC_SID_REWIND_REQUIRED": "Rewind required",
+        "BC_SID_INSERT_BATTERY": "Insert battery",
+        "BC_SID_REPLACE_BATTERY_NOW": "Replace battery now",
+        "BC_SID_BATTERY_FAILED": "Battery failed",
+        "BC_SID_LOW_BATTERY_PUMP": "Low battery Pump",
+        "BC_SID_REPLACE_BATTERY": "Replace battery",
+        "BC_SID_SMART_GUARD_EXIT": "SmartGuard exit",
+        "BC_SID_AUTO_MODE_EXIT": "Auto Mode exit",
+        "BC_SID_ENTER_BG_NOW": "Enter BG Now",
+        "BC_SID_CL_BG_REQUIRED": "BG required",
+        "BC_SID_CALIBRATE_NOW": "Calibrate now",
+        "BC_SID_CAL_REQUIRED_FOR_AUTO_MODE": "Cal required for Auto Mode",
+        "BC_SID_LOST_SENSOR_SIGNAL": "Lost sensor signal",
+        "BC_SID_SENSOR_SIGNAL_NOT_FOUND": "Sensor signal not found",
+        "BC_SID_POSSIBLE_SIGNAL_INTERFERENCE": "Possible signal interference",
+        "BC_SID_ALERT_BEFORE_HIGH": "Alert before high",
+        "BC_SID_ALERT_BEFORE_LOW": "Alert before low",
+        "BC_TITLE_ALERT_ON_HIGH": "Alert on high %s",
+        "BC_TITLE_ALERT_ON_LOW": "Alert on low %s",
+        "BC_TITLE_LOW_SG": "Low SG %s",
+        "BC_SID_HIGH_SG": "High SG",
+        "BC_SID_RISE_ALERT": "Rise Alert",
+        "BC_SID_SUSPEND_BEFORE_LOW": "Suspend before low",
+        "BC_SID_SUSPEND_ON_LOW": "Suspend on low",
+        "BC_SID_BASAL_DELIVERY_RESUMED": "Basal delivery resumed",
+    },
+    "es": {
+        "BC_SID_INSULIN_FLOW_BLOCKED": "Infusión bloqueada",
+        "BC_TITLE_RESERVOIR_ESTIMATE_AT_0U": "Estimación reservorio 0\u00a0U",
+        "BC_SID_NO_RESERVOIR_DETECTED": "Reservorio no detectado",
+        "BC_SID_LOW_RESERVOIR_TEXT": "Reservorio bajo",
+        "BC_SID_CRITICAL_PUMP_ERROR": "Error grave bomba",
+        "BC_SID_PUMP_ERROR": "Error de la bomba",
+        "BC_SID_PUMP_RESTARTED": "Bomba reiniciada",
+        "BC_SID_DELIVERY_LIMIT_EXCEEDED": "Límite infusión superado",
+        "BC_SID_AUTO_SUSPEND": "Autoapagado",
+        "BC_SID_POWER_ERROR_DETECTED": "Error energía detectado",
+        "BC_SID_MANAGE_SETTINGS_ERROR": "Error gestión config.",
+        "BC_SID_REWIND_REQUIRED": "Es necesario rebobinar",
+        "BC_SID_INSERT_BATTERY": "Introducir pila",
+        "BC_SID_REPLACE_BATTERY_NOW": "Cambiar pila ahora",
+        "BC_SID_BATTERY_FAILED": "Error de pila",
+        "BC_SID_LOW_BATTERY_PUMP": "Pila baja bomba",
+        "BC_SID_REPLACE_BATTERY": "Cambiar pila",
+        "BC_SID_SMART_GUARD_EXIT": "Salida de SmartGuard",
+        "BC_SID_AUTO_MODE_EXIT": "Salida del modo automático",
+        "BC_SID_ENTER_BG_NOW": "Introducir GS ahora",
+        "BC_SID_CL_BG_REQUIRED": "GS necesaria",
+        "BC_SID_CALIBRATE_NOW": "Calibrar ahora",
+        "BC_SID_CAL_REQUIRED_FOR_AUTO_MODE": "Cal. neces. para Modo autom.",
+        "BC_SID_LOST_SENSOR_SIGNAL": "Señal perdida sensor",
+        "BC_SID_SENSOR_SIGNAL_NOT_FOUND": "Señal sensor no encontrada",
+        "BC_SID_POSSIBLE_SIGNAL_INTERFERENCE": "Posible interferencia señal",
+        "BC_SID_ALERT_BEFORE_HIGH": "Alert. antes lím. alto",
+        "BC_SID_ALERT_BEFORE_LOW": "Alert. antes lím. bajo",
+        "BC_TITLE_ALERT_ON_HIGH": "Alerta en límite alto %s",
+        "BC_TITLE_ALERT_ON_LOW": "Alerta en lím. bajo %s",
+        "BC_TITLE_LOW_SG": "SG baja %s",
+        "BC_SID_HIGH_SG": "SG alta",
+        "BC_SID_RISE_ALERT": "Alerta de ascenso",
+        "BC_SID_SUSPEND_BEFORE_LOW": "Susp. antes lím. bajo",
+        "BC_SID_SUSPEND_ON_LOW": "Susp. en lím. bajo",
+        "BC_SID_BASAL_DELIVERY_RESUMED": "Inf. basal reanudada",
+    },
+}
+assert all(set(w) == set(ALERT_NAMES) for w in ALERT_WORDS.values())
+
+PLACEHOLDER = re.compile(r"%(?:1\$)?s")
+
+
+def alert_norm(s):
+    """norm, and a no-break space as a space (MiniMed writes '0\u00a0U')."""
+    return norm(s.replace("\u00a0", " "))
+
+
+def alert_vocabulary(languages):
+    """Every language's titles -> {titles: text -> kind, formats: text before the value -> kind}. A title ending in
+    its value's placeholder ('Low SG %s') is a format; a placeholder anywhere else, or a text two kinds share, is left
+    out (never a guess)."""
+    titles, formats, clash = {}, {}, set()
+    for words in languages:
+        for name, text in words.items():
+            kind = ALERT_NAMES[name]
+            found = list(PLACEHOLDER.finditer(text))
+            if not found:
+                into, key = titles, alert_norm(text)
+            elif len(found) == 1 and not text[found[0].end():].strip():
+                into, key = formats, alert_norm(text[:found[0].start()])
+            else:
+                continue
+            if into.get(key, kind) != kind:
+                clash.add(key)
+            into[key] = kind
+    for c in clash:
+        titles.pop(c, None)
+        formats.pop(c, None)
+    return {"titles": titles, "formats": formats}
+
+
+ALERT_VOCAB = alert_vocabulary(ALERT_WORDS.values())
+
+# the value a format title shows after its text: a number and at most one word (its unit)
+VALUE_SUFFIX = re.compile(r"^(.*?) [0-9]+(?:[.,][0-9]+)?(?: [^ ]+)?$")
+
+
+def decide_alert(snap, v=ALERT_VOCAB):
+    if snap["ongoing"]:
+        return {"state": "NOT_ALERT", "kind": None, "title": None}
+    header = (snap["views"] or {}).get(ALERT_HEADER)
+    if header is None:
+        return {"state": "NOT_ALERT", "kind": None, "title": None}
+    title = header.get("text")
+    if title is not None and not title.strip():
+        title = None
+    kind = None
+    if title is not None:
+        n = alert_norm(title)
+        kind = v["titles"].get(n)
+        if kind is None:
+            m = VALUE_SUFFIX.match(n)
+            kind = v["formats"].get(m.group(1)) if m else None
+    if kind == GLUCOSE:
+        return {"state": "GLUCOSE", "kind": None, "title": title}
+    if kind is not None:
+        return {"state": "ALARM", "kind": kind, "title": title}
+    return {"state": "NOT_RECOGNISED", "kind": "other", "title": title}
+
+
+def alert_snap(header, ongoing=False, layout=True):
+    views = None
+    if layout:
+        views = {ALERT_HEADER: {"shown": True, "text": header}, "notification_time": {"shown": True, "text": "10:42"}}
+    return {"ongoing": ongoing, "channel": "PUMP_CHANNEL", "postTime": 1797120000, "title": None, "text": None,
+            "views": views}
+
+
+alert_cases = []
+
+
+def A(name, header, expect, **kw):
+    s = alert_snap(header, **kw)
+    got = decide_alert(s)
+    want = {"kind": None, "title": header if header is not None and header.strip() else None, **expect}
+    assert got == want, (name, got, want)
+    alert_cases.append({"name": name, "snapshot": s, "expect": got})
+
+
+EN, ES = ALERT_WORDS["en"], ALERT_WORDS["es"]
+for name, kind in ALERT_NAMES.items():
+    for lang, words in (("en", EN), ("es", ES)):
+        text = words[name]
+        if PLACEHOLDER.search(text):
+            text = PLACEHOLDER.sub("65 mg/dL", text)
+        A(f"{name} in {lang}", text, {"state": "GLUCOSE"} if kind == GLUCOSE else {"state": "ALARM", "kind": kind})
+A("the case and spaces don't matter", "  LOW   reservoir ", {"state": "ALARM", "kind": "insulin_low"})
+A("a line break in the title is a space", "Replace battery\nnow", {"state": "ALARM", "kind": "battery_empty"})
+A("a no-break space as a space", "Estimación reservorio 0 U", {"state": "ALARM", "kind": "insulin_empty"})
+A("a format's value in mmol/L on its own line", "SG baja\n3,1 mmol/L", {"state": "GLUCOSE"})
+A("a format's value without its unit", "Alert on high 250", {"state": "GLUCOSE"})
+A("a plain title with a value after it: not a guess", "Low reservoir 20 U", {"state": "NOT_RECOGNISED", "kind": "other"})
+A("a format's text alone, without its value: not a guess", "Low SG", {"state": "NOT_RECOGNISED", "kind": "other"})
+A("words after a format's value: not a guess", "Low SG 54 mg/dL now", {"state": "NOT_RECOGNISED", "kind": "other"})
+A("the user guide's wording where the app has its own: not a guess", "Salir de SmartGuard", {"state": "NOT_RECOGNISED", "kind": "other"})
+A("a title the table lacks: a generic pump alarm", "Bolus not delivered", {"state": "NOT_RECOGNISED", "kind": "other"})
+A("the header empty: a generic pump alarm", "  ", {"state": "NOT_RECOGNISED", "kind": "other"})
+A("no alert layout (CareLink's, an update): not an alert", None, {"state": "NOT_ALERT"}, layout=False)
+alert_cases[-1]["expect"]["title"] = None
+A("the status notification is never an alert", "Insulin flow blocked", {"state": "NOT_ALERT", "title": None}, ongoing=True)
+
+CLASH = {"en": {"BC_SID_LOW_RESERVOIR_TEXT": "Same words", "BC_SID_REPLACE_BATTERY": "Same words",
+                "BC_SID_PUMP_ERROR": "Pump error %s and more"}}
+CLASH_VOCAB = alert_vocabulary([CLASH["en"]])
+assert CLASH_VOCAB == {"titles": {}, "formats": {}}, CLASH_VOCAB
+
+dump("alerts.json", {
+    "_about": [
+        "THE MiniMed Mobile alert reader (#288; docs/49 'Its other notifications', docs/50 'In Sukrara' #288): one",
+        "alerting post of MiniMed Mobile -> the pump's alarm. Run by Android MiniMedAlertsTest (:core:model, pure JVM).",
+        "'names': MiniMed's string resources whose text is an alert title -> its alarm kind (contracts/pump/model.json)",
+        "or 'glucose' (a glucose alert or a low suspend's message: never a pump alarm); the meanings from the 780G / 770G",
+        "system user guides. The reader loads these names' texts from the installed app in every language it carries.",
+        "'words': those texts from the app's own resources (MiniMed Mobile 3.3.0), English and Spanish, for the cases;",
+        "not yet seen live in a notification. 'vocabulary' (generate.py 'alert_vocabulary'): every language's texts",
+        "through 'norm' (a no-break space as a space): 'titles' text -> kind; 'formats' the text before a value",
+        "placeholder that ends the title ('Low SG %s') -> kind; a placeholder elsewhere is left out, and a text two kinds",
+        "share is dropped from both ('clash' shows it). The rule ('decide_alert'): an ongoing post, or one without the",
+        "alert layout's 'header' view (MiniMed's resource name) -> NOT_ALERT. The header's text normalised equal to a",
+        "title, or a format's text followed by ' <number>' and at most one word -> its kind: GLUCOSE, else ALARM. Anything",
+        "else (no text, a title not in the app's words, words after a value) -> NOT_RECOGNISED, kind 'other': a generic",
+        "pump alarm with MiniMed's words kept, never a guess at its kind. Known ambiguity: an empty reservoir's blocked",
+        "flow has the occlusion's title (the guide's body text differs), so it reads as 'occlusion', the pump's words.",
+        "'expect': state, kind (ALARM / NOT_RECOGNISED), title (the header's text as shown, null when blank)."
+    ],
+    "header": ALERT_HEADER,
+    "views": ALERT_VIEWS,
+    "names": ALERT_NAMES,
+    "source": "from the app's own resources (MiniMed Mobile 3.3.0)",
+    "words": ALERT_WORDS,
+    "vocabulary": ALERT_VOCAB,
+    "clash": {"words": CLASH["en"], "vocabulary": CLASH_VOCAB},
+    "cases": alert_cases,
+})

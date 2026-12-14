@@ -1475,7 +1475,7 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
 
 - **Reading the notification** (`:integrations` `minimed/`, `:core:model` `minimed/`, contracts/sources/minimed):
   `MiniMedListener` (notification access) takes only MiniMed Mobile's packages, signed by Medtronic (pinned SHA-256,
-  docs/51 E6), and only ongoing posts; everything else returns on the first line and is never logged. Its layout is
+  docs/51 E6); every other app's post returns on the first line and is never looked at. Its status layout is
   read off the main thread by view id with MiniMed's own words in every language it carries (loaded from the installed
   app, cached per version), the arrow by shape (masked before anything draws it); THE reader (`MiniMedRead`,
   `notification.json`) refuses what it can't place, never guesses. Before Sukrara trusts a MiniMed version it checks it
@@ -1488,6 +1488,21 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   rate (D3; THE trend stays computed). Outputs (`outputs.json` `minimed`): Nightscout, Health Connect, followers,
   Garmin; never LibreView; Tidepool only with *Glucose from MiniMed* on (off: CareLink may send it already); no app
   broadcasts.
+- **The pump's alerts** (#288, docs/50 "In Sukrara" #288; `MiniMedAlerts`, contracts/sources/minimed/alerts.json; built
+  from MiniMed Mobile 3.3.0's resources and the 780G / 770G user guides, **not yet seen live**): MiniMed Mobile's
+  alerting posts with its alert layout are read by their title (`notification_header`) against MiniMed's own alert
+  titles, loaded by resource name in every language it carries: *Insulin flow blocked* → occlusion, *Low reservoir* →
+  insulin low, *Replace battery now* → battery empty, *SmartGuard exit* → automation exit, *Enter BG Now* → BG required,
+  *Lost sensor signal* → sensor signal, the pump errors that stop delivery → delivery stopped (36 titles). A glucose
+  alert (*Low SG 65*, *Alert on high*…) is no pump alarm: Sukrara rings its own. Any other title is a generic pump alarm
+  with MiniMed's words, never a guessed kind. An alarm is raised at the post's time and cleared when the post goes; it
+  feeds the MiniMed pump (with CareLink signed in): the insulin and battery badges' own levels, the chart's alarm icons,
+  *Enter BG*, and followers' pump alarms (SPEC §8: *Insulin flow blocked*, *No insulin left*, *Delivery stopped* ring by
+  default). The wearer's phone never rings for them (the pump and MiniMed Mobile already do). Read only from a MiniMed
+  version whose check passed. **Diagnostics:** a MiniMed post Sukrara doesn't recognise (an unknown title, another of
+  its notifications, an ongoing post that isn't the status) writes one line to the diagnostic log (*Copy report*): its
+  channel id, title, text and its layout's texts by view id, every digit masked as `#`, once per distinct line; it
+  leaves the phone only when the person sends the report.
 - **Setup** (*Read MiniMed Mobile and CareLink*, in place of the sensor step): the path art (the pump → MiniMed Mobile → Sukrara, a
   drop running it, *About 1 min late*, *No internet needed*), then a checklist that ticks by itself: *Notification
   access* (*Allow* opens Sukrara's own access page), *Checked with MiniMed Mobile 3.4.0* (a ring filling as the checks run, the count
@@ -1593,7 +1608,12 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   reaches those readings it stays empty and is asked again every 2 hours.
 
 **States and exits**: a span left out after a pump clock change → nothing to do: it fills by itself (*Bring back 90
-days* on the CareLink page also asks now; *Stop* there stops it, *Continue* resumes). Source → *MiniMed Mobile* → *Read
+days* on the CareLink page also asks now; *Stop* there stops it, *Continue* resumes). A pump alert from MiniMed Mobile
+(#288) → its alarm shows on the card (a badge's level, the chart's icon, *Enter BG*) and for followers → it clears when
+MiniMed Mobile's post goes (the alert handled on the pump or dismissed on the phone; one that went while Sukrara wasn't
+listening clears at the next connect); nothing to turn off on the wearer's side (it never rings there); a follower turns
+each kind off in its pump alert settings (SPEC §8). The diagnostic line → nothing to do; *Copy report* is the only way
+out of the phone. Source → *MiniMed Mobile* → *Read
 MiniMed Mobile and CareLink*: *Allow* → Sukrara's access page → back (the line ticks) / installed from a file (adb or
 another installer: after a return without access) → *Try it once*: *Allow* → *App was denied access* → *Close* → back
 (ticks) → *Open App info* → ⋮ › *Allow restricted settings* → screen lock → back (ticks; the access page opens again) →

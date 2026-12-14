@@ -120,7 +120,10 @@ list (`dumpsys notification`) and its layouts and strings (APK resources), not s
 For a reader: the alert notifications are not ongoing and carry glucose in their title ("Low SG 65"-style), so a
 glucose source must take only the status notification (as GlucoDataHandler does by requiring "ongoing"). They are
 also a second, timestamped source: an alert's glucose and time, and its kind (low, high, suspend, sensor, reservoir,
-battery), which Sukrara could show beside its own alerts. Not tested: no alert fired during the session.
+battery), which Sukrara could show beside its own alerts. Not tested: no alert fired during the session. Since #288
+Sukrara reads them by the alert layout's `notification_header` and MiniMed's own alert titles (`BC_SID_*` /
+`BC_TITLE_*` by name, from the installed app in every language it carries; docs/50 "In Sukrara" #288), and logs any
+MiniMed post it doesn't recognise, so the first real alert confirms or corrects the mapping.
 
 ### Offline test
 
@@ -345,8 +348,10 @@ text parsing of the notification as the main path (the view ids, drawables and M
 - **The reader, layer by layer from the spike** (`MiniMedRead` over `contracts/sources/minimed/notification.json`): view
   ids, MiniMed's own words in every language it carries (loaded from the installed app, cached per version), numbers
   with either separator, the arrow by shape against the 12 `sg_rate_*` masks taken before anything draws the view, the
-  title and text as the fallback (shown as *reduced*), refuse never guess. Only MiniMed's two packages, Medtronic's
-  pinned signing certificate (E6) and ongoing posts; every other notification returns on the first line, unlogged.
+  title and text as the fallback (shown as *reduced*), refuse never guess. Only MiniMed's two packages and Medtronic's
+  pinned signing certificate (E6); every other app's notification returns on the first line, unlogged. Since #288 its
+  alerting posts are read too (the pump's alerts), and a MiniMed post Sukrara doesn't recognise writes one diagnostic
+  line (its words and view ids, digits masked).
 - **The self-check on the person's phone** (`SelfTestActivity` → `MiniMedSelfCheck`): MiniMed's real layout and strings
   × languages × units × arrows × states before a new MiniMed version is trusted; a failed one reads nothing and says so,
   with *Send report* (versions and the failed checks' names only).
@@ -368,7 +373,7 @@ text parsing of the notification as the main path (the view ids, drawables and M
 
 | Left out | Why |
 |---|---|
-| The spike's JSON log of every Medtronic notification (extras, every view, the large icon) and its PNG renders | the person's health data, needed only to explore; Sukrara logs states and check results, never a value from a post |
+| The spike's JSON log of every Medtronic notification (extras, every view, the large icon) and its PNG renders | the person's health data, needed only to explore; Sukrara logs states and check results, never a value from a post (since #288 a post it doesn't recognise logs its words with every digit masked) |
 | The whole-resource mask scan (every drawable of MiniMed masked to name any picture) | only the 12 arrows matter; scanning every drawable on each version is slow and names pictures the reader never uses |
 | The title's arrow characters as the main path | the 2- and 3-arrow characters aren't in MiniMed's strings; the picture is the source, the title only the fallback and a cross-check of the number |
 | `when` as the reading time | it's the post time, 55–76 s after the sensor; the pump's grid gives the reading's slot |
@@ -378,7 +383,7 @@ text parsing of the notification as the main path (the view ids, drawables and M
 | The URL-scheme catcher applet | Medtronic's scheme is declared nowhere: Auth Tab and `ASWebAuthenticationSession` hand the redirect back to the caller, and the CareLink Connect app keeps its own |
 | Automatic doses (`AUTO_BASAL_DELIVERY`, `AUTOCORRECTION`) | a logged rapid dose quiets highs for 60 min; ~176 a day would quiet them all day (51 D4); the insulin lane is #286 |
 | Active insulin, SmartGuard, reservoir, batteries, alarms on screen | parsed and kept, shown nowhere this round: #285, #287 |
-| The pump's alert notifications (`alarm_alert_notification_big`) | their content wasn't seen live; #288 |
+| The pump's alert notifications (`alarm_alert_notification_big`) | their content wasn't seen live; read since #288 by MiniMed's own titles, not yet confirmed live |
 | xDrip+'s discovery path `3.8` | `3.6` is what was measured |
 | The Instinct's NFC (sensor info) | no glucose, and the sensor belongs to the pump; the pairing flow instead asks *Is this sensor on your pump?* |
 
