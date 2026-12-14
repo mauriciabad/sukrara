@@ -224,53 +224,52 @@ object PumpHistory {
             f.boluses.minOfOrNull { it.t },
         ).minOrNull()
 
-    /** [read] with [imported] histories' rows before its [cut] under it, every series oldest first. */
+    /** Where [f]'s insulin data ends: its newest insulin row; null = it has none. */
+    private fun reach(f: PumpFeed): Long? =
+        listOfNotNull(
+            f.iob.maxOfOrNull { it.t },
+            f.doses.maxOfOrNull { it.t },
+            f.intervals.maxOfOrNull { it.start },
+            f.boluses.maxOfOrNull { it.t },
+        ).maxOrNull()
+
+    /**
+     * [read] with [imported] histories' rows before its [cut] under it, every series oldest first. Two histories of one
+     * pump (Tidepool's and Tandem Source's) never both speak for a moment: the one reaching later goes first, each next
+     * one only before what is already there.
+     */
     fun under(
         read: PumpFeed,
         imported: List<PumpFeed>,
+    ): PumpFeed =
+        imported
+            .sortedWith(compareByDescending<PumpFeed> { reach(it) ?: Long.MIN_VALUE }.thenBy { it.info.id })
+            .fold(read) { f, h -> layer(f, h) }
+
+    /** [read] with [h]'s rows before its [cut] under it, an interval or mode crossing the cut ending there. */
+    private fun layer(
+        read: PumpFeed,
+        h: PumpFeed,
     ): PumpFeed {
-        if (imported.isEmpty()) return read
         val cut = cut(read) ?: Long.MAX_VALUE
 
         fun ends(end: Long?) = end?.let { minOf(it, cut) } ?: cut
-        val hs =
-            imported.map { h ->
-                h.copy(
-                    iob = h.iob.filter { it.t < cut },
-                    doses = h.doses.filter { it.t < cut },
-                    intervals =
-                        h.intervals.filter { it.start < cut }.map {
-                            if (it.end != null &&
-                                it.end <= cut
-                            ) {
-                                it
-                            } else {
-                                it.copy(end = ends(it.end))
-                            }
-                        },
-                    modes =
-                        h.modes.filter { it.start < cut }.map {
-                            if (it.end != null && it.end <= cut) {
-                                it
-                            } else {
-                                it.copy(
-                                    end = ends(it.end),
-                                )
-                            }
-                        },
-                    parts = h.parts.filter { it.start < cut },
-                    alarms = h.alarms.filter { it.t < cut },
-                    boluses = h.boluses.filter { it.t < cut },
-                )
-            }
         return read.copy(
-            iob = (hs.flatMap { it.iob } + read.iob).sortedBy { it.t },
-            doses = (hs.flatMap { it.doses } + read.doses).sortedBy { it.t },
-            intervals = (hs.flatMap { it.intervals } + read.intervals).sortedBy { it.start },
-            modes = (hs.flatMap { it.modes } + read.modes).sortedBy { it.start },
-            parts = (hs.flatMap { it.parts } + read.parts).sortedBy { it.start },
-            alarms = (hs.flatMap { it.alarms } + read.alarms).sortedBy { it.t },
-            boluses = (hs.flatMap { it.boluses } + read.boluses).sortedBy { it.t },
+            iob = (h.iob.filter { it.t < cut } + read.iob).sortedBy { it.t },
+            doses = (h.doses.filter { it.t < cut } + read.doses).sortedBy { it.t },
+            intervals =
+                (
+                    h.intervals.filter { it.start < cut }.map { if (it.end != null && it.end <= cut) it else it.copy(end = ends(it.end)) } +
+                        read.intervals
+                ).sortedBy { it.start },
+            modes =
+                (
+                    h.modes.filter { it.start < cut }.map { if (it.end != null && it.end <= cut) it else it.copy(end = ends(it.end)) } +
+                        read.modes
+                ).sortedBy { it.start },
+            parts = (h.parts.filter { it.start < cut } + read.parts).sortedBy { it.start },
+            alarms = (h.alarms.filter { it.t < cut } + read.alarms).sortedBy { it.t },
+            boluses = (h.boluses.filter { it.t < cut } + read.boluses).sortedBy { it.t },
         )
     }
 }

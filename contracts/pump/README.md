@@ -204,7 +204,9 @@ Import history's pump rows (Android's Tidepool download: `contracts/history/tide
 before the read source's data (`PumpHistory.under`; `cases/hub.json` `history`): its rows before the read source's
 first insulin row (active insulin, automatic doses, intervals, bolus details) go under it, an interval or mode crossing
 that moment ends there, nothing after it. So the same insulin never counts twice (one source per moment), and a
-second import upserts the same keys. A read source with no insulin rows yet takes the whole history. With no live
+second import upserts the same keys. A read source with no insulin rows yet takes the whole history. Two histories of one
+pump (Tidepool's and Tandem Source's) never both speak for a moment: the one whose insulin rows reach later goes
+first, the other only before it (a tie: by id). With no live
 pump source nothing is drawn: the card's pump part needs a status (a renderer matter for later).
 
 ## The stores

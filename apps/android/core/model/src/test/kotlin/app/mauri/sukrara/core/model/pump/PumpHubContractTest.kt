@@ -295,9 +295,14 @@ class PumpHubContractTest {
         for (c in cases) {
             val name = c.str("name")
             val read = feed(c.getValue("read").jsonObject, info("ns"), PumpStatus(now))
-            val imported = feed(c.getValue("imported").jsonObject, info("tidepool", PumpRank.Imported), null)
+            // one history, or several (each with its id)
+            val imported =
+                when (val i = c.getValue("imported")) {
+                    is JsonObject -> listOf(feed(i, info("tidepool", PumpRank.Imported), null))
+                    else -> i.jsonArray.map { feed(it.jsonObject, info(it.jsonObject.str("id")!!, PumpRank.Imported), null) }
+                }
             val e = c.getValue("expect").jsonObject
-            for (st in listOf(PumpState.of(now, listOf(read, imported)), PumpState.of(now, listOf(imported, read)))) {
+            for (st in listOf(PumpState.of(now, listOf(read) + imported), PumpState.of(now, imported.reversed() + read))) {
                 assertEquals(name, "ns", st.source?.id)
                 assertEquals(name, spans(e), st.intervals.map { it.start to it.end })
                 assertEquals(name, ages(e, "iob"), st.iob.map { it.t })

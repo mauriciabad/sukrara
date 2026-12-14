@@ -2189,8 +2189,9 @@ body changes with *Shape* (S2). With no pump source attached the card is the glu
 synthetic pump, the MiniMed source (I2) and a Nightscout site with a pump (I1) attach one: leaving MiniMed as the source (or CareLink signed out)
 detaches its pump (its rows stay as history; the card is the glucose card again), choosing it again attaches it and the
 card has its day back. An imported pump history (Import history from Tidepool) is history only: it shows under a
-live pump source's data and has no state to leave; importing again changes nothing, and it goes with a change of
-person like the readings. A blank CareLink answer (MiniMed Mobile offline) sends nothing: the pump data turns old and then
+live pump source's data and has no state to leave; importing again changes nothing, two histories of one pump
+(Tidepool's and Tandem Source's) never count twice (the one reaching later shows, the other only before it), and it
+goes with a change of person like the readings. A blank CareLink answer (MiniMed Mobile offline) sends nothing: the pump data turns old and then
 lost by its own clock and comes back fresh with the next answer. A Safe Basal, Temp Target, suspend or *No delivery*
 ends at the first answer that no longer says it. Medtrum EasyView: signing in attaches its pump (a refused password
 says so in the dialog and saves nothing; *Cancel* leaves the page as it was); EasyView refusing the saved password

@@ -425,7 +425,8 @@
       "An imported history (rank imported: Import history's Tidepool) under the source the hub reads (README 'Imported",
       "history'): its rows from before the read source's first insulin row (active insulin, automatic doses, intervals, bolus",
       "details) fill that time; an interval or mode crossing it ends there; nothing after it. A read source with no insulin rows",
-      "takes the whole history. Ages in seconds before now; an interval is [start age, end age]; the read source is fresh."
+      "takes the whole history. Ages in seconds before now; an interval is [start age, end age]; the read source is fresh. Two histories of one pump (Tidepool's and Tandem Source's: 'imported' a list, each with its id): the one",
+      "whose insulin rows reach later goes first, the other only before it (a tie: by id), so the same insulin never counts twice."
     ],
     "cases": [
       {
@@ -605,6 +606,94 @@
           ],
           "alarms": [],
           "parts": []
+        }
+      },
+      {
+        "name": "two histories of one pump: the one reaching later fills first, the other only before it (nothing counts twice)",
+        "read": {
+          "intervals": [],
+          "iob": [],
+          "doses": [],
+          "alarms": [],
+          "parts": []
+        },
+        "imported": [
+          {
+            "id": "tandem-source",
+            "intervals": [
+              [
+                10800,
+                7200
+              ],
+              [
+                7200,
+                1800
+              ]
+            ],
+            "iob": [],
+            "doses": [
+              9000,
+              5000,
+              1800
+            ],
+            "alarms": [
+              8000,
+              2000
+            ],
+            "parts": [
+              9500
+            ]
+          },
+          {
+            "id": "tidepool",
+            "intervals": [
+              [
+                7200,
+                1800
+              ]
+            ],
+            "iob": [
+              4000
+            ],
+            "doses": [
+              5000,
+              1000
+            ],
+            "alarms": [
+              2000
+            ],
+            "parts": [
+              100
+            ]
+          }
+        ],
+        "expect": {
+          "intervals": [
+            [
+              10800,
+              7200
+            ],
+            [
+              7200,
+              1800
+            ]
+          ],
+          "iob": [
+            4000
+          ],
+          "doses": [
+            9000,
+            5000,
+            1000
+          ],
+          "alarms": [
+            8000,
+            2000
+          ],
+          "parts": [
+            9500,
+            100
+          ]
         }
       }
     ]

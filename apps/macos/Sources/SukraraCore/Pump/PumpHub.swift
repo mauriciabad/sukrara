@@ -214,29 +214,44 @@ public enum PumpHistory {
         ].compactMap { $0 }.min()
     }
 
-    /// `read` with `imported` histories' rows before its `cut` under it, every series oldest first.
+    /// Where `f`'s insulin data ends: its newest insulin row; nil = it has none.
+    static func reach(_ f: PumpFeed) -> Int64? {
+        [
+            f.iob.map(\.t).max(), f.doses.map(\.t).max(), f.intervals.map(\.start).max(), f.boluses.map(\.t).max(),
+        ].compactMap { $0 }.max()
+    }
+
+    /// `read` with `imported` histories' rows before its `cut` under it, every series oldest first. Two histories of
+    /// one pump (Tidepool's and Tandem Source's) never both speak for a moment: the one reaching later goes first, each
+    /// next one only before what is already there.
     public static func under(_ read: PumpFeed, imported: [PumpFeed]) -> PumpFeed {
-        if imported.isEmpty { return read }
+        imported.sorted { a, b in
+            let ra = reach(a) ?? .min
+            let rb = reach(b) ?? .min
+            return ra != rb ? ra > rb : a.info.id < b.info.id
+        }.reduce(read) { layer($0, $1) }
+    }
+
+    /// `read` with `h`'s rows before its `cut` under it, an interval or mode crossing the cut ending there.
+    static func layer(_ read: PumpFeed, _ h: PumpFeed) -> PumpFeed {
         let cut = cut(read) ?? Int64.max
         func ends(_ end: Int64?) -> Int64 { end.map { min($0, cut) } ?? cut }
         var f = read
-        for h in imported {
-            f.iob += h.iob.filter { $0.t < cut }
-            f.doses += h.doses.filter { $0.t < cut }
-            f.intervals += h.intervals.filter { $0.start < cut }.map { i in
-                var i = i
-                i.end = ends(i.end)
-                return i
-            }
-            f.modes += h.modes.filter { $0.start < cut }.map { m in
-                var m = m
-                m.end = ends(m.end)
-                return m
-            }
-            f.parts += h.parts.filter { $0.start < cut }
-            f.alarms += h.alarms.filter { $0.t < cut }
-            f.boluses += h.boluses.filter { $0.t < cut }
+        f.iob += h.iob.filter { $0.t < cut }
+        f.doses += h.doses.filter { $0.t < cut }
+        f.intervals += h.intervals.filter { $0.start < cut }.map { i in
+            var i = i
+            i.end = ends(i.end)
+            return i
         }
+        f.modes += h.modes.filter { $0.start < cut }.map { m in
+            var m = m
+            m.end = ends(m.end)
+            return m
+        }
+        f.parts += h.parts.filter { $0.start < cut }
+        f.alarms += h.alarms.filter { $0.t < cut }
+        f.boluses += h.boluses.filter { $0.t < cut }
         f.iob.sort { $0.t < $1.t }
         f.doses.sort { $0.t < $1.t }
         f.intervals.sort { $0.start < $1.start }

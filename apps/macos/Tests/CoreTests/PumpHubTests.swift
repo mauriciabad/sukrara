@@ -67,9 +67,14 @@ import Testing
         for c in cases {
             let name = c["name"] as! String
             let read = feed(c["read"] as! J, info("ns"), PumpStatus(t: now))
-            let imported = feed(c["imported"] as! J, info("tidepool", rank: .imported), nil)
+            // one history, or several (each with its id)
+            let imported =
+                (c["imported"] as? [J])?.map { feed($0, info($0["id"] as! String, rank: .imported), nil) }
+                ?? [feed(c["imported"] as! J, info("tidepool", rank: .imported), nil)]
             let e = c["expect"] as! J
-            for st in [PumpState.of(now, feeds: [read, imported]), PumpState.of(now, feeds: [imported, read])] {
+            for st in [
+                PumpState.of(now, feeds: [read] + imported), PumpState.of(now, feeds: imported.reversed() + [read]),
+            ] {
                 #expect(st.source?.id == "ns", "\(name)")
                 #expect(st.intervals.map { [$0.start, $0.end!] } == spans(e), "\(name)")
                 #expect(st.iob.map(\.t) == ages(e, "iob"), "\(name)")
