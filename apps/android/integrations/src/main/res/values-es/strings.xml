@@ -360,8 +360,8 @@
     <string name="in_lv_interval">Subir cada</string>
     <!-- Import history (Ajustes › Compartir con apps › Importar historial, y el paso de la configuración) -->
     <string name="in_import_title">Importar historial</string>
-    <string name="in_import_row_summary">Todo desde Tidepool, LibreView o un archivo; CareLink guarda 90 días</string>
-    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: todo lo que tienen Tidepool, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
+    <string name="in_import_row_summary">Todo desde Tidepool, Tandem Source, LibreView o un archivo; CareLink guarda 90 días</string>
+    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: todo lo que tienen Tidepool, Tandem Source, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: lo que hay en este móvil manda, e importar otra vez solo añade lo que falta.</string>
     <string name="in_import_follower">Tu historial es el de la persona a la que sigues: llega desde su móvil, así que aquí no hay nada que importar.</string>
     <string name="in_import_setup_first">Configura Sukrara primero: solo importa el historial de tu propia glucosa.</string>
     <string name="in_import_opened_title">No se importó el archivo</string>

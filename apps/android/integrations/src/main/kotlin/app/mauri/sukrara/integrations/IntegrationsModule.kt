@@ -235,8 +235,6 @@ class IntegrationsModule(
     careLinkServer: Pair<String, String>? = null,
     /** A debug build's fake Tandem Source (scheme to host:port, the `TANDEM` command), null = Tandem's hosts (release: always). */
     tandemServer: Pair<String, String>? = null,
-    /** Import history shows the Tandem Source row (AppGraph `TANDEM_OFFERED`; off: no row, its sign-in can't open). */
-    tandemOffered: Boolean = false,
     /** The Medtrum pump source's mapping memory (typed state file `medtrum-pump`). */
     easyViewState: StateStore<EasyViewState> = InMemoryEasyViewState(),
     /** A debug build's fake EasyView (scheme to host:port), null = Medtrum's hosts (release: always). */
@@ -356,9 +354,6 @@ class IntegrationsModule(
 
     /** Tandem Source's sign-in and pump log for Import history (docs/54 I6): nothing kept between downloads. */
     private val tandem = TandemSource(http, appVersion, tandemServer)
-
-    /** Import history's Tandem Source: null while the row is withheld ([tandemOffered] off), so nothing opens its sign-in. */
-    private val tandemOffer = tandem.takeIf { tandemOffered }
 
     /** The MiniMed source's CareLink channel (docs/51 "CareLink on Android"): reads while MiniMed is the source and signed in. */
     val careLinkChannel: CareLinkChannel =
@@ -733,7 +728,7 @@ class IntegrationsModule(
                         libreViewWeb,
                         setUp,
                         openedFile,
-                        tandemOffer,
+                        tandem,
                     )
                 }
             }

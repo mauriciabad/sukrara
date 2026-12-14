@@ -478,7 +478,7 @@ object DebugFakes {
      * token, the pumper and the pump log) goes to a local fake (synthetic data; `adb reverse tcp:8771 tcp:8771` and
      * 127.0.0.1): only the scheme, host and port of Tandem's URLs are swapped, so the paths and the redirect check run as
      * in a release build. Saved, then the app process ends: open the app. `off` = Tandem's hosts. Release builds have no
-     * such choice. The row shows only while AppGraph's `TANDEM_OFFERED` is on (withheld: docs/54 I6).
+     * such choice.
      */
     private fun tandem(
         context: Context,

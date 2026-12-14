@@ -977,7 +977,6 @@ class AppGraph(
             miniMedPackage = BuildVariant.miniMedPackage(app),
             careLinkServer = BuildVariant.careLinkServer(app),
             tandemServer = BuildVariant.tandemServer(app),
-            tandemOffered = TANDEM_OFFERED,
             easyViewServer = BuildVariant.easyViewServer(app),
             // a lost one only opens the modes and alarms said now again (the stored rows stay)
             easyViewState = data.typedStore("medtrum-pump", EasyViewState.serializer(), EasyViewState(), whenCorrupt = EasyViewState()),
@@ -2304,14 +2303,6 @@ class AppGraph(
 
         /** Settings › Insulin pump and setup's *Do you use an insulin pump?* exist (since the MiniMed source's pump, docs/54 I2). */
         val PUMP_OFFERED: Boolean = true
-
-        /**
-         * Import history's Tandem Source row, in every build (docs/54 I6). Withheld until the owner decides: Tandem's terms
-         * forbid unauthorized third-party applications, and the sign-in borrows Tandem Source's own web client id and
-         * redirect. True brings the row back (and the name "Tandem Source" back into `in_import_intro` /
-         * `in_import_row_summary`, en + es); the client, the importer, the debug `TANDEM` command and the tests stay.
-         */
-        val TANDEM_OFFERED: Boolean = false
 
         /** Juggluco's package: its launcher shows it is installed (what an unanswered install reads, [inferSource]). */
         const val JUGGLUCO_PACKAGE = "tk.glucodata"

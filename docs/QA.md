@@ -1184,9 +1184,7 @@ Synthetic data only: a throwaway Tidepool account and files written from the emu
       `reports=down` before the sign-in: the import fails, the row says *CareLink didn't finish: it tries again later*,
       home's tip shows (no alert ringing); `reports=ok` then the tip's *Bring back* imports. A care partner's account
       or someone else's glucose: nothing by itself. The diagnostic log says `import carelink: by itself, N days`.
-- [ ] Tandem Source — **withheld: not offered until the owner decides on Tandem's terms** (docs/54 I6; Android
-      `AppGraph.TANDEM_OFFERED` off). Now: Import history shows no *Tandem Source* row in a debug or release build, even
-      with the `TANDEM` command set; skip the rest. With the switch on (emulator, wearer; `python3 tools/tandem-probe/fake.py --zone <the emulator's zone>`,
+- [ ] Tandem Source (docs/54 I6; emulator, wearer; `python3 tools/tandem-probe/fake.py --zone <the emulator's zone>`,
       `adb reverse tcp:8771 tcp:8771`, the debug `TANDEM --es server http://127.0.0.1:8771`; never a real Tandem
       account): the *Tandem Source* row opens its note (what comes back, history only and the upload delay, Tandem's
       terms, the region: the phone's country chosen); *Cancel* and Back change nothing. *Sign in to Tandem* opens the
