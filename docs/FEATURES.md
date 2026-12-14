@@ -4969,7 +4969,8 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   like the others: SPA's scaffold with its title and round back button, its background and text in the light or dark
   theme (#170: the dark theme drew black text on a dark window); a label only
   the wearer sees, *Create invite* → the QR springs in with a confirm haptic, the link as selectable text, *Send link* /
-  *Copy*, "works once, until <date>", *They'll see*, *Invite someone else*; then it follows its invite by itself
+  *Copy*, "works once, until <date>", *They'll see* (names *your pump* too while a pump source is on the card: followers
+  get its card, sharing format 4), *Invite someone else*; then it follows its invite by itself
   (#174, `InviteWatch` over the engine's state, a fade through each step, none with reduced motion; the title is a
   TalkBack live region): *Dad asked to follow you* with their picture and *Review request* (the approve dialog shows
   over it; Review brings back one put off with Later), *Dad follows you now* (their picture springs in with a check

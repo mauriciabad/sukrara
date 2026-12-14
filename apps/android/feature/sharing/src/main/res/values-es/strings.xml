@@ -145,6 +145,7 @@
     <string name="sh_share_expired_body">Nadie la usó. Crea otra para invitar a alguien.</string>
     <string name="sh_share_they_see">Verán</string>
     <string name="sh_share_they_see_body">Tu glucosa y tendencia, tus alertas, tus tratamientos y el tiempo que le queda al sensor, cifrado de extremo a extremo. Puedes quitarles el acceso cuando quieras.</string>
+    <string name="sh_share_they_see_body_pump">Tu glucosa y tendencia, tus alertas, tus tratamientos, tu bomba y el tiempo que le queda al sensor, cifrado de extremo a extremo. Puedes quitarles el acceso cuando quieras.</string>
     <string name="sh_approve_title">%1$s quiere seguirte</string>
     <string name="sh_approve_unnamed">Alguien</string>
     <string name="sh_approve_they_see">Si lo permites, verán tu glucosa hasta que les quites el acceso.</string>

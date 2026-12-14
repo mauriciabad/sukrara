@@ -82,7 +82,7 @@ import app.mauri.sukrara.core.designsystem.R as DsR
  * the light and dark theme like every other page; #170): a label only the wearer sees, then a single-use invite as a
  * QR (springs in) and a link to send or copy, its expiry and what the follower will see. Every invite still needs the
  * wearer's Allow. While [internetOff] (an invite link and its request travel over the internet) it says so and offers
- * to turn it on. [onBack] leaves the page.
+ * to turn it on. [onBack] leaves the page. With a [pump] the follower's list names it too.
  * The page follows the invite by itself ([progress]): someone asked (*Review request* brings back a request put off
  * with Later), they follow now (*Done* back to Settings › Sharing, where they're listed), denied, or expired unused;
  * each outcome offers *Invite someone else*.
@@ -100,6 +100,8 @@ fun ShareScreen(
     progress: InviteProgress = InviteProgress.Open,
     onReview: (follower: String) -> Unit = {},
     onDone: () -> Unit = {},
+    /** The wearer has a pump (a pump source on the card): followers see it too (sharing format 4). */
+    pump: Boolean = false,
 ) = SettingsScaffoldPage(stringResource(R.string.sh_share_title), onBack, modifier) {
     val outcome = invite is InviteUi.Ready && progress !is InviteProgress.Open && progress !is InviteProgress.Asked
     var label by rememberSaveable { mutableStateOf("") }
@@ -185,7 +187,10 @@ fun ShareScreen(
         }
         if (!outcome) {
             Text(stringResource(R.string.sh_share_they_see), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.sh_share_they_see_body), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(if (pump) R.string.sh_share_they_see_body_pump else R.string.sh_share_they_see_body),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

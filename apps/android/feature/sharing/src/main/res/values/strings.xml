@@ -269,6 +269,7 @@
     <string name="sh_share_they_see">They\'ll see</string>
     <!-- Share: what followers see -->
     <string name="sh_share_they_see_body">Your glucose and trend, your alerts, your treatments and your sensor\'s time left, end-to-end encrypted. You can remove them at any time.</string>
+    <string name="sh_share_they_see_body_pump">Your glucose and trend, your alerts, your treatments, your pump and your sensor\'s time left, end-to-end encrypted. You can remove them at any time.</string>
     <!-- Approve dialog title; %1$s = name -->
     <string name="sh_approve_title">%1$s wants to follow you</string>
     <!-- A follower without a name -->

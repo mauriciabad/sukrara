@@ -786,6 +786,13 @@ fun SukraraNavigation(
                         val invite by vm.invite.collectAsStateWithLifecycle()
                         val travel by vm.nearby.collectAsStateWithLifecycle()
                         val progress by vm.progress.collectAsStateWithLifecycle()
+                        // what followers get: the pump card too while a pump source is on this phone's card (P1)
+                        val hasPump =
+                            remember {
+                                graph.monitor.pumpHub.state
+                                    .map { it.source != null }
+                            }
+                        val pump by hasPump.collectAsStateWithLifecycle(false)
                         ShareScreen(
                             invite,
                             onCreate = vm::createInvite,
@@ -796,6 +803,7 @@ fun SukraraNavigation(
                             progress = progress,
                             onReview = graph.setup.laterRequests::review,
                             onDone = { backStack.pop(ShareRoute) },
+                            pump = pump,
                         )
                     }
                     entry<SetupRoute> {
