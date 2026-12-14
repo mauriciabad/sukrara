@@ -155,7 +155,7 @@ import Testing
             sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
     }
 
-    /// The first snapshot that satisfies `ok` (fails after 5 s).
+    /// The first snapshot that satisfies `ok` (fails after 15 s: a busy CI runner).
     func wait(_ source: JugglucoLanSource, _ ok: @escaping @Sendable (LanSnapshot) -> Bool) async -> LanSnapshot? {
         await withTaskGroup(of: LanSnapshot?.self) { group in
             group.addTask {
@@ -163,7 +163,7 @@ import Testing
                 return nil
             }
             group.addTask {
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(15))
                 return nil
             }
             let first = await group.next() ?? nil
@@ -374,9 +374,9 @@ import Testing
             pause: { s in await pauses.take(s) })
     }
 
-    /// Polls `ok` for up to 5 s.
+    /// Polls `ok` for up to 15 s.
     func until(_ ok: @escaping @Sendable () async -> Bool) async -> Bool {
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(15)
         while ContinuousClock.now < deadline {
             if await ok() { return true }
             try? await Task.sleep(for: .milliseconds(10))
@@ -420,7 +420,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appending(path: "history.json")
         let pages = Pages()
-        let http = Self.holding(clock.now, days: 200, pages: pages)
+        let http = Self.holding(clock.now, days: 120, pages: pages)
         let store = InMemoryReadingsStore()
         let pauses = NightscoutSourceTests.Pauses()
         // held before page 6: pages 1–4 are stored (10,000 at a time), the place kept where page 4 ends

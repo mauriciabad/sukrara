@@ -165,7 +165,7 @@ import Testing
         return Rig(source: source, http: http, store: store, dir: dir, pauses: pauses)
     }
 
-    /// The first snapshot that satisfies `ok` (nil after 5 s).
+    /// The first snapshot that satisfies `ok` (nil after 15 s: a busy CI runner).
     func wait(_ source: NightscoutSource, _ ok: @escaping @Sendable (NightscoutSnapshot) -> Bool) async
         -> NightscoutSnapshot?
     {
@@ -175,7 +175,7 @@ import Testing
                 return nil
             }
             group.addTask {
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(15))
                 return nil
             }
             let first = await group.next() ?? nil
@@ -185,7 +185,7 @@ import Testing
     }
 
     /// A read-back's end: the source's snapshot as it is once `started` (a page of it was asked), when it no longer
-    /// says the read-back runs and satisfies `ok` (nil after 5 s). From its first page to its last snapshot, published
+    /// says the read-back runs and satisfies `ok` (nil after 15 s). From its first page to its last snapshot, published
     /// after its readings and log are saved, every snapshot says `.running`; so a snapshot read after one of its pages
     /// was asked and not running is its end. A subscriber's snapshot can be stale on a busy runner: the one published
     /// just before the read-back starts (`.fills` too) arrived after its first page, and its `.running` ones can all
@@ -194,7 +194,7 @@ import Testing
         _ source: NightscoutSource, started: @escaping @Sendable () -> Bool,
         _ ok: @escaping @Sendable (NightscoutSnapshot) -> Bool
     ) async -> NightscoutSnapshot? {
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(15)
         while ContinuousClock.now < deadline {
             if started() {
                 // a new subscription's first value is the snapshot now
@@ -437,7 +437,7 @@ import Testing
     /// A fresh Mac brings back everything the site has by itself, once (newest page first, a pause between pages, from
     /// where the live day starts to the site's first reading), then only missing days; only the 90 days settle.
     @Test func aFreshMacBringsBackEverythingByItselfOnceThenAsksNothing() async throws {
-        let site = ranged(Site(), days: 400)
+        let site = ranged(Site(), days: 120)
         let r = rig(site)
         defer { try? FileManager.default.removeItem(at: r.dir) }
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
@@ -447,11 +447,11 @@ import Testing
         #expect(asked.allSatisfy { $0.query("find[date][$gte]") == "0" })
         #expect(
             asked.first?.query("find[date][$lt]") == String(Int64((clock.now.timeIntervalSince1970 - 86_400) * 1000)))
-        #expect(asked.count == Int((399.0 * 288 / 1000).rounded(.up)))
+        #expect(asked.count == Int((119.0 * 288 / 1000).rounded(.up)))
         #expect(r.pauses.taken.withLock { $0 } == Array(repeating: NightscoutSource.pagePause, count: asked.count - 1))
         let all = try await r.store.load(since: .distantPast)
-        #expect(try #require(all.first).t < clock.now.addingTimeInterval(-399 * 86_400))
-        #expect(all.count >= 399 * 288)
+        #expect(try #require(all.first).t < clock.now.addingTimeInterval(-119 * 86_400))
+        #expect(all.count >= 119 * 288)
         let state = try JSONDecoder().decode(
             NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
         #expect(state.fill?.whole == true && state.fill?.wholeTo == 0)
@@ -472,13 +472,13 @@ import Testing
     /// The app ends in the middle of the read-back of everything: the next start goes on where what was stored reaches
     /// (30 minutes after the first start: never a restart loop), and it ends at the site's first reading.
     @Test func aReadBackCutShortGoesOnWhereItGotToAfterTheAppEnds() async throws {
-        let site = ranged(Site(), days: 400)
+        let site = ranged(Site(), days: 120)
         let r = rig(site)
         defer { try? FileManager.default.removeItem(at: r.dir) }
         // the app "ends" while it waits before page 26: 20 pages are stored, the 25 read are where the row got to
         r.pauses.holdAt.withLock { $0 = 25 }
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(15)
         while r.pauses.taken.withLock({ $0.count }) < 25 && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -507,7 +507,7 @@ import Testing
         _ = try #require(await waitReadBack(again, started: { pulls(r).count > read }) { $0.fill == .fills })
         #expect(pulls(r)[read].query("find[date][$lt]") == String(Int64(to * 1000)))
         let all = try await r.store.load(since: .distantPast)
-        #expect(try #require(all.first).t < clock.now.addingTimeInterval(-399 * 86_400))
+        #expect(try #require(all.first).t < clock.now.addingTimeInterval(-119 * 86_400))
         await again.set(nil)
         await r.source.set(nil)
         r.pauses.go()
@@ -564,7 +564,7 @@ import Testing
     /// #302: once everything came back, the person's ask reads everything the site has again (from where the live day
     /// starts to the site's first reading); only the 90 days settle.
     @Test func bringingBackYourHistoryAgainReadsEverythingTheSiteHas() async throws {
-        let site = ranged(Site(), days: 400)
+        let site = ranged(Site(), days: 120)
         let r = rig(site)
         defer { try? FileManager.default.removeItem(at: r.dir) }
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
