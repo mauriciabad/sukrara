@@ -37,6 +37,7 @@
     {"name": "old pump data: no state without its age (the shape strikes it); the rings come back", "pump": {"age": 600, "flow": "paused", "states": [{"kind": "paused", "since": -1200, "end": 2400}]}, "expect": {"2": ["shape", "ring 0"], "3": ["shape", "ring 0", "ring 1"]}},
     {"name": "no active insulin sent (iLet): no shape, the state and the rings take the places", "pump": {"sendsIob": false, "states": [{"kind": "less", "since": -600, "end": 3000, "name": "Exercise"}]}, "expect": {"2": ["less ring 0.83 50m · Exercise", "ring 0"], "3": ["less ring 0.83 50m · Exercise", "ring 0", "ring 1"]}},
     {"name": "a new person with no metric data yet: the state alone beside the shape", "pump": {"flow": "paused", "states": [{"kind": "paused", "since": -900}]}, "rings": 0, "expect": {"2": ["shape", "paused square 15m · paused"], "3": ["shape", "paused square 15m · paused"]}},
-    {"name": "a glucose pill (Eat carbs) takes slot 3's room too", "pump": {"states": [{"kind": "less", "since": -1800, "end": 5400, "target": 150}]}, "pill": true, "expect": {"2": ["shape", "less ring 0.75 1h 30m · 150"], "3": ["shape", "less ring 0.75 1h 30m · 150"]}}
+    {"name": "a glucose pill (Eat carbs) takes slot 3's room too", "pump": {"states": [{"kind": "less", "since": -1800, "end": 5400, "target": 150}]}, "pill": true, "expect": {"2": ["shape", "less ring 0.75 1h 30m · 150"], "3": ["shape", "less ring 0.75 1h 30m · 150"]}},
+    {"name": "a bolus whose source says only its share (AAPS's progressPercent): the ring filling to it, no dose", "pump": {"bolusPercent": 40, "states": [{"kind": "bolus"}]}, "expect": {"2": ["shape", "bolus ring 0.40 40% · "], "3": ["shape", "bolus ring 0.40 40% · ", "ring 0"]}}
   ]
 }

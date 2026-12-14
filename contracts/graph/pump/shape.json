@@ -1384,6 +1384,35 @@
    },
    "kind": "drop",
    "shown": []
+  },
+  {
+   "name": "a bolus whose source says only its share (AAPS's progressPercent): the ring to it, the share in the middle, nothing under",
+   "card": {
+    "iob": 2.4,
+    "rate": 0.57,
+    "usual": 0.57,
+    "age": 60,
+    "flow": "flowing",
+    "bolusPercent": 40,
+    "overrides": [
+     "bolus"
+    ]
+   },
+   "expect": {
+    "outline": "drop",
+    "level": 0.5,
+    "body": "insulin",
+    "border": "ring",
+    "main": "40%",
+    "under": null,
+    "underKind": "none",
+    "ring": 0.4,
+    "strike": false,
+    "icon": null
+   },
+   "kind": "drop",
+   "locale": "en",
+   "shown": []
   }
  ]
 }

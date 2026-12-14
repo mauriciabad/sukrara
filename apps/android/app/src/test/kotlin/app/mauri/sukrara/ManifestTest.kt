@@ -50,6 +50,9 @@ class ManifestTest {
             // the lock-screen widget: the system's widget broadcasts (System UI's module hosts it; exported as in the PoC,
             // where it was checked on the phone); they only redraw it
             "app.mauri.sukrara.widgets.LockWidgetReceiver",
+            // AAPS's pump broadcast: AAPS sends it by package and holds no permission to ask; taken only while AAPS is
+            // installed, its typed pump extras range-checked, it only draws the pump (docs/54 I3)
+            "app.mauri.sukrara.integrations.aaps.AapsReceiver",
         )
 
     @Test

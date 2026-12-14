@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.SensorReminder
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.IobCounts
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
@@ -168,7 +169,8 @@ private fun sourceLine(
         when (src.id) {
             "synthetic" -> stringResource(R.string.pump_source_test)
             "minimed" -> stringResource(R.string.pump_source_carelink)
-            else -> src.model ?: src.id
+            AapsSystem.ID -> stringResource(R.string.pump_source_aaps)
+            else -> if (src.id.startsWith("nightscout")) "Nightscout" else src.model ?: src.id
         }
     val counts =
         when (

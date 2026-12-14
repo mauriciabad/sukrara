@@ -178,6 +178,23 @@ family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolu
   settings this needs (`PumpParams`: window 30 min, corrections on, *Full at* = twice her usual, the day from 07:00)
   are defaults until S1 makes them settings.
 
+## One pump, two sources
+
+Two sources can read one pump: AAPS's broadcast on the phone (Android, docs/54 I3: rank `phone_app`, offline) and the
+Nightscout site that AAPS uploads to (`online`). Each says the loop system it reads (`PumpSourceInfo.system`, `aaps`;
+null = its own), and two attached sources of one system are kin (`PumpKin`; `cases/hub.json` `kin`). The hub still
+reads one of them (the pick above: the broadcast while fresh, the site once it is old); the kin only fills what the read
+one doesn't say, so nothing counts twice:
+
+- its rows from before the read source's first insulin row (as an imported history: the days before the broadcast
+  started), an interval crossing that moment ending there;
+- a series the read source has no row of at all, whole (AAPS's broadcast sends no automatic dose, mode, part or alarm:
+  the site's SMBs, temporary targets, profile switches, running modes and parts show while the broadcast is read);
+- the read status's empty parts (model, insulin left, batteries, the alarm) and the automation said last (a known one
+  over unknown: the site's running mode, the broadcast's evidence of a closed loop).
+
+A Mac never holds two sources of one system today; the rule is the same on both apps.
+
 ## Imported history
 
 Import history's pump rows (Android's Tidepool download: `contracts/history/tidepool-pump.json`) are a source of rank

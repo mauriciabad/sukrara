@@ -122,6 +122,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   once *Did you change the set too?* (*Yes, now* / *No, only insulin*).
   On a Garmin watch: active insulin and the pump's mode in the watch app's glance and page, active insulin in Sukrara
   Aura's treatment field, struck through (or grey) once the pump's data is old; amounts exactly as dosed there too.
+- Reads AAPS on the same phone too (Android, no internet needed, once its *External Companion Apps* plugin is on): active
+  insulin, what goes in now and a bolus filling as it goes in, ahead of its Nightscout site, which still fills in the
+  modes and the loop's doses.
 - Everything stays on your phone by default.
 - [Planned]: Define a formal open standard for sharing glucose over Nostr.
 

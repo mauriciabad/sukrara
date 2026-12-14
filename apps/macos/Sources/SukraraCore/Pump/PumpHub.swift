@@ -248,6 +248,61 @@ public enum PumpHistory {
     }
 }
 
+/// One pump read by two sources (contracts/pump/README.md "One pump, two sources"; cases/hub.json `kin`): AAPS's
+/// broadcast on an Android phone and the Nightscout site it uploads to (`PumpSourceInfo.system`). The hub reads one of
+/// them (`PumpPick`); its kin only fills what the read one doesn't say, so nothing counts twice: the kin's rows from
+/// before the read source's first insulin row (`PumpHistory.cut`), a series the read source has no row of at all whole,
+/// and its status's empty parts. A Mac never holds two sources of one system today; the rule is the same.
+public enum PumpKin {
+    public static func same(_ a: PumpFeed, _ b: PumpFeed) -> Bool {
+        a.info.system != nil && a.info.system == b.info.system
+    }
+
+    /// `read` with its `kin`'s rows and status parts where it says none.
+    public static func with(_ read: PumpFeed, kin: [PumpFeed]) -> PumpFeed {
+        if kin.isEmpty { return read }
+        let cut = PumpHistory.cut(read) ?? Int64.max
+        func fill<T>(_ own: [T], _ all: (PumpFeed) -> [T], _ t: (T) -> Int64) -> [T] {
+            let theirs = kin.flatMap(all)
+            return (own.isEmpty ? theirs : theirs.filter { t($0) < cut } + own).sorted { t($0) < t($1) }
+        }
+        var f = read
+        f.iob = fill(read.iob, \.iob, \.t)
+        f.doses = fill(read.doses, \.doses, \.t)
+        if read.intervals.isEmpty {
+            f.intervals = kin.flatMap(\.intervals).sorted { $0.start < $1.start }
+        } else {
+            let before = kin.flatMap(\.intervals).filter { $0.start < cut }.map { i in
+                var i = i
+                if i.end == nil || i.end! > cut { i.end = cut }
+                return i
+            }
+            f.intervals = (before + read.intervals).sorted { $0.start < $1.start }
+        }
+        f.modes = fill(read.modes, \.modes, \.start)
+        f.parts = fill(read.parts, \.parts, \.start)
+        f.alarms = fill(read.alarms, \.alarms, \.t)
+        f.maxBasal = read.maxBasal ?? kin.compactMap(\.maxBasal).first
+        f.boluses = fill(read.boluses, \.boluses, \.t)
+        if var s = read.status, let k = kin.compactMap(\.status).max(by: { $0.t < $1.t }) {
+            let a = s.automation
+            let b = k.automation
+            if a == nil || a?.state == .unknown {
+                s.automation = b.flatMap { $0.state != .unknown ? $0 : nil } ?? a ?? b
+            } else if let b, b.state != .unknown, let a, b.t > a.t {
+                s.automation = b
+            }
+            s.model = s.model ?? k.model
+            s.insulin = s.insulin ?? k.insulin
+            s.battery = s.battery ?? k.battery
+            s.controller = s.controller ?? k.controller
+            s.alarm = s.alarm ?? k.alarm
+            f.status = s
+        }
+        return f
+    }
+}
+
 /// The pump logic's settings: S1 makes them settings; until then the defaults (docs/54 A2).
 public struct PumpParams: Hashable, Sendable {
     /// The rate's window, minutes.
@@ -299,7 +354,9 @@ public struct PumpState: Hashable, Sendable {
     /// The state of the feed `PumpPick` chooses at `now`.
     public static func of(_ now: Int64, feeds: [PumpFeed]) -> PumpState {
         guard let read = PumpPick.pick(now, feeds: feeds) else { return .none }
-        let f = PumpHistory.under(read, imported: feeds.filter { $0.info.rank == .imported })
+        let kin = PumpKin.with(
+            read, kin: feeds.filter { $0 != read && $0.info.rank != .imported && PumpKin.same($0, read) })
+        let f = PumpHistory.under(kin, imported: feeds.filter { $0.info.rank == .imported })
         var s = PumpState()
         s.source = f.info
         s.status = f.status

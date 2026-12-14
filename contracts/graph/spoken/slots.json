@@ -39,6 +39,8 @@
    "expect": {"en": "Insulin stopped by the pump for 1 h 5 min", "es": "Insulina detenida por la bomba desde hace 1 h 5 min"}},
   {"name": "a pump state: a bolus going in", "state": {"bolus": [3.0, 6.5], "states": [{"kind": "bolus"}]},
    "expect": {"en": "Bolus going in, 3.0 of 6.5 units", "es": "Bolo en curso, 3,0 de 6,5 unidades"}},
+  {"name": "a pump state: a bolus whose source says only its share (AAPS)", "state": {"bolusPercent": 40, "states": [{"kind": "bolus"}]},
+   "expect": {"en": "Bolus going in, 40%", "es": "Bolo en curso, 40 %"}},
   {"name": "a pump state: an extended bolus", "state": {"extended": [3720, 7200, 3.1], "states": [{"kind": "extended", "end": 3720}]},
    "expect": {"en": "Extended bolus, 1.6 units still to come, 1 h 2 min left", "es": "Bolo extendido, 1,6 unidades por llegar, quedan 1 h 2 min"}},
   {"name": "a pump state: automation limited, one minute left", "state": {"states": [{"kind": "limited", "since": -6300, "end": 60}]},
@@ -77,6 +79,8 @@
    "expect": {"en": "No pump data", "es": "Sin datos de la bomba"}},
   {"name": "the active-insulin shape: the shape alone with a bolus going in: its ring as a sentence of its own", "shape": {"bolus": [3.0, 6.5], "states": [{"kind": "bolus"}], "shown": []},
    "expect": {"en": "Active insulin 2.4 units. Bolus going in, 3.0 of 6.5 units", "es": "Insulina activa 2,4 unidades. Bolo en curso, 3,0 de 6,5 unidades"}},
+  {"name": "the active-insulin shape: a bolus whose source says only its share (AAPS): its share as a sentence of its own", "shape": {"bolusPercent": 40, "states": [{"kind": "bolus"}], "shown": []},
+   "expect": {"en": "Active insulin 2.4 units. Bolus going in, 40%", "es": "Insulina activa 2,4 unidades. Bolo en curso, 40 %"}},
   {"name": "the active-insulin shape: the shape alone with an extended bolus: its time left", "shape": {"extended": [3720, 7200, 3.1], "states": [{"kind": "extended", "end": 3720}], "shown": []},
    "expect": {"en": "Active insulin 2.4 units, 0.8 units per hour. Extended bolus, 1 h 2 min left", "es": "Insulina activa 2,4 unidades, 0,8 unidades por hora. Bolo extendido, quedan 1 h 2 min"}}
  ]

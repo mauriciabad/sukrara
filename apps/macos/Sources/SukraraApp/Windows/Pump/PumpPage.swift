@@ -97,7 +97,7 @@ enum PumpPageText {
         case "minimed", "carelink": "MiniMed"
         case "nightscout": "Nightscout"
         case "synthetic": L10n.t("Debug pump")
-        default: id.prefix(1).uppercased() + id.dropFirst()
+        default: id.hasPrefix("nightscout:") ? "Nightscout" : id.prefix(1).uppercased() + id.dropFirst()
         }
     }
 

@@ -21,7 +21,7 @@
 #   nothing) the build's R8 mapping lists no DebugReceiver / DebugFakes / DebugRelays / Synthetic* class
 # - cleartext only to loopback: the network security config is src/main's, not the debug one (+ 10.0.2.2, a test relay)
 # - no exported component without a permission except the launcher activity, the alert sound provider and widgets
-#   (the home widgets' and the lock-screen widget's receivers)
+#   (the home widgets' and the lock-screen widget's receivers), and AAPS's pump broadcast receiver
 # - every alert sound of contracts/alerts/sounds/android survived resource shrinking (verify-sounds.sh)
 # - the uses-permission list and the <queries> entries are exactly tools/check/allow.json `permissions` / `queries`
 #   (#36: a new library or module permission fails until the list says why)
@@ -170,7 +170,9 @@ else bad "network security config: base cleartext '${nsc_base:-?}', cleartext ho
 # module hosts; it only redraws it and keeps only ids the system bound to it), and libxposed's XposedProvider (LSPosed
 # hands the app its service there and can hold no permission; what it reports is advisory, as ManifestTest says), and
 # the widgets' size probe (WidgetProbe's ProbeProvider: the launcher loads its images and can hold no permission; it
-# answers only a probe in progress with a 1×1 transparent PNG and takes no writes).
+# answers only a probe in progress with a 1×1 transparent PNG and takes no writes), and AAPS's pump broadcast receiver
+# (AAPS sends it by package and holds no permission Sukrara could ask; it takes it only while AAPS is installed, reads
+# only typed pump extras, range-checked, and only draws the pump: docs/54 I3).
 # Anything else exported needs a permission.
 allowed_open='app.mauri.sukrara.MainActivity
 app.mauri.sukrara.monitor.AlertSoundProvider
@@ -180,6 +182,7 @@ app.mauri.sukrara.widgets.CombinedWidgetReceiver
 app.mauri.sukrara.widgets.LockWidgetReceiver
 app.mauri.sukrara.widgets.WidgetConfigActivity
 app.mauri.sukrara.widgets.ProbeProvider
+app.mauri.sukrara.integrations.aaps.AapsReceiver
 io.github.libxposed.service.XposedProvider'
 open_components="$(printf '%s\n' "$manifest" | awk '
   function flush() { if (comp != "" && exported && !perm) print comp; comp = "" }

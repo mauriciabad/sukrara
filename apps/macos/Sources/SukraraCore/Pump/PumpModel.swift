@@ -197,11 +197,14 @@ public struct PumpBolus: Hashable, Sendable, Codable {
     public var t: Int64
     /// The meal she announced with it by size, nil = none.
     public var meal: MealSize?
+    /// The share given so far (0–100) when the source says only that (AAPS's `progressPercent`): delivered and
+    /// programmed stay nil.
+    public var percent: Double?
 
     public init(
         phase: BolusPhase, delivered: Double? = nil, programmed: Double? = nil, extUnits: Double? = nil,
         extMinutes: Int? = nil, estimated: Bool = false, end: Int64? = nil, ended: BolusEnd? = nil, t: Int64,
-        meal: MealSize? = nil
+        meal: MealSize? = nil, percent: Double? = nil
     ) {
         self.phase = phase
         self.delivered = delivered
@@ -213,6 +216,7 @@ public struct PumpBolus: Hashable, Sendable, Codable {
         self.ended = ended
         self.t = t
         self.meal = meal
+        self.percent = percent
     }
 }
 

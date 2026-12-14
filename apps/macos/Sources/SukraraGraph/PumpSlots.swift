@@ -84,6 +84,11 @@ enum PumpSlots {
             return timed(d.pumpPaused)
         case .bolus:
             guard let b = p.bolus else { return nil }
+            // only its share said (AAPS): the share, no dose
+            if let pct = b.percent {
+                let share = w.floor.percent("\(Int(pct.rounded()))")
+                return PumpSlot(kind: s.kind, share: min(1, max(0.001, b.share)), main: share, sub: "", detail: share)
+            }
             let sep = w.locale.decimalSeparator ?? "."
             let count = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), b.delivered)
                 .replacingOccurrences(of: ".", with: sep)

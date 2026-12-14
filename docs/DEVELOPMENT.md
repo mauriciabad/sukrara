@@ -389,7 +389,9 @@ app.mauri.sukrara.debug.<NAME> …`: `SYNTHETIC`, `ALERTS`, `PEN_READ`, `PEN_TAG
 read of the stored history under `SukraraBench`; `--ei treatmentsPerDay N --ei days D` first stores made-up treatments;
 fill the readings with `SYNTHETIC --ei history 1095`: docs/ARCHITECTURE.md "A history with no time limit") (their
 extras: docs/FEATURES.md "Sensor reminders and countdowns", "Insulin pens", "Sukrara Aura"; docs/QA.md "Emulator", Q27), and `PUMP`
-(the synthetic pump, below). The Mac's:
+(the synthetic pump, below), and `AAPS` (AAPS's broadcast, docs/54 I3: its own extras as AAPS puts them, times in
+ms as longs, amounts as doubles, percents and batteries as ints, docs/53 §3.2, handed to the receiver's read without
+the AAPS-installed check; it logs `AAPS hub: …`). The Mac's:
 `sukrara-snap card|windows|shell|pump <dir>` (`-es` for Spanish) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` (a debug dev run's
 QR scanner reads the made-up `SyntheticCamera` feed, never the Mac's camera; its *Stop Following* with *Keep it* writes
 the made-up week as a kept history). A debug dev run walks the online sources against servers on this Mac (docs/44

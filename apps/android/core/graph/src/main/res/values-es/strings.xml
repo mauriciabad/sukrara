@@ -173,6 +173,7 @@
     <string name="a11y_pump_pause_over">Pausa terminada, insulina detenida</string>
     <string name="a11y_pump_paused">Insulina en pausa</string>
     <string name="a11y_pump_bolus">Bolo en curso, %1$s de %2$s</string>
+    <string name="a11y_pump_bolus_share">Bolo en curso, %1$s</string>
     <string name="a11y_pump_extended">Bolo extendido</string>
     <string name="a11y_pump_to_come">%1$s por llegar</string>
     <string name="a11y_pump_limited">Automatización limitada</string>

@@ -12,9 +12,13 @@ import Testing
 /// scenes.json; Android's PumpFixture).
 enum PumpFixture {
     static func card(_ c: JSON, now: Int64) -> PumpCard {
-        let bolus = (c["bolus"] as? [NSNumber]).map {
-            PumpCard.Bolus(delivered: $0[0].doubleValue, programmed: $0[1].doubleValue)
-        }
+        let bolus =
+            (c["bolus"] as? [NSNumber]).map {
+                PumpCard.Bolus(delivered: $0[0].doubleValue, programmed: $0[1].doubleValue)
+            }
+            ?? (c["bolusPercent"] as? NSNumber).map {
+                PumpCard.Bolus(delivered: 0, programmed: 0, percent: $0.doubleValue)
+            }
         let ext = (c["extended"] as? [NSNumber]).map {
             PumpCard.Extended(
                 end: now + $0[0].int64Value, length: $0[1].int64Value, units: $0.count > 2 ? $0[2].doubleValue : nil)

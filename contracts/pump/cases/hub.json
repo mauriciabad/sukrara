@@ -608,5 +608,310 @@
         }
       }
     ]
+  },
+  "kin": {
+    "_about": [
+      "One pump read by two sources (README 'One pump, two sources'): AAPS's broadcast on this phone (phone_app) and the",
+      "Nightscout site it uploads to (online), both system 'aaps'. The hub reads one (the pick); its kin fills only what the read",
+      "one doesn't say: the kin's rows from before the read source's first insulin row (an interval crossing it ends there), a",
+      "series the read source has no row of whole, and its status's empty parts (the automation said last, a known one over",
+      "unknown). Ages in seconds before now; an interval is [start age, end age]; 'automation' is [state, age]."
+    ],
+    "cases": [
+      {
+        "name": "the broadcast is read; Nightscout fills its history, the doses, alarms, parts and the status it lacks",
+        "feeds": [
+          {
+            "id": "aaps",
+            "rank": "phone_app",
+            "system": "aaps",
+            "age": 30,
+            "intervals": [
+              [
+                1800,
+                0
+              ]
+            ],
+            "iob": [
+              1500,
+              300
+            ],
+            "doses": [],
+            "alarms": [],
+            "parts": []
+          },
+          {
+            "id": "ns",
+            "rank": "online",
+            "system": "aaps",
+            "age": 120,
+            "intervals": [
+              [
+                7200,
+                3600
+              ],
+              [
+                3600,
+                0
+              ]
+            ],
+            "iob": [
+              4000,
+              1200,
+              600
+            ],
+            "doses": [
+              5000,
+              900
+            ],
+            "alarms": [
+              2000
+            ],
+            "parts": [
+              9500
+            ],
+            "automation": [
+              "off",
+              120
+            ],
+            "insulin": 80
+          }
+        ],
+        "expect": {
+          "source": "aaps",
+          "intervals": [
+            [
+              7200,
+              3600
+            ],
+            [
+              3600,
+              1800
+            ],
+            [
+              1800,
+              0
+            ]
+          ],
+          "iob": [
+            4000,
+            1500,
+            300
+          ],
+          "doses": [
+            5000,
+            900
+          ],
+          "alarms": [
+            2000
+          ],
+          "parts": [
+            9500
+          ],
+          "automation": "off",
+          "insulin": 80
+        }
+      },
+      {
+        "name": "the automation said last wins",
+        "feeds": [
+          {
+            "id": "aaps",
+            "rank": "phone_app",
+            "system": "aaps",
+            "age": 30,
+            "intervals": [
+              [
+                1800,
+                0
+              ]
+            ],
+            "iob": [
+              300
+            ],
+            "doses": [],
+            "alarms": [],
+            "parts": [],
+            "automation": [
+              "automatic",
+              30
+            ]
+          },
+          {
+            "id": "ns",
+            "rank": "online",
+            "system": "aaps",
+            "age": 120,
+            "intervals": [],
+            "iob": [],
+            "doses": [],
+            "alarms": [],
+            "parts": [],
+            "automation": [
+              "off",
+              600
+            ]
+          }
+        ],
+        "expect": {
+          "source": "aaps",
+          "intervals": [
+            [
+              1800,
+              0
+            ]
+          ],
+          "iob": [
+            300
+          ],
+          "doses": [],
+          "alarms": [],
+          "parts": [],
+          "automation": "automatic",
+          "insulin": null
+        }
+      },
+      {
+        "name": "the broadcast went quiet: Nightscout is read, the broadcast adds only what Nightscout has no row of",
+        "feeds": [
+          {
+            "id": "aaps",
+            "rank": "phone_app",
+            "system": "aaps",
+            "age": 900,
+            "intervals": [
+              [
+                1800,
+                900
+              ]
+            ],
+            "iob": [
+              1500
+            ],
+            "doses": [],
+            "alarms": [
+              800
+            ],
+            "parts": []
+          },
+          {
+            "id": "ns",
+            "rank": "online",
+            "system": "aaps",
+            "age": 60,
+            "intervals": [
+              [
+                7200,
+                0
+              ]
+            ],
+            "iob": [
+              7000,
+              60
+            ],
+            "doses": [
+              3000
+            ],
+            "alarms": [],
+            "parts": [
+              9500
+            ]
+          }
+        ],
+        "expect": {
+          "source": "ns",
+          "intervals": [
+            [
+              7200,
+              0
+            ]
+          ],
+          "iob": [
+            7000,
+            60
+          ],
+          "doses": [
+            3000
+          ],
+          "alarms": [
+            800
+          ],
+          "parts": [
+            9500
+          ],
+          "automation": null,
+          "insulin": null
+        }
+      },
+      {
+        "name": "another system's source fills nothing",
+        "feeds": [
+          {
+            "id": "aaps",
+            "rank": "phone_app",
+            "system": "aaps",
+            "age": 30,
+            "intervals": [
+              [
+                1800,
+                0
+              ]
+            ],
+            "iob": [
+              300
+            ],
+            "doses": [],
+            "alarms": [],
+            "parts": []
+          },
+          {
+            "id": "ns",
+            "rank": "online",
+            "system": null,
+            "age": 60,
+            "intervals": [
+              [
+                7200,
+                0
+              ]
+            ],
+            "iob": [
+              7000
+            ],
+            "doses": [
+              3000
+            ],
+            "alarms": [
+              2000
+            ],
+            "parts": [
+              9500
+            ],
+            "automation": [
+              "automatic",
+              60
+            ],
+            "insulin": 80
+          }
+        ],
+        "expect": {
+          "source": "aaps",
+          "intervals": [
+            [
+              1800,
+              0
+            ]
+          ],
+          "iob": [
+            300
+          ],
+          "doses": [],
+          "alarms": [],
+          "parts": [],
+          "automation": null,
+          "insulin": null
+        }
+      }
+    ]
   }
 }

@@ -99,7 +99,10 @@ class PumpShapeFixtureTest {
 
     private fun card(j: JsonObject): PumpCard {
         val c = j["card"]!!.jsonObject
-        val bolus = (c["bolus"] as? JsonArray)?.let { PumpCard.Bolus(it[0].double()!!, it[1].double()!!) }
+        val bolus = (
+            (c["bolus"] as? JsonArray)?.let { PumpCard.Bolus(it[0].double()!!, it[1].double()!!) }
+                ?: c["bolusPercent"]?.double()?.let { PumpCard.Bolus(0.0, 0.0, it) }
+        )
         val ext = (c["extended"] as? JsonArray)?.let { PumpCard.Extended(NOW + it[0].long()!!, it[1].long()!!) }
         return PumpCard(
             t = NOW - (c["age"].long() ?: 0L),

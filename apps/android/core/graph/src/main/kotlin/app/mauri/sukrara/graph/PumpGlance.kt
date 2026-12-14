@@ -126,6 +126,8 @@ data class PumpGlance(
                 }
             val bolus =
                 p.bolus?.takeIf { live }?.let { b ->
+                    // only its share said (AAPS)
+                    b.percent?.let { return@let w.pumpPercent(it.roundToInt()) }
                     val sep = DecimalFormatSymbols.getInstance(locale).decimalSeparator
                     val count = "%.1f".format(Locale.ROOT, b.delivered).replace('.', sep)
                     val of = w.pumpOf(PumpAmount.units(b.programmed, locale))

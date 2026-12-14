@@ -13,14 +13,19 @@ public enum PumpShapeKind: String, CaseIterable, Sendable, Codable {
 /// What the card's active-insulin shape shows: the renderer's pump input, decided by the caller from the pump model
 /// (`PumpCard.of`, SukraraCore `Pump/`), so the renderer reads no store (docs/54 G1; Android `PumpCard` the same).
 public struct PumpCard: Sendable, Equatable, Codable {
-    /// A bolus going in: delivered of programmed (units).
+    /// A bolus going in: delivered of programmed (units), or only the share given (`percent`, 0–100: AAPS's progress).
     public struct Bolus: Sendable, Equatable, Codable {
         public var delivered: Double
         public var programmed: Double
-        public init(delivered: Double, programmed: Double) {
+        public var percent: Double?
+        public init(delivered: Double, programmed: Double, percent: Double? = nil) {
             self.delivered = delivered
             self.programmed = programmed
+            self.percent = percent
         }
+
+        /// The ring's share: the percent said, else delivered of programmed.
+        public var share: Double { percent.map { $0 / 100 } ?? delivered / max(programmed, 0.01) }
     }
 
     /// An extended bolus's slow part still going in: its end and its whole length (epoch s, s), and its units (nil =
@@ -165,7 +170,14 @@ public struct PumpCard: Sendable, Equatable, Codable {
         let b = n.bolus
         let bolus: Bolus? =
             switch b?.phase {
-            case .starting, .delivering: b.map { Bolus(delivered: $0.delivered ?? 0, programmed: $0.programmed ?? 0) }
+            // a bolus with neither its dose nor its share (a follower of AAPS's: the wire carries no share) draws no ring
+            case .starting, .delivering:
+                b.flatMap { (x: PumpBolus) -> Bolus? in
+                    if x.programmed == nil && x.percent == nil { return nil }
+                    return Bolus(
+                        delivered: x.delivered ?? 0, programmed: x.programmed ?? 0,
+                        percent: x.programmed == nil ? x.percent : nil)
+                }
             default: nil
             }
         // a dual wave's slow part hasn't started: its whole length to come, from its end when the source says it

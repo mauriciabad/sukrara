@@ -2,7 +2,8 @@
 <!-- Sukrara — https://github.com/mauriciabad/sukrara
      Copyright (C) 2026 Maurici Abad
      SPDX-License-Identifier: GPL-3.0-or-later -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- the uploads (Nightscout, LibreView, Tidepool: https) and the local servers -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -36,6 +37,9 @@
         <!-- Loop and pump apps that may hold the CGM (MoveRules.LOOP_APPS, docs/44 "The move"): one installed = Sukrara
              never offers to read the sensor itself (LibreView maintenance's hint on home) -->
         <package android:name="info.nightscout.androidaps" />
+        <!-- AAPS's pump-control build: its broadcast is taken too (aaps/AapsReceiver: only while one of AAPS's builds is
+             installed) -->
+        <package android:name="info.nightscout.aapspumpcontrol" />
         <package android:name="com.camdiab.fx_alert.mgdl" />
         <package android:name="com.camdiab.fx_alert.mmoll" />
         <package android:name="com.camdiab.fx_alert.mmoll.ca" />
@@ -51,6 +55,18 @@
     </queries>
 
     <application>
+        <!-- AAPS's broadcast on this phone (aaps/AapsReceiver, docs/54 I3): AAPS sends it by package to each app that
+             declares this receiver and holds no permission Sukrara could ask, so it is exported without one. It takes the
+             broadcast only while AAPS is installed, reads only its typed pump extras, range-checked, and only draws the
+             pump (never quiets an alert). Not direct-boot aware: AAPS isn't. -->
+        <receiver
+            android:name=".aaps.AapsReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="info.nightscout.androidaps.status" />
+            </intent-filter>
+        </receiver>
         <!-- MiniMed Mobile's ongoing status notification, read on this phone (minimed/MiniMedListener, docs/51): only its
              packages, signed by Medtronic, ongoing posts only. Not direct-boot aware: MiniMed isn't,
              and the cache is credential-encrypted -->

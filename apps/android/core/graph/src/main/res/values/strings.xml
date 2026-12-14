@@ -186,6 +186,8 @@
     <string name="a11y_pump_paused">Insulin paused</string>
     <!-- %1$s = delivered so far (3.0), %2$s = the dose with its unit (6.5 units) -->
     <string name="a11y_pump_bolus">Bolus going in, %1$s of %2$s</string>
+    <!-- a bolus whose source says only its share (AAPS): "Bolus going in, 40%" -->
+    <string name="a11y_pump_bolus_share">Bolus going in, %1$s</string>
     <string name="a11y_pump_extended">Extended bolus</string>
     <!-- %1$s = units still to come (1.6 units) -->
     <string name="a11y_pump_to_come">%1$s still to come</string>

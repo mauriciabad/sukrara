@@ -82,6 +82,11 @@ data class PumpSourceInfo(
     val delayS: Long,
     /** The automatic boluses' own window for the rate (Control-IQ's 60 min), null = the rate's window. */
     val bolusWindowMin: Int? = null,
+    /**
+     * The loop system it reads (`aaps`), null = its own: two sources of one system are one pump (contracts/pump/README.md
+     * "One pump, two sources", [PumpKin]).
+     */
+    val system: String? = null,
 )
 
 /**

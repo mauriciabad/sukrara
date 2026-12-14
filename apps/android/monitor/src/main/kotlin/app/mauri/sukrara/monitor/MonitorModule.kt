@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.pump.PumpHub
+import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -78,6 +79,11 @@ class MonitorModule(
     historyChanges: Flow<Unit> = emptyFlow(),
     /** [readings] without their trends: the stored days older than home's 31, only counted (metrics, the report). */
     rawReadings: ReadingsRepository = readings,
+    /**
+     * A pump app on this phone that broadcasts its pump (AAPS, docs/54 I3), whatever the glucose source: the source while
+     * it speaks, null while it doesn't. Read only while the glucose is yours (her phone runs her pump).
+     */
+    val phonePumps: Flow<PumpSource?> = emptyFlow(),
 ) {
     val hubImpl = GlucoseHubImpl(scope, dispatchers, clock, readings, record, spec)
 

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.nightscout.site
 
+import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.AutoDose
 import app.mauri.sukrara.core.model.pump.AutomaticDose
 import app.mauri.sukrara.core.model.pump.Automation
@@ -122,6 +123,8 @@ object NsPump {
                     PumpRank.Online,
                     everyS = 300,
                     delayS = 60,
+                    // AAPS's own broadcast on the phone reads the same pump (PumpKin)
+                    system = if (uploader == Uploader.Aaps) AapsSystem.ID else null,
                 )
             }
 

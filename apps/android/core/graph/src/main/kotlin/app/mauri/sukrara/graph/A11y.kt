@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.model.pump.PumpFlow
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseStats
 import app.mauri.sukrara.graph.stats.TirRange
+import kotlin.math.roundToInt
 
 /**
  * THE sentence TalkBack says for the glucose card (#25), on every surface that shows the card or its value: the home
@@ -339,6 +340,7 @@ object A11y {
             when (face.ringKind) {
                 OverrideKind.Bolus -> {
                     p.bolus?.let { b ->
+                        if (b.percent != null) return@let w.string(R.string.a11y_pump_bolus_share, w.pumpPercent(b.percent.roundToInt()))
                         w.string(
                             R.string.a11y_pump_bolus,
                             w.decimal("%.1f".format(java.util.Locale.ROOT, b.delivered)),
@@ -378,17 +380,55 @@ object A11y {
         fun units(n: String) = w.plural(R.plurals.a11y_units, if (n == "1") 1 else 2, n)
         val title =
             when (s.kind) {
-                OverrideKind.Stopped -> w.string(R.string.a11y_pump_stopped)
-                OverrideKind.PauseOver -> w.string(R.string.a11y_pump_pause_over)
-                OverrideKind.Paused -> w.string(R.string.a11y_pump_paused)
-                OverrideKind.Bolus -> return sentence(w, w.string(R.string.a11y_pump_bolus, s.detail ?: s.main, units(s.dose ?: "")))
-                OverrideKind.Extended -> w.string(R.string.a11y_pump_extended)
-                OverrideKind.Limited -> w.string(R.string.a11y_pump_limited)
-                OverrideKind.Manual -> w.string(R.string.a11y_pump_manual)
-                OverrideKind.More -> w.string(R.string.a11y_pump_more)
-                OverrideKind.Less -> w.string(R.string.a11y_pump_less)
-                OverrideKind.Sleep -> w.string(R.string.a11y_pump_sleep)
-                OverrideKind.Treatment -> return ""
+                OverrideKind.Stopped -> {
+                    w.string(R.string.a11y_pump_stopped)
+                }
+
+                OverrideKind.PauseOver -> {
+                    w.string(R.string.a11y_pump_pause_over)
+                }
+
+                OverrideKind.Paused -> {
+                    w.string(R.string.a11y_pump_paused)
+                }
+
+                OverrideKind.Bolus -> {
+                    val said =
+                        if (s.dose == null) {
+                            w.string(R.string.a11y_pump_bolus_share, s.detail ?: s.main)
+                        } else {
+                            w.string(R.string.a11y_pump_bolus, s.detail ?: s.main, units(s.dose))
+                        }
+                    return sentence(w, said)
+                }
+
+                OverrideKind.Extended -> {
+                    w.string(R.string.a11y_pump_extended)
+                }
+
+                OverrideKind.Limited -> {
+                    w.string(R.string.a11y_pump_limited)
+                }
+
+                OverrideKind.Manual -> {
+                    w.string(R.string.a11y_pump_manual)
+                }
+
+                OverrideKind.More -> {
+                    w.string(R.string.a11y_pump_more)
+                }
+
+                OverrideKind.Less -> {
+                    w.string(R.string.a11y_pump_less)
+                }
+
+                OverrideKind.Sleep -> {
+                    w.string(R.string.a11y_pump_sleep)
+                }
+
+                OverrideKind.Treatment -> {
+                    return ""
+                }
             }
         val detail =
             when {

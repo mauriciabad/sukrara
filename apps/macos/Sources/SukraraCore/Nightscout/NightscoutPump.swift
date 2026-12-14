@@ -56,7 +56,9 @@ public enum NightscoutPump {
                 caps: PumpCaps(
                     liveRate: true, separatesAutoBoluses: true, sendsIob: true, sendsMinus: true, sendsMax: false,
                     liveBolus: false),
-                rank: .online, everyS: 300, delayS: 60)
+                rank: .online, everyS: 300, delayS: 60,
+                // AAPS's own broadcast on the phone reads the same pump (PumpKin)
+                system: uploader == .aaps ? "aaps" : nil)
         // Control-IQ runs on the pump; Tandem Source takes "a few minutes to many hours"
         case .tconnectsync:
             return PumpSourceInfo(

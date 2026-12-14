@@ -1,0 +1,86 @@
+{
+  "_about": [
+    "AAPS's broadcast info.nightscout.androidaps.status as its External Companion Apps plugin (once Samsung Tizen) sends it,",
+    "AAPS 4.0.1 (9c8787bc): https://github.com/nightscout/AndroidAPS/blob/9c8787bc00cd6c82cdd8bce87135f9073fd05c6f/plugins/sync/src/androidMain/kotlin/app/aaps/plugins/sync/tizen/TizenPlugin.kt",
+    "Each extra is put with AAPS's own type (`types`); times are given as seconds before now (`ages`, AAPS sends epoch ms).",
+    "AapsBroadcastTest builds the Bundle, reads it with AapsReceiver.extras and maps it with AapsPump (docs/54 I3).",
+    "`expect`: the status (t and every time as an age), null = no update; the intervals as [kind, start age, end age, rate]."
+  ],
+  "types": {
+    "pumpTimeStamp": "long", "basalTimeStamp": "long", "iob": "double", "bolusIob": "double", "basalIob": "double",
+    "baseBasal": "double", "tempBasalStart": "long", "tempBasalDurationInMinutes": "long", "tempBasalAbsolute": "double",
+    "tempBasalPercent": "int", "pumpBattery": "int", "pumpReservoir": "double", "phoneBattery": "int",
+    "enactedTimeStamp": "long", "progressPercent": "int", "suggestedTimeStamp": "long", "cob": "double",
+    "glucoseMgdl": "double", "profile": "string", "pumpStatus": "string", "tempBasalString": "string",
+    "progressStatus": "string", "units": "string"
+  },
+  "ages": ["pumpTimeStamp", "basalTimeStamp", "tempBasalStart", "enactedTimeStamp", "suggestedTimeStamp"],
+  "cases": [
+    {
+      "name": "a closed loop at a zero temp: net active insulin with its minus, the reservoir and both batteries",
+      "extras": {
+        "pumpTimeStamp": 60, "basalTimeStamp": 0, "iob": -0.4, "bolusIob": 0.3, "basalIob": -0.7, "baseBasal": 0.8,
+        "tempBasalStart": 600, "tempBasalDurationInMinutes": 30, "tempBasalAbsolute": 0.0, "pumpBattery": 75,
+        "pumpReservoir": 112.5, "phoneBattery": 60, "enactedTimeStamp": 600, "suggestedTimeStamp": 10, "cob": 12.0,
+        "glucoseMgdl": 142.0, "profile": "Default", "pumpStatus": "Last conn: 1 min ago", "tempBasalString": "0.00U/h @12:00 10/30'",
+        "units": "mg/dl"
+      },
+      "expect": {
+        "t": 60, "automation": "automatic", "delivery": {"kind": "automated", "rate": 0.0, "until": -1200},
+        "iob": -0.4, "insulin": 112.5, "battery": 75, "controller": 60, "bolus": null,
+        "intervals": [["automated", 600, -300, 0.0]]
+      }
+    },
+    {
+      "name": "active insulin from its two parts when the total is missing",
+      "extras": {"pumpTimeStamp": 30, "bolusIob": 1.2, "basalIob": 0.3, "baseBasal": 0.8},
+      "expect": {"t": 30, "iob": 1.5, "delivery": {"kind": "scheduled", "rate": 0.8, "until": null}, "intervals": [["scheduled", 0, -300, 0.8]]}
+    },
+    {
+      "name": "a percent temp: its share of the profile's basal",
+      "extras": {"pumpTimeStamp": 30, "basalTimeStamp": 0, "iob": 1.0, "baseBasal": 0.8, "tempBasalStart": 300, "tempBasalDurationInMinutes": 60, "tempBasalPercent": 150, "enactedTimeStamp": 300},
+      "expect": {"t": 30, "delivery": {"kind": "automated", "rate": 1.2, "until": -3300}, "intervals": [["automated", 300, -300, 1.2]]}
+    },
+    {
+      "name": "no act of the loop lately: the automation stays unsaid, a temp basal is a temp",
+      "extras": {"pumpTimeStamp": 30, "iob": 1.0, "baseBasal": 0.8, "tempBasalStart": 300, "tempBasalDurationInMinutes": 60, "tempBasalAbsolute": 2.0, "enactedTimeStamp": 7200},
+      "expect": {"t": 30, "automation": null, "delivery": {"kind": "temp", "rate": 2.0, "until": -3300}}
+    },
+    {
+      "name": "a temp basal already over: the scheduled basal",
+      "extras": {"pumpTimeStamp": 30, "iob": 1.0, "baseBasal": 0.8, "tempBasalStart": 4000, "tempBasalDurationInMinutes": 60, "tempBasalAbsolute": 2.0},
+      "expect": {"t": 30, "delivery": {"kind": "scheduled", "rate": 0.8, "until": null}}
+    },
+    {
+      "name": "a bolus going in: its progress, AAPS's own (an SMB never sends one)",
+      "extras": {"pumpTimeStamp": 20, "iob": 2.0, "baseBasal": 0.8, "progressPercent": 40, "progressStatus": "Delivering 1.60U"},
+      "expect": {"t": 20, "bolus": {"phase": "delivering", "percent": 40}}
+    },
+    {
+      "name": "a bolus at 100%: finished",
+      "extras": {"pumpTimeStamp": 20, "iob": 6.0, "baseBasal": 0.8, "progressPercent": 100},
+      "expect": {"t": 20, "bolus": {"phase": "finished", "percent": 100}}
+    },
+    {
+      "name": "no pump contact yet (pumpTimeStamp 0): no update",
+      "extras": {"pumpTimeStamp": null, "iob": 1.0, "baseBasal": 0.8},
+      "expect": null
+    },
+    {
+      "name": "no pump time at all: no update",
+      "extras": {"iob": 1.0, "baseBasal": 0.8},
+      "expect": null
+    },
+    {
+      "name": "values out of range or of another type are dropped, never guessed",
+      "extras": {"pumpTimeStamp": 30, "iob": 500.0, "baseBasal": 0.8, "pumpBattery": 0, "pumpReservoir": -3.0, "phoneBattery": 140, "progressPercent": 150},
+      "wrongTypes": {"baseBasal": "int"},
+      "expect": {"t": 30, "iob": null, "insulin": null, "battery": null, "controller": null, "bolus": null, "delivery": {"kind": "scheduled", "rate": null, "until": null}}
+    },
+    {
+      "name": "a pump time ahead of the clock or a day old: no update",
+      "extras": {"pumpTimeStamp": -3600, "iob": 1.0},
+      "expect": null
+    }
+  ]
+}

@@ -80,6 +80,46 @@ import Testing
         }
     }
 
+    @Test func kin() {
+        let cases = (doc["kin"] as! J)["cases"] as! [J]
+        #expect(!cases.isEmpty)
+        func ages(_ o: J, _ k: String) -> [Int64] { (o[k] as! [NSNumber]).map { now - $0.int64Value } }
+        func spans(_ o: J) -> [[Int64]] { (o["intervals"] as! [[NSNumber]]).map { $0.map { now - $0.int64Value } } }
+        func feed(_ o: J) -> PumpFeed {
+            var i = info(o["id"] as! String, rank: PumpRank(rawValue: o["rank"] as! String)!)
+            i.system = o["system"] as? String
+            let t = now - i64(o["age"])
+            var st = PumpStatus(t: t)
+            if let a = o["automation"] as? [Any] {
+                st.automation = PumpAutomation(
+                    state: Automation(rawValue: a[0] as! String)!, t: now - (a[1] as! NSNumber).int64Value)
+            }
+            if let u = o["insulin"] as? NSNumber { st.insulin = PumpInsulin(units: u.doubleValue, t: t) }
+            var f = PumpFeed(info: i, status: st)
+            f.iob = ages(o, "iob").map { IobPoint(t: $0, units: 1) }
+            f.doses = ages(o, "doses").map { AutoDose(t: $0, units: 0.1, bolus: true) }
+            f.intervals = spans(o).map { DeliveryInterval(kind: .automated, start: $0[0], end: $0[1], rate: 1) }
+            f.alarms = ages(o, "alarms").map { PumpAlarm(kind: .occlusion, t: $0, cleared: $0) }
+            f.parts = ages(o, "parts").map { PumpPart(kind: .insulin, start: $0) }
+            return f
+        }
+        for c in cases {
+            let name = c["name"] as! String
+            let feeds = (c["feeds"] as! [J]).map(feed)
+            let e = c["expect"] as! J
+            for st in [PumpState.of(now, feeds: feeds), PumpState.of(now, feeds: feeds.reversed())] {
+                #expect(st.source?.id == e["source"] as? String, "\(name)")
+                #expect(st.intervals.map { [$0.start, $0.end!] } == spans(e), "\(name)")
+                #expect(st.iob.map(\.t) == ages(e, "iob"), "\(name)")
+                #expect(st.doses.map(\.t) == ages(e, "doses"), "\(name)")
+                #expect(st.alarms.map(\.t) == ages(e, "alarms"), "\(name)")
+                #expect(st.parts.map(\.start) == ages(e, "parts"), "\(name)")
+                #expect(st.status?.automation?.state.rawValue == e["automation"] as? String, "\(name)")
+                #expect(st.status?.insulin?.units == (e["insulin"] as? NSNumber)?.doubleValue, "\(name)")
+            }
+        }
+    }
+
     var update: PumpUpdate {
         PumpUpdate(
             status: PumpStatus(

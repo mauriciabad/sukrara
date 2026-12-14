@@ -114,11 +114,15 @@ data class PumpCard(
         val alarm: CareLevel? = null,
     )
 
-    /** A bolus going in: delivered of programmed (units). */
+    /** A bolus going in: delivered of programmed (units), or only the share given ([percent], 0–100: AAPS's progress). */
     data class Bolus(
         val delivered: Double,
         val programmed: Double,
-    )
+        val percent: Double? = null,
+    ) {
+        /** The ring's share: the percent said, else delivered of programmed. */
+        val share: Double get() = percent?.let { it / 100.0 } ?: (delivered / kotlin.math.max(programmed, 0.01))
+    }
 
     /**
      * An extended bolus's slow part still going in: its end (epoch s), its whole length (s) and its units (null =
@@ -166,10 +170,12 @@ data class PumpCard(
                 flow = n.rate.flow,
                 usual = n.usual,
                 peak = n.peak,
+                // a bolus with neither its dose nor its share (a follower of AAPS's: the wire carries no share) draws no ring
                 bolus =
-                    b?.takeIf { it.phase == BolusPhase.Starting || it.phase == BolusPhase.Delivering }?.let {
-                        Bolus(it.delivered ?: 0.0, it.programmed ?: 0.0)
-                    },
+                    b
+                        ?.takeIf { it.phase == BolusPhase.Starting || it.phase == BolusPhase.Delivering }
+                        ?.takeIf { it.programmed != null || it.percent != null }
+                        ?.let { Bolus(it.delivered ?: 0.0, it.programmed ?: 0.0, it.percent?.takeIf { _ -> it.programmed == null }) },
                 extended = extended,
                 states = n.overrides.map { o -> state(o.kind, o.since, o.end, n.modes, st.automation?.name) },
                 alarm = n.alarm?.kind,

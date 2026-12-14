@@ -996,6 +996,35 @@ nightscout-connect's own samples and models). Decided for her:
   the pump's maximum (no uploader sends it: Tandem's `maxBasalRate` is parsed by tconnectsync and never uploaded, so
   the fixed-rate dialog says the source doesn't send it); a live bolus (only a `bolusing` flag, no amounts).
 
+**I3, AAPS on the phone (landed, Android: the Mac has no broadcasts):** AAPS's *External Companion Apps* plugin (its
+*Samsung Tizen* before AAPS 4) broadcasts `info.nightscout.androidaps.status` to every app with a receiver for it,
+after each loop and each step of a bolus ([TizenPlugin.kt at AAPS 4.0.1](https://github.com/nightscout/AndroidAPS/blob/9c8787bc00cd6c82cdd8bce87135f9073fd05c6f/plugins/sync/src/androidMain/kotlin/app/aaps/plugins/sync/tizen/TizenPlugin.kt)).
+Sukrara's exported receiver turns it into a pump source of rank *app on the phone*, offline. Decided for her:
+
+- **Goes in:** the pump's last contact (`pumpTimeStamp`, the freshness), active insulin net of the basal with its
+  minus (`iob`, else `bolusIob + basalIob`), the profile's basal and the temp basal running (`tempBasalStart`,
+  `…DurationInMinutes`, `tempBasalAbsolute` or `tempBasalPercent` of `baseBasal`) as the live rate and one interval per
+  run, the reservoir, the pump's and the phone's batteries, and `progressPercent`: the ring fills to AAPS's own share
+  with "40%" in the middle (no amount: the broadcast has none, so none is made up; AAPS never sends it for an SMB, which
+  stays out of the ring as everywhere). *Closed loop* (automatic) while the loop set a temp basal in the last 35 min
+  (`enactedTimeStamp`, Nightscout's AAPS evidence rule); else unsaid.
+- **Left out, with the reason:** `pumpStatus`, `tempBasalString`, `progressStatus` and the profile's name are AAPS's
+  translated texts (a percent profile only as a name), never parsed; the `suggested` / `enacted` JSON is the loop's
+  request (an SMB it asked for, not one it gave), so automatic doses don't come from it; glucose, carbs and the targets
+  aren't the pump's. The running mode, temporary targets, profile switches, SMBs and parts aren't sent at all.
+- **One pump, two sources:** with a Nightscout site of the same AAPS (`PumpSourceInfo.system` `aaps`, contracts/pump
+  README "One pump, two sources"), the hub reads the broadcast while it is fresh and fills from the site only what it
+  doesn't say: the days before it started, the SMBs, modes, running mode, parts and alarms, the status's empty parts;
+  the site is read once the broadcast is old (6 min), the broadcast then fills nothing it already has. Nothing counts
+  twice: every series comes from one of them at a time.
+- **Safety:** the receiver has no permission to ask (AAPS holds none for it, and doesn't share its identity), so it
+  takes the broadcast only while AAPS's own build (or its pump-control build; never AAPSClient, a remote copy with a
+  virtual pump) is installed, reads only typed extras with ranges, and only draws: no alert is quieted by it, nothing
+  of it leaves the phone but what the pump card already shares. It leaves the hub after 6 h of quiet (the plugin off,
+  AAPS removed).
+- **Not yet:** a follower sees AAPS's bolus without its share (sharing format 4 carries amounts only); a pod's
+  reservoir from the broadcast is the number AAPS sends (its site badge waits for the Nightscout site's pod events).
+
 **H1, the card guide (landed, for everyone; the pump's items for pump users):** [`contracts/guide/guide.json`](../contracts/guide/guide.json)
 is THE guide: its sections, items (the card part each picture draws, its width, *pump*) and their sentences in English
 and Spanish. Android (Settings › *Card guide*, `:core:graph` `Guide`, `:feature:settings` `guide/GuidePage.kt`), the

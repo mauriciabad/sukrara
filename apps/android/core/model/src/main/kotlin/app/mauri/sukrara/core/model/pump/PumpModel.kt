@@ -326,6 +326,11 @@ data class PumpBolus(
     val ended: BolusEnd? = null,
     val t: Long,
     val meal: MealSize? = null,
+    /**
+     * The share given so far (0–100) when the source says only that (AAPS's `progressPercent`): [delivered] and
+     * [programmed] stay null.
+     */
+    val percent: Double? = null,
 )
 
 /** A meal announced by size, not grams (iLet, Medtrum, Diabeloop): less, usual or more than she usually eats. */

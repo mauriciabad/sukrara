@@ -351,6 +351,7 @@
     <string name="pump_ago">hace %1$s</string>
     <string name="pump_just_now">ahora mismo</string>
     <string name="pump_source_carelink">CareLink</string>
+    <string name="pump_source_aaps">AAPS en este teléfono</string>
     <string name="pump_set">Equipo</string>
     <string name="pump_pod">Pod</string>
     <string name="pump_set_none">Aún no has anotado ningún cambio de equipo</string>

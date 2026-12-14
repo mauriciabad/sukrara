@@ -15,6 +15,7 @@ import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * An opaque sRGB colour in 0…1 doubles: the shape's colours are worked out unrounded (the same arithmetic as the Mac's
@@ -314,6 +315,7 @@ internal data class PumpFace(
             val bolusHere = live && p.bolus != null && OverrideKind.Bolus !in shown
             val extHere = live && !bolusHere && p.extended != null && OverrideKind.Extended !in shown
             val ringed = bolusHere || extHere
+            val pctBolus = p.bolus?.percent
             // the state shows in its own slot; only when no slot beside shows a pump state is the shape alone
             val alone = (shown - OverrideKind.Treatment).isEmpty()
             val stateFill = (paused || stopped) && alone
@@ -351,7 +353,7 @@ internal data class PumpFace(
                 }
             val ring =
                 when {
-                    bolusHere -> p.bolus?.let { it.delivered / max(it.programmed, 0.01) }
+                    bolusHere -> p.bolus?.share
                     extHere -> p.extended?.let { max(0L, it.end - now).toDouble() / max(it.length, 60L) }
                     else -> null
                 }
@@ -359,11 +361,17 @@ internal data class PumpFace(
             val main =
                 when {
                     missing -> "--"
+
+                    // only its share said (AAPS): the share, nothing under it
+                    bolusHere && pctBolus != null -> w.pumpPercent(pctBolus.roundToInt())
+
                     bolusHere -> "%.1f".format(Locale.ROOT, p.bolus?.delivered ?: 0.0).replace('.', sep)
+
                     else -> PumpAmount.of(iob, locale)
                 }
             val word =
                 when {
+                    bolusHere && pctBolus != null -> null
                     bolusHere -> p.bolus?.let { w.pumpOf(PumpAmount.units(it.programmed, locale)) }
                     stale -> w.pumpAgo(age)
                     missing -> w.pumpNoData
@@ -372,7 +380,7 @@ internal data class PumpFace(
                 }
             var under =
                 when {
-                    word != null || !live -> null
+                    word != null || !live || (bolusHere && pctBolus != null) -> null
                     holding || paused || stopped -> PumpAmount.rate(0.0, locale)
                     else -> rate?.let { PumpAmount.rate(it, locale) }
                 }

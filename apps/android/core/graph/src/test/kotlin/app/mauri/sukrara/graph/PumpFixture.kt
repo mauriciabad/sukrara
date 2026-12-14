@@ -25,7 +25,10 @@ internal object PumpFixture {
         c: JsonObject,
         now: Long,
     ): PumpCard {
-        val b = (c["bolus"] as? JsonArray)?.let { PumpCard.Bolus(it[0].double()!!, it[1].double()!!) }
+        val b = (
+            (c["bolus"] as? JsonArray)?.let { PumpCard.Bolus(it[0].double()!!, it[1].double()!!) }
+                ?: c["bolusPercent"]?.double()?.let { PumpCard.Bolus(0.0, 0.0, it) }
+        )
         val e = (c["extended"] as? JsonArray)?.let { PumpCard.Extended(now + it[0].long()!!, it[1].long()!!, it.getOrNull(2)?.double()) }
         return PumpCard(
             t = now - (c["age"].long() ?: 60L),

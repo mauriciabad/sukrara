@@ -1128,10 +1128,13 @@
     <string name="st_sensor_status_warming_pump">Warming up · MiniMed Mobile says when it\'s ready</string>
     <string name="st_pump_title">Insulin pump</string>
     <string name="st_overview_pump">Active insulin, badges, the chart</string>
-    <string name="st_pump_keywords">pump, insulin pump, active insulin, IOB, basal, drop, cookie</string>
+    <string name="st_pump_keywords">pump, insulin pump, active insulin, IOB, basal, drop, cookie, AAPS</string>
     <string name="st_pump_user">I use an insulin pump</string>
     <string name="st_pump_user_off">On: the card shows your pump\'s active insulin, its state and its parts once its data comes to Sukrara.</string>
     <string name="st_pump_no_source">No pump linked yet: these settings apply once its data comes to Sukrara.</string>
+    <!-- AAPS on this phone (docs/54 I3): its plugin's name as AAPS 4 shows it, untranslated -->
+    <string name="st_pump_aaps_off">Using AAPS? Turn on its External Companion Apps plugin: your pump shows here, even without internet.</string>
+    <string name="st_pump_aaps_on">Your pump comes from AAPS on this phone, through its External Companion Apps plugin.</string>
     <string name="st_pump_active">Active insulin</string>
     <string name="st_pump_shape">Shape</string>
     <string name="st_pump_shape_drop">Drop</string>

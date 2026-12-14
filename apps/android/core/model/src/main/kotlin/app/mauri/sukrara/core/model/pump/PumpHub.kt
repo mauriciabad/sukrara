@@ -275,6 +275,92 @@ object PumpHistory {
     }
 }
 
+/**
+ * One pump read by two sources (contracts/pump/README.md "One pump, two sources"; cases/hub.json `kin`): AAPS's broadcast
+ * on this phone and the Nightscout site it uploads to ([PumpSourceInfo.system]). The hub reads one of them ([PumpPick]);
+ * its kin only fills what the read one doesn't say, so nothing counts twice: the kin's rows from before the read source's
+ * first insulin row ([PumpHistory.cut]: the history it has had no time to gather), a series the read source has no row
+ * of at all (AAPS's broadcast sends no automatic dose, mode or part) whole, and its status's empty parts.
+ */
+object PumpKin {
+    fun same(
+        a: PumpFeed,
+        b: PumpFeed,
+    ): Boolean = a.info.system != null && a.info.system == b.info.system
+
+    /** [read] with its [kin]'s rows and status parts where it says none. */
+    fun with(
+        read: PumpFeed,
+        kin: List<PumpFeed>,
+    ): PumpFeed {
+        if (kin.isEmpty()) return read
+        val cut = PumpHistory.cut(read) ?: Long.MAX_VALUE
+
+        fun <T> fill(
+            own: List<T>,
+            all: (PumpFeed) -> List<T>,
+            t: (T) -> Long,
+        ): List<T> {
+            val theirs = kin.flatMap(all)
+            return if (own.isEmpty()) theirs.sortedBy(t) else (theirs.filter { t(it) < cut } + own).sortedBy(t)
+        }
+
+        fun ends(end: Long?) = end?.let { minOf(it, cut) } ?: cut
+        val intervals =
+            if (read.intervals.isEmpty()) {
+                kin.flatMap { it.intervals }.sortedBy { it.start }
+            } else {
+                (
+                    kin.flatMap { it.intervals }.filter { it.start < cut }.map {
+                        if (it.end != null &&
+                            it.end <= cut
+                        ) {
+                            it
+                        } else {
+                            it.copy(end = ends(it.end))
+                        }
+                    } +
+                        read.intervals
+                ).sortedBy { it.start }
+            }
+        val other = kin.mapNotNull { it.status }.maxByOrNull { it.t }
+        return read.copy(
+            status = read.status?.let { s -> other?.let { status(s, it) } ?: s },
+            iob = fill(read.iob, { it.iob }, { it.t }),
+            doses = fill(read.doses, { it.doses }, { it.t }),
+            intervals = intervals,
+            modes = fill(read.modes, { it.modes }, { it.start }),
+            parts = fill(read.parts, { it.parts }, { it.start }),
+            alarms = fill(read.alarms, { it.alarms }, { it.t }),
+            maxBasal = read.maxBasal ?: kin.firstNotNullOfOrNull { it.maxBasal },
+            boluses = fill(read.boluses, { it.boluses }, { it.t }),
+        )
+    }
+
+    /** The read status, its empty parts from the kin's; the automation said last (a running mode beats no word). */
+    private fun status(
+        s: PumpStatus,
+        k: PumpStatus,
+    ): PumpStatus {
+        val a = s.automation
+        val b = k.automation
+        val automation =
+            when {
+                a == null || a.state == Automation.Unknown -> b?.takeIf { it.state != Automation.Unknown } ?: a ?: b
+                b == null || b.state == Automation.Unknown -> a
+                else -> if (b.t > a.t) b else a
+            }
+        return s.copy(
+            model = s.model ?: k.model,
+            automation = automation,
+            insulin = s.insulin ?: k.insulin,
+            battery = s.battery ?: k.battery,
+            controller = s.controller ?: k.controller,
+            alarm = s.alarm ?: k.alarm,
+        )
+    }
+}
+
 /** The pump logic's settings: S1 makes them settings; until then the defaults (docs/54 A2). */
 data class PumpParams(
     /** The rate's window, minutes. */
@@ -367,7 +453,8 @@ data class PumpState(
             val read = PumpPick.pick(now, feeds) ?: return None
             val order =
                 feeds.sortedWith(compareBy<PumpFeed> { it !== read }.thenBy { it.info.rank.ordinal }).map { it.info.id }
-            val f = PumpHistory.under(read, feeds.filter { it.info.rank == PumpRank.Imported })
+            val kin = PumpKin.with(read, feeds.filter { it !== read && it.info.rank != PumpRank.Imported && PumpKin.same(it, read) })
+            val f = PumpHistory.under(kin, feeds.filter { it.info.rank == PumpRank.Imported })
             return PumpState(
                 f.info,
                 f.status,

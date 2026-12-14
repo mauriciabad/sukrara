@@ -17,6 +17,7 @@ import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.data.userUnlocked
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.graph
+import app.mauri.sukrara.integrations.aaps.AapsReceiver
 import app.mauri.sukrara.monitor.MonitoringService
 import app.mauri.sukrara.monitor.alerts.AlertChannels
 import app.mauri.sukrara.monitor.service.StartReason
@@ -69,6 +70,7 @@ object DebugFakes {
             PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
             PREFIX + "HISTORY_BENCH" to HistoryBench::run,
             PREFIX + "PUMP" to ::pump,
+            PREFIX + "AAPS" to ::aaps,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */
@@ -139,6 +141,23 @@ object DebugFakes {
             if (on) graph.source.update { if (it.spec == null) SourceRecord.of(SourceSpec.YourSensor) else it }
             context.stopService(Intent(context, MonitoringService::class.java))
             graph.monitor.starter.start(StartReason.App)
+        }
+    }
+
+    /**
+     * `AAPS` with AAPS's own extras (`--el pumpTimeStamp <ms> --ed iob 2.4 --ei progressPercent 40 …`, typed as AAPS puts
+     * them, docs/53 §3.2): AAPS's broadcast as the receiver takes it, without the AAPS-installed check (no AAPS on an
+     * emulator). Logs the hub's state (tag SukraraDebug, "AAPS hub: …").
+     */
+    private fun aaps(
+        context: Context,
+        intent: Intent,
+    ) {
+        AapsReceiver.take(intent)
+        val graph = context.graph
+        graph.scope.launch {
+            kotlinx.coroutines.delay(500)
+            Log.i("SukraraDebug", "AAPS hub: " + SyntheticPump.describe(graph.monitor.pumpHub.state.value, graph.clock.now().epochSecond))
         }
     }
 

@@ -81,6 +81,8 @@ public struct CardWords: Sendable {
         let stopped, pauseOver, paused, extended, limited, manual, more, less, sleep: String
         /// "Bolus going in, 3.0 of 6.5 units".
         let bolus: @Sendable (_ count: String, _ dose: String) -> String
+        /// "Bolus going in, 40%": a source that says only its share (AAPS).
+        let bolusShare: @Sendable (_ share: String) -> String
         /// "1.6 units still to come".
         let toCome: @Sendable (_ units: String) -> String
         /// "Insulin paused, 40 min left" (`one`: a single unit, "queda 1 min").
@@ -175,6 +177,7 @@ public struct CardWords: Sendable {
             stopped: "Insulin stopped by the pump", pauseOver: "Pause over, insulin stopped", paused: "Insulin paused",
             extended: "Extended bolus", limited: "Automation limited", manual: "Manual mode", more: "More insulin",
             less: "Less insulin", sleep: "Sleep", bolus: { "Bolus going in, \($0) of \($1)" },
+            bolusShare: { "Bolus going in, \($0)" },
             toCome: { "\($0) still to come" }, left: { head, left, _ in "\(head), \(left) left" },
             since: { "\($0) for \($1)" }, rate: { "\($0) per hour" }, old: "old pump data",
             noData: "No pump data"),
@@ -241,7 +244,8 @@ public struct CardWords: Sendable {
             stopped: "Insulina detenida por la bomba", pauseOver: "Pausa terminada, insulina detenida",
             paused: "Insulina en pausa", extended: "Bolo extendido", limited: "Automatización limitada",
             manual: "Modo manual", more: "Más insulina", less: "Menos insulina", sleep: "Sueño",
-            bolus: { "Bolo en curso, \($0) de \($1)" }, toCome: { "\($0) por llegar" },
+            bolus: { "Bolo en curso, \($0) de \($1)" }, bolusShare: { "Bolo en curso, \($0)" },
+            toCome: { "\($0) por llegar" },
             left: { "\($0), \(queda($2)) \($1)" }, since: { "\($0) desde hace \($1)" }, rate: { "\($0) por hora" },
             old: "datos de la bomba antiguos", noData: "Sin datos de la bomba"),
         unit: ("miligramos por decilitro", "milimoles por litro"),
@@ -582,7 +586,8 @@ enum A11y {
         switch face.ringKind {
         case .bolus:
             ring = p.bolus.map { b in
-                s.bolus(
+                if let pct = b.percent { return s.bolusShare(w.floor.percent("\(Int(pct.rounded()))")) }
+                return s.bolus(
                     w.decimal(String(format: "%.1f", b.delivered)), units(PumpAmount.of(b.programmed, locale: w.locale))
                 )
             }
@@ -610,7 +615,9 @@ enum A11y {
         case .stopped: title = p.stopped
         case .pauseOver: title = p.pauseOver
         case .paused: title = p.paused
-        case .bolus: return w.sentence(p.bolus(s.detail ?? s.main, units(s.dose ?? "")))
+        case .bolus:
+            return w.sentence(
+                s.dose.map { p.bolus(s.detail ?? s.main, units($0)) } ?? p.bolusShare(s.detail ?? s.main))
         case .extended: title = p.extended
         case .limited: title = p.limited
         case .manual: title = p.manual

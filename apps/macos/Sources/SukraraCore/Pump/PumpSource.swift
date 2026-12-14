@@ -70,10 +70,13 @@ public struct PumpSourceInfo: Hashable, Sendable, Codable {
     public var delayS: Int64
     /// The automatic boluses' own window for the rate (Control-IQ's 60 min), nil = the rate's window.
     public var bolusWindowMin: Int?
+    /// The loop system it reads (`aaps`), nil = its own: two sources of one system are one pump (contracts/pump/README.md
+    /// "One pump, two sources").
+    public var system: String?
 
     public init(
         id: String, model: String?, algorithm: PumpAlgorithm, caps: PumpCaps, rank: PumpRank, everyS: Int64,
-        delayS: Int64, bolusWindowMin: Int? = nil
+        delayS: Int64, bolusWindowMin: Int? = nil, system: String? = nil
     ) {
         self.id = id
         self.model = model
@@ -83,6 +86,7 @@ public struct PumpSourceInfo: Hashable, Sendable, Codable {
         self.everyS = everyS
         self.delayS = delayS
         self.bolusWindowMin = bolusWindowMin
+        self.system = system
     }
 }
 

@@ -135,6 +135,11 @@ internal object PumpSlots {
 
             OverrideKind.Bolus -> {
                 val b = p.bolus ?: return null
+                // only its share said (AAPS): the share, no dose
+                b.percent?.let { pct ->
+                    val share = w.pumpPercent(pct.roundToInt())
+                    return PumpSlot(s.kind, b.share.coerceIn(0.001, 1.0), share, "", share)
+                }
                 val sep = DecimalFormatSymbols.getInstance(w.locale).decimalSeparator
                 val count = "%.1f".format(Locale.ROOT, b.delivered).replace('.', sep)
                 val dose = PumpAmount.units(b.programmed, w.locale)

@@ -383,6 +383,7 @@
     <string name="pump_ago">%1$s ago</string>
     <string name="pump_just_now">just now</string>
     <string name="pump_source_carelink">CareLink</string>
+    <string name="pump_source_aaps">AAPS on this phone</string>
     <string name="pump_set">Set</string>
     <string name="pump_pod">Pod</string>
     <string name="pump_set_none">No set change logged yet</string>

@@ -307,4 +307,67 @@ class PumpHubContractTest {
             }
         }
     }
+
+    @Test
+    fun kin() {
+        val cases =
+            doc
+                .getValue("kin")
+                .jsonObject
+                .getValue("cases")
+                .jsonArray
+                .map { it.jsonObject }
+
+        fun ages(
+            o: JsonObject,
+            k: String,
+        ) = o.getValue(k).jsonArray.map { now - it.jsonPrimitive.long }
+
+        fun spans(o: JsonObject) =
+            o
+                .getValue("intervals")
+                .jsonArray
+                .map { it.jsonArray }
+                .map { now - it[0].jsonPrimitive.long to now - it[1].jsonPrimitive.long }
+
+        fun feed(o: JsonObject): PumpFeed {
+            val info = info(o.str("id")!!, PumpRank.of(o.str("rank"))!!).copy(system = o.str("system"))
+            val automation =
+                o["automation"]?.jsonArray?.let { a ->
+                    PumpAutomation(Automation.of(a[0].jsonPrimitive.content)!!, t = now - a[1].jsonPrimitive.long)
+                }
+            val insulin = o["insulin"]?.jsonPrimitive?.double?.let { PumpInsulin(it, t = now - o.l("age")) }
+            return PumpFeed(
+                info,
+                status = PumpStatus(now - o.l("age"), automation = automation, insulin = insulin),
+                iob = ages(o, "iob").map { IobPoint(it, 1.0) },
+                doses = ages(o, "doses").map { AutoDose(it, 0.1, bolus = true) },
+                intervals = spans(o).map { (s, e) -> DeliveryInterval(DeliveryKind.Automated, s, e, rate = 1.0) },
+                alarms = ages(o, "alarms").map { PumpAlarm(AlarmKind.Occlusion, t = it, cleared = it) },
+                parts = ages(o, "parts").map { PumpPart(PartKind.Insulin, start = it) },
+            )
+        }
+        for (c in cases) {
+            val name = c.str("name")
+            val feeds = c.getValue("feeds").jsonArray.map { feed(it.jsonObject) }
+            val e = c.getValue("expect").jsonObject
+            for (st in listOf(PumpState.of(now, feeds), PumpState.of(now, feeds.reversed()))) {
+                assertEquals(name, e.str("source"), st.source?.id)
+                assertEquals(name, spans(e), st.intervals.map { it.start to it.end })
+                assertEquals(name, ages(e, "iob"), st.iob.map { it.t })
+                assertEquals(name, ages(e, "doses"), st.doses.map { it.t })
+                assertEquals(name, ages(e, "alarms"), st.alarms.map { it.t })
+                assertEquals(name, ages(e, "parts"), st.parts.map { it.start })
+                assertEquals(
+                    name,
+                    e.str("automation"),
+                    st.status
+                        ?.automation
+                        ?.state
+                        ?.id,
+                )
+                assertEquals(name, e["insulin"]?.takeIf { it != JsonNull }?.jsonPrimitive?.double, st.status?.insulin?.units)
+            }
+        }
+    }
 }

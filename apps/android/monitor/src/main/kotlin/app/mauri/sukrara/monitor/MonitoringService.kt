@@ -16,6 +16,7 @@ import android.util.Log
 import android.view.WindowManager
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.NotificationIcon
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.graph.ClockText
@@ -174,6 +175,10 @@ class MonitoringService : Service() {
                         // a source that reads a pump too (Nightscout): its pump feeds the pump hub while it runs
                         (source as? PumpSourcing)?.let { ps ->
                             launch { ps.pumps.collectLatest { p -> p?.let { m.pumpHub.attach(it) } } }
+                        }
+                        // her pump app on this phone (AAPS's broadcast) while it speaks: her glucose only
+                        if (role?.person == Person.Yours) {
+                            launch { m.phonePumps.collectLatest { p -> p?.let { m.pumpHub.attach(it) } } }
                         }
                         m.hubImpl.attach(source)
                     }

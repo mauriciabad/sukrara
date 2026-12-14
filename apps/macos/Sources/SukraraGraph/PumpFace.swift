@@ -226,25 +226,30 @@ struct PumpFace: Equatable {
             missing ? .dashed : ringed ? .ring : hollow ? .band : lowFade ? .fade : .none
         let ring: Double? =
             bolusHere
-            ? p.bolus.map { $0.delivered / max($0.programmed, 0.01) }
+            ? p.bolus.map(\.share)
             : extHere ? p.extended.map { Double(max(0, $0.end - now)) / Double(max($0.length, 60)) } : nil
+        // only its share said (AAPS): the share, nothing under it
+        let pctBolus = bolusHere ? p.bolus?.percent : nil
+        let count: String? =
+            bolusHere
+            ? p.bolus.map {
+                String(format: "%.1f", $0.delivered).replacingOccurrences(
+                    of: ".", with: w.locale.decimalSeparator ?? ".")
+            } : nil
         let main =
             missing
             ? "--"
-            : bolusHere
-                ? p.bolus.map {
-                    String(format: "%.1f", $0.delivered).replacingOccurrences(
-                        of: ".", with: w.locale.decimalSeparator ?? ".")
-                }
-                    ?? "" : PumpAmount.of(iob, locale: w.locale)
+            : pctBolus.map { w.floor.percent("\(Int($0.rounded()))") } ?? count ?? PumpAmount.of(iob, locale: w.locale)
         let word: String? =
-            bolusHere
-            ? p.bolus.map { w.drawn.pumpOf(PumpAmount.units($0.programmed, locale: w.locale)) }
-            : stale
-                ? w.drawn.pumpAgo(w.duration(TimeInterval(age)))
-                : missing ? w.drawn.pumpNoData : stopped && alone ? w.drawn.pumpStopped : nil
+            pctBolus != nil
+            ? nil
+            : bolusHere
+                ? p.bolus.map { w.drawn.pumpOf(PumpAmount.units($0.programmed, locale: w.locale)) }
+                : stale
+                    ? w.drawn.pumpAgo(w.duration(TimeInterval(age)))
+                    : missing ? w.drawn.pumpNoData : stopped && alone ? w.drawn.pumpStopped : nil
         var rate: String? =
-            word == nil && live
+            word == nil && live && pctBolus == nil
             ? (holding || paused || stopped
                 ? PumpAmount.rate(0, locale: w.locale)
                 : p.rate.map { PumpAmount.rate($0, locale: w.locale) })

@@ -50,6 +50,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -108,6 +109,8 @@ data class PumpUi(
     /** *Show icons* and each state's own switch as stored (kept while the icons are off). */
     val iconsOn: Boolean = true,
     val iconKinds: Set<FloorKind> = PumpLook.ICONS,
+    /** Every pump source the hub holds (`PumpState.attached`): AAPS's broadcast among them once it spoke. */
+    val attached: List<String> = emptyList(),
 ) {
     /** The page's rows show: a pump is linked, or she says she uses one. */
     val on: Boolean get() = source != null || user
@@ -183,6 +186,7 @@ class PumpViewModel(
                 readOnly = ro,
                 iconsOn = iconsOn,
                 iconKinds = kinds,
+                attached = state.attached,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -354,6 +358,12 @@ fun PumpContent(
                     note = stringResource(if (ui.user) R.string.st_pump_no_source else R.string.st_pump_user_off),
                 )
             }
+        }
+        // AAPS on this phone: how to bring its pump here, then where it comes from (docs/54 I3)
+        val aaps = rememberAapsInstalled()
+        when {
+            ui.source?.id == AapsSystem.ID -> FooterText(stringResource(R.string.st_pump_aaps_on))
+            aaps && AapsSystem.ID !in ui.attached -> FooterText(stringResource(R.string.st_pump_aaps_off))
         }
         if (!ui.on) return@SettingsPage
 
@@ -775,4 +785,26 @@ fun PumpBandsContent(
         }
         FooterText(stringResource(R.string.st_pump_bands_footer))
     }
+}
+
+/** One of AAPS's builds is on this phone (its broadcast can bring the pump), looked up off the main thread. */
+@Composable
+private fun rememberAapsInstalled(): Boolean {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        on =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                AapsSystem.PACKAGES.any { pkg ->
+                    runCatching {
+                        ctx.packageManager.getApplicationInfo(
+                            pkg,
+                            android.content.pm.PackageManager.ApplicationInfoFlags
+                                .of(0),
+                        )
+                    }.isSuccess
+                }
+            }
+    }
+    return on
 }
