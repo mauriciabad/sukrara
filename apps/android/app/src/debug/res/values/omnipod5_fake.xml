@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Debug builds only: the OMNIPOD command's stand-in for Omnipod 5 (DebugFakes.omnipod). Our own words under the
+     resource names Omnipod 5 uses (core:model Omnipod5Read), so the reader loads them by name from this build exactly as
+     it loads Omnipod 5's: none of them are Omnipod's texts. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="debug_omnipod5_channel">Omnipod 5 stand-in (debug)</string>
+    <string name="status_bar_notification">%1$s · active insulin %2$s U</string>
+    <string name="status_bar_automated_mode">Auto (stand-in)</string>
+    <string name="status_bar_limited_mode">Limited (stand-in)</string>
+    <string name="status_bar_manual_mode">Manual (stand-in)</string>
+    <string name="status_bar_no_active_pod">No pod (stand-in)</string>
+    <string name="hypo_protect_is_active">Exercise on (stand-in)</string>
+    <string name="occlusion_alarm">Pod blocked (stand-in)</string>
+    <string name="pod_expired">Pod past its time (stand-in)</string>
+    <string name="pod_expired_text">Swap the pod (stand-in).</string>
+    <string name="low_reservoir">Pod running low (stand-in)</string>
+    <string name="exit_cl_title_1">Auto paused (stand-in)</string>
+    <string name="nav_menu_resume_insulin">Insulin pause over (stand-in)</string>
+    <string name="high_glucose">Glucose high (stand-in)</string>
+    <string name="turn_bluetooth_on_title">Bluetooth needed (stand-in)</string>
+</resources>

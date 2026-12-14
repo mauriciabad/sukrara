@@ -192,6 +192,8 @@ class SettingsPagesTest {
             "pump.setOwnDays",
             "pump.setNew",
             "pump.setDefault",
+            // Settings › Insulin pump › Omnipod 5 (:integrations' page, docs/54 I4)
+            "pump.omnipod5",
         ) + SettingsSpec.SETTINGS.map { it.id }.filter { it.startsWith("pens.") || it.startsWith("apps.") } +
             setOf("healthConnect.on")
 

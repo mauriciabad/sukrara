@@ -539,7 +539,7 @@
     <string name="in_lv_send_again_title">Send to LibreView again?</string>
     <string name="in_lv_send_again_text">First, in the Libre app, sign out and sign in again with the same account. Once LibreLinkUp gets your glucose again, Sukrara sends your treatments again, and stops again if the Libre app does.</string>
     <string name="in_lv_send_again">Send again</string>
-    <string name="in_minimed_listener">MiniMed Mobile\'s glucose</string>
+    <string name="in_minimed_listener">MiniMed Mobile and Omnipod 5</string>
     <string name="in_minimed_report_subject">Sukrara can\'t read MiniMed Mobile %1$s</string>
     <string name="in_minimed_read_notification">Read MiniMed Mobile\'s notification</string>
     <string name="in_minimed_read_on">Offline, about 1 min late. Off: CareLink alone</string>
@@ -652,4 +652,28 @@
     <string name="in_mt_sign_in_failed">Couldn\'t reach EasyView</string>
     <string name="in_mt_sign_in_wait">EasyView asked to wait: try again later</string>
     <string name="in_mt_footer">Read the way EasyFollow reads it. Boluses aren\'t shown: EasyView doesn\'t say which were automatic.</string>
+    <!-- Settings › Insulin pump › Omnipod 5 (docs/54 I4, #292): Omnipod 5's notification read on this phone -->
+    <string name="in_op5_title" translatable="false">Omnipod 5</string>
+    <string name="in_op5_intro">Shows your Omnipod 5 on the card from its notifications on this phone: the mode, active insulin and its alarms. Offline.</string>
+    <string name="in_op5_read">Read Omnipod 5\'s notifications</string>
+    <string name="in_op5_read_on">On: your pump shows on the card, wherever your glucose comes from.</string>
+    <string name="in_op5_read_off">Off: Sukrara doesn\'t look at Omnipod 5.</string>
+    <string name="in_op5_state">Status</string>
+    <string name="in_op5_state_missing">Omnipod 5 isn\'t on this phone</string>
+    <string name="in_op5_state_access">Needs notification access</string>
+    <string name="in_op5_state_changed">Can\'t read Omnipod 5 %1$s: its texts changed</string>
+    <string name="in_op5_state_connecting">Connecting…</string>
+    <string name="in_op5_state_waiting">Waiting for Omnipod 5\'s status notification</string>
+    <!-- %1$s = what it read ("Automated Mode · 0.85 U active"), %2$s = when ("3 minutes ago") -->
+    <string name="in_op5_state_read">%1$s · %2$s</string>
+    <!-- %1$s = Omnipod 5's own mode word, %2$s = units -->
+    <string name="in_op5_mode_iob">%1$s · %2$s U active</string>
+    <string name="in_op5_no_pod">No active Pod</string>
+    <string name="in_op5_alarm">Alarm showing</string>
+    <string name="in_op5_access">Notification access</string>
+    <string name="in_op5_access_on">Allowed. Turned off on Android\'s page</string>
+    <string name="in_op5_access_off">Allow it: Sukrara reads only MiniMed Mobile and Omnipod 5</string>
+    <string name="in_op5_access_restricted">Android blocks it for apps installed from a file: in App info, ⋮ › Allow restricted settings first</string>
+    <string name="in_op5_open">Open Omnipod 5</string>
+    <string name="in_op5_footer">Built from Omnipod 5\'s own texts, not yet checked with a real Omnipod 5. Omnipod 5 stays the one to trust.</string>
 </resources>

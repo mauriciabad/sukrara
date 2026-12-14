@@ -1,0 +1,3583 @@
+{
+ "_about": [
+  "THE Omnipod 5 notification reader (#292; docs/53 3.4.1, docs/50 'In Sukrara' I4): one post of Omnipod 5",
+  "(com.insulet.myblue.pdm) on this phone -> what it says. Run by Android Omnipod5ReadTest (:core:model). Written",
+  "by generate.py, THE reference. 'status' / 'modes' / 'activity' / 'names' / 'advisories': the app's string",
+  "resources the reader loads by name from the installed app, in every language it carries, and what each is.",
+  "'words': those texts from Omnipod 5 4.1.0's own resources (EN, ES = the US Spanish, DE, FR), not yet seen live.",
+  "'vocabulary': every language through 'norm' (a no-break space as a space, spaces squashed, lower case); a title",
+  "or mode word two meanings share is dropped. The rule: a title that is a status format (its %1$s a mode word,",
+  "%2$s active insulin, any script's digits, '.' or ',') or a mode word alone -> STATUS (NO_POD for 'no active",
+  "Pod'), 'partly' naming what wasn't read; the text equal to 'Activity is ON' -> activity. Else a known title:",
+  "GLUCOSE / INFO (no pump alarm), or ALARM with its kind, where a title both a hazard and an advisory carries",
+  "(Pod Expired, Pod Shut-Off) is 'other' with the advisory's body or none. Anything else -> NOT_RECOGNISED: a",
+  "generic pump alarm ('other') when not ongoing, nothing when ongoing. Every post not read whole writes its",
+  "diagnostic line (channel id, title, text, digits masked). Channel ids, the ongoing flag and when an alarm's post",
+  "goes are unknown until a capture."
+ ],
+ "source": "Omnipod 5 4.1.0's resources (aapt2 dump of the string table; com.insulet.myblue.pdm)",
+ "status": "status_bar_notification",
+ "modes": {
+  "status_bar_automated_mode": "automated",
+  "status_bar_limited_mode": "limited",
+  "status_bar_manual_mode": "manual",
+  "status_bar_no_active_pod": "no_pod"
+ },
+ "activity": "hypo_protect_is_active",
+ "names": {
+  "occlusion_alarm": "occlusion",
+  "pod_alarm": "delivery_stopped",
+  "pod_expired": "pod_expired",
+  "pod_shut_off": "delivery_stopped",
+  "nav_menu_resume_insulin": "delivery_stopped",
+  "low_reservoir": "insulin_low",
+  "low_pod_insulin_reminder_title": "insulin_low",
+  "exit_cl_title_1": "automation_exit",
+  "missed_egvs_title": "sensor_signal",
+  "cgm_missing_values": "sensor_signal",
+  "pdm_alarm": "other",
+  "data_corruption_alarm": "other",
+  "system_alarm": "other",
+  "below_threshold_title": "glucose",
+  "check_bg_header": "glucose",
+  "high_glucose": "glucose",
+  "low_glucose": "glucose",
+  "app_use_blocked_title": "info",
+  "device_has_been_modified_title": "info",
+  "device_not_compatible_title": "info",
+  "do_not_disturb_needed_title": "info",
+  "exact_alarms_needed_title": "info",
+  "network_connection_required_title": "info",
+  "network_connection_required_for_app_updates_title": "info",
+  "new_update_available": "info",
+  "update_software_title": "info",
+  "not_enough_storage_title": "info",
+  "os_compatibility_not_tested_header": "info",
+  "timezone_change_attention": "info",
+  "os_update_available": "info",
+  "stop_battery_optimization_title": "info",
+  "turn_bluetooth_on_title": "info",
+  "turn_notifications_on_title": "info",
+  "update_time_zone_title": "info",
+  "no_pod_title": "info",
+  "pod_expiration_title": "info",
+  "pod_expiration_hrs_reminder_title": "info",
+  "missed_bolus_title": "info",
+  "bolus_bg_check_title": "info",
+  "custom_bg_check_title": "info",
+  "pod_bg_check_title": "info",
+  "sensor_ending_title": "info",
+  "cgm_communication_not_available_title": "info",
+  "notification_initialization_string": "info",
+  "notification_policy_access_string": "info",
+  "system_message_notification_restorer_string": "info"
+ },
+ "advisories": {
+  "pod_expired": [
+   "pod_expired_text"
+  ],
+  "pod_shut_off": [
+   "auto_off_text_lockscreen"
+  ]
+ },
+ "words": {
+  "en": {
+   "status_bar_automated_mode": "Automated Mode",
+   "status_bar_limited_mode": "Limited",
+   "status_bar_manual_mode": "Manual Mode",
+   "status_bar_no_active_pod": "No active Pod",
+   "occlusion_alarm": "Blockage Detected",
+   "pod_alarm": "Pod Error",
+   "pod_expired": "Pod Expired",
+   "pod_shut_off": "Pod Shut-Off",
+   "nav_menu_resume_insulin": "Start Insulin",
+   "low_reservoir": "Low Pod Insulin",
+   "low_pod_insulin_reminder_title": "Low Pod Insulin",
+   "exit_cl_title_1": "Automated Delivery Restriction",
+   "missed_egvs_title": "Missing Sensor Values",
+   "cgm_missing_values": "Missing Sensor Values",
+   "pdm_alarm": "Omnipod 5 App error",
+   "data_corruption_alarm": "Omnipod 5 App memory corruption",
+   "system_alarm": "System Error",
+   "below_threshold_title": "Urgent Low Glucose",
+   "check_bg_header": "Check blood glucose",
+   "high_glucose": "High Glucose",
+   "low_glucose": "Low Glucose",
+   "app_use_blocked_title": "App use blocked",
+   "device_has_been_modified_title": "Device has been modified",
+   "device_not_compatible_title": "Device not compatible",
+   "do_not_disturb_needed_title": "Turn Do Not Disturb access ON",
+   "exact_alarms_needed_title": "Turn Alarms & Reminders ON",
+   "network_connection_required_title": "Connect to a wireless network",
+   "network_connection_required_for_app_updates_title": "Connect to a wireless network",
+   "new_update_available": "Update Omnipod 5",
+   "update_software_title": "Update Omnipod 5",
+   "not_enough_storage_title": "Not enough storage",
+   "os_compatibility_not_tested_header": "Attention",
+   "timezone_change_attention": "Attention",
+   "os_update_available": "Update OS",
+   "stop_battery_optimization_title": "Stop optimizing battery usage",
+   "turn_bluetooth_on_title": "Turn Bluetooth ON",
+   "turn_notifications_on_title": "Turn Notifications ON",
+   "update_time_zone_title": "Update time zone",
+   "no_pod_title": "No Active Pod",
+   "pod_expiration_title": "Pod Expiration",
+   "pod_expiration_hrs_reminder_title": "Pod Expiration",
+   "missed_bolus_title": "Missed Bolus",
+   "bolus_bg_check_title": "Check BG",
+   "custom_bg_check_title": "Check BG",
+   "pod_bg_check_title": "Check BG",
+   "sensor_ending_title": "Sensor Ending",
+   "cgm_communication_not_available_title": "Sensor communication not available",
+   "notification_initialization_string": "Checking Notification",
+   "notification_policy_access_string": "Establishing Notification Policy Access",
+   "system_message_notification_restorer_string": "Checking for System Messages",
+   "status_bar_notification": "%1$s (IOB: %2$s U)",
+   "hypo_protect_is_active": "Activity is ON",
+   "pod_expired_text": "Change Pod now.",
+   "auto_off_text_lockscreen": "The Omnipod 5 App has not communicated with your Pod in the last %1$s hours."
+  },
+  "es": {
+   "status_bar_automated_mode": "Modo Automatizado",
+   "status_bar_limited_mode": "Limitado",
+   "status_bar_manual_mode": "Modo Manual",
+   "status_bar_no_active_pod": "No hay ningún Pod activo",
+   "occlusion_alarm": "Bloqueo detectado",
+   "pod_alarm": "Error del Pod",
+   "pod_expired": "Pod caducado",
+   "pod_shut_off": "Apagado del Pod",
+   "nav_menu_resume_insulin": "Iniciar la Insulina",
+   "low_reservoir": "Pod con insulina baja",
+   "low_pod_insulin_reminder_title": "Pod con insulina baja",
+   "exit_cl_title_1": "Restricción de entrega automatizada",
+   "missed_egvs_title": "Faltan los valores del sensor",
+   "cgm_missing_values": "Faltan los valores del sensor",
+   "pdm_alarm": "Error de la aplicación Omnipod 5",
+   "data_corruption_alarm": "Corrupción de memoria de la aplicación Omnipod 5",
+   "system_alarm": "Error del sistema",
+   "below_threshold_title": "Glucosa baja urgente",
+   "check_bg_header": "Revise la glucosa en sangre",
+   "high_glucose": "Glucosa alta",
+   "low_glucose": "Glucosa baja",
+   "app_use_blocked_title": "Se ha bloqueado el uso de la aplicación",
+   "device_has_been_modified_title": "El dispositivo se ha modificado",
+   "device_not_compatible_title": "Dispositivo no compatible",
+   "do_not_disturb_needed_title": "PRENDER acceso a No molestar",
+   "exact_alarms_needed_title": "PRENDER Alarmas & recordatorios",
+   "network_connection_required_title": "Conectar a una red inalámbrica",
+   "network_connection_required_for_app_updates_title": "Conectar a una red inalámbrica",
+   "new_update_available": "Actualizar Omnipod 5",
+   "update_software_title": "Actualizar Omnipod 5",
+   "not_enough_storage_title": "Sin almacenamiento suficiente",
+   "os_compatibility_not_tested_header": "Atención",
+   "timezone_change_attention": "Atención",
+   "os_update_available": "Actualizar OS",
+   "stop_battery_optimization_title": "Detener optimización de uso de la batería",
+   "turn_bluetooth_on_title": "PRENDER Bluetooth",
+   "turn_notifications_on_title": "PRENDER notificaciones",
+   "update_time_zone_title": "Actualizar zona horaria",
+   "no_pod_title": "No hay ningún Pod activo",
+   "pod_expiration_title": "Caducidad del Pod",
+   "pod_expiration_hrs_reminder_title": "Caducidad del Pod",
+   "missed_bolus_title": "Bolo omitido",
+   "bolus_bg_check_title": "Revisar GS",
+   "custom_bg_check_title": "Revisar GS",
+   "pod_bg_check_title": "Revisar GS",
+   "sensor_ending_title": "Finalización del sensor",
+   "cgm_communication_not_available_title": "La comunicación con el sensor no está disponible",
+   "notification_initialization_string": "Comprobando la notificación",
+   "notification_policy_access_string": "Estableciendo el acceso a la política de notificaciones",
+   "system_message_notification_restorer_string": "Checking for System Messages",
+   "status_bar_notification": "%1$s (IOB: %2$s U)",
+   "hypo_protect_is_active": "La Actividad está prendida",
+   "pod_expired_text": "Cambiar el Pod ahora.",
+   "auto_off_text_lockscreen": "La aplicación Omnipod 5 no se ha comunicado con su Pod en las últimas %1$s horas."
+  },
+  "de": {
+   "status_bar_automated_mode": "Automatisierter Modus",
+   "status_bar_limited_mode": "Eingeschränkt",
+   "status_bar_manual_mode": "Manueller Modus",
+   "status_bar_no_active_pod": "Kein aktiver Pod",
+   "occlusion_alarm": "Verstopfung erkannt",
+   "pod_alarm": "Pod-Fehler",
+   "pod_expired": "Pod-Ende überschritten",
+   "pod_shut_off": "Pod-Abschaltung",
+   "nav_menu_resume_insulin": "Insulin starten",
+   "low_reservoir": "Wenig Insulin im Pod",
+   "low_pod_insulin_reminder_title": "Wenig Insulin im Pod",
+   "exit_cl_title_1": "Automatisierte Abgabebeschränkung",
+   "missed_egvs_title": "Fehlende Sensorwerte",
+   "cgm_missing_values": "Fehlende Sensorwerte",
+   "pdm_alarm": "Fehler in Omnipod 5-App",
+   "data_corruption_alarm": "Speicherfehler der Omnipod 5-App",
+   "system_alarm": "Systemfehler",
+   "below_threshold_title": "Dringend niedriger Blutzucker",
+   "check_bg_header": "Blutzucker prüfen",
+   "high_glucose": "Hohe Glukose",
+   "low_glucose": "Niedrige Glukose",
+   "app_use_blocked_title": "App-Nutzung gesperrt",
+   "device_has_been_modified_title": "Gerät wurde geändert",
+   "device_not_compatible_title": "Gerät nicht kompatibel",
+   "do_not_disturb_needed_title": "„Zugriff bitte nicht stören“ einschalten",
+   "exact_alarms_needed_title": "Alarmerinnerungshinweise & EINSCHALTEN",
+   "network_connection_required_title": "Mit einem WLAN verbinden",
+   "network_connection_required_for_app_updates_title": "Mit einem WLAN verbinden",
+   "new_update_available": "Aktualisierung Omnipod 5",
+   "update_software_title": "Omnipod 5 aktualisieren",
+   "not_enough_storage_title": "Kein ausreichender Speicherplatz",
+   "os_compatibility_not_tested_header": "Achtung",
+   "timezone_change_attention": "Achtung",
+   "os_update_available": "Betriebssystem aktualisieren",
+   "stop_battery_optimization_title": "Ende des optimierten Batterieverbrauchs",
+   "turn_bluetooth_on_title": "Bluetooth EINSCHALTEN",
+   "turn_notifications_on_title": "Benachrichtigungen einschalten",
+   "update_time_zone_title": "Zeitzone aktualisieren",
+   "no_pod_title": "Kein aktiver Pod",
+   "pod_expiration_title": "Pod-Ende",
+   "pod_expiration_hrs_reminder_title": "Pod-Ende",
+   "missed_bolus_title": "Verpasster Bolus",
+   "bolus_bg_check_title": "BZ prüfen",
+   "custom_bg_check_title": "BZ prüfen",
+   "pod_bg_check_title": "BZ prüfen",
+   "sensor_ending_title": "Sensor-Ende",
+   "cgm_communication_not_available_title": "Sensorkommunikation nicht verfügbar",
+   "notification_initialization_string": "Meldung wird geprüft",
+   "notification_policy_access_string": "Festlegen des Zugriffs auf die Meldungsrichtlinie",
+   "system_message_notification_restorer_string": "Checking for System Messages",
+   "status_bar_notification": "%1$s (AI: %2$s E)",
+   "hypo_protect_is_active": "Aktivität ist AN",
+   "pod_expired_text": "Pod jetzt auswechseln.",
+   "auto_off_text_lockscreen": "Die Omnipod 5-App hat in den letzten %1$s Stunden nicht mit Ihrem Pod kommuniziert."
+  },
+  "fr": {
+   "status_bar_automated_mode": "Mode Automatisé",
+   "status_bar_limited_mode": "Limité",
+   "status_bar_manual_mode": "Mode Manuel",
+   "status_bar_no_active_pod": "Aucun Pod actif",
+   "occlusion_alarm": "Blocage détecté",
+   "pod_alarm": "Erreur du Pod",
+   "pod_expired": "Pod Périmé",
+   "pod_shut_off": "Arrêt du Pod",
+   "nav_menu_resume_insulin": "Démarrer l'administration de l'insuline",
+   "low_reservoir": "Insuline du Pod basse",
+   "low_pod_insulin_reminder_title": "Insuline du Pod basse",
+   "exit_cl_title_1": "Restriction de l'administration Automatisée",
+   "missed_egvs_title": "Valeurs du capteur manquantes",
+   "cgm_missing_values": "Valeurs du capteur manquantes",
+   "pdm_alarm": "Erreur de l'Application Omnipod 5",
+   "data_corruption_alarm": "Mémoire de l'Application Omnipod 5 endommagée",
+   "system_alarm": "Erreur du système",
+   "below_threshold_title": "Attention : Glucose bas",
+   "check_bg_header": "Vérifier la glycémie",
+   "high_glucose": "Glucose élevé",
+   "low_glucose": "Glucose bas",
+   "app_use_blocked_title": "L'utilisation de l'application est bloquée",
+   "device_has_been_modified_title": "L'appareil a été modifié",
+   "device_not_compatible_title": "Appareil incompatible",
+   "do_not_disturb_needed_title": "Activer l'accès à Ne Pas Déranger",
+   "exact_alarms_needed_title": "Activer les rappels & les alarmes",
+   "network_connection_required_title": "Connectez-vous à un réseau sans fil",
+   "network_connection_required_for_app_updates_title": "Connectez-vous à un réseau sans fil",
+   "new_update_available": "Mettre à jour Omnipod 5",
+   "update_software_title": "Mettre à jour Omnipod 5",
+   "not_enough_storage_title": "Espace de stockage insuffisant",
+   "os_compatibility_not_tested_header": "Attention",
+   "timezone_change_attention": "Attention",
+   "os_update_available": "Mettre à jour le système d'exploitation",
+   "stop_battery_optimization_title": "Arrêter le mode Optimisation de la batterie",
+   "turn_bluetooth_on_title": "Activer le Bluetooth",
+   "turn_notifications_on_title": "Activer les notifications",
+   "update_time_zone_title": "Mettre à jour le fuseau horaire",
+   "no_pod_title": "Aucun Pod actif",
+   "pod_expiration_title": "Péremption du Pod",
+   "pod_expiration_hrs_reminder_title": "Péremption du Pod",
+   "missed_bolus_title": "Bolus oublié",
+   "bolus_bg_check_title": "Vérifier la glycémie",
+   "custom_bg_check_title": "Vérifier la glycémie",
+   "pod_bg_check_title": "Vérifier la glycémie",
+   "sensor_ending_title": "Expiration du Capteur",
+   "cgm_communication_not_available_title": "La communication avec le capteur n'est pas disponible",
+   "notification_initialization_string": "Vérification des notifications",
+   "notification_policy_access_string": "Établissement de l'accès à la politique de notifications",
+   "system_message_notification_restorer_string": "Checking for System Messages",
+   "status_bar_notification": "%1$s (InA : %2$s U)",
+   "hypo_protect_is_active": "Activité est activée",
+   "pod_expired_text": "Remplacez le Pod maintenant.",
+   "auto_off_text_lockscreen": "L'application Omnipod 5 et votre Pod n'ont pas communiqué dans les %1$s dernières heures."
+  }
+ },
+ "vocabulary": {
+  "status": [
+   "%1$s (IOB: %2$s U)",
+   "%1$s (AI: %2$s E)",
+   "%1$s (InA : %2$s U)"
+  ],
+  "modes": {
+   "aucun pod actif": "no_pod",
+   "automated mode": "automated",
+   "automatisierter modus": "automated",
+   "eingeschränkt": "limited",
+   "kein aktiver pod": "no_pod",
+   "limitado": "limited",
+   "limited": "limited",
+   "limité": "limited",
+   "manual mode": "manual",
+   "manueller modus": "manual",
+   "mode automatisé": "automated",
+   "mode manuel": "manual",
+   "modo automatizado": "automated",
+   "modo manual": "manual",
+   "no active pod": "no_pod",
+   "no hay ningún pod activo": "no_pod"
+  },
+  "activity": [
+   "activity is on",
+   "la actividad está prendida",
+   "aktivität ist an",
+   "activité est activée"
+  ],
+  "titles": {
+   "achtung": "info",
+   "activer l'accès à ne pas déranger": "info",
+   "activer le bluetooth": "info",
+   "activer les notifications": "info",
+   "activer les rappels & les alarmes": "info",
+   "actualizar omnipod 5": "info",
+   "actualizar os": "info",
+   "actualizar zona horaria": "info",
+   "aktualisierung omnipod 5": "info",
+   "alarmerinnerungshinweise & einschalten": "info",
+   "apagado del pod": "delivery_stopped",
+   "app use blocked": "info",
+   "app-nutzung gesperrt": "info",
+   "appareil incompatible": "info",
+   "arrêt du pod": "delivery_stopped",
+   "arrêter le mode optimisation de la batterie": "info",
+   "atención": "info",
+   "attention": "info",
+   "attention : glucose bas": "glucose",
+   "aucun pod actif": "info",
+   "automated delivery restriction": "automation_exit",
+   "automatisierte abgabebeschränkung": "automation_exit",
+   "benachrichtigungen einschalten": "info",
+   "betriebssystem aktualisieren": "info",
+   "blocage détecté": "occlusion",
+   "blockage detected": "occlusion",
+   "bloqueo detectado": "occlusion",
+   "bluetooth einschalten": "info",
+   "blutzucker prüfen": "glucose",
+   "bolo omitido": "info",
+   "bolus oublié": "info",
+   "bz prüfen": "info",
+   "caducidad del pod": "info",
+   "check bg": "info",
+   "check blood glucose": "glucose",
+   "checking for system messages": "info",
+   "checking notification": "info",
+   "comprobando la notificación": "info",
+   "conectar a una red inalámbrica": "info",
+   "connect to a wireless network": "info",
+   "connectez-vous à un réseau sans fil": "info",
+   "corrupción de memoria de la aplicación omnipod 5": "other",
+   "detener optimización de uso de la batería": "info",
+   "device has been modified": "info",
+   "device not compatible": "info",
+   "dispositivo no compatible": "info",
+   "dringend niedriger blutzucker": "glucose",
+   "démarrer l'administration de l'insuline": "delivery_stopped",
+   "el dispositivo se ha modificado": "info",
+   "ende des optimierten batterieverbrauchs": "info",
+   "erreur de l'application omnipod 5": "other",
+   "erreur du pod": "delivery_stopped",
+   "erreur du système": "other",
+   "error de la aplicación omnipod 5": "other",
+   "error del pod": "delivery_stopped",
+   "error del sistema": "other",
+   "espace de stockage insuffisant": "info",
+   "estableciendo el acceso a la política de notificaciones": "info",
+   "establishing notification policy access": "info",
+   "expiration du capteur": "info",
+   "faltan los valores del sensor": "sensor_signal",
+   "fehlende sensorwerte": "sensor_signal",
+   "fehler in omnipod 5-app": "other",
+   "festlegen des zugriffs auf die meldungsrichtlinie": "info",
+   "finalización del sensor": "info",
+   "gerät nicht kompatibel": "info",
+   "gerät wurde geändert": "info",
+   "glucosa alta": "glucose",
+   "glucosa baja": "glucose",
+   "glucosa baja urgente": "glucose",
+   "glucose bas": "glucose",
+   "glucose élevé": "glucose",
+   "high glucose": "glucose",
+   "hohe glukose": "glucose",
+   "iniciar la insulina": "delivery_stopped",
+   "insulin starten": "delivery_stopped",
+   "insuline du pod basse": "insulin_low",
+   "kein aktiver pod": "info",
+   "kein ausreichender speicherplatz": "info",
+   "l'appareil a été modifié": "info",
+   "l'utilisation de l'application est bloquée": "info",
+   "la communication avec le capteur n'est pas disponible": "info",
+   "la comunicación con el sensor no está disponible": "info",
+   "low glucose": "glucose",
+   "low pod insulin": "insulin_low",
+   "meldung wird geprüft": "info",
+   "mettre à jour le fuseau horaire": "info",
+   "mettre à jour le système d'exploitation": "info",
+   "mettre à jour omnipod 5": "info",
+   "missed bolus": "info",
+   "missing sensor values": "sensor_signal",
+   "mit einem wlan verbinden": "info",
+   "mémoire de l'application omnipod 5 endommagée": "other",
+   "niedrige glukose": "glucose",
+   "no active pod": "info",
+   "no hay ningún pod activo": "info",
+   "not enough storage": "info",
+   "omnipod 5 aktualisieren": "info",
+   "omnipod 5 app error": "other",
+   "omnipod 5 app memory corruption": "other",
+   "pod caducado": "pod_expired",
+   "pod con insulina baja": "insulin_low",
+   "pod error": "delivery_stopped",
+   "pod expiration": "info",
+   "pod expired": "pod_expired",
+   "pod périmé": "pod_expired",
+   "pod shut-off": "delivery_stopped",
+   "pod-abschaltung": "delivery_stopped",
+   "pod-ende": "info",
+   "pod-ende überschritten": "pod_expired",
+   "pod-fehler": "delivery_stopped",
+   "prender acceso a no molestar": "info",
+   "prender alarmas & recordatorios": "info",
+   "prender bluetooth": "info",
+   "prender notificaciones": "info",
+   "péremption du pod": "info",
+   "restricción de entrega automatizada": "automation_exit",
+   "restriction de l'administration automatisée": "automation_exit",
+   "revisar gs": "info",
+   "revise la glucosa en sangre": "glucose",
+   "se ha bloqueado el uso de la aplicación": "info",
+   "sensor communication not available": "info",
+   "sensor ending": "info",
+   "sensor-ende": "info",
+   "sensorkommunikation nicht verfügbar": "info",
+   "sin almacenamiento suficiente": "info",
+   "speicherfehler der omnipod 5-app": "other",
+   "start insulin": "delivery_stopped",
+   "stop optimizing battery usage": "info",
+   "system error": "other",
+   "systemfehler": "other",
+   "turn alarms & reminders on": "info",
+   "turn bluetooth on": "info",
+   "turn do not disturb access on": "info",
+   "turn notifications on": "info",
+   "update omnipod 5": "info",
+   "update os": "info",
+   "update time zone": "info",
+   "urgent low glucose": "glucose",
+   "valeurs du capteur manquantes": "sensor_signal",
+   "verpasster bolus": "info",
+   "verstopfung erkannt": "occlusion",
+   "vérification des notifications": "info",
+   "wenig insulin im pod": "insulin_low",
+   "zeitzone aktualisieren": "info",
+   "établissement de l'accès à la politique de notifications": "info",
+   "„zugriff bitte nicht stören“ einschalten": "info"
+  },
+  "advisories": {
+   "apagado del pod": [
+    "la aplicación omnipod 5 no se ha comunicado con su pod en las últimas %1$s horas."
+   ],
+   "arrêt du pod": [
+    "l'application omnipod 5 et votre pod n'ont pas communiqué dans les %1$s dernières heures."
+   ],
+   "pod caducado": [
+    "cambiar el pod ahora."
+   ],
+   "pod expired": [
+    "change pod now."
+   ],
+   "pod périmé": [
+    "remplacez le pod maintenant."
+   ],
+   "pod shut-off": [
+    "the omnipod 5 app has not communicated with your pod in the last %1$s hours."
+   ],
+   "pod-abschaltung": [
+    "die omnipod 5-app hat in den letzten %1$s stunden nicht mit ihrem pod kommuniziert."
+   ],
+   "pod-ende überschritten": [
+    "pod jetzt auswechseln."
+   ]
+  }
+ },
+ "clash": {
+  "words": {
+   "occlusion_alarm": "Problem",
+   "system_alarm": "Problem",
+   "pod_alarm": "Pod Error",
+   "status_bar_automated_mode": "Auto",
+   "status_bar_manual_mode": "Auto",
+   "status_bar_limited_mode": "Limited"
+  },
+  "vocabulary": {
+   "status": [],
+   "modes": {
+    "limited": "limited"
+   },
+   "activity": [],
+   "titles": {
+    "pod error": "delivery_stopped"
+   },
+   "advisories": {}
+  }
+ },
+ "cases": [
+  {
+   "name": "en: automated, active insulin",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automated Mode (IOB: 0.85 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automated Mode",
+    "iob": 0.85,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "en: automated, none active",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automated Mode (IOB: 0 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automated Mode",
+    "iob": 0.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "en: limited",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Limited (IOB: 2.1 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "limited",
+    "modeWord": "Limited",
+    "iob": 2.1,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "en: manual",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Manual Mode (IOB: 12.35 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "manual",
+    "modeWord": "Manual Mode",
+    "iob": 12.35,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "en: no active Pod in the status line",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "No active Pod (IOB: 0 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NO_POD",
+    "mode": null,
+    "modeWord": "No active Pod",
+    "iob": 0.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "en: the mode word alone",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automated Mode",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automated Mode",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "en: active insulin as dashes",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automated Mode (IOB: -- U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automated Mode",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "en: Activity on, said in the text",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automated Mode (IOB: 1.5 U)",
+    "text": "Activity is ON",
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automated Mode",
+    "iob": 1.5,
+    "activity": true,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "en: a mode the app's words lack (read in part)",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Turbo (IOB: 1 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": null,
+    "modeWord": "Turbo",
+    "iob": 1.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": "mode"
+   }
+  },
+  {
+   "name": "en: active insulin that isn't a number (read in part)",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automated Mode (IOB: 1.2.3 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automated Mode",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": "iob"
+   }
+  },
+  {
+   "name": "en: occlusion_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Blockage Detected",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "occlusion",
+    "title": "Blockage Detected",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: pod_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Error",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Pod Error",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: pod_expired",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Expired",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "pod_expired",
+    "title": "Pod Expired",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: pod_shut_off",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Shut-Off",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Pod Shut-Off",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: nav_menu_resume_insulin",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Start Insulin",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Start Insulin",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: low_reservoir",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Low Pod Insulin",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "insulin_low",
+    "title": "Low Pod Insulin",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: low_pod_insulin_reminder_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Low Pod Insulin",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "insulin_low",
+    "title": "Low Pod Insulin",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: exit_cl_title_1",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automated Delivery Restriction",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "automation_exit",
+    "title": "Automated Delivery Restriction",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: missed_egvs_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Missing Sensor Values",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "sensor_signal",
+    "title": "Missing Sensor Values",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: cgm_missing_values",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Missing Sensor Values",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "sensor_signal",
+    "title": "Missing Sensor Values",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: pdm_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Omnipod 5 App error",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Omnipod 5 App error",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: data_corruption_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Omnipod 5 App memory corruption",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Omnipod 5 App memory corruption",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: system_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "System Error",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "System Error",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: below_threshold_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Urgent Low Glucose",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Urgent Low Glucose",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: check_bg_header",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Check blood glucose",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Check blood glucose",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: high_glucose",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "High Glucose",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "High Glucose",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: low_glucose",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Low Glucose",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Low Glucose",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: turn_bluetooth_on_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Turn Bluetooth ON",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Turn Bluetooth ON",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: pod_expiration_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Expiration",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Pod Expiration",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: system_message_notification_restorer_string",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Checking for System Messages",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Checking for System Messages",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: pod_expired, the advisory's body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Expired",
+    "text": "Change Pod now.",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod Expired",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: pod_expired, no body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Expired",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod Expired",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: pod_shut_off, the advisory's body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Shut-Off",
+    "text": "The Omnipod 5 App has not communicated with your Pod in the last 8 hours.",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod Shut-Off",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: a title the app's words lack (generic alarm)",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Out of Insulin",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod Out of Insulin",
+    "partly": null
+   }
+  },
+  {
+   "name": "en: an ongoing post the words lack",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Bolus 2 U",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Bolus 2 U",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: automated, active insulin",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Modo Automatizado (IOB: 0.85 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Modo Automatizado",
+    "iob": 0.85,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "es: automated, none active",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Modo Automatizado (IOB: 0 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Modo Automatizado",
+    "iob": 0.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "es: limited",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Limitado (IOB: 2.1 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "limited",
+    "modeWord": "Limitado",
+    "iob": 2.1,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "es: manual",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Modo Manual (IOB: 12.35 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "manual",
+    "modeWord": "Modo Manual",
+    "iob": 12.35,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "es: no active Pod in the status line",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "No hay ningún Pod activo (IOB: 0 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NO_POD",
+    "mode": null,
+    "modeWord": "No hay ningún Pod activo",
+    "iob": 0.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "es: the mode word alone",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Modo Automatizado",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Modo Automatizado",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "es: active insulin as dashes",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Modo Automatizado (IOB: -- U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Modo Automatizado",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "es: Activity on, said in the text",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Modo Automatizado (IOB: 1.5 U)",
+    "text": "La Actividad está prendida",
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Modo Automatizado",
+    "iob": 1.5,
+    "activity": true,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "es: a mode the app's words lack (read in part)",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Turbo (IOB: 1 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": null,
+    "modeWord": "Turbo",
+    "iob": 1.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": "mode"
+   }
+  },
+  {
+   "name": "es: active insulin that isn't a number (read in part)",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Modo Automatizado (IOB: 1.2.3 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Modo Automatizado",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": "iob"
+   }
+  },
+  {
+   "name": "es: occlusion_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Bloqueo detectado",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "occlusion",
+    "title": "Bloqueo detectado",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: pod_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Error del Pod",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Error del Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: pod_expired",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod caducado",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "pod_expired",
+    "title": "Pod caducado",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: pod_shut_off",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Apagado del Pod",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Apagado del Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: nav_menu_resume_insulin",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Iniciar la Insulina",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Iniciar la Insulina",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: low_reservoir",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod con insulina baja",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "insulin_low",
+    "title": "Pod con insulina baja",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: low_pod_insulin_reminder_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod con insulina baja",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "insulin_low",
+    "title": "Pod con insulina baja",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: exit_cl_title_1",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Restricción de entrega automatizada",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "automation_exit",
+    "title": "Restricción de entrega automatizada",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: missed_egvs_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Faltan los valores del sensor",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "sensor_signal",
+    "title": "Faltan los valores del sensor",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: cgm_missing_values",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Faltan los valores del sensor",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "sensor_signal",
+    "title": "Faltan los valores del sensor",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: pdm_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Error de la aplicación Omnipod 5",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Error de la aplicación Omnipod 5",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: data_corruption_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Corrupción de memoria de la aplicación Omnipod 5",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Corrupción de memoria de la aplicación Omnipod 5",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: system_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Error del sistema",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Error del sistema",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: below_threshold_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Glucosa baja urgente",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Glucosa baja urgente",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: check_bg_header",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Revise la glucosa en sangre",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Revise la glucosa en sangre",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: high_glucose",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Glucosa alta",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Glucosa alta",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: low_glucose",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Glucosa baja",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Glucosa baja",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: turn_bluetooth_on_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "PRENDER Bluetooth",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "PRENDER Bluetooth",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: pod_expiration_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Caducidad del Pod",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Caducidad del Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: system_message_notification_restorer_string",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Checking for System Messages",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Checking for System Messages",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: pod_expired, the advisory's body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod caducado",
+    "text": "Cambiar el Pod ahora.",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod caducado",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: pod_expired, no body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod caducado",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod caducado",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: pod_shut_off, the advisory's body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Apagado del Pod",
+    "text": "La aplicación Omnipod 5 no se ha comunicado con su Pod en las últimas 8 horas.",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Apagado del Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: a title the app's words lack (generic alarm)",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod sin insulina",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod sin insulina",
+    "partly": null
+   }
+  },
+  {
+   "name": "es: an ongoing post the words lack",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Bolus 2 U",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Bolus 2 U",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: automated, active insulin",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automatisierter Modus (AI: 0,85 E)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automatisierter Modus",
+    "iob": 0.85,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "de: automated, none active",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automatisierter Modus (AI: 0 E)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automatisierter Modus",
+    "iob": 0.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "de: limited",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Eingeschränkt (AI: 2,1 E)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "limited",
+    "modeWord": "Eingeschränkt",
+    "iob": 2.1,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "de: manual",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Manueller Modus (AI: 12,35 E)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "manual",
+    "modeWord": "Manueller Modus",
+    "iob": 12.35,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "de: no active Pod in the status line",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Kein aktiver Pod (AI: 0 E)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NO_POD",
+    "mode": null,
+    "modeWord": "Kein aktiver Pod",
+    "iob": 0.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "de: the mode word alone",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automatisierter Modus",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automatisierter Modus",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "de: active insulin as dashes",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automatisierter Modus (AI: -- E)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automatisierter Modus",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "de: Activity on, said in the text",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automatisierter Modus (AI: 1,5 E)",
+    "text": "Aktivität ist AN",
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automatisierter Modus",
+    "iob": 1.5,
+    "activity": true,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "de: a mode the app's words lack (read in part)",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Turbo (AI: 1 E)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": null,
+    "modeWord": "Turbo",
+    "iob": 1.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": "mode"
+   }
+  },
+  {
+   "name": "de: active insulin that isn't a number (read in part)",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automatisierter Modus (AI: 1.2.3 E)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automatisierter Modus",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": "iob"
+   }
+  },
+  {
+   "name": "de: occlusion_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Verstopfung erkannt",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "occlusion",
+    "title": "Verstopfung erkannt",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: pod_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod-Fehler",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Pod-Fehler",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: pod_expired",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod-Ende überschritten",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "pod_expired",
+    "title": "Pod-Ende überschritten",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: pod_shut_off",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod-Abschaltung",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Pod-Abschaltung",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: nav_menu_resume_insulin",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Insulin starten",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Insulin starten",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: low_reservoir",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Wenig Insulin im Pod",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "insulin_low",
+    "title": "Wenig Insulin im Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: low_pod_insulin_reminder_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Wenig Insulin im Pod",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "insulin_low",
+    "title": "Wenig Insulin im Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: exit_cl_title_1",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automatisierte Abgabebeschränkung",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "automation_exit",
+    "title": "Automatisierte Abgabebeschränkung",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: missed_egvs_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Fehlende Sensorwerte",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "sensor_signal",
+    "title": "Fehlende Sensorwerte",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: cgm_missing_values",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Fehlende Sensorwerte",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "sensor_signal",
+    "title": "Fehlende Sensorwerte",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: pdm_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Fehler in Omnipod 5-App",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Fehler in Omnipod 5-App",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: data_corruption_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Speicherfehler der Omnipod 5-App",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Speicherfehler der Omnipod 5-App",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: system_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Systemfehler",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Systemfehler",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: below_threshold_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Dringend niedriger Blutzucker",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Dringend niedriger Blutzucker",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: check_bg_header",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Blutzucker prüfen",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Blutzucker prüfen",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: high_glucose",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Hohe Glukose",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Hohe Glukose",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: low_glucose",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Niedrige Glukose",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Niedrige Glukose",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: turn_bluetooth_on_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Bluetooth EINSCHALTEN",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Bluetooth EINSCHALTEN",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: pod_expiration_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod-Ende",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Pod-Ende",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: system_message_notification_restorer_string",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Checking for System Messages",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Checking for System Messages",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: pod_expired, the advisory's body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod-Ende überschritten",
+    "text": "Pod jetzt auswechseln.",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod-Ende überschritten",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: pod_expired, no body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod-Ende überschritten",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod-Ende überschritten",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: pod_shut_off, the advisory's body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod-Abschaltung",
+    "text": "Die Omnipod 5-App hat in den letzten 8 Stunden nicht mit Ihrem Pod kommuniziert.",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod-Abschaltung",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: a title the app's words lack (generic alarm)",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod sin insulina",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod sin insulina",
+    "partly": null
+   }
+  },
+  {
+   "name": "de: an ongoing post the words lack",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Bolus 2 U",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Bolus 2 U",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: automated, active insulin",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Mode Automatisé (InA : 0,85 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Mode Automatisé",
+    "iob": 0.85,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: automated, none active",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Mode Automatisé (InA : 0 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Mode Automatisé",
+    "iob": 0.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: limited",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Limité (InA : 2,1 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "limited",
+    "modeWord": "Limité",
+    "iob": 2.1,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: manual",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Mode Manuel (InA : 12,35 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "manual",
+    "modeWord": "Mode Manuel",
+    "iob": 12.35,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: no active Pod in the status line",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Aucun Pod actif (InA : 0 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NO_POD",
+    "mode": null,
+    "modeWord": "Aucun Pod actif",
+    "iob": 0.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: the mode word alone",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Mode Automatisé",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Mode Automatisé",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: active insulin as dashes",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Mode Automatisé (InA : -- U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Mode Automatisé",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: Activity on, said in the text",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Mode Automatisé (InA : 1,5 U)",
+    "text": "Activité est activée",
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Mode Automatisé",
+    "iob": 1.5,
+    "activity": true,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: a mode the app's words lack (read in part)",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Turbo (InA : 1 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": null,
+    "modeWord": "Turbo",
+    "iob": 1.0,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": "mode"
+   }
+  },
+  {
+   "name": "fr: active insulin that isn't a number (read in part)",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Mode Automatisé (InA : 1.2.3 U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Mode Automatisé",
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": "iob"
+   }
+  },
+  {
+   "name": "fr: occlusion_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Blocage détecté",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "occlusion",
+    "title": "Blocage détecté",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: pod_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Erreur du Pod",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Erreur du Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: pod_expired",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Périmé",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "pod_expired",
+    "title": "Pod Périmé",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: pod_shut_off",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Arrêt du Pod",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Arrêt du Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: nav_menu_resume_insulin",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Démarrer l'administration de l'insuline",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "delivery_stopped",
+    "title": "Démarrer l'administration de l'insuline",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: low_reservoir",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Insuline du Pod basse",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "insulin_low",
+    "title": "Insuline du Pod basse",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: low_pod_insulin_reminder_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Insuline du Pod basse",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "insulin_low",
+    "title": "Insuline du Pod basse",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: exit_cl_title_1",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Restriction de l'administration Automatisée",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "automation_exit",
+    "title": "Restriction de l'administration Automatisée",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: missed_egvs_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Valeurs du capteur manquantes",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "sensor_signal",
+    "title": "Valeurs du capteur manquantes",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: cgm_missing_values",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Valeurs du capteur manquantes",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "sensor_signal",
+    "title": "Valeurs du capteur manquantes",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: pdm_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Erreur de l'Application Omnipod 5",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Erreur de l'Application Omnipod 5",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: data_corruption_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Mémoire de l'Application Omnipod 5 endommagée",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Mémoire de l'Application Omnipod 5 endommagée",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: system_alarm",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Erreur du système",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Erreur du système",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: below_threshold_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Attention : Glucose bas",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Attention : Glucose bas",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: check_bg_header",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Vérifier la glycémie",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Vérifier la glycémie",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: high_glucose",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Glucose élevé",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Glucose élevé",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: low_glucose",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Glucose bas",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "GLUCOSE",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Glucose bas",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: turn_bluetooth_on_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Activer le Bluetooth",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Activer le Bluetooth",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: pod_expiration_title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Péremption du Pod",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Péremption du Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: system_message_notification_restorer_string",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Checking for System Messages",
+    "text": "…",
+    "bigText": null
+   },
+   "expect": {
+    "state": "INFO",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Checking for System Messages",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: pod_expired, the advisory's body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Périmé",
+    "text": "Remplacez le Pod maintenant.",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod Périmé",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: pod_expired, no body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod Périmé",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod Périmé",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: pod_shut_off, the advisory's body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Arrêt du Pod",
+    "text": "L'application Omnipod 5 et votre Pod n'ont pas communiqué dans les 8 dernières heures.",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Arrêt du Pod",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: a title the app's words lack (generic alarm)",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Pod sin insulina",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Pod sin insulina",
+    "partly": null
+   }
+  },
+  {
+   "name": "fr: an ongoing post the words lack",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Bolus 2 U",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": "Bolus 2 U",
+    "partly": null
+   }
+  },
+  {
+   "name": "an alarm title with no-break spaces and a line break in the body",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Omnipod 5 App error",
+    "text": "An error\nhas occurred.",
+    "bigText": null
+   },
+   "expect": {
+    "state": "ALARM",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": "Omnipod 5 App error",
+    "partly": null
+   }
+  },
+  {
+   "name": "the title with odd spacing",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "  Automated   Mode  (IOB: 0.5 U) ",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automated Mode",
+    "iob": 0.5,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "no title",
+   "post": {
+    "ongoing": false,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": null,
+    "text": "something",
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": "other",
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "no title, ongoing",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mode": null,
+    "modeWord": null,
+    "iob": null,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  },
+  {
+   "name": "Arabic-Indic digits",
+   "post": {
+    "ongoing": true,
+    "channel": "unknown",
+    "postTime": 1797120000,
+    "title": "Automated Mode (IOB: ٠٫٨٥ U)",
+    "text": null,
+    "bigText": null
+   },
+   "expect": {
+    "state": "STATUS",
+    "mode": "automated",
+    "modeWord": "Automated Mode",
+    "iob": 0.85,
+    "activity": false,
+    "kind": null,
+    "title": null,
+    "partly": null
+   }
+  }
+ ]
+}

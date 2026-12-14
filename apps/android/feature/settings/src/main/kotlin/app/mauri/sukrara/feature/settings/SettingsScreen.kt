@@ -209,6 +209,8 @@ fun SettingsScreen(
     openPumpPage: () -> Unit = {},
     /** Settings › Insulin pump › Medtrum EasyView (`:integrations`' page, drawn by the app). */
     openMedtrum: () -> Unit = {},
+    /** Settings › Insulin pump › Omnipod 5 (`:integrations`' page, drawn by the app). */
+    openOmnipod5: () -> Unit = {},
 ) {
     // the pages are drawn in SPA's SettingsTheme; the glucose card keeps the app's theme (the one renderer, its colours)
     val cardPreview: @Composable () -> Unit = { SukraraTheme { preview() } }
@@ -235,6 +237,7 @@ fun SettingsScreen(
             openSource,
             openPumpPage,
             openMedtrum,
+            openOmnipod5,
         )
     }
 }
@@ -261,6 +264,7 @@ private fun SettingsPages(
     openSource: () -> Unit,
     openPumpPage: () -> Unit,
     openMedtrum: () -> Unit,
+    openOmnipod5: () -> Unit,
 ) {
     val clock = deps.clock
     when (route) {
@@ -570,6 +574,7 @@ private fun SettingsPages(
                         deps.settingsFrom.state.map { it.readOnly },
                         forgetRings = { deps.alertSettings.update { it.copy(rings = emptySet()) } },
                         medtrum = deps.medtrum,
+                        omnipod5 = deps.omnipod5,
                     )
                 }
             val ui by vm.ui.collectAsStateWithLifecycle()
@@ -592,6 +597,7 @@ private fun SettingsPages(
                     openBands = { navigate(SettingsRoute.PumpBands) },
                     openPumpPage = openPumpPage,
                     openMedtrum = openMedtrum,
+                    openOmnipod5 = openOmnipod5,
                 )
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
             ui?.let {

@@ -301,6 +301,7 @@ object SettingsSpec {
         SettingInfo("pump.setReminders", "group", null, false, null, "graph:pumpSetReminders", "", null, "android", "The wearer's phone reminds its wearer, as the sensor's reminders (sensor.reminders); the Mac logs a change and shows the set's days", listOf()),
         SettingInfo("pump.clockPrompt", "bool", null, false, null, "graph:pumpClockPrompt", "", null, "android", "The wearer's phone prompts its wearer, as the set's reminders and the reservoir prompt (pump.setReminders); the Mac has no Pump care notifications", listOf()),
         SettingInfo("pump.iobBeside", "bool", null, false, null, "statusbar:pumpIobBeside", "defaults:menubarPumpIob", null, null, null, listOf()),
+        SettingInfo("pump.omnipod5", "bool", null, false, null, "integrations:pumpOmnipod5", "", null, "android", "Omnipod 5's phone app runs on the person's phone, and only Android lets an app read another app's notifications; the Mac reads no pump app", listOf()),
         SettingInfo("pump.easyViewSecret", "secret", null, false, null, "secure:easyViewPump", "keychain:easyViewPumpSecret", null, null, null, listOf()),
         SettingInfo("healthConnect.on", "bool", null, false, null, "integrations:healthConnect", "", null, "android", "Health Connect is an Android platform store; macOS has none for a follower", listOf()),
     )
@@ -449,6 +450,7 @@ object SettingsSpec {
         const val PUMP_SET_REMINDERS = "pumpSetReminders"
         const val PUMP_CLOCK_PROMPT = "pumpClockPrompt"
         const val PUMP_IOB_BESIDE = "pumpIobBeside"
+        const val PUMP_OMNIPOD5 = "pumpOmnipod5"
         const val EASY_VIEW_PUMP = "easyViewPump"
         const val HEALTH_CONNECT = "healthConnect"
     }

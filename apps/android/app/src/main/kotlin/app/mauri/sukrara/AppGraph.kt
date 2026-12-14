@@ -127,6 +127,8 @@ import app.mauri.sukrara.integrations.nightscout.site.NsPump
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
+import app.mauri.sukrara.integrations.omnipod.Omnipod5Memory
+import app.mauri.sukrara.integrations.omnipod.Omnipod5Pump
 import app.mauri.sukrara.integrations.tidepool.TpState
 import app.mauri.sukrara.monitor.MonitorModule
 import app.mauri.sukrara.monitor.alerts.AlertEventSink
@@ -779,6 +781,7 @@ class AppGraph(
             pumpOffered = PUMP_OFFERED,
             pump = monitor.pumpHub.state,
             medtrum = integrations.medtrumSummary,
+            omnipod5 = integrations.omnipod5Row,
             clinicBanner =
                 combine(integrations.clinicUploadSet, home.bannerMemory.data) { set, memory ->
                     set == false && !memory.dismissed(BannerKind.ShareWithClinic, clock.now())
@@ -1001,6 +1004,9 @@ class AppGraph(
             easyViewServer = BuildVariant.easyViewServer(app),
             // a lost one only opens the modes and alarms said now again (the stored rows stay)
             easyViewState = data.typedStore("medtrum-pump", EasyViewState.serializer(), EasyViewState(), whenCorrupt = EasyViewState()),
+            // a lost one only forgets the alarms and modes said before (the stored rows stay); the next post says them again
+            omnipod5State = data.typedStore("omnipod5", Omnipod5Memory.serializer(), Omnipod5Memory(), whenCorrupt = Omnipod5Memory()),
+            omnipod5Fake = BuildVariant.omnipod5Fake(app),
             importedPump = { info, u -> monitor.pumpHubImpl.imported(info, u) },
             restartPump = { id -> monitor.pumpHubImpl.restart(id) },
             careLinkWebView = BuildVariant.careLinkWebView(app),
@@ -2073,6 +2079,7 @@ class AppGraph(
                         s.status != null &&
                             (
                                 id == integrations.miniMedPump.info.id || id == integrations.medtrumPump.info.id ||
+                                    id == Omnipod5Pump.ID ||
                                     id.startsWith(NsPump.SOURCE_ID) || id == AapsSystem.ID
                             )
                     }
@@ -2084,6 +2091,16 @@ class AppGraph(
                     if (!answered && !data.settings.flow(GraphSettings.Pump.User).first()) {
                         GraphSettings.usePump(data.settings, true)
                         setup.setupStore.update(SetupMachine::completePump)
+                    }
+                }
+                // Omnipod 5's notifications (docs/54 I4) feed the hub while the reader is on, whatever the glucose source
+                scope.launch {
+                    integrations.omnipod5On.collectLatest { on ->
+                        if (on) {
+                            monitor.pumpHub.attach(integrations.omnipod5.pump)
+                        } else {
+                            monitor.pumpHubImpl.detach(Omnipod5Pump.ID)
+                        }
                     }
                 }
                 // a Medtrum EasyView account (docs/54 I5) feeds the hub while signed in, whatever the glucose source

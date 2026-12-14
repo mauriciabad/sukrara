@@ -73,6 +73,7 @@ object DebugFakes {
             PREFIX + "HISTORY_BENCH" to HistoryBench::run,
             PREFIX + "PUMP" to ::pump,
             PREFIX + "AAPS" to ::aaps,
+            PREFIX + "OMNIPOD" to ::omnipod,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */
@@ -162,6 +163,106 @@ object DebugFakes {
         graph.scope.launch {
             kotlinx.coroutines.delay(500)
             Log.i("SukraraDebug", "AAPS hub: " + SyntheticPump.describe(graph.monitor.pumpHub.state.value, graph.clock.now().epochSecond))
+        }
+    }
+
+    /**
+     * `OMNIPOD [--es post status|alarm] [--es mode auto|limited|manual|nopod] [--es iob 0.85|-] [--ez activity true]
+     * [--es alarm occlusion|expired|expired-advisory|low|exit|start|glucose|info|unknown] [--es title "…"] [--es text "…"]
+     * [--es lang en|es] [--ei id N] [--ez cancel true] | OMNIPOD --ez reader true|false`: `reader` turns the reader
+     * (Settings › Insulin pump › Omnipod 5) on or off and posts nothing; otherwise posts an Omnipod 5-like notification from this build on its
+     * stand-in channel ([Omnipod5App.FAKE_CHANNEL]), which the reader takes as Omnipod 5's (debug builds only). The words
+     * are this build's own stand-in resources under Omnipod 5's names (res/values/omnipod5_fake.xml), loaded by the
+     * reader by name like Omnipod 5's. `status` (the default) is ongoing, id 5001: the mode word in the status format
+     * with `iob` ("-" shows dashes), `activity` puts the Activity line in its text. `alarm` is an alerting post, id 5100
+     * + the alarm's place; `title` / `text` replace the words. `cancel` takes post `id` down (an alarm cleared). Turn
+     * the reader on in Settings › Insulin pump › Omnipod 5 first. Logs the pump hub after it (tag SukraraDebug).
+     */
+    private fun omnipod(
+        context: Context,
+        intent: Intent,
+    ) {
+        if (intent.hasExtra("reader")) {
+            val on = intent.getBooleanExtra("reader", true)
+            val graph = context.graph
+            graph.scope.launch {
+                graph.data.settings.set(app.mauri.sukrara.integrations.omnipod.Omnipod5Settings.On, on)
+                Log.i("SukraraDebug", "OMNIPOD: reader ${if (on) "on" else "off"}")
+            }
+            return
+        }
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        val alarms = listOf("occlusion", "expired", "expired-advisory", "low", "exit", "start", "glucose", "info", "unknown")
+        val post = intent.getStringExtra("post") ?: "status"
+        val alarm = intent.getStringExtra("alarm") ?: "occlusion"
+        val id = intent.getIntExtra("id", if (post == "status") 5001 else 5100 + alarms.indexOf(alarm).coerceAtLeast(0))
+        if (intent.getBooleanExtra("cancel", false)) {
+            nm.cancel(id)
+            Log.i("SukraraDebug", "OMNIPOD: post $id taken down")
+            return
+        }
+        val res =
+            intent.getStringExtra("lang")?.let { tag ->
+                val conf = android.content.res.Configuration(context.resources.configuration)
+                conf.setLocale(java.util.Locale.forLanguageTag(tag))
+                context.createConfigurationContext(conf).resources
+            } ?: context.resources
+        nm.createNotificationChannel(
+            android.app.NotificationChannel(
+                app.mauri.sukrara.integrations.omnipod.Omnipod5App.FAKE_CHANNEL,
+                res.getString(app.mauri.sukrara.R.string.debug_omnipod5_channel),
+                if (post == "status") android.app.NotificationManager.IMPORTANCE_LOW else android.app.NotificationManager.IMPORTANCE_HIGH,
+            ),
+        )
+        val title: String
+        var text: String? = null
+        if (post == "status") {
+            val mode =
+                when (intent.getStringExtra("mode")) {
+                    "limited" -> app.mauri.sukrara.R.string.status_bar_limited_mode
+                    "manual" -> app.mauri.sukrara.R.string.status_bar_manual_mode
+                    "nopod" -> app.mauri.sukrara.R.string.status_bar_no_active_pod
+                    else -> app.mauri.sukrara.R.string.status_bar_automated_mode
+                }
+            val iob = intent.getStringExtra("iob") ?: "0.85"
+            title = res.getString(app.mauri.sukrara.R.string.status_bar_notification, res.getString(mode), if (iob == "-") "--" else iob)
+            if (intent.getBooleanExtra("activity", false)) text = res.getString(app.mauri.sukrara.R.string.hypo_protect_is_active)
+        } else {
+            title =
+                when (alarm) {
+                    "expired", "expired-advisory" -> res.getString(app.mauri.sukrara.R.string.pod_expired)
+                    "low" -> res.getString(app.mauri.sukrara.R.string.low_reservoir)
+                    "exit" -> res.getString(app.mauri.sukrara.R.string.exit_cl_title_1)
+                    "start" -> res.getString(app.mauri.sukrara.R.string.nav_menu_resume_insulin)
+                    "glucose" -> res.getString(app.mauri.sukrara.R.string.high_glucose)
+                    "info" -> res.getString(app.mauri.sukrara.R.string.turn_bluetooth_on_title)
+                    "unknown" -> "Pod Out of Insulin (stand-in)"
+                    else -> res.getString(app.mauri.sukrara.R.string.occlusion_alarm)
+                }
+            text =
+                when (alarm) {
+                    "expired-advisory" -> res.getString(app.mauri.sukrara.R.string.pod_expired_text)
+                    "expired" -> "Insulin delivery stopped (stand-in)."
+                    else -> null
+                }
+        }
+        val n =
+            android.app.Notification
+                .Builder(context, app.mauri.sukrara.integrations.omnipod.Omnipod5App.FAKE_CHANNEL)
+                .setSmallIcon(app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_dia_pump)
+                .setContentTitle(intent.getStringExtra("title") ?: title)
+                .setContentText(intent.getStringExtra("text") ?: text)
+                .setOngoing(post == "status")
+                .build()
+        nm.notify(id, n)
+        Log.i("SukraraDebug", "OMNIPOD: posted $id \"${intent.getStringExtra("title") ?: title}\"")
+        val graph = context.graph
+        graph.scope.launch {
+            kotlinx.coroutines.delay(1500)
+            Log.i(
+                "SukraraDebug",
+                "OMNIPOD hub: " + SyntheticPump.describe(graph.monitor.pumpHub.state.value, graph.clock.now().epochSecond),
+            )
         }
     }
 

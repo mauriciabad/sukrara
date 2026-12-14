@@ -114,6 +114,12 @@ import app.mauri.sukrara.integrations.nightscout.site.NightscoutSite
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSource
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
+import app.mauri.sukrara.integrations.omnipod.AndroidOmnipod5Phone
+import app.mauri.sukrara.integrations.omnipod.Omnipod5App
+import app.mauri.sukrara.integrations.omnipod.Omnipod5Memory
+import app.mauri.sukrara.integrations.omnipod.Omnipod5Settings
+import app.mauri.sukrara.integrations.omnipod.Omnipod5Source
+import app.mauri.sukrara.integrations.omnipod.Omnipod5ViewModel
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
 import app.mauri.sukrara.integrations.tidepool.TidepoolViewModel
 import app.mauri.sukrara.integrations.tidepool.TpState
@@ -240,6 +246,10 @@ class IntegrationsModule(
     easyViewState: StateStore<EasyViewState> = InMemoryEasyViewState(),
     /** A debug build's fake EasyView (scheme to host:port), null = Medtrum's hosts (release: always). */
     easyViewServer: Pair<String, String>? = null,
+    /** The Omnipod 5 source's memory (typed state file `omnipod5`): the status, the modes running, the alarms of a day. */
+    omnipod5State: StateStore<Omnipod5Memory> = Omnipod5Settings.inMemory(),
+    /** A debug build's Omnipod 5 stand-in (Sukrara's own package, the `OMNIPOD` command), null = Omnipod 5 only (release: always). */
+    omnipod5Fake: String? = null,
     /** Import history's pump rows to the pump hub's imported history (`PumpHubImpl.imported`). */
     importedPump: suspend (PumpSourceInfo, PumpUpdate) -> Unit = { _, _ -> },
     /** A pump source reads another person's pump: its rows go and it starts again (`PumpHubImpl.restart`). */
@@ -397,6 +407,27 @@ class IntegrationsModule(
 
     /** A Medtrum account is signed in: its pump feeds the hub. */
     val medtrumPumpOn: Flow<Boolean> = medtrumPump.on
+
+    /**
+     * The Omnipod 5 reader (docs/54 I4, #292): while it's on (Settings › Insulin pump › Omnipod 5, `pump.omnipod5`),
+     * Omnipod 5's posts on this phone feed the hub whatever the glucose source.
+     */
+    val omnipod5 =
+        Omnipod5Source(
+            AndroidOmnipod5Phone(context, miniMedPhone.access),
+            omnipod5State,
+            settings.flow(Omnipod5Settings.On),
+            clock,
+            log,
+        ).also { Omnipod5App.fake = omnipod5Fake }
+
+    /** The Omnipod 5 reader is on: its pump feeds the hub. */
+    val omnipod5On: Flow<Boolean> = settings.flow(Omnipod5Settings.On).distinctUntilChanged()
+
+    private val turnOmnipod5: suspend (Boolean) -> Unit = { settings.set(Omnipod5Settings.On, it) }
+
+    /** Omnipod 5's row on Settings › Insulin pump: on or off; null = hidden (off, and Omnipod 5 isn't on this phone). */
+    val omnipod5Row: Flow<Boolean?> = omnipod5.view.map { v -> if (!v.on && v.installed == null) null else v.on }.distinctUntilChanged()
 
     /** Medtrum EasyView's row on Settings › Insulin pump: whose pump, else the email; null = not signed in. */
     val medtrumSummary: Flow<String?> = medtrumPump.view.map { v -> if (v.email.isEmpty()) null else v.name.ifEmpty { v.email } }
@@ -673,6 +704,7 @@ class IntegrationsModule(
 
     fun start(scope: CoroutineScope) {
         miniMedSource.start(scope)
+        omnipod5.start(scope)
         careLinkChannel.start(scope)
         careLinkTreatments.start(scope)
         nightscout.start(scope)
@@ -695,6 +727,9 @@ class IntegrationsModule(
 
     val easyViewViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { EasyViewViewModel(medtrumPump) { clock.now() } } }
+
+    val omnipod5ViewModels: ViewModelProvider.Factory
+        get() = viewModelFactory { initializer { Omnipod5ViewModel(omnipod5, turnOmnipod5, miniMedPhone.access, context) { clock.now() } } }
 
     val tidepoolViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { TidepoolViewModel(tidepool) { clock.now() } } }

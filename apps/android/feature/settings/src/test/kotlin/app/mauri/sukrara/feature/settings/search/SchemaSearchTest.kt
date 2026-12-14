@@ -189,6 +189,8 @@ class SchemaSearchTest {
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
+            "pump.omnipod5" to
+                "Settings › Insulin pump › Omnipod 5 (:integrations' page): its row shows only while Omnipod 5 is installed or the reader is on",
         ) + SET_ROWS.associateWith { "the Pump page (S3, opened from the card) holds them; Settings › Insulin pump links to it" }
 
     private companion object {

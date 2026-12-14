@@ -88,6 +88,8 @@ class SettingsModule(
         ),
     /** Medtrum EasyView's account ([SettingsDeps.medtrum]). */
     medtrum: Flow<String?> = flowOf(null),
+    /** Omnipod 5's reader ([SettingsDeps.omnipod5]). */
+    omnipod5: Flow<Boolean?> = flowOf(null),
 ) {
     val deps: SettingsDeps =
         object : SettingsDeps {
@@ -150,6 +152,7 @@ class SettingsModule(
             override val pumpOffered = pumpOffered
             override val pump = pump
             override val medtrum = medtrum
+            override val omnipod5 = omnipod5
             override val pumpArrows = pumpArrows
         }
 

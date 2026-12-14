@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Solo en debug: el sustituto de Omnipod 5 del comando OMNIPOD, con nuestras propias palabras -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="debug_omnipod5_channel">Sustituto de Omnipod 5 (debug)</string>
+    <string name="status_bar_notification">%1$s · insulina activa %2$s U</string>
+    <string name="status_bar_automated_mode">Auto (sustituto)</string>
+    <string name="status_bar_limited_mode">Limitado (sustituto)</string>
+    <string name="status_bar_manual_mode">Manual (sustituto)</string>
+    <string name="status_bar_no_active_pod">Sin pod (sustituto)</string>
+    <string name="hypo_protect_is_active">Ejercicio activado (sustituto)</string>
+    <string name="occlusion_alarm">Pod bloqueado (sustituto)</string>
+    <string name="pod_expired">Pod fuera de plazo (sustituto)</string>
+    <string name="pod_expired_text">Cambia el pod (sustituto).</string>
+    <string name="low_reservoir">Queda poco en el pod (sustituto)</string>
+    <string name="exit_cl_title_1">Auto en pausa (sustituto)</string>
+    <string name="nav_menu_resume_insulin">Pausa de insulina terminada (sustituto)</string>
+    <string name="high_glucose">Glucosa alta (sustituto)</string>
+    <string name="turn_bluetooth_on_title">Hace falta Bluetooth (sustituto)</string>
+</resources>

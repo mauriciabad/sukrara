@@ -117,6 +117,7 @@ import app.mauri.sukrara.integrations.localserver.NightscoutApiPage
 import app.mauri.sukrara.integrations.localserver.XdripPage
 import app.mauri.sukrara.integrations.medtrum.EasyViewPage
 import app.mauri.sukrara.integrations.nightscout.NightscoutPage
+import app.mauri.sukrara.integrations.omnipod.Omnipod5Page
 import app.mauri.sukrara.integrations.tidepool.TidepoolPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -230,6 +231,10 @@ data object TidepoolRoute : NavKey
 /** Settings › Insulin pump › Medtrum EasyView (docs/54 I5). */
 @Serializable
 data object MedtrumRoute : NavKey
+
+/** Settings › Insulin pump › Omnipod 5 (docs/54 I4). */
+@Serializable
+data object Omnipod5Route : NavKey
 
 /** Settings › Share with apps › Nightscout API on this phone. */
 @Serializable
@@ -937,6 +942,7 @@ fun SukraraNavigation(
                             // Settings › Insulin pump's *Sets and reminders*: the Pump page (the set's home)
                             openPumpPage = { backStack.push(PumpRoute) },
                             openMedtrum = { backStack.push(MedtrumRoute) },
+                            openOmnipod5 = { backStack.push(Omnipod5Route) },
                             // Settings › Sharing: share / QR, followers, requests (no identity yet: its Set up opens setup)
                             openSharing = { backStack.push(SharingRoute) },
                             openApps = { backStack.push(AppsRoute) },
@@ -1061,6 +1067,11 @@ fun SukraraNavigation(
                     entry<MedtrumRoute> {
                         SettingsPage(stringResource(IntegrationsR.string.in_mt_title), { backStack.pop(MedtrumRoute) }) {
                             EasyViewPage(viewModel(factory = graph.integrations.easyViewViewModels))
+                        }
+                    }
+                    entry<Omnipod5Route> {
+                        SettingsPage(stringResource(IntegrationsR.string.in_op5_title), { backStack.pop(Omnipod5Route) }) {
+                            Omnipod5Page(viewModel(factory = graph.integrations.omnipod5ViewModels))
                         }
                     }
                     entry<TidepoolRoute> {

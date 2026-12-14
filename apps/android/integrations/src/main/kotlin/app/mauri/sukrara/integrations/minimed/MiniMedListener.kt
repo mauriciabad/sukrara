@@ -11,22 +11,29 @@ import android.content.res.Resources
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
+import app.mauri.sukrara.core.model.omnipod.Omnipod5Post
+import app.mauri.sukrara.integrations.omnipod.Omnipod5App
+import app.mauri.sukrara.integrations.omnipod.Omnipod5Feed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
 
 /**
- * Reads MiniMed Mobile's notifications (docs/51 "Notification listener, in detail"): only its packages
+ * Reads MiniMed Mobile's and Omnipod 5's notifications (docs/51 "Notification listener, in detail"; Omnipod 5, #292:
+ * [Omnipod5Feed], its posts handed on as they are). The class keeps MiniMed's name: renaming the component would take
+ * away the access people granted. For MiniMed: only its packages
  * ([MiniMedApp.packages], Medtronic's pinned certificate); every other app's post returns on the first line and is never
  * looked at. Its ongoing status notification goes to the glucose reader (`default_filter_types` lets every type but
  * conversations through: Android files an ongoing status notification on a default-importance channel as
  * *Notifications*, not *Real-time*; docs/51 E7), its alerting posts to the alert reader (#288: the pump's alerts). Callbacks run on the main thread and only hand off to MiniMed's looper,
  * where the layout is read ([MiniMedExtractor]) with MiniMed's words ([MiniMedVocabularyLoader]); [MiniMedSource] decides.
- * While MiniMed isn't the source the listener unbinds itself; the app rebinds it ([ListenerAccess]). Read-only: it
+ * While neither MiniMed is the source nor the Omnipod 5 reader is on, the listener unbinds itself; the app rebinds it
+ * ([ListenerAccess]). Read-only: it
  * never acts on, dismisses or snoozes a notification.
  */
 class MiniMedListener : NotificationListenerService() {
@@ -63,9 +70,9 @@ class MiniMedListener : NotificationListenerService() {
             RECEIVER_NOT_EXPORTED,
         )
         val s = CoroutineScope(SupervisorJob()).also { scope = it }
-        // not wanted (MiniMed isn't the source): unbind until the app asks again
+        // not wanted (MiniMed isn't the source, the Omnipod 5 reader is off): unbind until the app asks again
         s.launch {
-            MiniMedFeed.wanted.filter { it == false }.first()
+            combine(MiniMedFeed.wanted, Omnipod5Feed.wanted) { m, o -> m == false && o == false }.filter { it }.first()
             android.util.Log.i(TAG, "not wanted: unbinding")
             requestUnbind()
         }
@@ -76,6 +83,8 @@ class MiniMedListener : NotificationListenerService() {
             // after the posts above (one looper, in order): an alert that went while unbound is over
             val keys = now.filter { it.packageName in MiniMedApp.packages && !it.isOngoing }.map { it.key }.toSet()
             MiniMedFeed.handler.post { MiniMedFeed.receiver?.alertsShowing(keys) }
+            val pods = now.filter { Omnipod5App.reads(it.packageName, it.notification.channelId) }.map { it.key }.toSet()
+            MiniMedFeed.handler.post { Omnipod5Feed.receiver?.showing(pods) }
         }
         MiniMedFeed.reread?.invoke()
     }
@@ -98,6 +107,11 @@ class MiniMedListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (Omnipod5App.reads(sbn.packageName, sbn.notification.channelId)) {
+            val key = sbn.key
+            MiniMedFeed.handler.post { Omnipod5Feed.receiver?.removed(key) }
+            return
+        }
         if (sbn.packageName !in MiniMedApp.packages) return
         if (!sbn.isOngoing) {
             val key = sbn.key
@@ -110,6 +124,7 @@ class MiniMedListener : NotificationListenerService() {
     }
 
     private fun handle(sbn: StatusBarNotification) {
+        if (Omnipod5App.reads(sbn.packageName, sbn.notification.channelId)) return omnipod(sbn)
         if (sbn.packageName !in MiniMedApp.packages) return
         val pkg = sbn.packageName
         val n = sbn.notification
@@ -135,6 +150,26 @@ class MiniMedListener : NotificationListenerService() {
                 else -> receiver.alert(pkg, version, key, read.second, read.first)
             }
         }
+    }
+
+    /** An Omnipod 5 post: its title, text and big text as Android keeps them, handed on (the source reads them). */
+    private fun omnipod(sbn: StatusBarNotification) {
+        val n = sbn.notification
+        // a group's summary (Android's own when an app posts several) says nothing of its own
+        if (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return
+        val x = n.extras
+        val post =
+            Omnipod5Post(
+                ongoing = sbn.isOngoing,
+                channel = n.channelId,
+                postTime = sbn.postTime / 1000,
+                title = x.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString(),
+                text = x.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString(),
+                bigText = x.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString(),
+            )
+        val pkg = sbn.packageName
+        val key = sbn.key
+        MiniMedFeed.handler.post { Omnipod5Feed.receiver?.posted(pkg, key, post) }
     }
 
     /** MiniMed's resources, for its view ids' names in the diagnostic line (MiniMed's looper only). */

@@ -529,7 +529,7 @@
     <string name="in_lv_send_again_title">¿Enviar de nuevo a LibreView?</string>
     <string name="in_lv_send_again_text">Primero, en la app Libre, cierra sesión y vuelve a iniciarla con la misma cuenta. Cuando LibreLinkUp vuelva a recibir tu glucosa, Sukrara volverá a enviar tus tratamientos, y parará otra vez si la app Libre para.</string>
     <string name="in_lv_send_again">Enviar de nuevo</string>
-    <string name="in_minimed_listener">Glucosa de MiniMed Mobile</string>
+    <string name="in_minimed_listener">MiniMed Mobile y Omnipod 5</string>
     <string name="in_minimed_report_subject">Sukrara no puede leer MiniMed Mobile %1$s</string>
     <string name="in_minimed_read_notification">Leer la notificación de MiniMed Mobile</string>
     <string name="in_minimed_read_on">Sin internet, como 1 min tarde. Apagado: solo CareLink</string>
@@ -639,4 +639,25 @@
     <string name="in_mt_sign_in_failed">No se pudo conectar con EasyView</string>
     <string name="in_mt_sign_in_wait">EasyView pidió esperar: inténtalo más tarde</string>
     <string name="in_mt_footer">Se lee como lo lee EasyFollow. Los bolos no se muestran: EasyView no dice cuáles fueron automáticos.</string>
+    <!-- Ajustes › Bomba de insulina › Omnipod 5 (docs/54 I4, #292) -->
+    <string name="in_op5_intro">Muestra tu Omnipod 5 en la tarjeta a partir de sus notificaciones en este teléfono: el modo, la insulina activa y sus alarmas. Sin internet.</string>
+    <string name="in_op5_read">Leer las notificaciones de Omnipod 5</string>
+    <string name="in_op5_read_on">Activado: tu bomba se ve en la tarjeta, venga de donde venga tu glucosa.</string>
+    <string name="in_op5_read_off">Desactivado: Sukrara no mira Omnipod 5.</string>
+    <string name="in_op5_state">Estado</string>
+    <string name="in_op5_state_missing">Omnipod 5 no está en este teléfono</string>
+    <string name="in_op5_state_access">Necesita acceso a las notificaciones</string>
+    <string name="in_op5_state_changed">No puede leer Omnipod 5 %1$s: sus textos cambiaron</string>
+    <string name="in_op5_state_connecting">Conectando…</string>
+    <string name="in_op5_state_waiting">Esperando la notificación de estado de Omnipod 5</string>
+    <string name="in_op5_state_read">%1$s · %2$s</string>
+    <string name="in_op5_mode_iob">%1$s · %2$s U activa</string>
+    <string name="in_op5_no_pod">Ningún Pod activo</string>
+    <string name="in_op5_alarm">Alarma en pantalla</string>
+    <string name="in_op5_access">Acceso a las notificaciones</string>
+    <string name="in_op5_access_on">Permitido. Se desactiva en la página de Android</string>
+    <string name="in_op5_access_off">Permítelo: Sukrara solo lee MiniMed Mobile y Omnipod 5</string>
+    <string name="in_op5_access_restricted">Android lo bloquea en apps instaladas desde un archivo: antes, en Información de la aplicación, ⋮ › Permitir ajustes restringidos</string>
+    <string name="in_op5_open">Abrir Omnipod 5</string>
+    <string name="in_op5_footer">Hecho con los textos del propio Omnipod 5, aún sin probar con un Omnipod 5 real. Fíate siempre de Omnipod 5.</string>
 </resources>

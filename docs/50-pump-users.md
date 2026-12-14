@@ -1185,6 +1185,55 @@ status codes and fields, xDrip4iOS's client, each pinned and cited there). Decid
 - **Not verified on a real account:** the login without GlucoDataHandler's `DevInfo`, the cookie's life, the codes as
   the follower API sends them (the trace shows only 32), `remainingTime` against a real patch end, what `iob` counts.
 
+**I4, Omnipod 5 on the phone (landed, Android; not yet seen with a real Omnipod 5, [#292](https://github.com/mauriciabad/sukrara/issues/292)):**
+Settings › Insulin pump › *Omnipod 5* › *Read Omnipod 5's notifications* reads the Omnipod 5 app's posts on the same
+phone through the notification access MiniMed Mobile already uses, whatever the glucose source: a pump source of rank
+*app on the phone*, offline. Built from Omnipod 5 4.1.0's own string table (`aapt2 dump` of a bundle the owner
+downloaded; nothing installed, run or decompiled), the US user guides' alarm pages (EN-US pp. 185–197, 390–394; ES-US
+pp. 189–201) and the live title xDrip+ logged ([PR #4185](https://github.com/NightscoutFoundation/xDrip/pull/4185));
+the reader's rule and cases are [contracts/sources/omnipod5](../contracts/sources/omnipod5/reader.json). Decided for her:
+
+- **Added:** the status line, `status_bar_notification` (`%1$s (IOB: %2$s U)`, "IOB" in Spanish too), its mode word
+  (`status_bar_automated_mode` / `_limited_mode` / `_manual_mode`) as the automation (Limited and Manual also as modes,
+  the app's word as their name; Automated and Limited as automated delivery) and its value as the pump's active insulin
+  (counting delivered basal and boluses: `IobCounts.delivered`, never below 0; any script's digits, '.' or ','), the
+  mode word alone, *No active Pod* (active insulin, no mode), the post's text *Activity is ON* (`hypo_protect_is_active`)
+  as less insulin with its 150 mg/dL target. The alarm titles by resource name: `occlusion_alarm` (flow blocked),
+  `pod_alarm`, `pod_shut_off`, `nav_menu_resume_insulin` (*Start Insulin*: the pause is over, insulin still stopped),
+  `pod_expired`, `low_reservoir` and its reminder, `exit_cl_title_1` (automation exit), `missed_egvs_title` (sensor
+  signal). An alarm is raised at its post's time and ends when the post goes; the same post again (the app repeats
+  alarms every 15 min) keeps its start. One that stops insulin (flow blocked, insulin stopped, an expired pod) makes
+  the pump stopped by the pump (a *stopped* stretch, the red octagon) while its post shows: after a hazard the Pod is
+  changed, and the next status line says what runs. Every word is loaded from the installed app in every language it carries
+  (Omnipod 5 4.1.0 has 12: English, Spanish, German, French, Italian, Dutch, Danish, Swedish, Norwegian, Finnish,
+  Arabic, Hebrew; the ~90 in the bundle are its libraries'):
+  nothing of Omnipod's text is in Sukrara's code, and a text two meanings share is dropped.
+- **One title, two alarms:** *Pod Expired* and *Pod Shut-Off* are each a hazard (insulin stopped) and an advisory
+  (insulin still going in) under one title (guide pp. 189 / 194, 191 / 195). The advisory's body is a resource
+  (`pod_expired_text`, `auto_off_text_lockscreen`), the hazard's isn't: the advisory's body, or no body, is a generic
+  alarm; any other body the hazard's kind. Never a follower woken by *Insulin stopped* for an advisory.
+- **Generic, never a guess:** the app's own errors (`pdm_alarm`, `data_corruption_alarm`, `system_alarm`: the guide
+  says remove the Pod, not that insulin stopped), *Pod Out of Insulin* (its title isn't in the resources) and any
+  alerting post it doesn't know (a custom reminder's own words too) are a generic pump alarm: stored, sent to
+  followers, no icon, no pill, no ring. An ongoing post it doesn't know is nothing, and a group's summary (Android's own, when an app posts several) is never read. Glucose alerts (`below_threshold_title`,
+  `check_bg_header`, `high_glucose`, `low_glucose`: Sukrara rings its own) and the app's action items, reminders and
+  service posts (29 names: *Turn Bluetooth ON*, *Pod Expiration*, *Checking for System Messages*…) are no pump alarm.
+- **Capabilities:** no live rate, no automatic doses (the notification shows none; Omnipod 5's 5-minute doses are only
+  in its history), no live bolus, no maximum: the card's neutral shape, no rate line, *Automatic corrections* hidden.
+  Glucose isn't in the status line, so none is read. Old after 6 min without a post (it reposts when active insulin
+  moves; unverified), lost after an hour.
+- **Diagnostics:** every post not read whole (a title it doesn't know, a status line read in part, words that didn't
+  load) writes one line, once per distinct line in the process: why, the version, the channel id, ongoing, title, text
+  and big text, digits masked as `#`. Local; it leaves the phone only in a report she sends.
+- **Left out, with the reason:** the signing certificate isn't pinned (only the string table was read; its posts only
+  draw); the channel ids, the ongoing flag and when an alarm's post goes aren't known (in the app's code, not its
+  resources): the reader keys on titles and logs the channel; Insulet's Controller runs the same package but can't
+  hold Sukrara (Europe), so the reader serves the US phone app. CamAPS FX (resource names stripped, English only) and
+  Guardian Connect (a CGM app) stay out (docs/53 §3.4.1).
+- **Not verified:** no real Omnipod 5 post seen; the first one's diagnostic line or the card confirms or corrects
+  reader.json. A debug build's `OMNIPOD` command posts stand-in notifications with its own words under Omnipod 5's
+  resource names (docs/DEVELOPMENT.md).
+
 **H1, the card guide (landed, for everyone; the pump's items for pump users):** [`contracts/guide/guide.json`](../contracts/guide/guide.json)
 is THE guide: its sections, items (the card part each picture draws, its width, *pump*) and their sentences in English
 and Spanish. Android (Settings › *Card guide*, `:core:graph` `Guide`, `:feature:settings` `guide/GuidePage.kt`), the

@@ -110,6 +110,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Shows a Medtrum patch pump on the card (both apps) from an EasyView follower account (Settings › Insulin pump ›
   Medtrum EasyView), whatever the glucose source: active insulin, insulin left, the patch's time, a pause, holding
   before a low and a stop with its alarm (occlusion, patch expired, empty reservoir…), read every 2 minutes.
+- Shows an Omnipod 5 on the card (Android) from the Omnipod 5 app's notifications on the same phone (Settings ›
+  Insulin pump › Omnipod 5), whatever the glucose source, offline: its mode (Automated, Limited, Manual, Activity),
+  active insulin and its alarms (blockage, pod error or expired, insulin low…), read with the app's own words in every
+  language it ships. Built from Omnipod 5 4.1.0's texts and not yet confirmed with a real Omnipod 5.
 - Asks a pump user where her alarms should ring (the pump, its app, Sukrara, any mix: in setup, in Settings › Alerts ›
   Alert sources and once on home when a pump is linked) and adapts: beside the pump Sukrara never rings like an alarm;
   without Sukrara it shows lows and highs without a sound. Very low, extremely high and no data always ring as set, and

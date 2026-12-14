@@ -361,7 +361,9 @@ and GlucoDataHandler read glucose or IOB only ([UiBasedCollector](https://github
 | Alarm titles | in resources by name (`occlusion_alarm` *Blockage Detected* / *Bloqueo detectado*, `pod_alarm`, `pod_expired`, `pod_shut_off`, `low_reservoir` *Low Pod Insulin*, `system_alarm`, `pdm_alarm`, `data_corruption_alarm`, `check_bg_header`, `missed_egvs_title`) and pictured on the lock screen in the US guides ([EN](https://www.omnipod.com/sites/default/files/Omnipod-5_User-guide.pdf) pp. 185–197, 390–394; [ES-US](https://www.omnipod.com/sites/default/files/Omnipod-5_User_Guide_US_Espanol.pdf) pp. 189–201); *Pod Out of Insulin* and *Start Insulin* not found by name. *Pod Expired* and *Pod Shut-Off* are both hazard and advisory (same title) | **resource names stripped** (numbers only) and this download carries English only: no by-name lookup; the manual lists alert settings, no notification titles ([manual](https://s3-eu-west-1.amazonaws.com/camdiab.user.manual/user_manual_fx_mmoll_commercial.pdf) p.55) | sensor alerts only (`LS_Alerts_*`: *Lost Communication*, *Calibrate Now*…), no pump |
 | Demo mode | none in the app (Insulet's *Omnipod 5 Simulator* is another package) | **yes**: the in-app training's virtual pump and CGM, which sounds no alarms (manual p.20, p.93) | none |
 
-**Verdict per app.** Omnipod 5: the evidence for a reader in the MiniMed pattern is the strongest (names and words in
+**Verdict per app.** (Since: the owner chose to build the Omnipod 5 reader from these strings, I4, unverified until a
+real post: docs/50 "In Sukrara" I4. Its own strings ship in 12 languages, 17 configurations; the ~90 in the bundle are
+its libraries'.) Omnipod 5: the evidence for a reader in the MiniMed pattern is the strongest (names and words in
 the app, every language, a format for the status line), but no tester, no channel ids or ongoing flag, no proof of when
 an alarm's post goes, and the US-only phone app: **findings only**, a reader waits for a US tester's capture.
 CamAPS FX: obfuscated names rule out reading by name, and text in one language is the English-only trap
@@ -733,8 +735,9 @@ its reason.
 ## In Sukrara
 
 This report fed the pump round ([54](54-pump-implementation-plan.md); what landed is in [50](50-pump-users.md) "In
-Sukrara"). For #292 (2026-12-14) §3.4.1 adds what each official app's resources and guides say; **nothing built**: no
-reader without a capture from a tester (left out: an Omnipod 5 reader from strings alone, for the reasons there).
+Sukrara"). For #292 (2026-12-14) §3.4.1 adds what each official app's resources and guides say. The owner then chose
+to build the Omnipod 5 reader from its strings without waiting for a capture (I4, landed on Android, unverified: docs/50
+"In Sukrara" I4); CamAPS FX and Guardian Connect stay out, for the reasons there.
 
 [aaps-bc]: https://github.com/nightscout/AndroidAPS/blob/aa16db64196e570b15bf41e85422fc159c058308/plugins/sync/src/main/kotlin/app/aaps/plugins/sync/tizen/TizenPlugin.kt#L76-L205
 [aaps-bs]: https://github.com/nightscout/AndroidAPS/blob/aa16db64196e570b15bf41e85422fc159c058308/core/data/src/main/kotlin/app/aaps/core/data/model/BS.kt#L36-L39

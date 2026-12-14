@@ -115,6 +115,8 @@ data class PumpUi(
     val medtrum: String? = null,
     /** The new-time-zone prompt's switch (`pump.clockPrompt`). */
     val clockPrompt: Boolean = true,
+    /** Omnipod 5's reader: on or off; null = no row (off, and Omnipod 5 isn't on this phone). */
+    val omnipod5: Boolean? = null,
 ) {
     /** The pump's clock is known only through CareLink: the new-time-zone prompt's switch shows there. */
     val clock: Boolean get() = source?.id == "minimed"
@@ -158,6 +160,8 @@ class PumpActions(
     val openPumpPage: () -> Unit = {},
     /** Settings › Insulin pump › Medtrum EasyView. */
     val openMedtrum: () -> Unit = {},
+    /** Settings › Insulin pump › Omnipod 5. */
+    val openOmnipod5: () -> Unit = {},
 )
 
 /** The pump pages' state and edits: [GraphSettings.Pump]'s settings over the pump hub's [pump] state. */
@@ -169,6 +173,7 @@ class PumpViewModel(
     /** She no longer uses a pump: her Alert sources answer goes too (SPEC §2: no preset outlives its page). */
     private val forgetRings: suspend () -> Unit = {},
     medtrum: Flow<String?> = kotlinx.coroutines.flow.flowOf(null),
+    omnipod5: Flow<Boolean?> = kotlinx.coroutines.flow.flowOf(null),
 ) : ViewModel() {
     private val p = GraphSettings.Pump
 
@@ -185,8 +190,8 @@ class PumpViewModel(
                 listOf(u, i, on, clock) to PumpLook.kinds(k)
             },
             pump,
-            combine(readOnly, medtrum) { ro, m -> ro to m },
-        ) { c, (flags, kinds), state, (ro, medtrum) ->
+            combine(readOnly, medtrum, omnipod5) { ro, m, o -> Triple(ro, m, o) },
+        ) { c, (flags, kinds), state, (ro, medtrum, omnipod5) ->
             val (user, iob, iconsOn, clockPrompt) = flags
             val now = clock.now().epochSecond
             val n = state.now(now, c.pumpParams())
@@ -206,6 +211,7 @@ class PumpViewModel(
                 attached = state.attached,
                 medtrum = medtrum,
                 clockPrompt = clockPrompt,
+                omnipod5 = omnipod5,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -390,6 +396,15 @@ fun PumpContent(
                 summary = ui.medtrum ?: stringResource(R.string.st_pump_medtrum_none),
                 icon = DsR.drawable.ds_ic_cloud,
             )
+            // Omnipod 5 on this phone (docs/54 I4): its notifications, read once she turns it on; the row stays while on
+            ui.omnipod5?.let { on ->
+                NavigationRow(
+                    stringResource(R.string.st_pump_omnipod5),
+                    actions.openOmnipod5,
+                    summary = stringResource(if (on) R.string.st_pump_omnipod5_on else R.string.st_pump_omnipod5_off),
+                    icon = if (on) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
+                )
+            }
         }
         if (!ui.on) return@SettingsPage
 

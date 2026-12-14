@@ -55,6 +55,10 @@ internal object BuildVariant {
     @Suppress("UNUSED_PARAMETER")
     fun miniMedPackage(context: Context): String? = null
 
+    /** The Omnipod 5 reader reads Omnipod 5's package only. */
+    @Suppress("UNUSED_PARAMETER")
+    fun omnipod5Fake(context: Context): String? = null
+
     @Suppress("UNUSED_PARAMETER", "RedundantSuspendModifier")
     suspend fun hasWearerSource(graph: AppGraph): Boolean = false
 
