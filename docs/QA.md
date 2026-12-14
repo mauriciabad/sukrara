@@ -1792,6 +1792,28 @@ docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: t
       animations* (Android) / *Reduce motion* (Mac) every change is immediate. No haptic. TalkBack / VoiceOver read the
       card in order: the value, the shape ("Active insulin 2.4 units, 0.8 units per hour"), each state, the parts, the
       chart's summary and its pump words, also in Spanish.
+- [ ] Settings › Insulin pump (S2): the goldens `apps/android/feature/settings` `pump-page-off-light`,
+      `pump-page-<theme>`, `pump-page-cookie-light`, `pump-line-light`, `pump-bands-dark` (`./gradlew
+      :feature:settings:testDebugUnitTest --tests '*PumpPageGoldenTest'`) and the Mac's `settings-pump-off`,
+      `settings-pump` (`sukrara-snap windows <dir>`), next to the prototype's `style-picker-<theme>`: the Shape tiles
+      and the *How to read it* grid drawn by the renderer (the selected tile outlined), *Full at*'s two choices each with
+      her shape, her usual and the pump's maximum (or "the source doesn't send it"), the badge formats' examples, mode
+      names, the line's icons and the bands with their icons; a follower on *Their settings* sees the mirrored rows
+      read-only, the shape and the menu bar / status bar switch still hers.
+- [ ] On the emulator (debug build) with the synthetic pump: Settings shows *Insulin pump* under the devices; walk the
+      page and change every row: the shape (the panel's shape changes at once), *Automatic corrections* and *Time
+      counted* (the rate under the number changes), *Full at* both ways (the point grows / shrinks; *A fixed rate* opens
+      the number dialog at twice her usual with her usual and the maximum under it), each badge format (the drop's badge
+      text), a mode name (`less`: the slot shows it; *Use the pump's word* puts the system's back), the line's icons
+      (all off, then one state), the bands (`less` off: no violet), insulin flowing, mute lines. Detach the pump (`PUMP
+      --ez on false`): the row stays while *I use an insulin pump* is on; turning it off hides the page's rows and,
+      after Back, the overview's row; the search ("pump") finds it again. TalkBack reads every row, the tiles as radio
+      buttons and the grid as one sentence. Light and dark.
+- [ ] First run (debug build, a fresh install with your own sensor): after the sensor step *Do you use an insulin
+      pump?*; *Yes, I use one* shows Settings › Insulin pump and takes the mute lines off *Treatments on the graph*, *No*
+      changes nothing; both go on to the alerts; *Skip* leaves no banner. An install that finished setup before isn't
+      asked. The Mac: the same step after Follow / Connect (`sukrara-snap windows` → `setup-pump`), the Pump pane in
+      the toolbar with its switch.
 
 ## Q29 Website
 

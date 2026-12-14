@@ -137,6 +137,15 @@ sealed interface SettingsRoute {
     /** Settings › Insulin pens › one pen. */
     data class Pen(val serial: String) : SettingsRoute
 
+    /** Settings › Insulin pump (docs/50 "Settings"): the shape, the rate, the badges, mode names, the chart. */
+    data object Pump : SettingsRoute
+
+    /** Settings › Insulin pump › States on the line: the floor line's icons. */
+    data object PumpLine : SettingsRoute
+
+    /** Settings › Insulin pump › Bands: the chart's band per state. */
+    data object PumpBands : SettingsRoute
+
     /** Settings › Insulin pens › one pen › Doses read; [review]: only its last big read, with *Undo this read*. */
     data class PenDoses(val serial: String, val review: Boolean = false) : SettingsRoute
 
@@ -257,6 +266,10 @@ private fun SettingsPages(
             val recent = recentSearches(deps)
             val source by deps.source.collectAsStateWithLifecycle(null)
             val sourceName by deps.sourceName.collectAsStateWithLifecycle(null)
+            // Settings › Insulin pump's row: she uses a pump, or one is linked
+            val pumpUser by remember(deps.settings) { deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User) }
+                .collectAsStateWithLifecycle(false)
+            val pumpLinked by remember(deps.pump) { deps.pump.map { it.source != null } }.collectAsStateWithLifecycle(false)
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 deps.readiness.refresh()
                 deps.featureChecks.refresh()
@@ -282,6 +295,8 @@ private fun SettingsPages(
                     restoreUpdatesBanner = deps::restoreUpdatesBanner,
                     restoreClosedTips = deps::restoreClosedTips,
                     pens = deps.pensAvailable(),
+                    pump = deps.pumpOffered && (pumpUser || pumpLinked),
+                    pumpOffered = deps.pumpOffered,
                     updater = deps.updates != null,
                     openProfile = openProfile,
                     openBackup = openBackup,
@@ -516,6 +531,60 @@ private fun SettingsPages(
 
                     else -> {
                         GraphMarksContent(it, actions, onBack, from.readOnly, withNote)
+                    }
+                }
+            }
+        }
+
+        SettingsRoute.Pump,
+        SettingsRoute.PumpLine,
+        SettingsRoute.PumpBands,
+        -> {
+            val vm =
+                viewModel {
+                    app.mauri.sukrara.feature.settings.pump.PumpViewModel(
+                        deps.settings,
+                        deps.pump,
+                        deps.clock,
+                        deps.settingsFrom.state.map { it.readOnly },
+                    )
+                }
+            val ui by vm.ui.collectAsStateWithLifecycle()
+            val actions =
+                app.mauri.sukrara.feature.settings.pump.PumpActions(
+                    user = vm.actions.user,
+                    shape = vm.actions.shape,
+                    corrections = vm.actions.corrections,
+                    window = vm.actions.window,
+                    full = vm.actions.full,
+                    badges = vm.actions.badges,
+                    modeName = vm.actions.modeName,
+                    icons = vm.actions.icons,
+                    iconKind = vm.actions.iconKind,
+                    band = vm.actions.band,
+                    flow = vm.actions.flow,
+                    muteLines = vm.actions.muteLines,
+                    iobBeside = vm.actions.iobBeside,
+                    openLine = { navigate(SettingsRoute.PumpLine) },
+                    openBands = { navigate(SettingsRoute.PumpBands) },
+                )
+            val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
+            ui?.let {
+                when (route) {
+                    SettingsRoute.PumpLine -> {
+                        app.mauri.sukrara.feature.settings.pump
+                            .PumpLineContent(it, actions, onBack)
+                    }
+
+                    SettingsRoute.PumpBands -> {
+                        app.mauri.sukrara.feature.settings.pump
+                            .PumpBandsContent(it, actions, onBack)
+                    }
+
+                    else -> {
+                        app.mauri.sukrara.feature.settings.pump.PumpContent(it, actions, onBack) {
+                            SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }, preview = cardPreview)
+                        }
                     }
                 }
             }

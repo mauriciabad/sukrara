@@ -12,6 +12,18 @@
       "apps/android/*/src/test/kotlin/*.kt"
     ],
     "api": {
+      "PumpPreview": [
+        "draw",
+        "floorIcon",
+        "card",
+        "cell",
+        "other",
+        "Other",
+        "COLUMNS",
+        "ROWS",
+        "TILE_IOB",
+        "TYPICAL_USUAL"
+      ],
       "GlucoseCard": [
         "draw",
         "face",
@@ -381,6 +393,18 @@
       "apps/macos/Sources/sukrara-snap/*.swift"
     ],
     "api": {
+      "PumpPreview": [
+        "image",
+        "floorIcon",
+        "card",
+        "cell",
+        "other",
+        "Other",
+        "columns",
+        "rows",
+        "tileIob",
+        "typicalUsual"
+      ],
       "GlucoseCard": [
         "draw",
         "image",

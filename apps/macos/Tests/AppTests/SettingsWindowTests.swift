@@ -31,7 +31,7 @@ import Testing
     /// docs/35 §7: General first (HIG), Following second (where this Mac gets glucose), then Alerts, Readings, Graph,
     /// Metrics; the schema's `settings.pane` values are this order (SettingsSchemaTests).
     @Test func thePanesComeInTheirOrder() {
-        #expect(SettingsModel.Pane.allCases == [.general, .source, .alerts, .readings, .graph, .metrics])
+        #expect(SettingsModel.Pane.allCases == [.general, .source, .alerts, .readings, .graph, .metrics, .pump])
         #expect(SettingsModel.Pane.readings.symbol == "drop")
     }
 

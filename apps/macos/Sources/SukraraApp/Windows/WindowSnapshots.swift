@@ -435,6 +435,32 @@
                             ).settingsWindow(m, width: 600, height: height))
                     ))
             }
+            // Settings › Pump (docs/54 S2): before she says she uses one (the switch alone), then with the debug
+            // synthetic pump linked (its made-up day: her usual, the pump's maximum, her shape now)
+            let pumpNow = Int64(Date().timeIntervalSince1970)
+            var hub = PumpHub()
+            let pumpInfo = SyntheticPump.info(.pump)
+            hub.attach(pumpInfo)
+            hub.apply(SyntheticPump.day(pumpNow, kind: .pump, states: []), from: pumpInfo.id, now: pumpNow)
+            let pumpState = hub.state(pumpNow)
+            for (name, user, linked, height) in [
+                ("settings-pump-off", false, false, 360.0), ("settings-pump", true, true, 2000),
+            ] {
+                let s = scratch()
+                s.set(SettingsFrom.custom.rawValue, for: MacSettings.settingsFrom)
+                let m = SettingsModel(store: s, follow: follow(.notFollowing), version: "0.12.0")
+                if user { m.pumpUser = true }
+                if linked { m.pumpState = { pumpState } }
+                m.pane = .pump
+                out.append(
+                    (
+                        name,
+                        AnyView(
+                            SettingsView(
+                                model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
+                            ).settingsWindow(m, width: 600, height: height))
+                    ))
+            }
             // following nobody: Follow… and Scan QR Code…
             let nobody = SettingsModel(store: scratch(), follow: follow(.notFollowing), version: "0.12.0")
             nobody.pane = .source

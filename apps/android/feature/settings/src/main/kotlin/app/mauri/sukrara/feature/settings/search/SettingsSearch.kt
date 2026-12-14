@@ -192,6 +192,8 @@ fun SettingsSearchBar(
     onOpenOther: (OtherPage) -> Unit,
     modifier: Modifier = Modifier,
     pens: Boolean = false,
+    /** This build has Settings › Insulin pump: its rows are found (the way in after a no in setup). */
+    pump: Boolean = false,
     wearer: Boolean = true,
     updater: Boolean = true,
     /** This phone follows a Sukrara ([Seen.Linked]) and, with [theirSettings], takes their settings. */
@@ -209,7 +211,10 @@ fun SettingsSearchBar(
     val text = rememberTextFieldState(initialQuery.orEmpty())
     val items =
         remember(res, pens, wearer, updater, linked, theirSettings, more) {
-            (SettingsIndex.entries + more).filter { it.shownOn(pens, wearer, updater, linked, theirSettings) }.map { it.item(res) }
+            (SettingsIndex.entries + more)
+                .filter {
+                    it.shownOn(pens, wearer, updater, linked, theirSettings) && (pump || !it.pumpOnly)
+                }.map { it.item(res) }
         }
     val expanded = state.currentValue == SearchBarValue.Expanded || state.targetValue == SearchBarValue.Expanded
 

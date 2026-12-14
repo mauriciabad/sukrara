@@ -1907,7 +1907,29 @@ pump").
   one per state), the bands per state, insulin flowing, active insulin beside the glucose (S5 shows it) and *I use an
   insulin pump* (whose yes takes every treatment's mute line off). Every card reads them through its config and the
   pump logic through `PumpParams` (the day starting at `alerts.night.to`); the mirrored ones follow *Settings from*
-  (PROTOCOL-v2 "Settings"). The page itself comes with S2.
+  (PROTOCOL-v2 "Settings").
+- **The Settings › Insulin pump page** (S2; Android `:feature:settings` `PumpPages`, Mac Settings › Pump `PumpPane`): on
+  Android a row under the devices (with the sensor and the pens) while a pump is linked or *I use an insulin pump* is
+  on, and always found by the settings search ("pump"); on the Mac a Pump pane in the settings toolbar (a settings
+  window's panes stay put). Without a pump linked the page starts with *I use an insulin pump* (off: that switch and
+  what it does, nothing else). Then: *Shape* as two tiles, the drop and the cookie drawn by the renderer at her own
+  numbers (`PumpPreview`, shared `PreviewTiles` on Android), with *How to read it* under them (the chosen shape across
+  active insulin 0 / 0.5 / 2 / 8u and down what the pump gives, none / low / usual / a lot, then a bolus, paused,
+  stopped and no data; one sentence for TalkBack / VoiceOver); *Automatic corrections* (only where the source tells
+  them apart; its summary in the pump's word: auto corrections, SMBs, automatic boluses); *Time counted* (15 / 30 /
+  60 min, the number dialog); *Full at*: *Twice your usual* (the rate, or "Needs a day of pump data") or *A fixed
+  rate*, each with her shape drawn at it; the fixed rate's dialog starts at twice her usual and says her usual and
+  the pump's maximum (or that the source doesn't send it); *Insulin and battery show* (both, amount, time left, time
+  first, each with its example); *Mode names* (less insulin, more insulin, sleep: hers, or the pump's word; a dialog
+  with *Use the pump's word*); the chart: *States on the line* (Android a page, the Mac a section: *Show icons*,
+  then each state with its icon), *Bands* (each state with its icon, paused and stopped together), *Insulin flowing*,
+  *Mute lines* (the same switch as *Treatments on the graph*'s lines, all kinds); *Active insulin beside the glucose*
+  (chip and status bar / menu bar; S5 shows it). The page exists in debug builds only until a pump source ships (I1).
+- **First run: *Do you use an insulin pump?*** (S2; Android `SetupStep.Pump`, Mac `SetupFlow.Step.pump`): her own
+  glucose only, after the sensor (Android) or Follow / Connect (Mac) and before the alerts; *Yes, I use one* turns
+  *I use an insulin pump* on (the page shows, every treatment's mute line goes); *No* changes nothing; both equal and
+  final; *Skip* leaves no banner; an install that finished setup before the question isn't asked. Debug builds only
+  until a pump source ships.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
@@ -1918,7 +1940,12 @@ the pump together (automation limited by a lost link). A band covers exactly the
 state's band (or none) where it ends; a band switched off shows the state under it. A ring that runs out leaves by itself; a pill leaves as soon
 as the pump reports insulin flowing again. *Old* / *no data* leave as soon as fresh pump data arrives. The shape's
 body changes with *Shape* (S2). With no pump source attached the card is the glucose card it always was; the debug
-synthetic pump and later the integrations (I1, I2) attach one. *Take insulin* is hidden only while the pump says it is
+synthetic pump and later the integrations (I1, I2) attach one. Settings › Insulin pump: its row shows while a pump is
+linked or *I use an insulin pump* is on; the switch on its page turns it off (the rows go, the overview's row with
+them once she leaves; a linked pump keeps it, nothing to turn off) and back on (the search finds the page after a no);
+every row changes back the way it changed, *Mode names* has *Use the pump's word*, the fixed rate's dialog *Cancel*;
+a follower on *Their settings* sees the mirrored rows read-only (Settings from › This device's own changes them).
+The setup question's answer is the same switch. *Take insulin* is hidden only while the pump says it is
 automatic and that is fresh: it comes back by itself when automation leaves automatic (manual, limited, off), insulin
 pauses or stops, or the pump data or its automation state gets old; the high alert itself rings throughout and keeps its
 Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;

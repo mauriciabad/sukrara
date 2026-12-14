@@ -111,6 +111,9 @@ public struct PumpLook: Equatable, Sendable, Codable {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// Whether `m` draws any kind's mute line (Settings › Pump's *Mute lines*).
+    public static func muteLines(_ m: MarkShow) -> Bool { MarkShow.kinds.contains { m.has($0, MarkShow.line) } }
+
     /// `m` with every kind's mute line as a pump user's (`pump`: off) or as Sukrara starts them: the pump defaults
     /// (*Do you use an insulin pump?*, the Pump pane's switch). Android `GraphSettings.pumpMarks`.
     public static func marks(_ m: MarkShow, pump: Bool) -> MarkShow {

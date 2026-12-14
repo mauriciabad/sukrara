@@ -63,6 +63,19 @@ interface SettingsDeps {
 
     val clock: Clock
 
+    /**
+     * Settings › Insulin pump exists in this build (debug builds until a pump source ships, docs/54 I1): its overview
+     * row shows while she uses a pump or one is linked, its search rows always.
+     */
+    val pumpOffered: Boolean get() = false
+
+    /** THE pump hub's state (`PumpHub.state`): the source linked, her usual, the pump's maximum, her shape now. */
+    val pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> get() =
+        flowOf(
+            app.mauri.sukrara.core.model.pump
+                .PumpState(),
+        )
+
     /** Whether this phone reads insulin pens (the wearer's phone with NFC): Settings shows *Insulin pens* only then. */
     fun pensAvailable(): Boolean = false
 

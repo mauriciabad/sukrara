@@ -341,6 +341,7 @@ struct SettingsView: View {
             case .readings: ReadingsPane(model: model)
             case .graph: GraphPane(model: model)
             case .metrics: MetricsPane(model: model)
+            case .pump: PumpPane(model: model)
             }
         }
         .id(model.pane)  // each pane starts at its top

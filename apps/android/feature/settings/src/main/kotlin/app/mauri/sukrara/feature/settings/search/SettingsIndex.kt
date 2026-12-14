@@ -61,6 +61,8 @@ data class SearchEntry(
     val pensOnly: Boolean = false,
     val seen: Seen = Seen.Everyone,
     val updaterOnly: Boolean = false,
+    /** Only in a build that has Settings › Insulin pump (debug builds until a pump source ships). */
+    val pumpOnly: Boolean = false,
 ) {
     /** The page the row is on (the trail's last page). */
     @get:StringRes
@@ -114,6 +116,7 @@ enum class Section(
     Sharing(DsR.drawable.ds_ic_group, Category.Blue),
     Apps(DsR.drawable.ds_ic_apps, Category.Orange),
     Pens(DsR.drawable.ds_ic_dia_pen, Category.Blue),
+    Pump(DsR.drawable.ds_ic_dia_pump, Category.Blue),
     Profile(DsR.drawable.ds_ic_account_circle, Category.Blue),
     Backup(DsR.drawable.ds_ic_backup, Category.Green),
     ImportExport(DsR.drawable.ds_ic_file_export, Category.Yellow),
@@ -148,6 +151,7 @@ enum class Section(
                         SettingsRoute.LockScreen -> LockScreen
                         SettingsRoute.SensorEnd -> SensorEnd
                         SettingsRoute.Pens -> Pens
+                        SettingsRoute.Pump -> Pump
                         SettingsRoute.ImportExport -> ImportExport
                         SettingsRoute.Advanced -> Advanced
                         SettingsRoute.About -> About
@@ -189,6 +193,9 @@ object SettingsIndex {
             SettingsRoute.LockScreen -> R.string.st_lock_title
             SettingsRoute.Pens -> R.string.st_pens_title
             SettingsRoute.PenDetection -> R.string.st_pens_detection
+            SettingsRoute.Pump -> R.string.st_pump_title
+            SettingsRoute.PumpLine -> R.string.st_pump_line
+            SettingsRoute.PumpBands -> R.string.st_pump_bands
             SettingsRoute.Reliability -> R.string.st_reliability_title
             SettingsRoute.StatusBar -> R.string.st_statusbar_title
             SettingsRoute.SensorEnd -> R.string.st_sensorend_title
@@ -243,6 +250,10 @@ object SettingsIndex {
                 SettingsRoute.Pens
             }
 
+            SettingsRoute.PumpLine, SettingsRoute.PumpBands -> {
+                SettingsRoute.Pump
+            }
+
             is SettingsRoute.PenDoses -> {
                 SettingsRoute.Pen(route.serial)
             }
@@ -266,11 +277,24 @@ object SettingsIndex {
         pensOnly: Boolean = false,
         seen: Seen = Seen.Everyone,
         updaterOnly: Boolean = false,
+        pumpOnly: Boolean = false,
     ) {
         val on = SearchTarget.Page(route)
         val trail = trail(route)
         for ((t, s) in rows) {
-            add(SearchEntry(t, on, trail, summary = s, group = group, pensOnly = pensOnly, seen = seen, updaterOnly = updaterOnly))
+            add(
+                SearchEntry(
+                    t,
+                    on,
+                    trail,
+                    summary = s,
+                    group = group,
+                    pensOnly = pensOnly,
+                    seen = seen,
+                    updaterOnly = updaterOnly,
+                    pumpOnly = pumpOnly,
+                ),
+            )
         }
     }
 
@@ -297,6 +321,7 @@ object SettingsIndex {
         @StringRes summary: Int? = null,
         @StringRes keywords: Int? = null,
         pensOnly: Boolean = false,
+        pumpOnly: Boolean = false,
     ) {
         val parent = checkNotNull(parent(route))
         val title = checkNotNull(pageTitle(route))
@@ -311,6 +336,7 @@ object SettingsIndex {
                 highlight = null,
                 keywords = keywords,
                 pensOnly = pensOnly,
+                pumpOnly = pumpOnly,
             ),
         )
     }
@@ -341,6 +367,7 @@ object SettingsIndex {
         pensOnly: Boolean = false,
         seen: Seen = Seen.Everyone,
         keywords: Int? = null,
+        pumpOnly: Boolean = false,
     ) = SearchEntry(
         title,
         SearchTarget.Page(SettingsRoute.Overview),
@@ -351,6 +378,7 @@ object SettingsIndex {
         keywords = keywords,
         pensOnly = pensOnly,
         seen = seen,
+        pumpOnly = pumpOnly,
     )
 
     /** Rows of Settings › Sensor (another feature's page) in [group]. */
@@ -430,6 +458,15 @@ object SettingsIndex {
                     SearchTarget.Page(SettingsRoute.Pens),
                     pensOnly = true,
                     keywords = R.string.st_pens_keywords,
+                ),
+            )
+            add(
+                overview(
+                    R.string.st_pump_title,
+                    R.string.st_overview_pump,
+                    SearchTarget.Page(SettingsRoute.Pump),
+                    keywords = R.string.st_pump_keywords,
+                    pumpOnly = true,
                 ),
             )
             add(overview(R.string.st_sharing, R.string.st_sharing_summary, SearchTarget.Other(OtherPage.Sharing)))
@@ -863,6 +900,77 @@ object SettingsIndex {
                 pensOnly = true,
             )
             rows(detection, null, R.string.st_pens_reset to null, pensOnly = true)
+
+            // Settings › Insulin pump (docs/50 "Settings"): only in a build that has it; found also while she says no (the
+            // way back to *I use an insulin pump*)
+            val pump = SettingsRoute.Pump
+            rows(pump, null, R.string.st_pump_user to null, pumpOnly = true)
+            // the shape's tiles: found as their group (the tiles are one choice, no row of their own)
+            add(
+                SearchEntry(
+                    R.string.st_pump_shape,
+                    SearchTarget.Page(pump),
+                    trail(pump),
+                    group = R.string.st_pump_active,
+                    highlight = R.string.st_pump_active,
+                    pumpOnly = true,
+                ),
+            )
+            rows(
+                pump,
+                R.string.st_pump_active,
+                R.string.st_pump_corrections to null,
+                R.string.st_pump_window to null,
+                pumpOnly = true,
+            )
+            rows(pump, R.string.st_pump_full, R.string.st_pump_full_usual to null, R.string.st_pump_full_fixed to null, pumpOnly = true)
+            rows(
+                pump,
+                R.string.st_pump_badges,
+                R.string.st_pump_badges_both to null,
+                R.string.st_pump_badges_units to null,
+                R.string.st_pump_badges_time to null,
+                R.string.st_pump_badges_time_first to null,
+                pumpOnly = true,
+            )
+            rows(
+                pump,
+                R.string.st_pump_modes,
+                R.string.st_pump_mode_less to null,
+                R.string.st_pump_mode_more to null,
+                R.string.st_pump_mode_sleep to null,
+                pumpOnly = true,
+            )
+            pageRow(SettingsRoute.PumpLine, R.string.st_pump_chart, pumpOnly = true)
+            pageRow(SettingsRoute.PumpBands, R.string.st_pump_chart, pumpOnly = true)
+            rows(pump, R.string.st_pump_chart, R.string.st_pump_flow to null, R.string.st_pump_mute to null, pumpOnly = true)
+            rows(pump, null, R.string.st_pump_iob to R.string.st_pump_iob_summary, pumpOnly = true)
+            rows(SettingsRoute.PumpLine, null, R.string.st_pump_line_icons to null, pumpOnly = true)
+            rows(
+                SettingsRoute.PumpLine,
+                R.string.st_pump_line_group,
+                R.string.st_pump_state_holding to null,
+                R.string.st_pump_state_paused to null,
+                R.string.st_pump_state_stopped to null,
+                R.string.st_pump_state_limited to null,
+                R.string.st_pump_state_manual to null,
+                R.string.st_pump_mode_less to null,
+                R.string.st_pump_mode_more to null,
+                R.string.st_pump_mode_sleep to null,
+                pumpOnly = true,
+            )
+            rows(
+                SettingsRoute.PumpBands,
+                R.string.st_pump_bands_group,
+                R.string.st_pump_mode_less to null,
+                R.string.st_pump_mode_more to null,
+                R.string.st_pump_band_paused to null,
+                R.string.st_pump_state_limited to null,
+                R.string.st_pump_state_manual to null,
+                R.string.st_pump_mode_sleep to null,
+                R.string.st_pump_state_holding to null,
+                pumpOnly = true,
+            )
 
             val statusBar = SettingsRoute.StatusBar
             // THE choice (docs/36 §11, §14): each option by its name

@@ -841,4 +841,8 @@
     <string name="sh_setup_minimed_unit">MiniMed shows %1$s. Show %1$s in Sukrara too?</string>
     <string name="sh_setup_minimed_unit_switch">Show %1$s</string>
     <string name="sh_setup_minimed_unit_keep">Keep %1$s</string>
+    <string name="sh_setup_pump_title">Do you use an insulin pump?</string>
+    <string name="sh_setup_pump_body">Sukrara then shows its active insulin, what it\'s doing and its parts beside your glucose. Settings › Insulin pump changes it later.</string>
+    <string name="sh_setup_pump_yes">Yes, I use one</string>
+    <string name="sh_setup_pump_no">No</string>
 </resources>

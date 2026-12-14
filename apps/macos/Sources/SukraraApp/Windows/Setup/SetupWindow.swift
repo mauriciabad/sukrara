@@ -87,6 +87,12 @@ public final class SetupModel {
     var runningKind: SourceKind { settings.source.running?.kind ?? pickedKind }
     func skip(_ s: SetupFlow.Step) { flow.skip(s); flow.save(to: store) }
 
+    /// *Yes, I use one* / *No* on *Do you use an insulin pump?*: stored with the pump defaults, the step done.
+    func answerPump(_ yes: Bool) {
+        settings.pumpUser = yes
+        complete(.pump)
+    }
+
     /// The Open at login step's primary action: asks macOS, and the step is done only once Sukrara is a login item.
     /// Waiting for approval or refused, the step stays with the reason and Open Login Items… (Skip leaves it for
     /// Finish Setup…); after approving in System Settings the same button finds it on.
@@ -193,6 +199,18 @@ public struct SetupView: View {
                         }
                     } else {
                         page(.follow, L10n.t("Follow someone"), service: .sukrara) { FollowStep(follow: model.follow) }
+                    }
+                case .pump:
+                    page(.pump, L10n.t("Do you use an insulin pump?")) {
+                        Text(
+                            L10n.t(
+                                "Sukrara then shows its active insulin, what it's doing and its parts beside your glucose. Settings › Pump changes it later."
+                            ))
+                        // the answer acts on click, both equal (#267): saying no costs nothing
+                        HStack {
+                            Button(L10n.t("Yes, I use one")) { model.answerPump(true) }
+                            Button(L10n.t("No")) { model.answerPump(false) }
+                        }
                     }
                 case .alerts: page(.alerts, L10n.t("Check your alerts")) { thresholds }
                 case .notifications:
@@ -347,7 +365,7 @@ public struct SetupView: View {
                 }
                 // the source's two questions act on click (#267): no Continue. One default button per window: on
                 // Follow someone, Return belongs to the invite link's Continue until the follow is done
-                if step != .phone && step != .source {
+                if step != .phone && step != .source && step != .pump {
                     Button(primaryTitle(step)) { Task { await primary(step) } }
                         .keyboardShortcut(step == .follow && !followDone ? nil : .defaultAction)
                         .disabled(

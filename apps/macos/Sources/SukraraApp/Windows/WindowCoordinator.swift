@@ -42,6 +42,8 @@ final class WindowCoordinator {
             store: store, follow: follow, version: Self.version, distribution: model.plan.distribution,
             appBuild: .current)
         settings.newestReading = { [weak model] in model?.newestReading }
+        settings.pumpState = { [weak model] in model?.pump ?? .none }
+        settings.pumpParams = { [weak model] in model?.pumpParams ?? PumpParams() }
         settings.source.following = { [weak model] in model?.link.isFollowing ?? false }
         setup = SetupModel(settings: settings)
         treatments = TreatmentsModel(rows: [], canWrite: false, actions: adapter)

@@ -270,6 +270,8 @@ data class SetupActions(
     val skip: (SetupStep) -> Unit = {},
     /** *Set up the rest* on Ready. */
     val setUpRest: () -> Unit = {},
+    /** *Yes* / *No* on *Do you use an insulin pump?*. */
+    val answerPump: (Boolean) -> Unit = {},
     /** *Read my pens* / *I don't use a smart pen* on the pens step. */
     val readPens: () -> Unit = {},
     val completePens: () -> Unit = {},
@@ -367,6 +369,7 @@ private fun SetupViewModel.actions(
             setUpRest = ::setUpRest,
             readPens = ::readPens,
             completePens = ::completePens,
+            answerPump = ::answerPump,
             openHistoryImport = { openHistoryImport(onOpenHistoryImport) },
             checkRoot = ::checkRoot,
             completeRoot = ::completeRoot,
@@ -486,6 +489,10 @@ fun SetupContent(
 
                         SetupStep.Pens -> {
                             PensStep(u, actions)
+                        }
+
+                        SetupStep.Pump -> {
+                            PumpStep(u, actions)
                         }
 
                         SetupStep.Garmin -> {
@@ -1002,6 +1009,26 @@ private fun ColumnScope.PensStep(
 }
 
 /**
+ * *Do you use an insulin pump?* (docs/50 "Settings"; her own glucose, in a build with the pump's settings): what Sukrara
+ * shows for a pump, *Yes, I use one* (the pump defaults; Settings › Insulin pump shows) or *No* (nothing changes). Both
+ * are final here and equal in effort; Settings › Insulin pump's switch changes it later (the search finds it after a no).
+ */
+@Composable
+private fun ColumnScope.PumpStep(
+    u: SetupUi,
+    actions: SetupActions,
+) {
+    StepCircle(DsR.drawable.ds_ic_dia_pump)
+    StepHeader(stringResource(R.string.sh_setup_pump_title), stringResource(R.string.sh_setup_pump_body))
+    StepButtons(
+        stringResource(R.string.sh_setup_pump_yes),
+        { actions.answerPump(true) },
+        enabled = !u.busy,
+        secondary = listOf(stringResource(R.string.sh_setup_pump_no) to { actions.answerPump(false) }),
+    )
+}
+
+/**
  * *Root* (docs/36 §11): is this phone rooted? Signs of root (LSPosed, a root manager) answer the question and ask for
  * root at once; otherwise *Yes, it's rooted* asks. Then the one missing step with its fix and *Check again* (the shared
  * card, as Settings › Glucose notification shows it), until Sukrara has root: *Continue*. *It isn't rooted* is final;
@@ -1105,6 +1132,7 @@ private val SetupStep.icon: Int
             SetupStep.Notification -> DsR.drawable.ds_ic_status_bar_notification
             SetupStep.Identity -> DsR.drawable.ds_ic_group
             SetupStep.Pens -> DsR.drawable.ds_ic_dia_pen
+            SetupStep.Pump -> DsR.drawable.ds_ic_dia_pump
             SetupStep.Garmin -> DsR.drawable.ds_ic_watch
             SetupStep.History -> DsR.drawable.ds_ic_history
             else -> DsR.drawable.ds_ic_check

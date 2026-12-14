@@ -342,49 +342,13 @@ object PumpArea {
         val tt = PumpFloor.THICK_DP * d
         val gh = PumpFloor.ICON_DP * d
         val top = ly - tt / 2 - gh - 1 * d
-        val dark = pal.dark
         val soft = PumpRgb.of(pal.inkSoft).argb
         var lastEnd = Float.NEGATIVE_INFINITY
         for (s in drawn) {
             // her settings choose which states show their icon (the segment and a manual temp's % stay)
             val gx = s.iconX?.takeIf { s.kind in icons }
             if (gx != null) {
-                val box = RectF(gx, top, gx + gh, top + gh)
-                when (s.kind) {
-                    FloorKind.HOLDING -> {
-                        autoGlyph(cv, box, gh * 0.85f, soft, d)
-                    }
-
-                    FloorKind.PAUSED -> {
-                        icon(cv, OverrideKind.Paused, box, gh * 0.72f, soft)
-                    }
-
-                    FloorKind.STOPPED -> {
-                        fit(cv, REPORT, box, gh * 0.86f, pal.low)
-                    }
-
-                    FloorKind.LIMITED -> {
-                        icon(cv, OverrideKind.Limited, box, gh * 0.82f, soft)
-                    }
-
-                    FloorKind.MANUAL -> {
-                        icon(cv, OverrideKind.Manual, box, gh * 0.82f, soft)
-                    }
-
-                    FloorKind.MORE -> {
-                        icon(cv, OverrideKind.More, box, gh * 0.86f, more(dark))
-                    }
-
-                    FloorKind.LESS -> {
-                        icon(cv, OverrideKind.Less, box, gh * 0.86f, less(dark))
-                    }
-
-                    FloorKind.SLEEP -> {
-                        icon(cv, OverrideKind.Sleep, box, gh * 0.8f, sleep(dark))
-                    }
-
-                    FloorKind.FLOWING -> {}
-                }
+                floorIcon(cv, s.kind, RectF(gx, top, gx + gh, top + gh), pal, d)
                 lastEnd = gx + gh
             }
             val pct = s.percent ?: continue
@@ -410,6 +374,54 @@ object PumpArea {
             cv.drawText(label, tx, base, halo)
             cv.drawText(label, tx, base, font)
             lastEnd = tx + w
+        }
+    }
+
+    /** [kind]'s floor-line icon in [box] (its own height = the icon's), as the line draws it; Settings › Pump's rows too. */
+    internal fun floorIcon(
+        cv: Canvas,
+        kind: FloorKind,
+        box: RectF,
+        pal: GraphPalette,
+        d: Float,
+    ) {
+        val gh = box.height()
+        val dark = pal.dark
+        val soft = PumpRgb.of(pal.inkSoft).argb
+        when (kind) {
+            FloorKind.HOLDING -> {
+                autoGlyph(cv, box, gh * 0.85f, soft, d)
+            }
+
+            FloorKind.PAUSED -> {
+                icon(cv, OverrideKind.Paused, box, gh * 0.72f, soft)
+            }
+
+            FloorKind.STOPPED -> {
+                fit(cv, REPORT, box, gh * 0.86f, pal.low)
+            }
+
+            FloorKind.LIMITED -> {
+                icon(cv, OverrideKind.Limited, box, gh * 0.82f, soft)
+            }
+
+            FloorKind.MANUAL -> {
+                icon(cv, OverrideKind.Manual, box, gh * 0.82f, soft)
+            }
+
+            FloorKind.MORE -> {
+                icon(cv, OverrideKind.More, box, gh * 0.86f, more(dark))
+            }
+
+            FloorKind.LESS -> {
+                icon(cv, OverrideKind.Less, box, gh * 0.86f, less(dark))
+            }
+
+            FloorKind.SLEEP -> {
+                icon(cv, OverrideKind.Sleep, box, gh * 0.8f, sleep(dark))
+            }
+
+            FloorKind.FLOWING -> {}
         }
     }
 

@@ -12,8 +12,12 @@ import SukraraCore
 /// done. The step states persist under the schema key `setup.steps`.
 public struct SetupFlow: Equatable, Sendable {
     public enum Step: String, CaseIterable, Codable, Sendable {
-        case welcome, phone, source, follow, alerts, notifications, openAtLogin
+        case welcome, phone, source, follow, pump, alerts, notifications, openAtLogin
     }
+
+    /// The walk's steps in this build: *Do you use an insulin pump?* only where Settings › Pump exists
+    /// (`SettingsModel.pumpOffered`: debug builds until a pump source ships).
+    public static var steps: [Step] { Step.allCases.filter { $0 != .pump || SettingsModel.pumpOffered } }
 
     public enum StepState: String, Codable, Sendable {
         case done, skipped
@@ -29,13 +33,22 @@ public struct SetupFlow: Equatable, Sendable {
 
     public init(states: [Step: StepState] = [:]) {
         self.states = states
-        self.current = Step.allCases.first { states[$0] == nil }
+        self.current = Self.steps.first { states[$0] == nil && !Self.passed($0, states) }
     }
 
     /// The walk was never finished or skipped through: open it at launch.
     public var isFirstRun: Bool { states.isEmpty }
     /// Steps left to do: skipped or never reached ("Finish setup" lists them; empty = setup complete).
-    public var unfinished: [Step] { Step.allCases.filter { $0 != .welcome && states[$0] != .done } }
+    public var unfinished: [Step] {
+        Self.steps.filter { $0 != .welcome && states[$0] != .done && !Self.passed($0, states) }
+    }
+
+    /// A step added after people finished the walk (*Do you use an insulin pump?*) that a later step's answer went
+    /// past: never asked again (Android's `SetupMachine.passed`); Settings › Pump's switch answers it.
+    static func passed(_ step: Step, _ states: [Step: StepState]) -> Bool {
+        guard step == .pump, states[step] == nil, let i = steps.firstIndex(of: step) else { return false }
+        return steps.dropFirst(i + 1).contains { states[$0] != nil }
+    }
     public var needsFinishing: Bool { !isFirstRun && !unfinished.isEmpty }
     public var isComplete: Bool { unfinished.isEmpty }
 
@@ -45,8 +58,8 @@ public struct SetupFlow: Equatable, Sendable {
     /// Back to the previous step (Back button), over the steps in `over` (the source step when the phone is
     /// followed); the state of the step left stays as it was.
     public mutating func back(over: Set<Step> = []) {
-        guard let c = current, let i = Step.allCases.firstIndex(of: c) else { return }
-        guard let previous = Step.allCases[..<i].last(where: { !over.contains($0) }) else { return }
+        guard let c = current, let i = Self.steps.firstIndex(of: c) else { return }
+        guard let previous = Self.steps[..<i].last(where: { !over.contains($0) }) else { return }
         current = previous
         wentBack = true
     }
@@ -65,7 +78,7 @@ public struct SetupFlow: Equatable, Sendable {
     private mutating func record(_ step: Step, _ state: StepState) {
         // Skipping never overwrites a step already done (e.g. Follow done earlier, then walking past it again).
         if !(state == .skipped && states[step] == .done) { states[step] = state }
-        let order = Step.allCases
+        let order = Self.steps
         guard let i = order.firstIndex(of: step) else { return }
         current = order.dropFirst(i + 1).first { states[$0] != .done }
     }

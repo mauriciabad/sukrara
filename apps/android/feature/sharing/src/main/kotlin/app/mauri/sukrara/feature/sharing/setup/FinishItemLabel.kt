@@ -33,6 +33,7 @@ val SetupStep.title: Int
             SetupStep.Join -> R.string.sh_join_title
             SetupStep.Permissions -> R.string.sh_setup_permissions_title
             SetupStep.Sensor -> R.string.sh_setup_sensor_title
+            SetupStep.Pump -> R.string.sh_setup_pump_title
             SetupStep.Alerts -> R.string.sh_setup_alerts_title
             SetupStep.Ready -> R.string.sh_setup_ready_title
             SetupStep.Updates -> R.string.sh_setup_updates_title

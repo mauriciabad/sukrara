@@ -135,6 +135,19 @@ class SchemaSearchTest {
             put("lock.background", R.string.st_lock_background to page(SettingsRoute.LockScreen))
             put("lock.appearance", R.string.st_lock_appearance to page(SettingsRoute.LockScreen))
             put("lock.treatmentTime", R.string.st_lock_time to page(SettingsRoute.LockScreen))
+            put("pump.user", R.string.st_pump_user to page(SettingsRoute.Pump))
+            put("pump.shape", R.string.st_pump_shape to page(SettingsRoute.Pump))
+            put("pump.rateCorrections", R.string.st_pump_corrections to page(SettingsRoute.Pump))
+            put("pump.rateWindow", R.string.st_pump_window to page(SettingsRoute.Pump))
+            put("pump.rateFull", R.string.st_pump_full_usual to page(SettingsRoute.Pump))
+            put("pump.rateFixed", R.string.st_pump_full_fixed to page(SettingsRoute.Pump))
+            put("pump.badgeFormat", R.string.st_pump_badges_both to page(SettingsRoute.Pump))
+            put("pump.modeNames", R.string.st_pump_mode_less to page(SettingsRoute.Pump))
+            put("pump.lineIcons", R.string.st_pump_line_icons to page(SettingsRoute.PumpLine))
+            put("pump.lineIconKinds", R.string.st_pump_state_paused to page(SettingsRoute.PumpLine))
+            put("pump.bands", R.string.st_pump_band_paused to page(SettingsRoute.PumpBands))
+            put("pump.flow", R.string.st_pump_flow to page(SettingsRoute.Pump))
+            put("pump.iobBeside", R.string.st_pump_iob to page(SettingsRoute.Pump))
             put("pens.reading", R.string.st_pens_reading to page(SettingsRoute.Pens))
             put("pens.notify", R.string.st_pens_notify to page(SettingsRoute.Pens))
             put("pens.primeBelow", R.string.st_pens_prime_below to page(SettingsRoute.PenDetection))
@@ -171,26 +184,7 @@ class SchemaSearchTest {
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
-        ) + PUMP_ROWS.associateWith { "Settings › Pump comes with docs/54 S2 (the schema and its plumbing landed first, S1)" }
-
-    private companion object {
-        val PUMP_ROWS =
-            listOf(
-                "pump.user",
-                "pump.shape",
-                "pump.rateCorrections",
-                "pump.rateWindow",
-                "pump.rateFull",
-                "pump.rateFixed",
-                "pump.badgeFormat",
-                "pump.modeNames",
-                "pump.lineIcons",
-                "pump.lineIconKinds",
-                "pump.bands",
-                "pump.flow",
-                "pump.iobBeside",
-            )
-    }
+        )
 
     /** The pages a schema `section` may be on (the section of the overview row the page is under). */
     private val sections: Map<String, Set<Section>> =
@@ -204,6 +198,7 @@ class SchemaSearchTest {
             "statusbar" to setOf(Section.StatusBar),
             "lock" to setOf(Section.LockScreen),
             "pens" to setOf(Section.Pens),
+            "pump" to setOf(Section.Pump),
             "general" to setOf(Section.About, Section.SettingsFrom),
         )
 

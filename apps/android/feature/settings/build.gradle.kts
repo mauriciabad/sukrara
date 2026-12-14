@@ -7,6 +7,8 @@ plugins {
     id("sukrara.android.library")
     id("sukrara.android.compose")
     id("sukrara.screenshots.gallery")
+    // Settings › Insulin pump's goldens (PumpPageGoldenTest); the other screenshots are review galleries
+    id("sukrara.screenshots.goldens")
     // SchemaSearchTest reads THE settings schema (contracts/settings)
     id("sukrara.contracts")
 }

@@ -246,23 +246,12 @@ enum PumpArea {
     ) {
         let tt = PumpFloor.thickDp * d, gh = PumpFloor.iconDp * d
         let top = ly - tt / 2 - gh - 1 * d
-        let dark = pal.dark, soft = PumpRgb(pal.inkSoft).cg
+        let soft = PumpRgb(pal.inkSoft).cg
         var lastEnd = -CGFloat.infinity
         for s in drawn {
             // her settings choose which states show their icon (the segment and a manual temp's % stay)
             if let gx = s.iconX, icons.contains(s.kind) {
-                let box = CGRect(x: gx, y: top, width: gh, height: gh)
-                switch s.kind {
-                case .holding: autoGlyph(ctx, box: box, s: gh * 0.85, color: soft, d: d)
-                case .paused: icon(ctx, .paused, box, gh * 0.72, soft)
-                case .stopped: fit(ctx, report, box, gh * 0.86, PumpRgb(pal.low).cg)
-                case .limited: icon(ctx, .limited, box, gh * 0.82, soft)
-                case .manual: icon(ctx, .manual, box, gh * 0.82, soft)
-                case .more: icon(ctx, .more, box, gh * 0.86, more(dark).cg)
-                case .less: icon(ctx, .less, box, gh * 0.86, less(dark).cg)
-                case .sleep: icon(ctx, .sleep, box, gh * 0.8, sleep(dark).cg)
-                case .flowing: break
-                }
+                floorIcon(ctx, s.kind, box: CGRect(x: gx, y: top, width: gh, height: gh), pal, d: d)
                 lastEnd = gx + gh
             }
             guard s.kind == .manual, let pct = s.percent else { continue }
@@ -282,6 +271,22 @@ enum PumpArea {
     }
 
     /// `k`'s Material icon, its ink fitted to `size` and centred in `box`.
+    /// `kind`'s floor-line icon in `box` (its height = the icon's), as the line draws it; Settings › Pump's rows too.
+    static func floorIcon(_ ctx: CGContext, _ kind: FloorKind, box: CGRect, _ pal: GraphPalette, d: CGFloat) {
+        let gh = box.height, dark = pal.dark, soft = PumpRgb(pal.inkSoft).cg
+        switch kind {
+        case .holding: autoGlyph(ctx, box: box, s: gh * 0.85, color: soft, d: d)
+        case .paused: icon(ctx, .paused, box, gh * 0.72, soft)
+        case .stopped: fit(ctx, report, box, gh * 0.86, PumpRgb(pal.low).cg)
+        case .limited: icon(ctx, .limited, box, gh * 0.82, soft)
+        case .manual: icon(ctx, .manual, box, gh * 0.82, soft)
+        case .more: icon(ctx, .more, box, gh * 0.86, more(dark).cg)
+        case .less: icon(ctx, .less, box, gh * 0.86, less(dark).cg)
+        case .sleep: icon(ctx, .sleep, box, gh * 0.8, sleep(dark).cg)
+        case .flowing: break
+        }
+    }
+
     private static func icon(_ ctx: CGContext, _ k: OverrideKind, _ box: CGRect, _ size: CGFloat, _ color: CGColor) {
         PumpIcons.draw(
             ctx, k, box: CGRect(x: box.midX - size / 2, y: box.midY - size / 2, width: size, height: size), color: color

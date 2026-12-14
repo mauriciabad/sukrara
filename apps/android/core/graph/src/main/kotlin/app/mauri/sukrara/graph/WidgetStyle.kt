@@ -44,6 +44,9 @@ fun widgetCardStyle(
                 bands = config.bands,
                 unit = config.unit,
                 arrows = config.arrows,
+                pumpShape = config.pump.shape,
+                pumpFullFixed = config.pump.fullFixed,
+                pumpModeNames = config.pump.modeNames,
             )
         }
 
@@ -56,6 +59,9 @@ fun widgetCardStyle(
                 bands = config.bands,
                 unit = config.unit,
                 arrows = config.arrows,
+                pumpShape = config.pump.shape,
+                pumpFullFixed = config.pump.fullFixed,
+                pumpModeNames = config.pump.modeNames,
             )
         }
 
@@ -70,6 +76,9 @@ fun widgetCardStyle(
                 bands = config.bands,
                 unit = config.unit,
                 arrows = config.arrows,
+                pumpShape = config.pump.shape,
+                pumpFullFixed = config.pump.fullFixed,
+                pumpModeNames = config.pump.modeNames,
             )
         }
 
@@ -106,6 +115,9 @@ fun notificationCardStyle(
         bands = config.bands,
         unit = config.unit,
         arrows = config.arrows,
+        pumpShape = config.pump.shape,
+        pumpFullFixed = config.pump.fullFixed,
+        pumpModeNames = config.pump.modeNames,
     )
 
 /**
@@ -122,6 +134,9 @@ fun sensorReadyCardStyle(config: GraphConfig): CardStyle =
         bands = config.bands,
         unit = config.unit,
         arrows = config.arrows,
+        pumpShape = config.pump.shape,
+        pumpFullFixed = config.pump.fullFixed,
+        pumpModeNames = config.pump.modeNames,
     )
 
 /**

@@ -379,6 +379,18 @@ data class SettingsKey(
                 SettingsRoute.SettingsFrom
             }
 
+            "pump" -> {
+                SettingsRoute.Pump
+            }
+
+            "pumpline" -> {
+                SettingsRoute.PumpLine
+            }
+
+            "pumpbands" -> {
+                SettingsRoute.PumpBands
+            }
+
             else -> {
                 SettingsRoute.Overview
             }
@@ -417,6 +429,9 @@ data class SettingsKey(
                 SettingsRoute.Advanced -> SettingsKey("advanced")
                 SettingsRoute.Log -> SettingsKey("log")
                 SettingsRoute.SettingsFrom -> SettingsKey("from")
+                SettingsRoute.Pump -> SettingsKey("pump")
+                SettingsRoute.PumpLine -> SettingsKey("pumpline")
+                SettingsRoute.PumpBands -> SettingsKey("pumpbands")
             }
     }
 }

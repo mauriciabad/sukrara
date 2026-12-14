@@ -199,6 +199,8 @@ class SetupModule(
     val pens: SetupPens? = null,
     /** The Garmin step's port; null = none in this build or test (no step). */
     val garmin: SetupGarmin? = null,
+    /** *Do you use an insulin pump?*'s port; null = a build without the pump's settings (no step). */
+    val pump: SetupPump? = null,
     /** Root and the LSPosed module (the root step, the status bar text). */
     val systemAccess: SystemAccessPort,
     /** The online source's site (Connect, *Bring back 90 days*); none in a build or test without one. */
@@ -237,6 +239,9 @@ class SetupModule(
 
     /** Pens on this phone ([SetupFacts.pens]); null = it can't read them. */
     val pensAnswered: Flow<Boolean?> by lazy { pens?.answered ?: flowOf(null) }
+
+    /** The pump step's fact ([SetupFacts.pump]): her answer as stored, null = no step in this build. */
+    val pumpFact: Flow<Boolean?> by lazy { pump?.user ?: flowOf(null) }
 
     /** The Garmin step's fact ([SetupFacts.garmin]): the switch while the step is offered, else null. */
     val garminFact: Flow<Boolean?> by lazy {
@@ -300,14 +305,14 @@ class SetupModule(
             combine(sources.stored, sources.running, ::Pair),
             hub.state,
             combine(sharing.state, follower.state, ::Pair),
-            combine(combine(alertsConfirmedAt, readiness.readiness, ::Pair), updateChoice, pensAnswered, rootGranted, garminFact) {
-                (c, r),
-                u,
-                p,
-                root,
-                g,
-                ->
-                Answers(c, r, u, p, root, g)
+            combine(
+                combine(alertsConfirmedAt, readiness.readiness, ::Pair),
+                updateChoice,
+                pensAnswered,
+                rootGranted,
+                combine(garminFact, pumpFact, ::Pair),
+            ) { (c, r), u, p, root, (g, pump) ->
+                Answers(c, r, u, p, root, g, pump)
             },
         ) {
             record,
@@ -331,6 +336,7 @@ class SetupModule(
                     pens = pens,
                     root = root,
                     garmin = answers.garmin,
+                    pump = answers.pump,
                 ),
             )
         }
@@ -360,6 +366,16 @@ private data class Answers(
     val pens: Boolean?,
     val root: Boolean,
     val garmin: Boolean?,
+    val pump: Boolean?,
+)
+
+/**
+ * *Do you use an insulin pump?* (docs/50 "Settings"): her answer as stored ([user], `pump.user`) and [answer], which
+ * stores it with the pump defaults (a yes takes the treatments' mute lines off; `GraphSettings.usePump`).
+ */
+class SetupPump(
+    val user: Flow<Boolean>,
+    val answer: suspend (Boolean) -> Unit,
 )
 
 /** The setup record and the facts it is read against, at one moment ([SetupModule.progress]). */

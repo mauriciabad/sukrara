@@ -367,6 +367,9 @@ private extension DateComponents {
         f.complete(.phone)
         f.complete(.source)
         f.skip(.follow)
+        // the pump question (debug builds until a pump source ships): asked after Follow / Connect
+        #expect(f.current == .pump)
+        f.complete(.pump)
         #expect(f.current == .alerts)
         f.complete(.alerts)
         f.skip(.notifications)
@@ -389,9 +392,11 @@ private extension DateComponents {
         f.complete(.phone)
         f.complete(.source)
         f.skip(.follow)
+        f.complete(.pump)
         f.reopen()
         #expect(f.current == .alerts)
         // Back to a step, window closed: the same step
+        f.back()
         f.back()
         f.reopen()
         #expect(f.current == .follow)
@@ -449,6 +454,21 @@ private extension DateComponents {
         #expect(ChoiceCardMotion.animation(picked: false, reduceMotion: true) == nil)
     }
 
+    /// *Do you use an insulin pump?*: after Follow / Connect, before the alerts; an install that answered a later step
+    /// before the question existed isn't sent back for it, nor told it's unfinished.
+    @Test func thePumpQuestionComesBeforeTheAlertsAndNeverBackwards() {
+        #expect(SetupFlow.steps.firstIndex(of: .pump) == SetupFlow.steps.firstIndex(of: .follow)! + 1)
+        var f = SetupFlow(states: [.welcome: .done, .phone: .done, .source: .done, .follow: .done])
+        #expect(f.current == .pump)
+        let before = SetupFlow(states: [
+            .welcome: .done, .phone: .done, .source: .done, .follow: .done, .alerts: .done, .notifications: .done,
+            .openAtLogin: .done,
+        ])
+        #expect(before.isComplete && before.current == nil)
+        f.skip(.pump)
+        #expect(f.current == .alerts && f.unfinished.contains(.pump))
+    }
+
     @Test func persistsUnderTheSchemaKey() {
         let store = scratchStore()
         var f = SetupFlow(store: store)
@@ -459,7 +479,7 @@ private extension DateComponents {
         f.skip(.follow)
         f.save(to: store)
         let again = SetupFlow(store: store)
-        #expect(again.states == f.states && again.current == .alerts)
+        #expect(again.states == f.states && again.current == .pump)
         #expect(SettingsSpec.Keys.setupSteps == MacSettings.setupSteps.key)
     }
 }

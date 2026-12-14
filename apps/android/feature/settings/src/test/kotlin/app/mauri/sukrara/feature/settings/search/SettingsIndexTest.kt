@@ -219,7 +219,7 @@ class SettingsIndexTest {
                     AlertUiState(),
                     AlertReadiness.Ready,
                     clock,
-                    OverviewActions(pens = true),
+                    OverviewActions(pens = true, pump = true, pumpOffered = true),
                     closedTips = 2,
                     sharing = OverviewSharing(name = "Alex", backup = BackupState.NotSaved),
                 ) {}
@@ -356,6 +356,39 @@ class SettingsIndexTest {
             },
             Scene("lock screen", SearchTarget.Page(SettingsRoute.LockScreen)) {
                 LockScreenContent(20.0, {}, {}, LockWidgetUi(on = true, look = LockLook()))
+            },
+            Scene("pump, off", SearchTarget.Page(SettingsRoute.Pump)) {
+                app.mauri.sukrara.feature.settings.pump
+                    .PumpContent(
+                        app.mauri.sukrara.feature.settings.pump.PumpScenes.OFF,
+                        app.mauri.sukrara.feature.settings.pump
+                            .PumpActions(),
+                        {},
+                    )
+            },
+            Scene("pump", SearchTarget.Page(SettingsRoute.Pump)) {
+                app.mauri.sukrara.feature.settings.pump.PumpContent(
+                    app.mauri.sukrara.feature.settings.pump.PumpScenes.LINKED,
+                    app.mauri.sukrara.feature.settings.pump
+                        .PumpActions(),
+                    {},
+                )
+            },
+            Scene("pump line", SearchTarget.Page(SettingsRoute.PumpLine)) {
+                app.mauri.sukrara.feature.settings.pump.PumpLineContent(
+                    app.mauri.sukrara.feature.settings.pump.PumpScenes.LINKED,
+                    app.mauri.sukrara.feature.settings.pump
+                        .PumpActions(),
+                    {},
+                )
+            },
+            Scene("pump bands", SearchTarget.Page(SettingsRoute.PumpBands)) {
+                app.mauri.sukrara.feature.settings.pump.PumpBandsContent(
+                    app.mauri.sukrara.feature.settings.pump.PumpScenes.LINKED,
+                    app.mauri.sukrara.feature.settings.pump
+                        .PumpActions(),
+                    {},
+                )
             },
             Scene("pens", SearchTarget.Page(SettingsRoute.Pens)) {
                 val ui by pensViewModel.ui.collectAsState()

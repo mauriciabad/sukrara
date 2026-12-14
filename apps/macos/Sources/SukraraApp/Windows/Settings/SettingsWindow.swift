@@ -85,13 +85,13 @@ import SwiftUI
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        SettingsModel.Pane.allCases.map(\.id)
+        SettingsModel.Pane.shown.map(\.id)
     }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        SettingsModel.Pane.allCases.map(\.id)
+        SettingsModel.Pane.shown.map(\.id)
     }
     func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        SettingsModel.Pane.allCases.map(\.id)
+        SettingsModel.Pane.shown.map(\.id)
     }
 }
 
@@ -107,6 +107,7 @@ extension SettingsModel.Pane {
         case .readings: L10n.t("Readings")
         case .graph: L10n.t("Graph")
         case .metrics: L10n.t("Metrics")
+        case .pump: L10n.t("Pump")
         }
     }
 
@@ -119,6 +120,7 @@ extension SettingsModel.Pane {
         case .readings: "drop"
         case .graph: "chart.xyaxis.line"
         case .metrics: "gauge.with.dots.needle.33percent"
+        case .pump: "drop.circle"
         }
     }
 
@@ -132,6 +134,7 @@ extension SettingsModel.Pane {
         case .readings: L10n.t("The unit, the ranges and the trend arrow")
         case .graph: L10n.t("Time shown, lines, treatments and the sensor on the graph")
         case .metrics: L10n.t("Time in range, GMI, average, variability and the last treatment beside the value")
+        case .pump: L10n.t("The insulin pump: its active insulin, badges, mode names and states on the graph")
         }
     }
 
@@ -144,6 +147,7 @@ extension SettingsModel.Pane {
         case .readings: 720
         case .graph: 680
         case .metrics: 720
+        case .pump: 760
         }
     }
 }

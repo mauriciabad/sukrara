@@ -32,6 +32,14 @@ enum class SetupStep {
     Join,
     Permissions,
     Sensor,
+
+    /**
+     * Her own glucose, in a build with the pump's settings (null [SetupFacts.pump]: no step): *Do you use an insulin
+     * pump?* *Yes* stores it with the pump defaults (Settings › Insulin pump shows, the treatments' mute lines go:
+     * the active-insulin area says the same); *No* changes nothing; both final here, the Pump page's switch (or the
+     * search) changes it later. Before the alerts, where L2 asks which device rings.
+     */
+    Pump,
     Alerts,
 
     /**
@@ -141,6 +149,8 @@ data class SetupFacts(
     val pens: Boolean? = null,
     /** Sukrara has root (the root step is then done by itself). */
     val root: Boolean = false,
+    /** She uses an insulin pump (`pump.user`); null = this build doesn't ask (no step). */
+    val pump: Boolean? = null,
     /**
      * *Send to Sukrara on your watch* while the Garmin step is offered (Garmin Connect on this phone, or a watch with
      * one of Sukrara's apps); null = neither: no step.
@@ -222,7 +232,7 @@ object SetupMachine {
 
                 // someone else's glucose from an app on this phone: connect it, nothing shared, uploaded or imported
                 spec?.owner == false -> {
-                    SetupStep.entries - SetupStep.Join - SetupStep.Identity - SetupStep.Pens - SetupStep.History
+                    SetupStep.entries - SetupStep.Join - SetupStep.Identity - SetupStep.Pens - SetupStep.History - SetupStep.Pump
                 }
 
                 else -> {
@@ -231,6 +241,7 @@ object SetupMachine {
             }.filter {
                 (it != SetupStep.Updates || facts.updates != null) &&
                     (it != SetupStep.Pens || facts.pens != null) &&
+                    (it != SetupStep.Pump || facts.pump != null) &&
                     (it != SetupStep.Garmin || facts.garmin != null)
             }
         // nothing optional on this phone: the essentials end setup
@@ -406,7 +417,7 @@ object SetupMachine {
             step in record.completed || passed(step, record, facts)
         } else if (step == SetupStep.Root) {
             step in record.completed || facts.root || passed(step, record, facts)
-        } else if (step == SetupStep.Notification || step == SetupStep.Garmin) {
+        } else if (step == SetupStep.Notification || step == SetupStep.Garmin || step == SetupStep.Pump) {
             step in record.completed || passed(step, record, facts)
         } else if (step == SetupStep.Pens) {
             step in record.completed || facts.pens == true
@@ -433,6 +444,9 @@ object SetupMachine {
     }
 
     fun completeWelcome(record: SetupRecord): SetupRecord = record.done(SetupStep.Welcome)
+
+    /** *Yes* or *No* to *Do you use an insulin pump?*: the step is done (the answer is the setting's). */
+    fun completePump(record: SetupRecord): SetupRecord = record.done(SetupStep.Pump)
 
     /** *Read my pens* (reading turned on) or *I don't use one* (final; a pen tap still asks): the pens step is done. */
     fun completePens(record: SetupRecord): SetupRecord = record.done(SetupStep.Pens)

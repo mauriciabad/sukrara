@@ -147,6 +147,20 @@ class SettingsPagesTest {
             "alerts.quietHidden",
             // Settings › Settings from (a follower)
             "follower.settingsFrom",
+            // Settings › Insulin pump and its States on the line, Bands (docs/50 "Settings")
+            "pump.user",
+            "pump.shape",
+            "pump.rateCorrections",
+            "pump.rateWindow",
+            "pump.rateFull",
+            "pump.rateFixed",
+            "pump.badgeFormat",
+            "pump.modeNames",
+            "pump.lineIcons",
+            "pump.lineIconKinds",
+            "pump.bands",
+            "pump.flow",
+            "pump.iobBeside",
             // the overview's search: its recent queries
             "settings.searchRecent",
             // Settings › About (the GitHub version's updater, #188)
@@ -182,7 +196,7 @@ class SettingsPagesTest {
             "lock.hideNotification",
             "lock.background",
             "lock.appearance",
-        ) + SettingsSpec.SETTINGS.map { it.id }.filter { it.startsWith("pump.") } // Settings › Pump: docs/54 S2
+        )
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

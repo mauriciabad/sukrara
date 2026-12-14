@@ -12,7 +12,21 @@ import SukraraGraph
 @Observable
 public final class SettingsModel {
     /// The panes in toolbar order (schema `settings.pane`'s values); an unknown stored one opens General.
-    public enum Pane: String, CaseIterable, Sendable { case general, source, alerts, readings, graph, metrics }
+    public enum Pane: String, CaseIterable, Sendable {
+        case general, source, alerts, readings, graph, metrics, pump
+
+        /// The toolbar's panes: Pump only in a build that has it (`pumpOffered`). HIG: a settings window's panes stay
+        /// put, so it is there whether or not she uses a pump; its switch says.
+        static var shown: [Pane] { allCases.filter { $0 != .pump || SettingsModel.pumpOffered } }
+    }
+
+    /// Settings › Pump and setup's *Do you use an insulin pump?* exist in this build: debug builds only (their synthetic
+    /// pump) until the first pump source ships with them (docs/54 I1 turns this on for everyone).
+    #if DEBUG
+        public static let pumpOffered = true
+    #else
+        public static let pumpOffered = false
+    #endif
 
     @ObservationIgnored let store: any SettingsStoring
     public let alerts: AlertSettingsStore
@@ -211,6 +225,69 @@ public final class SettingsModel {
         set { updateGraph { $0.arrows = newValue } }
     }
 
+    // MARK: Settings › Pump (schema section `pump`)
+
+    /// The pump hub's state now (`AppModel.pump`): the source linked, her usual, the pump's maximum, her shape.
+    @ObservationIgnored public var pumpState: () -> PumpState = { .none }
+    /// The pump logic's settings in use (the day from the alert settings' night end), for her usual and her shape.
+    @ObservationIgnored public var pumpParams: () -> PumpParams = { PumpParams() }
+
+    /// *I use an insulin pump* (each device's own): a yes takes the treatments' mute lines off this Mac's own
+    /// *Treatments on the graph*, a no puts them back (the pump defaults, `PumpLook.marks`).
+    public var pumpUser: Bool {
+        get { _ = revision; return store.value(MacSettings.pumpUser) }
+        set {
+            store.set(newValue, for: MacSettings.pumpUser)
+            store.set(
+                PumpLook.marks(MarkShow.parseSettings(store.value(MacSettings.marks)), pump: newValue).settingsText,
+                for: MacSettings.marks)
+            revision += 1
+        }
+    }
+
+    /// The active-insulin shape: a person's own look, never mirrored.
+    public var pumpShape: PumpShapeKind {
+        get { _ = revision; return PumpShapeKind(rawValue: store.value(MacSettings.pumpShape)) ?? .drop }
+        set { store.set(newValue.rawValue, for: MacSettings.pumpShape); revision += 1 }
+    }
+
+    /// Active insulin beside the glucose in the menu bar ("124 2.4u"): this Mac's own.
+    public var menubarPumpIob: Bool {
+        get { _ = revision; return store.value(MacSettings.menubarPumpIob) }
+        set { store.set(newValue, for: MacSettings.menubarPumpIob); revision += 1 }
+    }
+
+    /// *Show icons* and each state's own switch as shown (the source's outside Custom), kept while the icons are off.
+    public var pumpIconsOn: Bool {
+        _ = revision
+        return GraphSource(store: store, wearer: wearer).bool("pump.lineIcons", MacSettings.pumpIcons)
+    }
+    public var pumpIconKinds: Set<FloorKind> {
+        _ = revision
+        return PumpLook.kinds(
+            GraphSource(store: store, wearer: wearer).string("pump.lineIconKinds", MacSettings.pumpIconKinds))
+    }
+    public func setPumpIcons(_ on: Bool) {
+        guard editable else { return }
+        store.set(on, for: MacSettings.pumpIcons)
+        revision += 1
+    }
+    public func setPumpIcon(_ kind: FloorKind, _ on: Bool) {
+        guard editable else { return }
+        let kinds = on ? pumpIconKinds.union([kind]) : pumpIconKinds.subtracting([kind])
+        store.set(PumpLook.kindsText(kinds), for: MacSettings.pumpIconKinds)
+        revision += 1
+    }
+
+    /// Changes Settings › Pump's mirrored rows (Custom only), like the card's other settings.
+    public func updatePump(_ change: (inout PumpLook) -> Void) { updateGraph { change(&$0.pump) } }
+
+    /// The treatments' mute lines show (any kind's): Settings › Pump's second place for *Treatments on the graph*.
+    public var muteLines: Bool {
+        get { PumpLook.muteLines(graph.marks) }
+        set { updateGraph { $0.marks = PumpLook.marks($0.marks, pump: !newValue) } }
+    }
+
     /// The newest reading the app shows, with its trend (Readings › Trend arrow's preview); nil = none.
     @ObservationIgnored public var newestReading: () -> Reading? = { nil }
 
@@ -360,6 +437,19 @@ public final class SettingsModel {
         store.set(GraphConfig.slotText(g.lastElse), for: MacSettings.lastElse)
         store.set(g.trend.rawValue, for: MacSettings.trend)
         store.set(g.arrows.rawValue, for: MacSettings.arrowStyle)
+        // Settings › Pump's mirrored rows (the shape is this Mac's own, never written from here)
+        let p = g.pump
+        store.set(p.corrections, for: MacSettings.pumpCorrections)
+        store.setNumber(Double(p.windowMin), for: MacSettings.pumpWindow)
+        store.set(p.fullFixed == nil ? "usual" : "fixed", for: MacSettings.pumpFull)
+        if let f = p.fullFixed { store.setNumber(f, for: MacSettings.pumpFixed) }
+        store.set(p.badges.rawValue, for: MacSettings.pumpBadges)
+        store.set(PumpLook.modeNamesText(p.modeNames), for: MacSettings.pumpModeNames)
+        // icons off keeps each state's choice for when they're on again
+        store.set(!p.icons.isEmpty, for: MacSettings.pumpIcons)
+        if !p.icons.isEmpty { store.set(PumpLook.kindsText(p.icons), for: MacSettings.pumpIconKinds) }
+        store.set(PumpLook.bandsText(p.bands), for: MacSettings.pumpBands)
+        store.set(p.flow, for: MacSettings.pumpFlow)
         revision += 1
     }
 

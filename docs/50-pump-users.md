@@ -639,7 +639,7 @@ deciding every case of [`contracts/graph/pump/marks.json`](../contracts/graph/pu
   boluses stay off the chart until I2 shows them as piles (an `UNDETERMINED` record becomes an entry, never a
   treatment).
 
-**S1, the settings schema and its plumbing (landed, no page yet):** the `pump` section of
+**S1, the settings schema and its plumbing (landed; the page is S2):** the `pump` section of
 [`settings.json`](../contracts/settings/settings.json) holds every row of "Settings" above, both apps read it into
 their card config (`PumpLook`) and the pump logic's `PumpParams`, and every setting changes the card or the rate on
 both (`PumpSettingsTest(s)`). Decided for her:
@@ -700,6 +700,34 @@ steps; [`spoken/`](../contracts/graph/spoken) the shape's sentence and a pump ca
   (the card changes on its own, never from a tap).
 - **Glance text:** nothing changed on the text surfaces (the status bar, the tile, read aloud, the Live Update and
   the Android 16 line show glucose); the pump's words there are S5's.
+
+**S2, the pages and the setup question (landed in debug builds, behind the synthetic pump):** Settings › Insulin
+pump on Android and Settings › Pump on the Mac with every row of "Settings" above, the pictures drawn by the renderer
+(`PumpPreview` on both apps; the prototype's style picker ported), and *Do you use an insulin pump?* in both apps'
+first run. Decided for her:
+
+- **Where the page shows.** Android: a row beside the sensor and the pens while a pump is linked or she says she uses
+  one; after a no the settings search ("pump") finds the page, whose switch turns it on (the way in costs no space for
+  the people without a pump). The Mac: a Pump pane always in the settings toolbar, its switch at the top (a settings
+  window's panes don't come and go, Apple HIG "Settings"). A linked pump needs no switch.
+- **The question comes before the alerts** (after the sensor on Android, after Follow / Connect on the Mac): it is one
+  tap, *No* costs nothing, and L2's *Where the alarms ring* belongs to it. Only for her own glucose: a follower's pump
+  settings come with the wearer's, and their pump appears when its data does (P1). An install that finished setup
+  before the question isn't sent back for it (as the pens step); *Skip* leaves no banner.
+- **Not in releases yet** (`PUMP_OFFERED` / `SettingsModel.pumpOffered`: debug builds): before I1 a yes would show a
+  page whose rows change a card nobody can see and take her mute lines away with nothing in their place, so the
+  question doesn't make sense on its own; it ships with I1 (`Changes-skip` until then).
+- **The tiles** are a shared designsystem component (`PreviewTiles`), the pattern for any choice whose options are
+  looks; the badge format shows each option's text as its preview ("112u · 2d").
+- **Words:** the corrections' summary says the pump's own word (MiniMed: auto corrections; a phone loop: SMBs;
+  otherwise automatic boluses), as [Medtronic](https://www.medtronicdiabetes.com/),
+  [AAPS](https://androidaps.readthedocs.io/) and
+  [Tandem](https://www.tandemdiabetes.com/) call them. Her mode
+  names stay short (16 characters: a slot is narrow).
+- **Every card takes the look:** the widgets, the notification and the lock-screen card (G7's pump cards) take the
+  shape, *Full at* and her mode names from the same config as the panel.
+- **Mute lines on the Pump page** are the same setting as *Treatments on the graph*'s lines, all kinds at once (a
+  second place, docs/35 §7), so a pump user finds what the pump question changed where she looks for pump things.
 
 **L1, automatic doses and *Take insulin* (landed; the guard reaches people now through MiniMed, Nightscout and the
 Tidepool import):** automatic doses never quiet an alert and *Take insulin* hides while the pump corrects
@@ -1117,7 +1145,7 @@ reason for the bands.
 [Control-IQ auto bolus](https://www.makingdiabeteseasier.com/ie/products-and-support/products/all-about-the-bolus-automatic-correction-bolus) ·
 [CamAPS FX manual](https://s3-eu-west-1.amazonaws.com/camdiab.user.manual/user_manual_fx_mmoll_commercial.pdf) ·
 [AAPS screens](https://androidaps.readthedocs.io/en/latest/DailyLifeWithAaps/AapsScreens.html) ·
-[AAPS SMB](https://androidaps.readthedocs.io/en/latest/DailyLifeWithAaps/KeyAapsFeatures.html) ·
+[AAPS SMB](https://androidaps.readthedocs.io/) ·
 [Loop dosing strategy](https://loopkit.github.io/loopdocs/loop-3/settings/) ·
 [Loop displays v3](https://loopkit.github.io/loopdocs/loop-3/displays-v3/) ·
 [AAPS `enacted`](https://github.com/nightscout/AndroidAPS/issues/5249) ·

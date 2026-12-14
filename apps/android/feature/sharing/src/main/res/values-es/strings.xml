@@ -680,4 +680,8 @@
     <string name="sh_setup_minimed_unit">MiniMed muestra %1$s. ¿Mostrar %1$s también en Sukrara?</string>
     <string name="sh_setup_minimed_unit_switch">Mostrar %1$s</string>
     <string name="sh_setup_minimed_unit_keep">Mantener %1$s</string>
+    <string name="sh_setup_pump_title">¿Usas una bomba de insulina?</string>
+    <string name="sh_setup_pump_body">Sukrara muestra entonces su insulina activa, lo que está haciendo y sus piezas junto a tu glucosa. Ajustes › Bomba de insulina lo cambia luego.</string>
+    <string name="sh_setup_pump_yes">Sí, uso una</string>
+    <string name="sh_setup_pump_no">No</string>
 </resources>

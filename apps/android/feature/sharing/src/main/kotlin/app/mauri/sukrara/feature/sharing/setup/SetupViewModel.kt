@@ -267,8 +267,8 @@ class SetupViewModel(
                 m.updateChoice,
                 m.pensAnswered,
                 m.rootGranted,
-                m.garminFact,
-            ) { (a, c), u, p, r, g -> Answers(a, c != null, u, p, r, g) },
+                combine(m.garminFact, m.pumpFact, ::Pair),
+            ) { (a, c), u, p, r, (g, pump) -> Answers(a, c != null, u, p, r, g, pump) },
         ) {
             record,
             (spec, running),
@@ -305,6 +305,7 @@ class SetupViewModel(
                     pens = i.answers.pens,
                     root = i.answers.root,
                     garmin = i.answers.garmin,
+                    pump = i.answers.pump,
                 )
             val steps = SetupMachine.steps(facts)
             val single = mode != Mode.Walk
@@ -1076,6 +1077,13 @@ class SetupViewModel(
             write(SetupMachine::completePens)
         }
 
+    /** *Yes* / *No* on *Do you use an insulin pump?*: stored with the pump defaults, the step done. */
+    fun answerPump(on: Boolean) =
+        act {
+            m.pump?.answer?.invoke(on)
+            write(SetupMachine::completePump)
+        }
+
     /** *I don't use a smart pen* (final: a pen tap still asks), or *Continue* once pens are read: the pens step is done. */
     fun completePens() = record(SetupMachine::completePens)
 
@@ -1235,6 +1243,7 @@ class SetupViewModel(
         val pens: Boolean?,
         val root: Boolean,
         val garmin: Boolean?,
+        val pump: Boolean?,
     )
 
     private data class Others(

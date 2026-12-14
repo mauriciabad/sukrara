@@ -76,6 +76,14 @@ class SettingsModule(
     sourceName: Flow<String?> = flowOf(null),
     /** The stored readings from a time on, updated live (Settings › Metrics' coverage, [SettingsDeps.coverage]). */
     stored: (java.time.Instant) -> Flow<List<Reading>> = { flowOf(emptyList()) },
+    /** Settings › Insulin pump exists in this build ([SettingsDeps.pumpOffered]). */
+    pumpOffered: Boolean = false,
+    /** THE pump hub's state ([SettingsDeps.pump]). */
+    pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> =
+        flowOf(
+            app.mauri.sukrara.core.model.pump
+                .PumpState(),
+        ),
 ) {
     val deps: SettingsDeps =
         object : SettingsDeps {
@@ -135,6 +143,8 @@ class SettingsModule(
             override val sensorCalendar by lazy { sensorCalendar() }
             override val source = source
             override val sourceName = sourceName
+            override val pumpOffered = pumpOffered
+            override val pump = pump
         }
 
     /** When the alert thresholds were confirmed (null = never): home's Finish-setup card asks until they are. */

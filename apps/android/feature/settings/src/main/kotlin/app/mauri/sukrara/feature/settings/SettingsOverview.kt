@@ -65,6 +65,10 @@ class OverviewActions(
     val restoreClosedTips: () -> Unit = {},
     /** Settings › Insulin pens is offered (the wearer's phone with NFC). */
     val pens: Boolean = false,
+    /** Settings › Insulin pump's row: she uses a pump or one is linked (in a build that offers it). */
+    val pump: Boolean = false,
+    /** This build has Settings › Insulin pump (its search rows: the way in after a no). */
+    val pumpOffered: Boolean = false,
     /** This build has the updater: the GitHub version, not the Google Play one (search shows its rows only then). */
     val updater: Boolean = true,
     /** The sharing profile (name and picture followers see). */
@@ -141,6 +145,7 @@ fun SettingsOverviewContent(
                 }
             },
             pens = actions.pens,
+            pump = actions.pumpOffered,
             wearer = sharing.wearer,
             updater = actions.updater,
             // *Settings from* exists only while this phone follows a Sukrara: never a search result that opens nothing
@@ -333,6 +338,15 @@ fun SettingsOverviewContent(
                     { actions.open(SettingsRoute.Pens) },
                     summary = stringResource(R.string.st_overview_pens),
                     leading = { SectionIcon(Section.Pens) },
+                )
+            }
+            // while she uses a pump or one is linked; else the search finds it (*I use an insulin pump*)
+            if (actions.pump) {
+                NavigationRow(
+                    stringResource(R.string.st_pump_title),
+                    { actions.open(SettingsRoute.Pump) },
+                    summary = stringResource(R.string.st_overview_pump),
+                    leading = { SectionIcon(Section.Pump) },
                 )
             }
         }

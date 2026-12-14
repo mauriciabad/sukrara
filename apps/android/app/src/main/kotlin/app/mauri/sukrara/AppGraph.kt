@@ -64,6 +64,7 @@ import app.mauri.sukrara.feature.sharing.EngineOwnerSharing
 import app.mauri.sukrara.feature.sharing.SetupGarmin
 import app.mauri.sukrara.feature.sharing.SetupModule
 import app.mauri.sukrara.feature.sharing.SetupPens
+import app.mauri.sukrara.feature.sharing.SetupPump
 import app.mauri.sukrara.feature.sharing.SharingDeps
 import app.mauri.sukrara.feature.sharing.ended
 import app.mauri.sukrara.feature.sharing.setup.SetupRecord
@@ -661,6 +662,9 @@ class AppGraph(
             updates = { updates },
             pensAvailable = { pens.available() },
             pens = { pens.port.takeIf { pens.available() } },
+            // until a pump source ships (docs/54 I1) only debug builds, with their synthetic pump, have the pump's page
+            pumpOffered = PUMP_OFFERED,
+            pump = monitor.pumpHub.state,
             clinicBanner =
                 combine(integrations.clinicUploadSet, home.bannerMemory.data) { set, memory ->
                     set == false && !memory.dismissed(BannerKind.ShareWithClinic, clock.now())
@@ -997,6 +1001,13 @@ class AppGraph(
             updates = updateSuggestion?.setup(),
             // the optional insulin pens step (a phone with NFC)
             pens = SetupPens(pens.setupAnswer, pens::turnOnReading),
+            // *Do you use an insulin pump?*: only where Settings › Insulin pump exists (debug builds until docs/54 I1)
+            pump =
+                if (PUMP_OFFERED) {
+                    SetupPump(data.settings.flow(GraphSettings.Pump.User)) { on -> GraphSettings.usePump(data.settings, on) }
+                } else {
+                    null
+                },
             // the optional Garmin step (Garmin Connect on this phone, or a watch with one of Sukrara's apps)
             garmin =
                 SetupGarmin(
@@ -2099,6 +2110,12 @@ class AppGraph(
 
         /** A config nobody draws with stops being read after this (a screen rotation keeps it). */
         const val SHARE_STOP_MS = 5_000L
+
+        /**
+         * Settings › Insulin pump and setup's *Do you use an insulin pump?* exist in this build: debug builds only (their
+         * synthetic pump) until the first pump source ships with them (docs/54 I1 turns this on for everyone).
+         */
+        val PUMP_OFFERED: Boolean = BuildConfig.DEBUG
 
         /** Juggluco's package: its launcher shows it is installed (what an unanswered install reads, [inferSource]). */
         const val JUGGLUCO_PACKAGE = "tk.glucodata"
