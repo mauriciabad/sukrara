@@ -110,7 +110,8 @@
                 keychainUnreadable: Bool = false, update: Updates.Reminder = .none, nearby: NearbyState? = nil,
                 relays: Int? = 3, nightscout: NightscoutSnapshot? = nil, libreLinkUp: LibreLinkUpSnapshot? = nil,
                 careLink: CareLinkSnapshot? = nil,
-                followUpdate: FollowerSession.FollowUpdate? = nil, act: (AlertController) -> Void = { _ in }
+                followUpdate: FollowerSession.FollowUpdate? = nil, firstUse: Date? = nil,
+                act: (AlertController) -> Void = { _ in }
             ) -> Scene {
                 var own = AlertSettings()
                 own.source = .own
@@ -161,6 +162,8 @@
                 act(controller)
                 controller.refreshUI()
                 model.notificationPermission = permission
+                // the card guide's tip (#303) only where a scene says when Sukrara was first used here
+                model.firstUse = firstUse
                 let setupModel = SetupModel(
                     settings: SettingsModel(
                         store: store, follow: FollowModel(status: .notFollowing, actions: nil), version: "0.12.0"))
@@ -400,6 +403,16 @@
                 ("menubar-stepped", stackedStrips(MenubarStyle(trend: .arrow), arrows: .stepped)),
                 ("menubar-stepped-turning", stackedStrips(MenubarStyle(trend: .arrow), arrows: .turning)),
                 ("panel-following", scene(readings: ending(112, rate: -0.4))),
+                // a day after the first use: the card guide's tip under the alerts, above the menu rows (#303)
+                (
+                    "panel-guide-tip",
+                    scene(
+                        readings: ending(112, rate: -0.4),
+                        // every step answered (the tip waits for setup's own row)
+                        setup: SetupFlow(
+                            states: Dictionary(uniqueKeysWithValues: SetupFlow.Step.allCases.map { ($0, .done) })),
+                        firstUse: now.addingTimeInterval(-2 * 86_400))
+                ),
                 ("panel-low", scene(readings: ending(62, rate: -1.6))),
                 ("panel-high", scene(readings: ending(246, rate: 1.2))),
                 ("panel-stale", scene(readings: ending(131, rate: 0, age: 12 * 60))),

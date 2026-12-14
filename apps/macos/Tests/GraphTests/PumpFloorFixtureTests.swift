@@ -165,10 +165,12 @@ import Testing
                 CGSize(width: $0[0].doubleValue, height: $0[1].doubleValue)
             }) {
                 let st = s.style(GraphConfig(), sensor: nil, pump: pump)
+                // a surface that draws its chart in a box of its own (the card guide) draws the chart part there
+                let parts = e?["parts"] as? [String] ?? []
                 let lay = GlucoseCard.draw(
                     cardContext(size), size: size, readings: readings, marks: [], now: tt, st,
                     GraphPalette.of(dark: false),
-                    surface: s, part: .all, alerts: .none)
+                    surface: s, part: parts.contains("all") || !parts.contains("graph") ? .all : .graph, alerts: .none)
                 guard let chart = lay.first("chart")?.box, let band = lay.first("chart.pump.band") else { continue }
                 let name = "\(s.rawValue) \(Int(size.width))x\(Int(size.height))"
                 let drawn = band.box != nil

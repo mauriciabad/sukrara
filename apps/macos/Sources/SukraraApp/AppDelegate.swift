@@ -163,6 +163,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         contextMenu.openPump = { [weak windows] in windows?.openPump() }
         contextMenu.setChangedNow = { [weak windows] in windows?.setChangedNow() }
         contextMenu.pumpLinked = { [weak model] in model?.pumpLinked ?? false }
+        contextMenu.openGuide = { [weak windows] in windows?.openGuide() }
         var links = PanelLinks(
             setup: windows.setup, treatments: windows.treatments,
             openSetup: { [weak self] in self?.fromPanel { $0.openSetup() } },
@@ -174,6 +175,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             openSettingsPane: { [weak self] pane in self?.fromPanel { $0.openSettings(pane: pane) } })
         links.openPump = { [weak self] in self?.fromPanel { $0.openPump() } }
         links.setChangedNow = { [weak self] in self?.fromPanel { $0.setChangedNow() } }
+        links.openGuide = { [weak self] in self?.fromPanel { $0.openGuide() } }
         links.updateSukrara = { [weak model] in
             guard let model else { return }
             if let updates = model.updates {
@@ -218,6 +220,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // the one-time Alert sources tip (SPEC §2): closed for good with Not Now
         model.ringsTipClosed = store.value(MacSettings.alertRingsTipClosed)
         model.onRingsTipClosed = { [weak self] in self?.store.set(true, for: MacSettings.alertRingsTipClosed) }
+        // the card guide's tip (#303): a day after the first use on this Mac, until Open Guide or Not Now
+        model.guideTipClosed = store.value(MacSettings.guideTipClosed)
+        model.firstUse = GuideTip.firstUse(model.plan.data.paths)
+        model.onGuideTipClosed = { [weak self] in self?.store.set(true, for: MacSettings.guideTipClosed) }
         windows.settings.showQuietWarning = { [weak model] in model?.hideQuietWarning(false) }
         services.permissionChanged = { [weak self] in self?.refreshNotificationPermission() }
         observeSystemTime()
@@ -258,6 +264,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// About Sukrara in the main menu.
     @objc func showAbout(_ sender: Any?) {
         fromPanel { $0.openAbout() }
+    }
+
+    /// Help › Card Guide in the main menu.
+    @objc func showGuide(_ sender: Any?) {
+        fromPanel { $0.openGuide() }
     }
 
     public func applicationDidBecomeActive(_ notification: Notification) {

@@ -80,5 +80,7 @@
   "site.garmin.try": "Prueba Sukrara Aura",
   "site.garmin.step1": "Instala Sukrara para Android y Garmin Connect en tu móvil.",
   "site.garmin.step2": "Desde la tienda Connect IQ: una esfera de Sukrara, la app del reloj o el campo de datos.",
-  "site.garmin.step3": "Listo: Sukrara envía cada lectura al reloj por sí sola."
+  "site.garmin.step3": "Listo: Sukrara envía cada lectura al reloj por sí sola.",
+  "site.guide.pump": "Si usas una bomba de insulina.",
+  "site.guide.pumpTag": "Bomba"
 }

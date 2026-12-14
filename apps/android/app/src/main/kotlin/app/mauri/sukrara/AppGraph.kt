@@ -1504,6 +1504,11 @@ class AppGraph(
                 }.distinctUntilChanged()
             },
             readMiniMedMobile = { readMiniMedNotification(true) },
+            // the guide tip waits a day after the first install (#303)
+            installedAt = {
+                runCatching { Instant.ofEpochMilli(app.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime) }
+                    .getOrNull()
+            },
             // your own glucose whose history is kept elsewhere: what setup's *Bring your history back* names; CareLink's
             // and your site's only while their automatic fill can't bring the days by itself (#299: stopped, retrying,
             // signed out, refused)

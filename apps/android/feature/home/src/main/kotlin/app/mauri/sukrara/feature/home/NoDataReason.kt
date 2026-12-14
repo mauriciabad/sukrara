@@ -511,6 +511,9 @@ sealed interface HomeAction {
 
     data object AddWidget : HomeAction
 
+    /** Settings › Card guide (the guide tip's *Open guide*, #303). */
+    data object OpenGuide : HomeAction
+
     data object OpenBackup : HomeAction
 
     /** "How you appear" (the wearer's profile row). */

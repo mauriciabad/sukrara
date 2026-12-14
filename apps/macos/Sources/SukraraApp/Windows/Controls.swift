@@ -185,11 +185,14 @@ struct Notice<Actions: View>: View {
         /// A note on what is shown, not a fault (a report over too little data): the warning's symbol in the text's own
         /// colour, never an accent, so it is only as loud as the words beside it (the report sets their size and colour).
         case note
+        /// A suggestion (the card guide's tip): the question mark in the text's own colour, nothing to fix.
+        case tip
 
         var symbol: String {
             switch self {
             case .warning, .note: "exclamationmark.triangle.fill"
             case .error: "exclamationmark.octagon.fill"
+            case .tip: "questionmark.circle"
             }
         }
 
@@ -198,7 +201,7 @@ struct Notice<Actions: View>: View {
             switch self {
             case .warning: .orange
             case .error: .red
-            case .note: nil
+            case .note, .tip: nil
             }
         }
     }

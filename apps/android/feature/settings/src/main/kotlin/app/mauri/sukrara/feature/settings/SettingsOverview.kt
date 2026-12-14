@@ -88,7 +88,7 @@ class OverviewActions(
  * page in the order of docs/35 (as AOSP Settings' homepage, `top_level_settings.xml`: groups of coloured icons, each
  * row titled as the page it opens): [Alerts · Alert reliability] [Source] [Settings from · Readings · Graph · Metrics] [Status
  * bar · Lock screen] [Sensor · Sensor end · Insulin pens] [Sharing · Share with apps · Backup · Import and export]
- * [Show closed tips · Advanced · About].
+ * [Show closed tips · Advanced · Card guide · About].
  */
 @Composable
 fun SettingsOverviewContent(
@@ -427,6 +427,12 @@ fun SettingsOverviewContent(
                         R.string.st_adv_overview_summary,
                     ),
                 leading = { SectionIcon(Section.Advanced) },
+            )
+            NavigationRow(
+                stringResource(R.string.st_guide_title),
+                { actions.open(SettingsRoute.Guide) },
+                summary = stringResource(R.string.st_guide_summary),
+                leading = { SectionIcon(Section.Guide) },
             )
             NavigationRow(
                 stringResource(R.string.st_about_title),

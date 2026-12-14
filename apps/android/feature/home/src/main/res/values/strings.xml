@@ -404,4 +404,8 @@
     <string name="pump_new_default">Always the default</string>
     <string name="pump_default">Default set</string>
     <string name="pump_settings">Insulin pump settings</string>
+    <!-- the card guide's tip (#303) -->
+    <string name="banner_guide_title">Learn what the card shows</string>
+    <string name="banner_guide_text">One example of every mark on the card and the graph.</string>
+    <string name="banner_guide_action">Open guide</string>
 </resources>

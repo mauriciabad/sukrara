@@ -26,6 +26,8 @@ public enum CardSurface: String, CaseIterable, Sendable {
     case alertNotification = "alert-notification"
     /// Settings › Readings › Trend arrow's live preview (#204): the newest value and its arrow as the card shows them.
     case trendPreview = "trend-preview"
+    /// The card guide (#303): each mark's example as the card draws it, one part per picture (`Guide`).
+    case guide = "guide"
     /// Snapshots and tests that draw the card outside any registered surface.
     case test = "test"
 
@@ -91,7 +93,7 @@ extension CardSurface {
         rc.sensorTime = overrides.sensor ?? cfg.sensorTime
         var st: CardStyle
         switch self {
-        case .menubarCard, .menubarTitle, .alertNotification, .trendPreview, .test:
+        case .menubarCard, .menubarTitle, .alertNotification, .trendPreview, .guide, .test:
             st = cfg.cardStyle(graph: cfg.graphStyle())
         case .widgetValue: st = rc.cardStyle(graph: nil)
         case .widgetGraph:

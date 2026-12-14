@@ -562,6 +562,15 @@
                         TreatmentsView(model: TreatmentsModel(rows: [], canWrite: false, actions: nil), add: {}).frame(
                             width: 460, height: 300))
                 ))
+            // the card guide (#303): without a pump and with one, every picture drawn at once (no appear motion)
+            for (name, pump) in [("guide", false), ("guide-pump", true)] {
+                out.append(
+                    (
+                        name,
+                        AnyView(
+                            GuideContent(pump: pump, config: GraphConfig(), unit: .mgdl, animate: false))
+                    ))
+            }
             // the report over a synthetic fortnight, a thin week (low coverage), nothing, a quarter, the 90 days of a
             // month (low coverage) and the coverage note's levels
             let plan = LaunchPlan(mode: .normal, services: .none, data: .isolated(root: URL(fileURLWithPath: "/tmp")))

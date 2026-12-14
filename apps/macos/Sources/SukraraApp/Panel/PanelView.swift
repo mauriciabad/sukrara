@@ -83,6 +83,10 @@ struct PanelView: View {
                             })
                 }
                 if let updates = model.updates { UpdateRow(updates: updates) }
+                // the card guide's tip (#303): below every notice and the alerts, only while none of them shows
+                if let links, model.showsGuideTip(at: context.date, setupDone: links.setup.flow.isComplete) {
+                    guideTip(links)
+                }
                 if let links {
                     ActionRows(
                         links: links, add: AddTreatmentAvailability(model), returnAdds: !customMute,
@@ -171,6 +175,27 @@ struct PanelView: View {
                 }
             }
         }
+    }
+
+    /// The card guide's tip (#303, `GuideTip`): *Open Guide* opens it, *Not Now* closes the tip; either is for good.
+    private func guideTip(_ links: PanelLinks) -> some View {
+        Notice(
+            L10n.t("Learn what the card shows"), text: L10n.t("One example of every mark on the card and the graph."),
+            tone: .tip
+        ) {
+            HStack {
+                Button(L10n.t("Open Guide")) {
+                    model.closeGuideTip()
+                    links.openGuide()
+                }
+                Button(L10n.t("Not Now")) {
+                    withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35)) {
+                        model.closeGuideTip()
+                    }
+                }
+            }
+        }
+        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
 
     /// Notifications off (only the fix), or banners / sound turned down: the fix, or *Hide Warning* for someone who
@@ -478,6 +503,8 @@ struct PanelLinks {
     /// The Pump page (the card's badges and shape, *Pump…*) and *Set Changed Now*.
     var openPump: () -> Void = {}
     var setChangedNow: () -> Void = {}
+    /// The Card Guide window (#303; the panel's guide tip).
+    var openGuide: () -> Void = {}
 }
 
 /// A no-data reason in the panel: another version is the app's update notice (`UpdateNotice`, the Follow window's

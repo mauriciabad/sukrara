@@ -330,15 +330,25 @@ enum DefaultAlertRules {
                         for size in sizes(s) {
                             var st = s.style(cfg, sensor: sc.sensor, pause: sc.pause, pump: sc.pump, words: words)
                             st.unit = unit
-                            let lay = GlucoseCard.draw(
-                                cardContext(size), size: size, readings: data.readings, marks: data.marks, now: now, st,
-                                pal,
-                                surface: s, part: .all, alerts: data.alerts)
+                            // a surface that puts its parts in boxes of its own (the card guide, Android's
+                            // CardLayoutTest `guide` shape): each part in its box, else the whole card at the size
+                            let parts: [(CardPart, CGSize)] =
+                                s == .guide
+                                ? [
+                                    (.value, Guide.valueSize),
+                                    (.slots, CGSize(width: Guide.slotsWidth(3), height: Guide.slotsHeight)),
+                                    (.graph, Guide.graphSize),
+                                ] : [(.all, size)]
+                            let lays = parts.map { part, box in
+                                GlucoseCard.draw(
+                                    cardContext(box), size: box, readings: data.readings, marks: data.marks, now: now,
+                                    st, pal, surface: s, part: part, alerts: data.alerts)
+                            }
                             let r = Render(
                                 surface: s, size: "\(Int(size.width))x\(Int(size.height))", scene: sc.id, settings: sid,
-                                unit: unit, layouts: [lay], faces: [])
+                                unit: unit, layouts: lays, faces: [])
                             // one clock: every time drawn is in that variant's 24-hour setting
-                            if let bad = lay.all("time.text").first(where: {
+                            if let bad = lays.flatMap({ $0.all("time.text") }).first(where: {
                                 cycleOf($0.info).map { $0 != hour24 } ?? false
                             }),
                                 clockShown < 10

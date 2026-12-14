@@ -1,0 +1,99 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+import SukraraTesting
+import Testing
+
+@testable import SukraraApp
+@testable import SukraraGraph
+
+/// The Card Guide window says THE guide's words (contracts/guide/guide.json, Android's GuideStringsTest the same): every
+/// section's heading and item's sentence in English in the code, in Spanish in the String Catalog, the title's Spanish
+/// too; and the panel's guide tip follows its rule (`GuideTip`, Android's `BannerKind.LearnTheCard`).
+struct GuideTextTests {
+    static var guide: [String: Any] {
+        let data = try? Data(contentsOf: Contracts.url("guide/guide.json"))
+        return data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    }
+
+    @Test func everySentenceIsTheContracts() throws {
+        let catalog = try LocalizationTests().catalogValues()
+        let guide = Self.guide
+        let sections = try #require(guide["sections"] as? [[String: Any]])
+        let title = try #require(guide["title"] as? [String: String])
+        #expect(catalog["Card Guide"]?["es"] == title["es"])
+        for s in sections {
+            let id = try #require(s["id"] as? String)
+            #expect(GuideText.sectionEnglish(id) == s["en"] as? String, "section \(id)")
+            #expect(catalog[GuideText.sectionEnglish(id)]?["es"] == s["es"] as? String, "section \(id) es")
+            for o in s["items"] as? [[String: Any]] ?? [] {
+                let item = try #require(o["id"] as? String)
+                #expect(GuideText.english(item) == o["en"] as? String, "\(item)")
+                #expect(catalog[GuideText.english(item)]?["es"] == o["es"] as? String, "\(item) es")
+            }
+        }
+    }
+
+    /// Every item the window shows has its own sentence (never its id), read as it is ("90 %" stays).
+    @Test func everyItemHasASentence() {
+        for item in Guide.items {
+            #expect(GuideText.english(item.id) != item.id, "\(item.id)")
+            #expect(L10n.raw(GuideText.english(item.id)) == GuideText.english(item.id), "\(item.id)")
+        }
+    }
+
+    @Test func theTipShowsADayAfterTheFirstUseUntilClosed() {
+        let first = Date(timeIntervalSince1970: 1_800_000_000)
+        let day = first.addingTimeInterval(GuideTip.after)
+        let f = GuideTip.Facts(firstUse: first)
+        // the first day: not yet; a day on: shown
+        #expect(!GuideTip.shows(f, now: first.addingTimeInterval(23 * 3600)))
+        #expect(GuideTip.shows(f, now: day))
+        // never while an alert is under way, another notice shows, setup is open or the card isn't shown
+        var g = f
+        g.alerting = true
+        #expect(!GuideTip.shows(g, now: day))
+        g = f
+        g.otherNotice = true
+        #expect(!GuideTip.shows(g, now: day))
+        g = f
+        g.setupDone = false
+        #expect(!GuideTip.shows(g, now: day))
+        g = f
+        g.cardShown = false
+        #expect(!GuideTip.shows(g, now: day))
+        // closed (Open Guide or Not Now): for good; an unknown first use: never
+        g = f
+        g.closed = true
+        #expect(!GuideTip.shows(g, now: day.addingTimeInterval(30 * 86_400)))
+        #expect(!GuideTip.shows(GuideTip.Facts(firstUse: nil), now: day))
+    }
+
+    /// The first use is the data folder's creation date: none before the first launch made it.
+    @Test func theFirstUseIsTheDataFolders() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "guide-tip-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let paths = SukraraPaths(home: home)
+        #expect(GuideTip.firstUse(paths) == nil)
+        try FileManager.default.createDirectory(at: paths.appSupport, withIntermediateDirectories: true)
+        let made = try #require(GuideTip.firstUse(paths))
+        #expect(abs(made.timeIntervalSinceNow) < 60)
+    }
+
+    /// The model's answer: closing it (either button) stores it and hides it.
+    @Test @MainActor func closingTheTipStoresIt() {
+        let model = AppModel(
+            plan: LaunchPlan(
+                mode: .normal, services: .none,
+                data: .isolated(root: FileManager.default.temporaryDirectory.appending(path: "guide-\(UUID())"))))
+        model.firstUse = Date().addingTimeInterval(-2 * 86_400)
+        var stored = false
+        model.onGuideTipClosed = { stored = true }
+        #expect(model.showsGuideTip(at: Date(), setupDone: true) == (model.notMonitoringReason == nil))
+        model.closeGuideTip()
+        #expect(stored)
+        #expect(!model.showsGuideTip(at: Date(), setupDone: true))
+    }
+}

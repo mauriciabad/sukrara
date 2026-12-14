@@ -12,7 +12,8 @@
 
     /// `sukrara-snap card <dir>`: every card surface at its registered sizes (contracts/graph/surfaces/surfaces.json),
     /// light and dark, with synthetic data only (a believable seeded day, a just-taken bolus, a sensor mid-life), plus
-    /// the states a person meets: late, stale, no readings, warming up, sensor ended, a low with its badge, a new source.
+    /// the states a person meets: late, stale, no readings, warming up, sensor ended, a low with its badge, a new source;
+    /// and the card guide's pictures (`guide-<item>-<theme>`).
     enum CardSnapshots {
         static let sizes: [(CardSurface, [CGSize])] = [
             (.menubarCard, [CGSize(width: 340, height: 196)]),
@@ -52,6 +53,21 @@
                             }
                         }
                     }
+                }
+            }
+            // the card guide's pictures (#303): every item, light and dark, as its window draws them
+            for item in Guide.items {
+                for dark in [false, true] {
+                    let url = dir.appending(path: "guide-\(item.id)-\(dark ? "dark" : "light").png")
+                    guard
+                        let img = Guide.image(
+                            item, config: GraphConfig(), unit: .mgdl, dark: dark, surface: .guide, words: .en),
+                        let dest = CGImageDestinationCreateWithURL(
+                            url as CFURL, UTType.png.identifier as CFString, 1, nil)
+                    else { throw SnapError.render(url.lastPathComponent) }
+                    CGImageDestinationAddImage(dest, img, nil)
+                    guard CGImageDestinationFinalize(dest) else { throw SnapError.render(url.lastPathComponent) }
+                    count += 1
                 }
             }
             return count

@@ -4,7 +4,7 @@
 import AppKit
 
 /// The status item's right-click menu: Read Glucose Aloud (with its system-wide shortcut while that is on),
-/// Set Changed Now and Pump… (while a pump is linked), Treatments…, Glucose Report…, About Sukrara, Settings…, Check for Updates… (not in the App Store version: the store updates it),
+/// Set Changed Now and Pump… (while a pump is linked), Treatments…, Glucose Report…, Card Guide…, About Sukrara, Settings…, Check for Updates… (not in the App Store version: the store updates it),
 /// Quit. An item whose window or service this run doesn't have (an offline dev run has no updater) is disabled rather
 /// than doing nothing; *Check for Updates…* is also dimmed while the updater is busy.
 final class ContextMenu: NSObject {
@@ -15,6 +15,8 @@ final class ContextMenu: NSObject {
     var openPump: (() -> Void)?
     var setChangedNow: (() -> Void)?
     var pumpLinked: () -> Bool = { false }
+    /// The card guide (#303).
+    var openGuide: (() -> Void)?
     var openSettings: (() -> Void)?
     var openAbout: (() -> Void)?
     /// The updater (Sparkle): *Check for Updates…* runs its check, whose windows say what it found.
@@ -41,6 +43,7 @@ final class ContextMenu: NSObject {
         menu.addItem(item(L10n.t("Treatments…"), #selector(treatments), enabled: openTreatments != nil))
         if pumpLinked() { menu.addItem(item(L10n.t("Pump…"), #selector(pump), enabled: openPump != nil)) }
         menu.addItem(item(L10n.t("Glucose Report…"), #selector(report), enabled: openReport != nil))
+        menu.addItem(item(L10n.t("Card Guide…"), #selector(guide), enabled: openGuide != nil))
         menu.addItem(.separator())
         menu.addItem(item(L10n.t("About Sukrara"), #selector(about), enabled: openAbout != nil))
         menu.addItem(item(L10n.t("Settings…"), #selector(settings), key: ",", enabled: openSettings != nil))
@@ -67,6 +70,7 @@ final class ContextMenu: NSObject {
     @objc private func report() { openReport?() }
     @objc private func pump() { openPump?() }
     @objc private func setChanged() { setChangedNow?() }
+    @objc private func guide() { openGuide?() }
     @objc private func settings() { openSettings?() }
     @objc private func about() { openAbout?() }
     @objc private func checkForUpdates() { updates?.checkNow() }

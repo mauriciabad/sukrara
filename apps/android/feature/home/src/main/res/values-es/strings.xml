@@ -371,4 +371,8 @@
     <string name="pump_new_default">Siempre el predeterminado</string>
     <string name="pump_default">Equipo predeterminado</string>
     <string name="pump_settings">Ajustes de la bomba de insulina</string>
+    <!-- the card guide's tip (#303) -->
+    <string name="banner_guide_title">Aprende qué muestra la tarjeta</string>
+    <string name="banner_guide_text">Un ejemplo de cada marca de la tarjeta y la gráfica.</string>
+    <string name="banner_guide_action">Abrir guía</string>
 </resources>

@@ -187,6 +187,7 @@ class HomeGallery {
             "follower-internet" to ui(follower).copy(followPath = LinkPath.Internet),
             "follower-offline" to ui(follower).copy(followPath = LinkPath.Offline),
             "clinic-banner" to ui(Samples.wearer(), banner = BannerKind.ShareWithClinic),
+            "guide-banner" to ui(Samples.wearer(), banner = BannerKind.LearnTheCard),
             "updates-banner" to ui(Samples.wearer(), banner = BannerKind.TurnOnUpdates),
             // a watch app of another payload version: the update notice (the Garmin page's own); "Sukrara" is the watch app
             "garmin-update-banner" to

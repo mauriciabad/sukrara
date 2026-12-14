@@ -7,6 +7,9 @@ import Foundation
 nonisolated enum L10n {
     static func t(_ key: String.LocalizationValue) -> String { String(localized: key, bundle: bundle) }
 
+    /// `key`'s text as the catalog has it, never formatted (a key may hold a "%": the card guide's sentences).
+    static func raw(_ key: String) -> String { bundle.localizedString(forKey: key, value: key, table: nil) }
+
     /// The language the text is in, for what Foundation words itself ("12 hours" for VoiceOver).
     static var locale: Locale { Locale(identifier: language ?? Bundle.module.preferredLocalizations.first ?? "en") }
 

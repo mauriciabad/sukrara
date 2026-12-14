@@ -160,6 +160,9 @@ sealed interface SettingsRoute {
 
     data object About : SettingsRoute
 
+    /** Settings › Card guide (#303): what every mark on the card and the graph means; also home's guide tip. */
+    data object Guide : SettingsRoute
+
     /** The threshold review (also the setup's "Review alert thresholds" step). */
     data object ThresholdReview : SettingsRoute
 
@@ -599,6 +602,21 @@ private fun SettingsPages(
                     }
                 }
             }
+        }
+
+        SettingsRoute.Guide -> {
+            val pumpUser by remember(deps.settings) { deps.settings.flow(app.mauri.sukrara.graph.GraphSettings.Pump.User) }
+                .collectAsStateWithLifecycle(false)
+            val pumpLinked by remember(deps.pump) { deps.pump.map { it.source != null } }.collectAsStateWithLifecycle(false)
+            val config by remember(deps.settings) {
+                app.mauri.sukrara.graph.GraphSettings
+                    .config(deps.settings)
+            }.collectAsStateWithLifecycle(
+                app.mauri.sukrara.graph
+                    .GraphConfig(),
+            )
+            app.mauri.sukrara.feature.settings.guide
+                .GuideContent(deps.pumpOffered && (pumpUser || pumpLinked), config, onBack)
         }
 
         SettingsRoute.Pens -> {

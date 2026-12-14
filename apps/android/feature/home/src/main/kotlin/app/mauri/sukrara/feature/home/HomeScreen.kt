@@ -1694,6 +1694,23 @@ private fun banner(
             )
         }
 
+        // #303: the card guide, a day after the install; *Open guide* opens it and the tip goes for good
+        BannerKind.LearnTheCard -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_help,
+                stringResource(R.string.banner_guide_title),
+                stringResource(R.string.banner_guide_text),
+                stringResource(R.string.banner_guide_action),
+                {
+                    callbacks.onDismiss(kind)
+                    callbacks.onAction(HomeAction.OpenGuide)
+                },
+                dismiss,
+                severity,
+            )
+        }
+
         BannerKind.NotBackedUp -> {
             Banner(
                 kind.name,

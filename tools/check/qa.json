@@ -59,6 +59,11 @@
                "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/AlertSourcesPage.kt",
                "apps/macos/Sources/SukraraApp/Windows/Settings/AlertSourcesSection.swift",
                "contracts/alerts/scenarios/sources.txt"],
-     "qa": ["Q34 Pump users"]}
+     "qa": ["Q34 Pump users"]},
+    {"paths": ["contracts/guide/*", "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/Guide.kt",
+               "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/guide/*",
+               "apps/macos/Sources/SukraraGraph/Guide.swift", "apps/macos/Sources/SukraraApp/Windows/Guide/*",
+               "apps/macos/Sources/SukraraApp/Panel/GuideTip.swift", "website/src/components/CardGuide.astro"],
+     "qa": ["Q35 Card guide"]}
   ]
 }

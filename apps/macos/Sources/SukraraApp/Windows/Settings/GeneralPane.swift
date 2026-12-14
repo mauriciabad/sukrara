@@ -6,7 +6,7 @@ import SukraraShare
 import SwiftUI
 
 /// General: Settings from (with what's in use and Copy the wearer's settings…), the menu bar's look, the read-aloud shortcut, startup (open
-/// at login), Software Update (the version and which one, the updater in the GitHub version), About Sukrara and Quit.
+/// at login), Software Update (the version and which one, the updater in the GitHub version), About Sukrara, the Card Guide and Quit.
 /// The unit and the trend arrow are in Readings, Juggluco in Following. The medical-device reminder, the privacy policy
 /// and Sukrara on other devices are in the About window (`AboutView`).
 struct GeneralPane: View {
@@ -19,6 +19,8 @@ struct GeneralPane: View {
     var openFollow: () -> Void
     /// Opens the About window (nil when this run has none: renders).
     var openAbout: (() -> Void)? = nil
+    /// Opens the Card Guide window (nil when this run has none: renders).
+    var openGuide: (() -> Void)? = nil
 
     var body: some View {
         Form {
@@ -72,6 +74,10 @@ struct GeneralPane: View {
                     if let openAbout {
                         Button(L10n.t("About Sukrara"), action: openAbout)
                             .help(L10n.t("The version, the privacy policy, the website and Sukrara on other devices"))
+                    }
+                    if let openGuide {
+                        Button(L10n.t("Card Guide…"), action: openGuide)
+                            .help(L10n.t("What every mark on the card and the graph means"))
                     }
                     Spacer()
                     Button(L10n.t("Quit Sukrara")) { NSApp.terminate(nil) }
@@ -327,6 +333,8 @@ struct SettingsView: View {
     var alerts: AlertController? = nil
     /// Opens the About window (nil when this run has none: renders).
     var openAbout: (() -> Void)? = nil
+    /// Opens the Card Guide window (nil when this run has none: renders).
+    var openGuide: (() -> Void)? = nil
 
     var body: some View {
         Group {
@@ -334,7 +342,7 @@ struct SettingsView: View {
             case .general:
                 GeneralPane(
                     model: model, loginItem: loginItem, updates: updates, openFollow: openFollow,
-                    openAbout: openAbout)
+                    openAbout: openAbout, openGuide: openGuide)
             case .source:
                 SourcePane(model: model, openFollow: openFollow, reconnect: reconnect, answer: answerSource)
             case .alerts: AlertsRangesPane(model: model, controller: alerts)

@@ -25,6 +25,9 @@ enum class CardSurface(
 
     /** The lock-screen widget around the fingerprint icon (#66): value, slots and chart in three boxes. */
     LOCK_WIDGET("lock-widget", Kind.CARD),
+
+    /** The card guide (#303): each mark's example as the card draws it, one part per picture ([Guide]). */
+    GUIDE("guide", Kind.CARD),
     NOTIFICATION_TEXT("notification-text", Kind.GLYPH),
     WIDGET_DESCRIPTION("widget-description", Kind.GLYPH),
 

@@ -1,0 +1,133 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The card guide (#303): every mark of the card and the graph, one picture and one sentence each, in the page's
+ * language and the viewer's theme. THE guide is contracts/guide/guide.json (read through `@repo`, never copied): the
+ * apps show the same sections and sentences (Android Settings › Card guide, the Mac's Card Guide window). The pictures
+ * are copies of the Android app's GuideShotsTest goldens (src/assets/android/guide-<item>-<theme>[-es].webp), drawn by
+ * the app's renderer from made-up examples; recording the goldens refreshes them.
+ *   <CardGuide />
+ */
+import { Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import guide from '@repo/contracts/guide/guide.json';
+
+type Item = { id: string; part: string; slots: number; pump: boolean; en: string; es: string };
+type Section = { id: string; en: string; es: string; items: Item[] };
+
+
+const lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
+const t = Astro.locals.t;
+const pictures = import.meta.glob<{ default: ImageMetadata }>('../assets/android/guide-*.webp', { eager: true });
+function picture(id: string, theme: 'light' | 'dark'): ImageMetadata {
+	const name = `../assets/android/guide-${id}-${theme}${lang === 'es' ? '-es' : ''}.webp`;
+	const found = pictures[name];
+	if (!found) throw new Error(`card guide: no picture ${name} (copy it from GuideShotsTest's goldens)`);
+	return found.default;
+}
+const sections = (guide.sections as Section[])
+	.map((s) => ({ ...s, pump: s.items.every((i) => i.pump) }));
+/** A picture's width in CSS pixels: its size in dp (the pictures are drawn at 3 px per dp). */
+const cssWidth = (src: ImageMetadata) => Math.round(src.width / 3);
+---
+
+{
+	sections.map((s) => (
+		<section class="sk-guide">
+			<h2 id={s.id}>{s[lang]}</h2>
+			{s.pump && <p class="sk-guide__for">{t('site.guide.pump')}</p>}
+			<ul class="sk-guide__items">
+				{s.items.map((i) => {
+					const light = picture(i.id, 'light');
+					const dark = picture(i.id, 'dark');
+					const width = cssWidth(light);
+					const common = {
+						alt: '',
+						width,
+						widths: [width, width * 2],
+						sizes: `(max-width: ${width + 32}px) calc(100vw - 4rem), ${width}px`,
+						loading: 'lazy' as const,
+						decoding: 'async' as const,
+						formats: ['jxl', 'avif'] as const,
+						fallbackFormat: 'png' as const,
+					};
+					return (
+						<li class:list={['sk-guide__item', { 'is-wide': i.part === 'graph' }]}>
+							<span class="sk-guide__pic sk-guide__pic--light" aria-hidden="true">
+								<Picture src={light} {...common} />
+							</span>
+							<span class="sk-guide__pic sk-guide__pic--dark" aria-hidden="true">
+								<Picture src={dark} {...common} />
+							</span>
+							<p>
+								{i.pump && !s.pump && <span class="sk-guide__tag">{t('site.guide.pumpTag')}</span>}
+								{i[lang]}
+							</p>
+						</li>
+					);
+				})}
+			</ul>
+		</section>
+	))
+}
+
+<style>
+	.sk-guide__for {
+		color: var(--sl-color-gray-3);
+	}
+	.sk-guide__tag {
+		display: inline-block;
+		margin-inline-end: 0.4em;
+		padding: 0 0.45em;
+		border-radius: 0.5em;
+		font-size: var(--sl-text-xs);
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-gray-2);
+	}
+	.sk-guide__items {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+		gap: 1rem;
+	}
+	.sk-guide__item {
+		margin: 0;
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+	.sk-guide__item.is-wide {
+		flex-direction: column;
+		align-items: stretch;
+		grid-column: 1 / -1;
+		max-width: 40rem;
+	}
+	.sk-guide__item p {
+		margin: 0;
+		flex: 1;
+	}
+	.sk-guide__pic {
+		flex: 0 0 auto;
+		max-width: 55%;
+	}
+	.is-wide .sk-guide__pic {
+		max-width: 100%;
+	}
+	.sk-guide__pic :global(img) {
+		display: block;
+		height: auto;
+		max-width: 100%;
+		border-radius: 0.75rem;
+		box-shadow: 0 0 0 1px var(--sl-color-hairline);
+	}
+	:global([data-theme='dark']) .sk-guide__pic--light {
+		display: none;
+	}
+	:global([data-theme='light']) .sk-guide__pic--dark {
+		display: none;
+	}
+</style>

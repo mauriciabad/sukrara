@@ -236,7 +236,7 @@ final class WindowCoordinator {
             SettingsWindowContent(
                 model: settings, app: model, openFollow: { [weak self] in self?.openFollow() },
                 answerSource: { [weak self] in self?.openSetup(at: .phone) },
-                openAbout: { [weak self] in self?.openAbout() })
+                openAbout: { [weak self] in self?.openAbout() }, openGuide: { [weak self] in self?.openGuide() })
         }
     }
 
@@ -282,6 +282,11 @@ final class WindowCoordinator {
 
     func openReport() {
         windows.show(.report, title: L10n.t("Glucose Report")) { ReportView(model: report) }
+    }
+
+    /// The card guide (#303): the Help menu, the right-click menu, Settings › General, the panel's tip.
+    func openGuide() {
+        windows.show(.guide, title: GuideText.title) { GuideView(app: model, settings: settings) }
     }
 
     /// The status item's frame on screen (set by `AppDelegate`): Add Treatment opened from the panel opens under it.
@@ -416,6 +421,7 @@ private struct SettingsWindowContent: View {
     let openFollow: () -> Void
     let answerSource: () -> Void
     let openAbout: () -> Void
+    let openGuide: () -> Void
 
     var body: some View {
         SettingsView(
@@ -426,6 +432,6 @@ private struct SettingsWindowContent: View {
             reconnect: app.follower == nil ? nil : { [weak app] in app?.networkCameBack() },
             answerSource: answerSource,
             alerts: app.alerts,
-            openAbout: openAbout)
+            openAbout: openAbout, openGuide: openGuide)
     }
 }

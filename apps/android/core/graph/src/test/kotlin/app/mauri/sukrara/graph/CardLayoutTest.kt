@@ -281,6 +281,20 @@ class CardLayoutTest {
                 sizes("lock-widget"),
                 boxes = { w, h -> lockWidgetBoxes(w * d, h * d, LockHole.centred(w), d, LockBackground.DEFAULT.boxed) },
             ) { lockWidgetCardStyle(it) },
+            // the card guide's style (Guide.kt: the app panel's) and boxes: each picture one part in a box of its own
+            Shape(
+                "guide",
+                GraphPlace.APP,
+                listOf(CardPart.VALUE to 0f, CardPart.SLOTS to 0f, CardPart.GRAPH to 0f),
+                sizes("guide"),
+                boxes = { _, _ ->
+                    listOf(
+                        CardPart.VALUE to RectF(0f, 0f, Guide.VALUE_W * d, Guide.VALUE_H * d),
+                        CardPart.SLOTS to RectF(0f, 0f, Guide.slotsWidth(3) * d, Guide.SLOTS_H * d),
+                        CardPart.GRAPH to RectF(0f, 0f, Guide.WIDE_W * d, Guide.GRAPH_H * d),
+                    )
+                },
+            ) { it.appPanelStyle() },
             // Layout coverage only, not a registered surface (not in the app; surfaces.json "about"): the shape the Mac
             // shares answers with in expect.json (a wide 3-ring lock-screen card). Drop it only together with the
             // expect.json answers it alone produces.

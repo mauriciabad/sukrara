@@ -639,6 +639,27 @@ class HomeViewModelTest {
         assertEquals(BannerKind.MoveToSukrara, HomeBanners.pick(null, env, false, 0, closed.restoreAll(), noon, zone = utc))
     }
 
+    @Test fun `the guide tip shows a day after the install, below setup and the history tip, waits for alerts and closes (#303)`() {
+        val installed = Instant.parse("2026-12-01T09:00:00Z")
+        val env = HomeEnvironment(installedAt = installed, backedUp = false)
+        val memory = BannerMemory()
+        // the first day: the next tip (backup), never the guide
+        assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env, false, 0, memory, installed.plus(Duration.ofHours(23))))
+        val day = installed.plus(Duration.ofHours(24))
+        assertEquals(BannerKind.LearnTheCard, HomeBanners.pick(null, env, false, 0, memory, day))
+        // setup's next step and the safety banners come first; an alert under way hides it
+        assertEquals(BannerKind.FinishSetup, HomeBanners.pick(null, env.copy(nextSetupStep = "Alerts"), false, 0, memory, day))
+        assertEquals(BannerKind.MonitoringStopped, HomeBanners.pick(null, env, true, 0, memory, day))
+        assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env, false, 0, memory, day, alerting = true))
+        // an install time not known: never
+        assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env.copy(installedAt = null), false, 0, memory, day))
+        // closed (or opened: *Open guide* closes it too): gone until Show closed tips, which counts it
+        val closed = memory.dismiss(BannerKind.LearnTheCard, day)
+        assertEquals(BannerKind.NotBackedUp, HomeBanners.pick(null, env, false, 0, closed, day))
+        assertEquals(1, closed.closed)
+        assertEquals(BannerKind.LearnTheCard, HomeBanners.pick(null, env, false, 0, closed.restoreAll(), day))
+    }
+
     @Test fun `the Garmin tip sits below the safety banners and the updates tip, above the other tips`() {
         val env =
             HomeEnvironment(

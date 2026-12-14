@@ -402,6 +402,10 @@ data class SettingsKey(
                 SettingsRoute.AlertSources
             }
 
+            "guide" -> {
+                SettingsRoute.Guide
+            }
+
             else -> {
                 SettingsRoute.Overview
             }
@@ -444,6 +448,7 @@ data class SettingsKey(
                 SettingsRoute.Pump -> SettingsKey("pump")
                 SettingsRoute.PumpLine -> SettingsKey("pumpline")
                 SettingsRoute.PumpBands -> SettingsKey("pumpbands")
+                SettingsRoute.Guide -> SettingsKey("guide")
             }
     }
 }
@@ -1306,6 +1311,11 @@ private fun route(
 
         HomeAction.OpenNightAlerts -> {
             backStack.push(SettingsKey.of(SettingsRoute.NightAlerts))
+        }
+
+        // the guide tip (#303): Settings › Card guide, Back returns home
+        HomeAction.OpenGuide -> {
+            backStack.push(SettingsKey.of(SettingsRoute.Guide))
         }
 
         HomeAction.OpenAlertSettings -> {

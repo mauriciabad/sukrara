@@ -64,6 +64,7 @@ import Testing
             t("general.readAloudShortcut", MacSettings.readAloudShortcut), t(json, MacSettings.alerts),
             t("alerts.throughFocus", MacSettings.throughFocus), t("alerts.quietHidden", MacSettings.quietHidden),
             t("alerts.ringsTipClosed", MacSettings.alertRingsTipClosed),
+            t("general.guideTipClosed", MacSettings.guideTipClosed),
             t("statusbar.macValue", MacSettings.menubarValue), t("statusbar.macColor", MacSettings.menubarColor),
             t("statusbar.macTrend", MacSettings.menubarTrend),
             t("statusbar.macPillCorners", MacSettings.menubarPillCorners),

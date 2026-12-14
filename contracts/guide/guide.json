@@ -1,0 +1,340 @@
+{
+ "about": [
+  "THE card guide (#303): every mark of the card and the graph, one picture drawn by the renderer and one sentence each,",
+  "in reading order. Both apps show it (Android Settings › Card guide, GuideContractTest; Mac Help › Card Guide,",
+  "GuideContractTests) and the website's guide page is built from this file (website/src/pages/…/guide), its pictures",
+  "copies of Android's GuideShotsTest goldens (website/src/assets/android/guide-<item>-<theme>.webp, refreshed by",
+  "recordGoldens). Each app draws an item's example itself (Android Guide.kt, Mac Guide.swift: the same made-up data).",
+  "item: id; part = the card part the picture draws (value, slots, graph: surfaces.json 'guide');",
+  "slots = how many slots the picture holds (its width: 64 dp each, 9 dp apart; 0 = the part's own width);",
+  "pump = shown only to pump users (Settings › Insulin pump › I use a pump, or a pump linked); en / es = its sentence",
+  "(also what TalkBack / VoiceOver read for the picture). A section shows when one of its items does."
+ ],
+ "title": {
+  "en": "Card guide",
+  "es": "Guía de la tarjeta"
+ },
+ "sections": [
+  {
+   "id": "rules",
+   "en": "How to read it",
+   "es": "Cómo leerla",
+   "items": [
+    {
+     "id": "rule-pill",
+     "part": "value",
+     "slots": 0,
+     "pump": false,
+     "en": "A filled label under the value asks you to do something now.",
+     "es": "Una etiqueta rellena bajo el valor te pide hacer algo ahora."
+    },
+    {
+     "id": "rule-colour",
+     "part": "value",
+     "slots": 0,
+     "pump": false,
+     "en": "Colour never speaks alone: a word, an icon or a shape says the same.",
+     "es": "El color nunca habla solo: una palabra, un icono o una forma dicen lo mismo."
+    },
+    {
+     "id": "rule-ring",
+     "part": "slots",
+     "slots": 3,
+     "pump": true,
+     "en": "A ring ends: it shows the time left. A filled square doesn't: it shows the time since it began.",
+     "es": "Un anillo termina: muestra el tiempo que queda. Un cuadrado relleno no: muestra el tiempo desde que empezó."
+    },
+    {
+     "id": "rule-fill",
+     "part": "slots",
+     "slots": 1,
+     "pump": true,
+     "en": "Blue fill is always active insulin: the more insulin, the deeper the blue.",
+     "es": "El relleno azul siempre es la insulina activa: cuanta más, más intenso."
+    },
+    {
+     "id": "rule-octagon",
+     "part": "slots",
+     "slots": 2,
+     "pump": true,
+     "en": "An octagon: the pump isn't working as usual. Grey is a pause, red a stop.",
+     "es": "Un octágono: la bomba no funciona como siempre. Gris es una pausa; rojo, una parada."
+    }
+   ]
+  },
+  {
+   "id": "value",
+   "en": "The value",
+   "es": "El valor",
+   "items": [
+    {
+     "id": "value",
+     "part": "value",
+     "slots": 0,
+     "pump": false,
+     "en": "Your newest glucose, in its range's colour.",
+     "es": "Tu glucosa más reciente, en el color de su rango."
+    },
+    {
+     "id": "arrow",
+     "part": "value",
+     "slots": 0,
+     "pump": false,
+     "en": "Where it's heading: the steeper the arrow, the faster.",
+     "es": "Hacia dónde va: cuanto más inclinada la flecha, más rápido."
+    },
+    {
+     "id": "late",
+     "part": "value",
+     "slots": 0,
+     "pump": false,
+     "en": "After a minute and a half, the reading's time shows under it.",
+     "es": "Pasado un minuto y medio, la hora de la lectura aparece debajo."
+    },
+    {
+     "id": "old",
+     "part": "value",
+     "slots": 0,
+     "pump": false,
+     "en": "Old: struck through and grey, with a circle instead of the arrow.",
+     "es": "Antigua: tachada y en gris, con un círculo en lugar de la flecha."
+    },
+    {
+     "id": "no-readings",
+     "part": "value",
+     "slots": 0,
+     "pump": false,
+     "en": "No reading for 20 minutes: the time of the last one.",
+     "es": "Sin lecturas durante 20 minutos: la hora de la última."
+    }
+   ]
+  },
+  {
+   "id": "slots",
+   "en": "Beside the value",
+   "es": "Junto al valor",
+   "items": [
+    {
+     "id": "tir",
+     "part": "slots",
+     "slots": 2,
+     "pump": false,
+     "en": "Time in range over 7 days, and 30 days fainter. The ring shows each range's share.",
+     "es": "Tiempo en rango de 7 días, y de 30 más tenue. El anillo muestra la parte de cada rango."
+    },
+    {
+     "id": "rewards",
+     "part": "slots",
+     "slots": 1,
+     "pump": false,
+     "en": "A laurel from 90 % in range, flowers from 95 %, a crown at 100 %.",
+     "es": "Un laurel desde el 90 % en rango, flores desde el 95 % y una corona al 100 %."
+    },
+    {
+     "id": "last",
+     "part": "slots",
+     "slots": 1,
+     "pump": false,
+     "en": "Your last treatment: the time since, the amounts, and a ring while it keeps alerts quiet.",
+     "es": "Tu último tratamiento: el tiempo desde entonces, las cantidades y un anillo mientras mantiene las alertas en silencio."
+    }
+   ]
+  },
+  {
+   "id": "shape",
+   "en": "Active insulin",
+   "es": "Insulina activa",
+   "items": [
+    {
+     "id": "shape",
+     "part": "slots",
+     "slots": 1,
+     "pump": true,
+     "en": "Your pump's active insulin, in units.",
+     "es": "La insulina activa de tu bomba, en unidades."
+    },
+    {
+     "id": "shape-rate",
+     "part": "slots",
+     "slots": 1,
+     "pump": true,
+     "en": "Under it, what the pump gives now; the shape sharpens as it gives more.",
+     "es": "Debajo, lo que la bomba pone ahora; la forma se afila cuanto más pone."
+    },
+    {
+     "id": "shape-holding",
+     "part": "slots",
+     "slots": 1,
+     "pump": true,
+     "en": "Round with 0u/h: the pump holds insulin back by itself, as it should.",
+     "es": "Redonda con 0u/h: la bomba retiene la insulina por sí sola, como debe."
+    },
+    {
+     "id": "shape-bolus",
+     "part": "slots",
+     "slots": 2,
+     "pump": true,
+     "en": "A bolus going in: its ring fills up to the dose.",
+     "es": "Un bolo entrando: su anillo se llena hasta la dosis."
+    },
+    {
+     "id": "shape-stopped",
+     "part": "value",
+     "slots": 0,
+     "pump": true,
+     "en": "Stopped by the pump: the label says what to fix.",
+     "es": "Parada por la bomba: la etiqueta dice qué arreglar."
+    },
+    {
+     "id": "shape-old",
+     "part": "slots",
+     "slots": 1,
+     "pump": true,
+     "en": "Grey and struck through: the pump's data is old.",
+     "es": "Gris y tachada: los datos de la bomba son antiguos."
+    }
+   ]
+  },
+  {
+   "id": "states",
+   "en": "The pump's states",
+   "es": "Estados de la bomba",
+   "items": [
+    {
+     "id": "state-less",
+     "part": "slots",
+     "slots": 2,
+     "pump": true,
+     "en": "Less insulin (exercise, Temp Target): violet, with its value.",
+     "es": "Menos insulina (ejercicio, objetivo temporal): violeta, con su valor."
+    },
+    {
+     "id": "state-more",
+     "part": "slots",
+     "slots": 2,
+     "pump": true,
+     "en": "More insulin (Boost, Pre-Meal): amber.",
+     "es": "Más insulina (Boost, Pre-Meal): ámbar."
+    },
+    {
+     "id": "state-sleep",
+     "part": "slots",
+     "slots": 2,
+     "pump": true,
+     "en": "Sleep: indigo.",
+     "es": "Sueño: añil."
+    },
+    {
+     "id": "state-limited",
+     "part": "slots",
+     "slots": 2,
+     "pump": true,
+     "en": "Automation limited, until it's back.",
+     "es": "Automatización limitada, hasta que vuelva."
+    },
+    {
+     "id": "state-manual",
+     "part": "slots",
+     "slots": 2,
+     "pump": true,
+     "en": "Manual mode: the pump doesn't adjust insulin by itself.",
+     "es": "Modo manual: la bomba no ajusta la insulina por sí sola."
+    },
+    {
+     "id": "state-extended",
+     "part": "slots",
+     "slots": 2,
+     "pump": true,
+     "en": "An extended bolus: what's still to come, and its time left.",
+     "es": "Un bolo extendido: lo que falta por entrar y el tiempo que queda."
+    }
+   ]
+  },
+  {
+   "id": "chart",
+   "en": "The graph",
+   "es": "La gráfica",
+   "items": [
+    {
+     "id": "chart-readings",
+     "part": "graph",
+     "slots": 0,
+     "pump": false,
+     "en": "Each dot is a reading in its range's colour; the bands are your ranges.",
+     "es": "Cada punto es una lectura en el color de su rango; las franjas son tus rangos."
+    },
+    {
+     "id": "chart-column",
+     "part": "graph",
+     "slots": 0,
+     "pump": false,
+     "en": "On the left, each range's share of the graph's hours, as piled dots.",
+     "es": "A la izquierda, la parte de cada rango en las horas de la gráfica, en puntos apilados."
+    },
+    {
+     "id": "chart-treatments",
+     "part": "graph",
+     "slots": 0,
+     "pump": false,
+     "en": "Triangles are insulin (hollow: long-acting), dots are carbs. The line is how long alerts stay quiet.",
+     "es": "Los triángulos son insulina (huecos: lenta); los puntos, hidratos. La línea es cuánto tiempo callan las alertas."
+    },
+    {
+     "id": "chart-sensor",
+     "part": "graph",
+     "slots": 0,
+     "pump": false,
+     "en": "The sensor's days left.",
+     "es": "Los días que le quedan al sensor."
+    }
+   ]
+  },
+  {
+   "id": "pump-chart",
+   "en": "Your pump on the graph",
+   "es": "Tu bomba en la gráfica",
+   "items": [
+    {
+     "id": "chart-insulin",
+     "part": "graph",
+     "slots": 0,
+     "pump": true,
+     "en": "The blue area is your active insulin over time.",
+     "es": "El área azul es tu insulina activa a lo largo del tiempo."
+    },
+    {
+     "id": "chart-floor",
+     "part": "graph",
+     "slots": 0,
+     "pump": true,
+     "en": "Under it, a line marks what isn't usual: a pause, the pump holding back by itself, a mode.",
+     "es": "Debajo, una línea marca lo que no es habitual: una pausa, la bomba reteniendo insulina por sí sola, un modo."
+    },
+    {
+     "id": "chart-bands",
+     "part": "graph",
+     "slots": 0,
+     "pump": true,
+     "en": "Behind the curve, hatching is a pause and a tint is a mode.",
+     "es": "Tras la curva, el rayado es una pausa y el tinte, un modo."
+    },
+    {
+     "id": "chart-pump-marks",
+     "part": "graph",
+     "slots": 0,
+     "pump": true,
+     "en": "On the treatment row: balls are a bolus the pump didn't confirm, a plate a meal announced by size, an icon a pump alarm.",
+     "es": "En la fila de tratamientos: las bolas son un bolo que la bomba no confirmó; un plato, una comida anunciada por tamaño; un icono, una alarma de la bomba."
+    },
+    {
+     "id": "chart-parts",
+     "part": "graph",
+     "slots": 0,
+     "pump": true,
+     "en": "Your pump's parts over the sensor's days: battery, insulin left and the set's days.",
+     "es": "Las piezas de tu bomba sobre los días del sensor: batería, insulina restante y días del set."
+    }
+   ]
+  }
+ ]
+}

@@ -77,7 +77,7 @@ export default defineConfig({
 							{
 								label: 'More',
 								translations: { es: 'Más' },
-								items: ['open-glucose-stream', 'sounds', 'privacy'],
+								items: ['guide', 'open-glucose-stream', 'sounds', 'privacy'],
 							},
 						],
 					},

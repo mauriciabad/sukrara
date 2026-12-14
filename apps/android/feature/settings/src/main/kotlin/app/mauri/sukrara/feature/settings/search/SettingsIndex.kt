@@ -121,6 +121,7 @@ enum class Section(
     Backup(DsR.drawable.ds_ic_backup, Category.Green),
     ImportExport(DsR.drawable.ds_ic_file_export, Category.Yellow),
     Advanced(DsR.drawable.ds_ic_code, Category.Grey),
+    Guide(DsR.drawable.ds_ic_help, Category.Teal),
     About(DsR.drawable.ds_ic_info, Category.Grey),
     ;
 
@@ -155,6 +156,7 @@ enum class Section(
                         SettingsRoute.ImportExport -> ImportExport
                         SettingsRoute.Advanced -> Advanced
                         SettingsRoute.About -> About
+                        SettingsRoute.Guide -> Guide
                         else -> Alerts
                     }
                 }
@@ -201,6 +203,7 @@ object SettingsIndex {
             SettingsRoute.StatusBar -> R.string.st_statusbar_title
             SettingsRoute.SensorEnd -> R.string.st_sensorend_title
             SettingsRoute.About -> R.string.st_about_title
+            SettingsRoute.Guide -> R.string.st_guide_title
             SettingsRoute.ThresholdReview -> R.string.st_review_title
             SettingsRoute.Advanced -> R.string.st_adv_title
             SettingsRoute.Log -> R.string.st_adv_log
@@ -483,6 +486,14 @@ object SettingsIndex {
                 ),
             )
             add(overview(R.string.st_adv_title, R.string.st_adv_overview_summary, SearchTarget.Page(SettingsRoute.Advanced)))
+            add(
+                overview(
+                    R.string.st_guide_title,
+                    R.string.st_guide_summary,
+                    SearchTarget.Page(SettingsRoute.Guide),
+                    keywords = R.string.st_guide_keywords,
+                ),
+            )
             add(overview(R.string.st_about_title, null, SearchTarget.Page(SettingsRoute.About)))
             add(overview(R.string.st_profile_title, R.string.st_profile_summary, SearchTarget.Other(OtherPage.Profile), seen = Seen.Wearer))
             // Settings › Sensor's own rows (another feature's page)

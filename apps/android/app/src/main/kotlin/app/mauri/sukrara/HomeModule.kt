@@ -139,6 +139,8 @@ class HomeModule(
     private val readMiniMedMobile: suspend () -> Unit = {},
     /** A pump is linked to your own glucose and Alert sources isn't answered (home's one-time tip, SPEC §2). */
     private val alertSourcesAsk: () -> Flow<Boolean> = { flowOf(false) },
+    /** When Sukrara was first installed on this phone (the guide tip, #303); null = not known. */
+    private val installedAt: () -> Instant? = { null },
     /** Where your glucose's history can be brought back from for the source in use (home's history tip), else null. */
     private val historyPlace: () -> Flow<HistoryPlace?> = { flowOf(null) },
     /** *Bring back* on that tip: CareLink's import or the Nightscout source's read-back starts (LibreView: nothing to start). */
@@ -214,6 +216,7 @@ class HomeModule(
 
     init {
         scope.launch { nextSetupStep.collect { step -> env.update { it.copy(nextSetupStep = step) } } }
+        env.update { it.copy(installedAt = installedAt()) }
         scope.launch {
             systemAccess.collect { a ->
                 // as Settings › Status bar: only with root confirmed (asked while the status-bar value is on)

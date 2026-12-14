@@ -470,6 +470,15 @@ class SettingsIndexTest {
                     AboutUpdates({}, {}, {}, {}, automaticChecks = true, automaticInstall = false, {}, {}),
                 ) {}
             },
+            Scene("card guide", SearchTarget.Page(SettingsRoute.Guide)) {
+                app.mauri.sukrara.feature.settings.guide
+                    .GuideContent(
+                        false,
+                        app.mauri.sukrara.graph
+                            .GraphConfig(),
+                        {},
+                    )
+            },
             Scene("threshold review", SearchTarget.Page(SettingsRoute.ThresholdReview)) {
                 AlertThresholdReviewContent(AlertSettings(), { _, _ -> }, {}, {})
             },
@@ -615,7 +624,7 @@ class SettingsIndexTest {
             current = scene.content
             compose.waitForIdle()
             val rows = titles()
-            assertTrue("${scene.name} shows no rows", rows.isNotEmpty() || scene.name in setOf("threshold review", "log"))
+            assertTrue("${scene.name} shows no rows", rows.isNotEmpty() || scene.name in setOf("threshold review", "log", "card guide"))
             shown.getOrPut(scene.at) { mutableSetOf() } += texts()
             val indexed =
                 SettingsIndex.entries

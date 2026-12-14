@@ -355,6 +355,32 @@ public final class AppModel {
         onQuietHidden?(quietHidden)
     }
 
+    /// The card guide's tip was closed (*Open Guide* or *Not Now*; schema `general.guideTipClosed`).
+    var guideTipClosed = false
+    /// When Sukrara was first used on this Mac (its data folder's creation: `GuideTip.firstUse`); nil = not known.
+    var firstUse: Date?
+    /// Stores `guideTipClosed` (the app's settings store).
+    @ObservationIgnored var onGuideTipClosed: (() -> Void)?
+
+    /// *Open Guide* or *Not Now* on the panel's guide tip: it never shows again.
+    func closeGuideTip() {
+        guideTipClosed = true
+        onGuideTipClosed?()
+    }
+
+    /// The panel's card guide tip (#303) shows at `now` (`GuideTip.shows`): a day after the first use, with the card
+    /// shown, setup done (`setupDone`), no alert under way and no other notice in the panel.
+    func showsGuideTip(at now: Date, setupDone: Bool) -> Bool {
+        let update = if case .available = updates?.reminder { true } else { false }
+        return GuideTip.shows(
+            GuideTip.Facts(
+                firstUse: firstUse, closed: guideTipClosed, alerting: !(alerts?.ui.active.isEmpty ?? true),
+                otherNotice: showsNotificationsWarning || showsRingsTip || !blocked.isEmpty
+                    || !(alerts?.failedSteps.isEmpty ?? true)
+                    || update,
+                setupDone: setupDone, cardShown: notMonitoringReason == nil && noDataReason == nil), now: now)
+    }
+
     /// The features macOS blocks now (docs/40), without those put off with Not Now: the panel names the first. The
     /// follow's (Bluetooth) only while it is the source.
     var blocked: [BlockedFeature] {

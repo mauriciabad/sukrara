@@ -17652,6 +17652,742 @@
           }
         }
       }
+    },
+    "Card Guide" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card Guide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guía de la tarjeta"
+          }
+        }
+      }
+    },
+    "Card Guide…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card Guide…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guía de la tarjeta…"
+          }
+        }
+      }
+    },
+    "Made-up examples, drawn as your card draws them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Made-up examples, drawn as your card draws them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejemplos inventados, dibujados como los dibuja tu tarjeta."
+          }
+        }
+      }
+    },
+    "Learn what the card shows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learn what the card shows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprende qué muestra la tarjeta"
+          }
+        }
+      }
+    },
+    "One example of every mark on the card and the graph." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One example of every mark on the card and the graph."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un ejemplo de cada marca de la tarjeta y la gráfica."
+          }
+        }
+      }
+    },
+    "Open Guide" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Guide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir guía"
+          }
+        }
+      }
+    },
+    "What every mark on the card and the graph means" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What every mark on the card and the graph means"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué significa cada marca de la tarjeta y la gráfica"
+          }
+        }
+      }
+    },
+    "A filled label under the value asks you to do something now." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A filled label under the value asks you to do something now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una etiqueta rellena bajo el valor te pide hacer algo ahora."
+          }
+        }
+      }
+    },
+    "Colour never speaks alone: a word, an icon or a shape says the same." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colour never speaks alone: a word, an icon or a shape says the same."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El color nunca habla solo: una palabra, un icono o una forma dicen lo mismo."
+          }
+        }
+      }
+    },
+    "A ring ends: it shows the time left. A filled square doesn't: it shows the time since it began." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ring ends: it shows the time left. A filled square doesn't: it shows the time since it began."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un anillo termina: muestra el tiempo que queda. Un cuadrado relleno no: muestra el tiempo desde que empezó."
+          }
+        }
+      }
+    },
+    "Blue fill is always active insulin: the more insulin, the deeper the blue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blue fill is always active insulin: the more insulin, the deeper the blue."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El relleno azul siempre es la insulina activa: cuanta más, más intenso."
+          }
+        }
+      }
+    },
+    "An octagon: the pump isn't working as usual. Grey is a pause, red a stop." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An octagon: the pump isn't working as usual. Grey is a pause, red a stop."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un octágono: la bomba no funciona como siempre. Gris es una pausa; rojo, una parada."
+          }
+        }
+      }
+    },
+    "The value" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The value"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El valor"
+          }
+        }
+      }
+    },
+    "Your newest glucose, in its range's colour." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your newest glucose, in its range's colour."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa más reciente, en el color de su rango."
+          }
+        }
+      }
+    },
+    "Where it's heading: the steeper the arrow, the faster." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where it's heading: the steeper the arrow, the faster."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacia dónde va: cuanto más inclinada la flecha, más rápido."
+          }
+        }
+      }
+    },
+    "After a minute and a half, the reading's time shows under it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After a minute and a half, the reading's time shows under it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasado un minuto y medio, la hora de la lectura aparece debajo."
+          }
+        }
+      }
+    },
+    "Old: struck through and grey, with a circle instead of the arrow." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Old: struck through and grey, with a circle instead of the arrow."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigua: tachada y en gris, con un círculo en lugar de la flecha."
+          }
+        }
+      }
+    },
+    "No reading for 20 minutes: the time of the last one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reading for 20 minutes: the time of the last one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin lecturas durante 20 minutos: la hora de la última."
+          }
+        }
+      }
+    },
+    "Beside the value" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beside the value"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junto al valor"
+          }
+        }
+      }
+    },
+    "Time in range over 7 days, and 30 days fainter. The ring shows each range's share." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time in range over 7 days, and 30 days fainter. The ring shows each range's share."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo en rango de 7 días, y de 30 más tenue. El anillo muestra la parte de cada rango."
+          }
+        }
+      }
+    },
+    "A laurel from 90 % in range, flowers from 95 %, a crown at 100 %." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A laurel from 90 % in range, flowers from 95 %, a crown at 100 %."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un laurel desde el 90 % en rango, flores desde el 95 % y una corona al 100 %."
+          }
+        }
+      }
+    },
+    "Your last treatment: the time since, the amounts, and a ring while it keeps alerts quiet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your last treatment: the time since, the amounts, and a ring while it keeps alerts quiet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu último tratamiento: el tiempo desde entonces, las cantidades y un anillo mientras mantiene las alertas en silencio."
+          }
+        }
+      }
+    },
+    "Your pump's active insulin, in units." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump's active insulin, in units."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La insulina activa de tu bomba, en unidades."
+          }
+        }
+      }
+    },
+    "Under it, what the pump gives now; the shape sharpens as it gives more." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under it, what the pump gives now; the shape sharpens as it gives more."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debajo, lo que la bomba pone ahora; la forma se afila cuanto más pone."
+          }
+        }
+      }
+    },
+    "Round with 0u/h: the pump holds insulin back by itself, as it should." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Round with 0u/h: the pump holds insulin back by itself, as it should."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redonda con 0u/h: la bomba retiene la insulina por sí sola, como debe."
+          }
+        }
+      }
+    },
+    "A bolus going in: its ring fills up to the dose." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bolus going in: its ring fills up to the dose."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un bolo entrando: su anillo se llena hasta la dosis."
+          }
+        }
+      }
+    },
+    "Stopped by the pump: the label says what to fix." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped by the pump: the label says what to fix."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parada por la bomba: la etiqueta dice qué arreglar."
+          }
+        }
+      }
+    },
+    "Grey and struck through: the pump's data is old." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grey and struck through: the pump's data is old."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gris y tachada: los datos de la bomba son antiguos."
+          }
+        }
+      }
+    },
+    "The pump's states" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump's states"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estados de la bomba"
+          }
+        }
+      }
+    },
+    "Less insulin (exercise, Temp Target): violet, with its value." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less insulin (exercise, Temp Target): violet, with its value."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos insulina (ejercicio, objetivo temporal): violeta, con su valor."
+          }
+        }
+      }
+    },
+    "More insulin (Boost, Pre-Meal): amber." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More insulin (Boost, Pre-Meal): amber."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más insulina (Boost, Pre-Meal): ámbar."
+          }
+        }
+      }
+    },
+    "Sleep: indigo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep: indigo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sueño: añil."
+          }
+        }
+      }
+    },
+    "Automation limited, until it's back." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automation limited, until it's back."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatización limitada, hasta que vuelva."
+          }
+        }
+      }
+    },
+    "Manual mode: the pump doesn't adjust insulin by itself." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual mode: the pump doesn't adjust insulin by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo manual: la bomba no ajusta la insulina por sí sola."
+          }
+        }
+      }
+    },
+    "An extended bolus: what's still to come, and its time left." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An extended bolus: what's still to come, and its time left."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un bolo extendido: lo que falta por entrar y el tiempo que queda."
+          }
+        }
+      }
+    },
+    "The graph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La gráfica"
+          }
+        }
+      }
+    },
+    "Each dot is a reading in its range's colour; the bands are your ranges." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each dot is a reading in its range's colour; the bands are your ranges."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada punto es una lectura en el color de su rango; las franjas son tus rangos."
+          }
+        }
+      }
+    },
+    "On the left, each range's share of the graph's hours, as piled dots." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the left, each range's share of the graph's hours, as piled dots."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A la izquierda, la parte de cada rango en las horas de la gráfica, en puntos apilados."
+          }
+        }
+      }
+    },
+    "Triangles are insulin (hollow: long-acting), dots are carbs. The line is how long alerts stay quiet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Triangles are insulin (hollow: long-acting), dots are carbs. The line is how long alerts stay quiet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los triángulos son insulina (huecos: lenta); los puntos, hidratos. La línea es cuánto tiempo callan las alertas."
+          }
+        }
+      }
+    },
+    "The sensor's days left." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor's days left."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los días que le quedan al sensor."
+          }
+        }
+      }
+    },
+    "Your pump on the graph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump on the graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba en la gráfica"
+          }
+        }
+      }
+    },
+    "The blue area is your active insulin over time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The blue area is your active insulin over time."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El área azul es tu insulina activa a lo largo del tiempo."
+          }
+        }
+      }
+    },
+    "Under it, a line marks what isn't usual: a pause, the pump holding back by itself, a mode." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under it, a line marks what isn't usual: a pause, the pump holding back by itself, a mode."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debajo, una línea marca lo que no es habitual: una pausa, la bomba reteniendo insulina por sí sola, un modo."
+          }
+        }
+      }
+    },
+    "Behind the curve, hatching is a pause and a tint is a mode." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the curve, hatching is a pause and a tint is a mode."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras la curva, el rayado es una pausa y el tinte, un modo."
+          }
+        }
+      }
+    },
+    "On the treatment row: balls are a bolus the pump didn't confirm, a plate a meal announced by size, an icon a pump alarm." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the treatment row: balls are a bolus the pump didn't confirm, a plate a meal announced by size, an icon a pump alarm."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la fila de tratamientos: las bolas son un bolo que la bomba no confirmó; un plato, una comida anunciada por tamaño; un icono, una alarma de la bomba."
+          }
+        }
+      }
+    },
+    "Your pump's parts over the sensor's days: battery, insulin left and the set's days." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump's parts over the sensor's days: battery, insulin left and the set's days."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las piezas de tu bomba sobre los días del sensor: batería, insulina restante y días del set."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

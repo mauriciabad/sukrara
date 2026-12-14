@@ -3,9 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppKit
 
-/// The main menu an accessory app still needs while one of its windows is key: Settings… ⌘,, ⌘Q, ⌘W, ⌘H and the Edit
-/// menu, so
-/// text fields (Mute…, settings) get copy, paste, undo and select all.
+/// The main menu an accessory app still needs while one of its windows is key: Settings… ⌘,, ⌘Q, ⌘W, ⌘H, the Edit
+/// menu, so text fields (Mute…, settings) get copy, paste, undo and select all, and Help with the Card Guide (#303).
 enum MainMenu {
     static func make() -> NSMenu {
         let main = NSMenu()
@@ -45,6 +44,12 @@ enum MainMenu {
                     NSMenuItem(
                         title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"),
                 ]))
+        let help = submenu(
+            "Help",
+            [NSMenuItem(title: GuideText.title, action: #selector(AppDelegate.showGuide(_:)), keyEquivalent: "")])
+        main.addItem(help)
+        // the system's Help menu: its search field finds the guide and every menu item
+        NSApp.helpMenu = help.submenu
         return main
     }
 

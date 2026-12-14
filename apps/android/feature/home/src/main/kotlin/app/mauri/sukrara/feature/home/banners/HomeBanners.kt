@@ -122,6 +122,14 @@ enum class BannerKind(val safety: Boolean) {
      * worth anything in the first days.
      */
     BringBackHistory(safety = false),
+
+    /**
+     * #303: the card guide (Settings › Card guide), once the app has been on this phone a day ([GUIDE_AFTER], from
+     * [HomeEnvironment.installedAt]): a day of the card's marks seen, setup's own tips first (Finish setup ranks above).
+     * *Open guide* opens it and the tip goes for good; close (Undo, Settings › *Show closed tips*). It waits while an
+     * alert is under way. Above the backup, widget and clinic tips: reading the card is what every person needs.
+     */
+    LearnTheCard(safety = false),
     NotBackedUp(safety = false),
     AddWidget(safety = false),
     ShareWithClinic(safety = false),
@@ -195,6 +203,8 @@ data class HomeEnvironment(
     val historyPlace: HistoryPlace? = null,
     /** A pump is linked to your own glucose and *Alert sources* isn't answered (SPEC §2): home asks once. */
     val alertSourcesAsk: Boolean = false,
+    /** When Sukrara was first installed on this phone (the guide tip waits [GUIDE_AFTER]); null = not known. */
+    val installedAt: Instant? = null,
 ) {
     /** The Garmin tip while one of the apps found isn't closed ([GarminTip.keys]). */
     fun garminShown(memory: BannerMemory): GarminTip? = garminOff?.takeIf { t -> t.keys.any { !memory.dismissedKey(it) } }
@@ -369,6 +379,9 @@ object MainMetric {
 /** "Later" on Finish setup: it comes back after a day until setup is done. */
 val SETUP_LATER: Duration = Duration.ofHours(24)
 
+/** The card guide's tip waits this long after the install: a day of the card seen, the first setup's tips first. */
+val GUIDE_AFTER: Duration = Duration.ofHours(24)
+
 object HomeBanners {
     /**
      * The one banner to show, or null. [readiness] null = the checklist isn't known yet (no warning claimed either
@@ -448,6 +461,10 @@ object HomeBanners {
 
                     BannerKind.BringBackHistory -> {
                         env.historyPlace != null && metricShort && !alerting
+                    }
+
+                    BannerKind.LearnTheCard -> {
+                        env.installedAt?.let { !now.isBefore(it.plus(GUIDE_AFTER)) } == true && !alerting
                     }
 
                     BannerKind.NotBackedUp -> {
