@@ -2205,7 +2205,7 @@ says so in the dialog and saves nothing; *Cancel* leaves the page as it was); Ea
 later signs out with *Sign in again* on the page, never retried by itself; EasyView not answering or no internet shows
 *Try again* (it also tries by itself); asked to wait says so and waits; nobody sharing a pump shows *Try again*;
 several people show *Whose pump* (changeable any time; another person's pump starts clean, the rows of the one before
-go); *Sign out* (confirmed) detaches its pump (its rows stay as history; the card is the glucose card again) and forgets
+go, also after a restart, a sign-out and another account, and before their pump sends any data); *Sign out* (confirmed) detaches its pump (its rows stay as history; the card is the glucose card again) and forgets
 the account; a pause or stop ends at the first answer that no longer says it, also one open when she signed out. A Nightscout pump comes while Nightscout is the source and the site
 has a pump's data from the last 3 days; it leaves when another source is picked, the site changes (another site is
 another source: its rows stay its own) or the pump data stops (old, then no data, as above); a state the uploader

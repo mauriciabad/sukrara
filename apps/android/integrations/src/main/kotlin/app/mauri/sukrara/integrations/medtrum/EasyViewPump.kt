@@ -278,16 +278,21 @@ class EasyViewPump(
         }
         val name = people.firstOrNull { it.uid == uid }?.name.orEmpty()
         if (uid != s.uid || name != s.name) write(s.copy(cookie = cookie, uid = uid, name = name))
+        val kept = store.data.first()
+        // another person's pump (with data or not yet): the rows of the one before go first, their memory with them
+        val st =
+            if (kept.uid == uid) {
+                kept
+            } else {
+                if (kept.uid != null) newPerson()
+                EasyViewState(uid).also { fresh -> store.update { fresh } }
+            }
         val ps = EasyView.pumpStatus(body, uid)
         if (ps == null) {
             viewFlow.update { it.copy(health = OnlineHealth.Live, people = people, pick = false, noPump = true) }
             return Round("notShared")
         }
-        val st = store.data.first()
-        // another person's pump: the rows of the one before go first
-        if (st.uid != null && st.uid != uid) newPerson()
-        val memory = if (st.uid == uid) st.memory else EasyViewPumpMemory()
-        val (u, m) = EasyViewPumpMap.update(ps, memory)
+        val (u, m) = EasyViewPumpMap.update(ps, st.memory)
         store.update { EasyViewState(uid, m) }
         viewFlow.update {
             it.copy(

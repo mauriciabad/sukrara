@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -223,6 +224,24 @@ class EasyViewPumpTest {
             assertEquals(1, restarts.get())
             // the same person again: nothing dropped
             withTimeout(10_000) { p.updates.first() }
+            assertEquals(1, restarts.get())
+        }
+
+    @Test
+    fun anotherPersonWithNoPumpDataYetDropsTheRowsOfTheOneBefore() =
+        runBlocking {
+            answer = body("two pump users, none picked")
+            val p = pump()
+            p.signIn("ana@example.com", "right", "eu")
+            p.choose("70002")
+            withTimeout(10_000) { p.updates.first() }
+            // the CGM user picked: no pump in the answer, but the one before's rows don't stay as theirs
+            answer = body("the CGM user picked")
+            p.choose("70001")
+            val reading = launch(Dispatchers.IO) { p.updates.collect {} }
+            withTimeout(10_000) { while (!p.view.value.noPump) delay(10) }
+            reading.cancel()
+            assertEquals("70001", state.data.first().uid)
             assertEquals(1, restarts.get())
         }
 

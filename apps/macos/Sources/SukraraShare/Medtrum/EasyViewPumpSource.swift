@@ -51,11 +51,15 @@ public struct EasyViewSnapshot: Sendable, Equatable {
     /// The newest pump update and its sequence number (the app feeds the pump hub each new one once).
     public var pump: PumpUpdate?
     public var pumpSeq: Int
+    /// Bumped each time the pump read is another person's than the one before (whose is kept in `state.json`, so also
+    /// across a restart and a sign-out): the app drops the source's stored rows before this person's first update.
+    /// Never goes down within a run.
+    public var personSeq: Int
 
     public init(
         email: String = "", server: String = EasyView.defaultServer, signInAgain: Bool = false,
         people: [EasyView.Person] = [], picked: String = "", name: String = "", health: Health = .off,
-        lastData: Date? = nil, pump: PumpUpdate? = nil, pumpSeq: Int = 0
+        lastData: Date? = nil, pump: PumpUpdate? = nil, pumpSeq: Int = 0, personSeq: Int = 0
     ) {
         self.email = email
         self.server = server
@@ -67,6 +71,7 @@ public struct EasyViewSnapshot: Sendable, Equatable {
         self.lastData = lastData
         self.pump = pump
         self.pumpSeq = pumpSeq
+        self.personSeq = personSeq
     }
 
     public static let off = EasyViewSnapshot()
@@ -327,14 +332,24 @@ public actor EasyViewPumpSource: EasyViewSourcing {
         }
         s.picked = uid
         s.name = a.name ?? ""
+        var kept = await state.load() ?? EasyViewState()
+        // another person's pump (with data or not yet): the memory of the one before doesn't carry over, and the app
+        // drops their rows (also when the one before was read in an earlier run); kept in `current` at once, so any
+        // next snapshot says it
+        if kept.whose != uid {
+            if kept.whose != nil {
+                current.personSeq += 1
+                s.personSeq = current.personSeq
+            }
+            kept = EasyViewState(whose: uid)
+            try? await state.save(kept)
+        }
         guard let ps = EasyView.pumpStatus(body, uid: uid) else {
+            guard gen == generation else { return ("ok", nil) }
             s.health = .noPump
             publish(s)
             return ("ok", nil)
         }
-        var kept = await state.load() ?? EasyViewState()
-        // another person's pump: the memory of the one before doesn't carry over
-        if kept.whose != uid { kept = EasyViewState(whose: uid) }
         let (u, memory) = EasyViewPumpMap.update(ps, memory: kept.memory)
         kept.memory = memory
         try? await state.save(kept)
@@ -461,6 +476,9 @@ public actor EasyViewPumpSource: EasyViewSourcing {
     }
 
     private func publish(_ snapshot: EasyViewSnapshot) {
+        var snapshot = snapshot
+        // a change of person is never taken back (`.off` after a sign-out, a copy made before the change)
+        snapshot.personSeq = max(snapshot.personSeq, current.personSeq)
         current = snapshot
         for c in subscribers.values { c.yield(snapshot) }
     }

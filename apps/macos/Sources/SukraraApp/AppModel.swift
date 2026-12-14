@@ -443,7 +443,8 @@ public final class AppModel {
     /// `source` feeds the pump hub until `detachPump`; attaching the same id again replaces the first. It starts from
     /// its stored rows and stores every update. Sources come from the launch plan only (the debug synthetic pump on a
     /// fixture run today; I1, I2 later): a test or snapshot run attaches none of the person's.
-    func attachPump(_ source: any PumpSource) {
+    /// `after`: a task on its stored rows (a change of person taking them out) that runs first.
+    func attachPump(_ source: any PumpSource, after: Task<Void, Never>? = nil) {
         let info = source.info
         let id = info.id
         pumpTasks[id]?.cancel()
@@ -451,6 +452,7 @@ public final class AppModel {
         publishPump()
         let store = pumpStore
         pumpTasks[id] = Task { [weak self] in
+            await after?.value
             if let store {
                 try? await store.attach(info)
                 let replay = try? await store.replay(id, now: self?.pumpNow ?? 0)
@@ -545,10 +547,13 @@ public final class AppModel {
 
     /// The Medtrum pump (docs/54 I5): EasyView's pump data feeds the hub while a follower account is signed in, each
     /// update once, whatever the glucose source; signing out detaches it (its rows stay as history). Another person's
-    /// pump read with the same account: the one before's rows go (Android deletes them with a change of person too).
+    /// pump (the source's `personSeq`: whose is kept in its state, so across a restart and a sign-out too): the one
+    /// before's rows go before the new one's replay and first update (Android's `PumpHubImpl.restart`).
     @ObservationIgnored private var easyViewPump: AsyncStream<PumpUpdate>.Continuation?
     @ObservationIgnored private var easyViewPumpSeq = 0
-    @ObservationIgnored private var easyViewPumpWhose: String?
+    @ObservationIgnored private var easyViewPersonSeq = 0
+    /// The one before's rows being taken out of the stores: the source attached next replays after it.
+    @ObservationIgnored private var easyViewDrop: Task<Void, Never>?
 
     /// What the EasyView source said: the pump hub follows it, then Settings › Pump.
     func apply(easyView snapshot: EasyViewSnapshot) {
@@ -560,6 +565,10 @@ public final class AppModel {
     private func syncEasyViewPump() {
         let snap = easyViewSnapshot
         let id = EasyViewPumpMap.info.id
+        if snap.personSeq != easyViewPersonSeq {
+            easyViewPersonSeq = snap.personSeq
+            dropEasyViewPump()
+        }
         if !snap.signedIn {
             if easyViewPump != nil {
                 easyViewPump?.finish()
@@ -568,26 +577,36 @@ public final class AppModel {
             }
             return
         }
-        if let was = easyViewPumpWhose, !snap.picked.isEmpty, was != snap.picked {
-            easyViewPump?.finish()
-            easyViewPump = nil
-            pumpTasks[id]?.cancel()
-            pumpTasks[id] = nil
-            pumpHub.detach(id)
-            publishPump()
-            if let store = pumpStore { Task { _ = try? await store.take(id) } }
-        }
-        if !snap.picked.isEmpty { easyViewPumpWhose = snap.picked }
         if easyViewPump == nil {
             let (stream, cont) = AsyncStream.makeStream(of: PumpUpdate.self)
             easyViewPump = cont
             // only a new answer feeds the hub (the snapshot may hold the one it already had)
             easyViewPumpSeq = snap.pumpSeq - (snap.pump == nil ? 0 : 1)
-            attachPump(StreamPump(info: EasyViewPumpMap.info, updates: stream))
+            attachPump(StreamPump(info: EasyViewPumpMap.info, updates: stream), after: easyViewDrop)
         }
         if snap.pumpSeq != easyViewPumpSeq, let u = snap.pump {
             easyViewPumpSeq = snap.pumpSeq
             easyViewPump?.yield(u)
+        }
+    }
+
+    /// Another person's pump: the source leaves the hub at once and its rows leave the stores in one task, after the
+    /// old feed's last store; the next attach replays only once they're gone.
+    private func dropEasyViewPump() {
+        let id = EasyViewPumpMap.info.id
+        easyViewPump?.finish()
+        easyViewPump = nil
+        let old = pumpTasks[id]
+        old?.cancel()
+        pumpTasks[id] = nil
+        pumpHub.detach(id)
+        publishPump()
+        let store = pumpStore
+        let before = easyViewDrop
+        easyViewDrop = Task {
+            await before?.value
+            await old?.value
+            _ = try? await store?.take(id)
         }
     }
 

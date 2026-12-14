@@ -193,6 +193,44 @@ final class FakeEasyViewHTTP: EasyViewHTTP {
         await s.signOut()
     }
 
+    /// Ana's pump read, signed out, the app quit; the next run signs in and reads Marc's: the snapshot says another
+    /// person (the app drops Ana's rows). Reading Marc again says nothing new.
+    @Test func anotherPersonAfterARestartIsSaid() async throws {
+        let body = try Self.monitor(1)
+        let http = FakeEasyViewHTTP { r, _ in
+            r.url.path() == EasyView.loginPath ? Self.ok : EasyViewAnswer(status: 200, body: body)
+        }
+        let url = FileManager.default.temporaryDirectory.appending(path: "easyview-\(UUID().uuidString)/state.json")
+        func source() -> EasyViewPumpSource {
+            EasyViewPumpSource(
+                http: http, state: JSONFileStore(url: url), secrets: InMemorySecretStore(),
+                sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        }
+        let s = source()
+        await s.set(on: true)
+        _ = await s.connect(email: "me@example.com", password: "pw", server: "eu")
+        _ = try await wait(s) { $0.health == .choose }
+        await s.pick("70002")
+        let ana = try await wait(s) { $0.pumpSeq > 0 }
+        #expect(ana.personSeq == 0)
+        await s.signOut()
+        await s.set(on: false)
+
+        let next = source()
+        await next.set(on: true)
+        _ = await next.connect(email: "other@example.com", password: "pw", server: "eu")
+        _ = try await wait(next) { $0.health == .choose }
+        await next.pick("70003")
+        let marc = try await wait(next) { $0.pumpSeq > 0 }
+        #expect(marc.name == "Marc")
+        #expect(marc.personSeq == 1)
+        await next.retry()
+        let again = try await wait(next) { $0.pumpSeq > 1 }
+        #expect(again.personSeq == 1)
+        await next.signOut()
+        #expect(try await wait(next) { $0.health == .off }.personSeq == 1)
+    }
+
     @Test func noAnswerIsUnreachable() async throws {
         let http = FakeEasyViewHTTP { r, _ in r.url.path() == EasyView.loginPath ? Self.ok : nil }
         let s = source(http)
