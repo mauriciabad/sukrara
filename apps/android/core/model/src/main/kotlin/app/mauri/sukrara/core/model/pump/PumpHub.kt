@@ -249,14 +249,15 @@ data class PumpState(
     ): PumpNow? {
         val src = source ?: return null
         val st = status ?: return null
-        val usual = PumpUsual.uh(now, slots, intervals, params.corrections)
+        // a follower's source carries the wearer's (her week may be missing here: PROTOCOL-v2 "Pump")
+        val usual = st.usual ?: PumpUsual.uh(now, slots, intervals, params.corrections)
         return PumpNow(
             link = PumpFresh.link(now, st.t, src),
             ageS = now - st.t,
             rate = rate(now, st, src, params),
             usual = usual,
             full = PumpUsual.full(usual, params.fixedFull),
-            peak = PumpPeak.typical(iob, now, params.dayStartMin, params.zone),
+            peak = st.peak ?: PumpPeak.typical(iob, now, params.dayStartMin, params.zone),
             overrides = PumpOverrides.active(now, st, modes, treatment),
             modes = modes.filter { it.start <= now && (it.end == null || it.end > now) },
             bolus = st.bolus,

@@ -74,6 +74,9 @@ data class PumpStatusEntity(
     @ColumnInfo(name = "alarm_code") val alarmCode: String?,
     @ColumnInfo(name = "alarm_t") val alarmT: Long?,
     @ColumnInfo(name = "alarm_cleared") val alarmCleared: Long?,
+    /** Her usual and typical peak as another Sukrara sent them (a follower's `sukrara` source), null = worked out here. */
+    @ColumnInfo(name = "status_usual") val statusUsual: Double?,
+    @ColumnInfo(name = "status_peak") val statusPeak: Double?,
 )
 
 /** `iob`: the pump's active insulin at every arrival. */

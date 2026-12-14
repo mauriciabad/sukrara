@@ -21,6 +21,7 @@ test keys (the OGS draft-1 vector keys plus `D2` = sha256("sukrara/sync/D2")); a
 | `leave.json` | a follower's `leave` (PROTOCOL-v2 "Leave"): its `body` and `ttl`, real wraps every app opens (`wraps`: who sealed each, to whom, when; a request from the key that left, a stranger's, one to another identity), the wearer's side (`wearer`, Android `LeaveWearerTest`: an approved follower left → rotation with keys to the rest, a waiting request withdrawn, everything else changes nothing, the time kept between approval and now) and the follower's outbox rule (`outbox`: told / done / still to send after the relays' NIP-01 `OK` answers, each from the URL its connection was opened with: `true` with or without `duplicate:`, `false` with `duplicate:`, refusals, another event, another port or path, the same relay spelled another way, a relay not listed, invalid relays; PROTOCOL-v2 "Relay answers"; Android `LeaveFixtureTest`, Mac `LeaveFixtureTests`) |
 | `other-version.json` | THE VERSION RULE: the wearer's live events of the next version (newer: this app updates) and the previous one (older: the wearer's) are `rejected:version`, each step's `update` names the app to update, a readable event clears it |
 | `source-status.json` | the wearer's source status (PROTOCOL-v2 "Source status", #265): LibreLinkUp working then quiet with a heartbeat, an older backlog copy ignored, a roster stranger's rejected, one from a clock more than 5 min ahead rejected, LibreView maintenance with its end and a 15-min `every`, MiniMed's pump out of range (a `src` / `st` added without a version change, #216), the phone reading the sensor itself (its family) |
+| `pump.json` | the wearer's pump (PROTOCOL-v2 "Pump", sharing 4): a 780G through CareLink (dose-only, her usual and peak, the parts), last hour's chunk with readings and every kind of pump row, an hour's chunk with pump rows and no reading, an older backlog copy ignored, a roster stranger's and one from a clock ahead rejected, a chunk with a pump row from the future rejected whole, the pump gone (`{"v":4,"type":"pump"}`), then a loop through Nightscout (a live rate, a net active insulin with a minus, an automatic bolus, a mode) |
 | `replace-identity.json` | the wearer replaces its identity (PROTOCOL-v2 "Replace the identity"). `steps`: a replace cancelled (the revoked notice, then the same key one second newer: following again), then a real one (the notice: removed; the old phone's late reading ignored); after a restart the relays replay it all and the follower stays removed. `replace` (the wearer's side, Android `ReplaceIdentityTest`): who is told and when the identity is replaced for each way the relays answer |
 
 ## Format (`v` 1)
@@ -46,6 +47,10 @@ ids and rekey throttles forgotten), `expected`:
 - `update`: the app to update (THE VERSION RULE: `this`, `wearer`), `null` when the last events were readable.
 - `sourceStatus`: the newest accepted status `{src, st, sensor, until, every, at}` (`every` clamped 60–3600, `at` = its
   `created_at`), `null` when none.
+- `pump` (only in sequences that carry the pump): the newest accepted pump event `{at, src, model, algo, t, iob, uh,
+  usual, peak, dose, ivl, mode, part}` (`src` = its source's id, `null` for "no pump"; `iob` = active insulin's `u`,
+  `uh` = the reported basal rate; the last four count its rows); `pumpHours`: `[[hour, iob, dose, ivl, mode, part,
+  alarm], …]`, the row counts of each hour's newest accepted chunk that carries `p`, by hour.
 
 `owner-conflict.json`: `marks` (what the wearer's phone persists: its identity, its device key, the epochs it holds,
 `lastRosterAt` / `lastBackupAt` = `created_at` of the last roster / backup it published), `events`, `checks`
@@ -72,5 +77,6 @@ added in the tool, one method each: a newer epoch's key outranks every older-epo
 the newest held gk and only for events newer than the latest key, revoked notice vs key delivery ordered by the
 rumor's `created_at` and a restart (`revoke-reapprove`), an author not yet in the roster judged again, the settings
 rule (`settings-mirror`), readings in the future (a live event rejected whole), a roster without a profile keeping the
-last one (`join-readings`), a payload of another version (`other-version`), the source status (`source-status`). The
+last one (`join-readings`), a payload of another version (`other-version`), the source status (`source-status`), the
+pump (`pump`). The
 reference's payload `v` is set to the sharing format's version (formats.json).

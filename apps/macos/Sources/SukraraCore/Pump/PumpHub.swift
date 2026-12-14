@@ -273,14 +273,15 @@ public struct PumpState: Hashable, Sendable {
     /// The A1 logic on this state at `now`; nil = no source, or nothing heard yet.
     public func now(_ now: Int64, params: PumpParams = PumpParams(), treatment: PumpOverride? = nil) -> PumpNow? {
         guard let src = source, let st = status else { return nil }
-        let usual = PumpUsual.uh(now, slots: slots, intervals: intervals, corrections: params.corrections)
+        // a follower's `sukrara` source carries the wearer's usual and peak: a week it may not have (cases/hub.json `said`)
+        let usual = st.usual ?? PumpUsual.uh(now, slots: slots, intervals: intervals, corrections: params.corrections)
         return PumpNow(
             link: PumpFresh.link(now, t: st.t, info: src),
             ageS: now - st.t,
             rate: rate(now, st, src, params),
             usual: usual,
             full: PumpUsual.full(usual: usual, fixed: params.fixedFull),
-            peak: PumpPeak.typical(iob, now: now, dayStartMin: params.dayStartMin, zone: params.zone),
+            peak: st.peak ?? PumpPeak.typical(iob, now: now, dayStartMin: params.dayStartMin, zone: params.zone),
             overrides: PumpOverrides.active(now, status: st, modes: modes, treatment: treatment),
             modes: modes.filter { $0.start <= now && ($0.end.map { $0 > now } ?? true) },
             bolus: st.bolus,

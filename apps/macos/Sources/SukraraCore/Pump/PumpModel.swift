@@ -247,13 +247,20 @@ public struct PumpStatus: Hashable, Sendable, Codable {
     /// The pump may or may not have delivered: never shown as delivered.
     public var uncertain: Bool
     public var alarm: PumpAlarm?
+    /// Her usual (u/h) as another Sukrara worked it out (a follower's `sukrara` source, PROTOCOL-v2 "Pump"): taken as
+    /// sent; nil = worked out here from the rows.
+    public var usual: Double?
+    /// Her typical peak (u) as another Sukrara worked it out: taken as sent; nil = worked out here.
+    public var peak: Double?
 
     public init(
         t: Int64, model: String? = nil, algorithm: PumpAlgorithm = .unknown, automation: PumpAutomation? = nil,
         delivery: PumpDeliveryNow? = nil, iob: PumpIob? = nil, insulin: PumpInsulin? = nil,
         battery: PumpBattery? = nil, controller: PumpBattery? = nil, bolus: PumpBolus? = nil,
-        uncertain: Bool = false, alarm: PumpAlarm? = nil
+        uncertain: Bool = false, alarm: PumpAlarm? = nil, usual: Double? = nil, peak: Double? = nil
     ) {
+        self.usual = usual
+        self.peak = peak
         self.t = t
         self.model = model
         self.algorithm = algorithm

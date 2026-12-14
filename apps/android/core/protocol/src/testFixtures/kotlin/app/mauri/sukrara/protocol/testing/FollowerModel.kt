@@ -7,6 +7,8 @@ import app.mauri.sukrara.protocol.NostrCrypto
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.protocol.event.Profile
+import app.mauri.sukrara.protocol.event.PumpPayload
+import app.mauri.sukrara.protocol.event.PumpRows
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.SettingsPayload
 import app.mauri.sukrara.protocol.event.StatusPayload
@@ -43,6 +45,10 @@ class FollowerModel(private val crypto: NostrCrypto, initial: FollowerState) {
     var status: Pair<StatusPayload, Long>? = null
     val alerts = mutableListOf<AlertPayload>()
     var wearer: Profile? = null
+
+    /** The newest pump event and its `created_at` (PROTOCOL-v2 "Pump"); each hour's newest chunk rows that carry `p`. */
+    var pump: Pair<PumpPayload, Long>? = null
+    val pumpHours = sortedMapOf<Long, PumpRows>()
 
     fun feed(ev: SignedEvent, now: Long): FollowResult {
         val r = follower.onEvent(ev, now)
@@ -149,6 +155,42 @@ class FollowerModel(private val crypto: NostrCrypto, initial: FollowerState) {
                     }
                 } ?: JsonNull,
             )
+            // only in sequences that carry the pump (sharing 4): the others' expectations stay as they were
+            pump?.let { (p, at) ->
+                put(
+                    "pump",
+                    buildJsonObject {
+                        put("at", at)
+                        put("src", p.src?.id)
+                        put("model", p.status?.model)
+                        put("algo", p.status?.algo)
+                        put("t", p.status?.t)
+                        put("iob", p.status?.iob?.u)
+                        put("uh", p.status?.dlv?.uh)
+                        put("usual", p.usual)
+                        put("peak", p.peak)
+                        put("dose", p.rows.dose.size)
+                        put("ivl", p.rows.ivl.size)
+                        put("mode", p.rows.mode.size)
+                        put("part", p.rows.part.size)
+                    },
+                )
+            }
+            if (pump != null || pumpHours.isNotEmpty()) {
+                put(
+                    "pumpHours",
+                    buildJsonArray {
+                        pumpHours.forEach { (h, r) ->
+                            add(
+                                buildJsonArray {
+                                    listOf(h, r.iob.size, r.dose.size, r.ivl.size, r.mode.size, r.part.size, r.alarm.size)
+                                        .forEach { add(JsonPrimitive(it.toLong())) }
+                                },
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 
@@ -156,6 +198,11 @@ class FollowerModel(private val crypto: NostrCrypto, initial: FollowerState) {
         when (item) {
             is Item.Chunk -> {
                 item.chunk.readings.forEach { readings.putIfAbsent(it.t, it) }
+                item.chunk.pump?.let { pumpHours[item.chunk.hour] = it }
+            }
+
+            is Item.Pump -> {
+                pump = item.pump to item.at
             }
 
             is Item.Live -> {

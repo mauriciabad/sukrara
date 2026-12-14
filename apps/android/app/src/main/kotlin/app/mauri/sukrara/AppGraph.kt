@@ -160,6 +160,7 @@ import app.mauri.sukrara.share.follower.FollowerNotifications
 import app.mauri.sukrara.share.follower.LeaveNotifications
 import app.mauri.sukrara.share.follower.LeaveSender
 import app.mauri.sukrara.share.follower.LeaveWorker
+import app.mauri.sukrara.share.follower.PumpAttach
 import app.mauri.sukrara.share.follower.WearerSettingsCache
 import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.SeenWraps
@@ -1244,6 +1245,9 @@ class AppGraph(
             leaveOutbox = data.typedStore("follower_leaves", LeaveOutbox.serializer(), LeaveOutbox(), LeaveOutbox()),
             scope = scope,
             scheduleLeaves = { LeaveWorker.schedule(app) },
+            // the wearer's pump card (docs/54 P1): their pump is one source of this phone's hub while followed
+            pumpHub = PumpAttach(monitor.pumpHub::attach),
+            forgetPump = monitor.pumpHubImpl::forget,
         )
     }
 
@@ -1714,6 +1718,9 @@ class AppGraph(
                             else -> null
                         }
                     }.distinctUntilChanged(),
+            // the pump for followers (docs/54 P1): what this phone's hub reads, her usual and peak by her own settings
+            pump = monitor.pumpHub.state,
+            pumpParams = graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
         )
     }
 

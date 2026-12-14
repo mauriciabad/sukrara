@@ -92,7 +92,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   gave stay read-only treatments with their exact amounts (and quiet highs as a logged dose); a bolus the pump can't say
   you gave shows as a pile of balls with "?" and never counts; automatic doses never become treatments and never quiet
   an alert. Settings › Insulin pump changes the shape, the rate's window, the badges, mode names, the line's icons and
-  the bands.
+  the bands. The people who follow you (phone or Mac) see the same pump card, struck by the pump's own age.
 - Everything stays on your phone by default.
 - [Planned]: Define a formal open standard for sharing glucose over Nostr.
 

@@ -8,12 +8,27 @@ import app.mauri.sukrara.protocol.event.Avatar
 import app.mauri.sukrara.protocol.event.EventFactory
 import app.mauri.sukrara.protocol.event.LivePayload
 import app.mauri.sukrara.protocol.event.Profile
+import app.mauri.sukrara.protocol.event.PumpPayload
+import app.mauri.sukrara.protocol.event.PumpRows
+import app.mauri.sukrara.protocol.event.PumpSrc
 import app.mauri.sukrara.protocol.event.RosterPayload
 import app.mauri.sukrara.protocol.event.Rumor
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.SettingsPayload
 import app.mauri.sukrara.protocol.event.StatusPayload
 import app.mauri.sukrara.protocol.event.TreatmentPayload
+import app.mauri.sukrara.protocol.event.WireAlarm
+import app.mauri.sukrara.protocol.event.WireAuto
+import app.mauri.sukrara.protocol.event.WireBattery
+import app.mauri.sukrara.protocol.event.WireDelivery
+import app.mauri.sukrara.protocol.event.WireDose
+import app.mauri.sukrara.protocol.event.WireInsulin
+import app.mauri.sukrara.protocol.event.WireInterval
+import app.mauri.sukrara.protocol.event.WireIob
+import app.mauri.sukrara.protocol.event.WireIobPoint
+import app.mauri.sukrara.protocol.event.WireMode
+import app.mauri.sukrara.protocol.event.WirePart
+import app.mauri.sukrara.protocol.event.WirePumpStatus
 import app.mauri.sukrara.protocol.event.WireReading
 import app.mauri.sukrara.protocol.follow.FollowResult
 import app.mauri.sukrara.protocol.follow.FollowerState
@@ -71,6 +86,7 @@ class SyncFixturesTest {
             "replace-identity",
             "other-version",
             "source-status",
+            "pump",
         )
 
     /**
@@ -259,6 +275,10 @@ class SyncFixturesTest {
                 base + sourceStatus()
             }
 
+            "pump" -> {
+                base + pump()
+            }
+
             else -> {
                 error(name)
             }
@@ -320,6 +340,110 @@ class SyncFixturesTest {
             ),
             step("status-minimed", status(d, StatusPayload("miniMed", "pumpOutOfRange"), now - 600), "accepted:status"),
             step("status-sensor", status(d, StatusPayload("sensor", "noReadings", sensor = "libre3"), now - 240), "accepted:status"),
+        )
+    }
+
+    /**
+     * The wearer's pump (docs/54 P1, PROTOCOL-v2 "Pump"): a 780G through CareLink (dose-only, her usual and peak sent,
+     * the parts), last hour's chunk with readings and every kind of pump row, this hour's chunk with pump rows only, an
+     * older backlog copy ignored, a roster stranger's and one from a clock ahead rejected, a chunk with a pump row from
+     * the future rejected whole, then the pump gone, then a loop through Nightscout (a live rate, a net active insulin
+     * with a minus, an automatic bolus, a mode running). The newest `created_at` wins.
+     */
+    private fun pump(): List<Step> {
+        fun pump(dev: KeyPair, p: PumpPayload, at: Long) = f.pump(dev, g1.public, v.sid, p, at)
+
+        fun chunk(h: Long, readings: List<WireReading>, rows: PumpRows, at: Long) = f.chunk(d, g1.public, v.sid, h, readings, at, rows)
+        // two whole hours before now (the vectors' now is an hour start)
+        val last = Wire.hourOf(now - 1) - Wire.HOUR
+        val cur = Wire.hourOf(now - 1)
+        val t = now - 1200
+        val site = WirePart("site", "set", "mio-advance", 3, now - 2 * Wire.DAY, "pump")
+        val insulin = WirePart("insulin", start = now - 2 * Wire.DAY, by = "pump")
+        val mm =
+            PumpPayload(
+                src = PumpSrc("minimed", "online", 300, 90, caps = listOf("iob", "max", "bolus")),
+                status =
+                    WirePumpStatus(
+                        model = "minimed_780g",
+                        algo = "pump",
+                        t = t,
+                        auto = WireAuto("automatic", "SmartGuard", now - Wire.DAY, t),
+                        dlv = WireDelivery("automated", t = t),
+                        iob = WireIob(1.35, "bolus", t),
+                        ins = WireInsulin(112.0, t = t - 300),
+                        bat = WireBattery(80.0, false, t - 300),
+                    ),
+                max = 3.0,
+                usual = 0.8,
+                peak = 4.2,
+                rows =
+                    PumpRows(
+                        dose = listOf(WireDose(t - 600, 0.05, false), WireDose(t - 300, 0.075, false), WireDose(t, 0.05, false)),
+                        part = listOf(site, insulin),
+                    ),
+            )
+        val lastRows =
+            PumpRows(
+                iob = listOf(WireIobPoint(last + 300, 1.9), WireIobPoint(last + 600, 1.8)),
+                dose = listOf(WireDose(last + 300, 0.05, false), WireDose(last + 600, 0.1, false), WireDose(last + 600, 0.5, true)),
+                ivl = listOf(WireInterval("automated", last + 120, why = null)),
+                mode = listOf(WireMode("m1", "less", "Temp Target", 150.0, start = last + 900, exp = last + 900 + 7200, by = "person")),
+                part = listOf(WirePart("battery", start = last + 1200, by = "person")),
+                alarm = listOf(WireAlarm("insulin_low", "BL_LOW", last + 1500, last + 1600)),
+            )
+        val curRows =
+            PumpRows(
+                iob = listOf(WireIobPoint(cur + 60, 1.4)),
+                dose = listOf(WireDose(cur + 60, 0.05, false), WireDose(cur + 120, 0.05, false)),
+            )
+        val loop =
+            PumpPayload(
+                src = PumpSrc("nightscout", "online", 300, 60, caps = listOf("rate", "split", "iob", "minus", "max", "bolus")),
+                status =
+                    WirePumpStatus(
+                        model = "omnipod_dash",
+                        algo = "phone",
+                        t = now - 300,
+                        auto = WireAuto("automatic", "AAPS", t = now - 300),
+                        dlv = WireDelivery("temp", uh = 0.85, until = now + 1500, t = now - 300),
+                        iob = WireIob(-0.4, "net", now - 300),
+                    ),
+                max = 3.0,
+                usual = 0.9,
+                peak = 3.1,
+                rows =
+                    PumpRows(
+                        dose = listOf(WireDose(now - 900, 0.3, true)),
+                        ivl = listOf(WireInterval("temp", now - 1200, exp = now + 1500, uh = 0.85)),
+                        mode = listOf(WireMode("m2", "less", "Activity", 140.0, 80.0, now - 3000, now + 600, by = "person")),
+                        part = listOf(WirePart("site", "pod", start = now - Wire.DAY, by = "pump")),
+                    ),
+            )
+        return listOf(
+            step("roster-1", roster(1, g1, listOf(d)), "accepted:roster"),
+            step("pump-780g", pump(d, mm, t + 30), "accepted:pump"),
+            step(
+                "chunk-last-hour",
+                chunk(
+                    last,
+                    listOf(WireReading(last + 300, 150, 0.5, "libre3"), WireReading(last + 600, 152, null, "libre3")),
+                    lastRows,
+                    t + 40,
+                ),
+                "accepted:chunk",
+            ),
+            step("chunk-pump-only", chunk(cur, emptyList(), curRows, t + 50), "accepted:chunk"),
+            step("pump-old-backlog", pump(d, mm.copy(usual = 0.5), t - 300), "ignored:pump-older"),
+            step("pump-outsider", pump(v.key("X"), mm, t + 60), "rejected:author-not-device"),
+            step("pump-future", pump(d, mm, now + 400), "rejected:pump-in-future"),
+            step(
+                "chunk-future-row",
+                chunk(cur, emptyList(), curRows.copy(dose = curRows.dose + WireDose(now + 400, 0.05, false)), t + 70),
+                "rejected:reading-in-future",
+            ),
+            step("pump-none", pump(d, PumpPayload(), now - 900), "accepted:pump"),
+            step("pump-loop", pump(d, loop, now - 270), "accepted:pump"),
         )
     }
 

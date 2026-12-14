@@ -808,6 +808,36 @@ Smooth / From the sensor and the other looks stay in Settings. Decided for her:
 - **Discarded:** the pump's arrow as THE trend only through *From the sensor* (docs/51 D3; it held ⇈ back a reading
   and left no fallback), and a trend that follows the pump whatever the setting (she could no longer pick Sukrara's).
 
+**P1, followers see the pump (sharing format 4; landed: a MiniMed wearer's followers reach it):** the wearer's
+phone shares what its pump hub reads ([PROTOCOL-v2 "Pump"](../contracts/protocol/PROTOCOL-v2.md), `sync/pump.json`);
+an Android follower and the Mac give it to their own pump hub as one source, `sukrara` (rank `sukrara`), store it like
+any source and draw the same pump card on every surface. Decided for her:
+
+- **The hub's own rows, not 5-minute state rows:** the hour chunk's `p` carries active insulin, automatic doses, basal
+  intervals (with their rates: the floor line), modes, parts and alarms as the hub keeps them; OGS's `delivery` row
+  ([53](53-more-pumps.md) §5.3) would lose an interval's rate and a dose's kind. A bridge can still derive it.
+- **Modes and parts as rows, not events of their own:** each rides in the chunk of its start hour (an end puts that
+  hour out again), so backfill, history requests and the Bluetooth backlog carry them with no new mechanism; the
+  `pump` event also carries the modes running and each part's newest session, so a set started a week ago or a mode
+  that runs past 24 h is never missing.
+- **What the card needs now is in the event:** her usual and typical peak (the follower who joined today lacks her
+  week; a status field `usual` / `peak` the hub takes as sent, contracts/pump `cases/hub.json` `said`), the reported
+  basal rate, and the last 75 min of doses and intervals (the rate's longest window and holding's 15 min), so the
+  rate, holding and the shape are worked out on the follower with its own (mirrored) *Time counted* and *Automatic
+  corrections*, before any chunk, whose current hour waits for the *Upload interval*. The windowed rate itself is not
+  sent: a follower on *Settings from: Custom* gets its own window. Her usual counts what her own setting counts.
+- **Struck by the wearer's source's cadence** (`src.every` / `delay`, from the pump's own `t`): the follower strikes
+  the pump at the moment the wearer's card does, apart from glucose; a phone that died shows it old, then no data.
+- **"No pump" only after a pump:** `{"v":4,"type":"pump"}` goes once the hub drops its last source while the app runs;
+  a start before the hub replayed says nothing, so a pump unlinked while the app was closed reaches followers as old,
+  then no data (an hour later).
+- **Kept and forgotten as glucose:** the follower's record keeps the newest event (the source comes back at the next
+  start); following someone else forgets the pump stores, *Stop following* without the history too.
+- **Versions:** sharing 3 → 4 (and the alert event's `v`, which follows it): an older app meeting 4, or a 4 meeting 3,
+  names the app to update; Android and the Mac release together (`tools/formats/release_check.py`).
+- **Not yet:** pump alarms that ring on followers (P2, new kinds through the alert event: the alarm rows already ride
+  for the chart's icons); the Garmin payload's active insulin and mode (P3).
+
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
 alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the

@@ -502,6 +502,51 @@ public final class AppModel {
 
     private var pumpNow: Int64 { Int64(clock.now.timeIntervalSince1970) }
 
+    /// The follow's pump (PROTOCOL-v2 "Pump"): its newest source and update, attached to the hub while the link is the
+    /// source (`syncFollowPump`).
+    @ObservationIgnored private var followPump: (info: PumpSourceInfo, latest: PumpUpdate)?
+    @ObservationIgnored private var followPumpSource: FollowerPumpSource?
+
+    /// One message from the follow's pump: the `sukrara` source attached, fed, detached or forgotten.
+    func apply(pump message: FollowerPump) {
+        switch message {
+        case .source(let info, let u):
+            followPump = (info, u)
+            followPumpSource = nil
+            syncFollowPump()
+        case .update(let u):
+            if u.status != nil, let info = followPump?.info { followPump = (info, u) }
+            followPumpSource?.send(u)
+        case .detach:
+            followPump = nil
+            dropFollowPump()
+        case .forget:
+            followPump = nil
+            dropFollowPump()
+            // another person's pump: its rows go (Android's `PumpHubImpl.forget`), unless this Mac reads a pump of its own
+            if pumpHub.feeds.isEmpty, let store = pumpStore { Task { try? await store.removeAll() } }
+        }
+    }
+
+    /// The follow's pump source is in the hub exactly while the link is the source and the wearer has a pump.
+    private func syncFollowPump() {
+        guard followsSource, let pump = followPump else { return dropFollowPump() }
+        guard followPumpSource == nil else { return }
+        let source = FollowerPumpSource(info: pump.info)
+        followPumpSource = source
+        attachPump(source)
+        source.send(pump.latest)
+    }
+
+    private func dropFollowPump() {
+        // also a follow's source only replayed at start (`openPump`): no follow, or not the source, no wearer's pump
+        let id = FollowerPumpFeed.sourceId
+        guard followPumpSource != nil || pumpTasks[id] != nil || pumpHub.feeds[id] != nil else { return }
+        followPumpSource?.finish()
+        followPumpSource = nil
+        detachPump(id)
+    }
+
     private func publishPump() {
         let s = pumpHub.state(pumpNow)
         guard s != pump else { return }
@@ -573,6 +618,10 @@ public final class AppModel {
             })
         feeds.append(
             Task { [weak self] in
+                for await message in await follower.pump() { self?.apply(pump: message) }
+            })
+        feeds.append(
+            Task { [weak self] in
                 // the wearer's alerts only while the link is the source (link.json `after`: alerts, escalation)
                 for await alert in await follower.alerts() where self?.followsSource == true {
                     self?.alerts?.wearerAlert(alert)
@@ -605,6 +654,7 @@ public final class AppModel {
         syncNightscout()
         syncLibreLinkUp()
         syncCareLink()
+        syncFollowPump()
         monitoringChanged(from: wasMonitoring)
         if let alerts { alerts.setMirroring(followMonitoring && alerts.settings.source == .wearer) }
         applyTreatments()

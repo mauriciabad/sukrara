@@ -92,6 +92,36 @@ import Testing
         }
     }
 
+    /// A status that carries her usual and peak (a follower's `sukrara` source) gives them as sent (hub.json `said`).
+    @Test func sentUsualAndPeak() {
+        let said = doc["said"] as! J
+        let at = i64(said["now"])
+        let doses = (said["doses"] as! [[Any]]).map {
+            AutoDose(t: i64($0[0]), units: PumpTests.num($0[1])!, bolus: $0[2] as! Bool)
+        }
+        let none = PumpCaps(
+            liveRate: false, separatesAutoBoluses: false, sendsIob: false, sendsMinus: false, sendsMax: false,
+            liveBolus: false)
+        let cases = said["cases"] as! [J]
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let name = c["name"] as! String
+            var s = PumpState()
+            s.source = info(every: 300, delay: 0, caps: none)
+            s.status = PumpStatus(t: at, usual: PumpTests.num(c["usual"]), peak: PumpTests.num(c["peak"]))
+            s.doses = doses
+            s.slots = PumpRate.slots(doses)
+            let n = s.now(at, params: PumpParams(fixedFull: PumpTests.num(c["fixedFull"])))!
+            let e = c["expect"] as! J
+            #expect((n.usual == nil) == (e["usual"] is NSNull), "\(name)")
+            PumpTests.near(PumpTests.num(e["usual"]), n.usual, name)
+            #expect((n.full == nil) == (e["full"] is NSNull), "\(name)")
+            PumpTests.near(PumpTests.num(e["full"]), n.full, name)
+            PumpTests.near(PumpTests.num(e["peak"]), n.peak, name)
+            PumpTests.near(PumpTests.num(e["rate"]), n.rate.uh, name)
+        }
+    }
+
     @Test func mergeUpsertsByKeyCoversItsSpanAndKeepsFifteenDays() {
         var src = info()
         src.caps.liveRate = false

@@ -134,10 +134,18 @@ public struct LivePayload: Equatable, Sendable {
     }
 }
 
-/// Hour chunk body: rows `[dt, sgv, rate100|null]`, `dt = t − h`.
+/// Hour chunk body: rows `[dt, sgv, rate100|null]`, `dt = t − h`; `pump` = the hour's pump rows (`p`, PROTOCOL-v2
+/// "Pump"), nil when the wearer had no pump source then.
 public struct ChunkPayload: Equatable, Sendable {
     public let hour: Int
     public let readings: [WireReading]
+    public var pump: PumpRows?
+
+    public init(hour: Int, readings: [WireReading], pump: PumpRows? = nil) {
+        self.hour = hour
+        self.readings = readings
+        self.pump = pump
+    }
 
     public static func decode(_ json: String) throws(PayloadError) -> ChunkPayload {
         let o = try JSONObject(json: json)
@@ -155,7 +163,12 @@ public struct ChunkPayload: Equatable, Sendable {
             readings.append(WireReading(t: hour + dt, sgv: sgv, rate: rate100.map { Double($0) / 100 }))
         }
         guard readings.count == rows.count else { throw PayloadError("bad row") }
-        return ChunkPayload(hour: hour, readings: readings)
+        var pump: PumpRows?
+        if o.has("p") {
+            guard let p = o.object("p") else { throw PayloadError("p must be an object") }
+            pump = try PumpRows.decode(p)
+        }
+        return ChunkPayload(hour: hour, readings: readings, pump: pump)
     }
 }
 

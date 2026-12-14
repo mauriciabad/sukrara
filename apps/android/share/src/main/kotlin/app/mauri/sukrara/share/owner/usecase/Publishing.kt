@@ -8,6 +8,7 @@ import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.protocol.event.LivePayload
+import app.mauri.sukrara.protocol.event.PumpRows
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.WireReading
 import app.mauri.sukrara.protocol.owner.IdentityCheck
@@ -28,6 +29,10 @@ import java.util.TreeMap
  */
 class PublishReadings(private val ctx: OwnerContext) {
     private val readings = TreeMap<Long, WireReading>()
+
+    /** The wearer's pump rows by hour (PROTOCOL-v2 "Pump"), and whether it has a pump source ([pumpOn]: chunks carry `p`). */
+    private var pumpRows: Map<Long, PumpRows> = emptyMap()
+    private var pumpOn = false
     private val dirty = sortedSetOf<Long>()
     private val chunkSentAt = mutableMapOf<Long, Long>()
     private val chunkCreatedAt = mutableMapOf<Long, Long>()
@@ -63,7 +68,22 @@ class PublishReadings(private val ctx: OwnerContext) {
     fun republish(s: OwnerState, now: Long, since: Long = 0): List<SignedEvent> {
         val from = Wire.hourOf(maxOf(since, now - 24 * Wire.HOUR))
         dirty += readings.keys.filter { it >= from }.map(Wire::hourOf)
+        dirty += pumpRows.keys.filter { it >= from }
         return flush(s, now, force = true)
+    }
+
+    /**
+     * The wearer's pump rows changed ([hours]: by hour, [on]: a pump source is attached): the hours whose rows changed
+     * go out with the readings' rules (earlier hours at once, the current one at most every [chunkEvery]).
+     */
+    fun onPump(s: OwnerState, hours: Map<Long, PumpRows>, on: Boolean, now: Long): List<SignedEvent> {
+        val cutoff = Wire.hourOf(now) - (BACKFILL_HOURS - 1) * Wire.HOUR
+        val new = hours.filterKeys { it >= cutoff && it <= now + FUTURE_SLACK }
+        dirty += (new.keys + pumpRows.keys).filter { new[it] != pumpRows[it] }
+        if (on != pumpOn) dirty += readings.keys.map(Wire::hourOf)
+        pumpRows = new
+        pumpOn = on
+        return flush(s, now, force = false)
     }
 
     /**
@@ -107,9 +127,10 @@ class PublishReadings(private val ctx: OwnerContext) {
             if (!force && h >= current && now - (chunkSentAt[h] ?: 0) < chunkEvery) continue
             dirty -= h
             val rows = readings.subMap(h, h + Wire.HOUR).values
-            if (rows.isEmpty()) continue
+            val pump = if (pumpOn) pumpRows[h] ?: PumpRows() else null
+            if (rows.isEmpty() && (pump == null || pump.isEmpty())) continue
             val createdAt = maxOf(now, (chunkCreatedAt[h] ?: 0) + 1)
-            out += ctx.events.chunk(s.device(ctx.crypto), s.readKey(ctx.crypto).public, s.sid, h, rows, createdAt)
+            out += ctx.events.chunk(s.device(ctx.crypto), s.readKey(ctx.crypto).public, s.sid, h, rows, createdAt, pump)
             chunkSentAt[h] = now
             chunkCreatedAt[h] = createdAt
         }
@@ -119,6 +140,7 @@ class PublishReadings(private val ctx: OwnerContext) {
     private fun prune(now: Long) {
         val cutoff = Wire.hourOf(now) - BACKFILL_HOURS * Wire.HOUR
         readings.headMap(cutoff).clear()
+        pumpRows = pumpRows.filterKeys { it >= cutoff }
         dirty.removeIf { it < cutoff }
         chunkSentAt.keys.removeIf { it < cutoff - Wire.HOUR }
         chunkCreatedAt.keys.removeIf { it < cutoff - Wire.HOUR }

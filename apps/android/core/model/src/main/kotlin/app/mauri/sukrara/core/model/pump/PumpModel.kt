@@ -368,6 +368,13 @@ data class PumpStatus(
     /** The pump may or may not have delivered: never shown as delivered. */
     val uncertain: Boolean = false,
     val alarm: PumpAlarm? = null,
+    /**
+     * Her usual (u/h) as another Sukrara worked it out (a follower's `sukrara` source, PROTOCOL-v2 "Pump"): taken as
+     * sent; null = worked out here from the rows.
+     */
+    val usual: Double? = null,
+    /** Her typical peak (u) as another Sukrara worked it out: taken as sent; null = worked out here. */
+    val peak: Double? = null,
 )
 
 /** A basal interval (Tidepool's basal): the floor line's source and her usual's for sources that report rates. */

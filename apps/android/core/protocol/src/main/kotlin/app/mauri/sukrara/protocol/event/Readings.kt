@@ -31,9 +31,12 @@ data class SensorLife(val start: Long, val end: Long, val warmupEnd: Long)
 /** A live event's content: a reading, the sensor, both, or neither (`sensor == null` clears the sensor). */
 data class LivePayload(val reading: WireReading?, val sensor: SensorLife?)
 
-/** An hour chunk's content: the hour start and its readings in time order. */
-data class ChunkPayload(val hour: Long, val readings: List<WireReading>) {
-    override fun toString() = "ChunkPayload(hour=$hour, ${readings.size} readings)"
+/**
+ * An hour chunk's content: the hour start, its readings in time order and, while the wearer has a pump source, the
+ * hour's pump rows ([pump], PROTOCOL-v2 "Pump"; null = none: the hour says nothing about a pump).
+ */
+data class ChunkPayload(val hour: Long, val readings: List<WireReading>, val pump: PumpRows? = null) {
+    override fun toString() = "ChunkPayload(hour=$hour, ${readings.size} readings, pump=$pump)"
 }
 
 /** Live (kind 21078) and hour chunk (kind 30078) content codecs (PROTOCOL-v2 §Events, §Sensor life). */
@@ -77,8 +80,11 @@ object ReadingsCodec {
         return LivePayload(reading, sensor)
     }
 
-    /** Rows of [readings] inside the hour starting at [hour], time-ordered; `dev` = the newest row's source. */
-    fun encodeChunk(hour: Long, readings: Collection<WireReading>): String {
+    /**
+     * Rows of [readings] inside the hour starting at [hour], time-ordered; `dev` = the newest row's source; [pump] the
+     * hour's pump rows as `p` (null = no pump source: left out).
+     */
+    fun encodeChunk(hour: Long, readings: Collection<WireReading>, pump: PumpRows? = null): String {
         val inHour = readings.filter { it.t >= hour && it.t < hour + Wire.HOUR }.sortedBy { it.t }
         return buildJsonObject {
             put("v", Wire.V)
@@ -98,6 +104,7 @@ object ReadingsCodec {
                     }
                 },
             )
+            pump?.let { put("p", PumpCodec.rows(it)) }
         }.toString()
     }
 
@@ -118,7 +125,8 @@ object ReadingsCodec {
                 val rate100 = cells.getOrNull(2)?.let { Payload.asLong(it, "rate") }
                 WireReading(hour + dt, sgv(sgv), rate100?.let { it / 100.0 }, dev)
             }
-        return ChunkPayload(hour, readings)
+        val pump = o["p"]?.let { it as? JsonObject ?: throw InvalidPayload("p must be an object") }?.let(PumpCodec::decodeRows)
+        return ChunkPayload(hour, readings, pump)
     }
 
     private fun sgv(v: Long): Int = if (v in SGV_MIN..SGV_MAX) v.toInt() else throw InvalidPayload("sgv out of range")

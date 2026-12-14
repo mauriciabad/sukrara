@@ -1,12 +1,12 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 3,
-    "identityHash": "597da92ab534cf8c01f726ea7c1c2b23",
+    "version": 4,
+    "identityHash": "25a4ea100b16ac0663dde0a2052d1b59",
     "entities": [
       {
         "tableName": "pump_status",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `model` TEXT, `algorithm` TEXT NOT NULL, `live_rate` INTEGER NOT NULL, `separates_auto_boluses` INTEGER NOT NULL, `sends_iob` INTEGER NOT NULL, `sends_minus` INTEGER NOT NULL, `sends_max` INTEGER NOT NULL, `live_bolus` INTEGER NOT NULL, `rank` TEXT NOT NULL, `every_s` INTEGER NOT NULL, `delay_s` INTEGER NOT NULL, `bolus_window_min` INTEGER, `attached` INTEGER NOT NULL, `max_basal` REAL, `t` INTEGER, `status_model` TEXT, `status_algorithm` TEXT, `automation_state` TEXT, `automation_name` TEXT, `automation_since` INTEGER, `automation_t` INTEGER, `delivery_kind` TEXT, `delivery_why` TEXT, `delivery_rate` REAL, `delivery_until` INTEGER, `delivery_t` INTEGER, `iob_units` REAL, `iob_counts` TEXT, `iob_t` INTEGER, `insulin_units` REAL, `insulin_at_least` REAL, `insulin_t` INTEGER, `battery_pct` REAL, `battery_charging` INTEGER, `battery_t` INTEGER, `controller_pct` REAL, `controller_charging` INTEGER, `controller_t` INTEGER, `bolus_phase` TEXT, `bolus_delivered` REAL, `bolus_programmed` REAL, `bolus_ext_units` REAL, `bolus_ext_minutes` INTEGER, `bolus_estimated` INTEGER, `bolus_end` INTEGER, `bolus_ended` TEXT, `bolus_t` INTEGER, `bolus_meal` TEXT, `uncertain` INTEGER, `alarm_kind` TEXT, `alarm_code` TEXT, `alarm_t` INTEGER, `alarm_cleared` INTEGER, PRIMARY KEY(`source`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `model` TEXT, `algorithm` TEXT NOT NULL, `live_rate` INTEGER NOT NULL, `separates_auto_boluses` INTEGER NOT NULL, `sends_iob` INTEGER NOT NULL, `sends_minus` INTEGER NOT NULL, `sends_max` INTEGER NOT NULL, `live_bolus` INTEGER NOT NULL, `rank` TEXT NOT NULL, `every_s` INTEGER NOT NULL, `delay_s` INTEGER NOT NULL, `bolus_window_min` INTEGER, `attached` INTEGER NOT NULL, `max_basal` REAL, `t` INTEGER, `status_model` TEXT, `status_algorithm` TEXT, `automation_state` TEXT, `automation_name` TEXT, `automation_since` INTEGER, `automation_t` INTEGER, `delivery_kind` TEXT, `delivery_why` TEXT, `delivery_rate` REAL, `delivery_until` INTEGER, `delivery_t` INTEGER, `iob_units` REAL, `iob_counts` TEXT, `iob_t` INTEGER, `insulin_units` REAL, `insulin_at_least` REAL, `insulin_t` INTEGER, `battery_pct` REAL, `battery_charging` INTEGER, `battery_t` INTEGER, `controller_pct` REAL, `controller_charging` INTEGER, `controller_t` INTEGER, `bolus_phase` TEXT, `bolus_delivered` REAL, `bolus_programmed` REAL, `bolus_ext_units` REAL, `bolus_ext_minutes` INTEGER, `bolus_estimated` INTEGER, `bolus_end` INTEGER, `bolus_ended` TEXT, `bolus_t` INTEGER, `bolus_meal` TEXT, `uncertain` INTEGER, `alarm_kind` TEXT, `alarm_code` TEXT, `alarm_t` INTEGER, `alarm_cleared` INTEGER, `status_usual` REAL, `status_peak` REAL, PRIMARY KEY(`source`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -289,6 +289,16 @@
             "fieldPath": "alarmCleared",
             "columnName": "alarm_cleared",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "statusUsual",
+            "columnName": "status_usual",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "statusPeak",
+            "columnName": "status_peak",
+            "affinity": "REAL"
           }
         ],
         "primaryKey": {
@@ -673,7 +683,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '597da92ab534cf8c01f726ea7c1c2b23')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '25a4ea100b16ac0663dde0a2052d1b59')"
     ]
   }
 }

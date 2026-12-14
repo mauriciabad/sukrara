@@ -34,7 +34,9 @@
       "controller": "PumpBattery? (the phone: its battery; for a pump-run system the phone that uploads)",
       "bolus": "PumpBolus?",
       "uncertain": "bool: the pump may or may not have delivered (never shown as delivered)",
-      "alarm": "PumpAlarm? (the newest)"
+      "alarm": "PumpAlarm? (the newest)",
+      "usual": "her usual (u/h) as another Sukrara worked it out (a follower's `sukrara` source, PROTOCOL-v2 'Pump'): taken as sent; null = worked out here from the rows",
+      "peak": "her typical peak (u) as another Sukrara worked it out: taken as sent; null = worked out here"
     }},
     "PumpAutomation": {"fields": {"state": "automation", "name": "the vendor's word, null = none", "since": "when it entered this state, null = unknown", "t": "when said"}},
     "PumpDeliveryNow": {"fields": {"kind": "delivery", "why": "suspendWhy? (suspended only)", "rate": "the source's own current basal rate u/h, null = the source sends only doses", "until": "a suspend's or temp's set end, null = none", "t": "when said"}},

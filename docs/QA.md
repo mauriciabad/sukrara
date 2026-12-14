@@ -1037,6 +1037,9 @@ the local test relay; no public relay is involved (docs/DEVELOPMENT.md "Relays i
     closed, from the WorkManager job) and the notification leaves. A Mac follower: *Not following anyone* says *<name>
     hasn't been told yet…* while offline. The wearer's escalation line (Lately) with no follower left reads *no
     follower to tell*.
+11. The pump (P1, sharing format 4): wearer `PUMP --es state auto` (and later `pause`): the relay logs a kind 30078
+    event at once (the pump) and the next hour chunk carries pump rows; the follower's home shows the wearer's pump
+    card (Q34 *Followers*). A follower of another sharing version (an older build) says which app to update instead.
 
 - [ ] **Where the readings stopped** (#265, PROTOCOL-v2 "Source status", `contracts/sources/status.json`; the pair of
       Q22 or a test Mac following the emulator wearer): the relay logs a kind 30078 status event at the wearer's start and
@@ -1825,6 +1828,16 @@ CareLink (`tools/carelink-probe/fake.py`).
       `manual`, back to `auto`: each appears within one answer and leaves at the next; `offline=1`: the pump data turns
       old by its own clock. A fresh install that never answered the pump question turns *I use an insulin pump* on by
       itself once the pump speaks. TalkBack / VoiceOver read the shape and each state.
+- [ ] Followers (P1, sharing format 4, PROTOCOL-v2 "Pump"; Q22's pair or a test Mac following the emulator wearer,
+      the local relay only): the wearer's synthetic pump `auto`: the relay logs a kind 30078 pump event within seconds
+      and the hour chunks grow pump rows; the follower's app panel / the Mac's menu-bar card and widgets show the same
+      pump card as the wearer (the shape's number, the rate, the badges, the chart's area and floor line), TalkBack /
+      VoiceOver read the same words. `pause`, `less`, `bolus`, `set-late` on the wearer reach the follower within
+      seconds. The wearer's emulator stopped: the follower's shape goes grey and struck by the pump's own age (≈ 7 min
+      for a 5-min source) while its glucose strikes on its own clock; started again, both come back. `PUMP --ez on
+      false` on the wearer: the follower's pump card leaves, the glucose card stays. A follower that joins later gets
+      the card at once (the event is kept by the relay) with the same shape (her usual and peak are sent). Following
+      someone else empties the pump card and its history.
 
 ## Q29 Website
 

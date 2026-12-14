@@ -50,7 +50,11 @@
     {"paths": ["apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/Pump*",
                "apps/macos/Sources/SukraraGraph/Pump*", "contracts/graph/pump/*",
                "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/pump/*",
-               "apps/macos/Sources/SukraraApp/Windows/Settings/PumpPane.swift"],
+               "apps/macos/Sources/SukraraApp/Windows/Settings/PumpPane.swift",
+               "apps/android/share/src/main/kotlin/app/mauri/sukrara/share/pump/*",
+               "apps/android/share/src/main/kotlin/app/mauri/sukrara/share/follower/FollowerPump.kt",
+               "apps/android/core/protocol/src/main/kotlin/app/mauri/sukrara/protocol/event/Pump.kt",
+               "contracts/protocol/sync/pump.json"],
      "qa": ["Q34 Pump users"]}
   ]
 }

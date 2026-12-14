@@ -318,5 +318,79 @@
         }
       }
     ]
+  },
+  "said": {
+    "_about": "PumpState.now(now, PumpParams(fixedFull)) for a PumpState built directly: a dose-only source (every 300, delay 0, no caps), its status at `now` carrying `usual` / `peak` (a follower's `sukrara` source, PROTOCOL-v2 'Pump': taken as sent, whatever the rows say) or not (worked out from the rows: under a day, no usual; no active insulin, the 5u floor), and `doses` [t, u, bolus] grouped into slots (PumpRate.slots).",
+    "now": 1800000000,
+    "doses": [
+      [
+        1799998500,
+        0.05,
+        false
+      ],
+      [
+        1799998800,
+        0.05,
+        false
+      ],
+      [
+        1799999100,
+        0.05,
+        false
+      ],
+      [
+        1799999400,
+        0.05,
+        false
+      ],
+      [
+        1799999700,
+        0.05,
+        false
+      ],
+      [
+        1800000000,
+        0.05,
+        false
+      ]
+    ],
+    "cases": [
+      {
+        "name": "sent usual and peak win",
+        "usual": 0.8,
+        "peak": 4.2,
+        "fixedFull": null,
+        "expect": {
+          "usual": 0.8,
+          "full": 1.6,
+          "peak": 4.2,
+          "rate": 0.6
+        }
+      },
+      {
+        "name": "a fixed Full at still applies to a sent usual",
+        "usual": 0.8,
+        "peak": 4.2,
+        "fixedFull": 3.0,
+        "expect": {
+          "usual": 0.8,
+          "full": 3.0,
+          "peak": 4.2,
+          "rate": 0.6
+        }
+      },
+      {
+        "name": "nothing sent: worked out from the rows",
+        "usual": null,
+        "peak": null,
+        "fixedFull": null,
+        "expect": {
+          "usual": null,
+          "full": null,
+          "peak": 5.0,
+          "rate": 0.6
+        }
+      }
+    ]
   }
 }

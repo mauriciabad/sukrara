@@ -18,9 +18,9 @@ public enum Wire {
     public static let kindAuth: UInt16 = 22242
     public static let kindBleId: UInt16 = 21080
 
-    /// Version inside every content body: the sharing format's (contracts/apps/formats.json; 3 since the source
-    /// status, #265). Treatments carry their own `v`: 1.
-    public static let version = 3
+    /// Version inside every content body: the sharing format's (contracts/apps/formats.json; 4 since the pump,
+    /// docs/54 P1; 3 added the source status, #265). Treatments carry their own `v`: 1.
+    public static let version = 4
     public static let treatmentVersion = 1
     /// The invite rumor's `v` (PROTOCOL-identity "Short invites").
     public static let inviteVersion = 3
@@ -35,6 +35,8 @@ public enum Wire {
     public static let ttlLeave = 365 * 86_400
     /// The wearer's source status (PROTOCOL-v2 "Source status"): a week.
     public static let ttlStatus = 7 * 86_400
+    /// The wearer's pump (PROTOCOL-v2 "Pump"): a week.
+    public static let ttlPump = 7 * 86_400
 
     /// A follower drops an alert whose `at` is older than this (seconds).
     public static let alertMaxAge = 600
@@ -67,6 +69,7 @@ public enum Wire {
     public static func treatmentD(sid: String, id: String) -> String { h("cgm2:tr:\(sid):\(id)") }
     public static func settingsD(sid: String) -> String { h("cgm2:settings:\(sid)") }
     public static func statusD(sid: String) -> String { h("cgm2:status:\(sid)") }
+    public static func pumpD(sid: String) -> String { h("cgm2:pump:\(sid)") }
     public static func backupD(identity: String) -> String { h("cgm2:backup:\(identity)") }
 
     /// `int(sha256(F.pub_hex + token)) mod 10000`, zero-padded: what the wearer types for a nearby pairing.

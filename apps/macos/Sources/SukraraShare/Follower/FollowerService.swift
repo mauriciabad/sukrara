@@ -120,6 +120,9 @@ public protocol FollowerService: Sendable {
     /// Alerts the wearer's phone mirrors (PROTOCOL-v2 "Alerts"), deduped across restarts. Not buffered for absent
     /// subscribers: subscribe before `start()`.
     func alerts() async -> AsyncStream<AlertPayload>
+    /// The wearer's pump for the app's pump hub (PROTOCOL-v2 "Pump"): the follow's `sukrara` source attached,
+    /// updated, detached or forgotten. Subscribe before `start()` (the newest pump kept comes at the start).
+    func pump() async -> AsyncStream<FollowerPump>
     func start() async
     /// Terminal: closes every connection and saves the state.
     func stop() async
@@ -153,6 +156,9 @@ public protocol FollowerService: Sendable {
 extension FollowerService {
     /// Stops following, the history wiped (a request withdrawn, a fake in tests).
     public func unfollow() async { await unfollow(keepHistory: false) }
+
+    /// No pump (fakes that don't follow one).
+    public func pump() async -> AsyncStream<FollowerPump> { AsyncStream { $0.finish() } }
 }
 
 /// A relay connection the runtime can start and stop (`RelayPool`; tests use `FakeRelay`).

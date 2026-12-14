@@ -167,6 +167,8 @@ class RoomPumpStore(
                 alarmCode = status?.alarm?.code,
                 alarmT = status?.alarm?.t,
                 alarmCleared = status?.alarm?.cleared,
+                statusUsual = status?.usual,
+                statusPeak = status?.peak,
             )
         }
 
@@ -223,6 +225,8 @@ class RoomPumpStore(
                     },
                 uncertain = uncertain ?: false,
                 alarm = alarmT?.let { PumpAlarm(AlarmKind.of(alarmKind) ?: AlarmKind.Other, alarmCode, it, alarmCleared) },
+                usual = statusUsual,
+                peak = statusPeak,
             )
         }
 

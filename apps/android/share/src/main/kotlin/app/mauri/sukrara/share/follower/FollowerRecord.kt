@@ -10,6 +10,8 @@ import app.mauri.sukrara.protocol.PublicKeyHex
 import app.mauri.sukrara.protocol.SecretKey
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.Profile
+import app.mauri.sukrara.protocol.event.PumpCodec
+import app.mauri.sukrara.protocol.event.PumpPayload
 import app.mauri.sukrara.protocol.event.RosterCodec
 import app.mauri.sukrara.protocol.event.Rumor
 import app.mauri.sukrara.protocol.event.RumorCodec
@@ -62,6 +64,11 @@ data class FollowerRecord(
     val settings: SettingsPayload? = null,
     /** The wearer's newest source status and its `created_at` (PROTOCOL-v2 "Source status"); null = none yet. */
     val status: HeardStatus? = null,
+    /**
+     * The wearer's newest pump event (PROTOCOL-v2 "Pump"; its `created_at` is [FollowerState.pumpAt]): the follower's pump
+     * source comes back from it at the next start. Null = none yet.
+     */
+    val pump: PumpPayload? = null,
 ) {
     /** May add entries: active and F is one of the roster's writers. */
     val canWrite: Boolean get() = stream.status == FollowStatus.Active && stream.follower.public.hex in stream.writers
@@ -155,6 +162,7 @@ internal object FollowerCodec {
             put("sensorCreatedAt", s.sensorCreatedAt)
             put("settingsU", s.settingsU)
             put("statusAt", s.statusAt)
+            put("pumpAt", s.pumpAt)
             put("creators", JsonObject(s.creators.mapValues { JsonPrimitive(it.value) }))
             put(
                 "held",
@@ -205,6 +213,7 @@ internal object FollowerCodec {
             put("lastHeardAt", r.lastHeardAt)
             put("historyAskedAt", r.historyAskedAt)
             put("settings", r.settings?.let { JsonPrimitive(SettingsCodec.encode(it)) } ?: JsonNull)
+            put("pump", r.pump?.let { JsonPrimitive(PumpCodec.encode(it)) } ?: JsonNull)
             put(
                 "sourceStatus",
                 r.status?.let { h ->
@@ -238,6 +247,7 @@ internal object FollowerCodec {
             // the wearer's phone publishes both again and they are taken as new
             val roster = o.str("roster")?.let { runCatching { RosterCodec.decode(it) }.getOrNull() }
             val settings = o.str("settings")?.let { runCatching { SettingsCodec.decode(it) }.getOrNull() }
+            val pump = o.str("pump")?.let { runCatching { PumpCodec.decode(it) }.getOrNull() }
             val stream =
                 FollowerState(
                     follower = follower,
@@ -254,6 +264,7 @@ internal object FollowerCodec {
                     sensorCreatedAt = o.long("sensorCreatedAt") ?: -1,
                     settingsU = if (settings == null) -1 else o.long("settingsU") ?: -1,
                     statusAt = o.long("statusAt") ?: -1,
+                    pumpAt = if (pump == null) -1 else o.long("pumpAt") ?: -1,
                     creators = o["creators"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }.orEmpty(),
                     held =
                         o["held"]
@@ -290,6 +301,7 @@ internal object FollowerCodec {
                 historyAskedAt = o.long("historyAskedAt") ?: 0,
                 settings = settings,
                 status = (o["sourceStatus"] as? JsonObject)?.let(::status),
+                pump = pump,
             )
         }.getOrNull()
 

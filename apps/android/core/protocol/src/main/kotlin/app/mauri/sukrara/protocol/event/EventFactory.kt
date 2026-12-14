@@ -39,6 +39,7 @@ class EventFactory(private val crypto: NostrCrypto) {
         hour: Long,
         readings: Collection<WireReading>,
         createdAt: Long,
+        pump: PumpRows? = null,
     ): SignedEvent {
         val tags =
             listOf(
@@ -47,7 +48,7 @@ class EventFactory(private val crypto: NostrCrypto) {
                 gkTag(readKey),
                 expiration(hour + Wire.TTL_CHUNK_AFTER_HOUR),
             )
-        return data(device, Wire.KIND_DATA, readKey, ReadingsCodec.encodeChunk(hour, readings), tags, createdAt)
+        return data(device, Wire.KIND_DATA, readKey, ReadingsCodec.encodeChunk(hour, readings, pump), tags, createdAt)
     }
 
     /** roster (30078) signed by the identity, expires now + 30 d. */
@@ -78,6 +79,12 @@ class EventFactory(private val crypto: NostrCrypto) {
     fun status(device: KeyPair, readKey: PublicKeyHex, sid: String, s: StatusPayload, createdAt: Long): SignedEvent {
         val tags = listOf(listOf("d", Wire.statusD(sid)), gkTag(readKey), expiration(createdAt + Wire.TTL_STATUS))
         return data(device, Wire.KIND_DATA, readKey, StatusCodec.encode(s), tags, createdAt)
+    }
+
+    /** the wearer's pump (30078, PROTOCOL-v2 "Pump"), expires now + 7 d. */
+    fun pump(device: KeyPair, readKey: PublicKeyHex, sid: String, p: PumpPayload, createdAt: Long): SignedEvent {
+        val tags = listOf(listOf("d", Wire.pumpD(sid)), gkTag(readKey), expiration(createdAt + Wire.TTL_PUMP))
+        return data(device, Wire.KIND_DATA, readKey, PumpCodec.encode(p), tags, createdAt)
     }
 
     /** owner backup (30078) signed by the identity and encrypted to the identity itself, expires now + 90 d. */

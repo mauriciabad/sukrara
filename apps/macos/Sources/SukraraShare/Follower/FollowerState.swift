@@ -64,6 +64,17 @@ public struct FollowerState: Codable, Equatable, Sendable {
         }
     }
 
+    /// The newest pump event accepted and its `created_at`.
+    public struct HeldPump: Codable, Equatable, Sendable {
+        public var payload: PumpPayload
+        public var at: Int
+
+        public init(payload: PumpPayload, at: Int) {
+            self.payload = payload
+            self.at = at
+        }
+    }
+
     /// A key delivery kept until the person confirms the pairing code, with its rumor `created_at`.
     public struct HeldKey: Codable, Equatable, Sendable {
         public var delivery: KeyDelivery
@@ -97,6 +108,9 @@ public struct FollowerState: Codable, Equatable, Sendable {
     public var settingsU: Int?
     /// The wearer's newest source status with its `created_at` (PROTOCOL-v2 "Source status"); nil before the first.
     public var wearerStatus: WearerStatus?
+    /// The wearer's newest pump event with its `created_at` (PROTOCOL-v2 "Pump"); nil before the first. Kept across
+    /// restarts so the follower's pump source (and the rows it stored) comes back before the relays answer.
+    public var pump: HeldPump?
     public var treatments: [String: TreatmentRecord] = [:]
     public var alertKeys: [String] = []
     /// Rumor `created_at` of the newest key delivery and of the revoked notice that removed this follower: relays

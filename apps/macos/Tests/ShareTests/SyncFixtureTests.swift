@@ -42,6 +42,8 @@ struct SyncFixtureTests {
         var settings: SettingsPayload?
         var alerts = 0
         var status: WearerStatus?
+        var pump: PumpPayload?
+        var pumpHours: [Int: [Int]] = [:]
         for (i, step) in (fixture["steps"] as! [[String: Any]]).enumerated() {
             if step["restart"] as? Bool == true {
                 // A relaunch: the state goes through the Keychain format; seen ids and rekey throttles are forgotten.
@@ -72,6 +74,11 @@ struct SyncFixtureTests {
                 case .settings(let s): settings = s
                 case .alert: alerts += 1
                 case .wearerStatus(let s): status = s
+                case .pump(let p): pump = p
+                case .pumpRows(let hour, let r):
+                    pumpHours[hour] = [
+                        r.iob.count, r.doses.count, r.intervals.count, r.modes.count, r.parts.count, r.alarms.count,
+                    ]
                 case .status, .roster: break
                 }
             }
@@ -121,6 +128,35 @@ struct SyncFixtureTests {
             #expect(session.state.wearerStatus == want, "\(name) sourceStatus kept")
         } else {
             #expect(status == nil && session.state.wearerStatus == nil, "\(name) sourceStatus")
+        }
+        // the wearer's pump (PROTOCOL-v2 "Pump", sharing 4): the newest event, kept in the Keychain state too
+        if expected.keys.contains("pump") {
+            if let want = expected["pump"] as? [String: Any] {
+                #expect(pump == session.state.pump?.payload, "\(name) pump kept")
+                let st = pump?.status
+                let got: [String: Any?] = [
+                    "at": session.state.pump?.at, "src": pump?.source?.id, "model": st?.model,
+                    "algo": st.map { $0.algorithm.rawValue }, "t": st?.t, "iob": st?.iob?.units,
+                    "uh": st?.delivery?.rate, "usual": st?.usual, "peak": st?.peak, "dose": pump?.rows.doses.count,
+                    "ivl": pump?.rows.intervals.count, "mode": pump?.rows.modes.count,
+                    "part": pump?.rows.parts.count,
+                ]
+                for (key, value) in want {
+                    let have = got[key] ?? nil
+                    if let n = JSONNumber.double(value) {
+                        #expect(have.flatMap { Double("\($0)") } == n, "\(name) pump \(key)")
+                    } else if let text = value as? String {
+                        #expect(have as? String == text, "\(name) pump \(key)")
+                    } else {
+                        #expect(have == nil, "\(name) pump \(key)")
+                    }
+                }
+            } else {
+                #expect(pump == nil && session.state.pump == nil, "\(name) pump")
+            }
+        }
+        if let want = expected["pumpHours"] as? [[Int]] {
+            #expect(pumpHours.keys.sorted().map { [$0] + pumpHours[$0]! } == want, "\(name) pumpHours")
         }
     }
 }

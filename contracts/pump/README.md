@@ -159,7 +159,9 @@ family, where the algorithm runs, rank, its cadence and delay, Control-IQ's bolu
   heard: the highest rank. Re-picked every minute, so an old source hands over without a new update.
 - **What the renderer reads** (`PumpState.now(now, params)` → `PumpNow`): the link and its age, the rate and the flow
   (the rate's window at the last contact: old data shows the last rate known, struck; the flow by the clock), her
-  usual, *Full at*, her typical peak, the overrides, the running modes, the bolus, active insulin, the alarm. The
+  usual, *Full at*, her typical peak, the overrides, the running modes, the bolus, active insulin, the alarm. A status
+  that carries `usual` / `peak` (a follower's `sukrara` source: the wearer's Sukrara worked them out from a week the
+  follower may not have, PROTOCOL-v2 "Pump") gives them as sent (`cases/hub.json` `said`). The
   settings this needs (`PumpParams`: window 30 min, corrections on, *Full at* = twice her usual, the day from 07:00)
   are defaults until S1 makes them settings.
 

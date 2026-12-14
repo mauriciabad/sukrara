@@ -18,8 +18,8 @@ read-only (no bytecode written next to it) and the PROTOCOL-v2 rules it predates
 the latest key, revoked notice vs key delivery ordered by the rumor's `created_at`, a restart, events from an author
 not yet in the roster not remembered, the settings rule, readings in the future (a live event rejected whole, its
 sensor fields too), a roster without a profile keeping the last one, a payload of another version refused as `version`
-and naming the app to update, the wearer's source status) and `aligned_vectors` (the rekey request's `have`). The
-reference's payload `v` is the sharing format's current version (contracts/apps/formats.json: 3 since #265), set
+and naming the app to update, the wearer's source status, the wearer's pump and the chunks' pump rows) and `aligned_vectors` (the rekey request's `have`). The
+reference's payload `v` is the sharing format's current version (contracts/apps/formats.json: 4 since docs/54 P1), set
 before anything runs; the rules are unchanged by it. Both apps implement the same rules (Android `StreamFollower`, Mac `FollowerSession`). Standard
 library only.
 """
@@ -61,6 +61,8 @@ class Follower(ref.Follower):
         self.revoked_at = 0
         self.settings: dict | None = None
         self.source_status: dict | None = None  # the newest status, with its created_at as "at"
+        self.pump: dict | None = None  # the newest pump event's summary, with its created_at as "at"
+        self.pump_hours: dict[int, list[int]] = {}  # hour → its newest chunk's pump row counts
         self.update: str | None = None  # THE VERSION RULE: "this" or "wearer", until the next event accepted
 
     def restart(self):
@@ -156,6 +158,8 @@ class Follower(ref.Follower):
             return Result("accepted", "settings")
         if d == m.H(f"{m.NS}:status:{self.sid}"):
             return self._on_status(ev, G, author, now)
+        if d == m.H(f"{m.NS}:pump:{self.sid}"):
+            return self._on_pump(ev, G, author, now)
         if d == m.d_roster(self.sid):
             # Profiles are replaced, never removed: a roster without a valid profile keeps the last one.
             kept = self.profile
@@ -164,11 +168,39 @@ class Follower(ref.Follower):
                 self.profile = kept
             return r
         if cc == m.c_glucose(self.sid) and author in self.devices:
-            h, rows = m.parse_chunk(json.loads(decrypt(G, author, ev["content"])))
+            body = json.loads(decrypt(G, author, ev["content"]))
+            h, rows = m.parse_chunk(body)
+            p = body.get("p")
             if d == m.d_chunk(self.sid, h) and (h > now + FUTURE_TOLERANCE or
-                                                  any(r.t > now + FUTURE_TOLERANCE for r in rows)):
+                                                  any(r.t > now + FUTURE_TOLERANCE for r in rows) or
+                                                  any(t > now + FUTURE_TOLERANCE for t in pump_times(p))):
                 return Result("rejected", "reading-in-future")
+            r = super()._on_data(ev, n, G, author, now)
+            if r.verdict == "accepted" and isinstance(p, dict):
+                self.pump_hours[h] = [len(p.get(k) or []) for k in PUMP_ROWS]
+            return r
         return super()._on_data(ev, n, G, author, now)
+
+    def _on_pump(self, ev, G, author, now) -> Result:
+        """PROTOCOL-v2 "Pump": as the status (a roster device, not from a clock ahead, the newest wins)."""
+        if author not in self.devices:
+            return Result("rejected", "author-not-device")
+        body = json.loads(decrypt(G, author, ev["content"]))
+        if body.get("v") != m.WIRE_V:
+            raise m.Invalid(f"unsupported v={body.get('v')}")
+        if body.get("type") != "pump":
+            raise m.Invalid("not a pump payload")
+        if ev["created_at"] > now + FUTURE_TOLERANCE:
+            return Result("rejected", "pump-in-future")
+        if self.pump is not None and ev["created_at"] <= self.pump["at"]:
+            return Result("ignored", "pump-older")
+        src, rows = body.get("src"), body.get("rows") or {}
+        self.pump = {"at": ev["created_at"], "src": src.get("id") if isinstance(src, dict) else None,
+                     "model": body.get("model"), "algo": body.get("algo"), "t": body.get("t"),
+                     "iob": (body.get("iob") or {}).get("u"), "uh": (body.get("dlv") or {}).get("uh"),
+                     "usual": body.get("usual"), "peak": body.get("peak"),
+                     **{k: len(rows.get(k) or []) for k in ("dose", "ivl", "mode", "part")}}
+        return Result("accepted", "pump")
 
     def _on_status(self, ev, G, author, now) -> Result:
         """PROTOCOL-v2 "Source status": from a roster device, not from a clock more than 5 min ahead, the newest wins."""
@@ -262,6 +294,19 @@ class Follower(ref.Follower):
         return Result("accepted", "key", f"epoch {n}")
 
 
+PUMP_ROWS = ("iob", "dose", "ivl", "mode", "part", "alarm")
+
+
+def pump_times(p) -> list[int]:
+    """A chunk's pump rows' own times (`t` of iob / dose rows and alarms, `start` of intervals, modes, parts)."""
+    if not isinstance(p, dict):
+        return []
+    out = [row[0] for k in ("iob", "dose") for row in p.get(k) or [] if isinstance(row, list) and row]
+    out += [row.get("start") for k in ("ivl", "mode", "part") for row in p.get(k) or [] if isinstance(row, dict)]
+    out += [row.get("t") for row in p.get("alarm") or [] if isinstance(row, dict)]
+    return [t for t in out if isinstance(t, int)]
+
+
 def state_json(f: Follower) -> dict:
     """The follower's state as the sync fixtures' `expected` (contracts/protocol/sync/README.md)."""
     return {
@@ -278,6 +323,8 @@ def state_json(f: Follower) -> dict:
         "alerts": len(f.alerts),
         "update": f.update,
         "sourceStatus": f.source_status,
+        "pump": f.pump,
+        "pumpHours": [[h, *counts] for h, counts in sorted(f.pump_hours.items())],
     }
 
 

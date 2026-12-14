@@ -20,6 +20,7 @@ import app.mauri.sukrara.share.follower.FollowerEngine
 import app.mauri.sukrara.share.follower.FollowerNotice
 import app.mauri.sukrara.share.follower.FollowerStore
 import app.mauri.sukrara.share.follower.LeaveSender
+import app.mauri.sukrara.share.follower.PumpAttach
 import app.mauri.sukrara.share.follower.RelayTransportFactory
 import app.mauri.sukrara.share.follower.WearerSettingsCache
 import app.mauri.sukrara.share.transport.AndroidNetworkWatch
@@ -55,6 +56,9 @@ class FollowerModule(
     private val scope: CoroutineScope? = null,
     /** Asks the system to run [LeaveSender.flush] once a network is up, also with the app closed (WorkManager). */
     private val scheduleLeaves: () -> Unit = {},
+    /** This phone's pump hub: the wearer's pump attaches while followed ([PumpAttach]), [forgetPump] empties its stores. */
+    private val pumpHub: PumpAttach = PumpAttach.None,
+    private val forgetPump: suspend () -> Unit = {},
 ) {
     private val crypto by lazy { SdkNostrCrypto() }
 
@@ -94,6 +98,8 @@ class FollowerModule(
             settingsCache = wearerSettings,
             network = AndroidNetworkWatch(context),
             leaves = leaves,
+            pumpHub = pumpHub,
+            forgetPump = forgetPump,
         )
     }
 }

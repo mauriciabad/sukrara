@@ -63,6 +63,7 @@ class FollowerSyncFixtureTest {
                 "conflict-rotation",
                 "join-readings",
                 "other-version",
+                "pump",
                 "replace-identity",
                 "revoke-reapprove",
                 "rotation",
@@ -101,6 +102,14 @@ class FollowerSyncFixtureTest {
             val relay = FakeRelayTransport()
             val links = mutableListOf<LinkState?>()
             val notices = mutableListOf<FollowerNotice>()
+            // the pump hub: every source attached and every update it got (PROTOCOL-v2 "Pump")
+            val pumpSources = mutableListOf<app.mauri.sukrara.core.model.pump.PumpSource>()
+            val pumpUpdates = mutableListOf<app.mauri.sukrara.core.model.pump.PumpUpdate>()
+            val pumpHub =
+                PumpAttach { src ->
+                    pumpSources += src
+                    src.updates.collect { pumpUpdates += it }
+                }
 
             fun TestScope.start(): Pair<FollowerEngine, Job> {
                 val e =
@@ -114,6 +123,7 @@ class FollowerSyncFixtureTest {
                         StandardTestDispatcher(testScheduler),
                         setLink = { links += it },
                         onNotice = { n, _ -> notices += n },
+                        pumpHub = pumpHub,
                     )
                 val job = backgroundScope.launch { e.readings.collect { received += it } }
                 runCurrent()
@@ -222,6 +232,27 @@ class FollowerSyncFixtureTest {
                 },
                 record.status?.let { listOf(it.status.src, it.status.st, it.status.every, it.at) },
             )
+            // docs/54 P1: the newest pump event kept in the record, the hub fed with it and with each chunk's hour
+            val pump = expected["pump"]?.takeIf { it != JsonNull }?.jsonObject
+            assertEquals(
+                "$name pump",
+                pump
+                    ?.get("src")
+                    ?.takeIf { it != JsonNull }
+                    ?.jsonPrimitive
+                    ?.content,
+                record.pump?.src?.id,
+            )
+            if (pump != null) {
+                assertEquals("$name pump at", pump.getValue("at").jsonPrimitive.long, record.stream.pumpAt)
+                assertEquals("$name pump source", "sukrara", pumpSources.last().info.id)
+                assertEquals("$name pump status", pump.getValue("t").jsonPrimitive.long, pumpUpdates.last { it.status != null }.status!!.t)
+                assertEquals(
+                    "$name pump hours",
+                    expected.getValue("pumpHours").jsonArray.map { it.jsonArray[0].jsonPrimitive.long },
+                    pumpUpdates.mapNotNull { it.covers?.from }.distinct().sorted(),
+                )
+            }
             if (status != null) {
                 assertEquals("$name link source", status.str("st"), links.lastOrNull()?.source?.st)
                 // the status counts as hearing the phone

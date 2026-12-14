@@ -208,7 +208,12 @@ class FollowerEngine(
     private val network: NetworkWatch = NetworkWatch.None,
     /** Carries the `leave` that *Stop following* makes (PROTOCOL-v2 "Leave"); null: nothing is sent (tests). */
     private val leaves: LeaveSender? = null,
+    /** The wearer's pump to this phone's pump hub while hosted (PROTOCOL-v2 "Pump"). */
+    pumpHub: PumpAttach = PumpAttach.None,
+    /** Empties this phone's pump stores (a new wearer, or *Stop following* without keeping the history). */
+    private val forgetPump: suspend () -> Unit = {},
 ) : ReadingSource {
+    private val pump = FollowerPump(pumpHub)
     private val serial = dispatcher.limitedParallelism(1)
     private val lock = Mutex()
     private val events = EventFactory(crypto)
@@ -679,6 +684,7 @@ class FollowerEngine(
         if (history) {
             readingsRepo.deleteAll()
             treatments.deleteAll()
+            forgetPump()
         }
         // the previous wearer's settings too, and a failed write fails like the deletes above: a record that later
         // can't be opened must never run the previous person's thresholds from the plain copy
@@ -748,6 +754,7 @@ class FollowerEngine(
         networkWatch?.close()
         networkWatch = network.watch(::reconnectNow)
         startNearby(out, r)
+        pump.start(out, r.pump)
         if (!expireIfUnanswered() && (r.stream.status == FollowStatus.New || r.stream.status == FollowStatus.Requested)) {
             sendRequest()
             watchExpiry(out, r.inviteExpiry)
@@ -840,6 +847,7 @@ class FollowerEngine(
         nearby?.stop()
         nearby = null
         _nearbyStatus.value = NearbyStatus.Stopped
+        pump.stop()
         sink = null
         subscribed = emptyMap()
         if (_status.value != SourceStatus.NotStarted) _status.value = SourceStatus.NotStarted
@@ -909,7 +917,12 @@ class FollowerEngine(
             )
         out[LIVE] = RelayFilter(kinds = listOf(Wire.KIND_LIVE, Wire.KIND_ALERT), authors = devices, since = now - 120)
         // the mirrored settings and the wearer's source status (#265): one subscription
-        out[SETTINGS] = RelayFilter(kinds = listOf(Wire.KIND_DATA), authors = devices, d = listOf(Wire.settingsD(sid), Wire.statusD(sid)))
+        out[SETTINGS] =
+            RelayFilter(
+                kinds = listOf(Wire.KIND_DATA),
+                authors = devices,
+                d = listOf(Wire.settingsD(sid), Wire.statusD(sid), Wire.pumpD(sid)),
+            )
         out[TREATMENTS] =
             RelayFilter(
                 kinds = listOf(Wire.KIND_DATA),
@@ -983,6 +996,7 @@ class FollowerEngine(
 
                     is Item.Chunk -> {
                         next = heard(next, item.chunk.readings, relay)
+                        item.chunk.pump?.let { pump.onChunk(item.chunk.hour, it) }
                     }
 
                     is Item.Live -> {
@@ -1015,6 +1029,12 @@ class FollowerEngine(
                             )
                     }
 
+                    // the wearer's pump (docs/54 P1): its own time, struck apart from glucose by the hub
+                    is Item.Pump -> {
+                        next = next.copy(pump = item.pump)
+                        pump.onPump(item.pump)
+                    }
+
                     Item.Revoked -> {
                         resubscribe = true
                         onNotice(FollowerNotice.Revoked, next.wearer)
@@ -1042,7 +1062,7 @@ class FollowerEngine(
             next,
             force =
                 trustChanged || next.wearer != r.wearer || next.settings != r.settings || next.sensor != r.sensor ||
-                    next.status != r.status,
+                    next.status != r.status || next.pump != r.pump,
         )
         afterKey(before, next, resubscribe)
     }

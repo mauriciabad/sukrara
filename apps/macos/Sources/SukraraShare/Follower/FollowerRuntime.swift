@@ -135,6 +135,9 @@ public actor FollowerRuntime: FollowerService {
     static let keychainBackoff = Backoff(base: 5, cap: 300)
     private var snapshotSubscribers: [UUID: AsyncStream<FollowerSnapshot>.Continuation] = [:]
     private var alertSubscribers: [UUID: AsyncStream<AlertPayload>.Continuation] = [:]
+    private var pumpSubscribers: [UUID: AsyncStream<FollowerPump>.Continuation] = [:]
+    /// The wearer's pump as the app's hub gets it (PROTOCOL-v2 "Pump").
+    private var pumpFeed = FollowerPumpFeed()
     private var current = FollowerSnapshot.empty
 
     public init(
@@ -179,9 +182,26 @@ public actor FollowerRuntime: FollowerService {
         return stream
     }
 
+    public func pump() -> AsyncStream<FollowerPump> {
+        let (stream, continuation) = AsyncStream.makeStream(of: FollowerPump.self, bufferingPolicy: .unbounded)
+        let id = UUID()
+        pumpSubscribers[id] = continuation
+        continuation.onTermination = { [weak self] _ in Task { await self?.removeSubscriber(id) } }
+        // the follow's source as it stands (a subscriber after the start still gets it)
+        if let info = pumpFeed.info, let held = session?.state.pump {
+            continuation.yield(.source(info, FollowerPumpFeed.update(held.payload)))
+        }
+        return stream
+    }
+
     private func removeSubscriber(_ id: UUID) {
         snapshotSubscribers[id] = nil
         alertSubscribers[id] = nil
+        pumpSubscribers[id] = nil
+    }
+
+    private func send(pump messages: [FollowerPump]) {
+        for m in messages { for continuation in pumpSubscribers.values { continuation.yield(m) } }
     }
 
     // MARK: - lifecycle
@@ -230,6 +250,8 @@ public actor FollowerRuntime: FollowerService {
             session = try FollowerSession(state: state, crypto: crypto)
             persisted = state
             persistedAt = clock.now
+            // the newest pump event kept: the source (and the rows the hub stored for it) is back before the relays
+            if let held = state.pump { send(pump: pumpFeed.pump(held.payload)) }
         } catch {
             link = .broken(.stateDamaged)
             return await publishSnapshot()
@@ -264,8 +286,10 @@ public actor FollowerRuntime: FollowerService {
         persist(force: true)
         for continuation in snapshotSubscribers.values { continuation.finish() }
         for continuation in alertSubscribers.values { continuation.finish() }
+        for continuation in pumpSubscribers.values { continuation.finish() }
         snapshotSubscribers = [:]
         alertSubscribers = [:]
+        pumpSubscribers = [:]
     }
 
     public func reconnect() async {
@@ -456,6 +480,7 @@ public actor FollowerRuntime: FollowerService {
         }
         generation += 1
         await wipeStores()  // never mix a previous person's history in
+        send(pump: pumpFeed.forget())
         await stores.restore?(joined.state.identity)  // the same person again: what was kept at the leave
         do {
             try secrets.write(try joined.state.encoded(), account: account)
@@ -522,6 +547,7 @@ public actor FollowerRuntime: FollowerService {
         lastHistoryRequest = nil
         // Stores first: a crash before the key removal is healed at the next start (no key → wipe).
         await wipeStores()
+        send(pump: pumpFeed.forget())
         do {
             try secrets.delete(account: account)
             link = .notFollowing
@@ -753,6 +779,10 @@ public actor FollowerRuntime: FollowerService {
                 await store(treatment: payload, fromWearer: fromWearer, creator: creator, generation: started)
             case .settings(let settings):
                 try? await stores.settings.save(MirroredSettings(u: settings.u, json: settings.json))
+            case .pump(let payload):
+                send(pump: pumpFeed.pump(payload))
+            case .pumpRows(let hour, let rows):
+                send(pump: pumpFeed.rows(hour: hour, rows))
             case .status, .roster, .wearerStatus: break
             }
         }
@@ -899,6 +929,11 @@ public actor FollowerRuntime: FollowerService {
         part.treatments = [:]
         // a heartbeat only moves the status's time: saved with the next periodic write, a change at once
         part.wearerStatus?.at = 0
+        // the pump changes every few minutes: saved with the periodic write; a new source or none at once
+        part.pump = part.pump.map {
+            FollowerState.HeldPump(
+                payload: PumpPayload(source: $0.payload.source, status: nil, maxBasal: nil, rows: PumpRows()), at: 0)
+        }
         return part
     }
 

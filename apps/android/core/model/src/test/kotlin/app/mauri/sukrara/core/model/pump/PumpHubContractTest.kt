@@ -189,6 +189,31 @@ class PumpHubContractTest {
     }
 
     @Test
+    fun aSentUsualAndPeakAreTakenAsSent() {
+        val said = doc.getValue("said").jsonObject
+        val at = said.l("now")
+        val doses =
+            said.getValue("doses").jsonArray.map {
+                val r = it.jsonArray
+                AutoDose(r[0].jsonPrimitive.long, r[1].jsonPrimitive.double, r[2].jsonPrimitive.boolean)
+            }
+        val src = info(every = 300, delay = 0, caps = PumpCaps(false, false, false, false, false, false))
+        for (c in said.getValue("cases").jsonArray.map { it.jsonObject }) {
+            val name = c.str("name")
+
+            fun num(o: JsonObject, key: String) = o[key]?.takeIf { it != JsonNull }?.jsonPrimitive?.double
+            val st = PumpStatus(at, usual = num(c, "usual"), peak = num(c, "peak"))
+            val state = PumpState(src, st, doses = doses, slots = PumpRate.slots(doses))
+            val n = state.now(at, PumpParams(fixedFull = num(c, "fixedFull"), zone = ZoneOffset.UTC))!!
+            val e = c.getValue("expect").jsonObject
+            assertEquals(name, num(e, "usual"), n.usual)
+            assertEquals(name, num(e, "full"), n.full)
+            assertEquals(name, num(e, "peak")!!, n.peak, 1e-9)
+            assertEquals(name, num(e, "rate")!!, n.rate.uh!!, 1e-9)
+        }
+    }
+
+    @Test
     fun theA1LogicIsWiredWithTheSourcesBolusWindow() {
         // a Control-IQ-like rate source: its automatic boluses count over 60 min, not the 30-min window
         val src = info(caps = all).copy(bolusWindowMin = 60)

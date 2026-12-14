@@ -45,6 +45,10 @@ public struct FollowerSession: Sendable {
         case settings(SettingsPayload)
         /// The wearer's newest source status (PROTOCOL-v2 "Source status").
         case wearerStatus(WearerStatus)
+        /// The wearer's newest pump event (PROTOCOL-v2 "Pump"); `source == nil`: no pump any more.
+        case pump(PumpPayload)
+        /// An hour chunk's pump rows (`p`): the whole truth of the hour starting at `hour`.
+        case pumpRows(hour: Int, PumpRows)
         case status(LinkStatus)
         /// Devices, writers, relays or the wearer's profile changed (persist the state, refresh the UI).
         case roster
@@ -202,7 +206,8 @@ public struct FollowerSession: Sendable {
             since: Self.chunkSince(newestStored: newestStored, now: now))
         out["live"] = RelayFilter(kinds: [Wire.kindLive, Wire.kindAlert], authors: devices, since: now - 120)
         out["settings"] = RelayFilter(
-            kinds: [Wire.kindData], authors: devices, d: [Wire.settingsD(sid: sid), Wire.statusD(sid: sid)])
+            kinds: [Wire.kindData], authors: devices,
+            d: [Wire.settingsD(sid: sid), Wire.statusD(sid: sid), Wire.pumpD(sid: sid)])
         out["treatments"] = RelayFilter(
             kinds: [Wire.kindData], authors: Array(Set(devices + state.writers)).sorted(),
             c: [Wire.treatmentsC(sid: sid)], since: now - Wire.ttlTreatment)
@@ -316,11 +321,14 @@ public struct FollowerSession: Sendable {
             let chunk = try ChunkPayload.decode(try decrypt(event, key: g))
             guard d == Wire.chunkD(sid: sid, hour: chunk.hour) else { return Outcome(.rejected("d-mismatch")) }
             let latest = now + Wire.futureTolerance
-            guard chunk.hour <= latest, !chunk.readings.contains(where: { $0.t > latest }) else {
+            guard chunk.hour <= latest, !chunk.readings.contains(where: { $0.t > latest }),
+                !(chunk.pump?.times ?? []).contains(where: { $0 > Int64(latest) })
+            else {
                 return Outcome(.rejected("reading-in-future"))
             }
             var outcome = Outcome(.accepted("chunk"))
             if !chunk.readings.isEmpty { outcome.deltas = [.readings(chunk.readings)] }
+            if let rows = chunk.pump { outcome.deltas.append(.pumpRows(hour: chunk.hour, rows)) }
             return outcome
         }
         if d == Wire.settingsD(sid: sid) {
@@ -346,6 +354,16 @@ public struct FollowerSession: Sendable {
             state.wearerStatus = kept
             var outcome = Outcome(.accepted("status"))
             outcome.deltas = [.wearerStatus(kept)]
+            return outcome
+        }
+        if d == Wire.pumpD(sid: sid) {
+            guard state.devices.contains(author) else { return notInRosterYet(event, "author-not-device") }
+            let pump = try PumpPayload.decode(try decrypt(event, key: g))
+            guard event.createdAt <= now + Wire.futureTolerance else { return Outcome(.rejected("pump-in-future")) }
+            guard event.createdAt > (state.pump?.at ?? Int.min) else { return Outcome(.ignored("pump-older")) }
+            state.pump = FollowerState.HeldPump(payload: pump, at: event.createdAt)
+            var outcome = Outcome(.accepted("pump"))
+            outcome.deltas = [.pump(pump)]
             return outcome
         }
         return Outcome(.ignored("unknown-30078"))

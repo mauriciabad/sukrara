@@ -1945,6 +1945,17 @@ the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   glucose only, after the sensor (Android) or Follow / Connect (Mac) and before the alerts; *Yes, I use one* turns
   *I use an insulin pump* on (the page shows, every treatment's mute line goes); *No* changes nothing; both equal and
   final; *Skip* leaves no banner; an install that finished setup before the question isn't asked.
+- **Followers see the wearer's pump card** (P1, sharing format 4, PROTOCOL-v2 "Pump"): the wearer's phone sends what
+  its pump hub reads: one replaceable `pump` event (the source and its cadence, where the algorithm runs, active
+  insulin with what it counts, automation and delivery with the reported basal rate, the modes running, each part's
+  newest session, her usual and typical peak, the last 75 min of automatic doses) at once on every change, at start
+  and on a new epoch, and the hub's rows (active insulin, automatic doses, basal intervals, modes, parts, alarms) in
+  each hour chunk, so the backfill, history requests and the Bluetooth backlog carry them. A follower (an Android
+  follower phone, the Mac) gives them to its own pump hub as one source, `sukrara`, stores them like any source and
+  draws the same pump card on every surface (panel, widgets, notification, menu bar), worked out with the mirrored
+  *Settings › Pump* rows; her usual and peak come as sent, so a follower who joined today draws the same shape. The
+  pump is struck by its own age on the wearer's source's cadence, apart from glucose. Serials, pump settings and the
+  source's account never leave the phone; a follower never shares it on. Pump alarms for followers come with P2.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
@@ -1964,7 +1975,10 @@ linked or *I use an insulin pump* is on; the switch on its page turns it off (th
 them once she leaves; a linked pump keeps it, nothing to turn off) and back on (the search finds the page after a no);
 every row changes back the way it changed, *Mode names* has *Use the pump's word*, the fixed rate's dialog *Cancel*;
 a follower on *Their settings* sees the mirrored rows read-only (Settings from › This device's own changes them).
-The setup question's answer is the same switch. *Take insulin* is hidden only while the pump says it is
+The setup question's answer is the same switch. On a follower the card is the wearer's and so are its
+exits (on their pump); the pump card leaves when the wearer's phone says it has no pump source any more, when the
+follower stops following (its pump rows stay with the history it keeps, or go with it) and when it follows someone
+else (forgotten with the readings); old / no data leave when the wearer's phone sends again. *Take insulin* is hidden only while the pump says it is
 automatic and that is fresh: it comes back by itself when automation leaves automatic (manual, limited, off), insulin
 pauses or stops, or the pump data or its automation state gets old; the high alert itself rings throughout and keeps its
 Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs as a logged dose (its countdown pill;

@@ -15,6 +15,8 @@ import app.mauri.sukrara.protocol.event.ChunkPayload
 import app.mauri.sukrara.protocol.event.InvalidPayload
 import app.mauri.sukrara.protocol.event.LivePayload
 import app.mauri.sukrara.protocol.event.OtherVersion
+import app.mauri.sukrara.protocol.event.PumpCodec
+import app.mauri.sukrara.protocol.event.PumpPayload
 import app.mauri.sukrara.protocol.event.ReadingsCodec
 import app.mauri.sukrara.protocol.event.RosterCodec
 import app.mauri.sukrara.protocol.event.RosterPayload
@@ -85,6 +87,8 @@ data class FollowerState(
     val settingsU: Long = -1,
     /** `created_at` of the newest accepted source status (PROTOCOL-v2 "Source status"): an older one is ignored. */
     val statusAt: Long = -1,
+    /** `created_at` of the newest accepted pump event (PROTOCOL-v2 "Pump"): an older one is ignored. */
+    val pumpAt: Long = -1,
     /** Treatment id → key that signed the first accepted version (writer scope). */
     val creators: Map<String, String> = emptyMap(),
     /** Treatment id → `(u, o)` of the version held (merge order and writer scope). */
@@ -166,6 +170,11 @@ sealed interface Item {
     /** The wearer's source status, written at [at] (its `created_at`): the newest one. */
     data class Status(val status: StatusPayload, val at: Long) : Item {
         override val what = "status"
+    }
+
+    /** The wearer's pump, written at [at] (its `created_at`): the newest one ([PumpPayload.none]: no pump any more). */
+    data class Pump(val pump: PumpPayload, val at: Long) : Item {
+        override val what = "pump"
     }
 
     data object Revoked : Item {
@@ -336,6 +345,10 @@ class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
                 onStatus(ev, epoch, author, now)
             }
 
+            d == Wire.pumpD(sid) -> {
+                onPump(ev, epoch, author, now)
+            }
+
             c == Wire.treatmentsC(sid) -> {
                 onTreatment(ev, epoch, sid, author)
             }
@@ -344,7 +357,13 @@ class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
                 if (author !in state.devices) return notInRosterYet(ev, "author-not-device")
                 val chunk = ReadingsCodec.decodeChunk(decrypt(epoch, author, ev.content))
                 if (d != Wire.chunkD(sid, chunk.hour)) return FollowResult.Rejected("d-mismatch")
-                if (chunk.hour > now + FUTURE_TOLERANCE || chunk.readings.any { it.t > now + FUTURE_TOLERANCE }) {
+                val future = now + FUTURE_TOLERANCE
+                if (chunk.hour > future || chunk.readings.any { it.t > future } ||
+                    chunk.pump
+                        ?.times()
+                        .orEmpty()
+                        .any { it > future }
+                ) {
                     return FollowResult.Rejected("reading-in-future")
                 }
                 FollowResult.Accepted(Item.Chunk(chunk))
@@ -392,6 +411,16 @@ class StreamFollower(private val crypto: NostrCrypto, initial: FollowerState) {
         if (ev.createdAt <= state.statusAt) return FollowResult.Ignored("status-older")
         state = state.copy(statusAt = ev.createdAt)
         return FollowResult.Accepted(Item.Status(status, ev.createdAt))
+    }
+
+    /** The pump as the status: from a roster device, not from a clock ahead, the newest wins (PROTOCOL-v2 "Pump"). */
+    private fun onPump(ev: SignedEvent, epoch: Epoch, author: String, now: Long): FollowResult {
+        if (author !in state.devices) return notInRosterYet(ev, "author-not-device")
+        val pump = PumpCodec.decode(decrypt(epoch, author, ev.content))
+        if (ev.createdAt > now + FUTURE_TOLERANCE) return FollowResult.Rejected("pump-in-future")
+        if (ev.createdAt <= state.pumpAt) return FollowResult.Ignored("pump-older")
+        state = state.copy(pumpAt = ev.createdAt)
+        return FollowResult.Accepted(Item.Pump(pump, ev.createdAt))
     }
 
     private fun onTreatment(ev: SignedEvent, epoch: Epoch, sid: String, author: String): FollowResult {

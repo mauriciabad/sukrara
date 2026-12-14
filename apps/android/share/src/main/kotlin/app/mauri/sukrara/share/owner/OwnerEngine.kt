@@ -5,6 +5,8 @@ package app.mauri.sukrara.share.owner
 
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseHub
+import app.mauri.sukrara.core.model.pump.PumpParams
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.protocol.PublicKeyHex
@@ -30,6 +32,7 @@ import app.mauri.sukrara.share.owner.usecase.KeepIdentity
 import app.mauri.sukrara.share.owner.usecase.MirroredSettingsSource
 import app.mauri.sukrara.share.owner.usecase.OpenNearbyPairing
 import app.mauri.sukrara.share.owner.usecase.OwnerContext
+import app.mauri.sukrara.share.owner.usecase.PublishPump
 import app.mauri.sukrara.share.owner.usecase.PublishReadings
 import app.mauri.sukrara.share.owner.usecase.PublishSettingsMirror
 import app.mauri.sukrara.share.owner.usecase.PublishStatus
@@ -42,6 +45,7 @@ import app.mauri.sukrara.share.owner.usecase.Step
 import app.mauri.sukrara.share.owner.usecase.SyncTreatments
 import app.mauri.sukrara.share.owner.usecase.TellFollowers
 import app.mauri.sukrara.share.owner.usecase.WearerStatus
+import app.mauri.sukrara.share.pump.PumpWire
 import app.mauri.sukrara.share.transport.NetworkWatch
 import app.mauri.sukrara.share.transport.RelayFilter
 import app.mauri.sukrara.share.transport.RelayInbound
@@ -100,6 +104,9 @@ class OwnerEngine(
      * `appRefused`; null = none known): the source status says it (PROTOCOL-v2 "Source status").
      */
     private val phoneApp: Flow<String?> = flowOf(null),
+    /** The pump hub's state and the wearer's pump settings (her usual and peak): the pump event and chunk rows (PROTOCOL-v2 "Pump"). */
+    private val pump: Flow<PumpState> = flowOf(PumpState.None),
+    private val pumpParams: Flow<PumpParams> = flowOf(PumpParams()),
     /** Called for a new access request (the notification with Allow / Deny lives in the app layer). */
     private val onRequest: (PendingRequest) -> Unit = {},
     /** Called when a follower stopped following (`leave`; the notification lives in the app layer). */
@@ -114,6 +121,7 @@ class OwnerEngine(
     private val treatments = SyncTreatments(ctx, treatmentLog)
     private val settingsMirror = PublishSettingsMirror(ctx)
     private val sourceStatus = PublishStatus(ctx)
+    private val pumpEvents = PublishPump(ctx)
     private val _state = MutableStateFlow<OwnerShareState>(OwnerShareState.Loading)
     val state: StateFlow<OwnerShareState> = _state.asStateFlow()
 
@@ -338,6 +346,13 @@ class OwnerEngine(
                         .debounce(SETTINGS_DEBOUNCE_MS)
                         .collect { st -> locked { owner?.let { publish(sourceStatus.onStatus(it, st, now())) } } }
                 },
+                // the pump (docs/54 P1): its event and the hours' rows, debounced like the status
+                scope.launch(serial) {
+                    combine(pump, pumpParams) { st, p -> st to p }
+                        .distinctUntilChanged()
+                        .debounce(SETTINGS_DEBOUNCE_MS)
+                        .collect { (st, p) -> locked { owner?.let { onPump(it, st, p) } } }
+                },
                 scope.launch(serial) {
                     settings.settings().debounce(SETTINGS_DEBOUNCE_MS).collect { w ->
                         locked { owner?.let { apply(settingsMirror.onChange(it, w, now())) } }
@@ -508,7 +523,19 @@ class OwnerEngine(
         val s = owner ?: return
         val log = treatments.republish(s, now())
         val mirrored = settingsMirror.republish(log.state, now())
-        apply(Step(mirrored.state, log.publish + mirrored.publish + sourceStatus.republish(mirrored.state, now())), overBluetooth)
+        val status = sourceStatus.republish(mirrored.state, now()) + pumpEvents.republish(mirrored.state, now())
+        apply(Step(mirrored.state, log.publish + mirrored.publish + status), overBluetooth)
+    }
+
+    private fun onPump(
+        s: OwnerState,
+        st: PumpState,
+        p: PumpParams,
+    ) {
+        val now = now()
+        val from = Wire.hourOf(now) - PublishReadings.BACKFILL_HOURS * Wire.HOUR
+        publishReadings(readings.onPump(s, PumpWire.hours(st, from), st.source != null, now))
+        publish(pumpEvents.onPump(s, PumpWire.payload(st, now, p), now))
     }
 
     private suspend fun refreshShared() {

@@ -8,6 +8,8 @@ import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.GlucoseHub
+import app.mauri.sukrara.core.model.pump.PumpParams
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
@@ -63,6 +65,9 @@ class ShareOwnerModule(
     private val sensor: Flow<SensorLife?> = flowOf(null),
     /** Juggluco's problem on this phone (contracts/sources/status.json: `appMissing`, …), for the source status. */
     private val phoneApp: Flow<String?> = flowOf(null),
+    /** The pump hub's state and the wearer's pump settings: the pump event and the chunks' pump rows (PROTOCOL-v2 "Pump"). */
+    private val pump: Flow<PumpState> = flowOf(PumpState.None),
+    private val pumpParams: Flow<PumpParams> = flowOf(PumpParams()),
 ) {
     val crypto by lazy { SdkNostrCrypto() }
 
@@ -111,6 +116,8 @@ class ShareOwnerModule(
             onLeft = requestNotifications::showLeft,
             sensor = sensor,
             phoneApp = phoneApp,
+            pump = pump,
+            pumpParams = pumpParams,
             network = AndroidNetworkWatch(context),
         ).also { engine ->
             // the notification goes as soon as its request is answered anywhere (app, notification) or paused

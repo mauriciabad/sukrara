@@ -98,7 +98,7 @@ data class AlertEvent(
         fun answered(kind: AlertKind, id: String, at: Long) = AlertEvent(id = id, k = kind, state = State.ANSWERED, at = at)
 
         /** The sharing format's version (contracts/apps/formats.json; `:core:protocol` Wire.V, AlertEventVersionTest). */
-        const val VERSION = 3
+        const val VERSION = 4
 
         fun encode(e: AlertEvent): String = json.encodeToString(serializer(), e)
 
