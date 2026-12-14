@@ -112,6 +112,10 @@ struct GraphStyle {
     var unit: GlucoseUnit = .mgdl
     /// The language the chart's words are drawn in (the labels' times, the Now pill).
     var words: CardWords = .en
+    /// A pump card's floor line draws insulin flowing normally too (off by default; S1 adds the setting).
+    var pumpFlow = false
+    /// A pump card's treatments draw their mute lines (off by default for pump users, docs/50; S1 adds the setting).
+    var pumpMuteLines = false
 }
 
 /// Which parts of each kind's marks the chart draws (Settings › Graph › Treatments on the graph; schema `graph.marks`,

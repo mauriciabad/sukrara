@@ -39,7 +39,8 @@ enum class PumpShapeKind(
  * take a header slot, most important first, with their times and the mode's own words ([PumpSlots] draws them);
  * [alarm] = the pump's alarm while not cleared (the action pills, [StatusBadge.pump]); [stale] = the age (s) from
  * which it is old (struck, "22m ago": [PumpFresh.staleAfterS]); [lost] = the age from which the shape says "no data"
- * ([PumpFresh.lostAfterS]).
+ * ([PumpFresh.lostAfterS]); [chart] = what the chart draws under its plot ([PumpChart]: the stored active insulin, the
+ * floor line; null = none).
  */
 data class PumpCard(
     val t: Long,
@@ -55,6 +56,7 @@ data class PumpCard(
     val alarm: AlarmKind? = null,
     val stale: Long = PumpFresh.FLOOR_S,
     val lost: Long = PumpFresh.LOST_S,
+    val chart: PumpChart? = null,
 ) {
     /** The kinds of [states], most important first. */
     val overrides: List<OverrideKind> get() = states.map { it.kind }
@@ -130,6 +132,7 @@ data class PumpCard(
                 alarm = n.alarm?.kind,
                 stale = stale,
                 lost = PumpFresh.lostAfterS(stale),
+                chart = PumpFloor.chart(state, now),
             )
         }
 

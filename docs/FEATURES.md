@@ -1797,10 +1797,26 @@ pump"): the pump hub feeds Android's app panel and every Mac card (the other And
   restore it: the phone lost the pump, automation exited), grey. *Eat carbs* wins over them, the red ones win over
   *Take insulin*, and every one wins over a mute's countdown; a pill takes slot 3's room. None for holding, a mode, a
   pause with time left, a bolus or old data.
+- **The chart's active-insulin band and floor line** (G3, `PumpArea` / `PumpFloor` on both apps;
+  contracts/graph/pump/floor.json): under the plot, in a padding band of its own, the pump's active insulin as an
+  insulin-blue area drawn from its stored numbers (a gap in them stays a gap; scaled to the window's highest, at least
+  3u), with its value ("6.2u", the shape's number) in the values column at the band's level, under the lowest range
+  label. The band's floor is the floor line, which marks only what isn't normal, each stretch with its icon at its
+  start: the pump holding basal back for 15 min or more (a hollow capsule, the hollow ❙❙ with a sparkle; under 15 min
+  nothing), paused (grey, ❙❙), stopped by the pump or a pause past its end (red, the octagon), automation limited (grey
+  dots, the half-shield), manual (grey, the hand, a manual temp basal's "50%"), more insulin (amber, the rocket), less
+  insulin (violet, the runner), sleep (indigo, the moon); an extended bolus's slow part as a 2 dp insulin-blue stretch
+  from its ▼, a chevron at the plot's edge while it runs, a tick where it ended. A mode resuming after a pause inside
+  it shows no second icon. Insulin flowing normally is a thin line only with `GraphStyle.pumpFlow` (off; S1 adds the
+  setting), and a pump card's treatments draw no mute line (`pumpMuteLines` off, docs/50; S1). The band gives way
+  where the plot would drop under 56 dp (the 332×138 combined widget, the notification's chart; decided from the size
+  alone, floor.json `surfaces`): the shape keeps the number. Automatic doses are never marks. TalkBack / VoiceOver add
+  "Active insulin 6.2 units, pump holding insulin back" (and "extended bolus going in") after the chart's summary.
 
 **States and exits**: every state above is the pump's own, shown while the pump says it and gone when it changes
 (the shape and the slots follow the data; nothing to dismiss in Sukrara). The way out of each is on the pump, which
-Sukrara never commands: resume insulin (paused, pause over), clear the alarm or change the set (stopped, flow
+Sukrara never commands (the floor line's stretches and the area are history: a stretch ends where the pump's state
+ended, nothing to dismiss; scrolling the panel's chart back shows them as they were, *Now* brings it back): resume insulin (paused, pause over), clear the alarm or change the set (stopped, flow
 blocked), enter a fingerstick (Enter BG), end the mode or let it run out (its ring says when), bring the phone and
 the pump together (automation limited by a lost link). A ring that runs out leaves by itself; a pill leaves as soon
 as the pump reports insulin flowing again. *Old* / *no data* leave as soon as fresh pump data arrives. The shape's

@@ -103,6 +103,8 @@ object GlucoseCard {
                     },
                     model.words,
                     latest?.t,
+                    model.pump,
+                    st.ground ?: pal.bg.takeIf { it ushr 24 == 0xFF } ?: GraphPalette.of(pal.dark).bg,
                 )
             GlucoseGraph.draw(cv, chart, input, graph, pal, d, sl.takeIf { spot == SensorSpot.GRAPH }, rec, view, fontScale)
             dimmed?.let(cv::restoreToCount)

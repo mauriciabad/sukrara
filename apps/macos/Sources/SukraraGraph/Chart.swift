@@ -32,7 +32,7 @@ enum GlucoseGraph {
         _ ctx: CGContext, _ area: CGRect, readings: [GraphReading], marks: [GraphMark], now: TimeInterval,
         _ st: GraphStyle, _ pal: GraphPalette, d: CGFloat, alerts: CardAlerts,
         sensor: SensorBadge.Look?, rec: CardLayout, view: ChartView? = nil, latestT: TimeInterval? = nil,
-        fontScale: CGFloat = 1
+        fontScale: CGFloat = 1, pump: PumpCard? = nil, ground: PumpRgb = PumpRgb(hex: 0xFFFFFF)
     ) {
         // pt per dp of text: the chart's words grow with the system text size, its geometry doesn't
         let ts = textScale(fontScale), t = d * ts
@@ -56,7 +56,15 @@ enum GlucoseGraph {
         // is there only when a point or a mute line is drawn in it.
         // A window longer than `labelsMaxS` (zoomed far out, a long widget) shows no treatment labels: they would be
         // meaningless crowds (the user, 2026-10-21); points and mute lines follow the settings as always.
-        let show = st.window > Self.labelsMaxS ? st.marks.withoutLabels() : st.marks
+        let show0 = st.window > Self.labelsMaxS ? st.marks.withoutLabels() : st.marks
+        // a pump user's treatments draw no mute line by default: the active-insulin area says the same (docs/50)
+        let show =
+            pump != nil && !st.pumpMuteLines
+            ? MarkShow.kinds.reduce(show0) { $0.with($1, MarkShow.line, false) } : show0
+        // the pump's band under the plot, where the plot keeps PumpArea.minPlotDp beside it (decided from the size)
+        let pumpChart = pump?.chart
+        let band = pumpChart != nil && PumpArea.fits(area.height, d: d, t: t)
+        let strip = band ? PumpArea.stripDp * d : 0
         let muteUntil: ((GraphMark) -> TimeInterval?)? = alerts.muteUntil
         func mutes(_ m: GraphMark) -> Bool { show.has(m.k, MarkShow.line) && muteUntil?(m) != nil }
         let shownMarks =
@@ -109,7 +117,7 @@ enum GlucoseGraph {
             let textRow = labels || !(layout?.labels.isEmpty ?? true)
             let top = area.minY + 3 * d
             let bottom = area.maxY - (textRow ? Self.textRow * t : 0) - lane1
-            let plotBottom = lane ? bottom - 12 * d : bottom
+            let plotBottom = (lane ? bottom - 12 * d : bottom) - strip
             return Geo(
                 valW: valW, left: left, right: right, layout: layout, lane1: lane1, top: top, bottom: bottom,
                 plotBottom: plotBottom, values: axisValues(top, plotBottom))
@@ -131,9 +139,9 @@ enum GlucoseGraph {
             !eased
             ? g.lane1
             : min(
-                max(area.maxY - (textRow ? Self.textRow * t : 0) - (lane ? 12 * d : 0) - plotBottom, 0),
+                max(area.maxY - (textRow ? Self.textRow * t : 0) - (lane ? 12 * d : 0) - strip - plotBottom, 0),
                 TreatmentMarks.laneH * t)
-        let bottom: CGFloat = !eased ? g.bottom : lane ? plotBottom + 12 * d : plotBottom
+        let bottom: CGFloat = !eased ? g.bottom : lane ? plotBottom + strip + 12 * d : plotBottom + strip
         let values = plotBottom == g.plotBottom ? g.values : axisValues(top, plotBottom)
         let pctCol = left - area.minX
         func x(_ t: TimeInterval) -> CGFloat { left + CGFloat((t - from) / st.window) * (right - left) }
@@ -192,7 +200,9 @@ enum GlucoseGraph {
             let gx = x(hour.timeIntervalSince1970)
             if gx > left + sideW * 0.6 {
                 if st.gridHours > 0 {
-                    ctx.strokeLineSegments(between: [CGPoint(x: gx, y: top), CGPoint(x: gx, y: plotBottom)])
+                    // through the pump's area band too
+                    let gb = plotBottom + (band ? (PumpArea.gapDp + PumpArea.areaDp) * d : 0)
+                    ctx.strokeLineSegments(between: [CGPoint(x: gx, y: top), CGPoint(x: gx, y: gb)])
                 }
                 if labels {
                     let s =
@@ -374,6 +384,16 @@ enum GlucoseGraph {
                 let cx = left + Self.profilePitch * d * (CGFloat(k) + 0.5), pr = Self.profileR * d
                 ctx.fillEllipse(in: CGRect(x: cx - pr, y: row.cy - pr, width: 2 * pr, height: 2 * pr))
             }
+        }
+
+        if band, let pump, let pumpChart {
+            PumpArea.draw(
+                ctx, card: pump, chart: pumpChart, from: Int64(from), end: Int64(end), left: left, right: right,
+                plotBottom: plotBottom, valuesX: right + Self.sideGap * d, areaRight: area.maxX,
+                axisBottom: values.map { $0.1 + 10 * t / 3 }.max(), pal, ground: ground, d: d, t: t, flow: st.pumpFlow,
+                words: st.words, rec: rec)
+        } else if pumpChart != nil {
+            rec.add("chart.pump.band", nil, "(no room)")
         }
 
         // % per major band, centred on its band; a band too short for its label (often low, sometimes high) pushes

@@ -140,7 +140,8 @@ object A11y {
                     )
             }
         val parts = listOfNotNull(first) + spoken + listOfNotNull(life?.let { sensorLeft(it.end - now, w) })
-        return sentences(w, parts + listOfNotNull(style.graph?.let { chart(model, it) }))
+        val pump = model.pump?.takeIf { style.graph != null }?.let { PumpArea.spoken(it, now, w) }
+        return sentences(w, parts + listOfNotNull(style.graph?.let { chart(model, it) }, pump))
     }
 
     /**

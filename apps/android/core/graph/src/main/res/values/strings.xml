@@ -202,4 +202,16 @@
     <string name="a11y_pump_for">%1$s for %2$s</string>
     <string name="a11y_chart">Last %1$d hours: %2$d%% in range, %3$d%% below, %4$d%% above</string>
     <string name="a11y_chart_empty">Last %1$d hours: no data</string>
+    <!-- The pump's floor line (PumpBand): a manual temp basal's share, "50%"; what TalkBack says of the band -->
+    <string name="pump_percent">%1$s%%</string>
+    <string name="a11y_pump_active">Active insulin %1$s</string>
+    <string name="a11y_floor_holding">pump holding insulin back</string>
+    <string name="a11y_floor_paused">insulin paused</string>
+    <string name="a11y_floor_stopped">insulin stopped</string>
+    <string name="a11y_floor_limited">automation limited</string>
+    <string name="a11y_floor_manual">manual mode</string>
+    <string name="a11y_floor_more">more insulin</string>
+    <string name="a11y_floor_less">less insulin</string>
+    <string name="a11y_floor_sleep">sleep mode</string>
+    <string name="a11y_floor_extended">extended bolus going in</string>
 </resources>

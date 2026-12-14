@@ -98,6 +98,10 @@ data class GraphStyle(
     val marks: MarkShow = MarkShow.DEFAULT,
     /** The unit the range labels on the right are written in ([GraphConfig.unit]; the lines stay at mg/dL). */
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
+    /** A pump card's floor line draws insulin flowing normally too (off by default; S1 adds the setting). */
+    val pumpFlow: Boolean = false,
+    /** A pump card's treatments draw their mute lines (off by default for pump users, docs/50; S1 adds the setting). */
+    val pumpMuteLines: Boolean = false,
 )
 
 /**

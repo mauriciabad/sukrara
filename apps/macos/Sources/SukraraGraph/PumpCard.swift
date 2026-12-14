@@ -85,11 +85,14 @@ public struct PumpCard: Sendable, Equatable, Codable {
     public var stale: Int64
     /// The age (s) from which it is lost: the shape says "no data" (`PumpFresh.lostAfterS`).
     public var lost: Int64
+    /// What the chart draws under its plot (`PumpChart`: the stored active insulin, the floor line); nil = none.
+    public var chart: PumpChart?
 
     public init(
         t: Int64, iob: Double?, sendsIob: Bool = true, rate: Double?, flow: PumpFlow = .flowing, usual: Double? = nil,
         peak: Double = PumpPeak.untilWeek, bolus: Bolus? = nil, extended: Extended? = nil,
-        states: [State] = [], alarm: AlarmKind? = nil, stale: Int64 = PumpFresh.floorS, lost: Int64 = PumpFresh.lostS
+        states: [State] = [], alarm: AlarmKind? = nil, stale: Int64 = PumpFresh.floorS, lost: Int64 = PumpFresh.lostS,
+        chart: PumpChart? = nil
     ) {
         self.t = t
         self.iob = iob
@@ -104,6 +107,7 @@ public struct PumpCard: Sendable, Equatable, Codable {
         self.alarm = alarm
         self.stale = stale
         self.lost = lost
+        self.chart = chart
     }
 
     /// The card's pump input from the pump hub's state at `now` (`PumpState.now`: the rate and flow, her usual, her
@@ -133,7 +137,8 @@ public struct PumpCard: Sendable, Equatable, Codable {
             t: st.t, iob: n.iob?.units, sendsIob: src.caps.sendsIob, rate: n.rate.uh, flow: n.rate.flow,
             usual: n.usual, peak: n.peak, bolus: bolus, extended: extended,
             states: n.overrides.map { Self.state($0, modes: n.modes, automation: st.automation?.name) },
-            alarm: n.alarm?.kind, stale: stale, lost: PumpFresh.lostAfterS(stale))
+            alarm: n.alarm?.kind, stale: stale, lost: PumpFresh.lostAfterS(stale),
+            chart: PumpFloor.chart(state, now: now))
     }
 
     /// A slot's state with the running mode's own words (its name, target, percent) when one of its kind runs.

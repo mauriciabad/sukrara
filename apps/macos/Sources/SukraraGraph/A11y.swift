@@ -462,7 +462,8 @@ enum A11y {
                 ? sensorLeft(s.end - now, words: w) : nil
         }
         let chart = style.graph.map { chart(data, $0, words: w) }
-        return sentences([first].compactMap { $0 } + spoken + [life, chart].compactMap { $0 }, w)
+        let pump = style.graph == nil ? nil : data.pump.flatMap { PumpArea.spoken($0, now: Int64(now), words: w) }
+        return sentences([first].compactMap { $0 } + spoken + [life, chart, pump].compactMap { $0 }, w)
     }
 
     /// A card without a value says how old its chart is, as the picture does (`Freshness.AgeMark`): "last reading

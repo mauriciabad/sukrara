@@ -432,6 +432,70 @@ class CardLayoutTest {
         return out
     }
 
+    /**
+     * The pump's band on every registered card surface size (contracts/graph/pump/floor.json `surfaces`): drawn where the
+     * chart's area leaves the plot 56 dp beside it (PumpArea.fits), else it gives way, and never a plot under 56 dp.
+     */
+    @Test
+    fun pumpBandFollowsTheRoomRuleOnEverySurface() {
+        val sc = scenes().first { it.id == "live" }
+        val iob =
+            (0..144).map {
+                app.mauri.sukrara.core.model.pump
+                    .IobPoint(now - it * 300L, 1.0 + it % 7)
+            }
+        val pump =
+            PumpCard(
+                now,
+                2.4,
+                rate = 0.5,
+                chart = PumpChart(iob, listOf(FloorSegment(FloorKind.HOLDING, now - 3600, now, true))),
+            )
+        val model = CardModel(sc.readings, sc.treatments, now, Scenes.words(), sensor = sc.sensor, pump = pump)
+        val got = sortedMapOf<String, Boolean>()
+        val problems = ArrayList<String>()
+        val cfg = GraphConfig()
+        for (shape in shapes().filter { it.id !in coverageOnly }) {
+            val st = shape.style(cfg)
+            for ((w, h) in shape.sizes) {
+                val boxes = shape.boxes?.invoke(w, h)?.toMap()
+                for ((part, ph) in shape.parts) {
+                    val box = if (boxes != null) boxes[part] ?: continue else null
+                    val bw = box?.width()?.div(d) ?: w
+                    val bh = box?.height()?.div(d) ?: if (ph > 0) ph else h
+                    val bmp = Bitmap.createBitmap((bw * d).toInt(), (bh * d).toInt(), Bitmap.Config.ARGB_8888)
+                    val l = GlucoseCard.draw(Canvas(bmp), bw * d, bh * d, model, st, GraphPalette.of(false), d, CardSurface.TEST, part)
+                    bmp.recycle()
+                    val chart = l.first("chart")?.box ?: continue
+                    val band = l.first("chart.pump.band") ?: continue
+                    val drawn = band.box != null
+                    val name = "${shape.id} ${w.toInt()}x${h.toInt()}"
+                    got[name] = drawn
+                    if (drawn != PumpArea.fits(chart.height(), d, d)) problems += "$name: band $drawn against the rule"
+                    val plot = l.first("chart.plot")?.box
+                    if (drawn && plot != null &&
+                        plot.height() < PumpArea.MIN_PLOT_DP * d - 0.01f
+                    ) {
+                        problems += "$name: plot ${plot.height()}"
+                    }
+                }
+            }
+        }
+        val want =
+            Fixtures
+                .read("pump/floor.json")["surfaces"]!!
+                .jsonObject["android"]!!
+                .jsonObject
+                .mapValues { it.value.bool() }
+        if (want !=
+            got.toMap()
+        ) {
+            problems +=
+                "floor.json surfaces.android should be: " + got.entries.joinToString(", ") { "\"${it.key}\": ${it.value}" }
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
     private fun strip(info: String) = info.replace(Regex("\\s*\\[[^]]*]"), "").replace(Regex("\\s*\\(no room\\)"), "").trim()
 
     private fun wh(

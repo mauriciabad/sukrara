@@ -361,3 +361,19 @@ shape is given the states a slot shows (`shown`).
   carbs*, then the pump's red pills (`pump-stop` *Insulin flow blocked* / *Delivery stopped*, `pump-over` *Insulin
   stopped*), then *Take insulin*, then the grey ones (`pump-bg` *Enter BG*, `pump-limited` *Automation limited*), then a
   mute's countdown. `spoken/slots.json` cases with `state` say one state's slot.
+
+## The pump's band and floor line (`pump/floor.json`)
+
+Under a pump card's plot (docs/50 "The chart", docs/54 G3), run by Android `PumpFloorFixtureTest` (and
+`CardLayoutTest.pumpBandFollowsTheRoomRuleOnEverySurface`) and Mac `PumpFloorFixtureTests`. `PumpCard.chart`
+(`PumpFloor.chart`: the hub's stored active insulin, intervals, modes, automatic doses and status) carries the area's
+series, the floor line's segments and the extended bolus's stretch; `PumpArea` draws them.
+
+- `segments`: the hub's data (`status`, a `pattern` of 5-min slots, `intervals`, `modes`) → `[kind, start, end, icon,
+  percent?]` and `extended` `[start, end, running]`: what isn't normal, in priority order, only holds of 15 min or more,
+  nothing where nothing is known, each icon once per state.
+- `layout`: segments on a plot for a window → drawn `[kind, a, b, iconX]` (icons pushed past the one before, a short
+  pause widened to 2.5 dp, a stretch cut by the window's start wears its icon there) and the extended stretches.
+- `band` and `surfaces`: the band fits where the chart's area leaves the plot 56 dp beside it, from the size alone
+  (`PumpArea.fits`); every registered card surface size's answer, per platform.
+- `spoken`: what the screen reader adds after the chart's summary (en / es).

@@ -89,7 +89,8 @@ public enum GlucoseCard {
             }
             GlucoseGraph.draw(
                 ctx, chart, readings: readings, marks: marks, now: now, graph, pal, d: d, alerts: alerts,
-                sensor: spot == .graph ? sl : nil, rec: rec, view: view, latestT: latest?.t, fontScale: fontScale)
+                sensor: spot == .graph ? sl : nil, rec: rec, view: view, latestT: latest?.t, fontScale: fontScale,
+                pump: st.pump, ground: pumpGround(st, pal))
             if age.dims {
                 ctx.endTransparencyLayer()
                 ctx.restoreGState()

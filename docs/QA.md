@@ -1726,6 +1726,18 @@ docs/50, docs/54; FEATURES.md *Insulin pump (both apps)*. Synthetic data only: t
       `extended,less`): slot 2 (and slot 3 on a wide card) as docs/50 says; the pills (*Insulin flow blocked*,
       *Insulin stopped*, *Enter BG*) and their exits on the pump: switching the state back to `auto` removes them; a
       dual wave on the panel puts the slow part on the shape's outside ring. TalkBack / VoiceOver reads each slot.
+- [ ] The chart's band: the goldens `pump-day-panel-<theme>`, `pump-day-widgets-<theme>`, `pump-floor-states-<theme>`
+      (`./gradlew :core:graph:testDebugUnitTest --tests '*PumpChartShotsTest'`) and the Mac's (`PUMP_CHART_OUT=<dir>
+      swift test --filter PumpChartRenders`), light and dark, next to the prototype's `autostop-icon-outspark`,
+      `bolus-extended`, `iobpad-mm`, `mode-*` pictures: the area under the plot with its value in the values column at
+      the band's level, the floor line's stretches and icons (the hollow capsule with the sparkle ❙❙ for a hold of 15
+      min or more, grey ❙❙, red octagon, dots with the half-shield, the hand with "50%", amber rocket, violet runner,
+      indigo moon, the extended bolus's stretch with its chevron), every icon centred and opaque; the 332×138
+      combined widget (and the 320×170 one on Android) without the band, its plot not squeezed.
+- [ ] On the emulator, the synthetic pump's `holding`, `pause`, `stopped`, `less`, `more`, `limited`, `temp`, `sleep`
+      and `extended` on Android's app panel: each draws its floor stretch and icon at its start; a pump card's treatments
+      draw no mute line; scrolling the chart back keeps the band and its value follows the window's end; TalkBack reads
+      "Active insulin … units" and the state after the chart's summary.
 
 ## Q29 Website
 

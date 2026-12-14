@@ -18,7 +18,7 @@ import Testing
     /// A word or format of the fixture with the sample arguments filled in.
     static func filled(_ format: String) -> String {
         format.replacingOccurrences(of: "%1$s", with: "X").replacingOccurrences(of: "%1$d", with: "7")
-            .replacingOccurrences(of: "%2$d", with: "5")
+            .replacingOccurrences(of: "%2$d", with: "5").replacingOccurrences(of: "%%", with: "%")
     }
 
     /// What the Mac draws for an Android string name, with the same sample arguments.
@@ -84,6 +84,7 @@ import Testing
         case "pump_pill_enter_bg_short": d.pump.enterBgShort
         case "pump_pill_limited": d.pump.limitedPill
         case "pump_pill_limited_short": d.pump.limitedShort
+        case "pump_percent": w.floor.percent("X")
         case "card_range_very_low": w.rangeWord(.veryLow)
         case "card_range_low": w.rangeWord(.low)
         case "card_range_high": w.rangeWord(.high)

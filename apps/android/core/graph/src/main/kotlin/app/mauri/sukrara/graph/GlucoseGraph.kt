@@ -118,6 +118,10 @@ object GlucoseGraph {
         val muteUntil: ((Treatment) -> Long?)?,
         val words: CardWords,
         val latestT: Long?,
+        /** A pump card's pump ([CardModel.pump]): its band under the plot ([PumpArea]); null = no pump. */
+        val pump: PumpCard? = null,
+        /** What the pump band's colours are blended over: the surface's opaque ground. */
+        val ground: Int = GraphPalette.LIGHT.bg,
     )
 
     /** The plot's geometry for one candidate values-column width (the values shown depend on the plot's height). */
@@ -178,7 +182,14 @@ object GlucoseGraph {
         fun pctW(v: Int) = pctBig.measureText("$v") + pctSmall.measureText("%")
         val pctLabelW = maxOf(pctW(lo), pctW(inr), pctW(hi))
         // labels only up to LABELS_MAX_S (zoomed far out they'd be crowds); points and mute lines follow the settings
-        val show = if (st.windowS > LABELS_MAX_S) st.marks.withoutLabels() else st.marks
+        val show0 = if (st.windowS > LABELS_MAX_S) st.marks.withoutLabels() else st.marks
+        // a pump user's treatments draw no mute line by default: the active-insulin area says the same (docs/50)
+        val show =
+            if (input.pump != null && !st.pumpMuteLines) MarkShow.KINDS.fold(show0) { m, k -> m.with(k, MarkShow.LINE, false) } else show0
+        // the pump's band under the plot, where the plot keeps PumpArea.MIN_PLOT_DP beside it (decided from the size)
+        val pumpChart = input.pump?.chart
+        val band = pumpChart != null && PumpArea.fits(area.height(), d, t)
+        val strip = if (band) PumpArea.STRIP_DP * d else 0f
         val muteUntil = input.muteUntil
         val shown =
             if (!st.treatments) {
@@ -249,7 +260,7 @@ object GlucoseGraph {
             val textRow = labels || layout?.labels?.isNotEmpty() == true
             val top = area.top + 3 * d
             val bottom = area.bottom - (if (textRow) TEXT_ROW_DP * t else 0f) - lane1
-            val plotBottom = if (lane) bottom - 12 * d else bottom
+            val plotBottom = (if (lane) bottom - 12 * d else bottom) - strip
             return Geo(left, right, layout, lane1, textRow, top, bottom, plotBottom, axisValues(top, plotBottom), valW)
         }
         // settle on the values actually written (one or two more rounds at most)
@@ -272,7 +283,7 @@ object GlucoseGraph {
             if (!eased) {
                 g.lane1
             } else {
-                (area.bottom - (if (g.textRow) TEXT_ROW_DP * t else 0f) - (if (lane) 12 * d else 0f) - plotBottom).coerceIn(
+                (area.bottom - (if (g.textRow) TEXT_ROW_DP * t else 0f) - (if (lane) 12 * d else 0f) - strip - plotBottom).coerceIn(
                     0f,
                     TreatmentMarks.LANE_DP * t,
                 )
@@ -281,9 +292,9 @@ object GlucoseGraph {
             if (!eased) {
                 g.bottom
             } else if (lane) {
-                plotBottom + 12 * d
+                plotBottom + strip + 12 * d
             } else {
-                plotBottom
+                plotBottom + strip
             }
         val values = if (plotBottom == g.plotBottom) g.values else axisValues(top, plotBottom)
         rec.add("chart", area, "${st.windowS / 3600}h", exact = true)
@@ -320,7 +331,7 @@ object GlucoseGraph {
             left,
             right,
             top,
-            plotBottom,
+            plotBottom + if (band) (PumpArea.GAP_DP + PumpArea.AREA_DP) * d else 0f,
             sideW,
             area.bottom - 2 * d - lane1,
             d,
@@ -391,6 +402,30 @@ object GlucoseGraph {
         for (row in rows) {
             dot.color = row.color
             for (k in 0 until row.n) cv.drawCircle(left + PROFILE_PITCH * d * (k + 0.5f), row.cy, PROFILE_R * d, dot)
+        }
+        if (band && input.pump != null && pumpChart != null) {
+            PumpArea.draw(
+                cv,
+                input.pump,
+                pumpChart,
+                from,
+                end,
+                left,
+                right,
+                plotBottom,
+                right + SIDE_GAP_DP * d,
+                area.right,
+                values.maxOfOrNull { it.second + text.textSize / 3 },
+                pal,
+                PumpRgb.of(input.ground),
+                d,
+                t,
+                st.pumpFlow,
+                input.words,
+                rec,
+            )
+        } else if (pumpChart != null) {
+            rec.add("chart.pump.band", info = "(no room)", exact = true)
         }
         if (pctCol >
             0

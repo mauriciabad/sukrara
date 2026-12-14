@@ -519,6 +519,42 @@ her:
 - **Not yet:** Android's widgets, notification and lock screen don't read the pump hub (G7); the floor-line stretch of
   an extended bolus is G3's; the Live Update's texts are S5's (`Slots.text` gives a state's "40m" · "paused").
 
+**G3, the chart's band and floor line (landed, reachable through the debug synthetic pump):** both apps draw the
+active-insulin area under the plot from the stored series and the floor line from the hub's intervals, modes, automatic
+doses and status (`PumpFloor.chart`, carried by `PumpCard.chart`), deciding every case of
+[`contracts/graph/pump/floor.json`](../contracts/graph/pump/floor.json) the same (segments, icon positions, the
+15-minute rule, the extended stretch, where the band fits on each surface size, the spoken words). Details decided for
+her:
+
+- **When the band gives way:** from the chart's size alone, as if the marker lane and the hour row were there (the
+  prototype's rule): the plot must keep 56 dp beside the band's 30.25 dp, so the band never comes and goes with the
+  data. Android's 320×170 and 320×90 combined widgets, the notification's chart and the lock widget give way; so do
+  the Mac's 138 and 332×138 combined widgets. A graph-only widget keeps it.
+- **The value is the shape's number** at the window's end (the pump's own number now; the stored series' point when
+  the chart is scrolled back), in insulin blue, under the lowest range label, a step smaller when the column is
+  narrow; none past a gap. The area's scale is the window's highest, at least 3u, so a quiet day stays low.
+- **A gap** is more than 15 min (or the source's own stale step) between stored points; no model fills it.
+- **What decides each stretch, in order:** stopped (a stop, a fault) and a pause past its set end (both red, the
+  octagon), paused (her pause or suspend; also a set change's few minutes: the delivery was off), automation limited,
+  manual (from the mode, or the status's automation since it changed; a temp's percent from the mode or the temp
+  interval), more, less, sleep, then holding. Holding is the pump's own suspend before a low or by the controller, or
+  known 5-min slots with no automatic insulin while it runs automatically (and some insulin known before); only a
+  hold of 15 min or more is drawn. Where nothing is known (no stored point, dose or interval) nothing is drawn. A
+  mode outranks holding: a hold during sport shows as sport, as the prototype draws it.
+- **Icons once per state:** where it first shows, also when it began hidden under another (sleep after sport shows
+  its moon where the sport ends); not where it resumes after a pause inside it, nor for a new percent of the same
+  manual stretch. A stretch cut by the window's left edge shows its icon there.
+- **Icons:** the Material Symbols the shape already uses (pause, half-shield, hand, rocket, runner, moon) and
+  `report` for the octagon, each centred by its ink; the hollow ❙❙ with its sparkle drawn as a path in one layer. All
+  colours opaque, pre-blended over the card; the area's fill stays translucent so the hour grid shows through it.
+- **The extended bolus's stretch** comes from the status's bolus (running, or finished with its slow part up to where
+  it ended); boluses before the last one need the pump's bolus details, which nobody stores yet (S4 / I2).
+- **Mute lines and insulin flowing** are renderer switches (`GraphStyle.pumpMuteLines`, `pumpFlow`, both off for
+  pump cards); S1 makes them settings.
+- **VoiceOver / TalkBack** add "Active insulin 6.2 units, pump holding insulin back" after the chart's summary.
+- **Not yet:** the bands (G4), the alert icons and the ball pile on the treatment row (G5), the badge stack and the
+  dent (G6, the area's fade-in at the dent's edge comes with it), Android's widgets reading the hub (G7).
+
 **Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
 square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
 alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the
