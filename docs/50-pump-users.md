@@ -1,0 +1,813 @@
+# 50 — Sukrara for pump users: the design
+
+*2026-12-14 · design record, decided by the owner over rounds 1–17 (2026-12-12 → 14) · pictures and the drawing
+prototype: the local backup `~/sukrara-backups/pump-users-design/` (outside the repo) and the design artifact
+(private) · every picture of Sukrara there is drawn by Sukrara's own renderer (a throwaway prototype in the Mac's
+SukraraGraph), with made-up or anonymised data · research: [53](53-more-pumps.md) (other pumps, data sources, storage,
+sharing) and the [Research](#research) appendix below · the plan: [54](54-pump-implementation-plan.md) · builds on
+[28](28-insulin-pump.md), [49](49-minimed.md), [51](51-minimed-source.md) · the first user is a friend with a MiniMed
+780G: no names, serials or values here*
+
+**In one paragraph.** A pump user sees the same card, with **active insulin as the main slot**: the pump's own number
+on a **drop** (or a cookie), whose **fill** says how much insulin is active and whose **point** says how much the pump
+is giving right now, with the rate under the number. **Slot 2** shows a state she could forget (stopped, paused,
+automation limited, a mode, a bolus still going in) as a **ring when it will end** and a **filled square when it
+won't**, else time in range. The chart gains **active insulin as an area** at the panel's bottom, a **floor line**
+that marks only what isn't normal, **bands** for modes, and the pump's **parts** stacked on the sensor badge. Sukrara
+stays a viewer: no dose advice, no pump commands, no active insulin of its own.
+
+## The person's life
+
+- **What she checks at a glance:** her glucose and where it's going; how much insulin is still working (before
+  eating, during sport, in a low, a parent at night; 0u counts too); whether the pump is in a state she could forget
+  (sport, a pause, stopped by itself, automation limited, a slow bolus still running). Time in range matters least.
+- **Her week:** a new infusion set every 2–3 days, or a 7-day Extended set (real wear 6.1 ± 2.3 d,
+  [review](https://doi.org/10.3390/diabetology7110217)); a pod every 72 h + 8 h grace; a 15-day sensor. A 3-day set and
+  a 15-day sensor fall on the same day every 15 days. Changes happen mostly in the evening.
+- **Her pump works all day without her:** a 780G gives about 150 auto-basal doses and about 25 auto corrections a day
+  ([49](49-minimed.md)), 17–29 % of all insulin
+  ([EDN](https://www.elsevier.es/es-revista-endocrinologia-diabetes-nutricion-13-articulo-the-medtronic-780g-advanced-hybrid-S2530016422002567)).
+  Its active insulin counts boluses only, so for long stretches it reads 0 while the pump is busy: the shape's point is
+  then the only sign it is working.
+- **When insulin stops**, ketones follow in 2–4 h and no long-acting insulin is there to catch it
+  ([Alberta Health](https://myhealth.alberta.ca/Health/Pages/conditions.aspx?hwid=custom.ab_dka_ipt_prev_adult_ac)).
+- **A low** is treated with 5–10 g on automated delivery, and those carbs don't go in the pump
+  ([Bradford NHS](https://www.bradfordhospitals.nhs.uk/wp-content/uploads/2022/09/MINIMED-780G-SYSTEM-MANAGING-EXERCISE_MMOL.pdf)).
+- **Alarms:** the pump and its app already ring and repeat; 37 % of automated-delivery users often ignore alarms
+  ([JMIR Diabetes 2026](https://diabetes.jmir.org/2026/1/e97122/XML)). Sukrara adds sound only where nobody helps.
+- **Hard moments:** night (a failed set, an empty reservoir, a flat battery), sensor and set due the same day, a meal
+  out, the phone locked, a hurry.
+- **What pump users ask for**, most first: widgets, watch and lock screen that stay fresh; followers who see insulin;
+  apps that don't drop the pump; fewer alarms; site rotation (app reviews and forums; Reddit couldn't be reached).
+- **Never** (a viewer stays out of device rules, [FDA 2019](https://www.fda.gov/media/109622/download),
+  [MDCG 2019-11](https://health.ec.europa.eu/document/download/b45335c5-1679-4c71-a91c-fc7a4d37f12b_en?filename=md_mdcg_2019_11_guidance_qualification_classification_software_en.pdf)):
+  dose advice or a bolus calculator; pump commands or a remote bolus; an active insulin Sukrara computed or summed;
+  ringing the pump's alarms again on the wearer; a pump value without its age.
+
+## The card header
+
+### Slots and their priority
+
+- **The main slot is active insulin**, at the header's right end, always (0u too): the shape below.
+- **Slot 2** holds the most important **override**, else **time in range over 7 days at full strength**. An override
+  is a state with its own time:
+
+  | Priority | Override | Icon · colour | Ring (ends) / square (no end) |
+  |---|---|---|---|
+  | 1 | Pump stopped (an alarm) | octagon · red | square, time since, "stopped" |
+  | 2 | Pause over, not restarted | ❙❙ · red | square, time since, "stopped" |
+  | 3 | Paused by her | ❙❙ · grey | ring with time left when it has an end; square with time since ("15m" · "paused") when not |
+  | 4 | Automation limited (Safe Basal, Omnipod 5 Limited, a phone loop that lost the pump) | half-shield · soft-ink grey | ring "2h 15m · limited" when it ends; square when not |
+  | 5 | Manual mode | hand · soft-ink grey | square |
+  | 6 | More insulin (Boost, Pre-Meal, Eating soon, override > 100 %) | rocket · amber | ring with an end; square without |
+  | 7 | Less insulin (sport: Temp Target, Activity, Exercise, Ease-off, override < 100 %) | runner · violet | ring with an end; square without |
+  | 8 | A treatment logged in Sukrara | its kind | today's last-treatment slot (time since + mute ring) |
+  | 9 | Sleep (Tandem Sleep, Diabeloop Night) | moon · indigo | ring / square |
+  | — | none | — | time in range, 7 days |
+
+  - **A bolus or an extended bolus still going in** takes slot 2 too, as a ring with its time left, high in the order:
+    a slow bolus she forgot can cause a low (the owner, round 17).
+    **TODO (round 17):** its exact place in this table, the ring's words (delivered of programmed, time left), and
+    whether a normal bolus of a minute or two also takes the slot or only the shape's progress shows it.
+  - Pump boluses never take the treatment place: the shape covers them. Carbs logged during sport leave the slot to
+    sport (the pill counts down the carbs' mute).
+- **Slot 3** (only where a third slot fits: the 332×138 widget; the panel and the notification fit two) shows the
+  **second most important override**, else the 7-day ring slot 2 gave up, else the 30-day ring (dimmed). An alarm
+  pill wins over slot 3 on the small widget.
+- **In a slot:** the time is the main number ("1h 15m", "15m"); under it the mode's **value when it has one** ("150",
+  "+35%"), else the system's own word ("Boost", "Pre-Meal"; renamable, short by default); the ring is the share of
+  the time left.
+- **The slot rule** (the owner's, for the whole app, [#303](https://github.com/mauriciabad/sukrara/issues/303)): a
+  **circular ring = this ends**; a **rounded square, no border, simply filled** in the state's colour = this lasts
+  until someone acts.
+
+### The active-insulin shape
+
+**The body is a drop** (default) or a **cookie**, the person's choice (Settings, not mirrored to followers). The same
+states, layers and layout; only the outline differs.
+
+- **The number** is the pump's active insulin, with no label: 2 decimals under 1u, 1 from 1u (0.25, 2.4, 12.6), the
+  source's minus sign when it sends one ("−0.3", hollow). Sized by its length (1 character 0.98 R … 5 characters
+  0.52 R, then fitted to the width). When room is short: the number shrinks to 0.42 R, the rate shortens to "0.57/h",
+  then the rate goes.
+- **The fill = active insulin**, from the card's ground at 0u to the full insulin blue (the light theme's saturated
+  blue, on both themes), on a log curve: strength = ln(1 + v/a) ÷ ln(1 + top/a), a = her typical peak ÷ 10,
+  top = 2.5 × the peak. Her typical peak = the median of the last 7 days' highest daily active insulin (the pump's own
+  numbers), at least 2u, 5u until 7 days exist. Each doubling adds about the same strength, so 4, 8 and 12.6u stay
+  apart.
+- **0u is hollow:** an outline in the insulin tone (accent 50 % over the ground); the border fades out with
+  1 − smoothstep(v ÷ 0.45u).
+- **The point (drop) or the ruffle (cookie) = what the pump is giving now:** a round bead at 0; the point grows (the
+  body shrinks to make room), or a 9-lobe ruffle deepens, as the rate rises to **full** (twice her usual by default).
+- **The rate line** under the number, "0.57u/h", faded towards the fill as far as contrast allows; units ("u/h",
+  "/h", "u", "m") a step quieter than their digits.
+- **Text on the fill:** near-black navy (`#02060D`) or white, whichever has the higher APCA |Lc|; the big number keeps
+  WCAG ≥ 3:1 (the fill deepens where white wins but misses it), the rate's digits ≥ 4.5:1 (or Lc 60), units ≥ 2.5:1
+  (or Lc 45). Light: white from about 0.6 × her typical peak; dark: white always.
+- **One band width for every border:** max(2.2 dp, 0.13 r), an exact region on the outline (not a clipped stroke);
+  progress and track share it; the drop's progress starts on its apex with a round cap and the tip stays sharp; every
+  colour opaque (no double opacity); icons centred by their ink, not their image box.
+
+**States**
+
+| State | The shape |
+|---|---|
+| Fresh | the fill, the point, the rate |
+| 0u / negative | hollow; "−0.3" when the source sends a minus |
+| A bolus going in | "A · outside": the fill steps back by a band and a gap, the band runs on the edge as its own ring (grey track, insulin-blue progress, 100 % = that bolus). **TODO (round 17):** whether this stays with the slot-2 bolus ring |
+| An extended bolus | the shape keeps showing active insulin for its whole length; the slow part lives in slot 2 and on the floor line. **TODO (round 17):** the final drawing |
+| Pump holding basal back (the algorithm working) | the round body, the insulin fill, "0u/h"; no icon, no pill |
+| Paused / stopped / pause over, beside its slot | an **octagon** (not normal operation: her action, or one she must take) on the insulin fill, no coloured border, "0u/h" |
+| Paused, alone (only one slot fits) | the grey octagon, the pause icon, "0u/h" |
+| Stopped / pause over, alone | the red octagon, "stopped" |
+| A mode, alone | its icon on the insulin fill, its ink fitted to 0.5 R (clearly bigger than an icon there usually is), on the rate's line; modes never tint the fill |
+| Old data | grey, the number struck, "22m ago" |
+| No data | one dashed ring on the outer edge (half the band wide, a whole dash centred on the apex), "--"; light fill `#F0F0F1`, gaps `#E8E8E9`, dashes `#A6A6A9`; dark `#323234`, `#3A3A3C`, `#6D6D71` |
+| No live rate (Omnipod 5 via Glooko, CamAPS, iLet) | the neutral medium point / ruffle, no rate line |
+| No active insulin sent (iLet) | no shape; the rings take the places |
+
+**The fill always means active insulin.** The pump's state shows in its slot, and on the shape only when the shape
+is alone.
+
+### The rate: what counts as "going in"
+
+- **The source's own current basal rate** where it reports one (Loop, AAPS, Trio, Tandem, Medtrum), never windowed,
+  **plus each automatic bolus spread over the window** (30 min by default; Control-IQ's hourly auto-bolus always over
+  1 h). A source that sends only doses (780G) counts all automatic insulin of the window.
+- **Why 30 min:** Loop turns a dose into a rate over its 30-minute temp basal; an oref1 SMB is at most 30 minutes of
+  basal ([LoopDocs](https://loopkit.github.io/loopdocs/operation/algorithm/auto-adjust/),
+  [OpenAPS](https://openaps.readthedocs.io/en/latest/docs/Customize-Iterate/oref1.html)). Shorter windows show the
+  pump's rounding (one 0.025u pulse moves a 5-min rate by 0.30u/h), not more truth.
+- **Holding** comes from the pump's state, or from ≥ 15 min (three empty 5-min slots) with no automatic insulin;
+  never from the windowed rate or one empty slot. Paused, stopped and holding override at once, whatever the window.
+- **Her usual** = all automatic insulin over the last 7 days ÷ 168 h. **Full** = twice her usual, or a fixed rate.
+- Reading traps: a temp basal with `duration: 0` is a cancel (back to scheduled), a 0 temp is not a suspend, use
+  AAPS's absolute rate for percent temps ([53](53-more-pumps.md) §1.4).
+
+## The chart
+
+- **Active insulin as an area**, in insulin blue, in a padding band of its own at the plot panel's bottom (it never
+  covers the range bands or the readings), drawn only from **the pump's own numbers stored as they arrive** (about
+  every 5 min); a gap stays a gap; never a model. Its current value sits in the right column at the band's level,
+  never over an axis label. Where the plot would drop under 56 dp (the 332×138 widget) the band gives way and the slot
+  keeps the number.
+- **Automatic doses are never markers.** Her boluses stay ▼; carbs ride on their bolus's ▼ (● only for carbs alone).
+- **The floor line** (the band's base) marks **only what isn't normal**, each segment with its icon:
+
+  | Segment | Look | Icon |
+  |---|---|---|
+  | The pump holds basal back by itself (≥ 15 min) | the pause's capsule as an outline, quiet | hollow ❙❙ with a small sparkle |
+  | Paused by her | grey | ❙❙ |
+  | Pump stopped (an alarm), pause over | red | octagon |
+  | Automation limited | grey | half-shield |
+  | Manual mode | grey, with a manual temp basal's % | hand |
+  | Less insulin | violet | runner, at its start |
+  | More insulin | amber | rocket |
+  | Sleep | — | moon |
+  | An extended bolus still going in | a stretch like the treatment mute line (round 17) | **TODO (round 17)** |
+  | Insulin flowing normally | a solid line, **off by default** | — |
+  | No data | nothing | — |
+
+- **Bands** tint the chart's background (range areas, grid; never the readings or marks) over a state's time, with a
+  blend mode that exists on Android and the Mac; where the background isn't solid (the Mac's tinted widgets) a plain
+  tint:
+
+  | State | Band | Default |
+  |---|---|---|
+  | Less insulin | hue blend in violet, plus a very faint violet outside the range areas | on |
+  | More insulin | the same hue blend in amber | on |
+  | Paused, pump stopped | the range areas fade, faint hatching in each area's colour; red hatching when the pump stopped itself; a pause over: grey hatching until its set end, then red | on |
+  | Automation limited, manual | a **dot screen**: hexagonal dots in each range row's colour, soft ink outside; no tint and no fade, so it can't read as a pause | on, both |
+  | Sleep | a faint indigo band | off |
+  | The pump holding basal back | a half-strength fade, no blue | off |
+
+- **Alert icons on the treatment row** (the marker row appears whenever an icon falls in the window): only what the
+  curve can't show: the pump stopping (flow blocked, delivery stopped, a bolus not delivered), a lost sensor signal,
+  the automation asking for something (BG required, a delivery timeout). Lows, highs and care reminders are already
+  the curve and the badges. **No link-lost mark:** on a pump-run system (780G, Omnipod 5, Tandem) the data fills back;
+  on a phone-run loop the lasting effect shows as *automation limited*.
+- **The treatment mute line is off by default for pump users** (the active-insulin area says the same).
+- **The dent:** the pump's badges stack on the sensor badge (bottom left) and take room **only from the bottom part**
+  (the band, the event row, the hour row) in steps, each row as wide as the badge beside it; the plot and its %
+  column keep their normal left edge; the band fades in at its edge; nothing is drawn inside the notch. On pump cards,
+  an hour-row treatment label slides clear of the sensor badge instead of being cut.
+
+## Badges and parts
+
+### Every pump: the parts she looks after
+
+Every pump has a **site** (a set, a pod or a patch), **insulin** (a reservoir, a cartridge or the pod) and maybe a
+**battery**; a phone that runs the algorithm is a **controller** part, shown only when low or out of touch
+([53](53-more-pumps.md) §1.1). A part with a life counts whole days; a part without one shows its level. The source
+names the pump; otherwise it's asked once.
+
+| Pump | Site | Insulin | Battery | Badges |
+|---|---|---|---|---|
+| MiniMed 780G | tubed set: 3-day or Extended 7 d | reservoir | AA | set (types), drop, battery |
+| MiniMed Fit | tubeless patch, up to 7 d | 300 u built in | not public | pod, drop |
+| Omnipod 5, DASH | the pod: 72 h + 8 h grace, stops at 80 h | 200 u, ">50u" only when no amount is sent | none | pod, drop |
+| Tandem Mobi | tubed 3 d or tubeless up to 7 d (two set types) | cartridge, 3 d of its own | rechargeable | set, drop with its days, battery with charging |
+| t:slim X2 | tubed set | cartridge | rechargeable | set, drop, battery |
+| Medtrum Nano | patch on a reusable base, 3 d | 200 u | inside the patch (low = change early) | pod, drop |
+| Accu-Chek Solo | holder + cannula 3 d | reservoir 4 d, battery inside | inside | set, drop with its days |
+| Loops via Nightscout | Nightscout's cannula, insulin, battery ages | devicestatus | devicestatus | the same badges |
+
+- **Icons:** set **D** (a soft round pad with a curved tube from a hub at its edge; also for tubeless sets that clip
+  on, like Mobi tubeless and Accu-Chek Solo); **Pod A** (the device on its adhesive; true pods only: Omnipod, Medtrum,
+  MiniMed Fit); the **drop** for insulin left; **Battery A** (the bolt beside it, calm cyan while charging). No battery
+  badge where there's nothing to look after.
+- **Up to 4 items** in the stack (no pump needs a 5th; a follower's view can reach 5 when the wearer's phone battery is
+  low, and then a fine pump battery drops out). Where fewer rows fit (the small widget, the notification: 2) the most
+  urgent keep them; ties: set, then insulin, then battery. Rows never shrink.
+- **Insulin left and battery** show both, units first: "112u · 2d", "80% · 4d"; hours under a day, minutes under an
+  hour. A setting: both · units · time · time first. Insulin time left = the sooner of the supply at her 7-day average
+  daily dose and the reservoir's or cartridge's own life; battery time left from its recent drop, or the pump's
+  typical life. Warning and error colours at the **pump's own thresholds** where known.
+- **Tap** opens the Pump page: each part, when it changed, where the data comes from and what the active insulin
+  counts ("From MiniMed Mobile · bolus insulin only · 2 min ago").
+
+### The infusion set: time left, late, one tap
+
+- **The badge** counts whole days: "3d" … "0d" on the due day (warning colour), then "−1d", "−2d" (error colour).
+  Day 0 is the day it went in; a day starts when **THE night window** ends (`alerts.night.to`, 07:00 by default), so a
+  change at 00:47 counts as the evening before. Due = day 0 + the type's days.
+- **Sets I use:** each type with its length (*3-day set*, *Extended* 7 d, a pod 3 d + 8 h, or her own). One type
+  (common): never asked. Two or more: a change records the same type as last time (or a pinned default: *A new set
+  is* › *The same as last time* | *Always the default*); the confirmation names it ("Set changed 20:14 · Extended,
+  7 days") with *Change*.
+- **Reminders:** the sensor's reminder list, reused; default the evening it's due at 20:00, once more the next evening
+  if late, then only the badge. The page says when the pump's own reminder is on too.
+- **Saying it's changed:** *Changed now* on the reminder; the set's page (one big *Changed now*, chips "30m ago" /
+  "1h ago" / *Pick a time…*, undo); *Add treatment* › *Set changed*; the Mac menu; a writer follower.
+- **Detection:** the pump's own change event when the source carries it; otherwise the reservoir jumping full asks
+  *New reservoir: new set too?* (the first button follows the set: *Set changed too* on a 3-day set, *Only the
+  reservoir* late in an Extended set). A reservoir-only change never restarts the set's clock.
+- **The entry** is a treatment kind, *Set changed*, with its type and length: it syncs to followers, uploads to
+  Nightscout as `Site Change`, and has the list's edit and undo (a treatment-format change).
+
+## Modes across pumps
+
+Sukrara uses **the vendor's own word** and its **value when set**; the person can rename a mode (Settings › Pump ›
+Mode names).
+
+| Kind | Systems and their words | Value | Slot | Line · band |
+|---|---|---|---|---|
+| **Less insulin** | 780G Temp Target, Omnipod 5 Activity, Control-IQ Exercise, CamAPS Ease-off, Diabeloop Zen, twiist Workout, Loop / Trio overrides < 100 %, AAPS activity target | "150", "70%" | runner, **violet** (the long-acting colour, which pump users rarely log) | violet + runner · hue band |
+| **More insulin** | CamAPS Boost, Loop / twiist Pre-Meal, AAPS Eating soon, overrides > 100 %, DBLG2 fat meal | "+35%", a target | **rocket, amber** | amber + rocket · hue band |
+| **Sleep** | Tandem Sleep, Diabeloop Night, AAPS Sleep | — | moon, indigo | moon · band off |
+| **Automation limited** | 780G Safe Basal, Omnipod 5 Limited, CamAPS Attempting, Control-IQ inactive, iLet BG-run, AAPS LGS, a phone loop without its pump | — | half-shield, soft-ink grey | grey · dot screen |
+| **Manual** | auto off, every system | a manual temp basal's % | hand, soft-ink grey | grey + % · dot screen |
+| **Pause** | a manual suspend; Omnipod 5 pause 0.5–2 h, Tandem Stop insulin, Loop suspend, AAPS Disconnect | its end, if set | ❙❙, grey | grey · fade + hatching |
+| **Pause over** | a pause whose time ran out, not restarted | — | ❙❙, red | red · red hatching |
+| **Stopped by the pump** | occlusion, empty, flat battery, pod expired, an alarm | — | octagon, red | red · red hatching |
+| **Holding** (the algorithm) | 780G before a low, Control-IQ suspend, Medtrum predictive suspend, AAPS zero temp | — | none (the shape's "0u/h") | hollow capsule + sparkle · fade off |
+
+Colours never alone (every state has its icon and words). Amber shares its family with high glucose and carbs: the
+rocket and the hue band carry it. [53](53-more-pumps.md) §1.2 has each system's data.
+
+## Treatments
+
+- **Pump boluses are read-only** (*From your pump*, a lock instead of edit and delete); a stopped bolus shows
+  delivered of programmed ("2.1 of 4u"). Amounts exactly as the pump gives them ("1.725u").
+- **Automatic doses never become treatments** and never quiet an alert. The list never shows one row per dose (a
+  grouped run per stretch, "Automatic: 9 doses, 2.4u, 14:20–15:05", from round 1).
+- **An unconfirmed bolus** (Omnipod 5 estimated, Loop cancelling, uncertain delivery): a ▼ made of a **3-2-1 pile of
+  small balls** in the rapid colour, labelled "1.5u?", **an icon of the treatment set** beside the ▼ and the carbs dot
+  (not a one-off). It never counts as delivered or as nothing.
+- **Meals announced by size** (iLet, Medtrum, Diabeloop: "less", "usual", "more"): **an icon per size** with the word
+  as its label. **TODO (round 17):** the icon set; the recommended one is used unless the owner objects once built.
+- **Carbs for a low** use the normal carbs dot.
+- **An extended bolus** (part now, part over time, e.g. 3u now + 3u over 2h for pizza): one marker with the total, a
+  floor-line stretch for the slow part, and the slot-2 ring while it runs (round 17).
+- **Add treatment** while a pump is linked: carbs, ketones, a site change, notes and *Pen (pump off)* (with a short
+  note); *Rapid insulin* is replaced so nothing is counted twice.
+
+## Pills: only for actions
+
+The pill under the value is **only for something she must do**:
+
+- *Delivery stopped* / *Insulin flow blocked* (red): fix the pump or change the set;
+- *Insulin stopped* (red): a pause that doesn't restart itself ran past its set time: resume insulin (the slot counts
+  the time since meanwhile);
+- *Enter BG* (grey): only when a fingerstick restores automation (its time left is in the slot's ring);
+- *Automation limited* only when an action restores it;
+- the existing glucose pills (*Eat carbs*, a mute's countdown, *Very high*).
+
+No pill for holding, a mode, a pause with time left, old data or a bolus: the shape and the slots say those.
+*Take insulin* doesn't show while the pump is automatic.
+
+## Alerts and prompts
+
+- **Automatic doses never quiet alerts**; only boluses she gave do (today any rapid dose mutes highs 60 min,
+  `muteAfterInsulin`). An alert-rule change: timeline scenarios first, with the owner's OK.
+- **Where the alarms ring** (the pump already rings its low and high): asked in the setup wizard's pump step, changed
+  in Settings › Alerts › *Alert sources* (the pump / the official app / Sukrara / a mix), a one-time home banner only
+  when a pump is linked after setup. The pump and the official app get a short explanation and a button that opens
+  that app's alert settings; Sukrara gets presets per mix (e.g. no alarm-volume alerts, or silent, when the pump rings).
+- **Pump alarms never ring again on the wearer.** For followers, only the three "insulin isn't going in" alarms sound
+  by default (delivery stopped, flow blocked, no insulin); device status and reminders are off (follower alarms are
+  close to the FDA's CGM secondary alarms, [Federal Register](https://public-inspection.federalregister.gov/2021-07860.pdf)).
+- **The unexplained-high prompt:** a checklist (site, tubing, ketones), never a dose, can be turned off; for a high
+  that isn't coming down after insulin on a set past day 1 ([PMC6154252](https://pmc.ncbi.nlm.nih.gov/articles/PMC6154252)).
+- **Silent hints:** sensor and set due the same day; a new time zone (the 780G's clock is set by hand and drives its
+  basal).
+- **The trend follows the pump** (its arrow, algorithm and arrow style), Sukrara's as the fallback.
+
+## Live Update, the chip, Android 16, the Mac menu bar
+
+- **Android 17 Live Update card (A, the header in text):** glucose first, then active insulin labelled with its rate
+  (`2.4u` / `0.85u/h`), then slot 2: a state that ends is a live countdown (`TimeDifference.forTimer`, "Sport ends
+  in", "Resumes in"), one with no end a stopwatch ("Paused for", "Stopped for"); old pump data `2.4u` / "22m ago", none
+  `--` / "No pump data". Colours from Android's semantic styles (danger red for a stop, info blue for sport).
+- **A state of an hour or more:** the `1:12:03` chronometer, driven by Android's own timer (no app-side ticking).
+- **The chip, the status bar and the Mac's menu bar:** glucose alone by default; a setting adds active insulin
+  ("124 2.4u").
+- **Android 16 (no metrics card):** active insulin beside the glucose with a clean separator ("124 → · 2.4u"); a
+  second line only during something special (a pause, a stop, a mode, a bolus); no time in range, no rate.
+- **TalkBack** reads the metrics' words as written (MetricStyle strips spans): labels are phrases, every label in
+  `MetricLabelFitTest`; room measured at run time (`MetricRoom`): insulin never gives way.
+- Found on the way, not decided: on Android 16 people without a pump see none of the card's slots in the Live Update.
+
+## Settings
+
+| Where | Row | Options · default | Mirrored |
+|---|---|---|---|
+| Pump › Active insulin | *Shape* | drop · cookie (tiles drawn by the renderer, with a "How to read it" grid: active insulin across, the pump's delivery down) · drop | no (a person's own look) |
+| Pump › Active insulin | *Automatic corrections* | on ("Counted in the rate") · off ("Basal only"); the summary uses the pump's word (SMBs, automatic boluses, auto corrections); hidden where the pump can't separate them · on | yes |
+| Pump › Active insulin | *Time counted* | 15 min · 30 min · 1 h · 30 min | yes |
+| Pump › Active insulin | *Full at* | twice your usual (the value shown) · a fixed rate (NumberDialog, u/h, step 0.05; shows her usual and the pump's maximum, or that the source doesn't send it; pre-filled with twice usual) · twice usual | yes |
+| Pump | *Sets I use*, *A new set is*, set reminders | above | no |
+| Pump | Insulin left and battery show | both (units first) · units · time · time first | yes |
+| Pump | *Mode names* | the system's word, short; renamable per mode | yes |
+| Chart › Pump states on the line | *Show icons*, then one switch per kind | all on | yes |
+| Chart | bands per state | as the bands table | yes |
+| Chart | insulin flowing as a line | off | yes |
+| Treatments on the graph | the mute line | off for pump users (set when a pump is linked) | yes |
+| Metrics beside the value | time in automation as a ring kind | available, not a default | yes |
+| Status bar & notification (Android) · Menu bar (Mac) | active insulin beside the glucose | off | no |
+| Alerts › Alert sources | pump · official app · Sukrara · a mix, with presets | asked in setup | no |
+| Alerts | the unexplained-high prompt | on | — |
+| Following | pump alarms that sound | delivery stopped, flow blocked, no insulin on; device status, reminders off | no |
+
+Every row goes in THE schema (`contracts/settings/settings.json`, then `tools/settings/gen.py`). The first-run
+question *Do you use an insulin pump?* sets the pump defaults.
+
+## Followers and the protocol: in the first implementation
+
+The Mac follows the phone through the sharing protocol, followers are the gap every vendor leaves (CareLink Connect
+logs out at night, Omnipod 5 has no follower), and a protocol format is the costliest thing to change twice.
+
+- **A `pump` event**, replaceable like the source status, sent on change and with the heartbeat (≈ 0.5 kB): the model
+  family (never a serial), the source and where the algorithm runs, the data's own time; active insulin {amount, time,
+  what it counts}; automation and delivery state; the temporary mode (kind, name, value, start, expected end); each
+  part {value, time}; and, for the shape, **the reported basal rate {u/h, time} and her usual (u/h)**, because the
+  5-min delivery rows carry only delivered units and a follower who joined today lacks 7 days of history.
+- **Delivery per 5 min in the hour chunks** beside the readings (state, why, units given automatically), so history
+  requests, backfill and the Bluetooth backlog carry it; the active-insulin series rides the same way.
+- **Modes and part changes** as entries; **boluses stay treatments** with the pump as origin, programmed and delivered,
+  the extended part, how it ended, unconfirmed.
+- **Pump alarms** through the alert event as new kinds (delivery stopped, occlusion, insulin low / empty, battery,
+  automation exit…), fire and clear; each follower's settings decide the sound.
+- **Rules:** one sharing-format version (and the treatment format's) in Android and the Mac together; pump data
+  keeps its own time (a follower strikes it separately from glucose); only the first Sukrara to get the data shares
+  it; the mirrored settings above follow *Settings from: Wearer*. Out: pump settings, serials.
+- **Shapes** follow the OGS proposal in [53](53-more-pumps.md) §5.3 (`pump`, `delivery`, `mode`, `part`), so the
+  format doesn't fork the open standard. The Garmin watch payload gains active insulin (with its age) and the mode.
+
+## Help and guides
+
+The card now holds many marks, so the app gets a guide and a new-user banner that suggests it
+([#303](https://github.com/mauriciabad/sukrara/issues/303)). Its rules: a ring ends, a filled square doesn't; the
+fill means active insulin and the state shows on the shape only when it's alone; an octagon is not normal operation;
+pills only for actions; colours (blue insulin, violet less insulin, amber more insulin, red stop, grey paused /
+limited) never alone.
+
+## In Sukrara
+
+The pump round isn't built yet: [54](54-pump-implementation-plan.md) is the plan, and this section records what lands
+as its milestones do. Already in Sukrara from the MiniMed work (#216): doses written exactly as dosed, the pump's arrow
+style (#295), CareLink's history in *Import history*. The drawing reference is the prototype in the backup (`proto/macos/Sources/SukraraGraph/Pump*.swift`),
+ported, never copied in as is.
+
+**Goes in** (all of the above): the shape (drop / cookie) with the log fill and the rate; the slot model with ring /
+square and two overrides; the active-insulin area, the floor line, the bands with blend modes and the dot screen;
+alert icons on the treatment row; the badge stack and the dent; the parts model with set types; the mode table; the
+ball-pile and meal-size icons; pills only for actions; Live Update A; the settings; the `pump` event and delivery
+rows; the help guide.
+
+**Discarded, with the reason:**
+
+| Discarded | Why |
+|---|---|
+| A ring for active insulin (÷ 6u), a time-since-dose ring, a "runs out at" time | active insulin has no natural 100 %; a 780G's corrections keep a time ring full; Sukrara would be computing |
+| The quiet disc with a mode-tinted face; violet or grey fills for modes | the fill now means active insulin everywhere (round 13) |
+| Rails (top, bottom, ring, bar), drips, a gauge, a rounded square | the drop's point says "going in" in one layer; rails are clockwise shares like every ring; drips plus the rate were too much data |
+| √ fill and a flat fill | the log curve keeps 4, 8 and 12.6u apart |
+| The two-row lane, Medtronic's tails, dots under the line, an active-insulin panel, pump insulin as treatments | the owner picked the area from the pump's numbers; tails pile up, dots vanish, treatments flood the chart and the slot |
+| A modelled active-insulin curve | a model disagreed with the pump's own number on the real day; a gap stays a gap |
+| Blue dashes for the pump holding basal | they read as insulin going in |
+| A pill carrying every pump state (holding, sport, suspended, old data, bolus progress, limited, manual) | pills are only for actions; the slots and the shape say the rest |
+| A phone-slash link-lost mark | a pump-run system backfills; a phone loop's real effect is *automation limited* |
+| Teal, the double chevron and the lightning bolt for more insulin | the owner picked the rocket in amber; the chevron reads as a rising trend, the bolt is the charging battery |
+| The mode's word replacing its value in the slot | the owner wants the value ("150", "+35%") when set |
+| A dashed target line across the plot | the band and the slot already say it; the plot holds the readings |
+| Hatching, edge lines or tinting only the curve for bands | busy, read as hour lines, muddy in dark mode |
+| Live Update B (named) and C (state in the title); the title from 1 h | A is the header in text; Android's own chronometer counts long states |
+| The chip with a stop icon or always "124 2.4u" | the icon hides the trend; the pair breaks in mmol/L and beside a second chip (it stays a setting) |
+| The plaster, outline circles and twisted tubes as the set icon | read as the sensor's ring, "∞" or "oa" |
+
+## Decisions for the owner
+
+None open. One detail is being drawn now:
+
+- **TODO (round 17):** the extended and regular bolus in slot 2 (place in the priority order, words, whether a normal
+  bolus takes the slot), the floor-line stretch's look, the shape's progress band alongside it, and the meal-size
+  icons. To be filled in from the round-17 handoff.
+
+## Research
+
+What the rounds found, kept here so nothing lives only in the artifact. Neutral about other apps: each is described
+as it is, with its source. **Screenshots of other apps are never committed**: each row names its file in the backup's
+`artifact/img/<name>.webp` (public app-store listings, vendor guides and open-source docs, cropped).
+
+### What other apps show for active insulin
+
+Every vendor shows **a number beside the glucose at ¼–⅓ of its size**; only the loops draw a curve, because their
+number goes negative. No study finds a curve works better.
+
+| What counts | System | Below 0 | Label |
+|---|---|---|---|
+| boluses only (auto corrections by inference; active insulin time 2–3 h, set by the person) | 780G ([Medtronic](https://www.minimed.com/en-us/support/product-support/780g/adjusting-active-insulin-time)) | — | Active insulin · Insulina activa |
+| delivered basal + boluses; Activity raises it | Omnipod 5 | shown as 0 | IOB (also in Spanish) |
+| basal above / below the profile + every bolus | Control-IQ ([Tandem](https://www.tandemdiabetes.com/hc/en-us/articles/1500011432222-Insulin-on-Board-IOB-with-Control-IQ-)) | clamped to 0, even at −6 u | Insulin on board · Insulina activa |
+| calculator boluses only, not on the home screen | CamAPS FX | — | Active insulin |
+| net of the scheduled basal | Loop, Trio, AAPS, twiist ([LoopKit](https://github.com/LoopKit/LoopKit/blob/dev/LoopKit/InsulinKit/DoseEntry.swift), [AAPS](https://github.com/nightscout/AndroidAPS/blob/master/plugins/main/src/commonMain/kotlin/app/aaps/plugins/main/iob/iobCobCalculator/IobCobCalculatorPlugin.kt)) | yes | Active insulin · IOB |
+
+People run into it: "phantom IOB" on Omnipod 5 ([FUDiabetes](https://forum.fudiabetes.org/t/omnipod-5-keep-tweaking-or-reset/15567));
+automatic corrections missing from Omnipod 5's IOB (a 2026 review); an IOB that stayed after a set came off (t:slim);
+a pump at 1.6 u while Nightscout said 0.34 ([#273](https://github.com/pazaan/600SeriesAndroidUploader/issues/273));
+Tandem users asking for "IOB" at a glance; Omnipod 5 caregivers with no live IOB. Educators use it to size carbs for
+a low, avoid stacking, and prepare for exercise ([PANTHER](https://www.adces.org/docs/default-source/panthertools/panther-tool_omnipod5_v01-23a126c3b7-afb4-452d-ab0f-c81d47fcf112.pdf?sfvrsn=6cd96d59_3),
+[PMC12368368](https://pmc.ncbi.nlm.nih.gov/articles/PMC12368368), [diaTribe](https://diatribe.org/issues/55/thinking-like-a-pancreas),
+[Scheiner](https://integrateddiabetes.com/Articles/insu/iob%20article%20for%20diatribe.pdf),
+[EASD/ISPAD](https://pmc.ncbi.nlm.nih.gov/articles/PMC11732933/)); counted isn't absorbed when a set fails
+([UCSF](https://diabetesteachingcenter.ucsf.edu/content/ketones-and-insulin-pumps)). A third-party IOB is wrong for a
+combo bolus ([carelink-bridge #219](https://github.com/NovaLux12/carelink-bridge/issues/219)); a gap stays a gap
+([xDrip4iOS PR #747](https://github.com/JohanDegraeve/xdripswift/pull/747)). Gauges need a real range
+([Apple HIG](https://developer.apple.com/design/human-interface-guidelines/gauges),
+[Wear OS](https://developer.android.com/reference/androidx/wear/watchface/complications/data/RangedValueComplicationData)).
+
+| App | What it shows | Source | Picture |
+|---|---|---|---|
+| MiniMed app (iOS 1.4) | "Active insulin 0.3 U" under the value and its age, a third of its size | [App Store](https://apps.apple.com/gb/app/id6759810766) | `minimed-app-home` |
+| CareLink Connect (follower) | "0.5 U Active Insulin" beside the SmartGuard shield; "Now" for freshness | [App Store](https://apps.apple.com/gb/app/id1467892577) | `carelink-connect-home` |
+| Omnipod 5 (Android) | a small "IOB 0.15 U" above the glucose; dashes when the pod can't be reached | [guide p.43](https://www.omnipod.com/sites/default/files/Omnipod-5_User-guide-1-0.pdf) | `omnipod5-android-dashboard-cgm` |
+| Omnipod 5, no CGM | IOB becomes the big ring, "INSULIN ON BOARD 0.15 Units" | [guide p.40](https://www.omnipod.com/sites/default/files/Omnipod-5_User-guide-1-0.pdf) | `omnipod5-android-dashboard-iob-ring` |
+| Omnipod 5 in Spain | keeps "IOB 6,7 U" with a decimal comma | [caregiver guide p.7](https://www.omnipod.com/sites/default/files/caregiver_guide_omnipod_5_sensor_agnostic_mgdl_es_es.pdf) | `omnipod5-android-dashboard-spanish` |
+| Omnipod 5 (iPhone) | "IOB 3.1 Units" and the last bolus above the glucose | [iPhone guide p.34](https://www.omnipod.com/sites/default/files/Omnipod-5_iPhone-User-Guide_US_English.pdf) | `omnipod5-iphone-home` |
+| Tandem Mobi app | insulin-blue "Insulin On Board 0.2 u" right of the value; "Refreshed just now" | [App Store](https://apps.apple.com/us/app/id6449297027) | `tandem-mobi-app-dashboard` |
+| t:slim X2 (Spanish) | "INSULINA ACTIVA 3.4 u" during an automatic bolus; negatives as 0 | [guide 7.4](https://www.novalab.es/sites/novalab/files/2022-08/guia-de-usuario-tandem-tslim-x2-control-iq-version-7.4.pdf) | `tslim-x2-pump-home-spanish-autobolus` |
+| t:slim X2, no Control-IQ | units and the time it still acts, "0 u 0:00 min" | [guide 7.6 p.177](https://nzmsdiabetes.co.nz/wp-content/uploads/2022/02/AW-1008704_B-User-Guide-tslim-X2-Control-IQ-7.6-mmolL-eng-International-Artwork-Web.pdf) | `tslim-x2-pump-cgm-lock-iob-time` |
+| Medtrum EasyFollow | a follower of several people: glucose, basal, active insulin in columns | [App Store](https://apps.apple.com/gb/app/id1265790410) | `medtrum-easyfollow-remote-view-list` |
+| AnyDANA-i | "Active Insulin –" when there is none | [App Store](https://apps.apple.com/gb/app/anydana-i/id1420993710) | `anydana-i-home` |
+| twiist | an Active Insulin chart under the glucose; its guide explains negatives | [guide p.61](https://cdn.prod.website-files.com/67164332519656a0334c6701/6ae0a5228e0ea3a41aa31c94_DKPI-09233-001-EN-E%20Twiist%20User%20Guide%20Rev%201.19.pdf) | `twiist-app-home-active-insulin-chart` |
+| AndroidAPS | a "-0.48 U" chip; a tap splits bolus, basal and total IOB | [AAPS docs](https://github.com/openaps/AndroidAPSdocs/blob/master/docs/EN/DailyLifeWithAaps/AapsScreens.md) | `aaps-iob-chip-and-split-dialog` |
+| AndroidAPS | the optional IOB panel under the graph | same | `aaps-iob-graph-panel` |
+| Loop | the Active Insulin chart at −0.27 U after a suspend | [LoopDocs](https://loopkit.github.io/loopdocs/setup/displays/) | `loop-active-insulin-chart-negative` |
+| Trio | a syringe "0.3 U" under the ring; IOB decay in a lower panel | [Trio docs](https://triodocs.org/usage/interface/) | `trio-home-light` |
+| Nightscout | the "IOB 6.76U" pill; "---U" when missing; a device IOB only if under 30 min old | [LoopDocs](https://loopkit.github.io/loopdocs/nightscout/overview/) | `nightscout-web-iob-pill` |
+| Gluroo | a split pill: its own estimate plus the pump's correction | [manual](https://gluroo.com/user-manual/) | `gluroo-app-header-iob-pill` |
+| Nightguard | "-0.26U" in the top-right column | [App Store](https://apps.apple.com/us/app/nightguard/id1116430352) | `nightguard-ios-main` |
+| Trio (bug) | "IOB -0 U", a rounding state, fixed in PR #1731 | [Trio #479](https://github.com/nightscout/Trio/issues/479) | `trio-hud-negative-zero-iob-bug` |
+| MiniMed Mobile, Apple Watch | "0.05 U Active Insulin" under the shield | [App Store](https://apps.apple.com/gb/app/id1464664725) | `minimed-mobile-applewatch` |
+| AndroidAPS notification | "133 Δ-3 … IOB: 3,23U COB: 29g" in one line | [AAPS docs](https://github.com/openaps/AndroidAPSdocs/blob/master/docs/EN/RemoteFeatures/AndroidAuto.md) | `aaps-android-status-notification` |
+| Nightscout Follow (iOS) | lock-screen "IOB 2.10" and a Live Activity "2.10 U IOB" | [App Store](https://apps.apple.com/ch/app/nightscout-follow/id6812037405) | `nightscout-follow-ios-lockscreen-liveactivity` |
+| Trio Live Activity | slots for IOB, COB and the last loop | [Trio docs](https://triodocs.org/configuration/settings/notifications/live-activity/) | `trio-live-activity-lockscreen` |
+| GlucoDataHandler | "💉 0.00 U" on widgets; Wear OS complications "💉1.40" | [GitHub](https://github.com/pachi81/GlucoDataHandler) | `glucodatahandler-android-widgets`, `glucodatahandler-wearos-complications` |
+| LoopFollow, Apple Watch | a syringe "2.2 U"; blank after 15 min without data | [docs](https://loopfollowdocs.org/setup/apple-watch/) | `loopfollow-applewatch-glucose` |
+| AndroidAPS Garmin face | a small "iob 6.2" under the delta | [AAPS docs](https://github.com/openaps/AndroidAPSdocs/blob/master/docs/EN/Getting-Started/Watches.md) | `aaps-garmin-watchface` |
+| LoopFace (Garmin) | an icon row: syringe 2.5U, carbs 35g, basal 120 % | [loopface.app](https://loopface.app/) | `loopface-garmin-watchface` |
+| GlucoseBar (Mac) | the menu bar: glucose, delta, IOB 1.5 U, COB, eventual | [site](https://glucosebar.t1d.tools/) | `glucosebar-mac-menubar-iob` |
+
+Also seen: xDrip+ reads IOB from notifications (Omnipod 5 "IOB: x U" in the title; MiniMed Mobile EU "Active
+Insulin" + "1.234 U" as separate views, [UiBasedCollector](https://github.com/NightscoutFoundation/xDrip/blob/master/app/src/main/java/com/eveningoutpost/dexdrip/services/UiBasedCollector.java));
+Nightscout Menu Bar shows Loop data on the Mac ([GitHub](https://github.com/adamd9/Nightscout-MacOS-Menu-Bar)).
+
+### Delivery, automation and modes on the chart
+
+Every pump app gives automatic insulin **a lane or a band, never a marker per dose**; automatic doses are drawn
+smaller or different from the person's own; the automation state runs along the time axis. Where every SMB is a
+labelled mark (Nightscout) the chart fills with labels.
+
+| App | What it shows | Source | Picture |
+|---|---|---|---|
+| MiniMed 780G pump | auto basal as a magenta band, auto corrections as blue bars along the top, boluses as vials; a temp target as runners | [user guide p.194](https://www.medtronic-diabetes.com.au/sites/default/files/MiniMed-780G-System-User-Guide.pdf) | `minimed780g-pump-graph-autobasal-autocorrection` |
+| MiniMed app (Flex, iOS 1.4) | a lane under the curve: pink auto-basal blocks, blue auto-correction bars | [App Store](https://apps.apple.com/gb/app/id6759810766) | `minimedapp-ios-home-shield-graph-autocorrection-bars` |
+| CareLink Connect (follower) | the temp target as a runner with a green band | [App Store](https://apps.apple.com/gb/app/id1467892577) | `carelinkconnect-ios-follower-graph-bolus-temptarget` |
+| Tandem Mobi (iOS 3.6) | a bottom basal lane with 5-minute stripes and rate labels; bolus drops with units | [App Store](https://apps.apple.com/gb/app/id6758737652) | `tandemmobi-ios-dashboard-basal-lane-bolus-drops` |
+| Tandem Mobi | "Control-IQ: Active" with the exercise icon in the status line | same | `tandemmobi-ios-dashboard-exercise-autobolus-basal` |
+| t:slim mobile app | a basal lane and a bolus drop | [App Store](https://apps.apple.com/gb/app/id1455916023) | `tslim-mobileapp-ios-dashboard-basal-lane` |
+| t:slim X2 pump | a red band where Control-IQ delivered 0 u/h | [guide 7.10 p.344](https://assets.ctfassets.net/k5s5iz8jouwn/U5gMWtJ8OGjKmNpuegCe0/8990943748f4f0429188065acdc62095/technical-user-guide-tandem-mobi-control-iq-7-10-mmolL-en-AW1020183.pdf) | `tslimx2-pump-graph-red-band-zero-delivery` |
+| CamAPS FX | delivered insulin as a stepped line on its own u/h axis, usual basal dotted, an auto-mode bar on top; Boost and Ease-off shaded | [manual p.43](https://s3-eu-west-1.amazonaws.com/camdiab.user.manual/user_manual_fx_mmoll_commercial.pdf) | `camapsfx-app-landscape-graph-delivered-insulin-boost-easeoff` |
+| CamAPS FX (iOS) | green home while auto mode is on; Boost and Ease-off buttons | [App Store](https://apps.apple.com/gb/app/id6504254394) | `camapsfx-ios-home-automode-boost-easeoff` |
+| Omnipod 5 | a purple Automated row; red where the algorithm paused, orange at max basal | [tech guide p.144](https://www.omnipod.com/sites/default/files/Omnipod-5_Tech-Guide-SoC_United-Kindgom_English.pdf) | `omnipod5-app-graph-automation-row-paused-maxbasal` |
+| Omnipod 5 | the 5-minute doses only in History › Auto Events | [tech guide p.154](https://www.omnipod.com/sites/default/files/Omnipod-5_Tech-Guide-SoC_United-Kindgom_English.pdf) | `omnipod5-app-history-auto-events-5min-microdoses` |
+| Omnipod 5 (iOS) | "Activity is ON", its time left and Cancel Activity | [App Store](https://apps.apple.com/us/app/id1528575090) | `omnipod5-ios-activity-mode-on-cancel` |
+| Trio | a basal strip hanging from the top, SMBs as tiny labelled triangles, IOB below | [Trio docs](https://triodocs.org/usage/interface/) | `trio-ios-graph-basal-strip-smb-triangles` |
+| LoopFollow | basal fill from the bottom, scheduled dashed, SMBs as small triangles | [repo](https://github.com/loopandlearn/LoopFollow) | `loopfollow-ios-main-smb-triangles-basal-fill` |
+| AndroidAPS | basal under the low line, scheduled dashed, SMBs as fixed-size triangles | [AAPS docs](https://androidaps.readthedocs.io/en/latest/DailyLifeWithAaps/AapsScreens.html) | `aaps-android-home-status-row-iob-basal-graph` |
+| Nightscout | a basal band on top, every SMB a labelled circle on the curve | [docs](https://nightscout.github.io/clinicians/setup/) | `nightscout-web-pills-basal-band-smb-clutter` |
+| iLet | a separate Insulin Delivery bar chart; meal announcements | [App Store](https://apps.apple.com/us/app/id1553486890) | `ilet-ios-insulin-delivery-chart-meal-announce` |
+| twiist | Active Insulin and Insulin Delivery charts stacked | [App Store](https://apps.apple.com/us/app/id6739071031) | `twiist-ios-dashboard-active-insulin-insulin-delivery` |
+| Loop | an override in the status line with "until 10:30 AM", tap to edit | [LoopDocs](https://loopkit.github.io/loopdocs/setup/displays/) | `loop-status-row-states` |
+
+Code that draws it, for reference: AAPS basal under the low line (`GraphData.kt`, `PrepareBasalDataWorker.kt`), SMB
+triangles (`BolusDataPoint.kt`); Trio's basal strip (`BasalChart.swift`), bolus triangle 5 + 1.8 × U
+(`InsulinView.swift`); LoopFollow's 35 % basal fill (`BGChartView.swift`); Nightscout's top-quarter basal band
+(`renderer.js`) and bolus circles r ∝ √U; Tidepool's automated basal `#00B2C3` and interrupted boluses as delivered +
+undelivered. Mode usage: 780G users leave SmartGuard under once a week ([n = 7,499](https://pubmed.ncbi.nlm.nih.gov/38377317/));
+CamAPS Ease-off starts 60–90 min early; Tandem advises Sleep nightly; the 780G's Temp Target is used before sport and
+after paracetamol ([Medtronic FAQ](https://www.minimed.com/en-us/support/product-support/780g/faq),
+[Bradford NHS](https://www.bradfordhospitals.nhs.uk/wp-content/uploads/2022/09/MINIMED-780G-SYSTEM-MANAGING-EXERCISE_MMOL.pdf)).
+AAPS's old yellow temp target clashed with high-glucose yellow ([AAPS 3.2](https://androidaps.readthedocs.io/en/3.2/DailyLifeWithAaps/AapsScreens.html)):
+modes take colours glucose doesn't, and never colour alone ([WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)).
+
+**Choosing the lane on a real 780G day** (CareLink's last 24 h, anonymised, every option drawn by the renderer): two
+rows read best of the lanes (on one scale the tiny auto-basal doses sink to a comb; in their own row the pump giving
+no basal for an hour before a low showed plainly); Medtronic's tails pile into one mass; dots vanish and show nothing
+for basal-only pumps; pump insulin as treatments made a solid run of ▼ and put a 0.2u auto correction in the
+last-treatment slot; over 24 h the 5-min lane becomes a comb. The owner picked active insulin under the curve, from the
+pump's numbers, with the floor line for what the area can't show.
+
+### A bolus in progress
+
+About 1.5 u/min on the 780G (standard speed), Omnipod 5 and Medtrum; the t:slim gives 2.5 u in 1 min 45 s. Only an
+app holding the pump's connection sees units go in: no cloud carries it (CareLink, Tandem Source, Glooko), Nightscout
+has only a `bolusing` flag, AAPS's local broadcast has `progressPercent` ([53](53-more-pumps.md) §3.2). From the cloud:
+"Bolus 6u started 18:58", then the delivered amount; a stopped bolus keeps delivered and not delivered (as Tidepool
+draws it).
+
+| App | What it shows | Source | Picture |
+|---|---|---|---|
+| Omnipod 5 | "Approx. 1.8 U of 3 U delivered", a bar, CANCEL; IOB in a ring below | [tech guide p.230](https://www.omnipod.com/sites/default/files/Omnipod-5_Tech-Guide-SoC_United-Kindgom_English.pdf) | `omnipod5-app-bolus-in-progress` |
+| Omnipod 5 | an extended bolus: delivered of total and the time remaining | [tech guide p.231](https://www.omnipod.com/sites/default/files/Omnipod-5_Tech-Guide-SoC_United-Kindgom_English.pdf) | `omnipod5-app-extended-bolus-in-progress` |
+| Trio | "Bolusing 0.05 of 0.2 U", a bar and an X | [Trio docs](https://triodocs.org/usage/interface/) | `trio-ios-bolus-in-progress-banner` |
+| Tandem Mobi | "Bolus in Progress 0.8 u, Control-IQ"; a 10 s cancel window | [App Store](https://apps.apple.com/gb/app/id6758737652) | `tandemmobi-ios-status-bolus-in-progress-controliq` |
+| t:slim X2 pump | an automatic correction delivering, "Control-IQ: 2.533 u" | [guide 7.10 p.344](https://assets.ctfassets.net/k5s5iz8jouwn/U5gMWtJ8OGjKmNpuegCe0/8990943748f4f0429188065acdc62095/technical-user-guide-tandem-mobi-control-iq-7-10-mmolL-en-AW1020183.pdf) | `tslimx2-pump-autocorrection-bolus-in-progress` |
+
+### Care: parts, reminders, rotation
+
+Every app shows the same four things (the set's or pod's age, insulin left, battery, the sensor's days); vendor apps
+on a status page, AAPS, Trio and Nightscout on the home screen with a warning colour; rotation apps add a body map.
+
+| App | What it shows | Source | Picture |
+|---|---|---|---|
+| CareLink Connect (follower) | the pump battery, units left, the sensor's battery and days | [App Store](https://apps.apple.com/gb/app/id1467892577) | `carelinkconnect-ios-follower-device-status` |
+| MiniMed app (Flex) | set 7d, 300U, battery 7d, sensor 14d: the set's age | [App Store](https://apps.apple.com/gb/app/id6759810766) | `minimedapp-ios-devices-set-reservoir-sensor-days` |
+| MiniMed Mobile | pump and sensor connection, battery, units, sensor days | [App Store](https://apps.apple.com/gb/app/id1464664725) | `minimedmobile-ios-pump-status-reservoir-battery-sensor` |
+| MiniMed 780G pump | reservoir in 7 steps, sensor-life calendar icons | [user guide p.70](https://www.medtronic-diabetes.com.au/sites/default/files/MiniMed-780G-System-User-Guide.pdf) | `minimed780g-pump-status-icons-reservoir-sensorlife` |
+| Omnipod 5 | yellow CHANGE POD SOON at 12 h, red at 6 h, red LOW POD INSULIN under 5 U | [tech guide p.55](https://www.omnipod.com/sites/default/files/Omnipod-5_Tech-Guide-SoC_United-Kindgom_English.pdf) | `omnipod5-app-podinfo-change-pod-low-insulin-banners` |
+| Omnipod 5 (iOS) | the Pod sheet: 27 U left, expires tomorrow | [App Store](https://apps.apple.com/us/app/id1528575090) | `omnipod5-ios-pod-status-insulin-left-expiry` |
+| AndroidAPS | cannula 5d18h in red, insulin, sensor, battery, each with Prime/Fill or Add | [AAPS docs](https://androidaps.readthedocs.io/en/latest/Getting-Started/Screenshots.html) | `aaps-care-status` |
+| AndroidAPS | Prime/Fill records a site and a cartridge change with the time | same | `aaps-site-change-entry` |
+| Trio | "50+ U" and 2d 0h of pod life | [Trio docs](https://triodocs.org/usage/interface/) | `trio-ios-pump-reservoir-pod-life` |
+| Medtrum EasyFollow | "Delivering Basal 2d 22h 23m left", basal rate, IOB, last bolus, units | [App Store](https://apps.apple.com/gb/app/id1265790410) | `medtrum-easyfollow-ios-follower-pump-basal-reservoir-patch-left` |
+| SiteBuddy | a ring with the set's time left, the site on a body map | [App Store](https://apps.apple.com/us/app/sitebuddy-site-rotation/id6832300828) | `sitebuddy-current-site` |
+| OmniSite Tracker | the recommended next site and a body map | [App Store](https://apps.apple.com/us/app/omnisite-tracker/id6757655359) | `omnisite-body-map` |
+
+Pump defaults: 780G set-change reminder in days, low reservoir 5–50 U, the SmartGuard exit can't be silenced; Omnipod 5
+pod expiry 1–24 h (default 4 h), beeps hourly after 72 h and every 5 min after 79 h, low reservoir default 10 U;
+t:slim site reminder 3 d, low 20 U. AAPS status lights: cannula 48 / 72 h, reservoir 80 / 10 U, battery 51 / 26 %;
+Nightscout's CAGE / IAGE 44 / 48 / 72 h, reservoir 10 / 5 U ([setup variables](https://nightscout.github.io/nightscout/setup_variables/));
+LoopFollow alarms for not looping, reservoir, battery, cannula and missed boluses ([docs](https://loopfollowdocs.org/setup/lf-features/)).
+Extended set and reservoir: [MiniMed](https://www.minimed.com/en-us/products/infusion-sets/extended-infusion-set),
+[every MiniMed set](https://www.minimed.com/en-us/products/infusion-sets), the reminder notice for Extended users
+([Medtronic AU](https://www.medtronic-diabetes.com.au/support/guides-and-manuals/infusion-sets/guides)),
+[changing it](https://www.minimed.com/content/dam/documents/en-us/MiniMed-780G-system-Changing-the-Medtronic-Extended-infusion-set-with-Extended-reservoir.pdf).
+Other pumps' parts: [Tandem Mobi tubeless](https://www.tandemdiabetes.com/products/insulin-pumps/tandem-mobi-tubeless),
+[Beyond Type 1](https://beyondtype1.org/fda-clears-tubeless-tandem-mobi/), [MiniMed Fit](https://investors.minimed.com/2026-11-16-FDA-Clears-MiniMed-Fit-TM-Worlds-First-and-Only-Tubeless-Insulin-Pump-with-Up-to-Seven-Day-Wear-and-Zero-Interruptions),
+[LoopDocs: Omnipod](https://loopkit.github.io/loopdocs/pumps/omnipod/), [Medtrum FAQ](https://www.medtrum.com/supports/question),
+[diaTribe: Accu-Chek Solo](https://diatribe.org/diabetes-technology/fda-approves-accu-chek-solo-tubeless-patch-pump),
+[t:slim X2 and Mobi batteries](https://pmc.ncbi.nlm.nih.gov/articles/PMC13089864/). Rotation: lipohypertrophy with
+poor rotation ([JDST](https://journals.sagepub.com/doi/10.1177/19322968251319806)); [SiteCycle](https://github.com/ssabo/SiteCycle);
+the Insulin Site Guide ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC11307221/)).
+
+### Notifications
+
+The pump's app mirrors every pump alarm, alert and reminder, repeating each minute
+([MiniMed Mobile](https://www.minimed.com/en-us/support/product-support/780g/setup-minimed-mobile-app)). Candidates
+weighed:
+
+| Candidate | Who does it today | Verdict |
+|---|---|---|
+| Low and high glucose | the pump, mirrored by its app | the *Alert sources* question |
+| Set or pod change due | the pump and its app | quiet status on the badges; followers, Mac, watch |
+| Low reservoir, battery, occlusion, automation exit | pump alarms, a siren after 10 min | never rung again on the wearer; news for followers |
+| Sensor and set due the same day | nobody | a silent planning hint |
+| A high not coming down after insulin, set on day 2+ | the pump alarms only on a full blockage | the checklist prompt; studies catch 73–88 % at ~0.25 false a day ([PMC6154252](https://pmc.ncbi.nlm.nih.gov/articles/PMC6154252), [PMC5298734](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5298734/)) |
+| Ketones | clinic sick-day rules ([ISPAD 2022](https://endodiab.barnlakarforeningen.se/wp-content/uploads/sites/9/2024/10/Ch_13_Pediatric_Diabetes_-_2.pdf)) | inside the high prompt, and a log entry |
+| A new time zone | nobody | one prompt to set the pump's clock |
+| Pump data stopped arriving | Sukrara's no-data for glucose | its age, struck through; no new alarm |
+| A temp target before exercise | nobody | no: Sukrara can't see the plan |
+
+| App | What it shows | Source | Picture |
+|---|---|---|---|
+| Gluroo | a follower gets the pump's "PDM Low Battery 7 % left" | [App Store](https://apps.apple.com/us/app/id1560748689) | `gluroo-ios-follower-pump-reminder-notification` |
+| Gluroo | the Omnipod 5 mode in the header, "Site Expiring" in the log | same | `gluroo-ios-header-op5-automated-site-expiring` |
+| CareLink Connect (follower) | categories: Auto Mode, High, Low, Insulin Delivery Stopped, Device Status, Reminders | [App Store](https://apps.apple.com/gb/app/id1467892577) | `carelinkconnect-ios-follower-notification-categories` |
+| MiniMed Mobile | the pump's alert on the lock screen and the watch | [App Store](https://apps.apple.com/gb/app/id1464664725) | `minimedmobile-ios-lockscreen-alert-notification` |
+
+### Rings and reports
+
+Medtronic's report puts time in SmartGuard first (goal ≥ 85 %), then the dose split (bolus, auto correction, auto
+basal), set-change interval, and exits by reason
+([CareLink report](https://resources.cloud.medtronic-diabetes.com/sites/prd/files/documents/2022-04/Medtronic%20CareLink%20system%20report_Assessment%20and%20Progress.pdf)).
+An auto-correction share above 30 % hints at missed meal boluses
+([onboarding](https://resources.cloud.medtronic-diabetes.com/sites/prd/files/documents/2024-03/onboarding_protocol.pdf)):
+weekly, not a ring. Time in tight range suits automated delivery ([DT&T](https://journals.sagepub.com/doi/10.1089/dia.2023.0432));
+ADA 2026 asks for a one-page pump report ([Standards 7.9](https://diabetesjournals.org/care/article/49/Supplement_1/S150/163922/7-Diabetes-Technology-Standards-of-Care-in)).
+For the clinic report: total daily dose, the basal / bolus split, exits by reason; later, each meal's glucose at the
+bolus and 2 h after, and lows and highs by time of day.
+
+| App | What it shows | Source | Picture |
+|---|---|---|---|
+| CareLink report (780G) | time in SmartGuard, the dose split, set change every 3.0 days | [sample report](https://resources.cloud.medtronic-diabetes.com/sites/prd/files/documents/2022-04/Medtronic%20CareLink%20system%20report_Assessment%20and%20Progress.pdf) | `carelink-report-statistics` |
+| CareLink report (780G) | time in range bars, SmartGuard exits by reason | same | `carelink-report-tir-exits` |
+| CamAPS FX | auto-mode interruptions by reason | [App Store](https://apps.apple.com/gb/app/id6504254394) | `camapsfx-ios-statistics-automode-interruptions` |
+| AndroidAPS | total daily dose split into basal and bolus | [AAPS docs](https://androidaps.readthedocs.io/en/latest/Getting-Started/Screenshots.html) | `aaps-statistics-tdd` |
+| Medtrum EasyPatch | daily insulin as stacked bolus and basal bars | [App Store](https://apps.apple.com/gb/app/id1450356817) | `medtrum-easypatch-ios-daily-insulin-bolus-basal-bars` |
+
+### Loop for iOS
+
+Studied at 3.14.15 and its dev branch (code, LoopDocs, about 25 PRs and issues). Trio forked it; twiist is Tidepool's
+cleared version.
+
+**Take:** one status line, one state at a time, each naming its way out ("Insulin Suspended · Tap to Resume",
+`StatusTableViewController.swift#L757-L807`), at a fixed height; bolus progress as a filling ring ("Bolused 0.10 of
+5.65 U"; Loop's is a timer, `PodDoseProgressEstimator.swift`, so say when it's estimated); a result after the bolus
+("Delivered X of Y" for 10 s) and "Last Bolus" fading with age; manual boluses large and automatic ones small in a
+lane (dev `DoseChart.swift#L74-L132`); pump status quiet until a threshold (reservoir colours at 25 % and 10 %, units
+only when low, the pod-life bar only near the end, "50+ U"); freshness as a ring (6 and 16 min); no-data
+notifications scheduled ahead (20, 40, 60, 120 min); a scrub across all charts.
+
+**Avoid:** a delivery chart relative to the scheduled basal (dev drops it); automatic and manual boluses drawn the same;
+one-tap cancel; blocking dialogs for states; active insulin that counts a whole bolus before it's delivered; pump
+state missing from widgets, the Live Activity and Loop Caregiver; no haptics, no reduced motion, charts VoiceOver
+can't read; raw developer fields as event details.
+
+| Screen | What it shows | Source | Picture |
+|---|---|---|---|
+| Status screen | a HUD row, one status line, four stacked charts on one time axis | [LoopDocs](https://loopkit.github.io/loopdocs/setup/displays/) | `loop-status-normal` |
+| HUD | glucose, the loop ring (green to 6 min, yellow to 16, red), net basal, reservoir | same | `loop-hud-nominal` |
+| Pump HUD states | reservoir colours, Suspended, Manual Basal with the pod-life bar, No Data, No Insulin | same | `loop-pump-hud-states` |
+| Status line | one line, fixed priority, each naming its exit | same | `loop-status-row-states` |
+| Bolusing | "Bolused 0.10 of 5.65 U · Tap to Stop" with a ring | [LoopDocs](https://loopkit.github.io/loopdocs/faqs/omnipod-faqs/#can-i-cancel-a-bolus) | `loop-status-bolusing` |
+| Suspended | a greyed HUD, a resume reminder every 15 min, IOB below 0 | [LoopDocs](https://loopkit.github.io/loopdocs/) | `loop-suspended-resume-reminder` |
+| Pump screen | "Pod expires in 2 days 1 hour", "50+ U" | same | `loop-pod-settings-drilldown` |
+| Insulin Delivery chart | relative to the scheduled basal | [LoopDocs](https://loopkit.github.io/loopdocs/setup/displays/) | `loop-chart-insulin-delivery` |
+| Dev status | boluses as a lane inside Active Insulin; "Last Bolus" | [Loop dev](https://github.com/LoopKit/Loop/tree/dev/Documentation) | `loop-dev-status-iob-with-bolus-lane` |
+| Next-dev landscape | manual boluses large above, automatic small below, a now line | [#2695](https://github.com/LoopKit/Loop/issues/2695) | `loop-nextdev-iob-bolus-lane-landscape` |
+| Dev statistics | daily basal, automatic and manual bolus | [PR #2601](https://github.com/LoopKit/Loop/pull/2601) | `loop-dev-daily-insulin-stats-pr2601` |
+| Insulin Delivery screen | IOB and today's total, then the event history | [LoopDocs](https://loopkit.github.io/loopdocs/setup/displays/) | `loop-insulin-delivery-history` |
+| Predicted Glucose | each part of the forecast | same | `loop-predicted-glucose-screen` |
+| Uncertain delivery | a blocking dialog; the HUD says Comms Issue | [LoopDocs](https://loopkit.github.io/loopdocs/) | `loop-alert-unable-to-reach-pump` |
+| Loop Failure | scheduled ahead at 20, 40, 60 min | same | `loop-notif-loop-failure` |
+| Reservoir low | "Pump Reservoir Low · 9,85 U left" | same | `loop-notif-reservoir-low` |
+| Widgets | ring, glucose, net basal, eventual; no IOB, no bolus | [PR #2013](https://github.com/LoopKit/Loop/pull/2013) | `loop-widgets-home-medium-small` |
+| Live Activity | chart and an ordered row: IOB, COB, updated; no pump state | [PR #2191](https://github.com/LoopKit/Loop/pull/2191) | `loop-liveactivity-lockscreen-pr2191`, `loop-liveactivity-stale-pr2191`, `loop-dynamic-island-expanded-pr2191` |
+| Watch | the chart page with Active Insulin first; crown-to-bolus | [PR #2670](https://github.com/LoopKit/Loop/pull/2670), [LoopDocs](https://loopkit.github.io/loopdocs/operation/features/watch/) | `loop-watch-status-graph-page`, `loop-watch-spin-to-bolus` |
+| Loop Caregiver | charts and a timeline, no pump state at all | [LoopDocs](https://loopkit.github.io/loopdocs/nightscout/loop-caregiver/) | `loop-caregiver-main` |
+| Community proposal | a "Now" card with IOB, COB, basal "vs plan" | [PR #2621](https://github.com/LoopKit/Loop/pull/2621) | `loop-proposal-now-bolusing-pr2621` |
+
+### Live Update research
+
+Real emulator screenshots (Android 17.0 and 16 QPR2, a throwaway app, synthetic values) are in the backup's
+`liveupdate/out/` (`lu-A-*`, `lu-B-*`, `lu-C-*`, `lu-16-*`, `lu-chip-all-*`, `lu-es-labels-measured-light`). Found: a
+third of the MetricStyle card is about 94 dp (labels ≤ ~13 characters; Spanish *Sport ends in* → *Deporte, fin en*
+fits, *Deporte acaba en* doesn't; 12-hour `10:10 PM` is cut, `22:10` fits); `FixedFloat` units come out as
+"0.85u/h (u)", so values stay `FixedText`; `FORMAT_ADAPTIVE` cuts `1h 12m`; the chip shows its text whole only under
+7 characters (`124 2.4u` showed on the emulator; mmol/L breaks it); the coloured title is API 37 only. Other apps: the
+chip is always the glucose; AAPS 4.0 uses MetricStyle without pump state ([PR #5122](https://github.com/nightscout/AndroidAPS/pull/5122),
+lock-screen-only request [#5480](https://github.com/nightscout/AndroidAPS/issues/5480)); GlucoDataHandler's branch
+leaves IOB out ([PR #390](https://github.com/pachi81/GlucoDataHandler/pull/390)). Not proven: the always-on display,
+Android 17.1 (wider values), Samsung's Now Bar. Platform pages:
+[Live Update](https://developer.android.com/develop/ui/views/notifications/live-update),
+[MetricStyle](https://developer.android.com/develop/ui/views/notifications/metric-style),
+[TimeDifference](https://developer.android.com/reference/android/app/Notification.Metric.TimeDifference).
+
+### Everything the 780G sends, and where it goes
+
+From MiniMed Mobile's notification (≈ 1 min) and CareLink (≈ 1.5 min, 24 h) ([49](49-minimed.md)):
+
+| Data | From | The question | In Sukrara |
+|---|---|---|---|
+| Glucose | both; CareLink fills gaps and fixes the notification's estimated times | where am I? | as today; a CareLink 0 is no data |
+| Trend | the notification's arrow; `lastSGTrend` | where is it going? | the pump's arrow (1 / 2 / 3 arrows start at 1 / 2 / 3 mg/dL/min, Sukrara's ↗ ↑ ⇈) |
+| Active insulin | both, CareLink with its time | do I eat or wait? | the shape, the area; its age |
+| Boluses | `INSULIN` (programmed, delivered) | did I bolus? | read-only ▼ and rows; quiet highs like a logged dose |
+| Meals | `MEAL` | what did I eat with it? | ride on the bolus's ▼ ("6.5u · 55g" in the list) |
+| Automatic doses | `AUTO_BASAL_DELIVERY` every 5 min, `INSULIN` `AUTOCORRECTION` | is the pump doing something? | the rate, the area, the floor line; never a treatment |
+| SmartGuard, suspends | the shield; `therapyAlgorithmState`, `pumpBannerState` | is the pump in charge? | the floor line, slot 2 |
+| Reservoir | `reservoirRemainingUnits` | will it last? | the drop badge, at the pump's own threshold |
+| Set changes | the pump's history (rewind, tubing and cannula fills; live API unverified) | how old is my set? | the set badge, a mark, a row |
+| Fingersticks | the pump's BG entries | what did the meter say? | a hollow circle, never in time in range |
+| Clock changes | a time-change event | did my basal move? | a clock mark, the time-zone prompt |
+| Pump settings | CareLink reports | why did it warn there? | the Pump page only |
+| Pump battery | `pumpBatteryLevelPercent` | do I need an AA? | the battery badge (warns 8–10 h ahead, stops 30 min after) |
+| Phone battery, link | `conduitBatteryLevel`, `conduitInRange` | why did the data stop? | followers and the Mac: a status line |
+| Sensor | `sensorDurationHours`, `sensorState` | when do I change it? | the existing sensor badge; *Replace sensor* says "start it on your pump" |
+| Alarms | the alarm notifications; `lastAlarm`, `notificationHistory` | what beeped? | wearer: a row, no sound; followers by category |
+
+A real 14-day CareLink report confirms the lane (Medtronic's daily review draws auto basal as an area and corrections
+as bars), the dose split, that almost every bolus goes through the pump's calculator, that the pump rings its own low
+and high, that set changes and suspends are in the history and manual suspends happen daily, that clock changes are
+events, and that doses come in 0.025 u steps. Its CSV keeps automatic insulin only as a daily total
+([52](52-carelink-history.md)).
+
+### Where the data comes from, per pump
+
+| Pump | Path | Late by | Carries |
+|---|---|---|---|
+| MiniMed 780G | MiniMed Mobile's notification (Android) | ≈ 1 min | glucose, arrow, active insulin, the SmartGuard shield, suspend, status lines; no history |
+| MiniMed 780G | CareLink (both apps) | ≈ 1.5 min | 24 h of readings, active insulin, each bolus and auto correction, auto basal every 5 min, meals, states, alarms, reservoir, batteries, sensor; no set age, no live bolus |
+| Omnipod 5 | its app's notification | as posted | mode and "IOB: x U" |
+| Omnipod 5 | Glooko | ≈ 1 h | history |
+| Tandem | Tandem Source (tconnectsync) | ≈ 1 h | boluses, basal changes, fills, mode changes |
+| Tandem | a local link (pumpX2) | live | everything, but it takes the official app's only slot |
+| Medtrum | EasyFollow | ≈ 2 min | status with active insulin |
+| AAPS, Loop, Trio | Nightscout | 1–5 min | treatments, temp basals, SMBs, devicestatus |
+
+[53](53-more-pumps.md) §3 has every source in depth.
+
+### Entering data, and what Sukrara can't do
+
+- **Log in Sukrara:** carbs for a low (not in the pump); a pen dose while the pump is off or failing, as its own kind
+  (not in the pump's active insulin); long-acting insulin during a pump break; a site change the pump doesn't report
+  (optionally on a body map); ketones, exercise, illness, period, notes.
+- **Read-only, from the pump:** meal carbs and boluses; automatic insulin of every kind; *Rapid insulin* typed by hand
+  is gone while a pump is linked. Duplicates: the pump's record id with the source, and upload only what Sukrara created
+  ([cgm-remote-monitor #8780](https://github.com/nightscout/cgm-remote-monitor/pull/8780)).
+- **Later, with safeguards:** a live bolus fill from a local pump link (pumpX2, [28](28-insulin-pump.md) step B); site
+  rotation on a body map.
+- **Never:** see [The person's life](#the-persons-life). Bolus calculators are FDA class II
+  ([QRX](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpcd/classification.cfm?id=724)); Loop's remote bolus
+  needs an OTP and assumes delivery ([LoopDocs](https://loopkit.github.io/loopdocs/nightscout/remote-commands/)).
+
+### Real situations from a 780G export
+
+Four 12-hour windows from a real CareLink export, anonymised (no values here), drawn as today's card and the design:
+
+- **An evening of close boluses, a night high, the sensor lost:** close boluses share one label; no *Take insulin*
+  after insulin; the lost signal is a gap and an icon on the treatment row; a follower gets it as news.
+- **A new set, then insulin flow blocked twice, then highs:** each block is a red floor segment and a red pill until
+  insulin flows; exactly the unexplained-high prompt's case; followers alerted.
+- **A night low with sirens, then the automation asks for a fingerstick:** the carbs for the low belong in Sukrara;
+  Sukrara's low alerts would ring on top of the pump's (the *Alert sources* question); the exit shows as *automation
+  limited* with *Enter BG*.
+- **The battery runs out, then a new set:** a battery badge in warning from the pump's first warning, hours before
+  delivery stops; the red pill; the set badge resets.
+
+A sport afternoon with the pump off for an hour showed glucose rising for a reason today's card can't show: the
+reason for the bands.
+
+### Sources (round 1)
+
+[docs/49](49-minimed.md) ·
+[780G user guide (AU)](https://www.medtronic-diabetes.com.au/sites/default/files/MiniMed-780G-System-User-Guide.pdf) ·
+[780G user guide (US)](https://www.minimed.com/content/dam/documents/en-us/MiniMed-780G-system-user-guide-with-Guardian-4-sensor%20(2).pdf.coredownload.inline.pdf) ·
+[SmartGuard](https://www.minimed.com/en-us/support/product-support/780g/smartguard-technology) ·
+[MiniMed app home](https://www.minimed.com/en-us/support/product-support/minimed-app/minimed-app-home-screen) ·
+[Omnipod 5 tech guide (UK)](https://www.omnipod.com/sites/default/files/Omnipod-5_Tech-Guide-SoC_United-Kindgom_English.pdf) ·
+[Omnipod 5 SmartAdjust FAQ](https://www.omnipod.com/current-podders/resources/omnipod-5/faqs/smartadjust-technology) ·
+[Tandem Mobi guide 7.10](https://assets.ctfassets.net/k5s5iz8jouwn/U5gMWtJ8OGjKmNpuegCe0/8990943748f4f0429188065acdc62095/technical-user-guide-tandem-mobi-control-iq-7-10-mmolL-en-AW1020183.pdf) ·
+[Tandem Source data sharing](https://www.tandemdiabetes.com/support-center/software-and-apps/tandem-source/article/data-sharing-capability-tandem-source) ·
+[Control-IQ auto bolus](https://www.makingdiabeteseasier.com/ie/products-and-support/products/all-about-the-bolus-automatic-correction-bolus) ·
+[CamAPS FX manual](https://s3-eu-west-1.amazonaws.com/camdiab.user.manual/user_manual_fx_mmoll_commercial.pdf) ·
+[AAPS screens](https://androidaps.readthedocs.io/en/latest/DailyLifeWithAaps/AapsScreens.html) ·
+[AAPS SMB](https://androidaps.readthedocs.io/en/latest/DailyLifeWithAaps/KeyAapsFeatures.html) ·
+[Loop dosing strategy](https://loopkit.github.io/loopdocs/loop-3/settings/) ·
+[Loop displays v3](https://loopkit.github.io/loopdocs/loop-3/displays-v3/) ·
+[AAPS `enacted`](https://github.com/nightscout/AndroidAPS/issues/5249) ·
+[CareLink API research #303](https://github.com/NovaLux12/carelink-api-research/issues/303) ·
+[nocturne #5205](https://github.com/nightscout/nocturne/issues/5205), [#4835](https://github.com/nightscout/nocturne/issues/4835) ·
+[780G active insulin time 2 h vs 3 h](https://www.elsevier.es/es-revista-endocrinologia-diabetes-nutricion-english-ed--413-articulo-active-insulin-time-setting-in-S2530018025001076) ·
+[Time in tight range](https://journals.sagepub.com/doi/10.1089/dia.2023.0432) ·
+[diabetesforo 780G thread](https://diabetesforo.com/en/thread/4131/?page=2) (slow microdoses on long highs, alarms day
+and night, exits asking for a fingerstick) ·
+[Diabetes UK forum: SmartGuard at night](https://forum.diabetes.org.uk/boards/threads/smartguard-780g-troubles.122280/) ·
+[alarm fatigue and stopping AID](https://frontiersin.org/articles/10.3389/fendo.2023.1214975/full) ·
+[MiniMed Mobile reviews](https://apps.apple.com/us/app/minimed-mobile-us/id1533456796?see-all=reviews&platform=iphone) ·
+[Libre dual glucose–ketone sensor](https://abbott.mediaroom.com/2026-05-27-Abbott-secures-CE-Mark-for-worlds-first-dual-glucose-ketone-sensing-technology-for-people-with-diabetes) ·
+design: [visual variables](https://www.axismaps.com/guide/visual-variables), [glyph-based visualization](https://diglib.eg.org/items/3b3ce9b9-20ce-4f52-89f4-9254fa350458),
+[subitizing](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0074152),
+[Material 3 shapes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MaterialShapes),
+[watch gauges](https://developer.apple.com/videos/play/wwdc2022/10051/) · rate sources and every link of the rate
+window: the backup's `rate/HANDOFF.md`, condensed in [53](53-more-pumps.md) §3.
+
+### What round 1 proposed to build (kept for the record)
+
+Active insulin as the pump says it, with its age; the area under the curve from stored numbers with a floor line;
+pump insulin read-only, automatic doses never muting; care as quiet status stacked on the sensor badge; one new
+prompt (the unexplained high); logging what the pump doesn't know; a bolus live only where the source is live. Two
+round-1 ideas were replaced: the quiet disc (now the shape) and the pill carrying the pump's state (now slots, pills
+only for actions).
