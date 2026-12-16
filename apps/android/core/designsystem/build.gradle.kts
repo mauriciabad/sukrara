@@ -52,3 +52,6 @@ tasks.withType<Test>().configureEach {
         ).withPropertyName("moduleKotlin")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// FlowGallery draws every map on a few large sheets, in two languages: more than a test process has by default (512 MB)
+tasks.withType<Test>().configureEach { maxHeapSize = "1536m" }
