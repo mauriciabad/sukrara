@@ -88,6 +88,12 @@ jobs:
         run: python3 tools/relay/test_relay.py
       - name: The release command's tests (the apps registry, change files, CHANGELOGs, notes, store request bodies; no network, no keys)
         run: python3 tools/release/test_release.py
+      # Chrome comes with the runner; Playwright is pinned in the script's own header (and, with hashes, in its .lock)
+      - name: The Connect IQ upload against a local stand-in of Garmin's pages (headless Chrome, nothing leaves the runner)
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends libarchive-tools >/dev/null
+          pipx run uv==0.13.1 lock --check --script tools/release/garmin-upload.py
+          pipx run uv==0.13.1 run tools/release/test_garmin_upload.py
       - name: The shared formats' release check (a format change releases every app that speaks it, the watch apps first)
         run: python3 tools/formats/test_release_check.py
       # The independent Python reference (poc/spec/reference, frozen) with PROTOCOL-v2's rules: every sync sequence

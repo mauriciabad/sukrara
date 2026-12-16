@@ -1476,9 +1476,10 @@ release Mac with the other keys, so a CI copy would add a place to leak it and s
 **Store upload.** There is no upload API: uploads go through the developer dashboard (moved to
 `apps-developer.garmin.com` [[C18]](https://forums.garmin.com/developer/connect-iq/b/news-announcements/posts/changes-to-the-connect-iq-store)), Garmin reviews each upload and the store shows it once approved [[C2]](https://developer.garmin.com/connect-iq/submit-an-app/). A
 request for an upload API (May 2026) is *Acknowledged* with no answer [[C19]](https://forums.garmin.com/developer/connect-iq/i/bug-reports/connect-iq-upload-applications-updates-to-store-with-the-batch-api); others keep the last step by hand with
-a checklist [[C16]](https://github.com/EnO33/foulee/issues/467)[[C20]](https://github.com/oleg-koval/connectiq-starter). Scripting the dashboard would need the owner's full developer account in a browser robot
-(two-step verification, Cloudflare, an undocumented form that changes, a stray click submitting the wrong build):
-rejected. *Beta apps* (a separate app id, only the developer's account sees it, no review) [[C21]](https://forums.garmin.com/developer/connect-iq/f/discussion/3643/beta-testing-uploaded-app/55912) are uploaded
+a checklist [[C16]](https://github.com/EnO33/foulee/issues/467)[[C20]](https://github.com/oleg-koval/connectiq-starter). Scripting the dashboard was rejected at first (the owner's full developer account in a browser robot,
+two-step verification, Cloudflare, an undocumented form that changes, a stray click submitting the wrong build); the
+owner asked for it on 2026-12-15 (#313), and [the upload script](#connect-iq-store-the-upload-script) answers each of
+those. *Beta apps* (a separate app id, only the developer's account sees it, no review) [[C21]](https://forums.garmin.com/developer/connect-iq/f/discussion/3643/beta-testing-uploaded-app/55912) are uploaded
 the same way, so they don't automate anything either; useful only to try the face's phone settings before a public
 version.
 
@@ -1488,8 +1489,7 @@ when it changed, docs/48): the `version` step writes the app's version into its 
 each app's listing; the gate builds, per app, the store package and a zip of every watch's sideload `.prg` with the
 store key (debug code compiled out), or the SukraraFace barrel; `github` puts them on the app's own normal GitHub
 release (`aura-v…`, `garmin-app-v…`, `garmin-field-v…`, `face-sdk-v…`: the zips for people who sideload, the barrel
-for other faces' developers); the `garmin` step prints each upload for the owner: the file, the version, the listing (first
-upload) or the What's New (later ones) and the dashboard link, and `summary` lists them as the manual steps. If
+for other faces' developers); the `garmin` step uploads each app's version with the script, and `summary` says which version the store shows. If
 Garmin publishes an upload API, that step becomes a call like `play` and `appstore`.
 
 ### Connect IQ store: what it asks and checks (research 2026-11-16, 2026-11-23)
@@ -1641,11 +1641,14 @@ screen, the pictures.
 Marked **[owner]**: only the owner does it. The developer account is set up (`apps-developer.garmin.com`, developer
 name `mauri.app`, 2026-11-16).
 
-**Each release** (`release.py`; the gate built the files, `github` put them on the release): the `garmin` step prints,
-per app, **Upload a new version** at https://apps-developer.garmin.com/developer/dashboard with the file, the version
-and the What's new (the app's CHANGELOG entry as plain text: links as their label, no `**` / `*` / backticks, #233). **[owner]** **Submit**: Garmin reviews each version, which
-stays off the store until approved. The form (2026-12-04): step 1 takes the file and the version (**Upload and
-publish** verifies it: app id, signature, version, devices); step 2 is the whole listing, prefilled, with a What's new
+**Each release** (`release.py`; the gate built the files, `github` put them on the release): the `garmin` step runs
+[the upload script](#connect-iq-store-the-upload-script). **[owner]** signs in when Garmin asks. By hand, if the script
+stops: the app's page at https://apps-developer.garmin.com/developer/dashboard › **Upload New Version**, with the
+`.iq`, the version and the What's new in both languages (the app's CHANGELOG entry as plain text: links as their label,
+no `**` / `*` / backticks, #233; the Spanish file); never again for a version whose file went in (*Edit details*
+instead). Garmin reviews each version, which stays off the store until approved. The form (2026-12-04): step 1 takes the file and the version (**Upload and
+publish** verifies it: app id, signature, version, devices, **and at once creates the version on the listing**: below);
+step 2 is the whole listing, prefilled, with a What's new
 per language tab (English, Español: both hold the previous version's text, so write both; plain text, no Markdown).
 Its tab buttons only switch the tab, **Submit** at the bottom sends. Afterwards a small upload shows "Version update
 pending" at once; a big one (the watch app's 23 MB, the field's 15 MB) keeps showing the old version for a while:
@@ -1668,6 +1671,41 @@ phone's Garmin page and setup and the website link every entry's listing, so an 
 A beta (optional, only the owner's account sees it, no review): `tools/release/garmin-release.sh <app> --beta`, then
 **Upload an App** with `<Name>-beta.iq`, **Beta App** ticked; install it from `apps.garmin.com/en-US/apps/<beta id>`
 on the phone.
+
+### Connect IQ store: the upload script
+
+`tools/release/garmin-upload.py` (#313, 2026-12-16). `--dry-run`, `--finish` and what each stop means: its own text.
+
+**What *Upload and publish* does** (the reason the dry run stops before it). The public store serves its developer
+pages' code too (`apps.garmin.com/_next/static/…/developer/[uid]/apps/[aid]/update-….js` and its form chunk). On an
+update, one click sends the file to `iqFiles/validate` and, once valid, posts `developers/<developer>/apps/<app>/version`
+with it, before step 2 appears. *Submit* only puts the listing's details (titles, descriptions, What's New…). Another
+developer saw the same from outside: step 1 done and step 2 abandoned left the new version live with the old release's
+notes, and its number couldn't be used again [[C61]](https://github.com/wkusnierczyk/garmin-matrix-time/issues/121). So:
+
+- **The dry run** checks the file, fills step 1 and stops; then it opens the listing's *Edit details*, which is the same
+  step 2 form without an upload, fills in What's New and stops before *Submit*. Not tried: Garmin's validation (*Status:
+  Verified*) and both requests.
+- **A run that stops between the two** leaves the version with the previous What's New: `--finish` sends only step 2.
+
+**What it refuses**
+
+| Risk | Answer |
+|---|---|
+| Another app's listing | The ids come only from the registries; the form's title must be the listing's; in the browser, every request that changes something is refused unless it is this step's for this listing (`Guard`) |
+| The wrong file or version | The `.iq`'s own app id (not the beta's), version and key are read first; the version must be above the form's *Latest app version* (pending ones count); a version still in review stops it (what a second upload does to it isn't known) |
+| Another field changed | Every field of step 2 is read before and after typing What's New; a difference stops it before *Submit* |
+| The form changes | Exact ids and exact button texts, one match each, or it stops with a screenshot; nothing similar is clicked |
+| The account | The person signs in in an ordinary Chrome window with nothing attached; the script connects after that, and leaves codes, captchas and Garmin's notices to the person. It doesn't disguise itself: if Garmin refuses it, it stops and the upload is by hand |
+| The session | `~/.garmin-dev/chrome`, mode 700, refused inside a repository; never printed, and addresses are printed without their query. While it runs, Chrome's debug port is open on this Mac only. Screenshots (`~/.garmin-dev/runs`, the last 10 runs) show the listing's form, never a sign-in page: never commit them |
+
+**Spanish What's New: where it lives.** `apps/garmin/<app>/store/whats-new/es/<versionCode>.txt`, as the Play and App
+Store notes are a file per version code and language. A Spanish line in every change file was the other option: it would
+put the translation next to the English, but every change of every app would need one, also those no store shows.
+
+**Proven only against a stand-in** (`tools/release/test_garmin_upload.py`, pages built from that code): all of the above.
+To be seen on the real site: that the sign-in lasts between runs, that Garmin accepts the connected browser, the app
+page's *Version update pending*, and the first real upload.
 
 ## Web and update channels
 

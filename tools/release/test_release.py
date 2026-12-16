@@ -696,18 +696,27 @@ class GarminTest(unittest.TestCase):
         self.assertEqual(release.release_files(BY_ID["face-sdk"], "5.0.1"),
                          {"barrel": "apps/garmin/bin/dist/SukraraFace-5.0.1.barrel"})
 
-    def test_upload_kit_has_the_apps_entry(self):
-        aura = release.garmin_apps(REGISTRY)["aura"]
+    def test_whats_new(self):
         changelog = versions.changelog_with_entry(CHANGELOG, "0.18.0", "2026-11-24",
                                                   ["- **Two fields on top** (#240): the face shows\n  two.",
                                                    "- **Faster**: *Ready* in `1 s` ([docs/51](docs/51.md)).\n"
                                                    "  - nested"])
-        kit = release.garmin_upload_kit("0.18.0", aura, "/r/SukraraAura-0.18.0.iq", changelog)
-        self.assertIn("  1. Sukrara Aura → Upload a new version\n  2. File: /r/SukraraAura-0.18.0.iq", kit)
         # Connect IQ's What's new is plain text (#233): no Markdown marks, a link is its label, nesting stays
-        self.assertIn("       - Two fields on top (#240): the face shows two.\n       - Faster: Ready in 1 s (docs/51).\n"
-                      "         - nested", kit)
-        self.assertNotIn("Older", kit)
+        self.assertEqual(release.garmin_notes_en(changelog, "0.18.0"),
+                         "- Two fields on top (#240): the face shows two.\n- Faster: Ready in 1 s (docs/51).\n  - nested")
+        with self.assertRaises(ValueError):
+            release.garmin_notes_en(changelog, "0.19.0")
+        with self.assertRaises(ValueError) as e:
+            release.read_garmin_notes_es(release.ROOT, "aura", "999.0.0")
+        self.assertIn("apps/garmin/aura/store/whats-new/es/999000000.txt", str(e.exception))
+        for text, want in [("- Más rápido → 1 s", 0), ("", 1), ("x" * 4001, 1), ("a <b", 1), ("a &lt; b", 1), ("\U0001F389", 1)]:
+            self.assertEqual(len(release.garmin_notes_problems(text)), want, text[:20])
+        # every Spanish text in the repository can be sent
+        for app in release.garmin_apps(REGISTRY):
+            folder = os.path.join(release.ROOT, "apps/garmin/%s/store/whats-new/es" % app)
+            for name in os.listdir(folder):
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    self.assertEqual(release.garmin_notes_problems(f.read().strip()), [], name)
 
     def test_listing_problems(self):
         # the real listings pass
@@ -775,9 +784,9 @@ class StepsTest(unittest.TestCase):
 
     def test_a_garmin_app_and_the_barrel(self):
         ran, rel = self.dry({"garmin-field": "0.17.2", "face-sdk": "5.0.1"})
-        self.assertEqual(ran, ["tools/release/garmin-release.sh field 0.17.2", "tools/release/garmin-release.sh sdk"])
-        self.assertEqual(len(rel.notes_state), 1)
-        self.assertIn("Sukrara data field SukraraField-0.17.2.iq", rel.notes_state[0])
+        self.assertEqual(ran, ["tools/release/garmin-release.sh field 0.17.2", "tools/release/garmin-release.sh sdk",
+                               "tools/release/garmin-upload.py garmin-field"])
+        self.assertEqual(rel.notes_state, [])
         self.assertEqual(rel.tag("garmin-field"), "garmin-field-v0.17.2")
         self.assertEqual(rel.name("face-sdk"), "SukraraFace 5.0.1")
 

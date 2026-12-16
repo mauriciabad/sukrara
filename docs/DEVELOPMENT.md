@@ -156,7 +156,7 @@ Each app (`contracts/apps/apps.json`, one per store listing) has its own version
 |---|---|---|---|
 | `android` | `apps/android/VERSION` | `v<version>`, GitHub's **Latest** | APK (the updater, Obtainium, IzzyOnDroid), Google Play |
 | `mac` | `apps/macos/VERSION` | `mac-v<version>` | dmg + zip, Sparkle, Homebrew, TestFlight, App Store |
-| `aura`, `garmin-app`, `garmin-field` | the app's `manifest.xml` | `aura-v…`, `garmin-app-v…`, `garmin-field-v…` | `.iq` + sideload zip, Connect IQ store (by hand) |
+| `aura`, `garmin-app`, `garmin-field` | the app's `manifest.xml` | `aura-v…`, `garmin-app-v…`, `garmin-field-v…` | `.iq` + sideload zip, Connect IQ store |
 | `face-sdk` | `apps/garmin/sdk/manifest.xml` | `face-sdk-v<version>` | `SukraraFace-<version>.barrel` |
 
 Each has its own `CHANGELOG.md` next to its version source (CHANGELOG.md at the root keeps the shared history up to
@@ -176,7 +176,9 @@ push names its refspec, `HEAD:next` / `HEAD:main`; no local `next` or `main` is 
 Google Play notes, `apps/android/fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` and `es-ES/…` (what's
 new on Android, at most 500 characters each; Fastlane's layout, which F-Droid and IzzyOnDroid read too); for `mac`:
 the App Store notes, `apps/macos/AppStore/whats-new/en-US/<versionCode>.txt` and `es-ES/…` (at most 4000 characters
-each; no build reads either). Then the steps, in order, each only for the apps released; each checks its result and
+each; no build reads either); for a Garmin app: its Spanish Connect IQ *What's New*,
+`apps/garmin/<aura|app|field>/store/whats-new/es/<versionCode>.txt` (the CHANGELOG entry's bullets translated, plain
+text, at most 4000 characters, no `<`, `>` or emoji; the English one is the CHANGELOG entry itself). Then the steps, in order, each only for the apps released; each checks its result and
 stops with what's done, what's left and the `--from <step>` that resumes (every step from `gate` on can run again: it
 skips what's already there; `--from` takes the checked-out commit's versions: the release commit or a later one, such
 as `next` after other apps' releases, as long as what each app is built from is still its release commit's, else
@@ -184,8 +186,8 @@ that's its next version, released with a change file):
 
 1. `preconditions`: a clean tree at `origin/next`, its Checks run green or still running (not awaited: a failed one
    stops the release); per app a change file, the version above its current one and no tag yet; the Play notes
-   (`android`), the App Store notes (`mac`), each Garmin app's Connect IQ listing (`apps/garmin/<app>/store`) and the
-   store key; `tools/check/strict`, the keys, `gh`; then every check in `RELEASE_CHECKS` (#262: the formats the apps
+   (`android`), the App Store notes (`mac`), each Garmin app's Connect IQ listing (`apps/garmin/<app>/store`), its
+   What's New in both languages and the store key; `tools/check/strict`, the keys, `gh`; then every check in `RELEASE_CHECKS` (#262: the formats the apps
    share). A Checks run counts on any branch (the same commit is the same tree): the commit's push run or one started
    by hand (`gh workflow run checks.yml --ref next` when the push run is stuck, e.g. in a GitHub Actions incident);
    one green run is enough, a pull_request run doesn't count.
@@ -208,11 +210,15 @@ that's its next version, released with a change file):
    against the release's), notes from its CHANGELOG entry with the disclaimer and the files. Android's is GitHub's **Latest** (`--latest`: Obtainium
    and IzzyOnDroid take its APK); every other one `--latest=false`. `main`'s own run isn't awaited: it finds the
    commit's green run and runs nothing again.
-5. `garmin` (a Garmin app; first of the channels: Connect IQ's review is the slowest): the Connect IQ
-   store has no upload API, so this step prints, per app, what to do at
-   https://apps-developer.garmin.com/developer/dashboard: **Upload a new version** with its `.iq` and its CHANGELOG
-   entry as the What's new; Garmin reviews each before the store shows it
-   ([docs/20 › the owner's steps](20-publishing.md#connect-iq-store-the-owners-steps)).
+5. `garmin` (a Garmin app; first of the channels: Connect IQ's review is the slowest): the Connect IQ store has no
+   upload API, so `tools/release/garmin-upload.py <app>…` drives Garmin's developer site in a Chrome window: the gate's
+   `.iq`, the version and What's New, nothing else. Someone has to be at the Mac in case Garmin asks to sign in (it
+   waits 15 minutes). An app already there is left alone; a version whose file went in but whose What's New didn't is
+   completed with `garmin-upload.py <app> --finish`. Alone, `garmin-upload.py <app>… --dry-run` checks the form and
+   sends nothing. Garmin reviews each version before the store shows it. How it works and what it refuses:
+   [docs/20 › the upload script](20-publishing.md#connect-iq-store-the-upload-script). Needs `uv` and Google Chrome;
+   Playwright is pinned in the script's header and, with hashes, in `garmin-upload.py.lock` (after changing the pin there
+   and in `test_garmin_upload.py`: `uv lock --script tools/release/garmin-upload.py`).
 6. `sparkle` (`mac`): the dmg on the release is the one `website/public/appcast.xml` signs → the appcast committed and
    pushed to `main` and `next` (if `next` moved meanwhile, the commit is merged into it; HEAD stays on the appcast
    commit, so a re-run never brings `next`'s other work to `main`), Pages deployed, and
@@ -240,7 +246,7 @@ that's its next version, released with a change file):
 nothing, and exits 1 with the list when a check would stop the release. Read-only store checks: `python3
 tools/release/stores.py play-tracks` (opens an edit, lists the tracks, deletes the edit) and `asc-builds`.
 Every Android and Mac release goes to both stores' review: Play production and the App Store. Tests: `python3
-tools/release/test_release.py` (CI).
+tools/release/test_release.py` and `uv run tools/release/test_garmin_upload.py` (CI).
 
 ## Garmin face on CI
 

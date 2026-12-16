@@ -22,8 +22,8 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  current one, no tag <tag><version> yet; android: the Play notes
                  (apps/android/fastlane/metadata/android/<en-US|es-ES>/changelogs/<versionCode>.txt, at most 500
                  characters) and its keys; mac: the App Store notes (apps/macos/AppStore/whats-new/…, see appstore)
-                 and the App Store Connect key; a Garmin app: the store key and its Connect IQ listing
-                 (apps/garmin/<app>/store: listing_problems); then every RELEASE_CHECKS function (#262); gh
+                 and the App Store Connect key; a Garmin app: the store key, its Connect IQ listing
+                 (apps/garmin/<app>/store: listing_problems) and its Spanish What's New; then every RELEASE_CHECKS function (#262); gh
   version        per app: its version source, its CHANGELOG.md entry from its change files (each file loses the app,
                  and goes once it names none), the files that link its release ('mentions'); one commit, pushed to
                  next (fast-forward; its Checks run is awaited before github)
@@ -40,11 +40,11 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  "<name> <version>" with only its files, its CHANGELOG entry as notes; Android's is GitHub's Latest
                  (the updater, Obtainium, IzzyOnDroid), every other one --latest=false. main's own run isn't awaited:
                  the commit's green run is what it finds (tools/ci/changes.py)
-  garmin         a Garmin app (first of the channels: Connect IQ's review is the slowest): the Connect IQ store has no
-                 upload API: the release's .iq (built and signed with the store key in the gate, on its GitHub
-                 release) and what to enter at the developer dashboard, for the owner's upload: Upload a new version,
-                 with its What's new (an app's first upload, with its listing, is by hand: docs/20-publishing.md ›
-                 Connect IQ store: the owner's steps)
+  garmin         a Garmin app (first of the channels: Connect IQ's review is the slowest): garmin-upload.py uploads the
+                 gate's .iq to its Connect IQ listing and submits it with its What's New (the CHANGELOG entry; Spanish
+                 from apps/garmin/<app>/store/whats-new/es/<versionCode>.txt) in a Chrome window, where the person
+                 signs in when Garmin asks (an app's first upload, with its listing, is by hand:
+                 docs/20-publishing.md › Connect IQ store: the owner's steps)
   sparkle        mac: website/public/appcast.xml committed to main and next once the release's dmg is there, Pages
                  deployed, the feed at https://sukrara.mauri.app/appcast.xml serves the item
   homebrew       mac: the tap's workflow committed the cask for this version (the dmg's sha256)
@@ -116,10 +116,14 @@ GARMIN_REGISTRY = "contracts/watchface/payload/apps.json"
 GARMIN_FILES = {"aura": "SukraraAura", "app": "Sukrara", "field": "SukraraField"}  # garmin-release.sh's <Name>
 GARMIN_KINDS = {"watchface": "watch face", "watch-app": "watch app", "datafield": "data field"}
 GARMIN_DIST = "apps/garmin/bin/dist"
-GARMIN_DASHBOARD = "https://apps-developer.garmin.com/developer/dashboard"
+GARMIN_STORE = "https://apps.garmin.com/en-US/apps/%s"
+GARMIN_NOTES_ES = "apps/garmin/%s/store/whats-new/es/%d.txt"  # English is the CHANGELOG entry
 # the listing's rules (docs/20-publishing.md › Connect IQ store: what it asks and checks)
 GARMIN_LANGS = ["en", "es"]
 GARMIN_DESCRIPTION_MAX = 4000
+GARMIN_NOTES_MAX = 4000
+GARMIN_NOTES_ILLEGAL = re.compile("[<>]|&lt;|&gt;|&#60;|&#62;")  # the form's own check (2026-12-16)
+EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
 GARMIN_ICON_MAX, GARMIN_HERO_MAX, GARMIN_SCREEN_MAX = 300 * 1024, 2 * 1024 * 1024, 150 * 1024
 GARMIN_SCREENSHOTS_MAX, GARMIN_TITLE_MAX = 5, 50  # the upload form's limits (2026-11-23)
 GARMIN_MUST_SAY = {"en": ["not a medical device", "Android", "Garmin Connect", "iPhone is not supported",
@@ -396,22 +400,35 @@ def listing_problems(root, app):
     return problems
 
 
-def garmin_upload_kit(version, garmin, iq, changelog):
-    """What the owner does at the Connect IQ developer dashboard (no upload API) for one app: the lines release.py
-    prints. Every Garmin app has its listing (its first upload is by hand), so: Upload a new version with the What's new
-    (its CHANGELOG entry)."""
+def garmin_notes_en(changelog, version):
+    """Connect IQ's What's New in English: the app's CHANGELOG entry as plain text."""
     entry = versions.changelog_entry(changelog, version)
-    notes = plain_text(unwrap(entry[1])).strip() if entry else "(no CHANGELOG entry for %s: say what changed)" % version
-    return "\n".join([
-        "%s (%s), Connect IQ store, by hand at %s (sign in as the developer account):" % (
-            garmin["name"], garmin["kind"], GARMIN_DASHBOARD),
-        "  1. %s → Upload a new version" % garmin["name"],
-        "  2. File: %s" % iq,
-        "  3. App Version: %s" % version,
-        "  4. What's new (its CHANGELOG entry, as plain text):",
-    ] + ["       " + line for line in notes.splitlines()] + [
-        "  5. Submit. Garmin reviews it; the new version stays off the store until it is approved (e-mail).",
-    ])
+    if not entry:
+        raise ValueError("no CHANGELOG entry for %s" % version)
+    return plain_text(unwrap(entry[1])).strip()
+
+
+def read_garmin_notes_es(root, app, version):
+    """Connect IQ's What's New in Spanish (GARMIN_NOTES_ES); app: the payload registry's (aura, app, field)."""
+    rel = GARMIN_NOTES_ES % (app, version_code(version))
+    try:
+        with open(os.path.join(root, rel), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        raise ValueError("no %s (the Spanish What's New: the CHANGELOG entry's bullets translated, plain text)" % rel)
+
+
+def garmin_notes_problems(text):
+    """Why the Connect IQ form refuses this What's New ([] when it takes it)."""
+    out = [] if text else ["is empty"]
+    length = len(text.encode("utf-16-le")) // 2  # as the form counts
+    if length > GARMIN_NOTES_MAX:
+        out.append("has %d characters (at most %d)" % (length, GARMIN_NOTES_MAX))
+    if GARMIN_NOTES_ILLEGAL.search(text):
+        out.append("has < or > (the form refuses them)")
+    if EMOJI.search(text):
+        out.append("has an emoji (Garmin refuses them)")
+    return out
 
 
 def appstore_pkg(version):
@@ -677,8 +694,10 @@ class Release:
             except Stop as e:
                 self.ok(False, str(e))
             for i in self.garmin_ids():
-                for problem in listing_problems(ROOT, self.apps[i]["garmin"]):
+                for problem in listing_problems(ROOT, self.apps[i]["garmin"]) + self.garmin_notes_missing(i):
                     self.ok(False, "Connect IQ listing: " + problem)
+            for tool in ("uv", "openssl", "bsdtar"):
+                self.ok(bool(shutil.which(tool)), "no %s (tools/release/garmin-upload.py needs it)" % tool)
         for check in RELEASE_CHECKS:
             for problem in check(ROOT, dict(self.v)):
                 self.ok(False, problem)
@@ -689,6 +708,18 @@ class Release:
         self.ok(state in ("success", "pending"), "the Checks run on %s is %s" % (sha[:8], state))
         if state == "pending":
             print("  Checks on %s still running: the version commit's run covers it" % sha[:8])
+
+    def garmin_notes_missing(self, app_id):
+        """What keeps the What's New this release would send from Connect IQ's form: the CHANGELOG entry its change
+        files will make, and the Spanish file."""
+        bullets = [c["body"] for _, c in versions.pending(self.change_files(), app_id)]
+        out = ["%s's What's New (en, its change files) %s" % (app_id, p)
+               for p in garmin_notes_problems(plain_text(unwrap("\n".join(bullets))).strip())]
+        try:
+            es = read_garmin_notes_es(ROOT, self.apps[app_id]["garmin"], self.v[app_id])
+        except ValueError as e:
+            return out + [str(e)]
+        return out + ["%s's What's New (es) %s" % (app_id, p) for p in garmin_notes_problems(es)]
 
     def change_files(self):
         """{name: parsed} of every change file (a broken one stops: check `changes` names it)."""
@@ -1068,18 +1099,12 @@ class Release:
                                     "submits the newest" % (v, why))
 
     def garmin_step(self):
-        """The Connect IQ store has no upload API (docs/20-publishing.md › Garmin): the gate built and signed the .iq,
-        github put it on the app's release; this prints what the owner uploads and types at the developer dashboard."""
+        """The Connect IQ store has no upload API (docs/20-publishing.md › Garmin): garmin-upload.py drives Garmin's
+        developer site with the .iq the gate built; the person signs in when Garmin asks. An app whose version is
+        there with its What's New is left alone, so the step can run again."""
         if self.skip("garmin", [i for i in self.apps if self.apps[i].get("garmin")]):
             return
-        for i in self.garmin_ids():
-            g = self.garmin(i)
-            iq = self.path(self.files(i)["iq"])
-            self.ok(self.dry or os.path.exists(iq), "no %s: run the gate" % iq)
-            kit = garmin_upload_kit(self.v[i], g, iq, self.changelog(i))
-            print("\n".join("  " + line for line in kit.splitlines()) + "\n")
-            self.notes_state.append("Connect IQ store: upload a new version of %s %s at %s (the garmin step's lines)" % (
-                g["name"], os.path.basename(iq), GARMIN_DASHBOARD))
+        self.sh(["tools/release/garmin-upload.py"] + self.garmin_ids(), capture=False)
 
     def summary(self):
         print(", ".join("%s (%s)" % (self.name(i), self.tag(i)) for i in self.v) + ":")
@@ -1130,8 +1155,17 @@ class Release:
         def appstore():
             asc = stores.AppStoreConnect()
             return ", ".join("%s %s" % (v["version"], v["state"]) for v in asc.versions(asc.app_id())[:3])
+        def connectiq(i):
+            def get():
+                entry = next(a for a in json.loads(self.read(GARMIN_REGISTRY))["apps"] if a["app"] == self.apps[i]["garmin"])
+                with urllib.request.urlopen(GARMIN_STORE % entry["store"], timeout=30) as r:
+                    m = re.search(r'"latestExternalVersion":"([^"]+)"', r.read().decode("utf-8", "replace"))
+                return "the store shows %s (a new version once Garmin approves it)" % m.group(1)
+            return get
         for i in self.v:
             line("GitHub " + i, github(i))
+        for i in self.garmin_ids():
+            line("Connect IQ " + i, connectiq(i))
         if self.has("mac"):
             for name, fn in [("Sparkle", sparkle), ("Homebrew", homebrew), ("TestFlight", testflight),
                              ("App Store", appstore)]:
