@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.parse
 
@@ -97,9 +98,14 @@ async function submit() {
 setTimeout(() => {
   if (S.page === 'dashboard') root.innerHTML = '<h1>Dashboard</h1>';
   else if (S.page === 'app') root.innerHTML = `<h1>${S.title}</h1>${S.pending ? 'Version update pending' : ''}
-    <button aria-label="Upload New Version">Upload New Version</button><button>Remove App</button>`;
+    ${S.manage ? '<button aria-label="Upload New Version">Upload New Version</button><button>Remove App</button>' : ''}`;
   else if (step === 0) step1(); else step2(false);
   if (S.onLoad && S.page === 'update') fetch(S.onLoad[1], {method: S.onLoad[0]}).catch(() => null);
+  if (S.cookies) setTimeout(() => {  // TrustArc's, over everything, a moment after the page
+    const n = el(`<div class="truste_overlay" style="position:fixed;inset:0;background:#888">
+      <div class="truste_box_overlay" style="width:300px;height:200px"><button>ACCEPT ALL</button><button>DECLINE ALL</button></div></div>`);
+    for (const b of n.querySelectorAll('button')) b.onclick = () => fetch('/script-chose', {method: 'POST'});
+    document.body.append(n); setTimeout(() => { n.remove(); fetch('/answered'); }, 1200); }, 300);
   if (S.notice) { const n = el('<div style="position:fixed;inset:0"><button>Get Started</button><button>Not Now</button></div>');
     root.append(n); setTimeout(() => n.remove(), 600); }
 }, 50);
@@ -113,6 +119,10 @@ class StandIn:
         self.listings = listings  # {id: {title, titles, latest, notes, manifest, pending}}
         self.developer = gu.Site.developer
         self.signed_in, self.signs_in = True, True
+        self.signed_out = "slow"  # what the dashboard does for someone signed out: redirects after seconds, or "answers"
+        self.user = self.developer
+        self.looked = 0  # times the signed-out dashboard answered
+        self.cookies = False  # the cookie window, until "the person" answers it
         self.change = {}  # what the page differs in from Garmin's today
         self.reject = None
         self.requests = []  # every request that isn't a GET
@@ -164,20 +174,30 @@ class StandIn:
             if self.signs_in:
                 self.signed_in = True  # "the person" signs in; the browser goes back by itself
                 h.reply(200, "<h1>Sign in</h1><script>setTimeout(() => location.href='%s/en-US/developer/dashboard?ticket="
-                             "SECRET', 300)</script>" % self.base)
+                             "SECRET', 1500)</script>" % self.base)
             else:
                 h.reply(200, "<h1>Sign in</h1>")
             return
+        if path == "/api/ciq-developerservices/developers":
+            if not self.signed_in:
+                return h.reply(403, '{"error": "Forbidden"}', "application/json")
+            return h.reply(200, json.dumps({"userId": self.user, "developer": {}}), "application/json")
         if not path.startswith("/en-US/"):
             return h.reply(404)
-        if not self.signed_in:
-            return h.reply(307, Location="http://localhost:%d/portal/sso" % self.port)
+        sso = "http://localhost:%d/portal/sso" % self.port
+        if not self.signed_in and "/developer/" in path:
+            if self.signed_out == "answers":  # a page at the dashboard's address, which leaves for the sign-in later
+                self.looked += 1
+                return h.reply(200, "<title>Connect IQ</title>Loading<script>setTimeout(() => location.href='%s', 2500)"
+                                    "</script>" % sso)
+            time.sleep(1.5)  # as measured on the real one: the tab shows the dashboard's address meanwhile
+            return h.reply(307, Location=sso)
         m = re.fullmatch(r"/en-US/developer/([^/]+)/apps/([^/]+)/(update|edit)", path)
         a = re.fullmatch(r"/en-US/apps/([^/]+)", path)
         listing = self.listings.get(m.group(2) if m else a.group(1) if a else None)
         page = m.group(3) if m else "app" if a else "dashboard"
         state = dict(page=page, id=m.group(2) if m else a.group(1) if a else "", dev=self.developer, langs=["en", "es"],
-                     button1="Upload and publish", button2="Submit", submitMethod="PUT", signature="Signature: Verified",
+                     manage=self.signed_in, cookies=self.cookies, button1="Upload and publish", button2="Submit", submitMethod="PUT", signature="Signature: Verified",
                      **(listing or {"notes": {"en": "", "es": ""}}))
         state.update(self.change)
         h.reply(200, PAGE.replace("__STATE__", json.dumps(state)))
@@ -372,7 +392,8 @@ class BrowserTest(Base):
         self.addCleanup(self.garmin.close)
 
     def run_it(self, *argv):
-        site = gu.Site(base=self.garmin.base, sign_in_s=8, page_s=4, upload_s=20, submit_s=6, settle_s=0.15)
+        site = gu.Site(base=self.garmin.base, sign_in_s=8, page_s=4, upload_s=20, submit_s=6, settle_s=0.15,
+                       cookies_s=0.8)
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = gu.main(list(argv), site=site, home=self.home, root=self.root, chrome_args=["--headless=new"])
@@ -496,12 +517,44 @@ class BrowserTest(Base):
     def test_a_notice_is_the_persons(self):
         self.garmin.change = {"notice": True}
         self.assertEqual(self.run_it("aura", "--dry-run"), 0, self.out)
-        self.assertIn("answer it in the Chrome window", self.out)
+        self.assertIn("ANSWER GARMIN'S NOTICE, in the Chrome window", self.out)
+
+    def test_the_cookie_window_is_the_persons(self):
+        self.garmin.cookies = True
+        self.assertEqual(self.run_it("aura"), 0, self.out)
+        self.assertIn("ANSWER GARMIN'S COOKIE WINDOW, in the Chrome window", self.out)
+        self.assertNotIn("POST /script-chose", self.garmin.requests)
+
+    def test_the_dashboards_address_isnt_a_sign_in(self):
+        for how in ("slow", "answers"):
+            with self.subTest(how):
+                self.garmin.signed_in, self.garmin.signed_out = False, how
+                self.assertEqual(self.run_it("aura", "--dry-run"), 0, self.out)
+                self.assertIn("SIGN IN TO GARMIN", self.out)
+        self.assertGreater(self.garmin.looked, 0)
+
+    def test_another_account(self):
+        self.garmin.user = "11111111-2222-3333-4444-555555555555"
+        self.assertEqual(self.run_it("aura"), 1)
+        self.assertIn("WRONG GARMIN ACCOUNT", self.out)
+        self.assertIn("not signed in", self.out)
+        self.assertNotIn("SIGN IN TO GARMIN", self.out)
+        self.assertEqual(self.garmin.requests, [])
+
+    def test_the_public_view_is_not_signed_in(self):
+        def signs_out(up, finish):  # after the sign-in was seen, before the app's page
+            self.garmin.signed_in = False
+            return go(up, finish)
+        go = gu.Uploader.go
+        gu.Uploader.go = signs_out
+        self.addCleanup(setattr, gu.Uploader, "go", go)
+        self.stops("the app's page: not signed in to Garmin", "aura", "--dry-run")
+        self.assertNotIn("not there after", self.out)
 
     def test_nobody_signs_in(self):
         self.garmin.signed_in = self.garmin.signs_in = False
         self.assertEqual(self.run_it("aura"), 1)
-        self.assertIn("Garmin wants you to sign in", self.out)
+        self.assertIn("SIGN IN TO GARMIN", self.out)
         self.assertIn("nobody signed in", self.out)
         self.assertEqual((self.garmin.requests, self.shots()), ([], []))  # a sign-in page is never pictured
 

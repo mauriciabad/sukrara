@@ -24,8 +24,9 @@ at step 2 on the listing's *Edit details* page (the same form, nothing uploaded)
 whose step 2 fails is already on the listing with the previous What's New: --finish completes it.
 
 The person signs in: Chrome opens with its own profile (~/.garmin-dev/chrome, this user only: it holds the session) and
-nothing attached to it; the script connects once the developer site is open. It never sees or types a password, and a
-person's check (a code, a captcha, a notice) is left to the person. Screenshots: ~/.garmin-dev/runs (the last 10 runs).
+nothing attached to it; back on the developer site the script connects and asks Garmin which account it is. It never
+sees or types a password, and what's the person's (a code, a captcha, the cookie window, a notice) is left to them.
+Screenshots: ~/.garmin-dev/runs (the last 10 runs).
 
 It stops, with a screenshot, at anything it doesn't expect, and never clicks something similar. Requests that would
 change anything at Garmin are refused unless they are the ones this step sends for this app (Guard).
@@ -69,6 +70,7 @@ class Site:
     upload_s: float = 1800  # 23 MB, then Garmin's validation
     submit_s: float = 300
     settle_s: float = 1.0
+    cookies_s: float = 6  # the cookie window opens this late after a page
 
     @property
     def host(self):
@@ -189,20 +191,44 @@ def quiet(error):
     return re.sub(r"\?[^\s\"')]+", "?…", str(error).strip().splitlines()[0] if str(error).strip() else "?")
 
 
+def attention(title, lines):
+    """What the person has to do, impossible to miss in a terminal (with its bell)."""
+    bar = "=" * 100
+    print("\a\n%s\n  %s\n%s\n%s\n" % (bar, title, "\n".join("    " + x for x in lines), bar), flush=True)
+
+
+def account(page, site):
+    """The id of the developer signed in, as Garmin answers it to its own pages; None: signed out; "": it can't be told
+    yet (the page is moving). Garmin refuses the question (401 / 403) to anyone signed out."""
+    try:
+        status, who = page.evaluate("""async url => {
+            const r = await fetch(url, {redirect: 'manual'});
+            let who = null;
+            try { who = (await r.json()).userId || null; } catch (e) {}
+            return [r.status, who];
+        }""", site.base + API + "developers")
+    except Exception:
+        return ""
+    if status == 200 and not who:
+        raise Stop("Garmin's answer about the signed-in account has no userId any more: nothing was done")
+    return str(who).lower() if status == 200 else None if status in (0, 401, 403) else ""
+
+
 class Chrome:
-    """Google Chrome on our own profile. Nothing is attached while a person signs in: the script only reads which site
-    the tab is on, and connects (Playwright, over Chrome's local debug port) once that's the developer site."""
+    """Google Chrome on our own profile. Nothing is attached while a sign-in page is open: the script only reads which
+    site the tab is on. Back on the developer site it connects (Playwright, over Chrome's local debug port) and asks
+    Garmin who is signed in."""
 
     def __init__(self, site, home, args=()):
         self.site, self.args = site, list(args)
         self.profile = private_dir(os.path.join(home, "chrome"))
         self.proc = self.playwright = self.browser = self.port = None
+        self.cookies_seen = False
 
     def __enter__(self):
         try:
             self.start()
             self.wait_signed_in()
-            self.attach()
         except BaseException:
             self.__exit__()
             raise
@@ -238,31 +264,64 @@ class Chrome:
             return []
 
     def wait_signed_in(self):
-        start, seen, asked, gone = time.time(), 0, False, 0
+        """Until Garmin itself names the account that owns the listings (account). An address proves nothing: the
+        dashboard's shows for seconds before Garmin sends a signed-out person to its sign-in."""
+        start, here, gone, asked = time.time(), 0, 0, None
         while time.time() - start < self.site.sign_in_s:
             tabs = self.tabs()
             gone = 0 if tabs else gone + 1  # on a Mac Chrome outlives its last window
             if self.proc.poll() is not None or gone > 10:
                 raise Stop("the Chrome window was closed before the sign-in was done: nothing was done")
-            here = any(t.netloc == self.site.host and "/developer/" in t.path for t in tabs)
-            seen = seen + 1 if here else 0
-            if seen >= 2:
-                return
-            if not asked and time.time() - start > 5 and any(t.netloc and t.netloc != self.site.host for t in tabs):
-                asked = True
-                print("\n  Garmin wants you to sign in. Use the Chrome window that just opened (tick Remember me); this "
-                      "goes on by itself\n  once the developer dashboard shows. Waiting up to %d minutes."
-                      % (self.site.sign_in_s // 60), flush=True)
+            on_site = any(t.netloc == self.site.host and not t.path.startswith("/api/") for t in tabs)
+            here = here + 1 if on_site else 0
+            need = None
+            if here >= 3:  # never attached while a sign-in page is open
+                self.attach()
+                who = next((account(p, self.site) for p in self.context.pages
+                            if urllib.parse.urlsplit(p.url).netloc == self.site.host), "")
+                if who == self.site.developer:
+                    return
+                self.detach()
+                here, need = 0, "other" if who else "out" if who is None else None
+            elif any(t.netloc and t.netloc != self.site.host for t in tabs):
+                need = "out"
+            if need and need != asked:
+                asked = need
+                self.ask(need)
             time.sleep(min(1.0, self.site.settle_s))
-        raise Stop("nobody signed in within %d minutes: nothing was done" % (self.site.sign_in_s // 60))
+        raise Stop("not signed in: nobody signed in within %d minutes. Nothing was done" % (self.site.sign_in_s // 60))
+
+    def ask(self, need):
+        attention(
+            "SIGN IN TO GARMIN, in the Chrome window that just opened (not your usual one: it's a new, empty one)."
+            if need == "out" else
+            "WRONG GARMIN ACCOUNT: the Chrome window is signed in to one that doesn't own Sukrara's listings.",
+            ["1. Sign in with the developer account (mauri.app) and tick Remember me." if need == "out" else
+             "1. Sign out there (the menu at the top right), then sign in with the developer account (mauri.app).",
+             "2. If it doesn't show the developer dashboard afterwards, open %s/en-US/developer/dashboard there."
+             % self.site.base,
+             "Leave the window open. This goes on by itself; it waits up to %d minutes." % (self.site.sign_in_s // 60)])
+        self.to_front()
+
+    def to_front(self):
+        """Our Chrome, by its process: the person's own Chrome has the same name. macOS may still refuse."""
+        if sys.platform == "darwin" and not any(a.startswith("--headless") for a in self.args):
+            subprocess.run(["osascript", "-l", "JavaScript", "-e",
+                            "ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(%d)"
+                            ".activateWithOptions(3)" % self.proc.pid], capture_output=True)
 
     def attach(self):
         for name in ("DEBUG", "PWDEBUG", "DEBUGP"):  # Playwright's logs would print the session's cookies
             os.environ.pop(name, None)
         from playwright.sync_api import sync_playwright
-        self.playwright = sync_playwright().start()
+        if not self.playwright:
+            self.playwright = sync_playwright().start()
         self.browser = self.playwright.chromium.connect_over_cdp("http://127.0.0.1:%d" % self.port)
         self.context = self.browser.contexts[0]
+
+    def detach(self):
+        self.browser.close()  # only the connection: Chrome stays open
+        self.browser = None
 
     def __exit__(self, *_):
         try:
@@ -277,7 +336,7 @@ class Chrome:
             pass
         if self.proc:
             try:
-                self.proc.wait(10 if self.browser else 0.1)
+                self.proc.wait(45 if self.browser else 0.1)  # a busy Mac takes a while; killed, the sign-in may be lost
             except subprocess.TimeoutExpired:
                 self.proc.terminate()
                 try:
@@ -348,11 +407,11 @@ FIELDS_JS = """() => {
 class Uploader:
     """One app's walk through Garmin's form."""
 
-    def __init__(self, site, context, u, run, dry):
-        self.site, self.u, self.run, self.dry = site, u, run, dry
+    def __init__(self, site, chrome, u, run, dry):
+        self.site, self.chrome, self.u, self.run, self.dry = site, chrome, u, run, dry
         self.guard = Guard(site)
-        self.guard.install(context)
-        self.page = context.new_page()
+        self.guard.install(chrome.context)
+        self.page = chrome.context.new_page()
         self.shots = 0
         self.would_stop = []
 
@@ -391,11 +450,19 @@ class Uploader:
             got = probe()
             if got:
                 return got
-            if not self.on_site():
-                raise Stop("%s: Garmin left the developer site (signed out?): run it again and sign in" % what)
+            self.signed_in(what, ask=False)
+            deadline += self.notices()
             if time.time() > deadline:
+                self.signed_in(what)
                 raise Stop("%s: not there after %d s%s" % (what, seconds, seen()))
             self.page.wait_for_timeout(200)
+
+    def signed_in(self, what, ask=True):
+        """Stops when the sign-in is gone: Garmin moved to its sign-in page, or (ask) says the account is another."""
+        who = account(self.page, self.site) if ask and self.on_site() else self.site.developer if self.on_site() else None
+        if who not in (self.site.developer, ""):
+            raise Stop("%s: not signed in %s. Run it again and sign in in the Chrome window"
+                       % (what, "with the account that owns the listings" if who else "to Garmin"))
 
     def check_refused(self):
         if self.guard.refused:
@@ -426,20 +493,42 @@ class Uploader:
         return b
 
     def notices(self):
-        """A notice over the page (Garmin's developer verification: Not Now / Get Started) is the person's to answer."""
-        notice = self.page.get_by_role("button", name="Not Now", exact=True)
-        if notice.count() and notice.first.is_visible():
-            self.shot("notice")
-            self.say("Garmin shows a notice: answer it in the Chrome window; this goes on once it's closed.")
-            self.until("the notice to be answered", lambda: not notice.first.is_visible(), self.site.sign_in_s)
+        """A window over the page is the person's to answer: Garmin's cookie choices (TrustArc) and its developer
+        verification (Not Now / Get Started). Returns the seconds it took."""
+        started = time.time()
+        for what, window in (("cookie window", self.page.locator(".truste_overlay:visible, .truste_box_overlay:visible")),
+                             ("notice", self.page.get_by_role("button", name="Not Now", exact=True))):
+            if not window.count() or not window.first.is_visible():
+                continue
+            attention("ANSWER GARMIN'S %s, in the Chrome window." % what.upper(),
+                      ["The choice is yours; the script never makes it.",
+                       "This goes on by itself once it's closed; it waits up to %d minutes." % (self.site.sign_in_s // 60)])
+            self.page.bring_to_front()
+            self.chrome.to_front()
+            while window.count() and window.first.is_visible():
+                if time.time() - started > self.site.sign_in_s:
+                    raise Stop("nobody answered Garmin's %s" % what)
+                if not self.on_site():
+                    break
+                self.page.wait_for_timeout(300)
+        return time.time() - started
+
+    def goto(self, url, what):
+        self.page.goto(url, wait_until="domcontentloaded", timeout=self.site.page_s * 1000)
+        self.signed_in(what)
+        if not self.chrome.cookies_seen:  # it opens seconds after the first page: wait for it here, not under a click
+            self.chrome.cookies_seen = True
+            end = time.time() + self.site.cookies_s
+            while time.time() < end:
+                end += self.notices()
+                self.page.wait_for_timeout(200)
 
     def open(self, url, ready, what):
-        self.page.goto(url, wait_until="domcontentloaded", timeout=self.site.page_s * 1000)
+        self.goto(url, what)
         self.one(self.page.locator(ready), what)
         path = urllib.parse.urlsplit(self.page.url).path
         if not self.on_site() or path.split("/")[-3:] != urllib.parse.urlsplit(url).path.split("/")[-3:]:
             raise Stop("%s: the address is %s, not this app's" % (what, path))
-        self.notices()
 
     # the steps
     def open_update(self):
@@ -455,7 +544,7 @@ class Uploader:
 
     def app_page(self):
         """What the app's page says about a version in review."""
-        self.page.goto(self.site.app(self.u.listing), wait_until="domcontentloaded", timeout=self.site.page_s * 1000)
+        self.goto(self.site.app(self.u.listing), "the app's page")
         self.one(self.page.get_by_role("button", name="Upload New Version", exact=True), "the app's page")
         return "Version update pending" in self.text() or "App pending" in self.text()
 
@@ -482,6 +571,7 @@ class Uploader:
         """*Upload and publish*, until Garmin verified the file. From here on the version is on the listing."""
         u = self.u
         self.guard.allowed = [self.guard.validate(u), self.guard.version(u)]
+        self.notices()
         self.say("uploading; Garmin validates the file…")
         b.click(timeout=self.site.page_s * 1000)
         started = time.time()
@@ -537,7 +627,6 @@ class Uploader:
         title = self.one(self.page.locator("h1"), "the form's title").inner_text().strip()
         if title != "Edit App Details":
             raise Stop("step 2's title is %r, not 'Edit App Details'" % title)
-        self.notices()
         self.tab("en")
         title = self.one(self.page.locator("#app-title-en"), "the listing's title").input_value()
         if title != self.u.title:
@@ -562,6 +651,7 @@ class Uploader:
         return b
 
     def submit(self, b):
+        self.notices()
         self.guard.allowed = [self.guard.details(self.u)]
         b.click(timeout=self.site.page_s * 1000)
 
@@ -670,7 +760,7 @@ def main(argv, site=None, home=HOME, root=release.ROOT, chrome_args=()):
         with Chrome(site, home, chrome_args) as chrome:
             for u in uploads:
                 print("\n%s %s%s" % (u.name, u.version, " (dry run)" if a.dry_run else ""), flush=True)
-                up = Uploader(site, chrome.context, u, run, a.dry_run)
+                up = Uploader(site, chrome, u, run, a.dry_run)
                 up.go(a.finish)
                 would_stop += ["%s: %s" % (u.name, x) for x in up.would_stop]
                 done.append(u.name)
