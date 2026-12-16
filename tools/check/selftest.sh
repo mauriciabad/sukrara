@@ -144,6 +144,7 @@ case_ "a hand-written DataStore key fails" fail settings apps/android/core/data/
 val k = booleanPreferencesKey(\"graphHours\")"
 case_ "a hand-written defaults key fails" fail settings apps/macos/Sources/SukraraCore/Store.swift "$HDR
 let v = UserDefaults.standard.integer(forKey: \"graphHours\")"
+case_ "a sensor drawing edited by hand fails" fail looks apps/android/core/designsystem/src/main/res/drawable/ds_look_sensor_other.xml "<vector/>"
 case_ "a Stepper in a Mac settings pane fails" fail settings apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR
 let s = Stepper(\"x\", value: \$v, in: 1...9)"
 case_ "a Mac setting's label in a second settings file fails" fail reused apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR

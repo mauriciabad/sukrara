@@ -40,6 +40,7 @@ class QualityConventionPlugin : Plugin<Project> {
                     "src/main/kotlin/app/mauri/sukrara/settings/SettingsSpec.kt",
                     // the same, by tools/pump/sets.py
                     "src/main/kotlin/app/mauri/sukrara/core/model/pump/SetCatalog.kt",
+                    "src/main/kotlin/app/mauri/sukrara/core/model/SensorCatalog.kt",
                 )
                 ktlint(ktlint).customRuleSets(listOf(composeRules))
                 licenseHeader(HEADER, "(package|import|@file) ")

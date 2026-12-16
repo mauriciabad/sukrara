@@ -43,6 +43,8 @@ Checks
   images      new images only under docs/img, poc/spikes/*/evidence, assets/brand, res, website/src/assets; full-phone
               captures flagged; a new or changed docs picture is WebP (allow.json img_webp, except img_webp_ok) and
               within IMG_BUDGET (img_budget, except img_budget_ok); tools/img/webp.py converts
+  looks       the drawings of what a person wears: the Android drawables and the catalogue code are what tools/looks/gen.py
+              makes of contracts/sensor/sensors.json and the Mac's SVGs
   strings     new hardcoded UI text in Android Kotlin; each module's values/ and values-es/ keys in sync
   cleartext   the app permits cleartext only to loopback (network_security_config, for Juggluco): every
               http:// / ws:// literal or "http"/"ws" scheme in Android Kotlin and Mac Swift, and every place that opens a
@@ -1241,6 +1243,22 @@ def check_settings(ch, rep):
                         % (p, n, bad.group(0).strip(), "NumberDialog" if kt else "NumberSettingRow"))
 
 
+def check_looks(ch, rep):
+    """looks: see the module doc. Whole tree at the change's revision."""
+    import importlib.util
+    path = os.path.join(HERE, "..", "looks", "gen.py")
+    spec = importlib.util.spec_from_file_location("looks_gen", path)
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    try:
+        want = gen.outputs(lambda p: ch.blob(p) or "")
+    except Exception as e:  # a missing drawing, a contract that doesn't parse
+        return rep.add("FAIL", "looks", "tools/looks/gen.py can't read the contract or a drawing: %r" % e)
+    for p, text in want.items():
+        if ch.blob(p) != text:
+            rep.add("FAIL", "looks", "%s is stale or edited by hand: run python3 tools/looks/gen.py and commit it." % p)
+
+
 NSC = ANDROID + "app/src/main/res/xml/network_security_config.xml"
 
 
@@ -1941,6 +1959,7 @@ def main(argv):
         check_clock(ch, rep)
         check_trend(ch, rep)
         check_settings(ch, rep)
+        check_looks(ch, rep)
         check_states(ch, rep)
         check_reused(ch, rep)
         check_durations(ch, rep)

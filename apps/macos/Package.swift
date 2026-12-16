@@ -49,10 +49,11 @@ let package = Package(
         .target(
             name: "SukraraApp",
             dependencies: ["SukraraCore", "SukraraGraph", "SukraraAlerts", "SukraraShare"],
-            // the String Catalog; other apps' and services' icons (ServiceIcon; docs/10 "Service and app icons")
+            // the String Catalog; other apps' and services' icons (ServiceIcon; docs/10 "Service and app icons"); the
+            // infusion sets' and the sensors' drawings (SetLook.image, SensorLook.image)
             resources: [
                 .process("Windows/Localizable.xcstrings"), .copy("Resources/ServiceIcons"),
-                .copy("Resources/InfusionSets"),
+                .copy("Resources/InfusionSets"), .copy("Resources/SensorLooks"),
             ],
             swiftSettings: mainActorByDefault
         ),
