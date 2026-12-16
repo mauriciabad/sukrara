@@ -13,15 +13,15 @@ import org.junit.Test
 /** The set's reminders as stored (`pump.setReminders`: the sensor reminders' wire, a day at a time). */
 class SetReminderSettingsTest {
     @Test
-    fun `empty is the due evening at 20 00 and once more, on`() {
+    fun `empty is the due evening at 20 00 and daily, on`() {
         val d = SetReminderSettings.decode("")
-        assertEquals(SetReminderConfig(true, listOf(SensorReminder(0, 20 * 60)), again = true), d)
+        assertEquals(SetReminderConfig(true, listOf(SensorReminder(0, 20 * 60)), daily = true), d)
         assertEquals(d, SetReminderSettings.decode("not json"))
     }
 
     @Test
-    fun `a round trip keeps the switch, the list and again, invalid or hour reminders go`() {
-        val c = SetReminderConfig(false, listOf(SensorReminder(1, 9 * 60), SensorReminder(0, 21 * 60)), again = false)
+    fun `a round trip keeps the switch, the list and daily, invalid or hour reminders go`() {
+        val c = SetReminderConfig(false, listOf(SensorReminder(1, 9 * 60), SensorReminder(0, 21 * 60)), daily = false)
         assertEquals(c, SetReminderSettings.decode(SetReminderSettings.encode(c)))
         val odd = """{"reminders":[{"days":0,"minute":1200},{"days":0,"minute":9999},{"days":0,"minute":0,"hours":3}]}"""
         assertEquals(listOf(SensorReminder(0, 1200)), SetReminderSettings.decode(odd).reminders)

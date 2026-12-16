@@ -418,8 +418,8 @@
         <item quantity="many">%d días antes</item>
         <item quantity="other">%d días antes</item>
     </plurals>
-    <string name="pump_reminder_again">Una vez más al día siguiente</string>
-    <string name="pump_reminder_again_summary">Si sigue pendiente, a la misma hora</string>
+    <string name="pump_reminder_daily">Cada día hasta cambiarlo</string>
+    <string name="pump_reminder_daily_summary">Desde el día siguiente, a las %1$s</string>
     <string name="pump_reminder_add">Añadir recordatorio</string>
     <string name="pump_reminder_new">Nuevo recordatorio</string>
     <string name="pump_reminder_edit">Editar recordatorio</string>

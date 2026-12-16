@@ -2250,14 +2250,20 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   phone only, as the sensor's reminders: the Mac has none and logs a change from its menu). The Pump page's
   *Reminders* (the sensor's reminder list reused; schema `pump.setReminders`): *Remind me to change it* (with *Next:
   15 Jan 20:00*), the rows (*On the due day* / *N days before* · a time; a row's dialog: the day through the one
-  number input, the time picker, *Remove*, *Cancel*, *Save*; up to six, *Add reminder* under the list) and *Once more
-  the next day* (while late, at the due day's time). Default: the due day at 20:00 and once more the next evening, then
-  only the badge (changes happen mostly in the evening, docs/50). The due day is the set's day 0 + its days (a day
+  number input, the time picker, *Remove*, *Cancel*, *Save*; up to six, *Add reminder* under the list) and *Every day
+  until it's changed* (from the day after the due day, at the last reminder's time; with none in the list, 20:00).
+  Default: the due day at 20:00 and every evening after it (changes happen mostly in the evening, docs/50), until a
+  change is logged anywhere or the switch is off; a set logged a month ago is no longer known, so it ends there too.
+  Once it's late it is one notification a day: after a missed one that came late, that day's own stays quiet. The due day is the set's day 0 + its days (a day
   starts at THE night's end). The notification (channel *Pump care*: one sound, no heads-up) says "Set change due
   today" / "due tomorrow" / "1 day late" (a pod: "Pod change …") and "Extended, in since Mon 20:14", with *Changed now*
   (logs the set now, as the page's button), *Snooze 1 h* and *Turn off*; its tap opens the Pump page. A reminder
   missed while the phone was off shows late (within 16 h), but a late one or a snooze that would land in THE night
-  waits for its end; slots that passed before Sukrara knew the set (a new set, edited reminders) never fire. **The
+  waits for its end (a time she set inside THE night rings at that time); slots that passed before Sukrara knew the set (a
+  new set, edited reminders, a set corrected to another length) never fire. Each check, also the alarm of a process that
+  just started, first reads the set as it is now, so a change logged while nothing watched ends the reminders; a pump
+  whose data is late at the start keeps its set's plan. Tests: `SetDailyReminderTest` (a moved clock, both clock changes,
+  days off, trips). **The
   reservoir prompt**: the pump reports a new reservoir (its own refill event, or the insulin left rising 10 u or more
   between two statuses: CareLink) and no set went in from the hour before it: one notification *New reservoir at
   20:14* · *Did you change the set too?* with *Yes, now* (a *Set changed* at the refill's time) and *No, only
@@ -2331,8 +2337,8 @@ Mute / Remind less / Treatment exits. A bolus she gave on the pump quiets highs 
 change event, or *Changed now* / *Set changed* from any of its places), a full reservoir, a charged or new battery; a
 charging battery is never a warning. Until then the badge only says it (no pill). *A set reminder showing* →
 *Changed now* (the new set takes it away), *Snooze 1 h* (back in an hour, or at the night's end), *Turn off* (the
-reminders' switch off: the Pump page's *Remind me to change it* turns them on again), a swipe (seen: the next slot
-still comes), or a set change from any place (the reminder goes). *Reminders* on the Pump page → each row's dialog
+reminders' switch off: the Pump page's *Remind me to change it* turns them on again; *Every day until it's changed* alone
+has its own switch there), a swipe (seen: the next one, tomorrow's while it's late, still comes), or a set change from any place (the reminder goes). *Reminders* on the Pump page → each row's dialog
 (*Remove*, *Cancel*, *Save*), *Add reminder*, the two switches, back. *The reservoir prompt* → *Yes, now* (the set
 change it logs has the list's *Undo*, swipe and edit), *No, only insulin*, a swipe (the Pump page still asks, until
 answered, a set logged otherwise or 12 h), or the page's own two buttons. TalkBack reads the prompt on the page as

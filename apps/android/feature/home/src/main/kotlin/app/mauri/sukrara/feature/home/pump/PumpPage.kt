@@ -625,7 +625,7 @@ private fun reminderDay(d: Int): String =
 
 /**
  * The set's reminders (the sensor's reminder list reused): the switch with the next one, the rows (a row opens its
- * dialog with *Remove*), *Add reminder* under the list up to six, and *Once more the next day* while it's late.
+ * dialog with *Remove*), *Add reminder* under the list up to six, and *Every day until it's changed*.
  */
 @Composable
 private fun RemindersGroup(
@@ -640,7 +640,7 @@ private fun RemindersGroup(
     val next =
         site?.lifeDays?.let { life ->
             SetReminderPlan
-                .slots(site.start, life, config, state.params.dayStartMin, zone)
+                .slots(site.start, life, config, state.params.dayStartMin, zone, state.now.epochSecond, state.reminded)
                 .firstOrNull { it > state.now.epochSecond }
         }
     SettingsGroup(title = stringResource(R.string.pump_reminders)) {
@@ -657,10 +657,14 @@ private fun RemindersGroup(
                 ValueRow(reminderDay(r.daysBefore), ClockText.minuteOfDay(r.minuteOfDay), { editing = i })
             }
             SwitchRow(
-                stringResource(R.string.pump_reminder_again),
-                config.again,
-                { onChange(config.copy(again = it)) },
-                summary = stringResource(R.string.pump_reminder_again_summary),
+                stringResource(R.string.pump_reminder_daily),
+                config.daily,
+                { onChange(config.copy(daily = it)) },
+                summary =
+                    stringResource(
+                        R.string.pump_reminder_daily_summary,
+                        ClockText.minuteOfDay(config.dailyMinute(state.params.dayStartMin)),
+                    ),
             )
         }
     }

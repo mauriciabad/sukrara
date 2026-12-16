@@ -1638,6 +1638,7 @@ class AppGraph(
                     .distinctUntilChanged(),
             pendingRefill = flow { emitAll(alerts.setCare?.pendingRefill ?: flowOf(null)) },
             answer = { alerts.setCare?.answerRefill(it) },
+            reminded = flow { emitAll(alerts.setCare?.reminded ?: flowOf(0L)) },
             // the set-and-sensor hint (docs/54 L3): her own sensor's end, and the day she closed it for
             sensorEnd =
                 monitor.hub.state

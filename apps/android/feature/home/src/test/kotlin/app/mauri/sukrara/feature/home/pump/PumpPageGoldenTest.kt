@@ -52,7 +52,7 @@ import java.util.TimeZone
 
 /**
  * Goldens of the Pump page (docs/50 "The infusion set"; S3): an Extended set a day late with the reservoir prompt
- * waiting, the reminders (the due evening at 20:00 and once more), Sets I use; and the reminders turned off. Light and
+ * waiting, the reminders (the due evening at 20:00 and every day until changed), Sets I use; and the reminders turned off. Light and
  * dark, a synthetic pump. Drawn into build/goldens on every run; `verifyGoldens` compares them with goldens/.
  */
 @RunWith(RobolectricTestRunner::class)

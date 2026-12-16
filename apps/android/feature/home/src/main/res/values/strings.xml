@@ -453,8 +453,8 @@
         <item quantity="one">%d day before</item>
         <item quantity="other">%d days before</item>
     </plurals>
-    <string name="pump_reminder_again">Once more the next day</string>
-    <string name="pump_reminder_again_summary">If it\'s still late, at the same time</string>
+    <string name="pump_reminder_daily">Every day until it\'s changed</string>
+    <string name="pump_reminder_daily_summary">From the day after it\'s due, at %1$s</string>
     <string name="pump_reminder_add">Add reminder</string>
     <string name="pump_reminder_new">New reminder</string>
     <string name="pump_reminder_edit">Edit reminder</string>

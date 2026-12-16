@@ -97,7 +97,7 @@ class SetCareNotifierTest {
         notifier.check()
     }
 
-    @Test fun theDueEveningAt20AndOnceMoreTheNextEvening() =
+    @Test fun theDueEveningAt20AndEveryEveningAfter() =
         runTest {
             hub()
             assertEquals(t("2026-01-15T20:00:00Z"), alarm)
@@ -108,8 +108,7 @@ class SetCareNotifierTest {
             assertEquals(t("2026-01-16T20:00:00Z"), alarm)
             wake()
             assertEquals(listOf("remind:0", "remind:-1"), shown)
-            // then only the badge
-            assertNull(alarm)
+            assertEquals(t("2026-01-17T20:00:00Z"), alarm)
         }
 
     @Test fun changedNowLogsAndTheNewSetTakesTheReminderAway() =
@@ -247,7 +246,7 @@ class SetCareNotifierTest {
 
     @Test fun editedRemindersAndAFollower() =
         runTest {
-            settings = settings.copy(reminders = SetReminderConfig(reminders = listOf(SensorReminder(1, 9 * 60)), again = false))
+            settings = settings.copy(reminders = SetReminderConfig(reminders = listOf(SensorReminder(1, 9 * 60)), daily = false))
             hub()
             assertEquals(null, alarm) // the day before at 09:00 (Jan 14) already passed
             hub(wearer = false)
@@ -305,7 +304,7 @@ class SetCareNotifierTest {
     @Test fun theSlotsFollowTheDaysStart() {
         // a set put in at 00:47 counts as the evening before (day 0 = Jan 11): due Jan 14 at 20:00
         val slots =
-            SetReminderPlan.slots(t("2026-01-12T00:47:00Z"), 3, SetReminderConfig(), 7 * 60, ZoneOffset.UTC)
+            SetReminderPlan.slots(t("2026-01-12T00:47:00Z"), 3, SetReminderConfig(), 7 * 60, ZoneOffset.UTC, t("2026-01-12T12:00:00Z"))
         assertEquals(listOf(t("2026-01-14T20:00:00Z"), t("2026-01-15T20:00:00Z")), slots)
     }
 }

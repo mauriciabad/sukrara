@@ -2017,7 +2017,9 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       reminders* row opens the Pump page). Log a set due today (the Pump page, *Sets I use* › *Your own* at 1 day,
       *Pick a time…* yesterday), set a reminder a minute ahead: the *Pump care* notification "Set change due today" with
       *Changed now* (logs it, the badge restarts, the reminder goes), *Snooze 1 h* (back an hour later; after 21:00
-      the next morning), *Turn off* (the page's *Remind me to change it* is off; on again plans the next one). The row
+      the next morning), *Turn off* (the page's *Remind me to change it* is off; on again plans the next one). With
+      the phone's date moved on a day, then three: one reminder at the time each day, "1 day late" … (*Every day until it's
+      changed*), none after a change is logged, also with its process ended in between (`am kill`) and started by its alarm. The row
       dialog: *Remove*, a duplicate disables *Save*. `PUMP --es state refill`: *New reservoir at …* · *Did you change the
       set too?* once (not again on the next minutes' data); *No, only insulin* keeps the badge; again with a fresh
       refill an hour later: *Yes, now* logs the set at the refill's time; the Pump page shows the same question until

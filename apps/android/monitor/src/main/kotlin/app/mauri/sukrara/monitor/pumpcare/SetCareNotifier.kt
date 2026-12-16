@@ -86,7 +86,7 @@ interface SetCareActions {
  * The set's reminders and the reservoir-jump prompt for the wearer (docs/50 "The infusion set"; [SetCarePlan] has
  * the timing). Like the sensor's notifier, every trigger recomputes what shows **now** and sets one alarm:
  * - [update]: the set, the refills and the settings while the app runs;
- * - [check]: the alarm, boot, app update, time change (from the saved set alone);
+ * - [check]: the alarm, boot, app update, time change (from the saved set when nothing better is read);
  * - the notification's answers: [changedNow], [snooze], [turnOff], [answerRefill] (also the Pump page's).
  * The memory is saved before anything is posted, so a process killed in between never shows the same thing twice.
  */
@@ -105,6 +105,9 @@ class SetCareNotifier(
 
     /** The day whose set-and-sensor hint she closed (docs/54 L3; 0 = none). */
     val sameDayClosed: Flow<Long> = store.data.map { it.sameDayClosed }.distinctUntilChanged()
+
+    /** When a reminder of the set last showed (epoch s; 0 = none): that day has had its one (the Pump page's *Next*). */
+    val reminded: Flow<Long> = store.data.map { it.reminded }.distinctUntilChanged()
 
     /** How far the pump's clock is behind this phone's while they don't match (the Pump page's line), else null. */
     val clockOff: Flow<Long?> = store.data.map { it.clockOff }.distinctUntilChanged()
@@ -133,11 +136,12 @@ class SetCareNotifier(
         mem =
             when {
                 site == null || life <= 0 -> {
+                    // not forgotten: the pump's data may only be late (a start, a source away), then the same set is back
                     if (mem.known) presenter.cancel(SetNotice.REMINDER)
-                    mem.copy(siteStart = 0, lifeDays = 0, type = null, lastSlot = 0, snooze = 0, wait = 0)
+                    mem.copy(gone = true)
                 }
 
-                !mem.known || abs(site.start - mem.siteStart) > PumpSets.SAME_CHANGE_S -> {
+                mem.siteStart <= 0 || abs(site.start - mem.siteStart) > PumpSets.SAME_CHANGE_S -> {
                     // a new set: the old one's reminder goes, the new one's past slots never fire
                     if (mem.known) presenter.cancel(SetNotice.REMINDER)
                     mem.copy(
@@ -145,9 +149,11 @@ class SetCareNotifier(
                         lifeDays = life,
                         type = site.type,
                         pod = site.look == SiteLook.Pod,
+                        gone = false,
                         since = now,
                         config = s.reminders.hashCode(),
                         lastSlot = 0,
+                        reminded = 0,
                         snooze = 0,
                         wait = 0,
                     )
@@ -155,7 +161,15 @@ class SetCareNotifier(
 
                 else -> {
                     // the same change told again (the pump's time for her tap, a time picked): the slots move with it
-                    mem.copy(siteStart = site.start, lifeDays = life, type = site.type, pod = site.look == SiteLook.Pod)
+                    val same =
+                        mem.copy(siteStart = site.start, lifeDays = life, type = site.type, pod = site.look == SiteLook.Pod, gone = false)
+                    if (life == mem.lifeDays) {
+                        same
+                    } else {
+                        // corrected to another set: what is up says the wrong days, and what passed was the wrong time
+                        presenter.cancel(SetNotice.REMINDER)
+                        same.copy(since = now, snooze = 0, wait = 0)
+                    }
                 }
             }
         // one refill told again within the hour (a source restating it) is the one already asked about
@@ -166,8 +180,13 @@ class SetCareNotifier(
         apply(mem, before, s, now, refill)
     }
 
-    /** Re-plans from the saved set now (alarm, boot, time change). */
-    suspend fun check() =
+    /**
+     * Re-plans now (alarm, boot, time change), with what is known ([inputs]): a change logged while nothing watched the
+     * set ends its reminders here too. From the saved set alone while the set can't be read (null, or no set yet in an app
+     * that just started): better one too many than none.
+     */
+    suspend fun check(inputs: SetCareInputs? = null) {
+        if (inputs != null && (inputs.site != null || !inputs.wearer)) return update(inputs, settings())
         mutex.withLock {
             val before = store.data.first()
             if (!before.known && before.pendingRefill(clock.now().epochSecond) == null && before.clock == null) {
@@ -175,8 +194,9 @@ class SetCareNotifier(
             }
             apply(before, before, settings(), clock.now().epochSecond, null)
         }
+    }
 
-    /** *Changed now* (the reminder's button): the entry; the new set takes the reminder away. */
+    /** *Log change* (the reminder's button): the entry; the new set takes the reminder away. */
     suspend fun changedNow() {
         if (actions.changed(null)) mutex.withLock { presenter.cancel(SetNotice.REMINDER) }
     }
@@ -244,14 +264,22 @@ class SetCareNotifier(
         now: Long,
         refill: Long?,
     ) {
-        var mem = m0
+        var mem = m0.until(now)
         // edited reminders: the slots already past never fire
         val cfg = s.reminders.hashCode()
         if (mem.known && mem.config != cfg) mem = mem.copy(config = cfg, since = now, snooze = 0, wait = 0)
         if (!s.reminders.on && before.known) presenter.cancel(SetNotice.REMINDER)
         val slots =
-            if (mem.known) SetReminderPlan.slots(mem.siteStart, mem.lifeDays, s.reminders, s.nightTo, clock.zone) else emptyList()
-        val p = SetCarePlan.plan(mem, slots, now, s.nightFrom, s.nightTo, clock.zone)
+            if (mem.known) {
+                SetReminderPlan.slots(mem.siteStart, mem.lifeDays, s.reminders, s.nightTo, clock.zone, now)
+            } else {
+                emptyList()
+            }
+        val shown = mem
+        val p =
+            SetCarePlan.plan(mem, slots, now, s.nightFrom, s.nightTo, clock.zone) { slot ->
+                SetReminderPlan.had(slot, shown.siteStart, shown.lifeDays, s.nightTo, clock.zone, now, shown.reminded)
+            }
         mem = p.mem
         // the reservoir prompt: once per refill, while no set went in with it
         val ask =

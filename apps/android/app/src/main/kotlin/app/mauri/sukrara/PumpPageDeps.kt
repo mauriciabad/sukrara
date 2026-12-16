@@ -36,6 +36,7 @@ class PumpPageDeps(
     wearer: Flow<Boolean>,
     override val pendingRefill: Flow<Long?>,
     private val answer: suspend (Boolean) -> Unit,
+    override val reminded: Flow<Long> = flowOf(0L),
     override val sensorEnd: Flow<Instant?> = flowOf(null),
     override val sameDayClosed: Flow<Long> = flowOf(0L),
     private val closeDay: suspend (Long) -> Unit = {},

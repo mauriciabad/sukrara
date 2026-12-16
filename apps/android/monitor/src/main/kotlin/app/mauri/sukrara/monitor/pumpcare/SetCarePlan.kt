@@ -12,9 +12,10 @@ import java.time.ZoneId
 
 /**
  * What the set-care notifier remembers (typed DataStore `set_care`), all epoch seconds: the set it planned for
- * ([siteStart], [lifeDays], [type], [pod]; 0 = none), [since] (slots at or before it never fire: they passed before the
- * planner knew them), [config] (the reminders' settings the slots were planned with), [lastSlot] (the last slot shown
- * or passed), [snooze] (*Snooze* until; 0 = none), [wait] (a late reminder waiting for the night's end), the
+ * ([siteStart], [lifeDays], [type], [pod]; 0 = none; [gone] = not there now: the same set back goes on with its plan),
+ * [since] (slots at or before it never fire: they passed before the planner knew them), [config] (the reminders'
+ * settings the slots were planned with), [lastSlot] (the last slot shown or passed), [reminded] (when one last showed),
+ * [snooze] (*Snooze* until; 0 = none), [wait] (a late reminder waiting for the night's end), the
  * reservoir prompt's [refillAsked] / [refillAnswered] (the refill each was about), the pump's last insulin [units] at
  * [unitsT] and the last [jump] they made (a refill of a source without refill events).
  */
@@ -24,9 +25,11 @@ data class SetCareMemory(
     val lifeDays: Int = 0,
     val type: String? = null,
     val pod: Boolean = false,
+    val gone: Boolean = false,
     val since: Long = 0,
     val config: Int = 0,
     val lastSlot: Long = 0,
+    val reminded: Long = 0,
     val snooze: Long = 0,
     val wait: Long = 0,
     val refillAsked: Long = 0,
@@ -50,7 +53,21 @@ data class SetCareMemory(
     /** How far the pump's clock is behind this phone's while they don't match (the Pump page's line), else null. */
     val clockOff: Long? get() = clockApart.takeIf { it != 0L }
 
-    val known: Boolean get() = siteStart > 0
+    val known: Boolean get() = siteStart > 0 && !gone
+
+    /** As it can be at [now]: a clock that was ahead and is put right leaves nothing from after now to wait for. */
+    fun until(now: Long): SetCareMemory =
+        if (since <= now && lastSlot <= now && reminded <= now) {
+            this
+        } else {
+            copy(
+                since = minOf(since, now),
+                lastSlot = minOf(lastSlot, now),
+                reminded = reminded.takeIf { it <= now } ?: 0,
+                snooze = 0,
+                wait = 0,
+            )
+        }
 
     /** The refill asked about and not answered, still worth asking at [now] (the Pump page shows the same question). */
     fun pendingRefill(now: Long): Long? =
@@ -68,6 +85,7 @@ data class SetCareMemory(
  * - A slot shows at its time; one missed while the phone was off or asleep shows late, within [LATE_S], but a late one
  *   that would show in THE night ([nightFrom]–[nightTo], minutes; may wrap midnight) waits for its end. Of several
  *   missed only the latest; slots that passed before the planner knew them (a new set, edited reminders) never fire.
+ * - Once it's late, one a day: after a missed one that came today, today's own stays quiet.
  * - *Snooze* brings it back [SNOOZE_S] later (a snooze ending in the night: at its end).
  * - One alarm: the next slot, snooze or wait.
  */
@@ -75,8 +93,11 @@ object SetCarePlan {
     const val SNOOZE_S = 3600L
     const val LATE_S = 16 * 3600L
 
-    /** A slot shown this soon after its time is on time (an alarm a little late isn't "late"). */
-    const val ON_TIME_S = 5 * 60L
+    /**
+     * A slot shown this soon after its time is on time, in the night too: Android may hold a sleeping phone's alarm back
+     * until 9 to 15 minutes after the app's last one.
+     */
+    const val ON_TIME_S = 15 * 60L
 
     data class Plan(
         val remind: Boolean,
@@ -91,6 +112,8 @@ object SetCarePlan {
         nightFrom: Int,
         nightTo: Int,
         zone: ZoneId,
+        /** A slot that has nothing left to say now ([app.mauri.sukrara.core.model.pump.SetReminderPlan.had]). */
+        had: (Long) -> Boolean = { false },
     ): Plan {
         var mem = m
         var remind = false
@@ -99,7 +122,7 @@ object SetCarePlan {
         if (passed != null) {
             val late = now - passed > ON_TIME_S
             when {
-                now - passed >= LATE_S -> {
+                now - passed >= LATE_S || had(passed) -> {
                     mem = mem.copy(lastSlot = passed)
                 }
 
@@ -109,7 +132,7 @@ object SetCarePlan {
 
                 else -> {
                     remind = true
-                    mem = mem.copy(lastSlot = passed, snooze = 0, wait = 0)
+                    mem = mem.copy(lastSlot = passed, reminded = now, snooze = 0, wait = 0)
                 }
             }
         }
@@ -121,7 +144,7 @@ object SetCarePlan {
             // the wait ended: the slot it held shows now
             val held = slots.filter { it > mem.since && it > mem.lastSlot && it <= now }.maxOrNull()
             remind = held != null && now - held < LATE_S
-            mem = mem.copy(wait = 0, lastSlot = held ?: mem.lastSlot)
+            mem = mem.copy(wait = 0, lastSlot = held ?: mem.lastSlot, reminded = if (remind) now else mem.reminded)
         }
         val next =
             listOfNotNull(

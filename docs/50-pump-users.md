@@ -243,8 +243,8 @@ names the pump; otherwise it's asked once.
   (common): never asked. Two or more: a change records the same type as last time (or a pinned default: *A new set
   is* › *The same as last time* | *Always the default*); the confirmation names it ("Set changed 20:14 · Extended,
   7 days") with *Change*.
-- **Reminders:** the sensor's reminder list, reused; default the evening it's due at 20:00, once more the next evening
-  if late, then only the badge. The page says when the pump's own reminder is on too.
+- **Reminders:** the sensor's reminder list, reused; default the evening it's due at 20:00, then every evening
+  until it's changed (#315; once more only, until December 2026). The page says when the pump's own reminder is on too.
 - **Saying it's changed:** *Changed now* on the reminder; the set's page (one big *Changed now*, chips "30m ago" /
   "1h ago" / *Pick a time…*, undo); *Add treatment* › *Set changed*; the Mac menu; a writer follower.
 - **Detection:** the pump's own change event when the source carries it; otherwise the reservoir jumping full asks
@@ -1347,8 +1347,9 @@ the Pump page opens from the card's shape and badges. Decided for her:
   the wearer's log has a set change; the entry syncs back like any writer's, and every follower's badge (P1's pump
   card) counts from it.
 - **The set's reminders (S3 part two, Android):** the sensor's reminder list reused on the Pump page (a day at a time:
-  the due day or N days before, at a time; *Once more the next day*; a switch), default the due day at 20:00 and once
-  more the next evening, then only the badge. The notification's *Changed now*, *Snooze 1 h* and *Turn off*; its tap
+  the due day or N days before, at a time; *Every day until it's changed*; a switch), default the due day at 20:00 and every
+  evening after it, one a day (#315: once more the next evening, as it was first, left a set forgotten for longer to its
+  badge alone). The notification's *Changed now*, *Snooze 1 h* and *Turn off*; its tap
   and the page are the ways back. Added: a late or snoozed reminder that would land in THE night waits for its end (the
   sensor's reminders keep the night too); a missed one still shows within 16 h; the same change told again (her tap
   then the pump's time, within 6 h) keeps the plan. Left out: hour-based set reminders (a set has a due day, not an

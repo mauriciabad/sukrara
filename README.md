@@ -143,7 +143,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Trio, OpenAPS, tconnectsync (Tandem) or Glooko (Omnipod 5) fills: active insulin (a loop's below zero too) and what goes
   in now, the pump's modes with its own names and values, pauses and stops, insulin left, the set's or pod's days and
   the batteries. What the uploader doesn't send stays unknown, never guessed; the loop's own doses never quiet an alert.
-- Reminds you to change the set (Android): the evening it's due at 20:00 and once more the next evening, with *Changed
+- Reminds you to change the set (Android): the evening it's due at 20:00 and every evening until it's changed, with *Changed
   now*, *Snooze 1 h* and *Turn off*; your own reminders on the Pump page. A new reservoir with no set change asks
   once *Did you change the set too?* (*Yes, now* / *No, only insulin*). When the set and the sensor fall due the same
   day, the Pump page says so ("Set and sensor both due Thursday: change them together?"), with a close. With a

@@ -62,10 +62,12 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The alert runtime's wiring (the `AppGraph` composes it; the Application implements [AlertsHost]).
@@ -318,7 +320,7 @@ class AlertsModule(
     suspend fun check() {
         step("alert check") { runtime.tick() }
         step("sensor end check") { sensorEnd.check() }
-        step("set care check") { setCare?.check() }
+        step("set care check") { setCare?.let { it.check(withTimeoutOrNull(SET_READ_MS) { setCareInputs.firstOrNull() }) } }
     }
 
     private suspend fun step(name: String, block: suspend () -> Unit) {
@@ -343,6 +345,9 @@ class AlertsModule(
     companion object {
         /** The alerts' logcat tag (`adb logcat -s Sukrara.alerts`). */
         const val TAG = "Sukrara.alerts"
+
+        /** How long a check waits for the set as it is now (before the first unlock it can't be read) before the saved one. */
+        private const val SET_READ_MS = 3_000L
     }
 
     /** Called by the monitoring service once it runs (cancelled with its [scope]). */

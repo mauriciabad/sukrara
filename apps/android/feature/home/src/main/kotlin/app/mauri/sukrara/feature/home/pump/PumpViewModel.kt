@@ -66,6 +66,9 @@ interface PumpDeps {
 
     suspend fun setReminders(config: SetReminderConfig)
 
+    /** When a reminder of the set last showed (epoch s; 0 = none): the daily one has had that day. */
+    val reminded: Flow<Long>
+
     /** The refill the reservoir prompt asks about and she hasn't answered (epoch s), or null. */
     val pendingRefill: Flow<Long?>
 
@@ -92,6 +95,7 @@ data class PumpPageState(
     val params: PumpParams = PumpParams(),
     val choice: SetChoice? = null,
     val reminders: SetReminderConfig? = null,
+    val reminded: Long = 0,
     val pendingRefill: Long? = null,
     val sensorEnd: Instant? = null,
     val sameDayClosed: Long = 0,
@@ -119,12 +123,12 @@ class PumpViewModel(
                 // the clock at each change, not the last tick's: a change logged a second ago already counts
                 PumpPageState(deps.clock.now(), pump, tr, params, choice)
             },
-            deps.reminders,
+            combine(deps.reminders, deps.reminded, ::Pair),
             deps.pendingRefill,
             deps.sensorEnd,
             combine(deps.sameDayClosed, deps.clockOff) { closed, clock -> closed to clock },
-        ) { s, r, refill, end, (closed, clock) ->
-            s.copy(reminders = r, pendingRefill = refill, sensorEnd = end, sameDayClosed = closed, clockOff = clock)
+        ) { s, (r, reminded), refill, end, (closed, clock) ->
+            s.copy(reminders = r, reminded = reminded, pendingRefill = refill, sensorEnd = end, sameDayClosed = closed, clockOff = clock)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PumpPageState(deps.clock.now()))
 
     private val _logged = MutableStateFlow<Treatment?>(null)

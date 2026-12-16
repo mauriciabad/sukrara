@@ -14,7 +14,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * The set's reminders as stored (`pump.setReminders`, [SetReminderConfig]): the sensor reminders' wire
- * ([SurfaceSettings.SensorReminders]: `{"reminders": [{"days", "minute"}]}`) with the switch `on` and `again`. Read by
+ * ([SurfaceSettings.SensorReminders]: `{"reminders": [{"days", "minute"}]}`) with the switch `on` and `daily`. Read by
  * the set-care notifier and the Pump page. Apart from [SurfaceSettings], whose file System UI's module fingerprints.
  */
 object SetReminderSettings {
@@ -38,13 +38,13 @@ object SetReminderSettings {
         val reminders =
             w.reminders?.filter { it.hours == null }?.mapNotNull { r -> runCatching { SensorReminder(r.days, r.minute) }.getOrNull() }
                 ?: d.reminders
-        return SetReminderConfig(w.on ?: d.on, reminders, w.again ?: d.again).normalized()
+        return SetReminderConfig(w.on ?: d.on, reminders, w.daily ?: d.daily).normalized()
     }
 
     fun encode(c: SetReminderConfig): String =
         json.encodeToString(
             Wire.serializer(),
-            Wire(c.on, c.reminders.filter { !it.relative }.map { WireReminder(it.daysBefore, it.minuteOfDay) }, c.again),
+            Wire(c.on, c.reminders.filter { !it.relative }.map { WireReminder(it.daysBefore, it.minuteOfDay) }, c.daily),
         )
 
     @Serializable
@@ -59,6 +59,6 @@ object SetReminderSettings {
     private data class Wire(
         val on: Boolean? = null,
         val reminders: List<WireReminder>? = null,
-        val again: Boolean? = null,
+        val daily: Boolean? = null,
     )
 }
