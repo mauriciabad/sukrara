@@ -57,6 +57,7 @@ export default defineConfig({
 						icon: 'heart',
 						items: [
 							'features',
+							'pumps',
 							{
 								label: 'Apps',
 								translations: { es: 'Apps' },

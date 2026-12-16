@@ -16,6 +16,8 @@ import type { ImageMetadata } from 'astro';
 // The card with room for what it draws past its edges (the value, the crown, the laurels).
 import cardDark from '../assets/android/panel-in-range-dark.webp';
 import cardLight from '../assets/android/panel-in-range-light.webp';
+import pumpDark from '../assets/android/pump-day-panel-dark.webp';
+import pumpLight from '../assets/android/pump-day-panel-light.webp';
 import lockscreenDark from '../assets/android/widget-lock-fresh-dark.webp';
 import lockscreenLight from '../assets/android/widget-lock-fresh-light.webp';
 import widgetDark from '../assets/android/widget-combined-4x2-fresh-dark.webp';
@@ -85,6 +87,14 @@ export const SCREENS = {
 		alt: {
 			en: 'The glucose card: 125 mg/dL with its trend arrow, 40 minutes since 4.5 units of insulin and 45 g of carbs, a full day in range with its crown, and the 12-hour chart with the time spent at each level.',
 			es: 'La tarjeta de glucosa: 125 mg/dL con su flecha de tendencia, 40 minutos desde 4,5 unidades de insulina y 45 g de carbohidratos, un día entero en rango con su corona y la gráfica de 12 horas con el tiempo pasado en cada nivel.',
+		},
+	},
+	pumpCard: {
+		pictures: { en: { light: pumpLight, dark: pumpDark } },
+		ground: { light: '#ffffff', dark: '#1c1c1e' },
+		alt: {
+			en: 'The card with an insulin pump: 108 mg/dL and its trend arrow, 6.2 units of active insulin with 0.57 units per hour going in, and the graph with the active insulin below it, an exercise mode, two times with insulin suspended and three boluses.',
+			es: 'La tarjeta con una bomba de insulina: 108 mg/dL y su flecha de tendencia, 6,2 unidades de insulina activa con 0,57 unidades por hora entrando, y la gráfica con la insulina activa debajo, un modo de ejercicio, dos ratos con la insulina suspendida y tres bolos.',
 		},
 	},
 	widget: {

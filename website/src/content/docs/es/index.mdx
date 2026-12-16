@@ -1,6 +1,6 @@
 ---
 title: Tu azúcar, ahora
-description: La glucosa de tu sensor en directo en la barra de estado, los widgets, la pantalla de bloqueo y las notificaciones. Alarmas discretas. Compartida con familia y amigos, cifrada de extremo a extremo. Android y Mac, gratis y de código abierto.
+description: La glucosa de tu sensor y tu bomba de insulina, en directo en la barra de estado, los widgets, la pantalla de bloqueo y las notificaciones. Alarmas discretas. Compartida con familia y amigos, cifrada de extremo a extremo. Android y Mac, gratis y de código abierto.
 template: splash
 editUrl: false
 lastUpdated: false
@@ -36,6 +36,15 @@ import FaceTour from '../../../components/face-playground/FaceTour.astro';
     <Tile shot="lockscreen" title="Pantalla de bloqueo" width={360}>Sin desbloquear ni tocar el móvil.</Tile>
     <Tile shot="macPanel" title="Barra de menús del Mac" width={230} href="/es/mac/">Con las mismas alarmas, y widgets.</Tile>
   </Tiles>
+</Section>
+
+<Section title="Con tu bomba de insulina" more="/es/pumps/" lead="MiniMed 780G, Medtrum y cualquier bomba que maneje AAPS, Loop o Trio. Sukrara solo la lee, nunca la controla.">
+  <Split>
+    - La insulina activa junto a tu glucosa.
+    - El modo automático, los objetivos temporales y la insulina suspendida en la gráfica.
+    - Los días que le quedan al equipo de infusión, el reservorio y la batería.
+    <div slot="aside"><Screenshot name="pumpCard" width={400} /></div>
+  </Split>
 </Section>
 
 <Section title="Alarmas sin fatiga" more="/es/features/#alertas">
@@ -89,7 +98,7 @@ import FaceTour from '../../../components/face-playground/FaceTour.astro';
   <Chips
     sensor
     label="Sensores"
-    items={['FreeStyle Libre 3 / 3 Plus', 'FreeStyle Libre 2 / 2 Plus', 'Dexcom G6 / G7 / ONE+', 'Accu-Chek SmartGuide', 'Sibionics GS1', 'CareSens Air', 'LinX / AiDEX X', 'MiniMed 780G']}
+    items={['FreeStyle Libre 3 / 3 Plus', 'FreeStyle Libre 2 / 2 Plus', 'Dexcom G6 / G7 / ONE+', 'Accu-Chek SmartGuide', 'Sibionics GS1', 'CareSens Air', 'LinX / AiDEX X']}
   />
 </Section>
 

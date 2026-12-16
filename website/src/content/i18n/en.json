@@ -82,5 +82,9 @@
   "site.garmin.step2": "From the Connect IQ store: a Sukrara watch face, the watch app or the data field.",
   "site.garmin.step3": "That’s it: Sukrara sends each reading to the watch by itself.",
   "site.guide.pump": "If you use an insulin pump.",
-  "site.guide.pumpTag": "Pump"
+  "site.guide.pumpTag": "Pump",
+  "site.pumps.through": "Through",
+  "site.pumps.on": "On",
+  "site.pumps.when": "Updates",
+  "site.pumps.untried": "Not tried with a real pump yet"
 }

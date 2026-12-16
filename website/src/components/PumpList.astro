@@ -1,0 +1,109 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The insulin pumps Sukrara shows, one card each: the pump, through what, where, how recent, and whether it was ever
+ * tried with a real one. Names only, no maker's logo. Only what a release has: docs/50 "In Sukrara" says each source's
+ * state.
+ *   <PumpList items={[{ pump: 'MiniMed 780G', through: 'CareLink', on: 'Android, Mac', when: '…', tried: '…', note: '…' }]} />
+ */
+import DsIcon from './DsIcon.astro';
+
+interface Pump {
+	pump: string;
+	through: string;
+	on: string;
+	when: string;
+	/** What was tried with a real pump. Without it the card says it wasn't. */
+	tried?: string;
+	note?: string;
+}
+interface Props {
+	items: Pump[];
+}
+const { items } = Astro.props;
+const t = Astro.locals.t;
+---
+
+<ul class="sk-pumps not-content">
+	{
+		items.map((i) => (
+			<li>
+				<h3>{i.pump}</h3>
+				<dl>
+					<dt>{t('site.pumps.through')}</dt>
+					<dd>{i.through}</dd>
+					<dt>{t('site.pumps.on')}</dt>
+					<dd>{i.on}</dd>
+					<dt>{t('site.pumps.when')}</dt>
+					<dd>{i.when}</dd>
+				</dl>
+				{i.note && <p>{i.note}</p>}
+				<p class:list={['sk-pumps__tried', { 'is-yes': i.tried }]}>
+					<DsIcon name={i.tried ? 'check_circle' : 'science'} size="1.15em" />
+					{i.tried ?? t('site.pumps.untried')}
+				</p>
+			</li>
+		))
+	}
+</ul>
+
+<style>
+	.sk-pumps {
+		list-style: none;
+		padding: 0;
+		display: grid;
+		gap: 0.75rem;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+	}
+	.sk-pumps li {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		padding: 1rem 1.1rem 1.1rem;
+		border-radius: var(--sk-radius);
+		border: 1px solid var(--sk-surface-line);
+		background: var(--sk-surface);
+		font-size: var(--sl-text-sm);
+		line-height: 1.45;
+		color: var(--sl-color-gray-2);
+	}
+	.sk-pumps h3 {
+		margin: 0;
+		font-size: var(--sl-text-lg);
+		line-height: 1.25;
+		color: var(--sl-color-white);
+	}
+	.sk-pumps dl {
+		margin: 0;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 0.3rem 0.9rem;
+	}
+	.sk-pumps dt {
+		color: var(--sl-color-gray-3);
+	}
+	.sk-pumps dd {
+		margin: 0;
+		color: var(--sl-color-gray-1);
+	}
+	.sk-pumps p {
+		margin: 0;
+	}
+	.sk-pumps__tried {
+		margin-top: auto !important;
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		color: var(--sl-color-gray-3);
+	}
+	.sk-pumps__tried.is-yes {
+		font-weight: 600;
+		color: var(--sl-color-text-accent);
+	}
+	.sk-pumps__tried :global(svg) {
+		flex: none;
+	}
+</style>

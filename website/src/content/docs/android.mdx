@@ -1,6 +1,6 @@
 ---
 title: Sukrara for Android
-description: Your CGM glucose in the status bar, widgets, lock screen and notifications, with discreet alarms, shared end-to-end encrypted. Or follow someone else, with alarms of your own. Android 16+, free.
+description: Your CGM glucose and insulin pump in the status bar, widgets, lock screen and notifications, with discreet alarms, shared end-to-end encrypted. Or follow someone else, with alarms of your own. Android 16+, free.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
@@ -29,8 +29,7 @@ Or follow someone else's.
 ### If you wear the sensor
 
 - Reads a FreeStyle Libre 3 directly; other sensors directly or through Juggluco.
-- With a MiniMed 780G, reads MiniMed Mobile's notification, offline; CareLink adds the last 24 hours and the boluses
-  and meals given on the pump.
+- Shows [your insulin pump](/pumps/): MiniMed 780G, Medtrum, and any pump AAPS, Loop or Trio runs.
 - Your glucose in widgets, the notification, the status bar and the lock screen.
 - Alerts with your thresholds and [sounds](/sounds/), quiet once you've acted.
 - Insulin, carbs and notes in seconds. A NovoPen Echo® Plus logs its own doses.
@@ -50,8 +49,8 @@ Or follow someone else's.
 
 - Android 16 or newer, 64-bit.
 - To read a sensor: NFC and Bluetooth. Starting a Libre 3 needs a LibreView account.
-- To read a MiniMed 780G: MiniMed Mobile on the phone and notification access for Sukrara; CareLink needs internet
-  (with MiniMed Mobile on an iPhone, CareLink alone).
+- To read a MiniMed 780G: a CareLink account and internet. Without internet, its glucose comes from MiniMed Mobile on
+  the same phone, with notification access for Sukrara.
 - Lock screen card and status bar text: root with LSPosed.
 
 ## Versions
@@ -119,6 +118,13 @@ Directly: FreeStyle Libre 3 and 3 Plus. Directly, not yet tested on a real one: 
 Stelo, Accu-Chek SmartGuide, Aidex X / LinX. Through Juggluco, whatever it reads: FreeStyle Libre 2 and 2 Plus,
 Sibionics GS1, CareSens Air, and Dexcom G7 / ONE+, Accu-Chek SmartGuide and Aidex X. Through a MiniMed 780G pump, the
 sensor it reads (Instinct, Simplera Sync, Guardian 4), from MiniMed Mobile and CareLink.
+
+</details>
+
+<details>
+<summary>Does it work with an insulin pump?</summary>
+
+Yes: it shows the pump beside your glucose and never controls it. [Which pumps, and through what](/pumps/).
 
 </details>
 

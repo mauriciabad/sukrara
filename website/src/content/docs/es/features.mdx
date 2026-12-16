@@ -1,6 +1,6 @@
 ---
 title: Funciones
-description: Todo lo que hace Sukrara, de un vistazo. La glucosa de tu sensor donde mires, alertas discretas, compartida en directo sin nube, registro rápido, informes, los sensores que lee y las apps con las que funciona. Android, Mac y Garmin, gratis y de código abierto.
+description: Todo lo que hace Sukrara, de un vistazo. La glucosa de tu sensor donde mires, alertas discretas, compartida en directo sin nube, registro rápido, informes, los sensores y las bombas de insulina que lee y las apps con las que funciona. Android, Mac y Garmin, gratis y de código abierto.
 editUrl: false
 lastUpdated: false
 ---
@@ -23,12 +23,23 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile icon="trending_up" title="Una flecha de tendencia fiable">Calculada con tus lecturas, minutos antes que la del sensor. Con una bomba MiniMed, las flechas de la propia bomba.</FeatureTile>
   <FeatureTile icon="keyboard_double_arrow_up" title="Estilos de flecha">Como en tu bomba, un ángulo preciso, el número de flechas como en una bomba MiniMed, o pasos de 45° como en un FreeStyle Libre.</FeatureTile>
   <FeatureTile icon="donut_large" title="Junto al valor" shot="card">Tiempo en rango, GMI, media, variabilidad o tu último tratamiento.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Tu bomba de insulina">La insulina activa y lo que entra ahora junto a tu glucosa, los modos y pausas de la bomba en el gráfico, su depósito y su pila junto al sensor. También en la Live Update: la insulina activa, y una pausa o un modo con su cuenta atrás en directo. Junto a tu glucosa en la barra de estado y la barra de menús si quieres. De una MiniMed 780G a través de CareLink, de una bomba de parche Medtrum a través de EasyView, de AAPS u Omnipod 5 en el mismo móvil Android, o de un sitio de Nightscout que alimentan AAPS, Loop, Trio, OpenAPS, tconnectsync o Glooko (cada uno dice lo que sabe). Las dosis automáticas nunca silencian una alerta. Quienes te siguen ven la misma tarjeta de la bomba.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Equipo cambiado">Toca Cambiado ahora (o anótalo en Añadir tratamiento) y la insignia del equipo vuelve a contar sus días, en tu teléfono y tu Mac. Los equipos de tu bomba o tu propia duración. Un toque en la tarjeta de la bomba abre su página: cada parte y el tiempo que le queda. En tu teléfono, un recordatorio la tarde que toca, con Cambiado ahora, posponer o desactivar; un reservorio nuevo pregunta si también cambiaste el equipo; la página avisa cuando el equipo y el sensor tocan el mismo día; tras un viaje, una MiniMed con CareLink recibe un aviso discreto cuando hay que ajustar su reloj.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Los bolos de la bomba en tus tratamientos">Los bolos de tu bomba, de solo lectura con un candado, como los dice la bomba: 2,1 de 4u, 3u ahora + 3u en 2h, 1,5u? cuando no está confirmado. Las dosis automáticas en una fila por tramo que se abre con sus dosis. Pluma (sin bomba) para la insulina que te inyectas, nunca contada dos veces.</FeatureTile>
   <FeatureTile icon="dia_range" title="mg/dL o mmol/L">Tu unidad y tus propios rangos.</FeatureTile>
   <FeatureTile icon="volume_up" title="En voz alta">Tu glucosa leída en voz alta, desde un acceso directo.</FeatureTile>
   <FeatureTile icon="help" title="Una guía de cada marca">Cada marca de la tarjeta y la gráfica, con un ejemplo. <a href="/es/guide/">La guía</a></FeatureTile>
+</FeatureGrid>
+
+## Bomba de insulina
+
+<FeatureGrid>
+  <FeatureTile icon="dia_pump" title="Qué bombas">MiniMed 780G, Medtrum y cualquier bomba que maneje AAPS, Loop, Trio u OpenAPS. Tandem y Omnipod 5, solo historial. <a href="/es/pumps/">Cómo se conecta cada una</a></FeatureTile>
+  <FeatureTile icon="dia_insulin_rapid" title="Insulina activa" shot="pumpCard">Junto a tu glucosa y a lo largo de la gráfica, con la insulina que entra ahora. También en la barra de estado y la barra de menús, si quieres.</FeatureTile>
+  <FeatureTile icon="sync_alt" title="Lo que hace la bomba">El modo automático, los objetivos temporales y la insulina suspendida o detenida, en la tarjeta y en la Live Update.</FeatureTile>
+  <FeatureTile icon="timer" title="Equipo de infusión, reservorio, batería">Cuánto dura cada uno. Registra un equipo nuevo con un toque, con un recordatorio en Android cuando toca cambiarlo.</FeatureTile>
+  <FeatureTile icon="receipt_long" title="Los bolos en tus tratamientos">De solo lectura, con lo que la bomba puso de verdad. Las dosis automáticas van aparte y nunca silencian una alerta.</FeatureTile>
+  <FeatureTile icon="dia_high" title="Una alta que no baja">90 minutos después de tu bolo, Sukrara te pide una vez revisar el equipo de infusión y las cetonas. Nunca una dosis.</FeatureTile>
+  <FeatureTile icon="volume_up" title="Dónde suenan tus alarmas">La bomba, su app o Sukrara: tú eliges. Muy baja, extremadamente alta y sin datos siempre suenan.</FeatureTile>
+  <FeatureTile icon="group" title="Para quienes te siguen">También ven tu bomba, y lo oyen si deja de poner insulina.</FeatureTile>
+  <FeatureTile icon="lock" title="Solo lee">Sukrara nunca controla una bomba ni sugiere una dosis.</FeatureTile>
 </FeatureGrid>
 
 ## Alertas
@@ -41,8 +52,6 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile icon="snooze" title="Avisar menos o silenciar">En la propia alerta. Silencia todas hasta 8 horas.</FeatureTile>
   <FeatureTile icon="notifications_active" title="En No molestar">Si dejas pasar a Sukrara.</FeatureTile>
   <FeatureTile icon="notification_add" title="En tu reloj">Las alertas como notificaciones propias, si quieres.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Una alta que no baja">Con una bomba, una alta que no baja 90 minutos después de tu bolo te pide una vez revisar la zona, el tubo y las cetonas. Nunca una dosis; desactívalo desde la notificación.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Dónde suenan tus alarmas">Con una bomba, elige si suena la bomba, su app o Sukrara. Sukrara se calla o suena más suave en lo demás; muy baja, extremadamente alta y sin datos siempre suenan.</FeatureTile>
   <FeatureTile icon="group" title="Tus seguidores se enteran">Cuando una muy baja queda sin respuesta.</FeatureTile>
 </FeatureGrid>
 
@@ -57,7 +66,6 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile icon="edit_note" title="Tus seguidores registran">Insulina e hidratos, si les dejas.</FeatureTile>
   <FeatureTile icon="person_remove" title="Sabes quién deja de seguirte">Tu móvil te lo dice, aunque el suyo estuviera sin conexión en ese momento.</FeatureTile>
   <FeatureTile icon="smartphone" title="Dónde se cortan las lecturas">Quien te sigue ve tu fuente y tu sensor. Sin lecturas, sabe si es tu móvil o, por ejemplo, LibreLinkUp.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Las alarmas de tu bomba, para quien te sigue">Si tu bomba deja de poner insulina, quien te sigue se entera, una vez. Las demás alarmas, si quiere. Tu móvil no la repite.</FeatureTile>
   <FeatureTile icon="history" title="Deja de seguir sin perder el historial">Sigue a un Sukrara o lee otra fuente, nunca las dos: otra fuente pregunta antes, y al dejarlo eliges qué ajustes e historial se quedan.</FeatureTile>
   <FeatureTile icon="backup" title="Móvil nuevo">Tus seguidores vienen contigo, con un código de recuperación o tu gestor de contraseñas.</FeatureTile>
 </FeatureGrid>
@@ -87,7 +95,7 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile icon="dia_sensor" title="FreeStyle Libre 3 / 3 Plus">Leído directamente. Inícialo acercando el móvil.</FeatureTile>
   <FeatureTile app="juggluco" title="A través de Juggluco">FreeStyle Libre 2 / 2 Plus, Sibionics GS1, CareSens Air, y Dexcom G7 / ONE+, Accu-Chek SmartGuide, Aidex X.</FeatureTile>
   <FeatureTile icon="science" title="Directamente, aún sin probar">Dexcom G6, G7 / ONE+, G7 15 Day / Stelo, Accu-Chek SmartGuide, Aidex X / LinX.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="MiniMed 780G">Desde la notificación de MiniMed Mobile: sin internet, cada 5 min, como un minuto después de la bomba. Cada actualización de MiniMed Mobile se comprueba antes en tu móvil. La bomba conserva su sensor y sus alarmas; con CareLink, sus alertas llegan también a tu tarjeta y a quienes te siguen (flujo bloqueado, poca insulina, la pila, Introduce GS).</FeatureTile>
+  <FeatureTile icon="dia_pump" title="A través de una MiniMed 780G">Instinct, Simplera Sync o Guardian 4, el sensor que lee tu bomba. Sin internet, con MiniMed Mobile en el mismo móvil Android.</FeatureTile>
   <FeatureTile icon="timer" title="Fin del sensor">Una cuenta atrás, recordatorios y tu calendario si quieres. Con cualquier origen: indica el inicio y la duración donde no los dice.</FeatureTile>
 </FeatureGrid>
 
@@ -105,13 +113,12 @@ import FeatureTile from '../../../components/features/FeatureTile.astro';
   <FeatureTile icon="sync_alt" title="Directo o LibreLinkUp, lado a lado">Al elegir LibreLinkUp para tu propio Libre 3, primero ves los dos caminos dibujados: leer el sensor directamente es cada minuto, sin internet, sigue subiendo a LibreView y puedes volver a la app Libre cualquier día.</FeatureTile>
   <FeatureTile icon="schedule" title="Mantenimiento de LibreView">LibreLinkUp se para mientras Abbott hace mantenimiento de LibreView: Sukrara lo dice y hasta cuándo, te avisa antes de una ventana prevista y la alerta sin datos dice por qué.</FeatureTile>
   <FeatureTile app="libreview" title="Tratamientos junto a la app Libre">Mientras la app Libre sube tu glucosa, Sukrara también envía tu insulina, carbohidratos y notas a LibreView, como un segundo dispositivo. Anota cada uno en una sola app.</FeatureTile>
-  <FeatureTile icon="cloud" title="MiniMed CareLink">Se configura junto con MiniMed Mobile: añade las últimas 24 horas, las horas exactas, el fin del sensor y los bolos y comidas puestos en la bomba, solo lectura, y recupera tus últimos 90 días. ¿MiniMed Mobile en un iPhone? Solo CareLink. O sigue la 780G de otra persona con una cuenta de cuidador. Inicias sesión en la página de Medtronic: Sukrara nunca ve tu contraseña.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Tandem Source">El historial de una bomba t:slim X2 o Mobi: las lecturas de su sensor, los bolos y carbohidratos, la basal, los bolos automáticos de Control-IQ, Sueño y Ejercicio, los cambios de equipo y las alarmas. Inicias sesión en la propia página de Tandem, tras un aviso sobre sus condiciones, que no permiten otras apps. Solo historial: la bomba sube datos unas pocas veces al día.</FeatureTile>
+  <FeatureTile icon="cloud" title="MiniMed CareLink">La glucosa, los bolos y las comidas de tu 780G, y tus últimos 90 días. También con MiniMed Mobile en un iPhone, o para seguir a alguien con una cuenta de cuidador. Sukrara nunca ve tu contraseña.</FeatureTile>
+  <FeatureTile icon="dia_pump" title="Tandem Source">Recupera el historial de una t:slim X2 o Mobi: las lecturas de su sensor, los bolos y los hidratos. Las condiciones de Tandem no permiten otras apps, así que Sukrara te avisa antes.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Omnipod 5">En Android, con la app de Omnipod 5 en el mismo móvil, tu bomba aparece en la tarjeta a partir de sus notificaciones, sin internet: el modo, la insulina activa y sus alarmas, con las palabras de la propia app en cualquier idioma. Aún sin probar con un Omnipod 5 real.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Medtrum EasyView">Inicia sesión con una cuenta de seguidor de EasyView y una bomba de parche Medtrum aparece en la tarjeta, sea cual sea tu fuente de glucosa: la insulina activa, la insulina que queda, el tiempo del parche, una pausa o una parada con su alarma, cada 2 minutos.</FeatureTile>
   <FeatureTile app="healthConnect" title="Health Connect">Escribe tu glucosa.</FeatureTile>
   <FeatureTile app="xdrip" title="xDrip+">Actúa como su API, para esferas de Garmin y más.</FeatureTile>
-  <FeatureTile app="aaps" title="AAPS">Recibe tu glucosa en directo. En el mismo móvil, su bomba llega a la tarjeta directamente desde AAPS, con un bolo que se llena mientras entra, sin internet.</FeatureTile>
+  <FeatureTile app="aaps" title="AAPS">Recibe tu glucosa en directo. En el mismo móvil, Sukrara muestra la bomba que maneja, sin internet.</FeatureTile>
   <FeatureTile app="juggluco" title="Juggluco">Lee la glucosa de ella, en el móvil o en tu red, y trae solo todo lo que guarda.</FeatureTile>
 </FeatureGrid>
 

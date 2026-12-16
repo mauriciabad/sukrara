@@ -82,5 +82,9 @@
   "site.garmin.step2": "Desde la tienda Connect IQ: una esfera de Sukrara, la app del reloj o el campo de datos.",
   "site.garmin.step3": "Listo: Sukrara envía cada lectura al reloj por sí sola.",
   "site.guide.pump": "Si usas una bomba de insulina.",
-  "site.guide.pumpTag": "Bomba"
+  "site.guide.pumpTag": "Bomba",
+  "site.pumps.through": "A través de",
+  "site.pumps.on": "En",
+  "site.pumps.when": "Se actualiza",
+  "site.pumps.untried": "Aún sin probar con una bomba real"
 }

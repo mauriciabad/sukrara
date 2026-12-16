@@ -87,6 +87,10 @@ gh secret set HOMEBREW_TAP_DEPLOY_KEY -R mauriciabad/sukrara < /tmp/tapkey
 rm /tmp/tapkey /tmp/tapkey.pub
 ```
 
+**The cask's `desc`** still says *Live glucose from a Libre 3 wearer in the menu bar* (seen 2026-12-16). It is in the
+tap, not here, and the bump workflow never changes it. Proposed (#315): `desc "Glucose, alerts and insulin pump status in
+the menu bar"`. It can go in at any time: the cask already installs 0.22.0, which shows the pump.
+
 ### Developer ID + notarization (the real fix for "could not verify")
 
 - **Apple Developer Program: 99 USD per membership year** (local price shown at enrolment), individuals can enrol
@@ -589,6 +593,36 @@ The description named *Android* once, under *What you need* ("with Sukrara on th
 that guideline 2.3.10 allows another platform the app really works with. App Review didn't accept it, so the line
 now names the Sukrara phone app and its site. The change was made on 2026-12-01 in both languages
 ([rejected](#mac-app-store-rejected-2026-11-30-guideline-2310)).
+
+**For the first App Store version with the pump (drafted 2026-12-16, #315; not entered).** 0.14.5, in review, shows no
+pump: leave its listing as it is. These go in with the version that replaces it (newer than 0.22.0), in the same
+submission. The name, the subtitle, the keywords and the pictures stay (no maker's name belongs in the first three).
+
+| Field | en-US | es-ES |
+|---|---|---|
+| Promotional text (≤ 170) | `The glucose and insulin pump of someone you look after, or your own, live in your Mac's menu bar, with alerts when glucose goes low or high. No account.` | `La glucosa y la bomba de insulina de alguien a quien cuidas, o las tuyas, en la barra de menús de tu Mac, con alertas si la glucosa baja o sube. Sin cuenta.` |
+| Description, a section after *Glucose at a glance* / *La glucosa de un vistazo* | below | below |
+
+```text
+Insulin pump
+• Active insulin beside the glucose and along the chart, what the pump is doing, and what's left in it.
+• The pump of the person you follow, or your own: a MiniMed 780G through CareLink, a Medtrum TouchCare Nano through EasyView, or a pump that AAPS, Loop or Trio sends to your Nightscout site. Only the MiniMed 780G was tried with a real pump so far.
+• Sukrara only reads a pump. It never controls one and never suggests a dose.
+```
+
+```text
+Bomba de insulina
+• La insulina activa junto a la glucosa y a lo largo de la gráfica, lo que hace la bomba y lo que le queda.
+• La bomba de la persona a la que sigues, o la tuya: una MiniMed 780G con CareLink, una Medtrum TouchCare Nano con EasyView, o una bomba que AAPS, Loop o Trio envíe a tu sitio de Nightscout. De momento solo se ha probado la MiniMed 780G con una bomba real.
+• Sukrara solo lee la bomba. Nunca la controla ni sugiere una dosis.
+```
+
+Three older lines of the description become wrong with that version and change in the same edit, in both languages:
+*It can also show the glucose from Juggluco on your home network* and *What you need* also name a Nightscout site,
+LibreLinkUp and CareLink, and the last line reads *Sukrara is not affiliated with Juggluco or with any sensor or pump
+maker*. **Review risk:** CareLink, EasyView and LibreLinkUp are read without their makers' permission, which guideline
+5.2.2 may ask for; the [review risk](#mac-app-store-review-risk-2026-11-11-186) above assumed no maker's service at all.
+The owner decides before submitting.
 
 **Review notes** (App Review Information › Notes, 1971 characters). They say:
 
@@ -1204,17 +1238,17 @@ answered *Don't label assets*: no AI-generated content (the owner, 2026-11-12).
 | Field | en-US | es-ES |
 |---|---|---|
 | App name (≤ 30) | `Sukrara: glucose & alerts` (25) | `Sukrara: glucosa y alertas` (26) |
-| Short description (≤ 80) | `Your glucose in status bar and home screen widget. Discreet alarms, cool sounds` (79) | `Tu glucosa en la barra de estado y en widgets. Alarmas discretas, sonidos chulos` (80) |
+| Short description (≤ 80) | `Your glucose and insulin pump in the status bar and widgets. Discreet alarms` (76) | `Tu glucosa y tu bomba de insulina en la barra de estado y widgets. Con alarmas` (78) |
 | App icon | `assets/brand/sukrara/android/play-store-512.png` (512 × 512, the Android launcher icon's art, cropped to what launchers show). Live since 2026-11-16 (replacing the earlier render with the glyph at 2/3 size, #210; AI declaration *Don't label assets*) | the same (es-ES has no icon of its own: it uses the default listing's) |
 | Feature graphic | `~/Pictures/sukrara-play/feature-graphic.png` (1024 × 500, no alpha: the wordmark beside a synthetic glucose card), source [`assets/brand/sukrara/play/feature-graphic.html`](../assets/brand/sukrara/play/README.md) | the same (its only word is the name) |
 | Phone screenshots | `~/Pictures/sukrara-play/en/` (1080 × 1920, synthetic data; [Reviewer access](#google-play-reviewer-access-app-access) says how they were made) | `~/Pictures/sukrara-play/es/` |
 | Category / tags | Medical (set); tags: *Diabetes*, *Health* (whatever Play offers closest) | the same |
 | Contact | `support-googleplay@a.mauri.app`, https://sukrara.mauri.app (set) | the same |
 
-**Full description, en-US** (3993 characters):
+**Full description, en-US** (3978 characters):
 
 ```text
-Sukrara shows your continuous glucose monitor (CGM) readings live on your phone, at a glance: in the status bar, home screen widgets, lock screen and notifications, so you rarely need to open the app. It has all the alarms you'd expect, with minimal alarm fatigue thanks to smart features and discreet sound packs. Share your glucose with friends and family, or yourself, through the Android and macOS companion apps (more coming soon...). It's compatible with the DIY diabetes ecosystem (xDrip+, Nightscout...). And it has advanced glucose charts that are beautiful and easy to understand.
+Sukrara shows your continuous glucose monitor (CGM) readings live on your phone, at a glance, with your insulin pump beside them: in the status bar, home screen widgets, lock screen and notifications, so you rarely need to open the app. It has all the alarms you'd expect, with minimal alarm fatigue thanks to smart features and discreet sound packs. Share your glucose with friends and family, or yourself, through the Android and macOS companion apps (more coming soon...). It's compatible with the DIY diabetes ecosystem (xDrip+, Nightscout...). And it has advanced glucose charts that are beautiful and easy to understand.
 
 Important disclaimer
 I made Sukrara for myself and share it with everybody. I use it every day, at my own risk, and it works fine, but I can't guarantee it. Anyone else who uses it does so at their own risk too. The apps are still in development: all the core features are there, but many more improvements and cool features are coming.
@@ -1222,10 +1256,17 @@ I made Sukrara for myself and share it with everybody. I use it every day, at my
 Interconnectivity
 - Send to LibreView, Tidepool, Nightscout and Health Connect.
 - Can act as an xDrip+ or Nightscout API, and broadcast glucose to apps like AAPS.
-- Family and friends see your glucose live on their devices.
 - Companion apps via Bluetooth when nearby, or Nostr (internet) when far away.
 - Can read glucose data from Juggluco.
 - Everything stays on your phone by default.
+
+Insulin pumps
+Sukrara shows your pump's active insulin and what it's doing. It only reads the pump, it never controls it.
+- MiniMed 780G, through CareLink. The only one tried with a real pump so far.
+- Any pump AAPS runs on the same phone, or AAPS, Loop or Trio send to your Nightscout site.
+- Medtrum TouchCare Nano, through EasyView.
+- History only: Tandem t:slim X2 and Mobi, and Omnipod 5.
+- How to connect each one: sukrara.mauri.app/pumps
 
 Alarms and notifications
 - Highly customizable alarms.
@@ -1234,16 +1275,13 @@ Alarms and notifications
 - Pick your favorite sound pack or make your own.
 - Minimal alert fatigue: alerts go quiet when you've already acted.
 - Optionally, alarms can ring loud, even in Do Not Disturb.
-- Configure how alarms repeat.
 - Unacknowledged very lows can alert the people who follow you.
 
 Log effortlessly
 - Supports smart insulin pens:
    - NovoPen Echo® Plus.
    - Tells priming apart from injections.
-- Quick actions in notifications.
 - Quick log pop-up by tapping the widget, the notification or the Quick Settings tile.
-- Add logs from companion apps.
 
 Glucose always at a glance
 - Status bar chip via Live Update.
@@ -1263,17 +1301,12 @@ Data analysis and reports
 Widget & glucose chart
 - Glucose value and trend.
 - Time in range over the last 24 h.
-- Time since your last insulin or carbs, or time in range over 7 days.
 - 12 h glucose chart with range bands and colors.
-- Glucose distribution.
-- Markers for insulin and carb logs.
-- Handles edge cases: data gaps, a sensor about to expire, muted alarms...
 
 More
 - Battery optimized.
-- Many settings, but organized and explained. Trust the defaults.
-- A nice sensor expiry flow with a Live Update and subtle reminders.
-- Multilingual, but English is the main language.
+- Sensor expiry reminders.
+- In English and Spanish.
 - No ads, no analytics, no tracking, no account.
 - Free and open source (GPL-3.0). Code on GitHub: mauriciabad/sukrara.
 - Actively developed: contact me to add or change features.
@@ -1285,10 +1318,10 @@ Legal
 Sukrara is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Don't make treatment decisions based on it. Use at your own risk. All product and company names mentioned are trademarks of their respective owners. Sukrara is an independent project, not affiliated with them.
 ```
 
-**Full description, es-ES** (3997 characters):
+**Full description, es-ES** (3908 characters):
 
 ```text
-Sukrara muestra en tu móvil, en directo y de un vistazo, la glucosa de tu monitor continuo (MCG): en la barra de estado, widgets, pantalla de bloqueo y notificaciones, así que casi nunca abres la app. Todas las alarmas que esperarías, con mínima fatiga gracias a funciones inteligentes y sonidos discretos. Comparte tu glucosa con familia y amigos, o contigo, con las apps para Android y macOS (y pronto más...). Compatible con el ecosistema DIY de diabetes (xDrip+, Nightscout...). Y con gráficas avanzadas, bonitas y fáciles de entender.
+Sukrara muestra en tu móvil, en directo y de un vistazo, la glucosa de tu monitor continuo (MCG) y tu bomba de insulina: en la barra de estado, widgets, pantalla de bloqueo y notificaciones, así que casi nunca abres la app. Todas las alarmas que esperarías, con mínima fatiga gracias a funciones inteligentes y sonidos discretos. Comparte tu glucosa con familia y amigos, o contigo, con las apps para Android y macOS (y pronto más...). Compatible con el ecosistema DIY de diabetes (xDrip+, Nightscout...). Y con gráficas avanzadas, bonitas y fáciles de entender.
 
 Aviso importante
 Hice Sukrara para mí y la comparto con todos. La uso a diario bajo mi responsabilidad y funciona bien, pero no puedo garantizarlo. Quien la use, también lo hace bajo la suya. Las apps siguen en desarrollo: lo esencial ya está, pero llegarán muchas más mejoras y novedades.
@@ -1296,10 +1329,17 @@ Hice Sukrara para mí y la comparto con todos. La uso a diario bajo mi responsab
 Interconectividad
 - Envía a LibreView, Tidepool, Nightscout y Health Connect.
 - Actúa como API de xDrip+ o Nightscout y emite la glucosa a apps como AAPS.
-- Familia y amigos ven tu glucosa en directo en sus dispositivos.
 - Apps complementarias por Bluetooth de cerca o Nostr (internet) de lejos.
 - Puede leer la glucosa de Juggluco.
 - Por defecto, todo se queda en tu móvil.
+
+Bombas de insulina
+Sukrara muestra la insulina activa de tu bomba y lo que está haciendo. Solo la lee, nunca la controla.
+- MiniMed 780G, con CareLink. La única probada con una bomba real por ahora.
+- Cualquier bomba que maneje AAPS en el mismo móvil, o que AAPS, Loop o Trio envíen a tu sitio de Nightscout.
+- Medtrum TouchCare Nano, con EasyView.
+- Solo historial: Tandem t:slim X2 y Mobi, y Omnipod 5.
+- Cómo conectar cada una: sukrara.mauri.app/es/pumps
 
 Alarmas y notificaciones
 - Alarmas muy personalizables.
@@ -1308,16 +1348,13 @@ Alarmas y notificaciones
 - Elige tu paquete de sonidos o crea el tuyo.
 - Mínima fatiga: las alertas se callan cuando ya has actuado.
 - Opcional: alarmas a todo volumen, incluso en No molestar.
-- Configura cómo se repiten las alarmas.
 - Una muy baja sin respuesta puede avisar a quienes te siguen.
 
 Registra sin esfuerzo
 - Plumas de insulina inteligentes:
    - NovoPen Echo® Plus.
    - Distingue el purgado de las inyecciones.
-- Acciones rápidas en notificaciones.
 - Registro rápido tocando el widget, la notificación o el ajuste rápido.
-- Añade registros desde las apps complementarias.
 
 Tu glucosa siempre a la vista
 - Chip en la barra de estado (actualización en directo).
@@ -1337,17 +1374,12 @@ Análisis e informes
 Widget y gráfica
 - Valor y tendencia de la glucosa.
 - Tiempo en rango de las últimas 24 h.
-- Tiempo desde tu última insulina o hidratos, o tiempo en rango de 7 días.
 - Gráfica de 12 h con franjas de rango y colores.
-- Distribución de la glucosa.
-- Marcas de insulina e hidratos.
-- Casos límite: huecos de datos, sensor a punto de caducar, alarmas silenciadas...
 
 Más
 - Bajo consumo de batería.
-- Muchos ajustes, pero ordenados y explicados. Fíate de los predeterminados.
-- Caducidad del sensor bien resuelta, con actualización en directo y recordatorios sutiles.
-- Multilingüe (el idioma principal es el inglés).
+- Recordatorios de caducidad del sensor.
+- En inglés y español.
 - Sin anuncios, analíticas, rastreo ni cuenta.
 - Libre y de código abierto (GPL-3.0). GitHub: mauriciabad/sukrara.
 - En desarrollo activo: escríbeme para añadir o cambiar funciones.
@@ -1360,6 +1392,14 @@ Sukrara no es un producto sanitario y no diagnostica, trata, cura ni previene ni
 ```
 
 Every claim above is in the app today (docs/FEATURES.md); change the listing in the same change as a feature it names.
+
+**Not in Play Console yet (2026-12-16, #315).** The short and the full description above, in both languages, now say
+that Sukrara shows insulin pumps; Play still shows the texts saved on 2026-11-12, which don't. The app name, the
+pictures and every other field stay. **When to send them:** once the appeal is answered **and** Play serves a version
+with the pump (the release after 0.24.0, which also fixes 0.24.0's crash at start with a pump; Play's page was last
+updated on 2026-12-03), never before: the listing would promise what
+Play's version doesn't do. Steps: *Main store listing* › en-US and es-ES › short and full description › *Save* › *Send
+for review*.
 
 ### Google Play: what the owner does in Play Console, in order
 

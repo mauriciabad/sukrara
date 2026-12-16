@@ -4,6 +4,10 @@
 (2026-10-05), carelink-bridge (NovaLux12 fork) and carelink-cumulus-bridge, all cloned to `third_party/`; vendor
 pages, press releases and Catalan procurement records linked inline. Nothing was connected to a pump.*
 
+> **Since Sukrara for Android 0.24.0 and Mac 0.22.0 (2026-12-14), Sukrara shows insulin pumps**, the MiniMed 780G
+> among them, read only: [which pumps, and through what](https://sukrara.mauri.app/pumps/). This report is older and
+> chose a pump; it doesn't say what Sukrara supports.
+
 ## Goal
 
 The user's endocrinology team at Hospital Universitari Doctor Josep Trueta (ICS, Girona) offered a pump: **Tandem

@@ -1,0 +1,87 @@
+---
+title: Insulin pumps
+description: "Sukrara shows your insulin pump beside your glucose on Android, Mac and Garmin: MiniMed 780G, Medtrum, any pump AAPS, Loop or Trio runs, and the history of Tandem and Omnipod 5. It reads the pump, never controls it."
+head:
+  - tag: title
+    content: "Insulin pumps Sukrara works with: MiniMed 780G, Medtrum, AAPS, Loop"
+---
+
+import PumpList from '../../components/PumpList.astro';
+import Gallery from '../../components/Gallery.astro';
+
+Sukrara shows your insulin pump beside your glucose: its active insulin and what it's doing. It only reads the pump. It
+never controls it.
+
+<Gallery shots={[['pumpCard', 380]]} />
+
+## Does it work with my pump?
+
+<PumpList
+  items={[
+    {
+      pump: 'MiniMed 780G',
+      through: 'CareLink, with your account or a care partner’s',
+      on: 'Android, Mac',
+      when: 'About every 5 minutes, sometimes later',
+      note: 'With MiniMed Mobile on the same Android phone, your glucose also comes without internet.',
+      tried: 'Tried with a real pump, on Android',
+    },
+    {
+      pump: 'Any pump AAPS runs',
+      through: 'AAPS on the same phone, without internet',
+      on: 'Android',
+      when: 'After each loop, and during a bolus',
+      note: 'Turn on External Companion Apps in AAPS.',
+    },
+    {
+      pump: 'Any pump Loop, Trio, AAPS or OpenAPS runs',
+      through: 'Your Nightscout site, when your glucose comes from it too',
+      on: 'Android, Mac',
+      when: 'As often as your site gets it',
+      note: 'This is the way for an Omnipod DASH or Eros.',
+    },
+    {
+      pump: 'Medtrum TouchCare Nano',
+      through: 'An EasyView follower account',
+      on: 'Android, Mac',
+      when: 'Every 2 minutes',
+      note: 'Without its boluses, basal or auto mode.',
+    },
+    {
+      pump: 'Tandem t:slim X2 and Mobi',
+      through: 'Tandem Source, or a Nightscout site that tconnectsync fills',
+      on: 'Android; Mac through Nightscout',
+      when: 'History only, hours late',
+      note: 'Without active insulin. Tandem’s terms don’t allow other apps, so Tandem could block your account.',
+    },
+    {
+      pump: 'Omnipod 5',
+      through: 'A Nightscout site that Glooko fills',
+      on: 'Android, Mac',
+      when: 'History only, 40 minutes late or more',
+    },
+  ]}
+/>
+
+Another pump, or CamAPS FX? Not yet: [say which one you use](https://github.com/mauriciabad/sukrara/issues).
+
+You need Sukrara 0.24.0 or newer on Android, 0.22.0 or newer on the Mac. The [GitHub version](/android/#versions) is
+always the newest; a store can be behind.
+
+## What you'll see
+
+- **Active insulin** beside your glucose and along the graph: in the app, the widgets, the notification, the Mac and
+  your [Garmin watch](/garmin/).
+- **What the pump is doing**: auto mode, a temporary target, insulin suspended or stopped.
+- **What's left**: the infusion set's days, the reservoir and the pump battery.
+- **Your boluses** among your treatments, read-only.
+- **The people who follow you** see the same, and hear it when the pump stops giving insulin.
+
+Each pump sends only some of this. What it doesn't send, Sukrara doesn't guess. The [card guide](/guide/#shape) shows
+every mark.
+
+## What it can't do
+
+- Give, change or stop insulin, or suggest a dose.
+- Replace your pump's alarms: keep them on.
+- Connect to the pump itself. Everything comes through the apps and sites above, so it can be late or missing.

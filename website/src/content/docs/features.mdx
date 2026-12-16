@@ -1,6 +1,6 @@
 ---
 title: Features
-description: Everything Sukrara does, at a glance. Your CGM glucose everywhere you look, discreet alerts, live sharing without a cloud, quick logging, reports, the sensors it reads and the apps it works with. Android, Mac and Garmin, free and open source.
+description: Everything Sukrara does, at a glance. Your CGM glucose everywhere you look, discreet alerts, live sharing without a cloud, quick logging, reports, the sensors and insulin pumps it reads and the apps it works with. Android, Mac and Garmin, free and open source.
 editUrl: false
 lastUpdated: false
 ---
@@ -24,12 +24,23 @@ import FeatureTile from '../../components/features/FeatureTile.astro';
   <FeatureTile icon="trending_up" title="A trend arrow you can trust">From your readings, minutes sooner than the sensor's. With a MiniMed pump, the pump's own arrows.</FeatureTile>
   <FeatureTile icon="keyboard_double_arrow_up" title="Arrow styles">As on your pump, a precise angle, the number of arrows like a MiniMed pump, or 45° steps like a FreeStyle Libre.</FeatureTile>
   <FeatureTile icon="donut_large" title="Beside the value" shot="card">Time in range, GMI, average, variability or your last treatment.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Your insulin pump">Active insulin and what goes in now beside your glucose, the pump's modes and holds on the chart, its reservoir and battery by the sensor. In the Live Update too: active insulin, and a pause or a mode counting down live. Beside your glucose in the status bar and the menu bar if you like. From a MiniMed 780G through CareLink, a Medtrum patch pump through EasyView, AAPS or Omnipod 5 on the same Android phone, or a Nightscout site that AAPS, Loop, Trio, OpenAPS, tconnectsync or Glooko fills (each says what it knows). Automatic doses never quiet an alert. Your followers see the same pump card.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Set changed">Tap Changed now (or log it in Add treatment) and the set badge counts its days again, on your phone and Mac. Your pump's set types or your own length. A tap on the pump card opens its page: every part and its time left. On your phone a reminder the evening it's due, with Changed now, snooze or off; a new reservoir asks whether the set changed too; the page says when the set and the sensor are due the same day; after a trip, a MiniMed through CareLink gets a quiet note when its clock needs setting.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Pump boluses in your treatments">Your pump's boluses read-only with a lock, as the pump says them: 2.1 of 4u, 3u now + 3u over 2h, 1.5u? when it isn't confirmed. Automatic doses as one row per stretch that opens to its doses. Pen (pump off) for insulin you inject, never counted twice.</FeatureTile>
   <FeatureTile icon="dia_range" title="mg/dL or mmol/L">Your unit and your own ranges.</FeatureTile>
   <FeatureTile icon="volume_up" title="Read aloud">Your glucose spoken, from a home screen shortcut.</FeatureTile>
   <FeatureTile icon="help" title="A guide to every mark">Each mark on the card and graph, with an example. <a href="/guide/">The guide</a></FeatureTile>
+</FeatureGrid>
+
+## Insulin pump
+
+<FeatureGrid>
+  <FeatureTile icon="dia_pump" title="Which pumps">MiniMed 780G, Medtrum, and any pump AAPS, Loop, Trio or OpenAPS runs. Tandem and Omnipod 5, history only. <a href="/pumps/">How each one connects</a></FeatureTile>
+  <FeatureTile icon="dia_insulin_rapid" title="Active insulin" shot="pumpCard">Beside your glucose and along the graph, with the insulin going in now. In the status bar and the menu bar too, if you like.</FeatureTile>
+  <FeatureTile icon="sync_alt" title="What the pump is doing">Auto mode, temporary targets, and insulin suspended or stopped, on the card and in the Live Update.</FeatureTile>
+  <FeatureTile icon="timer" title="Infusion set, reservoir, battery">How long each one lasts. Log a new infusion set in a tap, with a reminder on Android when it is due.</FeatureTile>
+  <FeatureTile icon="receipt_long" title="Boluses in your treatments">Read-only, with what the pump really gave. Automatic doses are kept apart and never quiet an alert.</FeatureTile>
+  <FeatureTile icon="dia_high" title="A high that won't come down">90 minutes after your bolus, Sukrara asks once to check the infusion set and ketones. Never a dose.</FeatureTile>
+  <FeatureTile icon="volume_up" title="Where your alarms ring">The pump, its app or Sukrara: you choose. Very low, extremely high and no data always ring.</FeatureTile>
+  <FeatureTile icon="group" title="For the people who follow you">They see your pump too, and hear it when it stops giving insulin.</FeatureTile>
+  <FeatureTile icon="lock" title="Only reads">Sukrara never controls a pump and never suggests a dose.</FeatureTile>
 </FeatureGrid>
 
 ## Alerts
@@ -42,8 +53,6 @@ import FeatureTile from '../../components/features/FeatureTile.astro';
   <FeatureTile icon="snooze" title="Remind less or mute">Right on the alert. Mute them all for up to 8 hours.</FeatureTile>
   <FeatureTile icon="notifications_active" title="Through Do Not Disturb">If you let Sukrara through.</FeatureTile>
   <FeatureTile icon="notification_add" title="On your watch">Alerts as notifications of their own, if you want.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="A high that won't come down">With a pump, a high that isn't coming down 90 minutes after your bolus asks you once to check the site, the tubing and ketones. Never a dose; turn it off from the notification.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Where your alarms ring">With a pump, choose whether the pump, its app or Sukrara rings. Sukrara goes quiet or softer for the rest; very low, extremely high and no data always ring.</FeatureTile>
   <FeatureTile icon="group" title="Followers are told">When a very low gets no answer.</FeatureTile>
 </FeatureGrid>
 
@@ -58,7 +67,6 @@ import FeatureTile from '../../components/features/FeatureTile.astro';
   <FeatureTile icon="edit_note" title="Followers can log">Insulin and carbs, if you allow them.</FeatureTile>
   <FeatureTile icon="person_remove" title="Told when someone stops">Your phone says who stopped following, even if their phone was offline then.</FeatureTile>
   <FeatureTile icon="smartphone" title="Where the readings stopped">Followers see your source and sensor. With no readings they know if it's your phone or, say, LibreLinkUp.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Your pump's alarms, for followers">When your pump stops insulin, the people who follow you hear it, once. The rest of its alarms if they want. Your phone doesn't ring it again.</FeatureTile>
   <FeatureTile icon="history" title="Stop following, keep the history">Follow a Sukrara or read another source, never both: another source asks first, and leaving asks which settings and history stay.</FeatureTile>
   <FeatureTile icon="backup" title="New phone">Your followers come with you, from a recovery code or your password manager.</FeatureTile>
 </FeatureGrid>
@@ -88,7 +96,7 @@ import FeatureTile from '../../components/features/FeatureTile.astro';
   <FeatureTile icon="dia_sensor" title="FreeStyle Libre 3 / 3 Plus">Read directly. Start one with a tap of the phone.</FeatureTile>
   <FeatureTile app="juggluco" title="Through Juggluco">FreeStyle Libre 2 / 2 Plus, Sibionics GS1, CareSens Air, and Dexcom G7 / ONE+, Accu-Chek SmartGuide, Aidex X.</FeatureTile>
   <FeatureTile icon="science" title="Directly, not yet tested">Dexcom G6, G7 / ONE+, G7 15 Day / Stelo, Accu-Chek SmartGuide, Aidex X / LinX.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="MiniMed 780G">From MiniMed Mobile's notification: offline, every 5 min, about a minute after the pump. Each MiniMed Mobile update is checked on your phone first. The pump keeps its sensor and alarms; with CareLink, its alerts reach your card and your followers too (a blocked flow, low insulin, the battery, Enter BG).</FeatureTile>
+  <FeatureTile icon="dia_pump" title="Through a MiniMed 780G">Instinct, Simplera Sync or Guardian 4, the sensor your pump reads. Without internet, with MiniMed Mobile on the same Android phone.</FeatureTile>
   <FeatureTile icon="timer" title="Sensor end">A countdown, reminders, and your calendar if you want. From any source: set the start and the length where it doesn't say them.</FeatureTile>
 </FeatureGrid>
 
@@ -106,13 +114,12 @@ import FeatureTile from '../../components/features/FeatureTile.astro';
   <FeatureTile icon="sync_alt" title="Direct or LibreLinkUp, side by side">Picking LibreLinkUp for your own Libre 3 first shows both paths drawn: reading the sensor directly is every minute, needs no internet, still uploads to LibreView, and you can go back to the Libre app any day.</FeatureTile>
   <FeatureTile icon="schedule" title="LibreView maintenance">LibreLinkUp stops while Abbott services LibreView: Sukrara says so and until when, warns you before a planned window, and the no-data alert says why.</FeatureTile>
   <FeatureTile app="libreview" title="Treatments beside the Libre app">While the Libre app uploads your glucose, Sukrara sends your insulin, carbs and notes to LibreView too, as a second device. Log each one in one app only.</FeatureTile>
-  <FeatureTile icon="cloud" title="MiniMed CareLink">Set up together with MiniMed Mobile: adds the last 24 hours, exact times, the sensor's end and the boluses and meals given on the pump, read-only, and brings back your last 90 days. MiniMed Mobile on an iPhone? CareLink alone. Or follow someone's 780G with a care partner account. Sign in on Medtronic's page: Sukrara never sees your password.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Tandem Source">A t:slim X2 or Mobi pump's history: its sensor readings, boluses and carbs, basal, Control-IQ's automatic boluses, Sleep and Exercise, set changes and alarms. You sign in on Tandem's own page, after a note on Tandem's terms, which don't allow other apps. History only: the pump uploads a few times a day.</FeatureTile>
+  <FeatureTile icon="cloud" title="MiniMed CareLink">Your 780G's glucose, boluses and meals, and your last 90 days. With MiniMed Mobile on an iPhone too, or to follow someone with a care partner account. Sukrara never sees your password.</FeatureTile>
+  <FeatureTile icon="dia_pump" title="Tandem Source">Brings back a t:slim X2 or Mobi's history: its sensor readings, boluses and carbs. Tandem's terms don't allow other apps, so Sukrara warns you first.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Omnipod 5">On Android, with the Omnipod 5 app on the same phone, your pump shows on the card from its notifications, offline: the mode, active insulin and its alarms, in the app's own words in any language. Not yet tried with a real Omnipod 5.</FeatureTile>
-  <FeatureTile icon="dia_pump" title="Medtrum EasyView">Sign in with an EasyView follower account and a Medtrum patch pump shows on the card, whatever your glucose source: active insulin, insulin left, the patch's time, a pause or a stop with its alarm, every 2 minutes.</FeatureTile>
   <FeatureTile app="healthConnect" title="Health Connect">Writes your glucose.</FeatureTile>
   <FeatureTile app="xdrip" title="xDrip+">Acts as its API, for Garmin watch faces and more.</FeatureTile>
-  <FeatureTile app="aaps" title="AAPS">Gets your glucose live. On the same phone, its pump comes to the card straight from it, a bolus filling as it goes in, no internet needed.</FeatureTile>
+  <FeatureTile app="aaps" title="AAPS">Gets your glucose live. On the same phone, Sukrara shows the pump it runs, without internet.</FeatureTile>
   <FeatureTile app="juggluco" title="Juggluco">Reads glucose from it, on the phone or your network, and brings back everything it holds by itself.</FeatureTile>
 </FeatureGrid>
 

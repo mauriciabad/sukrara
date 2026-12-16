@@ -15,8 +15,9 @@
 Sukrara shows your continuous glucose monitor (CGM) readings live on your **Android phone**, at a glance: in the status
 bar, home screen widgets, lock screen and notifications, so you rarely need to open the app, and on your **Garmin
 watch**: watch faces (Sukrara Aura so far, and any Connect IQ face can read Sukrara's glucose), a watch app you log from and a data field for workouts. It reads a **FreeStyle Libre 3** straight from the sensor, [other
-sensors](#compatible-cgm-sensors) directly or through Juggluco, and a **MiniMed 780G** pump's glucose from MiniMed
-Mobile, offline. It alerts you when glucose goes low or high or stops
+sensors](#compatible-cgm-sensors) directly or through Juggluco, and shows your **insulin pump**
+beside it: a MiniMed 780G, a Medtrum, or any pump AAPS, Loop or Trio runs ([which pumps](#insulin-pumps)). It only
+reads the pump, never controls it. It alerts you when glucose goes low or high or stops
 arriving, with minimal alarm fatigue thanks to smart features and discreet sound packs, and lets you log insulin and
 carbs in seconds. The people who look after you see your glucose live on their Android phone or in their **Mac menu
 bar** (or your own), shared **end-to-end encrypted** over public Nostr relays or Bluetooth nearby. There's no cloud
@@ -296,6 +297,20 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   2 Plus, 3 and 3 Plus; Sibionics GS1; Dexcom G7 / ONE+; Accu-Chek SmartGuide; CareSens Air; Aidex X.
 - **Through a MiniMed 780G pump** (MiniMed Mobile's notification, CareLink): the sensor the pump reads (Instinct,
   Simplera Sync, Guardian 4; tested with the Instinct).
+
+### Insulin pumps
+
+Sukrara reads and shows a pump; it never controls one. What you'll see, pump by pump:
+[sukrara.mauri.app/pumps](https://sukrara.mauri.app/pumps/).
+
+| Pump | Through | On | Tried with a real pump |
+|---|---|---|---|
+| MiniMed 780G | CareLink | Android, Mac | Yes, on Android |
+| Any pump AAPS runs | AAPS on the same phone | Android | Not yet |
+| Any pump Loop, Trio, AAPS or OpenAPS runs | your Nightscout site, as the glucose source too | Android, Mac | Not yet |
+| Medtrum TouchCare Nano | an EasyView follower account | Android, Mac | Not yet |
+| Tandem t:slim X2, Mobi (history only) | Tandem Source (Android), or Nightscout with tconnectsync | Android, Mac | Not yet |
+| Omnipod 5 (history only) | Nightscout with Glooko | Android, Mac | Not yet |
 
 ## Install
 

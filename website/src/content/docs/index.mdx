@@ -1,6 +1,6 @@
 ---
 title: Your sugar, now
-description: Your CGM glucose live in the status bar, widgets, lock screen and notifications. Discreet alarms. Shared with family and friends, end-to-end encrypted. Android and Mac, free and open source.
+description: Your CGM glucose and insulin pump, live in the status bar, widgets, lock screen and notifications. Discreet alarms. Shared with family and friends, end-to-end encrypted. Android and Mac, free and open source.
 template: splash
 editUrl: false
 lastUpdated: false
@@ -36,6 +36,15 @@ import FaceTour from '../../components/face-playground/FaceTour.astro';
     <Tile shot="lockscreen" title="Lock screen" width={360}>No need to unlock or touch the phone.</Tile>
     <Tile shot="macPanel" title="Mac menu bar" width={230} href="/mac/">With the same alarms, and widgets.</Tile>
   </Tiles>
+</Section>
+
+<Section title="With your insulin pump" more="/pumps/" lead="MiniMed 780G, Medtrum, and any pump AAPS, Loop or Trio runs. Sukrara only reads it, never controls it.">
+  <Split>
+    - Active insulin beside your glucose.
+    - Auto mode, temporary targets and suspended insulin on the graph.
+    - Days left on the infusion set, and the reservoir and battery.
+    <div slot="aside"><Screenshot name="pumpCard" width={400} /></div>
+  </Split>
 </Section>
 
 <Section title="Alarms without the fatigue" more="/features/#alerts">
@@ -89,7 +98,7 @@ import FaceTour from '../../components/face-playground/FaceTour.astro';
   <Chips
     sensor
     label="Sensors"
-    items={['FreeStyle Libre 3 / 3 Plus', 'FreeStyle Libre 2 / 2 Plus', 'Dexcom G6 / G7 / ONE+', 'Accu-Chek SmartGuide', 'Sibionics GS1', 'CareSens Air', 'LinX / AiDEX X', 'MiniMed 780G']}
+    items={['FreeStyle Libre 3 / 3 Plus', 'FreeStyle Libre 2 / 2 Plus', 'Dexcom G6 / G7 / ONE+', 'Accu-Chek SmartGuide', 'Sibionics GS1', 'CareSens Air', 'LinX / AiDEX X']}
   />
 </Section>
 
