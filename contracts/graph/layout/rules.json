@@ -14,9 +14,10 @@
   {"name": "age", "elements": ["graph.age"], "by": ["scene", "face"], "shared": true,
    "about": "A card without the value's place (the graph widget) says over its chart what that place would: the reading's age (freshness graph_only: time, dimmed, no_readings) or the sensor's own state, in the value's own words: once it has ended, 'ended' (the checkered flag and 'Sensor ended'); while a new one warms up, 'warmup' (its disc filling and 'Warming up · 40m', 'Almost ready' past the warm-up's end: the time left labelled and at the pill's size, never a figure that could pass for a value). Neither ever shows as the last reading's time over the chart, which reads as a gap in the readings."},
   {"name": "pct", "elements": ["chart.pct", "chart.pct.crown"], "by": ["scene", "settings", "side", "labels", "pctWide"], "shared": true},
-  {"name": "slots", "elements": ["slot"], "by": ["scene", "settings", "rings"], "mode": "subset", "shared": true},
+  {"name": "slots", "elements": ["slot"], "by": ["scene", "settings", "rings"], "mode": "subset", "shared": true,
+   "about": "Which metrics stand beside the glucose (../pump/slots.json): the same on every surface with the same settings, a smaller card's a cut of a larger one's. 'settings' carries Metrics shown, the side and the temporary ones' place."},
   {"name": "slot-dim", "elements": ["slot.dimmed"], "by": ["scene", "settings", "rings"], "mode": "subset", "shared": true,
-   "about": "Which slots are drawn dimmed (under full strength: the second and third metric, No recent treatment's metric beside one of the user's), the same on every surface and both platforms. While none of the user's metrics has the data to show (scene 'new-source': a day of readings against the default 7- and 30-day metrics), No recent treatment's metric is the card's only one and is drawn at full strength, never dimmed (a lone dimmed ring read as switched off, 2026-12-13)."},
+   "about": "Which metrics are drawn dimmed (under full strength), the same on every surface and both platforms. The main one, the first that has something to show, is never dimmed: while the 7- and 30-day metrics have no data yet (scene 'new-source': a day of readings) the 1-day one is the card's only metric, at full strength (a lone dimmed ring read as switched off, 2026-12-13)."},
   {"name": "chart", "elements": ["chart.distribution", "chart.lines", "chart.markers", "chart.hours"],
    "by": ["scene", "settings", "graph", "side", "hours"], "shared": true},
   {"name": "marks", "elements": ["chart.marks"], "by": ["scene", "settings", "graph", "hours"], "shared": true,
@@ -43,5 +44,25 @@
  "treatmentLabels": {"maxHours": 24,
   "about": "A chart whose window is longer than this (zoomed far out, a long widget) draws no treatment labels (amounts, times): they would only crowd (the user, 2026-10-21: 'when I zoom out a lot, the treatment labels become irrelevant'). Points and mute lines still follow the mark settings; the second label row and the label lane go with the labels (a scrolling surface eases them). Both renderers' constants equal it; the scroll cases check a window over it shows no chart.label and one within it does (CardLayoutTest, -graphselftest)."},
  "distribution": {"pitch": 3.6, "dot": 1.35, "cut": 3,
-  "about": "The distribution beside the chart: rows of dots 'pitch' dp apart, dots of radius 'dot', and the outline erased (DST_OUT / .destinationOut) from the lines under them 'cut' dp wider than the dots (the user, 2026-10-21: 'more outline so it masks out more of the content behind'; it was 1.6). CardLayoutTest and -graphselftest check the renderers' constants against these and, on every render with a distribution, the erased outline's box (chart.distribution.cut) against the dots' (chart.distribution.dots): right and top margins = cut (± 0.05 dp)."}
+  "about": "The distribution beside the chart: rows of dots 'pitch' dp apart, dots of radius 'dot', and the outline erased (DST_OUT / .destinationOut) from the lines under them 'cut' dp wider than the dots (the user, 2026-10-21: 'more outline so it masks out more of the content behind'; it was 1.6). CardLayoutTest and -graphselftest check the renderers' constants against these and, on every render with a distribution, the erased outline's box (chart.distribution.cut) against the dots' (chart.distribution.dots): right and top margins = cut (± 0.05 dp)."},
+ "smaller": {
+  "min": 0.72,
+  "share": 0.55,
+  "slot": 30,
+  "about": "When the metrics don't fit beside the glucose (Metrics shown › When they don't fit, schema graph.metricsFit). 'fewer': as many whole metrics as 'share' of the row holds, the glucose in what they leave. 'smaller': one size for all, so that as many as asked stand beside a glucose of the same share of its size: scale = row / (the glucose's width with fewer + the metrics' at full size), where the glucose's width is what 'fewer' leaves it, at most three of TextModel's digits with the trend's mark at the row's full height (so the answer doesn't change with the reading). Never under 'min' of its size, nor a metric under 'slot' dp: then one fewer is tried, down to what 'fewer' shows. In a box of their own ('alone': the notification, the lock screen) only the metrics count, as the glucose has its own box. cases: the row w x h dp, 'want' metrics, 'extra' = the laurels' room for 1, 2, 3 of them in radii; expect 'count' and 'scale' (± 0.005). Android MetricRoomTest, Mac MetricRoomTests.",
+  "cases": [
+   {"name": "the app panel on a Pixel (411 dp wide)", "w": 379, "h": 80, "want": 3, "count": 3, "scale": 0.812},
+   {"name": "a narrow phone (360 dp wide)", "w": 328, "h": 80, "want": 3, "count": 3, "scale": 0.789},
+   {"name": "the smallest phone (320 dp wide): a third would leave the glucose under 72 %", "w": 288, "h": 80, "want": 3, "count": 2, "scale": 0.767},
+   {"name": "two wanted on a narrow phone", "w": 288, "h": 80, "want": 2, "count": 2, "scale": 0.767},
+   {"name": "everything fits already: nothing shrinks", "w": 700, "h": 80, "want": 3, "count": 3, "scale": 1},
+   {"name": "the 332 x 138 widget", "w": 312, "h": 40.1, "want": 3, "count": 3, "scale": 1},
+   {"name": "a small value widget", "w": 150, "h": 60, "want": 3, "count": 1, "scale": 1},
+   {"name": "a value widget too low for a slot", "w": 90, "h": 28, "want": 3, "count": 0, "scale": 1},
+   {"name": "slots of 30 dp never get smaller", "w": 110, "h": 32, "want": 3, "count": 1, "scale": 1},
+   {"name": "laurels count", "w": 379, "h": 80, "want": 3, "extra": [0.6, 0.82, 1.04], "count": 3, "scale": 0.798},
+   {"name": "the notification's box of two slots: a third would be under 72 %", "w": 134, "h": 64, "want": 3, "alone": true, "count": 2, "scale": 1},
+   {"name": "a box of their own a little short", "w": 190, "h": 64, "want": 3, "alone": true, "count": 3, "scale": 0.943}
+  ]
+ }
 }

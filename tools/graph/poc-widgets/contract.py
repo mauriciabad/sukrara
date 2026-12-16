@@ -48,16 +48,15 @@ def compact(c):
 cases = []
 for c in dump:
     kind = c['surface']
-    if c['settings'] == 'rings-off' and kind == 'widget-graph':
-        continue
-    if c['settings'] == 'three-end' and kind != 'widget-combined':
+    # no rings at all, and the last treatment at the end, are no settings any more (#315)
+    if c['settings'] != 'default':
         continue
     cases.append({'surface': kind, 'card': c['card'], 'scene': c['scene'], 'settings': c['settings'],
                   'expect': compact(c)})
 
 # the PoC's own metrics (the app's defaults until #282 moved them to the week and the month): every variant draws
 # with them, so the comparison is of the look, not of which periods the app shows by default
-POC_METRICS = {'slots': 'TIR:86400:1:1,TIR:604800:1:1,GMI:1209600:1:0', 'lastElse': 'TIR:2592000:1:1'}
+POC_METRICS = {'slots': 'TIR:86400:0,TIR:604800:1,TIR:2592000:1'}
 
 doc = {
     'about': [
@@ -79,21 +78,21 @@ doc = {
         "the PoC wrote the amount as its main number and the time under it; Sukrara writes the time since the treatment",
         "as the main number and the amount under it (#206, the owner: 'the time since it was done is more important than",
         "the amount'), pinned on both platforms by ../layout/rules.json 'last' and 'lastSlot'.",
-        "settings: each variant carries the PoC's metrics ('slots', 'lastElse' as contracts/settings/settings.json spells",
-        "them: a day and a week of time in range, a 30-day one while there's no recent treatment), which are no longer",
+        "settings: the variant carries the PoC's metrics ('slots' as contracts/settings/settings.json spells them: a day",
+        "and a week of time in range, then the 30-day one a recent treatment takes the place of), which are no longer",
         "Sukrara's defaults (#282)."
     ],
     'boxTolerance': 2,
     'settings': {
         'default': dict(POC_METRICS),
-        'rings-off': dict(POC_METRICS, ringCount=0),
-        'three-end': dict(POC_METRICS, ringCount=3, lastPlace='END'),
     },
     'differences': [
         {'fields': ['value', 'trend', 'boxes'], 'scenes': ['ended-sending'],
          'reason': "#3: a sensor past its end whose readings keep arriving keeps its value (with 'Ended · Replace sensor'); the PoC showed 'Sensor ended' at once"},
         {'fields': ['pct', 'rings', 'slots'], 'scenes': ['covered', 'high190', 'live', 'low'], 'numbers': True,
          'reason': "#181 (the owner, 2026-11-11): a value at a limit belongs to the range beyond it (≥ high is high, ≤ very low is very low; ../range/bands.json); the PoC counted 180 in range and 55 as low (Sukrara's defaults: very low up to 55, low below 70, high from 180), so time in range differs where readings sit on a limit: these fields are compared with their numbers masked (kinds, windows, ranges and how many still match)"},
+        {'fields': ['slots', 'rings'], 'scenes': ['covered', 'live'],
+         'reason': "#315 (the owner's approved Metrics order): a recent treatment stands right after the main metric, not next to the glucose, and takes the place of the lowest metric, never of the main one, so the PoC's order doesn't hold where one shows (../pump/slots.json decides it); the boxes still match"},
     ],
     'cases': cases,
 }

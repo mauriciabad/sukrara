@@ -218,7 +218,7 @@ every 5 min before it at that value), `sensor` `{start, end}` (s from now; warm-
 `status` (`needed:low|high`, `taken:carbs|rapid:<end>`, `paused:low|high:<end>`, `muted:<end>`; `<end>` = s from now or
 `never`), `unit` (`mmol`; default mg/dL; ../settings/units.json) and `card` (the place's style:
 `value` (default true), `graph` (the chart's hours; absent = no chart), `badge` (default true), `rings`
-`[{kind, window, range?}]`, `sensorTime` (default false), `countdownHours`), and `pump` (a pump card's input, as `pump/slots.json`'s
+`[{kind, window, range?}]` (absent = by the pump: its active insulin alone), `side` (`left`), `temporary` (`before`), `sensorTime` (default false), `countdownHours`), and `pump` (a pump card's input, as `pump/slots.json`'s
 `pump`: the active-insulin shape and the pump's states are said after the value, each its own sentence).
 
 `slots.json` (`A11y.metric` / `A11y.last`): `slot` `{kind, range?, window, text}` (`text` = the number the slot draws,
@@ -259,9 +259,9 @@ the shape's face and the slots at each age; `FreshnessFixtureTest.pump` and the 
 
 The owner (#181): "the widget was already looking good in the PoC … ensure all widgets look almost the same in many
 many variations and scenarios … ensured deterministically, not with a rule for LLMs". `widgets/poc.json` is the PoC's
-own answer for 728 widget cards: the three widget kinds at every Android and Mac widget size of
-`surfaces/surfaces.json` (as card sizes, margins off), every scene of `layout/scenes.json`, with the default settings,
-no rings (the PoC's `ringCount` 0: every metric off) and three rings with the last treatment at the end. For each: the value (and struck), whether a
+own answer for 350 widget cards: the three widget kinds at every Android and Mac widget size of
+`surfaces/surfaces.json` (as card sizes, margins off), every scene of `layout/scenes.json`, with its default settings (no rings
+at all and the last treatment at the end are no settings any more, #315). For each: the value (and struck), whether a
 time shows in the value's place (the PoC: never while fresh, no "now"), the trend mark, the slots, what each
 time-in-range ring writes in its centre (`rings`, the layout element `slot.text`: the number alone, no "%"), the chart's
 window, the % column and the boxes of the number, the slots' row and the plot. The last-treatment ring's centre isn't part of it: the PoC
@@ -331,7 +331,7 @@ inside the ring, at every font scale) pin instead.
   surfaces against it and fails on an answer that isn't there.
 - Facts: `scene`, `settings`; `unit` (the glucose unit the card writes in: `mgdl` / `mmol`); `face` (the surface shows a value: a card with one, or a glyph surface), `value`
   (`true` / `false` for cards, `glyph`), `graph`, `labels`, `side`, `hours`, `sensorTime`, `badge` (the card style),
-  `rings` (`KIND:window:RANGE:marks,…|lastPlace|lastElse`), `chart` (`WxH` dp), `pctWide` (chart ≥ 240 dp), `lane2`,
+  `rings` (`KIND:window:RANGE:marks,…|by pump / own|last / -`), `chart` (`WxH` dp), `pctWide` (chart ≥ 240 dp), `lane2`,
   `sensorShown`, `part` and `box` (the part and box the slots were laid out in).
 
 ## The active-insulin shape (`pump/shape.json`)
@@ -367,24 +367,43 @@ for a word; there a rate (or a bolus's "of 6.5u") goes when the number isn't 1.2
 `fit` cases give the radius, margin, gap and text measures (`width` and `cap` in em) and expect the sizes, the baselines
 and the icon's centre from the circle's centre (± 0.02).
 
-## The pump's header slots (`pump/slots.json`)
+## The metrics beside the glucose (`pump/slots.json`)
 
-A pump card's slots beside the shape (docs/50 "Slots and their priority", docs/54 G2 / G2b), run by Android
-`PumpSlotsFixtureTest` and Mac `PumpSlotsFixtureTests`. The renderer turns `PumpCard.states` (`PumpOverrides.active`
-with each running mode's name, target and percent) into `PumpSlot`s (`PumpSlots.of`: none on old data) and picks the
-places (`PumpSlots.order`: the states by priority, the treatment logged in Sukrara between less insulin and sleep, then
-the user's metrics); a pill under the value (an alert's or the pump's, `StatusBadge.card`) takes slot 3's room; the
-shape is given the states a slot shows (`shown`).
+Which metrics a card shows, in what order and where, and what a pump's statuses say (#315; docs/50 "Slots and their
+priority", docs/54 G2 / G2b), run by Android `PumpSlotsFixtureTest` and Mac `PumpSlotsFixtureTests` through the
+renderer's own decision (`MetricPlaces` on both, from Android `GlucoseCard.arranged`, Mac `GlucoseCard.arranged`), the one
+every card, the Live Update and the spoken sentence take:
 
-- A case: `pump` (`age` s, default 60; `flow`; `states` [{`kind`, `since`, `end` (s from now), `name`, `target` mg/dL,
-  `percent`}]; `bolus` `[delivered, programmed]`; `extended` `[s left, length s, units]`; `alarm`; `sendsIob`;
-  `automation` (`automatic` / `limited` / `manual` / `off` / `unknown`, none = the source says none) and
-  `automationAge` s, default `age`), `last`
-  (the last treatment the card decided: `k`, `a`, `age`, `until`, `carbs` riding along; rapid insulin never takes the
-  place, its carbs do), `rings` (the user's metrics with data, default 2), `pill` (else the pump's own), `unit`, `lang`.
-- `expect` per number of places that fit, the shape included ("1", "2" the panel and the notification, "3" the
-  332×138 widget), right to left: `shape` (`shape ring` when it draws a bolus's or an extended bolus's outside ring),
-  a state as `kind ring <share>|square <main> · <sub>`, `treatment <k>`, `ring <i>`.
+1. `n` = the smaller of the places that fit and the place's *Metrics shown*. A pill under the glucose (an alert's or the
+   pump's, `StatusBadge.card`) takes a pump card's third place. None: the glucose alone, temporary ones included.
+2. The person's three metrics by rank, without those that have nothing to show (no data for a quarter of their period;
+   active insulin without a pump that sends it: nothing is made up). Not chosen = by the pump. The first `n` stand.
+3. The temporary ones by priority: insulin stopped, suspended, a bolus, an extended bolus, automation limited, manual
+   mode, more insulin, less insulin, the last treatment (with a pump never its own boluses), sleep. Only those switched on
+   (*Pump status*; insulin stopped always shows) and fresh (none on old pump data).
+4. Each takes a free place, else that of the lowest-ranked metric still there; never active insulin's, and a treatment
+   never the first metric's (a status may, even the only place).
+5. No place left: active insulin's shape wears the status (`PumpFace.of(shown:)`). A status switched off isn't worn, but
+   the shape never shows insulin going in while it isn't.
+6. The main one = the first metric still there, at full strength. From it outwards: main, temporary ones, the others by
+   rank (*after*), or temporary ones, main, the others (*before*). The second and third are dimmed (0.55, 0.35 by their
+   rank among the metrics other than active insulin) when they are set so.
+7. *Right*: the main one at the right end; *left*: beside the glucose, the others to its right. The block of metrics stays
+   at the row's right end either way, so neither it nor the glucose moves with a digit. Spoken main first, whatever the side.
+
+- A case: `pump` (null = none; `age` s, default 60; `flow`; `states` [{`kind`, `since`, `end` (s from now), `name`,
+  `target` mg/dL, `percent`}]; `bolus` `[delivered, programmed]`; `extended` `[s left, length s, units]`; `alarm`;
+  `sendsIob`; `automation` (`automatic` / `limited` / `manual` / `off` / `unknown`, none = the source says none) and
+  `automationAge` s, default `age`), `metrics`, `noData`, `count`, `side`, `temporary`, `status`, `last` (the last treatment
+  the card decided: `k`, `a`, `age`, `until`, `carbs` riding along), `pill` (else the pump's own), `unit`, `lang`: the
+  file's `about` says each.
+- `expect` per number of places that fit ("2" the panel and the notification, "3" the 332×138 widget), as drawn from left
+  to right: `shape` (`shape ring` when it draws a bolus's or an extended bolus's outside ring), a status as `kind ring
+  <share>|square <main> · <sub>`, `treatment <k>`, a metric by its name, ` dimmed` under full strength.
+- `grid`: active insulin main, second, third and not chosen × 0 to 2 statuses × a treatment or none × both sides × both
+  places, for 0 to 3 places.
+- How many fit, and *Make them smaller*: `layout/rules.json` `smaller` (Android `MetricRoom`, `MetricRoomTest`; Mac
+  `MetricRoom`, `MetricRoomTests`).
 - `status.json` cases with `pump` (the same input) expect `pill`: the card's one pill (`StatusBadge.card`): *Eat
   carbs*, then the pump's red pills (`pump-stop` *Insulin flow blocked* / *Delivery stopped*, `pump-over` *Insulin
   stopped*), then *Take insulin*, then the grey ones (`pump-bg` *Enter BG*, `pump-limited` *Automation limited*), then a

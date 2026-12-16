@@ -121,14 +121,22 @@ public enum SettingsSpec {
     public static let rateWindow = NumberSpec(id: "rateWindow", unit: "min", min: 15.0, max: 60.0, step: 15.0, nudge: 15.0, scale: 1.0, decimals: 0, presets: [15.0, 30.0, 60.0], default: 30.0, special: [:], custom: false, maxItems: 0)
     public static let setDays = NumberSpec(id: "setDays", unit: "d", min: 1.0, max: 30.0, step: 1.0, nudge: 1.0, scale: 1.0, decimals: 0, presets: [2.0, 3.0, 4.0, 7.0], default: 3.0, special: [:], custom: true, maxItems: 0)
     public static let rateFixed = NumberSpec(id: "rateFixed", unit: "u/h", min: 0.05, max: 30.0, step: 0.05, nudge: 0.05, scale: 1.0, decimals: 2, presets: [], default: 2.0, special: [:], custom: true, maxItems: 0)
+    public static let rapidHours = NumberSpec(id: "rapidHours", unit: "h", min: 1.0, max: 8.0, step: 0.5, nudge: 0.5, scale: 1.0, decimals: 1, presets: [2.0, 3.0, 4.0, 5.0], default: 4.0, special: [:], custom: true, maxItems: 0)
+    public static let carbsHours = NumberSpec(id: "carbsHours", unit: "h", min: 0.5, max: 8.0, step: 0.5, nudge: 0.5, scale: 1.0, decimals: 1, presets: [1.0, 2.0, 3.0, 4.0], default: 3.0, special: [:], custom: true, maxItems: 0)
+    public static let colourTimes = NumberSpec(id: "colourTimes", unit: "×", min: 0.0, max: 10.0, step: 0.1, nudge: 0.1, scale: 1.0, decimals: 1, presets: [1.5, 2.0, 2.5, 3.0], default: 2.5, special: [:], custom: true, maxItems: 0)
+    public static let tipTimes = NumberSpec(id: "tipTimes", unit: "×", min: 0.0, max: 10.0, step: 0.1, nudge: 0.1, scale: 1.0, decimals: 1, presets: [1.5, 2.0, 2.5, 3.0], default: 2.0, special: [:], custom: true, maxItems: 0)
+    public static let scaleDays = NumberSpec(id: "scaleDays", unit: "d", min: 1.0, max: 14.0, step: 1.0, nudge: 1.0, scale: 1.0, decimals: 0, presets: [3.0, 7.0, 14.0], default: 7.0, special: [:], custom: true, maxItems: 0)
+    public static let colourExtra = NumberSpec(id: "colourExtra", unit: "u", min: 0.0, max: 50.0, step: 0.5, nudge: 0.5, scale: 1.0, decimals: 1, presets: [0.0, 2.0, 5.0], default: 0.0, special: [:], custom: true, maxItems: 0)
+    public static let tipExtra = NumberSpec(id: "tipExtra", unit: "u/h", min: 0.0, max: 30.0, step: 0.05, nudge: 0.05, scale: 1.0, decimals: 2, presets: [0.0, 0.5, 1.0], default: 0.0, special: [:], custom: true, maxItems: 0)
 
-    public static let numbers: [String: NumberSpec] = ["bandVeryLow": bandVeryLow, "bandLow": bandLow, "bandTight": bandTight, "bandHigh": bandHigh, "bandVeryHigh": bandVeryHigh, "bandExtremelyHigh": bandExtremelyHigh, "graphHours": graphHours, "placeHours": placeHours, "metricWindow": metricWindow, "gmiWindow": gmiWindow, "line": line, "gridHours": gridHours, "countdownHours": countdownHours, "reminderDays": reminderDays, "reminderHours": reminderHours, "endedRepeatHours": endedRepeatHours, "wear": wear, "wearLibre": wearLibre, "thresholdVeryLow": thresholdVeryLow, "thresholdLow": thresholdLow, "thresholdHigh": thresholdHigh, "thresholdVeryHigh": thresholdVeryHigh, "thresholdExtremelyHigh": thresholdExtremelyHigh, "thresholdRate": thresholdRate, "penPrimeBelow": penPrimeBelow, "penCluster": penCluster, "penPrimeBefore": penPrimeBefore, "penPending": penPending, "penMatch": penMatch, "penMatchUnits": penMatchUnits, "penMatchShare": penMatchShare, "penOffer": penOffer, "lockTreatmentTime": lockTreatmentTime, "thresholdNoData": thresholdNoData, "alertRepeat": alertRepeat, "muteInsulin": muteInsulin, "muteFalling": muteFalling, "muteRising": muteRising, "muteCarbs": muteCarbs, "actionMute": actionMute, "actionRelax": actionRelax, "backMgdl": backMgdl, "backMin": backMin, "persistLow": persistLow, "persistHigh": persistHigh, "persistMargin": persistMargin, "escalateMin": escalateMin, "muteAll": muteAll, "libreViewInterval": libreViewInterval, "nostrInterval": nostrInterval, "rateWindow": rateWindow, "setDays": setDays, "rateFixed": rateFixed]
+    public static let numbers: [String: NumberSpec] = ["bandVeryLow": bandVeryLow, "bandLow": bandLow, "bandTight": bandTight, "bandHigh": bandHigh, "bandVeryHigh": bandVeryHigh, "bandExtremelyHigh": bandExtremelyHigh, "graphHours": graphHours, "placeHours": placeHours, "metricWindow": metricWindow, "gmiWindow": gmiWindow, "line": line, "gridHours": gridHours, "countdownHours": countdownHours, "reminderDays": reminderDays, "reminderHours": reminderHours, "endedRepeatHours": endedRepeatHours, "wear": wear, "wearLibre": wearLibre, "thresholdVeryLow": thresholdVeryLow, "thresholdLow": thresholdLow, "thresholdHigh": thresholdHigh, "thresholdVeryHigh": thresholdVeryHigh, "thresholdExtremelyHigh": thresholdExtremelyHigh, "thresholdRate": thresholdRate, "penPrimeBelow": penPrimeBelow, "penCluster": penCluster, "penPrimeBefore": penPrimeBefore, "penPending": penPending, "penMatch": penMatch, "penMatchUnits": penMatchUnits, "penMatchShare": penMatchShare, "penOffer": penOffer, "lockTreatmentTime": lockTreatmentTime, "thresholdNoData": thresholdNoData, "alertRepeat": alertRepeat, "muteInsulin": muteInsulin, "muteFalling": muteFalling, "muteRising": muteRising, "muteCarbs": muteCarbs, "actionMute": actionMute, "actionRelax": actionRelax, "backMgdl": backMgdl, "backMin": backMin, "persistLow": persistLow, "persistHigh": persistHigh, "persistMargin": persistMargin, "escalateMin": escalateMin, "muteAll": muteAll, "libreViewInterval": libreViewInterval, "nostrInterval": nostrInterval, "rateWindow": rateWindow, "setDays": setDays, "rateFixed": rateFixed, "rapidHours": rapidHours, "carbsHours": carbsHours, "colourTimes": colourTimes, "tipTimes": tipTimes, "scaleDays": scaleDays, "colourExtra": colourExtra, "tipExtra": tipExtra]
 
     /// Option lists both platforms offer, in order (schema "options").
-    public static let options: [String: [String]] = ["alertKind": ["very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast", "no_data"], "exportPeriod": ["sensor", "7", "14", "30", "all"], "reportPeriod": ["1", "7", "14", "30", "90"], "slotKind": ["TIR", "GMI", "AVERAGE", "CV"], "tirRange": ["IN_RANGE", "TIGHT"], "lastPlace": ["NEAR_VALUE", "END"], "soundPack": ["arcade", "kart", "quest", "soft", "system", "none"], "settingsFrom": ["wearer", "custom"], "unit": ["mgdl", "mmol"], "placeOverride": ["same", "on", "off"], "arrowStyle": ["pump", "turning", "stacked", "stepped"], "trend": ["pump", "quick", "balanced", "smooth", "sensor"], "markKind": ["rapid", "long", "carbs", "note"], "markPart": ["point", "line", "amount", "time"], "markParts.rapid": ["point", "line", "amount", "time"], "markParts.long": ["point", "amount", "time"], "markParts.carbs": ["point", "line", "amount", "time"], "markParts.note": ["point"], "markDefault.rapid": ["point", "line", "amount", "time"], "markDefault.long": ["point", "amount", "time"], "markDefault.carbs": ["point"], "markDefault.note": ["point"], "pumpShape": ["drop", "cookie"], "pumpFull": ["usual", "fixed"], "pumpBadges": ["both", "units", "time", "timeFirst"], "alertRinger": ["pump", "app", "sukrara"], "pumpIcon": ["holding", "paused", "stopped", "limited", "manual", "less", "more", "sleep"], "pumpBand": ["less", "more", "paused", "limited", "manual", "sleep", "holding"], "pumpMode": ["less", "more", "sleep"]]
+    public static let options: [String: [String]] = ["alertKind": ["very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast", "no_data"], "exportPeriod": ["sensor", "7", "14", "30", "all"], "reportPeriod": ["1", "7", "14", "30", "90"], "slotKind": ["IOB", "TIR", "GMI", "AVERAGE", "CV"], "tirRange": ["IN_RANGE", "TIGHT"], "metricsCount": ["0", "1", "2", "3"], "metricsFit": ["fewer", "smaller"], "metricsSide": ["right", "left"], "temporaryPlace": ["after", "before"], "pumpMetric": ["paused", "limited", "manual", "less", "bolus", "extended", "more", "sleep"], "trendSame": ["auto", "on", "off"], "soundPack": ["arcade", "kart", "quest", "soft", "system", "none"], "settingsFrom": ["wearer", "custom"], "unit": ["mgdl", "mmol"], "placeOverride": ["same", "on", "off"], "arrowStyle": ["pump", "turning", "stacked", "stepped"], "trend": ["pump", "quick", "balanced", "smooth", "sensor"], "markKind": ["rapid", "long", "carbs", "note"], "markPart": ["point", "line", "amount", "time"], "markParts.rapid": ["point", "line", "amount", "time"], "markParts.long": ["point", "amount", "time"], "markParts.carbs": ["point", "line", "amount", "time"], "markParts.note": ["point"], "markDefault.rapid": ["point", "line", "amount", "time"], "markDefault.long": ["point", "amount", "time"], "markDefault.carbs": ["point"], "markDefault.note": ["point"], "pumpShape": ["drop", "cookie"], "pumpFull": ["usual", "fixed"], "pumpBadges": ["both", "units", "time", "timeFirst"], "alertRinger": ["pump", "app", "sukrara"], "pumpIcon": ["holding", "paused", "stopped", "limited", "manual", "less", "more", "sleep"], "pumpBand": ["less", "more", "paused", "limited", "manual", "sleep", "holding"], "pumpMode": ["less", "more", "sleep"]]
 
     public static let settings: [SettingInfo] = [
         SettingInfo(id: "glucose.trend", type: "enum", number: nil, mirror: true, wire: "graph.trend", android: "graph:trend", mac: "defaults:trend", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "glucose.trendSame", type: "enum", number: nil, mirror: true, wire: "graph.trendSame", android: "graph:trendSame", mac: "defaults:trendSame", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.arrowStyle", type: "enum", number: nil, mirror: true, wire: "graph.arrowStyle", android: "graph:arrowStyle", mac: "defaults:arrowStyle", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.band.veryLow", type: "number", number: "bandVeryLow", mirror: true, wire: "graph.veryLow", android: "graph:bandVeryLow", mac: "defaults:bandVeryLow", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.band.low", type: "number", number: "bandLow", mirror: true, wire: "graph.low", android: "graph:bandLow", mac: "defaults:bandLow", path: nil, only: nil, reason: nil, mirrorExcept: []),
@@ -139,6 +147,12 @@ public enum SettingsSpec {
         SettingInfo(id: "graph.hours", type: "number", number: "graphHours", mirror: true, wire: "graph.defaultHours", android: "graph:graphHours", mac: "defaults:graphHours", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.hours.place", type: "number", number: "placeHours", mirror: false, wire: nil, android: "graph:placeHoursNotification,placeHoursWidgets", mac: "defaults:widgetHours", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.slots", type: "slots", number: "metricWindow", mirror: true, wire: "graph.slots", android: "graph:slots", mac: "defaults:slots", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "graph.metricsCount", type: "enum", number: nil, mirror: true, wire: "graph.metricsCount", android: "graph:metricsCount", mac: "defaults:metricsCount", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "graph.metricsCount.place", type: "enum", number: nil, mirror: false, wire: nil, android: "graph:placeMetricsNotification,placeMetricsWidgets", mac: "defaults:placeMetricsWidget", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "graph.metricsFit", type: "enum", number: nil, mirror: false, wire: nil, android: "graph:metricsFit", mac: "defaults:metricsFit", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "graph.metricsSide", type: "enum", number: nil, mirror: true, wire: "graph.metricsSide", android: "graph:metricsSide", mac: "defaults:metricsSide", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "graph.temporaryPlace", type: "enum", number: nil, mirror: true, wire: "graph.temporaryPlace", android: "graph:temporaryPlace", mac: "defaults:temporaryPlace", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.statusMetrics", type: "set", number: nil, mirror: true, wire: "graph.pumpStatus", android: "graph:pumpStatus", mac: "defaults:pumpStatus", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.ringRange", type: "enum", number: nil, mirror: true, wire: "graph.ringRange", android: "graph:ringRange", mac: "defaults:ringRange", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.ringOrder", type: "order", number: nil, mirror: true, wire: "graph.ringOrder", android: "graph:ringOrder", mac: "defaults:ringOrder", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.ringMarks", type: "bool", number: nil, mirror: true, wire: "graph.ringMarks", android: "graph:ringMarks", mac: "defaults:ringMarks", path: nil, only: nil, reason: nil, mirrorExcept: []),
@@ -148,8 +162,8 @@ public enum SettingsSpec {
         SettingInfo(id: "graph.lines", type: "list", number: "line", mirror: true, wire: "graph.lines", android: "graph:lines", mac: "defaults:lines", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.gridHours", type: "number", number: "gridHours", mirror: true, wire: "graph.gridHours", android: "graph:gridHours", mac: "defaults:gridHours", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.last", type: "bool", number: nil, mirror: true, wire: "graph.last", android: "graph:lastTreatment", mac: "defaults:lastTreatment", path: nil, only: nil, reason: nil, mirrorExcept: []),
-        SettingInfo(id: "graph.lastPlace", type: "enum", number: nil, mirror: true, wire: "graph.lastPlace", android: "graph:lastPlace", mac: "defaults:lastPlace", path: nil, only: nil, reason: nil, mirrorExcept: []),
-        SettingInfo(id: "graph.lastElse", type: "slot", number: "metricWindow", mirror: true, wire: "graph.lastElse", android: "graph:lastElse", mac: "defaults:lastElse", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "graph.lastRapidHours", type: "number", number: "rapidHours", mirror: true, wire: "graph.lastRapidHours", android: "graph:lastRapidHours", mac: "defaults:lastRapidHours", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "graph.lastCarbsHours", type: "number", number: "carbsHours", mirror: true, wire: "graph.lastCarbsHours", android: "graph:lastCarbsHours", mac: "defaults:lastCarbsHours", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.sensorTime", type: "bool", number: nil, mirror: false, wire: nil, android: "graph:sensorTime", mac: "defaults:sensorTime", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "graph.sensorTime.place", type: "enum", number: nil, mirror: false, wire: nil, android: "graph:placeSensorTimeNotification,placeSensorTimeWidgets", mac: "defaults:placeSensorTimeWidget", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "sensor.countdownHours", type: "number", number: "countdownHours", mirror: true, wire: "graph.countdownHours", android: "sensor:countdownHours", mac: "defaults:countdownHours", path: nil, only: nil, reason: nil, mirrorExcept: []),
@@ -270,7 +284,7 @@ public enum SettingsSpec {
         SettingInfo(id: "apps.nightscoutUpload", type: "group", number: nil, mirror: false, wire: nil, android: "integrations:nightscoutUpload", mac: "", path: nil, only: "android", reason: "Only the wearer's phone uploads", mirrorExcept: []),
         SettingInfo(id: "apps.broadcasts", type: "group", number: nil, mirror: false, wire: nil, android: "integrations:broadcastApps", mac: "", path: nil, only: "android", reason: "Android inter-app broadcasts and Health Connect", mirrorExcept: []),
         SettingInfo(id: "sensor.reminders", type: "group", number: nil, mirror: false, wire: nil, android: "sensor:sensorReminders", mac: "", path: nil, only: "android", reason: "The wearer's phone owns the sensor and reminds its wearer; a Mac follower shows the sensor's time left and countdown ring only", mirrorExcept: []),
-        SettingInfo(id: "apps.garmin.watch", type: "group", number: nil, mirror: false, wire: nil, android: "watches:watchSlots,watchLast,watchLastElse,watchRingOrder,watchRingRange,watchRingMarks,watchHours,watchMarks,watchSide,watchReportDays", mac: "", path: nil, only: "android", reason: "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to: the Mac sends nothing to a watch", mirrorExcept: []),
+        SettingInfo(id: "apps.garmin.watch", type: "group", number: nil, mirror: false, wire: nil, android: "watches:watchSlots,watchLast,watchRingOrder,watchRingRange,watchRingMarks,watchHours,watchMarks,watchSide,watchReportDays", mac: "", path: nil, only: "android", reason: "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to: the Mac sends nothing to a watch", mirrorExcept: []),
         SettingInfo(id: "widget.overrides", type: "group", number: nil, mirror: false, wire: nil, android: "widgets:widgetHours,widgetSlots,widgetRingRange,widgetSide,widgetSensor", mac: "", path: nil, only: "android", reason: "Android widgets are configured per placement (Reconfigure); Mac widgets follow the Widgets place's settings", mirrorExcept: []),
         SettingInfo(id: "pens.reading", type: "enum", number: nil, mirror: false, wire: nil, android: "pens:penReading", mac: "", path: nil, only: "android", reason: "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", mirrorExcept: []),
         SettingInfo(id: "pens.primeBelow", type: "number", number: "penPrimeBelow", mirror: false, wire: nil, android: "pens:penPrimeBelow", mac: "", path: nil, only: "android", reason: "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", mirrorExcept: []),
@@ -299,6 +313,18 @@ public enum SettingsSpec {
         SettingInfo(id: "pump.flow", type: "bool", number: nil, mirror: true, wire: "graph.pumpFlow", android: "graph:pumpFlow", mac: "defaults:pumpFlow", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.sets", type: "group", number: nil, mirror: false, wire: nil, android: "graph:pumpSets", mac: "defaults:pumpSets", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.setReminders", type: "group", number: nil, mirror: false, wire: nil, android: "graph:pumpSetReminders", mac: "", path: nil, only: "android", reason: "The wearer's phone reminds its wearer, as the sensor's reminders (sensor.reminders); the Mac logs a change and shows the set's days", mirrorExcept: []),
+        SettingInfo(id: "graph.iob", type: "bool", number: nil, mirror: true, wire: "graph.iob", android: "graph:iob", mac: "defaults:iob", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.line", type: "bool", number: nil, mirror: true, wire: "graph.pumpLine", android: "graph:pumpLine", mac: "defaults:pumpLine", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.lineKinds", type: "set", number: nil, mirror: true, wire: "graph.pumpLineKinds", android: "graph:pumpLineKinds", mac: "defaults:pumpLineKinds", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.reservoirFormat", type: "enum", number: nil, mirror: true, wire: "graph.reservoirFormat", android: "graph:reservoirFormat", mac: "defaults:reservoirFormat", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.batteryFormat", type: "enum", number: nil, mirror: true, wire: "graph.batteryFormat", android: "graph:batteryFormat", mac: "defaults:batteryFormat", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.scaleAuto", type: "bool", number: nil, mirror: true, wire: "graph.pumpScaleAuto", android: "graph:pumpScaleAuto", mac: "defaults:pumpScaleAuto", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.colourTimes", type: "number", number: "colourTimes", mirror: true, wire: "graph.colourTimes", android: "graph:colourTimes", mac: "defaults:colourTimes", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.colourDays", type: "number", number: "scaleDays", mirror: true, wire: "graph.colourDays", android: "graph:colourDays", mac: "defaults:colourDays", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.colourExtra", type: "number", number: "colourExtra", mirror: true, wire: "graph.colourExtra", android: "graph:colourExtra", mac: "defaults:colourExtra", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.tipTimes", type: "number", number: "tipTimes", mirror: true, wire: "graph.tipTimes", android: "graph:tipTimes", mac: "defaults:tipTimes", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.tipDays", type: "number", number: "scaleDays", mirror: true, wire: "graph.tipDays", android: "graph:tipDays", mac: "defaults:tipDays", path: nil, only: nil, reason: nil, mirrorExcept: []),
+        SettingInfo(id: "pump.tipExtra", type: "number", number: "tipExtra", mirror: true, wire: "graph.tipExtra", android: "graph:tipExtra", mac: "defaults:tipExtra", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.clockPrompt", type: "bool", number: nil, mirror: false, wire: nil, android: "graph:pumpClockPrompt", mac: "", path: nil, only: "android", reason: "The wearer's phone prompts its wearer, as the set's reminders and the reservoir prompt (pump.setReminders); the Mac has no Pump care notifications", mirrorExcept: []),
         SettingInfo(id: "pump.iobBeside", type: "bool", number: nil, mirror: false, wire: nil, android: "statusbar:pumpIobBeside", mac: "defaults:menubarPumpIob", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.omnipod5", type: "bool", number: nil, mirror: false, wire: nil, android: "integrations:pumpOmnipod5", mac: "", path: nil, only: "android", reason: "Omnipod 5's phone app runs on the person's phone, and only Android lets an app read another app's notifications; the Mac reads no pump app", mirrorExcept: []),
@@ -309,6 +335,7 @@ public enum SettingsSpec {
     /// Every UserDefaults key: app code takes keys only from here (tools/check rule 'settings').
     public enum Keys {
         public static let trend = "trend"
+        public static let trendSame = "trendSame"
         public static let arrowStyle = "arrowStyle"
         public static let bandVeryLow = "bandVeryLow"
         public static let bandLow = "bandLow"
@@ -319,6 +346,12 @@ public enum SettingsSpec {
         public static let graphHours = "graphHours"
         public static let widgetHours = "widgetHours"
         public static let slots = "slots"
+        public static let metricsCount = "metricsCount"
+        public static let placeMetricsWidget = "placeMetricsWidget"
+        public static let metricsFit = "metricsFit"
+        public static let metricsSide = "metricsSide"
+        public static let temporaryPlace = "temporaryPlace"
+        public static let pumpStatus = "pumpStatus"
         public static let ringRange = "ringRange"
         public static let ringOrder = "ringOrder"
         public static let ringMarks = "ringMarks"
@@ -328,8 +361,8 @@ public enum SettingsSpec {
         public static let lines = "lines"
         public static let gridHours = "gridHours"
         public static let lastTreatment = "lastTreatment"
-        public static let lastPlace = "lastPlace"
-        public static let lastElse = "lastElse"
+        public static let lastRapidHours = "lastRapidHours"
+        public static let lastCarbsHours = "lastCarbsHours"
         public static let sensorTime = "sensorTime"
         public static let placeSensorTimeWidget = "placeSensorTimeWidget"
         public static let countdownHours = "countdownHours"
@@ -373,6 +406,18 @@ public enum SettingsSpec {
         public static let pumpBands = "pumpBands"
         public static let pumpFlow = "pumpFlow"
         public static let pumpSets = "pumpSets"
+        public static let iob = "iob"
+        public static let pumpLine = "pumpLine"
+        public static let pumpLineKinds = "pumpLineKinds"
+        public static let reservoirFormat = "reservoirFormat"
+        public static let batteryFormat = "batteryFormat"
+        public static let pumpScaleAuto = "pumpScaleAuto"
+        public static let colourTimes = "colourTimes"
+        public static let colourDays = "colourDays"
+        public static let colourExtra = "colourExtra"
+        public static let tipTimes = "tipTimes"
+        public static let tipDays = "tipDays"
+        public static let tipExtra = "tipExtra"
         public static let menubarPumpIob = "menubarPumpIob"
     }
 }
