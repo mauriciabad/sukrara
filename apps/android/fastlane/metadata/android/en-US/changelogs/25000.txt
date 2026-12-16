@@ -2,6 +2,6 @@ Update now, above all with an insulin pump:
 • Fixed: crashes at every start (a wrong pump date, or full storage) that stopped the alerts.
 • Alerts on time while the phone sleeps.
 • MiniMed: below 40 and above 400 are read; nothing late or twice.
-• One person's data never shows as another's.
+• One person's data no longer shows as another's.
 • Importing no longer doubles a bolus.
 New on Google Play: your insulin pump beside your glucose. MiniMed 780G, any pump AAPS, Loop or Trio runs, Omnipod 5 (untested).

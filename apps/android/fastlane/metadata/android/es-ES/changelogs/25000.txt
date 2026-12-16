@@ -2,6 +2,6 @@ Actualiza ya, sobre todo con bomba:
 • Corregido: cierres en cada inicio (fecha errónea de la bomba o móvil lleno) que dejaban sin alertas.
 • Alertas a tiempo con el móvil en reposo.
 • MiniMed: lee menos de 40 y más de 400, sin retrasos ni duplicados.
-• Los datos de una persona nunca salen como de otra.
+• Los datos de una persona ya no salen como de otra.
 • Importar ya no duplica bolos.
 Nuevo en Google Play: tu bomba junto a tu glucosa. MiniMed 780G, las que manejan AAPS, Loop o Trio, y Omnipod 5 (sin probar).

@@ -12,7 +12,7 @@ kind: fix
 - **A Nightscout site's sensor error no longer rings as a very low**, and LibreLinkUp's low and high marks are read as *LO*
   and *HI*.
 - **A low that replaces an old value rings at once**, also on this Mac when the person you follow has it.
-- **One person's data never shows as another's.** A Medtrum pump could show its active insulin beside someone else's
+- **One person's data no longer shows as another's.** A Medtrum pump could show its active insulin beside someone else's
   glucose: a pump now shows only beside its own person's, and Medtrum's isn't shown for now, because an EasyView account
   can't say whose it is. When you change the Nightscout site, Sukrara asks whether it's the same person's and keeps another
   person's history apart.

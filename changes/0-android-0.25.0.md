@@ -21,11 +21,11 @@ kind: feature
 - **MiniMed: active insulin and the pump's state on time.** They could be 20 minutes old while the glucose was 2 minutes
   old. Sukrara now asks CareLink every 5 minutes with the phone asleep too, and active insulin comes from MiniMed Mobile
   without internet.
-- **One person's data never shows as another's.** A Medtrum pump could show its active insulin beside someone else's
+- **One person's data no longer shows as another's.** A Medtrum pump could show its active insulin beside someone else's
   glucose: a pump now shows only beside its own person's, and Medtrum's isn't shown for now, because an EasyView account
   can't say whose it is. After you change whose glucose you see, or the Nightscout site, Sukrara asks whose the account or
-  site is before it reads it, and nothing of the earlier person stays.
-- **Import history never doubles a bolus or a meal, and never drops one.** Importing from CareLink, LibreView or
+  site is before it reads it, and the earlier person's data is deleted.
+- **Import history no longer doubles a bolus or a meal, or drops one.** Importing from CareLink, LibreView or
   Nightscout could store them twice, minutes or hours apart. **If your history has doubles, open Import history and
   download from CareLink once more**: it corrects them and says how many.
 - **An old treatment keeps its day when you change its time.** It moved to today or yesterday before: check the day of
