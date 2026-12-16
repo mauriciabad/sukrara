@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.designsystem.form
 
+import android.app.UiModeManager
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -32,6 +35,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
@@ -167,6 +171,13 @@ class FormPartsGoldenTest {
 
     /** In a dialog on a 360 dp phone the calendar takes some of its margin: 44 dp a day. */
     @Test fun calendarInTheMargin() = shot("form-calendar-margin", yesterday, narrow = true, calendar = true, beyond = true)
+
+    /** With Android's contrast set high every box has an edge, and the chosen card's still stands out. */
+    @Test
+    fun highContrast() {
+        shadowOf(ApplicationProvider.getApplicationContext<Context>().getSystemService(UiModeManager::class.java)).setContrast(0.5f)
+        shot("form-high-contrast", yesterday)
+    }
 
     @Test fun noSet() = shot("form-no-set", Moment.Now, sets = 0)
 

@@ -114,7 +114,7 @@ fun TimeOfDayPicker(
         }
         // the phone's clock setting changed meanwhile: other wheels
         key(is24Hour) {
-            if (types) Typed(minute, onMinute, is24Hour, valid, toggle) else Wheels(minute, onMinute, is24Hour, style, toggle)
+            if (types) Typed(minute, onMinute, is24Hour, valid, style, toggle) else Wheels(minute, onMinute, is24Hour, style, toggle)
         }
     }
 }
@@ -127,6 +127,7 @@ private fun Typed(
     onMinute: (Int) -> Unit,
     is24Hour: Boolean,
     onValid: (Boolean) -> Unit,
+    style: PartStyle,
     toggle: @Composable () -> Unit,
 ) {
     val state = rememberTimePickerState(minute / 60, minute % 60, is24Hour = is24Hour)
@@ -139,7 +140,7 @@ private fun Typed(
             if (ok && m != now) change(m)
         }
     }
-    TimeInput(state, TimePickerDefaults.shapes(), toggle, Modifier.testTag("time-typed"))
+    TimeInput(state, TimePickerDefaults.shapes(timeFieldShape = style.shape), toggle, Modifier.testTag("time-typed"))
 }
 
 /**
