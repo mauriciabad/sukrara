@@ -477,4 +477,22 @@
     <string name="ds_infusion_set_add">Add infusion set</string>
     <string name="ds_infusion_set_why">So you know when the next change is due</string>
     <string name="ds_next_change">Next change: %1$s</string>
+    <!-- what a reminder or a sensor's start means: %1$s = ds_today_at, or "Sun 20 Dec, 20:00" -->
+    <string name="ds_next">Next: %1$s</string>
+    <string name="ds_ends">Ends: %1$s</string>
+    <!-- inside a sentence: "Next: today, 20:00" -->
+    <string name="ds_today_at">today, %1$s</string>
+    <!-- a reminder of something that is due (an infusion set, a sensor): the button under the list says Reminder beside its +, TalkBack the whole action -->
+    <string name="ds_reminder">Reminder</string>
+    <string name="ds_reminder_add">Add reminder</string>
+    <string name="ds_reminder_new">New reminder</string>
+    <string name="ds_reminder_edit">Edit reminder</string>
+    <string name="ds_reminder_delete">Delete reminder</string>
+    <string name="ds_reminder_deleted">Reminder deleted</string>
+    <string name="ds_reminder_twice">You have this reminder already</string>
+    <!-- TalkBack only: the − and + beside "2 days before" -->
+    <string name="ds_day_earlier">1 day earlier</string>
+    <string name="ds_day_later">1 day later</string>
+    <!-- under a number being typed that is out of its range: "1 to 72" -->
+    <string name="ds_number_range">%1$d to %2$d</string>
 </resources>

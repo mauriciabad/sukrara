@@ -463,4 +463,17 @@
     <string name="ds_infusion_set_add">Añadir equipo de infusión</string>
     <string name="ds_infusion_set_why">Para saber cuándo toca el próximo cambio</string>
     <string name="ds_next_change">Próximo cambio: %1$s</string>
+    <string name="ds_next">Próximo: %1$s</string>
+    <string name="ds_ends">Termina: %1$s</string>
+    <string name="ds_today_at">hoy, %1$s</string>
+    <string name="ds_reminder">Recordatorio</string>
+    <string name="ds_reminder_add">Añadir recordatorio</string>
+    <string name="ds_reminder_new">Nuevo recordatorio</string>
+    <string name="ds_reminder_edit">Editar recordatorio</string>
+    <string name="ds_reminder_delete">Eliminar recordatorio</string>
+    <string name="ds_reminder_deleted">Recordatorio eliminado</string>
+    <string name="ds_reminder_twice">Ya tienes este recordatorio</string>
+    <string name="ds_day_earlier">1 día antes</string>
+    <string name="ds_day_later">1 día después</string>
+    <string name="ds_number_range">De %1$d a %2$d</string>
 </resources>

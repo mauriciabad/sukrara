@@ -3,8 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.designsystem.form
 
+import android.content.res.Resources
 import android.text.format.DateFormat
+import app.mauri.sukrara.core.designsystem.R
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -17,6 +21,24 @@ class DayWords(
     val spoken: String,
 ) {
     companion object {
+        /**
+         * A day and its clock [time] (`ClockText.time`'s) in a sentence: "Tue 22 Dec, 20:00", today's "today, 20:00";
+         * [alone] = on its own, starting with a capital.
+         */
+        fun time(
+            res: Resources,
+            at: Instant,
+            time: String,
+            now: Instant,
+            zone: ZoneId,
+            alone: Boolean = false,
+        ): String {
+            val locale = res.configuration.locales[0]
+            val day = at.atZone(zone).toLocalDate()
+            if (day != now.atZone(zone).toLocalDate()) return "${of(day, locale, alone).full}, $time"
+            return res.getString(R.string.ds_today_at, time).let { t -> if (alone) t.replaceFirstChar { it.titlecase(locale) } else t }
+        }
+
         fun of(
             day: LocalDate,
             locale: Locale,

@@ -28,7 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** What a form's choices mean, in words: [text] whole ("Next change: Tue 22 Dec"), and the [value] in it that moves. */
 @Immutable
@@ -43,6 +45,24 @@ data class ResultText(
             due: LocalDate,
         ): ResultText =
             DayWords.of(due, res.configuration.locales[0]).full.let { ResultText(res.getString(R.string.ds_next_change, it), it) }
+
+        /** When a reminder comes next: [at], whose clock time the form writes ([time], `ClockText.time`). */
+        fun next(
+            res: Resources,
+            at: Instant,
+            time: String,
+            now: Instant,
+            zone: ZoneId,
+        ): ResultText = DayWords.time(res, at, time, now, zone).let { ResultText(res.getString(R.string.ds_next, it), it) }
+
+        /** When a sensor started then ends. */
+        fun ends(
+            res: Resources,
+            at: Instant,
+            time: String,
+            now: Instant,
+            zone: ZoneId,
+        ): ResultText = DayWords.time(res, at, time, now, zone).let { ResultText(res.getString(R.string.ds_ends, it), it) }
     }
 }
 

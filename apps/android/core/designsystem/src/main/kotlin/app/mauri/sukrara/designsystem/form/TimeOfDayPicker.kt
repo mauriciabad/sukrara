@@ -219,16 +219,17 @@ private fun Wheels(
  * theme's: the app's theme has no emphasized display style, so there M3's would look like the others.
  */
 @Composable
-private fun Digits(
+internal fun Digits(
     value: Int,
     chosen: Boolean,
     style: PartStyle,
+    digits: Int = 2,
 ) {
     val at by animateFloatAsState(if (chosen) 1f else 0f, Motion.fastEffects(LocalReducedMotion.current), label = "digits")
     val locale = LocalConfiguration.current.locales[0]
     val type = MaterialTheme.typography
     Text(
-        "%02d".format(locale, value),
+        "%0${digits}d".format(locale, value),
         style = lerp(type.displayMedium, type.displayLarge.copy(fontWeight = FontWeight.Medium), at),
         color = lerp(MaterialTheme.colorScheme.outline, style.content, at),
         maxLines = 1,

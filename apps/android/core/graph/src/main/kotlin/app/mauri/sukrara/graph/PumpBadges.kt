@@ -451,8 +451,8 @@ internal object PumpBadges {
     }
 
     /**
-     * A *Set changed* entry's marker (the treatment lists' badge, `TreatmentMarks.marker("site")`): set D in [color],
-     * [r] = half its height, centred on ([x], [y]); the pad in the colour at 42 % (the badge's soft piece).
+     * A *Set changed* entry's marker (the treatment lists' badge, `TreatmentMarks.marker("site")`): set D in [color]
+     * ([pod]: a pod's or patch's mark), [r] = half its height, centred on ([x], [y]); the pad in the colour at 42 % (the badge's soft piece).
      */
     fun siteMark(
         cv: Canvas,
@@ -460,10 +460,11 @@ internal object PumpBadges {
         y: Float,
         r: Float,
         color: Int,
+        pod: Boolean = false,
     ) {
         val h = 2 * r
         val ink = PumpRgb.of(color)
-        val ps = pieces(Item(PartKind.Site, Icon.SET, "", CareLevel.Ok, 0.0, false, ""), h, ink, ink)
+        val ps = pieces(Item(PartKind.Site, if (pod) Icon.POD else Icon.SET, "", CareLevel.Ok, 0.0, false, ""), h, ink, ink)
         val b = inkBounds(ps)
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {

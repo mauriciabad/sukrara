@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,8 +49,10 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -797,10 +800,32 @@ fun SectionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** The whole action for TalkBack and the settings search where the icon says the verb: "Add reminder" beside a +. */
+    spoken: String? = null,
 ) {
-    Box(modifier.padding(vertical = SettingsSpace.extraSmall4).semantics { if (!enabled) disabled() }) {
+    val act by rememberUpdatedState(onClick)
+    Box(
+        modifier.padding(vertical = SettingsSpace.extraSmall4).then(
+            if (spoken == null) {
+                Modifier.semantics { if (!enabled) disabled() }
+            } else {
+                Modifier.clearAndSetSemantics {
+                    contentDescription = spoken
+                    role = Role.Button
+                    if (enabled) {
+                        onClick(label = null) {
+                            act()
+                            true
+                        }
+                    } else {
+                        disabled()
+                    }
+                }
+            },
+        ),
+    ) {
         // a search result that names the button flashes it, as a row
-        HighlightBox(text) {
+        HighlightBox(spoken ?: text) {
             CategoryButton(
                 ImageVector.vectorResource(icon),
                 text,

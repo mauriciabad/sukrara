@@ -49,7 +49,7 @@ import kotlin.math.abs
  * One of a few [ChoiceButtons]: its [words], the longest first (a shorter one is used where that doesn't fit; none = the
  * [icon] alone), what TalkBack [says] when that isn't the word, and whether it can be picked.
  */
-internal class ButtonChoice(
+class ButtonChoice(
     val words: List<String>,
     val icon: Int? = null,
     val says: String? = null,
@@ -62,7 +62,7 @@ internal class ButtonChoice(
  * then do the buttons take two lines. [chosen] = -1 while the choice is made elsewhere.
  */
 @Composable
-internal fun ChoiceButtons(
+fun ChoiceButtons(
     choices: List<ButtonChoice>,
     chosen: Int,
     onPick: (Int) -> Unit,

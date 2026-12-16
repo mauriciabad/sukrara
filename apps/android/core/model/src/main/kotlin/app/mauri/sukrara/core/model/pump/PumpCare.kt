@@ -30,6 +30,14 @@ object PumpDays {
         zone: ZoneId,
     ): Int = lifeDays - (dayOf(now, dayStartMin, zone) - dayOf(start, dayStartMin, zone)).toInt()
 
+    /** The day (epoch day) a set that went in at [start] is due: day 0 + [lifeDays]. */
+    fun due(
+        start: Long,
+        lifeDays: Int,
+        dayStartMin: Int,
+        zone: ZoneId,
+    ): Long = dayOf(start, dayStartMin, zone) + lifeDays
+
     fun level(left: Int): CareLevel =
         when {
             left < 0 -> CareLevel.Error
