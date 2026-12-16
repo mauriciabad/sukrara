@@ -209,6 +209,7 @@ enum SetChangeText {
     static func day(_ epochDay: Int64) -> String {
         var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
         style.timeZone = TimeZone(identifier: "UTC")!
+        style.locale = L10n.regionLocale
         return Date(timeIntervalSince1970: TimeInterval(epochDay * 86_400)).formatted(style)
     }
 

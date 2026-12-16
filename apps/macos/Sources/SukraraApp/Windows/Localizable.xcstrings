@@ -481,22 +481,6 @@
         }
       }
     },
-    "Shows a Medtrum patch pump on the card: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows a Medtrum patch pump on the card: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Muestra una bomba de parche Medtrum en la tarjeta: su estado, la insulina activa, la insulina que queda y el tiempo del parche. Inicia sesión con una cuenta de seguidor de EasyView (la que usa EasyFollow)."
-          }
-        }
-      }
-    },
     "Sign in to EasyView" : {
       "localizations" : {
         "en" : {
@@ -509,38 +493,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Iniciar sesión en EasyView"
-          }
-        }
-      }
-    },
-    "Not on the card for now" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not on the card for now"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ve en la tarjeta por ahora"
-          }
-        }
-      }
-    },
-    "Not on the card for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not on the card for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ve en la tarjeta por ahora: una cuenta de EasyView sigue a alguien, y Sukrara aún no sabe si es la persona cuya glucosa ves. La insulina activa de otra persona sería peligrosa."
           }
         }
       }
@@ -669,22 +621,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detenido: los días que faltan esperan a que lo pidas"
-          }
-        }
-      }
-    },
-    "The pump leaves the card until you sign in again. What it showed stays in the history." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The pump leaves the card until you sign in again. What it showed stays in the history."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bomba deja la tarjeta hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial."
           }
         }
       }
@@ -2030,7 +1966,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiar Fuente…"
+            "value" : "Cambiar fuente…"
           }
         }
       }
@@ -4495,7 +4431,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elegir una Fuente…"
+            "value" : "Elegir una fuente…"
           }
         }
       }
@@ -15157,38 +15093,6 @@
         }
       }
     },
-    "Counted in the rate" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Counted in the rate"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuentan en el ritmo"
-          }
-        }
-      }
-    },
-    "SMBs counted in the rate" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SMBs counted in the rate"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los SMB cuentan en el ritmo"
-          }
-        }
-      }
-    },
     "Active insulin" : {
       "localizations" : {
         "en" : {
@@ -15201,22 +15105,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Insulina activa"
-          }
-        }
-      }
-    },
-    "Active insulin in the menu bar" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Active insulin in the menu bar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insulina activa en la barra de menús"
           }
         }
       }
@@ -15249,22 +15137,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automatización limitada"
-          }
-        }
-      }
-    },
-    "Basal only" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basal only"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo basal"
           }
         }
       }
@@ -15333,22 +15205,6 @@
         }
       }
     },
-    "How long a dose quiets high alerts" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "How long a dose quiets high alerts"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuánto calla una dosis las alertas de alta"
-          }
-        }
-      }
-    },
     "How to read it" : {
       "localizations" : {
         "en" : {
@@ -15413,22 +15269,6 @@
         }
       }
     },
-    "Mode names" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mode names"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombres de los modos"
-          }
-        }
-      }
-    },
     "More insulin" : {
       "localizations" : {
         "en" : {
@@ -15445,22 +15285,6 @@
         }
       }
     },
-    "Mute lines" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mute lines"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Líneas de silencio"
-          }
-        }
-      }
-    },
     "No" : {
       "localizations" : {
         "en" : {
@@ -15473,38 +15297,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No"
-          }
-        }
-      }
-    },
-    "No pump linked yet: these settings apply once its data comes to Sukrara." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No pump linked yet: these settings apply once its data comes to Sukrara."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no hay ninguna bomba enlazada: estos ajustes se aplican cuando sus datos llegan a Sukrara."
-          }
-        }
-      }
-    },
-    "On: the card shows your pump's active insulin, its state and its parts once its data comes to Sukrara." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On: the card shows your pump's active insulin, its state and its parts once its data comes to Sukrara."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activado: la tarjeta muestra la insulina activa de tu bomba, su estado y sus piezas cuando sus datos llegan a Sukrara."
           }
         }
       }
@@ -15573,22 +15365,6 @@
         }
       }
     },
-    "The insulin pump: its active insulin, badges, mode names and states on the graph" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The insulin pump: its active insulin, badges, mode names and states on the graph"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bomba de insulina: su insulina activa, insignias, nombres de los modos y estados en el gráfico"
-          }
-        }
-      }
-    },
     "Time first" : {
       "localizations" : {
         "en" : {
@@ -15633,38 +15409,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sí, uso una"
-          }
-        }
-      }
-    },
-    "Your pump's word" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your pump's word"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La palabra de tu bomba"
-          }
-        }
-      }
-    },
-    "Empty: your pump's word. A name shows instead of it when the mode has no value." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empty: your pump's word. A name shows instead of it when the mode has no value."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vacío: la palabra de tu bomba. Un nombre se muestra en su lugar cuando el modo no tiene valor."
           }
         }
       }
@@ -16160,7 +15904,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 día tarde"
+            "value" : "1 día de retraso"
           }
         }
       }
@@ -16176,7 +15920,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld días tarde"
+            "value" : "%lld días de retraso"
           }
         }
       }
@@ -16289,22 +16033,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "toda la insulina"
-          }
-        }
-      }
-    },
-    "Pump Settings…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pump Settings…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes de la bomba…"
           }
         }
       }
@@ -18181,22 +17909,6 @@
         }
       }
     },
-    "Shading on the graph" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shading on the graph"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sombreado en la gráfica"
-          }
-        }
-      }
-    },
     "Pod" : {
       "localizations" : {
         "en" : {
@@ -18737,6 +18449,1942 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La más calmada, unos 6 min por detrás"
+          }
+        }
+      }
+    },
+    "Your insulin pump, its reservoir and battery, and your names for its modes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your insulin pump, its reservoir and battery, and your names for its modes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba de insulina, su reservorio y su batería, y tus nombres para sus modos"
+          }
+        }
+      }
+    },
+    "The set you wear, its days and the sets you use" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The set you wear, its days and the sets you use"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El equipo que llevas, sus días y los equipos que usas"
+          }
+        }
+      }
+    },
+    "No Insulin Pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Insulin Pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin bomba de insulina"
+          }
+        }
+      }
+    },
+    "Your Pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba"
+          }
+        }
+      }
+    },
+    "%@'s %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ de %1$@"
+          }
+        }
+      }
+    },
+    "%@'s Pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s Pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bomba de %@"
+          }
+        }
+      }
+    },
+    "%@ on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ activado"
+          }
+        }
+      }
+    },
+    "Hypo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hypo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hipo"
+          }
+        }
+      }
+    },
+    "Eating Soon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eating Soon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comiendo Pronto"
+          }
+        }
+      }
+    },
+    "Insulin still suspended" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin still suspended"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulina aún suspendida"
+          }
+        }
+      }
+    },
+    "Updated just now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated just now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizada ahora mismo"
+          }
+        }
+      }
+    },
+    "Updated %@ ago" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %@ ago"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizada hace %@"
+          }
+        }
+      }
+    },
+    "Last data %@ ago" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last data %@ ago"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos datos hace %@"
+          }
+        }
+      }
+    },
+    "%@ · about 1 hour left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · about 1 hour left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · queda cerca de 1 hora"
+          }
+        }
+      }
+    },
+    "%@ · about %lld hours left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · about %lld hours left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · quedan unas %lld horas"
+          }
+        }
+      }
+    },
+    "%@ · about 1 day left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · about 1 day left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · queda cerca de 1 día"
+          }
+        }
+      }
+    },
+    "%@ · about %lld days left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · about %lld days left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · quedan unos %lld días"
+          }
+        }
+      }
+    },
+    "Nothing from your pump yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing from your pump yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no llega nada de tu bomba"
+          }
+        }
+      }
+    },
+    "Choose where its data comes from" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose where its data comes from"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige de dónde vienen sus datos"
+          }
+        }
+      }
+    },
+    "Sukrara can't tell whose pump it is" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara can't tell whose pump it is"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no sabe de quién es la bomba"
+          }
+        }
+      }
+    },
+    "No new data" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No new data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin datos nuevos"
+          }
+        }
+      }
+    },
+    "%@ until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ until %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hasta las %@"
+          }
+        }
+      }
+    },
+    "Check Source…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Source…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar fuente…"
+          }
+        }
+      }
+    },
+    "Source…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuente…"
+          }
+        }
+      }
+    },
+    "Its days and your sets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its days and your sets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus días y tus equipos"
+          }
+        }
+      }
+    },
+    "How much insulin is left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much insulin is left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánta insulina queda"
+          }
+        }
+      }
+    },
+    "How much charge is left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much charge is left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánta carga queda"
+          }
+        }
+      }
+    },
+    "Mode Names" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode Names"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres de modos"
+          }
+        }
+      }
+    },
+    "Empty, it keeps the pump's name." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empty, it keeps the pump's name."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vacío, conserva el nombre de la bomba."
+          }
+        }
+      }
+    },
+    "With Loop and Trio you already see the names you gave your presets there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With Loop and Trio you already see the names you gave your presets there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Loop y Trio ya ves los nombres que diste allí a tus preajustes."
+          }
+        }
+      }
+    },
+    "On Other Pumps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Other Pumps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En otras bombas"
+          }
+        }
+      }
+    },
+    "A lower glucose goal for a while, as before a meal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lower glucose goal for a while, as before a meal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un objetivo de glucosa más bajo un rato, como antes de comer"
+          }
+        }
+      }
+    },
+    "For the night" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For the night"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para la noche"
+          }
+        }
+      }
+    },
+    "Your own names for Exercise, Activity, Sleep" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own names for Exercise, Activity, Sleep"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus nombres para Ejercicio, Actividad, Sueño"
+          }
+        }
+      }
+    },
+    "%@ shows as %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ shows as %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se ve como %@"
+          }
+        }
+      }
+    },
+    "Your own name for %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own name for %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu nombre para %@"
+          }
+        }
+      }
+    },
+    "The only mode of your %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The only mode of your %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El único modo de tu %@"
+          }
+        }
+      }
+    },
+    "As on your pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As on your pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como en tu bomba"
+          }
+        }
+      }
+    },
+    "On the MiniMed 780G" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the MiniMed 780G"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la MiniMed 780G"
+          }
+        }
+      }
+    },
+    "On Omnipod 5 and AAPS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Omnipod 5 and AAPS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Omnipod 5 y AAPS"
+          }
+        }
+      }
+    },
+    "On Tandem pumps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Tandem pumps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En las bombas Tandem"
+          }
+        }
+      }
+    },
+    "On AAPS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On AAPS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En AAPS"
+          }
+        }
+      }
+    },
+    "Your pump doesn't have these" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pump doesn't have these"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bomba no los tiene"
+          }
+        }
+      }
+    },
+    "Your %@ doesn't have these" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %@ doesn't have these"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu %@ no los tiene"
+          }
+        }
+      }
+    },
+    "Only they can add treatments" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only they can add treatments"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo esa persona puede añadir tratamientos"
+          }
+        }
+      }
+    },
+    "Remove Set" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Set"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar equipo"
+          }
+        }
+      }
+    },
+    "Straight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Straight"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recto"
+          }
+        }
+      }
+    },
+    "Angled" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angled"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclinado"
+          }
+        }
+      }
+    },
+    "Steel needle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steel needle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguja de acero"
+          }
+        }
+      }
+    },
+    "Short tube, for Mobi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Short tube, for Mobi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tubo corto, para Mobi"
+          }
+        }
+      }
+    },
+    "Short tube" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Short tube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tubo corto"
+          }
+        }
+      }
+    },
+    "No tube" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin tubo"
+          }
+        }
+      }
+    },
+    "Straight, soft, with a tube" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Straight, soft, with a tube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recto, blando, con tubo"
+          }
+        }
+      }
+    },
+    "Angled, soft, with a tube" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angled, soft, with a tube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclinado, blando, con tubo"
+          }
+        }
+      }
+    },
+    "Steel needle, with a tube" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steel needle, with a tube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguja de acero, con tubo"
+          }
+        }
+      }
+    },
+    "Straight, soft, with a 12 cm tube" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Straight, soft, with a 12 cm tube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recto, blando, con un tubo de 12 cm"
+          }
+        }
+      }
+    },
+    "Straight, soft, with a short tube to its pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Straight, soft, with a short tube to its pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recto, blando, con un tubo corto hasta su bomba"
+          }
+        }
+      }
+    },
+    "Angled, soft, without a tube" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angled, soft, without a tube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclinado, blando, sin tubo"
+          }
+        }
+      }
+    },
+    "Without a tube, thrown away whole" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a tube, thrown away whole"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin tubo, se tira entero"
+          }
+        }
+      }
+    },
+    "Without a tube, part of it is used again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a tube, part of it is used again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin tubo, una parte se reutiliza"
+          }
+        }
+      }
+    },
+    "Round, with a ring" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Round, with a ring"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redondo, con un anillo"
+          }
+        }
+      }
+    },
+    "Clip with two arms" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clip with two arms"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clip con dos brazos"
+          }
+        }
+      }
+    },
+    "Clip with a wide grip" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clip with a wide grip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clip con agarre ancho"
+          }
+        }
+      }
+    },
+    "Round, with a cap that turns" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Round, with a cap that turns"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redondo, con una tapa que gira"
+          }
+        }
+      }
+    },
+    "With a grey inserter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a grey inserter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con insertador gris"
+          }
+        }
+      }
+    },
+    "With a blue inserter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a blue inserter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con insertador azul"
+          }
+        }
+      }
+    },
+    "With a purple inserter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a purple inserter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con insertador morado"
+          }
+        }
+      }
+    },
+    "Angled, like an arrow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angled, like an arrow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclinado, como una flecha"
+          }
+        }
+      }
+    },
+    "Two round pads" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two round pads"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos parches redondos"
+          }
+        }
+      }
+    },
+    "Small patch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small patch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parche pequeño"
+          }
+        }
+      }
+    },
+    "Patch with a short tube" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch with a short tube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parche con un tubo corto"
+          }
+        }
+      }
+    },
+    "The reminders to change it come from Sukrara on an Android phone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The reminders to change it come from Sukrara on an Android phone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los recordatorios para cambiarlo vienen de Sukrara en un móvil Android."
+          }
+        }
+      }
+    },
+    "A new change starts with the set you used last. You can pick another one there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new change starts with the set you used last. You can pick another one there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cambio nuevo empieza con el último equipo que usaste. Allí puedes elegir otro."
+          }
+        }
+      }
+    },
+    "On the Graph" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the Graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la gráfica"
+          }
+        }
+      }
+    },
+    "Time Left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time Left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo restante"
+          }
+        }
+      }
+    },
+    "Last Change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último cambio"
+          }
+        }
+      }
+    },
+    "%@ · from the pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · from the pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · según la bomba"
+          }
+        }
+      }
+    },
+    "Edit Set Change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Set Change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar cambio de equipo"
+          }
+        }
+      }
+    },
+    "Your Infusion Set" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Infusion Set"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu equipo de infusión"
+          }
+        }
+      }
+    },
+    "It was due on %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was due on %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocaba cambiarlo el %@"
+          }
+        }
+      }
+    },
+    "Change it on %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change it on %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca cambiarlo el %@"
+          }
+        }
+      }
+    },
+    "Log Change…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log Change…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar cambio…"
+          }
+        }
+      }
+    },
+    "The days it has left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The days it has left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los días que le quedan"
+          }
+        }
+      }
+    },
+    "No infusion sets yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No infusion sets yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay equipos"
+          }
+        }
+      }
+    },
+    "Sukrara counts the days of the ones you use." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara counts the days of the ones you use."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara cuenta los días de los que usas."
+          }
+        }
+      }
+    },
+    "Add Infusion Set…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Infusion Set…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir equipo…"
+          }
+        }
+      }
+    },
+    "Add Infusion Set" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Infusion Set"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir equipo"
+          }
+        }
+      }
+    },
+    "Remove from My Sets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from My Sets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar de mis equipos"
+          }
+        }
+      }
+    },
+    "Select a set first" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select a set first"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige antes un equipo"
+          }
+        }
+      }
+    },
+    "The ones you use, from a list with pictures" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ones you use, from a list with pictures"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los que usas, de una lista con dibujos"
+          }
+        }
+      }
+    },
+    "Custom set" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom set"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equipo personalizado"
+          }
+        }
+      }
+    },
+    "Custom Set" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom Set"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equipo personalizado"
+          }
+        }
+      }
+    },
+    "Custom Set…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom Set…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equipo personalizado…"
+          }
+        }
+      }
+    },
+    "Custom Sets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom Sets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equipos personalizados"
+          }
+        }
+      }
+    },
+    "In Use" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Use"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En uso"
+          }
+        }
+      }
+    },
+    "Days it lasts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days it lasts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días que dura"
+          }
+        }
+      }
+    },
+    "Type" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
+          }
+        }
+      }
+    },
+    "Pumps it fits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumps it fits"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bombas compatibles"
+          }
+        }
+      }
+    },
+    "Then it is time to change it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Then it is time to change it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después, toca cambiarlo"
+          }
+        }
+      }
+    },
+    "What its maker says. Change it if yours lasts less" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What its maker says. Change it if yours lasts less"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que dice su fabricante. Cámbialo si te dura menos"
+          }
+        }
+      }
+    },
+    "Its maker says %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its maker says %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su fabricante dice %@"
+          }
+        }
+      }
+    },
+    "The one you wear is due on %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The one you wear is due on %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El que llevas toca el %@"
+          }
+        }
+      }
+    },
+    "The changes you logged with it stay" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The changes you logged with it stay"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios que registraste con él se quedan"
+          }
+        }
+      }
+    },
+    "Look" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aspecto"
+          }
+        }
+      }
+    },
+    "For Your %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For Your %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para tu %@"
+          }
+        }
+      }
+    },
+    "Search by name or brand" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search by name or brand"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar por nombre o marca"
+          }
+        }
+      }
+    },
+    "No set matches “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No set matches “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún equipo coincide con “%@”"
+          }
+        }
+      }
+    },
+    "If yours isn't here: its name, days and look" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If yours isn't here: its name, days and look"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el tuyo no está: su nombre, días y aspecto"
+          }
+        }
+      }
+    },
+    "no longer sold" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no longer sold"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ya no se vende"
+          }
+        }
+      }
+    },
+    "Added" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadido"
+          }
+        }
+      }
+    },
+    "Removes it from My Infusion Sets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes it from My Infusion Sets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo quita de Mis equipos"
+          }
+        }
+      }
+    },
+    "Adds it to My Infusion Sets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds it to My Infusion Sets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo añade a Mis equipos"
+          }
+        }
+      }
+    },
+    "Infusion Set Settings…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infusion Set Settings…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes del equipo…"
+          }
+        }
+      }
+    },
+    "Insulin Pump Settings…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin Pump Settings…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes de la bomba…"
+          }
+        }
+      }
+    },
+    "change today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "change today"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cambiar hoy"
+          }
+        }
+      }
+    },
+    "Not shown" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra"
+          }
+        }
+      }
+    },
+    "Not shown for now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown for now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra por ahora"
+          }
+        }
+      }
+    },
+    "Not shown for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra por ahora: una cuenta de EasyView sigue a alguien, y Sukrara aún no sabe si es la persona cuya glucosa ves. La insulina activa de otra persona sería peligrosa."
+          }
+        }
+      }
+    },
+    "Shows a Medtrum patch pump beside your glucose: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows a Medtrum patch pump beside your glucose: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra una bomba de parche Medtrum junto a tu glucosa: su estado, la insulina activa, la insulina que queda y el tiempo del parche. Inicia sesión con una cuenta de seguidor de EasyView (la que usa EasyFollow)."
+          }
+        }
+      }
+    },
+    "The pump isn't shown until you sign in again. What it showed stays in the history." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump isn't shown until you sign in again. What it showed stays in the history."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba no se muestra hasta que vuelvas a iniciar sesión. Lo que mostró se queda en el historial."
+          }
+        }
+      }
+    },
+    "Sukrara shows your name instead of the pump's." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara shows your name instead of the pump's."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara muestra tu nombre en lugar del de la bomba."
           }
         }
       }

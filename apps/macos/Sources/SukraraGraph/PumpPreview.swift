@@ -143,6 +143,16 @@ public enum PumpPreview {
         }
     }
 
+    /// A status's icon alone in its own colour, `side` points square, where it says what the pump does now and not what the
+    /// graph draws (there: `tile`).
+    public static func icon(_ kind: FloorKind, side: CGFloat, scale: CGFloat, dark: Bool) -> CGImage? {
+        picture(side, side, scale) { ctx in
+            PumpArea.floorIcon(
+                ctx, kind, box: CGRect(x: 0, y: 0, width: side, height: side), .of(dark: dark),
+                d: side / PumpFloor.iconDp)
+        }
+    }
+
     /// A rectangle with its two top corners `top` round and its two bottom ones `low`.
     private static func tilePath(_ r: CGRect, top: CGFloat, low: CGFloat) -> CGPath {
         let p = CGMutablePath()

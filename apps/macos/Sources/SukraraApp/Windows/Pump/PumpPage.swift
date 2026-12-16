@@ -46,54 +46,6 @@ final class PumpPageModel {
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
     }
 
-    /// Puts `set` on her list, or a changed one in its place. *Days it lasts* of the one she wears is also its change's, so
-    /// its due day moves on every device (contracts/treatments SPEC "Set changed entries"); one that comes (back) onto the
-    /// list while worn takes the days it was logged with.
-    func put(_ set: MySet, store: any SettingsStoring) async {
-        var sets = app.setConfig.sets
-        let worn = newestRow
-        if let i = sets.firstIndex(where: { $0.id == set.id }) {
-            sets[i] = set
-            save(sets, store)
-            if let worn, worn.treatment.st == set.id, worn.treatment.sd != set.days {
-                await treatments.edit(
-                    worn, amount: 0, note: worn.treatment.n, at: worn.treatment.t, set: (set.id, set.days))
-            }
-        } else {
-            var new = set
-            if let days = worn?.treatment.sd, worn?.treatment.st == set.id { new.days = days }
-            save(sets + [new], store)
-        }
-    }
-
-    /// Takes the set `id` off her list; the changes logged with it stay. One she wears that only the pump reported gets its
-    /// own entry first: nothing else says its days any more.
-    func remove(_ id: String, store: any SettingsStoring) async {
-        let nowS = Int64(now().timeIntervalSince1970)
-        if let worn = app.wornSet(now: nowS), worn.type == id, treatments.canWrite,
-            !app.siteEntries.contains(where: {
-                !$0.deleted && $0.type == id && abs($0.t - worn.start) <= PumpSets.sameChangeS
-            })
-        {
-            await treatments.add([
-                Treatment(
-                    k: .site, a: 0, t: worn.start, u: TreatmentsModel.millis(now()), o: .mac, st: id, sd: worn.lifeDays)
-            ])
-        }
-        save(app.setConfig.sets.filter { $0.id != id }, store)
-    }
-
-    /// The newest set change of the log.
-    private var newestRow: TreatmentsModel.Row? {
-        treatments.rows.filter { $0.treatment.k == .site && !$0.treatment.del }.max { $0.treatment.t < $1.treatment.t }
-    }
-
-    private func save(_ sets: [MySet], _ store: any SettingsStoring) {
-        let config = SetConfig(sets)
-        store.set(config.json, for: MacSettings.pumpSets)
-        app.setConfig = config
-    }
-
     var undoAvailable: Bool { logged.map { $0.until > now() } ?? false }
 
     /// Takes the logged change back (deleted like any entry: the Treatments window can undo that too).
@@ -209,12 +161,11 @@ private struct PickTime: View {
 /// The Pump page (S3, docs/50 "Badges and parts"): opened from the card's badge stack or its active-insulin shape, and
 /// from the menus. Each part with its time and its action, where the data comes from and what the active insulin
 /// counts, *Changed now* for the set (with *30 min ago*, *1 h ago*, *Pick a time…*; then *Undo* and, with two or more
-/// sets, *Change*), *My infusion sets*, and the way to the pump's settings.
+/// sets, *Change*), and the ways to the Infusion Set and Insulin Pump panes.
 struct PumpPageView: View {
     let app: AppModel
     let page: PumpPageModel
-    let store: any SettingsStoring
-    let openSettings: () -> Void
+    let openSettings: (SettingsModel.Pane) -> Void
     @State private var pickTime = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -225,9 +176,9 @@ struct PumpPageView: View {
                 status(now: context.date)
                 setSection(now: context.date)
                 parts(now: context.date)
-                mySets
                 Section {
-                    Button(L10n.t("Pump Settings…"), action: openSettings)
+                    Button(L10n.t("Infusion Set Settings…")) { openSettings(.infusionSet) }
+                    Button(L10n.t("Insulin Pump Settings…")) { openSettings(.pump) }
                 }
             }
             .formStyle(.grouped)
@@ -384,36 +335,5 @@ struct PumpPageView: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    /// *My infusion sets* (her own first, then her pump's): each on or off. The whole catalogue, custom sets and their days
-    /// are the Infusion set pane's.
-    @ViewBuilder private var mySets: some View {
-        let mine = app.setConfig.sets
-        let offered =
-            mine
-            + PumpSets.forPump(model: app.pump.status?.model ?? app.pump.source?.model).filter { s in
-                !mine.contains { $0.id == s.id }
-            }.map { MySet(id: $0.id, days: $0.days) }
-        if !app.followsSomeoneElse, !offered.isEmpty {
-            Section(L10n.t("My Infusion Sets")) {
-                ForEach(offered) { set in
-                    Toggle(isOn: used(set)) {
-                        HStack {
-                            Text(SetTypeLook.name(set.id, mine: mine))
-                            Text(SetTypeLook.days(set.days)).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func used(_ set: MySet) -> Binding<Bool> {
-        Binding(
-            get: { app.setConfig.sets.contains { $0.id == set.id } },
-            set: { on in
-                Task { if on { await page.put(set, store: store) } else { await page.remove(set.id, store: store) } }
-            })
     }
 }

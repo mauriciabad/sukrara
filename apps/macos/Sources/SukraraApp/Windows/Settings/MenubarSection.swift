@@ -40,6 +40,9 @@ struct MenubarSection: View {
                 Text(L10n.t("Colour by range"))
                 Text(L10n.t("Off: the menu bar's colour, like its other icons."))
             }
+            SwitchRow(
+                L10n.t("Active insulin"), L10n.t("Beside the glucose: 124 2.4u"), isOn: $model.menubarPumpIob,
+                greyed: model.insulinNeeds)
             // five whole layouts as radio buttons, each previewed (HIG Toggles: mutually exclusive choices, two to
             // five): every one valid, the result seen before it is picked; no builder to drag or get wrong
             Picker(L10n.t("Trend"), selection: $model.menubarStyle.trend) {

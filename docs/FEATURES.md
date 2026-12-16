@@ -2286,6 +2286,30 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
     isn't said, it's someone else's, the glucose shown is someone else's, it is read only with its own sensor's glucose). One
     Sukrara can't read: *Sukrara can't read it · It still counts your infusion set's days*, and *Infusion set* works.
   - The Mac's Pump pane (`PumpPane`) has the switch, the shape with *How to read it* and the modes' names by kind.
+- **Settings › Insulin Pump on the Mac** (#315; `PumpPane`, `PumpHeader`, `PumpPaneTests`): on top which pump it is, with its drawing
+  (contracts/pump/pumps.json): *MiniMed 780G*, *Ana's MiniMed 780G* for someone else's, *Your Pump* when nobody can name it. Under it,
+  smaller, what it does now: *SmartGuard on* in quiet words (each pump's own name for its auto mode; else *Auto mode*), or the
+  status with its icon in its own colour (*Insulin suspended until 20:30*, *Insulin stopped*, *Auto mode limited*, *Manual
+  mode*, a mode by her name, else the pump's); then *Updated 2 min ago*. *Source…* goes to Source. What she looks after follows:
+  *Infusion Set*, *Reservoir* (*112u · about 2 days left*), *Pump Battery*, each opening its page; then *Mode Names*: a field for
+  each kind of mode her pump has (empty: the pump's name; the name stays when another pump comes), and below, dimmed, the modes of
+  the other pumps Sukrara reads, each saying which pump has it (contracts/pump/words.json `modes`). Its look on the card is in Metrics
+  and Graph, its active insulin in the menu bar in General › Menu bar.
+  **States and exits**: no pump: *No Insulin Pump · This page needs one*, the switch *I use an insulin pump* and *Choose Pump…*; the
+  rest greyed, its pages still open. *Nothing from your pump yet* (no source: *Choose Pump…*; one that hasn't spoken: *Check
+  Source…*) and *No new data · Last data 25 min ago* (*Check Source…*) → the next data. *Not shown* (Medtrum EasyView signed in:
+  Sukrara can't tell whose pump it is) → its rows under it. A part the pump never sends is greyed: *Your pump doesn't send this*.
+- **Settings › Infusion Set on the Mac** (#315; `InfusionSetPane`, `InfusionSetModel`, `InfusionSetPaneTests`): the set she wears with
+  its drawing and name; under it *5 days left* (or *Due today*, *2 days late*) with the icon and colour it has beside the graph, and
+  *Change it on Mon 21 Dec* / *It was due on …*; *Log Change…* opens the treatment window on its set side, *Last Change*'s *Edit…* the
+  entry itself. **My Infusion Sets**: her sets with their drawings, the one she wears *In Use*; + opens *Add Infusion Set* (the
+  sets for her pump first, then every brand's, all in one list to search; a click adds a set, another takes it out; *Custom Set…* for
+  one that isn't there: its name, days and look), − or ⌫ takes the selected one out (⌘Z puts it back), a double-click or ⓘ opens a
+  set: *Days it lasts* (its maker's, or hers), what kind it is, the pumps it fits, *Remove from My Sets*. *Time Left* opens its
+  place on the graph. The Mac rings no reminder to change it: the Android phone does, and the pane says so.
+  **States and exits**: no pump: greyed under *Insulin Pump · This page needs one*. No set yet: what adding one is good for, with *Add
+  Infusion Set…*. No change logged: *No set change logged yet* → *Log Change…*. Following someone: their sets are on their
+  phone (greyed, *Comes from their phone*); *Log Change…* where they allow treatments, else it says why.
 - **First run: *Do you use an insulin pump?*** (Android `SetupStep.Pump`, Mac `SetupFlow.Step.pump`): her own glucose only.
   Android: after *Whose glucose* and before the source, because the pump decides how the glucose can arrive; *Choose pump*'s
   own list, *No* first. A 780G or a site goes on to connect it (pump and glucose at once); another is stored, its page opens
@@ -2357,7 +2381,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   the card's TalkBack action *Pump*): where the data comes from (one name per source on both apps: *CareLink*, *AAPS
   on this phone*, *Nightscout*, *Medtrum EasyView*, *Sukrara* for a followed wearer's), what active insulin counts and
   how old it is; *Infusion set*, with its picture and days left / due today (the badge's warning colour) / days late (its error
-  colour), which opens its page (Android; the Mac's page has the set, *Changed now* and *My Infusion Sets* itself); the other parts as the card's badges say them.
+  colour), which opens its page (the Mac's page has the set and *Changed now* itself, and the ways to both settings panes); the other parts as the card's badges say them.
   **Settings › Infusion set** (Android): the set she wears (`WornHeader`: drawing, its name in large, *5 days left* with the card's icon and colour for it, *Change it on
   Mon 21 Dec*; late: *It was due on …*), *Log change*, *Last change* (its day and time, *from the pump* when the pump reported it; a tap corrects it where this phone may
   change that entry), *My infusion sets*, the reminders (below), *On the graph*: its time left (the same switch and page as Graph › Time left), see also. Greyed, with the reason: without a pump the whole page under a row to
@@ -2379,8 +2403,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   days", another day with its date) with *Change* (the same sheet) and *Undo* (a new change goes, a corrected one is as
   it was); after *Delete*, *Set change deleted* · *Undo* below; what the phone couldn't store says *Set change not saved.
   Try again*. Each stays the app's Undo time (10 s, as the Mac's Treatments toast; Android raises it for TalkBack and
-  *Time to take action*, and holds it while the sheet is open). The Mac has *Changed now* with its earlier times and
-  *Undo* (⌘Z), and *My Infusion Sets* as switches: hers and her pump's. Tests: `SetChangeSheetTest`, `MySetsPagesTest`, `InfusionSetViewModelTest`, `SetCareTest`, `MySetsSettingTest`; `PumpTests`, `SetPicturesTests`.
+  *Time to take action*, and holds it while the sheet is open). The Mac's Pump page has *Changed now* with its earlier times and
+  *Undo* (⌘Z). Tests: `SetChangeSheetTest`, `MySetsPagesTest`, `InfusionSetViewModelTest`, `SetCareTest`, `MySetsSettingTest`; `PumpTests`, `SetPicturesTests`.
 - **The set's reminders and the reservoir prompt** (S3, Android `:monitor` `pumpcare/SetCareNotifier`; the wearer's
   phone only, as the sensor's reminders: the Mac has none and logs a change from its menu, *Log Set Change*). Settings › Infusion set's
   *Reminders* (the sensor's reminder list reused; schema `pump.setReminders`): *Remind me to change it* (with *Next:

@@ -13,6 +13,11 @@ nonisolated enum L10n {
     /// The language the text is in, for what Foundation words itself ("12 hours" for VoiceOver).
     static var locale: Locale { Locale(identifier: language ?? Bundle.module.preferredLocalizations.first ?? "en") }
 
+    /// `locale` with this Mac's own region when it is in the same language: dates in the order she is used to.
+    static var regionLocale: Locale {
+        Locale.current.language.languageCode == locale.language.languageCode ? .current : locale
+    }
+
     #if DEBUG
         /// The table the text comes from: the module (the Mac's language), or one language's table for snapshots.
         nonisolated(unsafe) static var bundle: Bundle = .module

@@ -13,11 +13,13 @@ import SukraraGraph
 public final class SettingsModel {
     /// The panes in toolbar order (schema `settings.pane`'s values); an unknown stored one opens General.
     public enum Pane: String, CaseIterable, Sendable {
-        case general, source, alerts, readings, graph, metrics, pump
+        case general, source, alerts, readings, graph, metrics, pump, infusionSet
 
-        /// The toolbar's panes: Pump only in a build that has it (`pumpOffered`). HIG: a settings window's panes stay
-        /// put, so it is there whether or not she uses a pump; its switch says.
-        static var shown: [Pane] { allCases.filter { $0 != .pump || SettingsModel.pumpOffered } }
+        /// The toolbar's panes: the pump's two only in a build that has them (`pumpOffered`). HIG: a settings window's panes
+        /// stay put, so they are there whether or not she uses a pump; greyed, they say what they need.
+        static var shown: [Pane] {
+            allCases.filter { ![.pump, .infusionSet].contains($0) || SettingsModel.pumpOffered }
+        }
     }
 
     /// Settings › Pump and setup's *Do you use an insulin pump?* exist (on since the MiniMed source's pump, docs/54 I2).
@@ -34,8 +36,10 @@ public final class SettingsModel {
     public let libreLinkUp: LibreLinkUpModel
     /// MiniMed's CareLink (Settings › Source, setup's sign-in).
     public let careLink: CareLinkModel
-    /// Medtrum EasyView, a pump source (Settings › Pump).
+    /// Medtrum EasyView, a pump source (Settings › Insulin Pump).
     public let easyView: EasyViewModel
+    /// Her infusion sets (Settings › Infusion Set); nil in a render that shows none.
+    @ObservationIgnored public var sets: InfusionSetModel?
     /// Whose glucose and where it comes from (Settings › Source, setup's two steps).
     public let source: SourceChoiceModel
     /// The sensor's start and wear length of a source that doesn't say them (Settings › Source › *Sensor*).
@@ -264,6 +268,10 @@ public final class SettingsModel {
     /// The glucose this Mac shows is someone else's (`AppModel.followsSomeoneElse`): Settings › Alerts doesn't show
     /// *Where should your alarms ring?* nor the unexplained-high checklist then (contracts/alerts/SPEC.md §2, §9).
     @ObservationIgnored public var followsSomeoneElse: () -> Bool = { false }
+    /// The pump as the card has it: its states, its parts with their time left; nil = nothing heard of one.
+    func pumpCard() -> PumpCard? {
+        cardData()?.pump ?? PumpCard.of(pumpState(), now: Int64(Date().timeIntervalSince1970), params: pumpParams())
+    }
     /// A pump sends active insulin: the metrics not chosen start with it, and it can be chosen.
     public var sendsIob: Bool { pumpState().source?.caps.sendsIob == true }
     /// The pump logic's settings in use (the day from the alert settings' night end), for her usual and her shape.

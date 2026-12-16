@@ -23,6 +23,7 @@ import Testing
         #expect(Set(panes.map(\.symbol)).count == panes.count)
         for pane in panes {
             #expect(NSImage(systemSymbolName: pane.symbol, accessibilityDescription: nil) != nil, "\(pane.symbol)")
+            #expect(pane.image?.isTemplate == true, "\(pane)")
             #expect(!pane.help.isEmpty)
             #expect(pane.height >= 360 && pane.height <= 760)
         }
@@ -31,7 +32,10 @@ import Testing
     /// docs/35 §7: General first (HIG), Following second (where this Mac gets glucose), then Alerts, Readings, Graph,
     /// Metrics; the schema's `settings.pane` values are this order (SettingsSchemaTests).
     @Test func thePanesComeInTheirOrder() {
-        #expect(SettingsModel.Pane.allCases == [.general, .source, .alerts, .readings, .graph, .metrics, .pump])
+        #expect(
+            SettingsModel.Pane.allCases == [
+                .general, .source, .alerts, .readings, .graph, .metrics, .pump, .infusionSet,
+            ])
         #expect(SettingsModel.Pane.readings.symbol == "drop")
     }
 

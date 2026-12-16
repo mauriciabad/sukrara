@@ -126,7 +126,7 @@ struct SensorLifeRows: View {
 
     /// "Mon 16 Nov, 09:12".
     static func day(_ d: Date) -> String {
-        "\(d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(L10n.locale))), \(Clock.time(d))"
+        "\(d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(L10n.regionLocale))), \(Clock.time(d))"
     }
 
     private var takesStart: Bool { kind.life.takesManualStart }

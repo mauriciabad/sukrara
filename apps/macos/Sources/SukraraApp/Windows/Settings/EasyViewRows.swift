@@ -50,7 +50,7 @@ public final class EasyViewModel {
     /// The pane's row summary: the person's name, else the email, else what signing in does.
     var summary: String {
         let s = current
-        if s.email.isEmpty { return L10n.t("Not on the card for now") }
+        if s.email.isEmpty { return L10n.t("Not shown for now") }
         return s.name.isEmpty ? s.email : s.name
     }
 
@@ -174,7 +174,7 @@ struct EasyViewSection: View {
             // before anyone signs in
             Notice(
                 L10n.t(
-                    "Not on the card for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous."
+                    "Not shown for now: an EasyView account follows someone, and Sukrara can't tell yet if that's the person whose glucose you see. Another person's active insulin would be dangerous."
                 ), tone: .warning)
             if !s.email.isEmpty {
                 LabeledContent(L10n.t("Server")) { Text(EasyViewModel.serverName(s.server)) }
@@ -223,7 +223,7 @@ struct EasyViewSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(
                     L10n.t(
-                        "Shows a Medtrum patch pump on the card: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)."
+                        "Shows a Medtrum patch pump beside your glucose: its state, active insulin, insulin left and the patch's time. Sign in with an EasyView follower account (the one EasyFollow uses)."
                     ))
                 Text(
                     L10n.t(
@@ -237,7 +237,7 @@ struct EasyViewSection: View {
             Button(L10n.t("Sign Out"), role: .destructive) { model.signOut() }
             Button(L10n.t("Cancel"), role: .cancel) { model.signingOut = false }
         } message: {
-            Text(L10n.t("The pump leaves the card until you sign in again. What it showed stays in the history."))
+            Text(L10n.t("The pump isn't shown until you sign in again. What it showed stays in the history."))
         }
     }
 }

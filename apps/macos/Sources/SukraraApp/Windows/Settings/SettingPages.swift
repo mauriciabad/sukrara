@@ -17,8 +17,10 @@ enum SettingsPage: Hashable, Sendable {
     // Metrics
     case metric(MetricSlot)
     case pumpStatus, lastTreatment, metricsShown, metricsOrder, ring
-    /// *Active Insulin Shape*, from Metrics and Insulin Pump.
+    /// *Active Insulin Shape*, from Metrics.
     case insulinShape
+    // Insulin Pump
+    case modeNames
 
     /// The page's name, its rows' too.
     var title: String {
@@ -33,6 +35,7 @@ enum SettingsPage: Hashable, Sendable {
         case .metricsOrder: L10n.t("Metrics Order")
         case .ring: L10n.t("Time in Range Ring")
         case .insulinShape: L10n.t("Active Insulin Shape")
+        case .modeNames: L10n.t("Mode Names")
         }
     }
 }
@@ -89,6 +92,7 @@ private struct SettingsPageView: View {
         case .metricsOrder: MetricsOrderPage(model: model)
         case .ring: TirRingPage(model: model)
         case .insulinShape: InsulinShapePage(model: model)
+        case .modeNames: ModeNamesPage(model: model)
         }
     }
 }

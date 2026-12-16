@@ -2035,7 +2035,15 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
 - [ ] Android 16 (QPR2 emulator, chip on): the title "124 → · 2.4u" (struck when `old`, none when `lost`); a second line
       only for `pause` ("Paused until …" / "since …"), `stopped` ("Pump stopped since …"), `bolus`, `extended` and the
       modes; nothing for `auto` and `holding`.
-- [ ] Settings › Insulin pump › *Active insulin beside the glucose* on (Android and the Mac each their own): the chip "124 2.4u" (glucose alone again when the pump data is old), the System UI module's text "124 ↗ 2.4u"
+- [ ] The Mac's Insulin Pump and Infusion Set panes (#315; `sukrara-snap windows` with `SUKRARA_SNAP_ONLY=settings-pump,settings-mode,settings-set,sets`,
+      light, dark, `windows-es`), then the test build with `SUKRARA_PUMP=auto`, `pause`, `stopped`, `lost`, `set-late`: the pump's name in
+      large, its state under it with its icon in its own colour (no ground, no line), never the other way round and never in red; *Source…*, *Check Source…* and *Choose
+      Pump…* open Source. Reservoir and Pump Battery open their pages and Back (⌘[, Esc) returns. *Mode Names*: type *Gym*, start a
+      mode: the card says it; empty it: the pump's name. Infusion Set: + adds and takes out, the search finds *mio* and says when
+      nothing matches, a custom set with a name; select a set and press −, ⌫, then ⌘Z; a double-click opens it and *Days it lasts* moves
+      the day it is due; *Log Change…* opens the window on *Set*, *Edit…* on that change. *I use an insulin pump* off: every pane still
+      opens, greyed, and a click says what it needs. VoiceOver: each header as one sentence, the list's rows with *In Use*.
+- [ ] Settings › Insulin pump › *Active insulin beside the glucose* on (the Mac: General › Menu bar › *Active insulin*; each its own): the chip "124 2.4u" (glucose alone again when the pump data is old), the System UI module's text "124 ↗ 2.4u"
       (struck when old, gone when lost; TalkBack adds the active insulin), the Mac's menu bar "124 ↗ ⌇ 2.4u" in every
       layout (text, pill, sparkline left / right), struck when old, gone when lost, VoiceOver adds the sentence; off:
       glucose alone everywhere.
@@ -2066,7 +2074,7 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       turns under a finger without dragging the sheet down (and the sheet still drags from its title), a later time says why
       and *Save* is off, the keyboard button's fields stay over the keyboard; *Last change* opens *Edit set change* with
       the bin, then *Undo*. *On the graph* › *Set on the graph*: its switch and the one on Graph change each other. TalkBack: each wheel up and down, the cards as radio buttons, the new *Next change* said. The
-      Mac: *Changed now*, its earlier times, *Undo*, *My Infusion Sets*' switches. With two sets the quick actions dialog's *Set* starts with the one used last. One due day everywhere: *Days it lasts* of the worn set
+      Mac's Pump page: *Changed now*, its earlier times, *Undo*, the two buttons to its settings panes. With two sets the quick actions dialog's *Set* starts with the one used last. One due day everywhere: *Days it lasts* of the worn set
       to 2 (its page says the new day), then the set removed: the page, the badge, the reminder's time and a follower's card keep the same day. The quick actions dialog's *Set* (with a note) logs it; the treatment list shows "Set changed ·
       …" with the set icon, its edit sheet *Edit set change* changes the type and time, a swipe deletes it. The Mac
       (synced, with its synthetic pump) shows the same site badge; Nightscout upload (if on) has a `Site Change`.

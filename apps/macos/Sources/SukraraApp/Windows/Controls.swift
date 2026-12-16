@@ -31,6 +31,40 @@ struct TextInput: View {
     }
 }
 
+/// THE search field of the Mac: Apple's own (its magnifier, its clear button, Escape empties it), which a sheet can have
+/// where `.searchable` needs a window's toolbar. `label` says what can be searched, in the empty field (Human Interface
+/// Guidelines, Search fields) and to VoiceOver.
+struct SearchInput: NSViewRepresentable {
+    let label: String
+    @Binding var text: String
+
+    func makeNSView(context: Context) -> NSSearchField {
+        let field = NSSearchField()
+        field.placeholderString = label
+        field.setAccessibilityLabel(label)
+        field.sendsSearchStringImmediately = true
+        field.delegate = context.coordinator
+        return field
+    }
+
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        context.coordinator.text = $text
+        if field.stringValue != text { field.stringValue = text }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    final class Coordinator: NSObject, NSSearchFieldDelegate {
+        var text: Binding<String>
+        init(text: Binding<String>) { self.text = text }
+
+        func controlTextDidChange(_ note: Notification) {
+            if let field = note.object as? NSSearchField { text.wrappedValue = field.stringValue }
+        }
+        func searchFieldDidEndSearching(_ sender: NSSearchField) { text.wrappedValue = "" }
+    }
+}
+
 /// THE number field of the Mac (Human Interface Guidelines, Text fields and Steppers): a field that keeps only what a
 /// number can hold (`keep`), a stepper beside it and the unit after it; the Up and Down arrow keys step too. `text` is
 /// what was typed (the forms check it as it is typed); `step` is what one click up (+1) or down (−1) does (`stepped`

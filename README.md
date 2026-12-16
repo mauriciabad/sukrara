@@ -144,9 +144,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   home has *Treatment* | *Set* for a pump user, *Set* with the days left; after a new reservoir it opens there. A change
   logged in the last 6 h is corrected or deleted in the same place. On the Mac, *Log Set Change* in the panel and the
   right-click menu logs it at once.
-- Counts your infusion set's days (both apps): *Set* in that dialog, Settings › *Infusion set* on Android (*Log change*, now or any day and time, with the day the next one is due, and
-  the last one can be corrected) or the Mac's Pump page (*Changed now*, also 30 min / 1 h ago), all with *Undo*, resets the set badge on your phone and Mac. On Android you pick the ones you use from a list of sets, pods and
-  patches with drawings (your pump's first, a search, or a custom one with its name, days and look) and how many days each lasts you; setup asks once. The Pump page, which opens from the
+- Counts your infusion set's days (both apps): *Set* in that dialog, Settings › *Infusion set* (*Log change*, now or any day and time, with the day the next one is due, and
+  the last one can be corrected) or the Mac's Pump page (*Changed now*, also 30 min / 1 h ago), all with *Undo*, resets the set badge on your phone and Mac. You pick the ones you use from a list of sets, pods and
+  patches with drawings (your pump's first, a search, or a custom one with its name, days and look) and how many days each lasts you; setup on Android asks once. The Pump page, which opens from the
   card's active insulin or its badges, also says where the pump data comes from, what active insulin counts and each
   part's time left. A set change goes to Nightscout as a site change; a reservoir alone never restarts the set.
 - Shows your insulin pump on the card from a Nightscout site too (both apps, while it is the source) that AAPS, Loop,

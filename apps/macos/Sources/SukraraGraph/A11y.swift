@@ -713,6 +713,14 @@ enum A11y {
     }
 }
 
+extension CardWords {
+    /// A mode by its `name` as it arrived, else by what its `kind` does, as the card says it.
+    public func modeName(_ name: String?, _ kind: OverrideKind) -> String { drawn.pumpMode(name, kind) }
+
+    /// "80%", "80 %".
+    public func percent(_ n: Int) -> String { floor.percent("\(n)") }
+}
+
 extension CardWords.Drawn {
     var pumpPaused: String { pump.paused }
     var pumpLimited: String { pump.limited }

@@ -464,6 +464,7 @@
         "card",
         "columns",
         "tile",
+        "icon",
         "stretch",
         "exampleIob",
         "exampleRate",

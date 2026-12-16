@@ -70,9 +70,12 @@ final class WindowCoordinator {
         self.store = store
         pumpPage = PumpPageModel(treatments: treatments, app: model)
         treatments.setChoice = { [weak model] in model?.setChoice ?? SetChoice() }
+        settings.sets = InfusionSetModel(app: model, treatments: treatments, store: store)
         setup.requestNotifications = requestNotifications
         setup.loginItem = model.loginItem
         follow.searchNearby = { [weak adapter] on in adapter?.searchNearby(on) }
+        settings.sets?.logChange = { [weak self] in self?.openSetChange() }
+        settings.sets?.editChange = { [weak self] in self?.openSetChange($0) }
         // one person, one link: the leave questions over the app model, leaving through its one function
         let leave = settings.leave
         leave.linkState = { [weak model] in model?.linkState ?? .none }
@@ -271,8 +274,8 @@ final class WindowCoordinator {
     func openPump() {
         windows.show(.pump, title: L10n.t("Pump")) {
             PumpPageView(
-                app: model, page: pumpPage, store: store,
-                openSettings: { [weak self] in self?.openSettings() })
+                app: model, page: pumpPage,
+                openSettings: { [weak self] in self?.openSettings(pane: $0) })
         }
     }
 
@@ -300,8 +303,16 @@ final class WindowCoordinator {
         now: { [weak self] in self?.setNow ?? SetNow(offer: SetChoice(), part: nil) },
         save: { [weak self] stored, entry in await self?.saveChange(stored, entry) ?? false },
         delete: { [weak self] stored in await self?.deleteChange(stored) ?? false },
-        // THE one place to swap for her sets' own page; until then the Pump page, which lists them
-        addSet: { [weak self] in self?.openPump() })
+        addSet: { [weak self] in
+            self?.settings.sets?.sheet = .add
+            self?.openSettings(pane: .infusionSet)
+        })
+
+    /// *Log Change…* (`logged` nil) and *Last Change*'s *Edit…* in Settings › Infusion Set: the same window, on its set side.
+    private func openSetChange(_ logged: Treatment? = nil) {
+        openAddTreatment(atPointer: true, logged: logged)
+        quick.side = .set
+    }
 
     private func saveChange(_ stored: Treatment?, _ entry: Treatment) async -> Bool {
         guard let stored else { return await treatments.log(entry) }

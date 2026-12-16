@@ -397,7 +397,7 @@
             let marta = WearerSettings(
                 json: #"{"graph":{"tight":130,"defaultHours":6,"lines":"","metricsSide":"left"}}"#, wearer: "Marta")
             let fromWearer = SettingsModel(store: scratch(), follow: following, wearer: marta, version: "0.12.0")
-            out += redesignScenes(follow: following, wearer: marta, newest: trendApp.newestReading)
+            out += redesignScenes(follow: following, wearer: marta!, newest: trendApp.newestReading)
             // what is greyed says why (docs/SETTINGS.md §2): the last treatment off, the night alerts off, the value as text
             let greyed = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
             greyed.settingsFrom = .custom
@@ -425,32 +425,7 @@
                             ).settingsWindow(m, width: 600, height: height))
                     ))
             }
-            // Settings › Pump (docs/54 S2): before she says she uses one (the switch alone), then with the debug
-            // synthetic pump linked (its made-up day: her usual, the pump's maximum, her shape now)
-            let pumpNow = Int64(Date().timeIntervalSince1970)
-            var hub = PumpHub()
-            let pumpInfo = SyntheticPump.info(.pump)
-            hub.attach(pumpInfo)
-            hub.apply(SyntheticPump.day(pumpNow, kind: .pump, states: []), from: pumpInfo.id, now: pumpNow)
-            let pumpState = hub.state(pumpNow, glucose: nil, madeUp: [pumpInfo.id])
-            for (name, user, linked, height) in [
-                ("settings-pump-off", false, false, 360.0), ("settings-pump", true, true, 2000),
-            ] {
-                let s = scratch()
-                s.set(SettingsFrom.custom.rawValue, for: MacSettings.settingsFrom)
-                let m = SettingsModel(store: s, follow: follow(.notFollowing), version: "0.12.0")
-                if user { m.pumpUser = true }
-                if linked { m.pumpState = { pumpState } }
-                m.pane = .pump
-                out.append(
-                    (
-                        name,
-                        AnyView(
-                            SettingsView(
-                                model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
-                            ).settingsWindow(m, width: 600, height: height))
-                    ))
-            }
+            out += pumpPaneScenes()
             // following nobody: Follow… and Scan QR Code…
             let nobody = SettingsModel(store: scratch(), follow: follow(.notFollowing), version: "0.12.0")
             nobody.pane = .source
@@ -681,7 +656,7 @@
                 let model = PumpPageModel(treatments: tm, app: app)
                 if logged { Task { @MainActor in await model.changed(at: t0 - 120) } }
                 return AnyView(
-                    PumpPageView(app: app, page: model, store: store, openSettings: {}).frame(width: 440, height: 760))
+                    PumpPageView(app: app, page: model, openSettings: { _ in }).frame(width: 440, height: 760))
             }
             return [
                 (

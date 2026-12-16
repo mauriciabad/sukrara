@@ -178,6 +178,7 @@ struct NumberSettingRow: View {
         case "until_turned_off": L10n.t("Until you turn it off")
         // whole hours of a format by halves without their decimal ("4 h" beside "2.5 h")
         case nil where f.unit == "h" && f.scale == 1 && v == v.rounded(): "\(Int(v)) \(f.unit)"
+        case nil where f.id == SettingsSpec.setDays.id: SetTypeLook.days(Int(v))
         default: f.unit.isEmpty ? decimal(f.text(v)) : "\(decimal(f.text(v))) \(f.unit)"
         }
     }

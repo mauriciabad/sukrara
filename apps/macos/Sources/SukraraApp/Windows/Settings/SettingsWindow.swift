@@ -71,7 +71,7 @@ import SwiftUI
         let item = NSToolbarItem(itemIdentifier: id)
         item.label = pane.title
         item.toolTip = pane.help
-        item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: nil)
+        item.image = pane.image
         item.target = self
         item.action = #selector(select(_:))
         return item
@@ -107,7 +107,8 @@ extension SettingsModel.Pane {
         case .readings: L10n.t("Readings")
         case .graph: L10n.t("Graph")
         case .metrics: L10n.t("Metrics")
-        case .pump: L10n.t("Pump")
+        case .pump: L10n.t("Insulin Pump")
+        case .infusionSet: L10n.t("Infusion Set")
         }
     }
 
@@ -121,6 +122,16 @@ extension SettingsModel.Pane {
         case .graph: "chart.xyaxis.line"
         case .metrics: "gauge.with.dots.needle.33percent"
         case .pump: "drop.circle"
+        case .infusionSet: "bandage"
+        }
+    }
+
+    /// The toolbar button's picture: its symbol, or the thing's own icon where SF Symbols has none (`symbol` stands for it).
+    var image: NSImage? {
+        switch self {
+        case .pump: PaneIcon.pump.toolbar
+        case .infusionSet: PaneIcon.set.toolbar
+        default: NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         }
     }
 
@@ -134,7 +145,8 @@ extension SettingsModel.Pane {
         case .readings: L10n.t("The unit, the ranges and the trend arrow")
         case .graph: L10n.t("Time shown, lines, treatments and the sensor on the graph")
         case .metrics: L10n.t("Time in range, GMI, average, variability and the last treatment beside the value")
-        case .pump: L10n.t("The insulin pump: its active insulin, badges, mode names and states on the graph")
+        case .pump: L10n.t("Your insulin pump, its reservoir and battery, and your names for its modes")
+        case .infusionSet: L10n.t("The set you wear, its days and the sets you use")
         }
     }
 
@@ -147,7 +159,8 @@ extension SettingsModel.Pane {
         case .readings: 720
         case .graph: 680
         case .metrics: 720
-        case .pump: 760
+        case .pump: 640
+        case .infusionSet: 700
         }
     }
 }
