@@ -426,26 +426,29 @@ object GlucoseCard {
         val ground = ground(st, pal)
         val states = p?.let { PumpSlots.of(it, model.nowS, st.unit, model.words, st.pumpModeNames) }.orEmpty()
         val logged = if (p == null) last else pumpLast(last)
-        val temporary =
-            states.map { it.kind to SlotItem.State(it, PumpSlots.inks(it.kind, pal, ground)) } +
-                listOfNotNull(logged?.let { OverrideKind.Treatment to SlotItem.Last(it) })
-        val sorted = temporary.sortedBy { it.first.ordinal }
+        // the pump's own order, most important first, the treatment before the first one under it
+        val statuses = states.map { it.kind to SlotItem.State(it, PumpSlots.inks(it.kind, pal, ground)) }
+        val above = statuses.indexOfFirst { it.first > OverrideKind.Treatment }.let { if (it < 0) statuses.size else it }
+        val temporary: List<Pair<OverrideKind, SlotItem>> =
+            statuses.take(above) +
+                listOfNotNull(logged?.let { OverrideKind.Treatment to SlotItem.Last(it) }) +
+                statuses.drop(above)
         val choice =
             MetricPlaces.of(
                 metrics.map { MetricPlaces.Metric(insulin = it.second == null) },
-                sorted.map { it.first == OverrideKind.Treatment },
+                temporary.map { it.first == OverrideKind.Treatment },
                 if (pill && p != null) min(n, 2) else n,
                 st.temporaryBefore,
             )
         val shown =
             choice.places
                 .filter { it.temporary }
-                .map { sorted[it.i].first }
+                .map { temporary[it.i].first }
                 .toSet()
         val items =
             choice.places.mapIndexed { i, place ->
                 if (place.temporary) {
-                    sorted[place.i].second
+                    temporary[place.i].second
                 } else {
                     // the main one is never dimmed
                     metrics[place.i].second?.let { if (i == choice.main) it.copy(emphasis = 1f) else it }
