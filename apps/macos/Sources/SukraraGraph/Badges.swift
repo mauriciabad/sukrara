@@ -235,12 +235,6 @@ enum StatusBadge {
     }
 }
 
-/// Where the last-treatment slot sits among the slots beside the value: one more slot, not a slot kind, so the user's
-/// rings stay as they are. `nearValue` = leftmost, next to the number; `end` = rightmost. Raw values = Android's.
-public enum LastPlace: String, Codable, CaseIterable, Sendable {
-    case off = "OFF", nearValue = "NEAR_VALUE", end = "END"
-}
-
 /// One slot beside the value, ready to draw.
 enum SlotItem: Equatable {
     case metric(RingSpec, GlucoseMetrics, emphasis: CGFloat)
@@ -253,48 +247,16 @@ enum SlotItem: Equatable {
 }
 
 enum Slots {
-    /// The most slots a card shows: the three metrics and the last treatment.
-    static let maxCount = 4
+    /// The person's metrics: main, second and third.
+    static let metricCount = 3
+    /// The most a card shows beside the glucose, temporary ones included.
+    static let maxCount = 3
     private static let ringEmphasis: [CGFloat] = [1, 0.55, 0.35]
-    /// The fallback ring (no recent treatment) when it is faded: like a second slot.
-    static let fallbackEmphasis: CGFloat = 0.55
 
-    /// The user's `i`-th metric's strength: the main one full, a faded second and third dimmed (Slots.emphasis).
+    /// The strength of a metric that isn't the main one: full, or dimmed by its rank `i` among the metrics other than
+    /// active insulin. The main one is always at full strength (Slots.emphasis).
     static func emphasis(_ i: Int, _ spec: RingSpec) -> CGFloat { spec.faded ? ringEmphasis[min(max(i, 0), 2)] : 1 }
 
-    /// What to draw, right to left (main first), at most `max` slots. `rings` = the user's slots (index, spec,
-    /// metrics; main first) already without the ones lacking data. When room is short: main ring, recent treatment,
-    /// second ring, fallback ring, third ring. The fallback is dimmed like a second ring beside the user's metrics; while
-    /// none of them has the data to show (a new person's first days) it is the card's only metric, at full strength
-    /// (Slots.arrange in Slots.kt).
-    static func arrange(
-        _ rings: [(Int, RingSpec, GlucoseMetrics)], place: LastPlace, last: LastTreatment.Info?,
-        fallback: (RingSpec, GlucoseMetrics)?, max n: Int
-    ) -> [SlotItem] {
-        let metric = rings.map { (i, s, m) in
-            (i, SlotItem.metric(s, m, emphasis: s.faded ? ringEmphasis[min(max(i, 0), 2)] : 1))
-        }
-        let extra: SlotItem? =
-            place == .off
-            ? nil
-            : last.map { .last($0) }
-                ?? fallback.map { (s, m) in .metric(s, m, emphasis: s.faded && !rings.isEmpty ? fallbackEmphasis : 1) }
-        var isLast = false
-        if case .last = extra { isLast = true }
-        var priority: [SlotItem] = []
-        if let m = metric.first(where: { $0.0 == 0 }) { priority.append(m.1) }
-        if isLast, let extra { priority.append(extra) }
-        if let m = metric.first(where: { $0.0 == 1 }) { priority.append(m.1) }
-        if !isLast, let extra { priority.append(extra) }
-        priority += metric.filter { $0.0 >= 2 }.map(\.1)
-        let keep = Array(priority.prefix(Swift.max(n, 0)))
-        let ordered = metric.map(\.1).filter { keep.contains($0) }
-        guard let extra, keep.contains(extra) else { return ordered }
-        return place == .end ? [extra] + ordered : ordered + [extra]
-    }
-
-    /// Which of `items` is the main ring, the one the sensor countdown ring covers: the first ring, else the last
-    /// treatment; -1 = none (the pump's shape and states never carry it; Slots.mainIndex on Android).
     /// Which slot an item is across a change (the panel's motion, `CardMotion`): a metric by its window and kind, the
     /// last treatment, the shape, a pump state by its kind (a pause and the same pause past its end are one slot: it
     /// morphs from ring to square).
@@ -325,6 +287,8 @@ enum Slots {
         ctx.restoreGState()
     }
 
+    /// The slot the sensor countdown ring covers: the first metric of her readings (`items` go from the main end outwards),
+    /// else the last treatment; -1 = none (the pump's shape and states never carry it; Slots.mainIndex on Android).
     static func mainIndex(_ items: [SlotItem]) -> Int {
         if let i = items.firstIndex(where: { if case .metric = $0 { true } else { false } }) { return i }
         return items.firstIndex(where: { if case .last = $0 { true } else { false } }) ?? -1
@@ -336,25 +300,23 @@ enum Slots {
     }
     private static func laurel(_ item: SlotItem) -> Bool { mark(item) != .none }
 
-    /// Extra room between `items[i]` and the next one to its left when either wears a laurel (`r` = a slot's radius
+    /// Extra room between `items[i]` and the next one outwards when either wears a laurel (`r` = a slot's radius
     /// Slots.extraGap in CardStatus.kt): 0.22 r, so the gap is 0.5 r and two laurels' facing stems touch in its middle.
     static func extraGap(_ items: [SlotItem], _ i: Int, r: CGFloat) -> CGFloat {
         i + 1 < items.count && (laurel(items[i]) || laurel(items[i + 1])) ? r * 0.22 : 0
     }
 
-    /// Room kept left of the leftmost item (the last one) when it wears a laurel (Slots.leftInset on Android): its branch
-    /// reaches about half a radius past the ring, so the value's words beside it don't run into the leaves.
-    static func leftInset(_ items: [SlotItem], r: CGFloat) -> CGFloat {
-        items.last.map { laurel($0) } == true ? r * 0.3 : 0
-    }
-    /// Room kept at the card's edge (right of the first item) when it wears a laurel: 0.3 r (Slots.edgeInset).
-    static func edgeInset(_ items: [SlotItem], r: CGFloat) -> CGFloat {
-        items.first.map { laurel($0) } == true ? r * 0.3 : 0
+    /// Room beside `item` at an edge of the slots, so its laurel's leaves keep clear of the card's edge or the value.
+    private static func inset(_ item: SlotItem?, r: CGFloat) -> CGFloat { item.map(laurel) == true ? r * 0.3 : 0 }
+
+    /// Room left of the slots when the one beside the glucose wears a laurel (Slots.leftInset on Android).
+    static func leftInset(_ items: [SlotItem], r: CGFloat, mainLeft: Bool = false) -> CGFloat {
+        inset(mainLeft ? items.first : items.last, r: r)
     }
 
-    /// All the `extraGap`s of `items` and the `edgeInset` together (Slots.extraWidth).
-    static func extraWidth(_ items: [SlotItem], r: CGFloat) -> CGFloat {
-        items.indices.reduce(0) { $0 + extraGap(items, $1, r: r) } + edgeInset(items, r: r)
+    /// All the `extraGap`s of `items` and the room at the card's edge together (Slots.extraWidth).
+    static func extraWidth(_ items: [SlotItem], r: CGFloat, mainLeft: Bool = false) -> CGFloat {
+        items.indices.reduce(0) { $0 + extraGap(items, $1, r: r) } + inset(mainLeft ? items.last : items.first, r: r)
     }
 
     /// What a slot shows, for the layout report (Slots.describe in Slots.kt, the same words): kind, window, range,
@@ -388,11 +350,16 @@ enum Slots {
         return out
     }
 
-    /// The slots' centres, right to left from `right` (the card's edge), `edgeInset` in, `gap` + `extraGap` apart.
-    static func centers(_ items: [SlotItem], right: CGFloat, size: CGFloat, gap: CGFloat) -> [CGFloat] {
-        var out: [CGFloat] = [], x = right - edgeInset(items, r: size / 2) - size / 2
-        for i in items.indices { out.append(x); x -= size + gap + extraGap(items, i, r: size / 2) }
-        return out
+    /// The slots' centres in `items`' order (from the main one outwards), their block ending at `right` with the main
+    /// metric at that end, or at the other one (`mainLeft`). The block stays where it is on either side: the glucose and
+    /// the metrics never move with a digit that comes or goes (Slots.centers).
+    static func centers(_ items: [SlotItem], right: CGFloat, size: CGFloat, gap: CGFloat, mainLeft: Bool = false)
+        -> [CGFloat]
+    {
+        let placed = mainLeft ? items.reversed() : items
+        var out: [CGFloat] = [], x = right - inset(placed.first, r: size / 2) - size / 2
+        for i in placed.indices { out.append(x); x -= size + gap + extraGap(placed, i, r: size / 2) }
+        return mainLeft ? out.reversed() : out
     }
 
     /// What goes under all the slots, before any `draw` (Slots.drawUnder in CardStatus.kt): the rings' laurels. `cx` =

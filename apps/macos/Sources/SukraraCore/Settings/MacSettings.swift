@@ -25,17 +25,30 @@ public enum MacSettings {
     public static let widgetHours = number("graph.hours.place", SettingsSpec.Keys.widgetHours, SettingsSpec.placeHours)
     // The structured graph settings, stored in their wire spellings (PROTOCOL-v2 "Settings"); the defaults are the
     // renderer's (`GraphConfig()`, checked by GraphSettingsTests).
-    public static let slots = SettingSpec(
-        key: SettingsSpec.Keys.slots, defaultValue: "TIR:604800:1:1,TIR:2592000:1:1,GMI:1209600:1:0")
+    /// The main, second and third metric ("" = not chosen: by the pump, `GraphConfig.metrics(sendsIob:)`).
+    public static let slots = SettingSpec(key: SettingsSpec.Keys.slots, defaultValue: "")
+    /// *Metrics shown* in the menu bar panel (options `metricsCount`), and the widgets' own (`same` = follow it).
+    public static let metricsCount = SettingSpec(key: SettingsSpec.Keys.metricsCount, defaultValue: "3")
+    public static let widgetMetricsCount = SettingSpec(
+        key: SettingsSpec.Keys.placeMetricsWidget, defaultValue: PlaceOverride.same.rawValue)
+    /// *When they don't fit* (`fewer` / `smaller`, this Mac's own), *Main metric* (`right` / `left`) and *Temporary
+    /// metrics* (`after` / `before`).
+    public static let metricsFit = SettingSpec(key: SettingsSpec.Keys.metricsFit, defaultValue: "fewer")
+    public static let metricsSide = SettingSpec(key: SettingsSpec.Keys.metricsSide, defaultValue: "right")
+    public static let temporaryPlace = SettingSpec(key: SettingsSpec.Keys.temporaryPlace, defaultValue: "after")
+    /// The pump's statuses beside the glucose (options `pumpMetric`, comma-separated); insulin stopped always shows.
+    public static let pumpStatus = SettingSpec(
+        key: SettingsSpec.Keys.pumpStatus, defaultValue: "paused,limited,manual,less,bolus,extended,more,sleep")
     public static let ringRange = SettingSpec(key: SettingsSpec.Keys.ringRange, defaultValue: "IN_RANGE")
     public static let ringOrder = SettingSpec(
         key: SettingsSpec.Keys.ringOrder, defaultValue: "TIGHT,TARGET,LOW,VERY_LOW,HIGH,VERY_HIGH")
     public static let lines = SettingSpec(key: SettingsSpec.Keys.lines, defaultValue: "100")
-    /// The last treatment beside the value, and where it sits while on (NEAR_VALUE / END).
+    /// The last treatment beside the glucose, and how long each kind shows (hours).
     public static let lastTreatment = SettingSpec(key: SettingsSpec.Keys.lastTreatment, defaultValue: true)
-    public static let lastPlace = SettingSpec(key: SettingsSpec.Keys.lastPlace, defaultValue: "NEAR_VALUE")
-    /// The metric the last treatment's place shows while there's no recent treatment, on or off.
-    public static let lastElse = SettingSpec(key: SettingsSpec.Keys.lastElse, defaultValue: "TIR:86400:1:1")
+    public static let lastRapidHours = number(
+        "graph.lastRapidHours", SettingsSpec.Keys.lastRapidHours, SettingsSpec.rapidHours)
+    public static let lastCarbsHours = number(
+        "graph.lastCarbsHours", SettingsSpec.Keys.lastCarbsHours, SettingsSpec.carbsHours)
     public static let marks = SettingSpec(
         key: SettingsSpec.Keys.marks,
         defaultValue: "rapid:point+line+amount+time,long:point+amount+time,carbs:point,note:point")
@@ -84,6 +97,24 @@ public enum MacSettings {
         key: SettingsSpec.Keys.pumpBands, defaultValue: "less,more,paused,limited,manual")
     /// Insulin flowing as a line.
     public static let pumpFlow = SettingSpec(key: SettingsSpec.Keys.pumpFlow, defaultValue: false)
+    // The mirrored rows sharing format 5 carries for #315's next steps (the graph's and the trend arrow's pages): known
+    // here already, so the phones and the Mac exchange one version; each step makes its own rows do something.
+    public static let trendSame = SettingSpec(key: SettingsSpec.Keys.trendSame, defaultValue: "auto")
+    public static let iobGraph = SettingSpec(key: SettingsSpec.Keys.iob, defaultValue: true)
+    public static let pumpLine = SettingSpec(key: SettingsSpec.Keys.pumpLine, defaultValue: true)
+    public static let pumpLineKinds = SettingSpec(
+        key: SettingsSpec.Keys.pumpLineKinds, defaultValue: "paused,limited,manual,less,more,sleep")
+    public static let reservoirFormat = SettingSpec(key: SettingsSpec.Keys.reservoirFormat, defaultValue: "both")
+    public static let batteryFormat = SettingSpec(key: SettingsSpec.Keys.batteryFormat, defaultValue: "both")
+    public static let pumpScaleAuto = SettingSpec(key: SettingsSpec.Keys.pumpScaleAuto, defaultValue: true)
+    public static let colourTimes = number(
+        "pump.colourTimes", SettingsSpec.Keys.colourTimes, SettingsSpec.colourTimes)
+    public static let colourDays = number("pump.colourDays", SettingsSpec.Keys.colourDays, SettingsSpec.scaleDays)
+    public static let colourExtra = number(
+        "pump.colourExtra", SettingsSpec.Keys.colourExtra, SettingsSpec.colourExtra)
+    public static let tipTimes = number("pump.tipTimes", SettingsSpec.Keys.tipTimes, SettingsSpec.tipTimes)
+    public static let tipDays = number("pump.tipDays", SettingsSpec.Keys.tipDays, SettingsSpec.scaleDays)
+    public static let tipExtra = number("pump.tipExtra", SettingsSpec.Keys.tipExtra, SettingsSpec.tipExtra)
     /// *My infusion sets*: a JSON list in her order (`SetConfig.json`), "" = none added; never mirrored.
     public static let pumpSets = SettingSpec(key: SettingsSpec.Keys.pumpSets, defaultValue: "")
     /// Active insulin beside the glucose in the menu bar ("124 2.4u"): this Mac's own.

@@ -45,6 +45,8 @@ public struct PumpLook: Equatable, Sendable, Codable {
     public var icons: Set<FloorKind> = PumpLook.icons
     public var bands: Set<FloorKind> = PumpBands.defaults
     public var flow = false
+    /// The statuses that show beside the glucose while they last (`pump.statusMetrics`); insulin stopped always does.
+    public var statuses = Set(PumpLook.statuses)
 
     public init() {}
 
@@ -56,6 +58,21 @@ public struct PumpLook: Equatable, Sendable, Codable {
 
     /// Every state the floor line marks with an icon (flowing has none).
     public static let icons = Set(FloorKind.allCases).subtracting([.flowing])
+
+    /// The statuses she can show or hide beside the glucose, in the page's order (schema options `pumpMetric`).
+    public static let statuses: [OverrideKind] = [
+        .paused, .limited, .manual, .less, .bolus, .extended, .more, .sleep,
+    ]
+
+    /// `pump.statusMetrics` as kinds; an unknown id is left out.
+    public static func statuses(_ text: String) -> Set<OverrideKind> {
+        let ids = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        return Set(statuses.filter { ids.contains($0.rawValue) })
+    }
+
+    public static func statusesText(_ on: Set<OverrideKind>) -> String {
+        statuses.filter(on.contains).map(\.rawValue).joined(separator: ",")
+    }
 
     /// The modes she can rename (schema options `pumpMode`), by their stored id, in order.
     public static let modes: [(id: String, kind: OverrideKind)] = [("less", .less), ("more", .more), ("sleep", .sleep)]

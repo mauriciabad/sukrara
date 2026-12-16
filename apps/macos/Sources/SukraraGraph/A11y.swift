@@ -314,7 +314,7 @@ public struct CardWords: Sendable {
     /// A slot kind's short name under its number ("avg", "GMI", "CV"; a ring has none).
     func short(_ kind: SlotKind) -> String {
         switch kind {
-        case .tir: ""
+        case .iob, .tir: ""
         case .gmi: drawn.gmi
         case .average: drawn.average
         case .cv: drawn.cv
@@ -649,6 +649,8 @@ enum A11y {
         let period = s % 86_400 == 0 ? w.days(s / 86_400) : w.hours(s / 3_600)
         let phrase =
             switch kind {
+            // active insulin has its own sentence (`pumpShape`)
+            case .iob: ""
             case .tir: range == .tight ? w.slotVeryGood(number, period) : w.slotInRange(number, period)
             case .gmi: w.slotGmi(number, period)
             case .average: w.slotAverage(number, period)

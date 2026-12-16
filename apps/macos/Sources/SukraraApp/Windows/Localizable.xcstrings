@@ -8437,22 +8437,6 @@
         }
       }
     },
-    "At the right end" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "At the right end"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En el extremo derecho"
-          }
-        }
-      }
-    },
     "Average glucose" : {
       "localizations" : {
         "en" : {
@@ -13141,54 +13125,6 @@
         }
       }
     },
-    "Needs the last treatment on" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Needs the last treatment on"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Necesita el último tratamiento activado"
-          }
-        }
-      }
-    },
-    "Next to the value" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next to the value"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Junto al valor"
-          }
-        }
-      }
-    },
-    "No recent treatment" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No recent treatment"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin tratamiento reciente"
-          }
-        }
-      }
-    },
     "Number in the ring" : {
       "localizations" : {
         "en" : {
@@ -13269,22 +13205,6 @@
         }
       }
     },
-    "Show a metric instead" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show a metric instead"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar una métrica en su lugar"
-          }
-        }
-      }
-    },
     "Show the last treatment" : {
       "localizations" : {
         "en" : {
@@ -13301,54 +13221,6 @@
         }
       }
     },
-    "Show the main metric" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show the main metric"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar la métrica principal"
-          }
-        }
-      }
-    },
-    "Show the second metric" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show the second metric"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar la segunda métrica"
-          }
-        }
-      }
-    },
-    "Show the third metric" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show the third metric"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar la tercera métrica"
-          }
-        }
-      }
-    },
     "Shows" : {
       "localizations" : {
         "en" : {
@@ -13361,22 +13233,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muestra"
-          }
-        }
-      }
-    },
-    "Shows in the last treatment's place while there's no recent treatment." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows in the last treatment's place while there's no recent treatment."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se muestra en el lugar del último tratamiento mientras no hay uno reciente."
           }
         }
       }
@@ -13457,22 +13313,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El tiempo mostrado, las líneas, el tiempo en rango y la corona junto a la gráfica, los tratamientos en la gráfica y el anillo y el tiempo restante del sensor vuelven a sus valores por defecto, también en los widgets. Tus rangos, la flecha de tendencia y las métricas se mantienen."
-          }
-        }
-      }
-    },
-    "The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. Rapid insulin shows for 4 h, carbs for up to 3 h; long-acting insulin and notes don't show." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. Rapid insulin shows for 4 h, carbs for up to 3 h; long-acting insulin and notes don't show."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El tiempo desde tu última insulina rápida o hidratos, la cantidad y un anillo con el tiempo que sus alertas siguen en silencio. La insulina rápida se muestra durante 4 h y los hidratos hasta 3 h; la insulina lenta y las notas no se muestran."
           }
         }
       }
@@ -13569,22 +13409,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muy bien (%@)"
-          }
-        }
-      }
-    },
-    "Where" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Where"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dónde"
           }
         }
       }
@@ -19681,6 +19505,134 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ordena los valores de arriba"
+          }
+        }
+      }
+    },
+    "The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. A small amount of carbs shows for less time; long-acting insulin and notes don't show." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. A small amount of carbs shows for less time; long-acting insulin and notes don't show."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El tiempo desde tu última insulina rápida o hidratos, la cantidad y un anillo con el tiempo que sus alertas siguen en silencio. Si los hidratos son pocos, se ven menos tiempo; la insulina lenta y las notas no se muestran."
+          }
+        }
+      }
+    },
+    "It's the main metric now: choosing it here swaps the two" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's the main metric now: choosing it here swaps the two"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora es la principal: si la eliges aquí, se intercambian"
+          }
+        }
+      }
+    },
+    "It's the second metric now: choosing it here swaps the two" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's the second metric now: choosing it here swaps the two"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora es la segunda: si la eliges aquí, se intercambian"
+          }
+        }
+      }
+    },
+    "It's the third metric now: choosing it here swaps the two" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's the third metric now: choosing it here swaps the two"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora es la tercera: si la eliges aquí, se intercambian"
+          }
+        }
+      }
+    },
+    "For a while after you log insulin or carbs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For a while after you log insulin or carbs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un rato después de registrar insulina o hidratos"
+          }
+        }
+      }
+    },
+    "Insulin still working, as your pump counts it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin still working, as your pump counts it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La insulina que aún hace efecto, según tu bomba"
+          }
+        }
+      }
+    },
+    "Needs an insulin pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs an insulin pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita una bomba de insulina"
+          }
+        }
+      }
+    },
+    "Active insulin is always now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active insulin is always now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La insulina activa es siempre la de ahora"
           }
         }
       }

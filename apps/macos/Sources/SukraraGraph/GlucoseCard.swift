@@ -36,7 +36,7 @@ public enum GlucoseCard {
         let rec = CardLayout(surface, part, st, w: w, h: h, d: d)
         let latest = readings.max { $0.t < $1.t }
         let status = alerts.status
-        let last = st.last != .off ? alerts.last : nil
+        let last = st.last ? alerts.last : nil
         let fr = Freshness.of(latest, now: now)
         let words = st.words
         let sl = SensorBadge.look(st.sensor, now: now, latest: latest?.t, words: words)
@@ -52,7 +52,7 @@ public enum GlucoseCard {
         let look = st.badge ? StatusBadge.card(status, pump: st.pump, now: now, words: words) : nil
         if part == .slots {
             _ = drawRings(
-                ctx, CGRect(x: 0, y: 0, width: w, height: h), st, last, now, bands, pal, d: d, metrics,
+                ctx, CGRect(x: 0, y: 0, width: w, height: h), st, last, now, pal, d: d, metrics,
                 countdown: countdown,
                 rec: rec, dedicated: true, pill: false)
             return rec
@@ -115,7 +115,7 @@ public enum GlucoseCard {
                 sideBySide || part == .value
                 ? 0
                 : drawRings(
-                    ctx, box, st, last, now, bands, pal, d: d, metrics, countdown: countdown, rec: rec,
+                    ctx, box, st, last, now, pal, d: d, metrics, countdown: countdown, rec: rec,
                     dedicated: false,
                     pill: look != nil)
             drawValue(
@@ -159,83 +159,100 @@ public enum GlucoseCard {
         return .none
     }
 
-    /// The user's slots with enough data (index, spec, numbers) and the ring the last-treatment slot shows while
-    /// there's no recent treatment (GlucoseCard.kt `slotInputs`).
-    private static func slotInputs(
-        _ st: CardStyle, _ last: LastTreatment.Info?, _ bands: Bands,
-        _ metricsOf: (RingSpec, Bands) -> GlucoseMetrics
-    ) -> ([(Int, RingSpec, GlucoseMetrics)], (RingSpec, GlucoseMetrics)?) {
-        let rings = st.rings.prefix(3).enumerated().compactMap { (i, spec) -> (Int, RingSpec, GlucoseMetrics)? in
-            let m = metricsOf(spec, bands)
-            return m.tir.coverage >= minCoverage ? (i, spec, m) : nil
-        }
-        let fallback: (RingSpec, GlucoseMetrics)? =
-            st.last != .off && last == nil
-            ? st.lastElse.flatMap { s in
-                let m = metricsOf(s, bands); return m.tir.coverage >= minCoverage ? (s, m) : nil
-            } : nil
-        return (rings, fallback)
-    }
-
     /// The slots a card `st` shows for `data`, main first, at most `max`: the choice the drawn card makes, for what
     /// VoiceOver says (`A11y`; GlucoseCard.kt `slotItems`).
     static func slotItems(_ data: CardData, _ st: CardStyle, max: Int) -> [SlotItem] {
-        let last = st.last != .off ? data.alerts.last : nil
-        let (rings, fallback) = slotInputs(st, last, st.bands.sane(), data.metrics)
-        if st.pump != nil {
-            let pill =
-                st.badge && StatusBadge.card(data.alerts.status, pump: st.pump, now: data.now, words: st.words) != nil
-            return pumpArranged(
-                st, now: data.now, last: last, rings: rings, fallback: fallback, n: min(max, st.maxSlots), pill: pill,
-                GraphPalette.of(dark: false))
-        }
-        let items = Slots.arrange(rings, place: st.last, last: last, fallback: fallback, max: min(max, st.maxSlots))
-        let main = Slots.mainIndex(items)
-        guard main > 0 else { return items }
+        let pill =
+            st.badge && StatusBadge.card(data.alerts.status, pump: st.pump, now: data.now, words: st.words) != nil
+        let (items, main) = arranged(
+            st, now: data.now, last: st.last ? data.alerts.last : nil, n: min(max, st.maxSlots), pill: pill,
+            GraphPalette.of(dark: false), data.metrics)
+        guard let main, main > 0 else { return items }
         return [items[main]] + items.enumerated().filter { $0.offset != main }.map(\.element)
     }
 
-    /// Slots (`Slots.arrange`) right-aligned in `box` (main rightmost); returns the width used. Beside the value
-    /// (`dedicated` false) they take at most 55 % of the row; in a box of their own (`.slots`) as many as fit whole.
+    /// A card's metrics and temporary ones, at most `n`, from the main end outwards, and the main metric's index in them
+    /// (`MetricPlaces`; contracts/graph/pump/slots.json; GlucoseCard.kt `arranged`). The metrics: the person's three
+    /// (`CardStyle.metrics`) without those that have nothing to show (no data yet, active insulin without a pump that
+    /// sends it). The temporary ones: the pump's statuses she shows (insulin stopped always), and the treatment logged in
+    /// Sukrara between less insulin and sleep, with a pump never its own boluses (active insulin covers them). A pill under
+    /// the value takes a pump card's third place (`pill`). Active insulin's shape wears what no slot beside it says
+    /// (`shown`).
+    static func arranged(
+        _ st: CardStyle, now: TimeInterval, last: LastTreatment.Info?, n: Int, pill: Bool, _ pal: GraphPalette,
+        _ metricsOf: (RingSpec, Bands) -> GlucoseMetrics
+    ) -> (items: [SlotItem], main: Int?) {
+        let p = st.pump?.showing(st.pumpStatuses)
+        let bands = st.bands.sane()
+        // each metric with its rank among those other than active insulin (what dims the second and the third); nil =
+        // active insulin, whose shape is made once what stands beside it is known
+        var rank = 0
+        var metrics: [(RingSpec, GlucoseMetrics, CGFloat)?] = []
+        for spec in st.metrics {
+            if spec.kind == .iob {
+                if p?.sendsIob == true { metrics.append(nil) }
+                continue
+            }
+            let m = metricsOf(spec, bands)
+            if m.tir.coverage >= minCoverage { metrics.append((spec, m, Slots.emphasis(rank, spec))) }
+            rank += 1
+        }
+        let ground = pumpGround(st, pal)
+        let states =
+            p.map { PumpSlots.of($0, now: Int64(now), unit: st.unit, words: st.words, names: st.pumpModeNames) } ?? []
+        func place(_ k: OverrideKind) -> Int { OverrideKind.allCases.firstIndex(of: k)! }
+        var temporary: [(kind: OverrideKind, item: SlotItem)] = states.map {
+            ($0.kind, .state($0, PumpSlots.inks($0.kind, pal, ground: ground)))
+        }
+        if let logged = p == nil ? last : pumpLast(last) {
+            let at = temporary.firstIndex { place($0.kind) > place(.treatment) } ?? temporary.count
+            temporary.insert((.treatment, .last(logged)), at: at)
+        }
+        let choice = MetricPlaces.of(
+            insulin: metrics.map { $0 == nil }, treatments: temporary.map { $0.kind == .treatment },
+            n: pill && p != nil ? min(n, 2) : n, before: st.temporaryBefore)
+        let shown = Set(choice.places.filter(\.temporary).map { temporary[$0.i].kind })
+        let items: [SlotItem] = choice.places.enumerated().compactMap { i, place in
+            if place.temporary { return temporary[place.i].item }
+            // the main one is never dimmed
+            if let (spec, m, emphasis) = metrics[place.i] {
+                return .metric(spec, m, emphasis: i == choice.main ? 1 : emphasis)
+            }
+            return p.flatMap { pumpItem(st, $0, now: now, pal, shown: shown, ground: ground) }
+        }
+        return (items, choice.main)
+    }
+
+    /// The metrics at the right of `box`, the main one at its right end or at the glucose's side (`CardStyle.mainLeft`);
+    /// returns the width used. Beside the value (`dedicated` false) at most `CardStyle.slotShare` of the row, or all of
+    /// them smaller (`CardStyle.smaller`): `MetricRoom`. In a box of their own (`.slots`) as many as fit whole.
     private static func drawRings(
         _ ctx: CGContext, _ box: CGRect, _ st: CardStyle, _ last: LastTreatment.Info?, _ now: TimeInterval,
-        _ bands: Bands, _ pal: GraphPalette, d: CGFloat,
+        _ pal: GraphPalette, d: CGFloat,
         _ metricsOf: (RingSpec, Bands) -> GlucoseMetrics, countdown: Double? = nil,
         rec: CardLayout, dedicated: Bool, pill: Bool
     ) -> CGFloat {
-        let extra = st.last != .off && (last != nil || st.lastElse != nil)
-        let pump = st.pump
-        guard !st.rings.isEmpty || extra || pump != nil else { return 0 }
-        let size = min(box.height * 0.96, 84 * d)
-        guard size >= 30 * d else { return 0 }
-        let gap = size * 0.14
-        // as many as fit, up to four (the PoC's rule, #181: small slots beside the value aren't capped at two)
-        let fit = min(Int((box.width * (dedicated ? 1 : 0.55) + gap) / (size + gap)), st.maxSlots)
-        guard fit >= 1 else { return 0 }
-        let (rings, fallback) = slotInputs(st, last, bands, metricsOf)
-        let x = box.maxX
-        // a pump card: the active-insulin shape is the main slot, the rightmost; the pump's states and the rings share
-        // what is left
+        guard st.maxSlots >= 1 else { return 0 }
+        let whole = min(box.height * 0.96, 84 * d)
+        let apart = whole * 0.14
         func arranged(_ s: CardStyle, _ n: Int) -> [SlotItem] {
-            guard s.pump != nil else {
-                return Slots.arrange(rings, place: s.last, last: last, fallback: fallback, max: n)
-            }
-            return pumpArranged(s, now: now, last: last, rings: rings, fallback: fallback, n: n, pill: pill, pal)
+            Self.arranged(s, now: now, last: last, n: n, pill: pill, pal, metricsOf).items
         }
-        func fitted(_ s: CardStyle) -> [SlotItem] {
-            var items = arranged(s, fit)
-            // in a box of its own every slot fits whole, the laurels' extra room included
-            if dedicated {
-                while !items.isEmpty
-                    && CGFloat(items.count) * size + CGFloat(items.count - 1) * gap
-                        + Slots.extraWidth(items, r: size / 2) > box.width + 0.5
-                {
-                    items = arranged(s, items.count - 1)
-                }
+        func fitted(_ s: CardStyle) -> (items: [SlotItem], scale: CGFloat) {
+            let room = MetricRoom.of(
+                w: box.width, h: box.height, size: whole, gap: apart, d: d, want: arranged(s, s.maxSlots).count,
+                alone: dedicated, smaller: s.smaller, unit: s.unit, share: s.slotShare
+            ) { n in
+                let list = arranged(s, n)
+                return Slots.extraWidth(list, r: whole / 2, mainLeft: s.mainLeft)
+                    + (dedicated ? 0 : Slots.leftInset(list, r: whole / 2, mainLeft: s.mainLeft))
             }
-            return items
+            return (arranged(s, room.count), room.scale)
         }
-        let items = fitted(st)
+        let x = box.maxX
+        let now1 = fitted(st)
+        let items = now1.items
+        let size = whole * now1.scale, gap = apart * now1.scale
         // the panel's pump motion: the slots as they were before the change (the same rules, the pump before it)
         let motion = st.motion.flatMap { $0.t < 1 ? $0 : nil }
         let before: [SlotItem] =
@@ -243,12 +260,12 @@ public enum GlucoseCard {
                 var s = st
                 s.pump = m.from
                 s.motion = nil
-                return fitted(s)
+                return fitted(s).items
             } ?? []
         guard !items.isEmpty || !before.isEmpty else { return 0 }
         let main = Slots.mainIndex(items)
-        let cx = Slots.centers(items, right: x, size: size, gap: gap)
-        let cx0 = Slots.centers(before, right: x, size: size, gap: gap)
+        let cx = Slots.centers(items, right: x, size: size, gap: gap, mainLeft: st.mainLeft)
+        let cx0 = Slots.centers(before, right: x, size: size, gap: gap, mainLeft: st.mainLeft)
         let cy = box.midY, r = size / 2
         // each slot now: where it was (a slot that stays slides), how far it has grown in, how square it is
         let t = CGFloat(motion?.t ?? 1)
@@ -301,7 +318,8 @@ public enum GlucoseCard {
         // gives way with the slots and never snaps (G7's gap). A slot shrinking away (`Slots.grown`: to 0.6 of its size,
         // faded) gives its room late, a slot growing in takes it early: the value only meets a slot nearly faded out
         func used(_ list: [SlotItem], _ centres: [CGFloat]) -> CGFloat {
-            centres.last.map { x - ($0 - size / 2) + gap + Slots.leftInset(list, r: size / 2) } ?? 0
+            centres.min().map { x - ($0 - size / 2) + gap + Slots.leftInset(list, r: size / 2, mainLeft: st.mainLeft) }
+                ?? 0
         }
         func room(_ now1: CGFloat) -> CGFloat {
             guard motion != nil else { return now1 }
@@ -309,48 +327,14 @@ public enum GlucoseCard {
             let k = now1 < was ? t * t * t : 1 - (1 - t) * (1 - t) * (1 - t)
             return was + (now1 - was) * k
         }
-        guard !items.isEmpty else { return room(0) }
+        guard let first = cx.min() else { return room(0) }
+        let left = first - size / 2
         rec.add(
-            "slots", CGRect(x: cx.last! - size / 2, y: box.minY, width: x - (cx.last! - size / 2), height: box.height),
+            "slots", CGRect(x: left, y: box.minY, width: x - left, height: box.height),
             "\(items.count)")
         rec.add("slots.box", box)
         // a laurel on the leftmost slot reaches past its ring: what is left of the slots keeps clear of it too
         return room(used(items, cx))
-    }
-
-    /// A pump card's slots, at most `n` (docs/50 "Slots and their priority"; contracts/graph/pump/slots.json;
-    /// GlucoseCard.kt `pumpArranged`): the active-insulin shape rightmost (none when the source sends no active
-    /// insulin: iLet), then slot 2 the most important pump state, else the user's first metric at full strength; slot 3
-    /// the second state, else the metric slot 2 gave up, else the next one (dimmed). The treatment logged in Sukrara is a
-    /// state between less insulin and sleep, never the pump's own boluses (the shape covers them). A pill under the
-    /// value takes slot 3's room (`pill`). The shape shows only what no slot beside it says (`shown`).
-    static func pumpArranged(
-        _ st: CardStyle, now: TimeInterval, last: LastTreatment.Info?, rings: [(Int, RingSpec, GlucoseMetrics)],
-        fallback: (RingSpec, GlucoseMetrics)?, n: Int, pill: Bool, _ pal: GraphPalette
-    ) -> [SlotItem] {
-        guard let p = st.pump else { return [] }
-        let total = pill ? min(n, 2) : n
-        let ground = pumpGround(st, pal)
-        let states = PumpSlots.of(p, now: Int64(now), unit: st.unit, words: st.words, names: st.pumpModeNames)
-        let logged = st.last == .off ? nil : pumpLast(last)
-        var ringItems: [SlotItem] = rings.map { (i, s, m) in .metric(s, m, emphasis: Slots.emphasis(i, s)) }
-        if logged == nil, st.last != .off, let (s, m) = fallback {
-            ringItems.append(.metric(s, m, emphasis: s.faded && !rings.isEmpty ? Slots.fallbackEmphasis : 1))
-        }
-        let picks = PumpSlots.order(
-            states, treatment: logged != nil, rings: ringItems.count, room: total - (p.sendsIob ? 1 : 0))
-        var shown: Set<OverrideKind> = []
-        let chosen: [SlotItem] = picks.map {
-            switch $0 {
-            case .state(let slot):
-                shown.insert(slot.kind)
-                return .state(slot, PumpSlots.inks(slot.kind, pal, ground: ground))
-            case .treatment: return .last(logged!)
-            case .ring(let i): return ringItems[i]
-            }
-        }
-        let face = total >= 1 ? pumpItem(st, now: now, pal, shown: shown, ground: ground) : nil
-        return (face.map { [$0] } ?? []) + chosen
     }
 
     /// The treatment a pump card's slot shows: one she logged in Sukrara, never rapid insulin (her boluses are the
@@ -360,13 +344,14 @@ public enum GlucoseCard {
         return last.tr.k == "rapid" ? last.carbs?.info : last
     }
 
-    /// The active-insulin shape's slot for a pump card (`CardStyle.pump`); nil = no pump, or a source that sends no
-    /// active insulin (iLet: the rings take the places). `shown` = the pump states the slots beside it show: the shape
+    /// The active-insulin shape's slot for the pump `card`; nil = a source that sends no active insulin (iLet: the other
+    /// metrics take the places). `shown` = the pump states the slots beside it show: the shape
     /// carries the rest itself (alone, every one).
     static func pumpItem(
-        _ st: CardStyle, now: TimeInterval, _ pal: GraphPalette, shown: Set<OverrideKind>, ground: PumpRgb
+        _ st: CardStyle, _ card: PumpCard, now: TimeInterval, _ pal: GraphPalette, shown: Set<OverrideKind>,
+        ground: PumpRgb
     ) -> SlotItem? {
-        guard var p = st.pump else { return nil }
+        var p = card
         let full = PumpUsual.full(usual: p.usual, fixed: st.pumpFullFixed)
         // the panel's motion: the number counts from the one before, the fill and the point ease with it
         if let m = st.motion, let f = m.from {
@@ -1050,8 +1035,8 @@ public struct SlotNumbers: Sendable, Equatable, Codable {
     /// them as they are instead of counting again; the panel's chart redraws on every scroll step).
     var counted: Int
 
-    /// The numbers for every window a card with any of `configs` can show (its metrics, also those turned off, and the
-    /// last-treatment slot's metric), over `history` up to `now`. A window that reaches before `history` counts `all`
+    /// The numbers for every window a card with any of `configs` can show (its metrics, or the defaults with and
+    /// without a pump), over `history` up to `now`. A window that reaches before `history` counts `all`
     /// instead: the stored history's last 90 days when the card holds less (the panel's 31; contracts/graph/metrics/
     /// stored.json), made only for such a window. `counted` stays `history`'s: the panel drawing it takes them as they are.
     public static func of(
@@ -1062,7 +1047,8 @@ public struct SlotNumbers: Sendable, Equatable, Codable {
         let first = history.first?.t ?? .infinity
         for config in configs {
             let bands = config.bands.sane()
-            let windows = config.slots.map(\.window) + [config.lastElse.window]
+            let windows = (config.metrics(sendsIob: true) + config.metrics(sendsIob: false)).map(\.window)
+                .filter { $0 > 0 }
             for window in windows where !entries.contains(where: { $0.window == window && $0.bands == bands }) {
                 var readings = history
                 if let all, now - window < first {

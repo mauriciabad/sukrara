@@ -185,36 +185,49 @@ public struct MarkShow: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(text) }
 }
 
-/// What a slot beside the value shows (investigation 18): a time-in-range ring or one of the report's numbers.
+/// What a metric beside the glucose shows (investigation 18): a pump's active insulin (`iob`: always now, its window 0), a
+/// time-in-range ring or one of the report's numbers.
 public enum SlotKind: String, Codable, CaseIterable, Sendable {
+    case iob = "IOB"
     case tir = "TIR", gmi = "GMI", average = "AVERAGE", cv = "CV"
 }
 
-/// One metric beside the value (Settings › Metrics): its kind, window and, for a ring, which range its centre counts.
-/// `faded` = dimmed by position wherever it isn't the main one; off = full strength wherever it sits. `on` = the person
-/// shows it (a setting: a card is only given the ones that are on).
+/// How long the last treatment shows after its time (`graph.lastRapidHours`, `graph.lastCarbsHours`), seconds: rapid
+/// insulin, and carbs at most (a small amount shows for less). Slots.kt `LastShown`.
+public struct LastShown: Codable, Equatable, Sendable {
+    public var rapid: TimeInterval = SettingsSpec.rapidHours.default * 3600
+    public var carbs: TimeInterval = SettingsSpec.carbsHours.default * 3600
+    public init() {}
+    public init(rapid: TimeInterval, carbs: TimeInterval) {
+        self.rapid = rapid
+        self.carbs = carbs
+    }
+}
+
+/// One metric beside the glucose (Settings › Metrics): its kind, window and, for a ring, which range its centre counts.
+/// `faded` = dimmed wherever it isn't the main one.
 public struct RingSpec: Codable, Equatable, Sendable {
     public var window: TimeInterval
     public var range: TirRange = .inRange
     public var kind: SlotKind = .tir
     public var faded = true
-    public var on = true
     /// A ring's segment order (the app-wide `ringOrder`).
     public var order: [Band] = DEFAULT_RING_ORDER
     /// Whether the ring wears its `TirMark` (`GraphConfig.ringMarks`).
     public var marks = true
     public init(
         window: TimeInterval, range: TirRange = .inRange, kind: SlotKind = .tir, faded: Bool = true,
-        order: [Band] = DEFAULT_RING_ORDER, marks: Bool = true, on: Bool = true
+        order: [Band] = DEFAULT_RING_ORDER, marks: Bool = true
     ) {
         self.window = window
         self.range = range
         self.kind = kind
         self.faded = faded
-        self.on = on
         self.order = order
         self.marks = marks
     }
+    /// Active insulin as a metric: always now, never dimmed.
+    public static let insulin = RingSpec(window: 0, kind: .iob, faded: false)
 }
 
 /// The doctor's report numbers for one window (GlucoseMetrics.kt): time in the five ranges, time-weighted mean and
@@ -338,16 +351,29 @@ public struct CardMotion: Sendable, Equatable {
     }
 }
 
-/// What a whole glucose card shows: value header and/or chart, up to three rings (main first), the last-treatment slot
-/// (`last`, with `lastElse` while there's none) and the status badge under the value (`badge`).
+/// What a whole glucose card shows: value header and/or chart, the metrics beside the glucose (main first) with the
+/// temporary ones (`MetricPlaces`) and the status badge under the value (`badge`).
 struct CardStyle {
     var graph: GraphStyle? = GraphStyle()
+    /// The person's metrics by rank, at most three; with `byPump` the ones for a card without active insulin.
     var rings: [RingSpec] = [RingSpec(window: 86400), RingSpec(window: 7 * 86400)]
+    /// The person chose no metrics: with a pump that sends active insulin it goes first (`metrics`).
+    var byPump = false
     var value = true
-    var last: LastPlace = .off
-    var lastElse: RingSpec? = nil
-    /// At most this many slots, in the card's priority order (room decides the rest).
+    /// The last treatment shows beside the glucose while it is recent (`graph.last`; how long: `CardAlerts.last`).
+    var last = false
+    /// *Metrics shown*: at most this many beside the glucose, temporary ones included; room decides the rest.
     var maxSlots = Slots.maxCount
+    /// *Make them smaller* when they don't fit (`graph.metricsFit`, `MetricRoom`); false = fewer.
+    var smaller = false
+    /// *Main metric* on the left, beside the glucose, the others to its right (`graph.metricsSide`).
+    var mainLeft = false
+    /// *Temporary metrics* before the main one (`graph.temporaryPlace`).
+    var temporaryBefore = false
+    /// The pump's statuses that show beside the glucose (`pump.statusMetrics`); insulin stopped always does.
+    var pumpStatuses = Set(PumpLook.statuses)
+    /// The metrics' share of the row beside the glucose (the settings' pictures give them more).
+    var slotShare = MetricRoom.share
     var badge = true
     /// The sensor life badge beside the arrow and the countdown ring over the main ring (nil = nothing known).
     var sensor: SensorInfo? = nil
@@ -389,6 +415,11 @@ struct CardStyle {
     /// reduced motion).
     var motion: CardMotion? = nil
 
+    /// The card's metrics by rank for its pump: the person's, or the defaults by the pump (`byPump`).
+    var metrics: [RingSpec] {
+        Array(((byPump && pump?.sendsIob == true ? [.insulin] : []) + rings).prefix(Slots.metricCount))
+    }
+
     /// This style drawing its words (the card's and its chart's) in `w`.
     func speaking(_ w: CardWords) -> CardStyle {
         var s = self
@@ -402,8 +433,16 @@ struct CardStyle {
 public struct GraphConfig: Codable, Equatable, Sendable {
     public var bands = Bands()
     public var hours = 12
-    /// The main, second and third metric, each on or off (`RingSpec.on`); the first one on is the main.
-    public var slots: [RingSpec] = GraphConfig.defaultSlots
+    /// The main, second and third metric (`graph.slots`); nil = not chosen: by the pump (`metrics`).
+    public var slots: [RingSpec]? = nil
+    /// *Metrics shown* on this place's cards, 0 to 3 (`metricsCount`; the widgets' own: `placeMetricsWidget`).
+    public var metricsShown = 3
+    /// *Make them smaller* when the metrics don't fit (`graph.metricsFit`): this Mac's own.
+    public var metricsSmaller = false
+    /// The main metric beside the glucose, the others to its right (`graph.metricsSide`).
+    public var mainLeft = false
+    /// The temporary metrics before the main one (`graph.temporaryPlace`).
+    public var temporaryBefore = false
     public var ringRange: TirRange = .inRange
     public var ringOrder: [Band] = DEFAULT_RING_ORDER
     public var side = true
@@ -413,11 +452,9 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     public var lines = GraphConfig.defaultLines
     /// Hours between the vertical lines at least (`SettingsSpec.gridHours`; small charts space them further apart), 0 = none.
     public var gridHours = 1
-    /// The last treatment beside the value (on by default) and where it sits while on (next to the number; never `.off`).
+    /// The last treatment beside the glucose (on by default) and how long it shows.
     public var lastOn = true
-    public var lastWhere: LastPlace = .nearValue
-    /// What that slot shows while there's no recent treatment, while `on`: a 30-day time-in-range ring by default.
-    public var lastElse: RingSpec = GraphConfig.defaultLastElse
+    public var lastShown = LastShown()
     /// The sensor countdown ring's window, hours (`SettingsSpec.countdownHours`; Android: the Sensor settings).
     public var countdownHours = SensorLife.defaultCountdownHours
     /// The sensor's time left on this place's cards (`sensorTime`; the widgets' own: `widgetSensorTime`).
@@ -437,21 +474,24 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     /// Settings › Pump (schema section `pump`): the shape, the rate, the badges, the mode names, the chart's marks.
     public var pump = PumpLook()
 
-    /// Today's time in range: the metrics show the week and the month (#282).
-    static let defaultLastElse = RingSpec(window: 86400)
-    /// Where a card puts the last treatment: `lastWhere` while it's on, else `.off`.
-    public var lastPlace: LastPlace { lastOn ? lastWhere : .off }
-    /// `lastElse` with the ring settings applied; nil while it's off.
-    public var lastElseRing: RingSpec? {
-        guard lastElse.on else { return nil }
-        var r = lastElse; r.range = ringRange; r.order = ringOrder; r.marks = ringMarks; return r
+    /// The three metrics by rank: the person's, else the defaults with or without a pump that sends active insulin.
+    public func metrics(sendsIob: Bool) -> [RingSpec] {
+        slots ?? (sendsIob ? GraphConfig.pumpSlots : GraphConfig.defaultSlots)
     }
-    /// The card style of a surface with a value: the rings, the last-treatment slot and its fallback.
-    func cardStyle(graph g: GraphStyle?, rings: [RingSpec]? = nil) -> CardStyle {
+    /// The card style of a surface with a value: the metrics (the ring settings applied) and the pump's look.
+    func cardStyle(graph g: GraphStyle?) -> CardStyle {
         var st = CardStyle(
-            graph: g, rings: rings ?? self.rings, value: true, last: lastPlace, lastElse: lastElseRing,
-            countdownHours: countdownHours,
-            sensorTime: sensorTime, bands: bands)
+            graph: g,
+            rings: (slots ?? GraphConfig.defaultSlots).map {
+                var r = $0
+                r.range = ringRange
+                r.order = ringOrder
+                r.marks = ringMarks
+                return r
+            },
+            byPump: slots == nil, value: true, last: lastOn, maxSlots: min(max(metricsShown, 0), Slots.maxCount),
+            smaller: metricsSmaller, mainLeft: mainLeft, temporaryBefore: temporaryBefore, pumpStatuses: pump.statuses,
+            countdownHours: countdownHours, sensorTime: sensorTime, bands: bands)
         st.pumpShape = pump.shape
         st.pumpFullFixed = pump.fullFixed
         st.pumpModeNames = pump.modeNames
@@ -460,18 +500,12 @@ public struct GraphConfig: Codable, Equatable, Sendable {
 
     static let defaultLines = [100]
 
-    /// The last week and month as time in range (#282); the third metric (off by default) the 14-day GMI, as on the
-    /// report.
-    static let defaultSlots = [
-        RingSpec(window: 7 * 86400), RingSpec(window: 30 * 86400), RingSpec(window: 14 * 86400, kind: .gmi, on: false),
+    /// Without a pump that sends active insulin: the last week, month and day as time in range (#282, #315).
+    public static let defaultSlots = [
+        RingSpec(window: 7 * 86400, faded: false), RingSpec(window: 30 * 86400), RingSpec(window: 86400),
     ]
-
-    /// The metrics that are on, main first, with the ring settings applied.
-    public var rings: [RingSpec] {
-        slots.prefix(3).filter(\.on).map {
-            var r = $0; r.range = ringRange; r.order = ringOrder; r.marks = ringMarks; return r
-        }
-    }
+    /// With one: active insulin, the last week and month (`CardStyle.metrics` makes the same list).
+    public static let pumpSlots = [RingSpec.insulin] + defaultSlots.prefix(2)
 
     func graphStyle(hours h: Int? = nil) -> GraphStyle {
         GraphStyle(

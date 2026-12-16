@@ -5,12 +5,13 @@ import SukraraCore
 import SukraraGraph
 
 /// A place that can show the card with settings of its own, differing from the menu bar's (schema `graph.hours.place`,
-/// `graph.sensorTime.place` "places"): the widgets. The menu bar uses the shared value.
+/// `graph.sensorTime.place`, `graph.metricsCount.place` "places"): the widgets. The menu bar uses the shared value.
 public enum GraphPlace: String, CaseIterable, Sendable {
     case widget
 
     var hours: MacSettings.Number { MacSettings.widgetHours }
     var sensorTime: SettingSpec<String> { MacSettings.widgetSensorTime }
+    var metrics: SettingSpec<String> { MacSettings.widgetMetricsCount }
 }
 
 /// Where the mirrored card settings come from now (Settings from): this Mac's own values (Custom), Sukrara's defaults
@@ -46,7 +47,7 @@ struct GraphSource {
 
 extension GraphConfig {
     /// The card's settings for `place` (nil = the menu bar's, which every place follows unless it has its own). The
-    /// mirrored ones follow Settings from (`GraphSource`); a place's own time shown and sensor time left are always
+    /// mirrored ones follow Settings from (`GraphSource`); a place's own time shown, metrics shown and sensor time left are always
     /// this Mac's. Every value goes
     /// through its schema format, so whatever is stored or received loads as a value the settings accept.
     public static func load(from store: some SettingsStoring, wearer: WearerSettings?, place: GraphPlace? = nil)
@@ -61,12 +62,17 @@ extension GraphConfig {
             extremelyHigh: n(MacSettings.bandExtremelyHigh))
         c.hours = n(MacSettings.graphHours)
         c.sensorTime = store.value(MacSettings.sensorTime)
+        c.metricsShown = Int(src.string("graph.metricsCount", MacSettings.metricsCount)) ?? c.metricsShown
         if let place {
+            if let own = Int(store.value(place.metrics)) { c.metricsShown = own }
             let own = store.number(place.hours)
             if own > 0 { c.hours = Int(own) }
             if let on = PlaceOverride(stored: store.value(place.sensorTime)).own { c.sensorTime = on }
         }
-        c.slots = parseSlots(src.string("graph.slots", MacSettings.slots)) ?? c.slots
+        c.slots = parseSlots(src.string("graph.slots", MacSettings.slots))
+        c.metricsSmaller = store.value(MacSettings.metricsFit) == "smaller"
+        c.mainLeft = src.string("graph.metricsSide", MacSettings.metricsSide) == "left"
+        c.temporaryBefore = src.string("graph.temporaryPlace", MacSettings.temporaryPlace) == "before"
         c.ringRange = TirRange(rawValue: src.string("graph.ringRange", MacSettings.ringRange)) ?? .inRange
         c.ringOrder = parseRingOrder(src.string("graph.ringOrder", MacSettings.ringOrder)) ?? c.ringOrder
         c.ringMarks = src.bool("graph.ringMarks", MacSettings.ringMarks)
@@ -77,9 +83,8 @@ extension GraphConfig {
         c.lines = lines.trimmingCharacters(in: .whitespaces).isEmpty ? [] : parseLines(lines)
         c.gridHours = n(MacSettings.gridHours)
         c.lastOn = src.bool("graph.last", MacSettings.lastTreatment)
-        let place = LastPlace(rawValue: src.string("graph.lastPlace", MacSettings.lastPlace))
-        c.lastWhere = place == .end ? .end : .nearValue
-        c.lastElse = parseSlot(src.string("graph.lastElse", MacSettings.lastElse)) ?? c.lastElse
+        c.lastShown = LastShown(
+            rapid: src.number(MacSettings.lastRapidHours) * 3600, carbs: src.number(MacSettings.lastCarbsHours) * 3600)
         c.countdownHours = n(MacSettings.countdownHours)
         c.trend = TrendSetting(stored: src.string("glucose.trend", MacSettings.trend))
         c.arrows = ArrowStyle(stored: src.string("graph.arrowStyle", MacSettings.arrowStyle))
@@ -105,6 +110,7 @@ extension PumpLook {
             ? PumpLook.kinds(src.string("pump.lineIconKinds", MacSettings.pumpIconKinds)) : []
         l.bands = PumpLook.bands(src.string("pump.bands", MacSettings.pumpBands))
         l.flow = src.bool("pump.flow", MacSettings.pumpFlow)
+        l.statuses = PumpLook.statuses(src.string("pump.statusMetrics", MacSettings.pumpStatus))
         return l
     }
 }

@@ -141,7 +141,7 @@ import Testing
         model.lanConfig = LanConfig(address: Self.phone)
         await until { model.history.count > 2000 && model.slots != nil && model.readings.count > 90 }
         let bands = model.graph.bands.sane()
-        for days in [7.0, 14, 30] {
+        for days in [7.0, 30] {  // the periods a card shows (`GraphConfig.defaultSlots`) past the last day
             let ring = RingSpec(window: days * 86_400)
             let card = model.cardData.metrics(ring, bands)  // the menu bar, the widgets (24 h of readings + slots)
             let panel = model.panelData.metrics(ring, bands)  // the panel (the whole month)

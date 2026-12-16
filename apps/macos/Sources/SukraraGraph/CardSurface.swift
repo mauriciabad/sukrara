@@ -61,7 +61,7 @@ enum SensorSpot: String { case graph, none }
 /// One placement's own choices over the app's graph settings (a widget's "Edit Widget" options); nil = follow the app.
 public struct PlaceOverrides: Equatable, Sendable {
     public var hours: Int?
-    /// At most this many things beside the value (metrics and the last treatment, in the card's order; 0 = none).
+    /// Its own *Metrics shown*: at most this many beside the glucose, temporary ones included (0 = none).
     public var slots: Int?
     public var ringRange: TirRange?
     public var side: Bool?

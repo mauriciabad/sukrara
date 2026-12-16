@@ -37,30 +37,17 @@ struct MetricNeed: Equatable {
     }
 }
 
-/// The metrics with options of their own (docs/39): the main, second and third, and the one shown in the last
-/// treatment's place while there's no recent treatment (Android's `MetricSlot`).
-enum MetricSlot: String, CaseIterable, Identifiable {
-    case main, second, third, noRecent
+/// The metrics, each with options of its own (docs/39): always three (Android's `MetricSlot`).
+enum MetricSlot: Int, CaseIterable, Identifiable {
+    case main, second, third
 
-    var id: String { rawValue }
-    static let slots: [MetricSlot] = [.main, .second, .third]
+    var id: Int { rawValue }
 
     var title: String {
         switch self {
         case .main: L10n.t("Main metric")
         case .second: L10n.t("Second metric")
         case .third: L10n.t("Third metric")
-        case .noRecent: L10n.t("No recent treatment")
-        }
-    }
-
-    /// The details sheet's switch.
-    var show: String {
-        switch self {
-        case .main: L10n.t("Show the main metric")
-        case .second: L10n.t("Show the second metric")
-        case .third: L10n.t("Show the third metric")
-        case .noRecent: L10n.t("Show a metric instead")
         }
     }
 
@@ -72,35 +59,37 @@ enum MetricSlot: String, CaseIterable, Identifiable {
             )
         case .second, .third:
             L10n.t("Shows to the left of the main metric, when there's room. A small widget shows fewer.")
-        case .noRecent: L10n.t("Shows in the last treatment's place while there's no recent treatment.")
+        }
+    }
+
+    /// What choosing active insulin on another metric's sheet says while this one has it.
+    var swap: String {
+        switch self {
+        case .main: L10n.t("It's the main metric now: choosing it here swaps the two")
+        case .second: L10n.t("It's the second metric now: choosing it here swaps the two")
+        case .third: L10n.t("It's the third metric now: choosing it here swaps the two")
         }
     }
 
     /// The main metric is never dimmed: it's the one at full strength.
     var dims: Bool { self != .main }
+}
 
-    func spec(_ g: GraphConfig) -> RingSpec {
-        switch self {
-        case .main: g.slots[0]
-        case .second: g.slots[1]
-        case .third: g.slots[2]
-        case .noRecent: g.lastElse
-        }
-    }
-
-    func set(_ r: RingSpec, in g: inout GraphConfig) {
-        switch self {
-        case .main: g.slots[0] = r
-        case .second: g.slots[1] = r
-        case .third: g.slots[2] = r
-        case .noRecent: g.lastElse = r
-        }
+extension GraphConfig {
+    /// These metrics (by the pump while not chosen) with the one at `slot` replaced by `r`. Active insulin is one of them
+    /// once: choosing it where another has it swaps the two (Android `withMetric`).
+    mutating func setMetric(_ slot: MetricSlot, _ r: RingSpec, sendsIob: Bool) {
+        var all = metrics(sendsIob: sendsIob)
+        if r.kind == .iob, let had = all.firstIndex(where: { $0.kind == .iob }) { all[had] = all[slot.rawValue] }
+        all[slot.rawValue] = r
+        slots = all
     }
 }
 
 extension RingSpec {
     /// This metric showing `kind`: a period that kind can't have becomes its default (a GMI needs a week at least).
     func showing(_ kind: SlotKind) -> RingSpec {
+        if kind == .iob { return .insulin }
         var r = self
         r.kind = kind
         let format = GraphConfig.windowSpec(kind)
@@ -109,9 +98,9 @@ extension RingSpec {
     }
 }
 
-/// Metrics (once "Rings"): what sits beside the value on every card. The main, second and third metric, then the last
-/// treatment and what shows in its place while there's none, each a switch with Details… (the Alerts pane's pattern,
-/// System Settings › Sharing's), then the time-in-range rings' look. Outside Custom: a read-only summary.
+/// Metrics (once "Rings"): what stands beside the glucose on every card. The main, second and third metric with their
+/// Details…, the last treatment (a switch with Details…, the Alerts pane's pattern, System Settings › Sharing's), then the
+/// time-in-range rings' look. Outside Custom: a read-only summary.
 struct MetricsPane: View {
     @Bindable var model: SettingsModel
     @State private var editing: MetricSlot?
@@ -125,17 +114,15 @@ struct MetricsPane: View {
             SettingsFromSection(model: model, rows: summary)
             if model.editable {
                 Section {
-                    ForEach(MetricSlot.slots) { metricRow($0) }
+                    ForEach(MetricSlot.allCases) { metricRow($0) }
                 }
                 Section {
                     ToggleDetailsRow(
                         title: L10n.t("Last treatment"),
-                        summary: g.lastOn ? Self.whereName(g.lastWhere) : L10n.t("Off"),
+                        summary: L10n.t("For a while after you log insulin or carbs"),
                         isOn: graphValue(\.lastOn),
                         detailsLabel: L10n.t("Last treatment details")
                     ) { editingLast = true }
-                    // shown in the last treatment's place: nothing to show while that place is off
-                    metricRow(.noRecent, greyed: .unless(g.lastOn, L10n.t("Needs the last treatment on")))
                 }
                 Section {
                     HStack {
@@ -208,29 +195,22 @@ struct MetricsPane: View {
         }
     }
 
-    /// A metric: its switch, what it shows and its period ("Time in range · 1 d") or Off, and Details….
-    private func metricRow(_ slot: MetricSlot, greyed: Greyed? = nil) -> some View {
-        let r = slot.spec(g)
-        return ToggleDetailsRow(
-            title: slot.title,
-            summary: summary(r),
-            isOn: Binding(
-                get: { r.on },
-                set: { on in
-                    model.updateGraph {
-                        var x = slot.spec($0)
-                        x.on = on
-                        slot.set(x, in: &$0)
-                    }
-                }),
-            greyed: greyed,
-            detailsLabel: L10n.t("\(slot.title) details")
-        ) { editing = slot }
+    /// A metric: what it shows and its period ("Time in range · 7 d"), and Details….
+    private func metricRow(_ slot: MetricSlot) -> some View {
+        LabeledContent {
+            Button(L10n.t("Details…")) { editing = slot }
+                .accessibilityLabel(L10n.t("\(slot.title) details"))
+        } label: {
+            Text(slot.title)
+            Text(summary(spec(slot)))
+        }
     }
+
+    private func spec(_ slot: MetricSlot) -> RingSpec { g.metrics(sendsIob: model.sendsIob)[slot.rawValue] }
 
     /// What a metric shows and its period, and why the card doesn't draw it while its readings are too few.
     private func summary(_ r: RingSpec) -> String {
-        guard r.on, let n = model.need(r.window) else { return Self.metricSummary(r) }
+        guard r.kind != .iob, let n = model.need(r.window) else { return Self.metricSummary(r) }
         return "\(Self.metricSummary(r))\n\(MetricNeed(have: n.have, window: r.window, need: n.need).text)"
     }
 
@@ -240,25 +220,25 @@ struct MetricsPane: View {
 
     /// Outside Custom: what's in use, in words.
     private var summary: [(String, String)] {
-        // the pane's order: the three metrics, the last treatment and what shows without one, the rings' look
-        let slots: [(String, String)] = MetricSlot.slots.map { ($0.title, summary($0.spec(g))) }
+        // the pane's order: the three metrics, the last treatment, the rings' look
+        let slots: [(String, String)] = MetricSlot.allCases.map { ($0.title, summary(spec($0))) }
         return slots + [
-            (L10n.t("Last treatment"), g.lastOn ? Self.whereName(g.lastWhere) : L10n.t("Off")),
-            (MetricSlot.noRecent.title, Self.metricSummary(g.lastElse)),
+            (L10n.t("Last treatment"), g.lastOn ? L10n.t("On") : L10n.t("Off")),
             (L10n.t("Number in the ring"), Self.tirName(g.ringRange, g, unit: model.unit)),
             (L10n.t("Rewards"), g.ringMarks ? L10n.t("On") : L10n.t("Off")),
             (L10n.t("Colour order"), g.ringOrder.map(RingOrderList.name).joined(separator: ", ")),
         ]
     }
 
-    /// "Time in range · 1 d", or "Off".
+    /// "Time in range · 1 d"; active insulin is always now: its name alone.
     static func metricSummary(_ r: RingSpec) -> String {
-        guard r.on else { return L10n.t("Off") }
+        guard r.kind != .iob else { return kindName(.iob) }
         return "\(kindName(r.kind)) · \(NumberSettingRow.word(GraphConfig.windowSpec(r.kind), r.window))"
     }
 
     static func kindName(_ k: SlotKind) -> String {
         switch k {
+        case .iob: L10n.t("Active insulin")
         case .tir: L10n.t("Time in range")
         case .gmi: L10n.t("GMI")
         case .average: L10n.t("Average glucose")
@@ -269,6 +249,7 @@ struct MetricsPane: View {
     /// One line on what a kind is, with its goal (the gauge's tick).
     static func kindSummary(_ k: SlotKind, unit: GlucoseUnit) -> String {
         switch k {
+        case .iob: L10n.t("Insulin still working, as your pump counts it")
         case .tir: L10n.t("A ring of the time in each range")
         case .gmi: L10n.t("Estimated A1c · goal under \(percent(7))")
         // the consensus goal the gauge's tick marks (`Goal.average`, 154 mg/dL)
@@ -280,10 +261,6 @@ struct MetricsPane: View {
     /// "90 %": a percentage as the settings write it (a literal % in a catalog key would be read as a format).
     static func percent(_ n: Int) -> String { "\(n)\u{00A0}%" }
 
-    static func whereName(_ p: LastPlace) -> String {
-        p == .end ? L10n.t("At the right end") : L10n.t("Next to the value")
-    }
-
     /// "In range (70–179 mg/dL)": what a time-in-range ring's number counts, with the values.
     static func tirName(_ r: TirRange, _ g: GraphConfig, unit: GlucoseUnit) -> String {
         let top = r == .tight ? g.bands.tight : g.bands.high - 1
@@ -292,30 +269,44 @@ struct MetricsPane: View {
     }
 }
 
-/// The sheet behind a metric's Details…: its switch; what it shows (one click each, the chosen one's goal under them);
-/// its period (the kind's own choices: a GMI from a week); Dimmed (not the main one). Greyed while it's off.
+/// The sheet behind a metric's Details…: what it shows (one click each, the chosen one's line under them; active insulin
+/// needs a pump that sends it, and swaps with the metric that has it); its period (the kind's own choices: a GMI from a
+/// week; active insulin is always now); Dimmed (not the main one).
 struct MetricDetails: View {
     @Bindable var model: SettingsModel
     let slot: MetricSlot
     let done: () -> Void
 
     var body: some View {
-        let r = slot.spec(model.graph)
-        let placeOff = Greyed.unless(
-            slot != .noRecent || model.graph.lastOn, L10n.t("Needs the last treatment on"))
-        let off = placeOff ?? .bySwitch(r.on)
+        let sendsIob = model.sendsIob
+        let all = model.graph.metrics(sendsIob: sendsIob)
+        let r = all[slot.rawValue]
+        let insulin = r.kind == .iob
+        // why active insulin can't be chosen, or which metric it would swap with
+        let insulinLine =
+            !sendsIob
+            ? L10n.t("Needs an insulin pump")
+            : MetricSlot.allCases.first { $0 != slot && all[$0.rawValue].kind == .iob }?.swap
         VStack(spacing: 0) {
             Form {
                 Section {
-                    Toggle(slot.show, isOn: Binding(get: { r.on }, set: { v in update { $0.on = v } }))
-                        .greyed(placeOff)
                     // the chosen kind's line (what it is, its goal) under the choices, in the same row
                     VStack(alignment: .leading, spacing: 6) {
                         Picker(
                             L10n.t("Shows"),
                             selection: Binding(get: { r.kind }, set: { k in update { $0 = $0.showing(k) } })
                         ) {
-                            ForEach(SlotKind.allCases, id: \.self) { Text(MetricsPane.kindName($0)).tag($0) }
+                            ForEach(SlotKind.allCases, id: \.self) { k in
+                                let disabled = k == .iob && !sendsIob
+                                VStack(alignment: .leading) {
+                                    Text(MetricsPane.kindName(k))
+                                    if k == .iob, let insulinLine {
+                                        Text(insulinLine).font(.callout).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .tag(k)
+                                .selectionDisabled(disabled)
+                            }
                         }
                         .pickerStyle(.radioGroup)
                         Text(MetricsPane.kindSummary(r.kind, unit: model.unit))
@@ -323,40 +314,45 @@ struct MetricDetails: View {
                             .contentTransition(.opacity)
                             .animation(.snappy, value: r.kind)
                     }
-                    .greyed(off)
-                    NumberSettingRow(
-                        label: L10n.t("Period"), format: GraphConfig.windowSpec(r.kind),
-                        value: Binding(get: { r.window }, set: { v in update { $0.window = v } })
-                    )
-                    .greyed(off)
+                    if insulin {
+                        LabeledContent(L10n.t("Period"), value: L10n.t("Active insulin is always now"))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        NumberSettingRow(
+                            label: L10n.t("Period"), format: GraphConfig.windowSpec(r.kind),
+                            value: Binding(get: { r.window }, set: { v in update { $0.window = v } })
+                        )
+                    }
                     if slot.dims {
                         Toggle(isOn: Binding(get: { r.faded }, set: { v in update { $0.faded = v } })) {
                             Text(L10n.t("Dimmed"))
                             Text(L10n.t("Lighter than the main metric"))
                         }
-                        .greyed(off)
+                        .greyed(.unless(!insulin, L10n.t("Active insulin is always now")))
                     }
                 } footer: {
-                    Text(placeOff?.reason ?? slot.footer).formFooter()
+                    Text(slot.footer).formFooter()
                 }
             }
             .formStyle(.grouped)
             DialogButtons(L10n.t("Done"), cancel: nil, confirm: done)
                 .padding([.horizontal, .bottom], 20)
         }
-        .frame(width: 480, height: 420)
+        .frame(width: 480, height: 440)
     }
 
     private func update(_ change: (inout RingSpec) -> Void) {
+        let sendsIob = model.sendsIob
         model.updateGraph {
-            var x = slot.spec($0)
+            var x = $0.metrics(sendsIob: sendsIob)[slot.rawValue]
             change(&x)
-            slot.set(x, in: &$0)
+            $0.setMetric(slot, x, sendsIob: sendsIob)
         }
     }
 }
 
-/// The sheet behind the last treatment's Details…: its switch, where it sits (greyed while it's off), what it shows.
+/// The sheet behind the last treatment's Details…: its switch, how long each kind shows (greyed while it's off), what it
+/// shows.
 struct LastTreatmentDetails: View {
     @Bindable var model: SettingsModel
     let done: () -> Void
@@ -369,19 +365,15 @@ struct LastTreatmentDetails: View {
                     Toggle(
                         L10n.t("Show the last treatment"),
                         isOn: Binding(get: { g.lastOn }, set: { v in model.updateGraph { $0.lastOn = v } }))
-                    Picker(
-                        L10n.t("Where"),
-                        selection: Binding(get: { g.lastWhere }, set: { v in model.updateGraph { $0.lastWhere = v } })
-                    ) {
-                        Text(MetricsPane.whereName(.nearValue)).tag(LastPlace.nearValue)
-                        Text(MetricsPane.whereName(.end)).tag(LastPlace.end)
+                    Group {
+                        hours(L10n.t("Rapid insulin"), SettingsSpec.rapidHours, \.rapid)
+                        hours(L10n.t("Carbs"), SettingsSpec.carbsHours, \.carbs)
                     }
-                    .pickerStyle(.radioGroup)
                     .greyed(.bySwitch(g.lastOn))
                 } footer: {
                     Text(
                         L10n.t(
-                            "The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. Rapid insulin shows for 4 h, carbs for up to 3 h; long-acting insulin and notes don't show."
+                            "The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. A small amount of carbs shows for less time; long-acting insulin and notes don't show."
                         )
                     )
                     .formFooter()
@@ -392,5 +384,16 @@ struct LastTreatmentDetails: View {
                 .padding([.horizontal, .bottom], 20)
         }
         .frame(width: 480, height: 300)
+    }
+
+    /// How long a kind shows after its time.
+    private func hours(_ label: String, _ format: NumberSpec, _ path: WritableKeyPath<LastShown, TimeInterval>)
+        -> some View
+    {
+        NumberSettingRow(
+            label: label, format: format,
+            value: Binding(
+                get: { model.graph.lastShown[keyPath: path] / 3600 },
+                set: { v in model.updateGraph { $0.lastShown[keyPath: path] = v * 3600 } }))
     }
 }

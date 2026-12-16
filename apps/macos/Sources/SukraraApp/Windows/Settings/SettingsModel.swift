@@ -174,7 +174,10 @@ public final class SettingsModel {
     /// the no-data alert, Mute all, the notification actions and each place's own time stay.
     public func resetToDefaults() {
         guard editable else { return }
-        writeGraph(GraphConfig())
+        var defaults = GraphConfig()
+        // *When they don't fit* is this Mac's own, not one of the mirrored ones
+        defaults.metricsSmaller = graph.metricsSmaller
+        writeGraph(defaults)
         let reset = alerts.settings.withMirroredDefaults()
         alerts.update { $0 = reset }
     }
@@ -231,6 +234,8 @@ public final class SettingsModel {
     /// The glucose this Mac shows is someone else's (`AppModel.followsSomeoneElse`): Settings › Alerts doesn't show
     /// *Where should your alarms ring?* nor the unexplained-high checklist then (contracts/alerts/SPEC.md §2, §9).
     @ObservationIgnored public var followsSomeoneElse: () -> Bool = { false }
+    /// A pump sends active insulin: the metrics not chosen start with it, and it can be chosen.
+    public var sendsIob: Bool { pumpState().source?.caps.sendsIob == true }
     /// The pump logic's settings in use (the day from the alert settings' night end), for her usual and her shape.
     @ObservationIgnored public var pumpParams: () -> PumpParams = { PumpParams() }
 
@@ -395,8 +400,11 @@ public final class SettingsModel {
     /// Any setting of the Metrics pane differs from the defaults.
     public var metricsChanged: Bool {
         let d = GraphConfig()
-        return graph.slots != d.slots || graph.lastOn != d.lastOn || graph.lastWhere != d.lastWhere
-            || graph.lastElse != d.lastElse || graph.ringRange != d.ringRange || graph.ringMarks != d.ringMarks
+        return graph.slots != d.slots || graph.lastOn != d.lastOn || graph.lastShown != d.lastShown
+            || graph.metricsShown != d.metricsShown || graph.metricsSmaller != d.metricsSmaller
+            || graph.mainLeft != d.mainLeft || graph.temporaryBefore != d.temporaryBefore
+            || graph.pump.statuses != d.pump.statuses || graph.ringRange != d.ringRange
+            || graph.ringMarks != d.ringMarks
             || graph.ringOrder != d.ringOrder
     }
     /// "Reset Metrics…" (after the confirmation): the metrics, the last treatment and the rings' look back to their
@@ -406,8 +414,12 @@ public final class SettingsModel {
         updateGraph {
             $0.slots = d.slots
             $0.lastOn = d.lastOn
-            $0.lastWhere = d.lastWhere
-            $0.lastElse = d.lastElse
+            $0.lastShown = d.lastShown
+            $0.metricsShown = d.metricsShown
+            $0.metricsSmaller = d.metricsSmaller
+            $0.mainLeft = d.mainLeft
+            $0.temporaryBefore = d.temporaryBefore
+            $0.pump.statuses = d.pump.statuses
             $0.ringRange = d.ringRange
             $0.ringMarks = d.ringMarks
             $0.ringOrder = d.ringOrder
@@ -459,7 +471,11 @@ public final class SettingsModel {
             (MacSettings.countdownHours, g.countdownHours),
         ]
         for (n, v) in numbers { store.setNumber(Double(v), for: n) }
-        store.set(GraphConfig.slotsText(g.slots), for: MacSettings.slots)
+        store.set(g.slots.map(GraphConfig.slotsText) ?? "", for: MacSettings.slots)
+        store.set(String(g.metricsShown), for: MacSettings.metricsCount)
+        store.set(g.metricsSmaller ? "smaller" : "fewer", for: MacSettings.metricsFit)
+        store.set(g.mainLeft ? "left" : "right", for: MacSettings.metricsSide)
+        store.set(g.temporaryBefore ? "before" : "after", for: MacSettings.temporaryPlace)
         store.set(g.ringRange.rawValue, for: MacSettings.ringRange)
         store.set(GraphConfig.ringOrderText(g.ringOrder), for: MacSettings.ringOrder)
         store.set(g.ringMarks, for: MacSettings.ringMarks)
@@ -468,8 +484,8 @@ public final class SettingsModel {
         store.set(g.marks.settingsText, for: MacSettings.marks)
         store.set(GraphConfig.linesText(g.lines), for: MacSettings.lines)
         store.set(g.lastOn, for: MacSettings.lastTreatment)
-        store.set(g.lastWhere.rawValue, for: MacSettings.lastPlace)
-        store.set(GraphConfig.slotText(g.lastElse), for: MacSettings.lastElse)
+        store.setNumber(g.lastShown.rapid / 3600, for: MacSettings.lastRapidHours)
+        store.setNumber(g.lastShown.carbs / 3600, for: MacSettings.lastCarbsHours)
         store.set(g.trend.rawValue, for: MacSettings.trend)
         store.set(g.arrows.rawValue, for: MacSettings.arrowStyle)
         // Settings › Pump's mirrored rows (the shape is this Mac's own, never written from here)
@@ -485,6 +501,7 @@ public final class SettingsModel {
         if !p.icons.isEmpty { store.set(PumpLook.kindsText(p.icons), for: MacSettings.pumpIconKinds) }
         store.set(PumpLook.bandsText(p.bands), for: MacSettings.pumpBands)
         store.set(p.flow, for: MacSettings.pumpFlow)
+        store.set(PumpLook.statusesText(p.statuses), for: MacSettings.pumpStatus)
         revision += 1
     }
 

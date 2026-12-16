@@ -43,8 +43,19 @@ import Testing
             t("graph.ringOrder", MacSettings.ringOrder), t("graph.ringMarks", MacSettings.ringMarks),
             t("graph.side", MacSettings.side), t("graph.marks", MacSettings.marks),
             t("graph.columnCrown", MacSettings.columnCrown), t("graph.lines", MacSettings.lines),
-            t("graph.last", MacSettings.lastTreatment), t("graph.lastPlace", MacSettings.lastPlace),
-            t("graph.lastElse", MacSettings.lastElse),
+            t("graph.last", MacSettings.lastTreatment), n(MacSettings.lastRapidHours),
+            n(MacSettings.lastCarbsHours),
+            t("graph.metricsCount", MacSettings.metricsCount),
+            t("graph.metricsCount.place", MacSettings.widgetMetricsCount),
+            t("graph.metricsFit", MacSettings.metricsFit), t("graph.metricsSide", MacSettings.metricsSide),
+            t("graph.temporaryPlace", MacSettings.temporaryPlace), t("pump.statusMetrics", MacSettings.pumpStatus),
+            // mirrored since sharing format 5, their panes come with #315's next steps
+            t("glucose.trendSame", MacSettings.trendSame), t("graph.iob", MacSettings.iobGraph),
+            t("pump.line", MacSettings.pumpLine), t("pump.lineKinds", MacSettings.pumpLineKinds),
+            t("pump.reservoirFormat", MacSettings.reservoirFormat),
+            t("pump.batteryFormat", MacSettings.batteryFormat), t("pump.scaleAuto", MacSettings.pumpScaleAuto),
+            n(MacSettings.colourTimes), n(MacSettings.colourDays), n(MacSettings.colourExtra),
+            n(MacSettings.tipTimes), n(MacSettings.tipDays), n(MacSettings.tipExtra),
             t("graph.sensorTime", MacSettings.sensorTime),
             t("graph.sensorTime.place", MacSettings.widgetSensorTime),
             t("follower.settingsFrom", MacSettings.settingsFrom), t("general.unit", MacSettings.unit),
@@ -160,10 +171,11 @@ import Testing
     @Test func structuredGraphDefaultsAreMadeOfTheSchema() throws {
         let window = try #require(SettingsSpec.numbers["metricWindow"])
         let gmi = try #require(SettingsSpec.numbers["gmiWindow"])
-        for text in [MacSettings.slots.defaultValue, MacSettings.lastElse.defaultValue] {
+        for text in [GraphConfig.slotsText(GraphConfig.defaultSlots), GraphConfig.slotsText(GraphConfig.pumpSlots)] {
             for slot in text.split(separator: ",") {
                 let parts = slot.split(separator: ":").map(String.init)
-                #expect(parts.count == 4 && Self.option("slotKind").contains(parts[0]), "\(slot)")
+                #expect(parts.count == 3 && Self.option("slotKind").contains(parts[0]), "\(slot)")
+                if parts[0] == "IOB" { continue }  // always now: no period
                 #expect(Double(parts[1]).map((parts[0] == "GMI" ? gmi : window).valid) == true, "\(slot)")
             }
         }
@@ -209,7 +221,12 @@ import Testing
             "reportPeriod": GlucoseReport.periods.map(String.init),
             "slotKind": SlotKind.allCases.map(\.rawValue),
             "tirRange": TirRange.allCases.map(\.rawValue),
-            "lastPlace": LastPlace.allCases.filter { $0 != .off }.map(\.rawValue),  // off is the switch (graph.last)
+            "metricsCount": (0...Slots.maxCount).map(String.init),
+            "metricsFit": ["fewer", "smaller"],
+            "metricsSide": ["right", "left"],
+            "temporaryPlace": ["after", "before"],
+            "pumpMetric": PumpLook.statuses.map(\.rawValue),
+            "trendSame": ["auto", "on", "off"],
             "soundPack": AlertSoundSettings.packs + ["system", "none"],
             "settingsFrom": SettingsFrom.allCases.map(\.rawValue),
             "unit": GlucoseUnit.allCases.map(\.rawValue),
@@ -238,14 +255,13 @@ import Testing
         #expect(Self.rows["settings.pane"]?["values"] as? [String] == SettingsModel.Pane.allCases.map(\.rawValue))
         #expect(Self.rows["graph.ringRange"]?["values"] as? [String] == TirRange.allCases.map(\.rawValue))
         #expect(
-            Self.rows["graph.lastPlace"]?["values"] as? [String]
-                == LastPlace.allCases.filter { $0 != .off }.map(\.rawValue))
+            Self.rows["graph.metricsCount.place"]?["values"] as? [String] == ["same"] + Self.option("metricsCount"))
         #expect(Self.rows["general.unit"]?["values"] as? [String] == GlucoseUnit.allCases.map(\.rawValue))
         #expect(MacSettings.pumpIconKinds.defaultValue == PumpLook.kindsText(PumpLook.icons))
         #expect(MacSettings.pumpBands.defaultValue == PumpLook.bandsText(PumpBands.defaults))
         #expect(Self.rows["graph.sensorTime.place"]?["values"] as? [String] == PlaceOverride.allCases.map(\.rawValue))
         // the places that can differ from the menu bar (docs/38): the widgets alone
-        for id in ["graph.hours.place", "graph.sensorTime.place"] {
+        for id in ["graph.hours.place", "graph.sensorTime.place", "graph.metricsCount.place"] {
             let places = Self.rows[id]?["places"] as? [String: [String]]
             #expect(places?["mac"] == GraphPlace.allCases.map(\.rawValue), "\(id)")
         }

@@ -169,8 +169,11 @@ import Testing
     @Test func storedDefaultsAreTheRenderersDefaults() {
         let c = GraphConfig.load(from: custom(), wearer: nil)
         #expect(c == GraphConfig())
-        #expect(MacSettings.slots.defaultValue == GraphConfig.slotsText(GraphConfig.defaultRingSlots))
-        #expect(MacSettings.lastElse.defaultValue == GraphConfig.slotText(GraphConfig.defaultLastElseSlot))
+        #expect(MacSettings.pumpStatus.defaultValue == PumpLook.statusesText(Set(PumpLook.statuses)))
+        // the metrics not chosen are by the pump
+        #expect(c.slots == nil)
+        #expect(GraphConfig.slotsText(c.metrics(sendsIob: true)) == "IOB:0:0,TIR:604800:0,TIR:2592000:1")
+        #expect(GraphConfig.slotsText(c.metrics(sendsIob: false)) == "TIR:604800:0,TIR:2592000:1,TIR:86400:1")
         #expect(MacSettings.ringOrder.defaultValue == GraphConfig.ringOrderText(DEFAULT_RING_ORDER))
         #expect(MacSettings.marks.defaultValue == MarkShow.defaults.settingsText)
         #expect(MacSettings.lines.defaultValue == GraphConfig.linesText([100]))
@@ -214,7 +217,7 @@ import Testing
         s.setNumber(6, for: MacSettings.graphHours)
         s.setNumber(3, for: MacSettings.gridHours)
         s.setNumber(4, for: MacSettings.countdownHours)
-        s.set("CV:259200:0:1,GMI:86400:1:0,AVERAGE:2592000:1", for: MacSettings.slots)
+        s.set("CV:259200:0,GMI:86400:1,IOB:0:0", for: MacSettings.slots)
         s.set("TIGHT", for: MacSettings.ringRange)
         s.set("VERY_LOW,LOW,TIGHT,TARGET,HIGH,VERY_HIGH", for: MacSettings.ringOrder)
         s.set(false, for: MacSettings.ringMarks)
@@ -222,41 +225,49 @@ import Testing
         s.set(false, for: MacSettings.columnCrown)
         s.set("80,250", for: MacSettings.lines)
         s.set(false, for: MacSettings.lastTreatment)
-        s.set("END", for: MacSettings.lastPlace)
-        s.set("AVERAGE:259200:0:0", for: MacSettings.lastElse)
+        s.setNumber(2.5, for: MacSettings.lastRapidHours)
+        s.setNumber(0.5, for: MacSettings.lastCarbsHours)
+        s.set("2", for: MacSettings.metricsCount)
+        s.set("smaller", for: MacSettings.metricsFit)
+        s.set("left", for: MacSettings.metricsSide)
+        s.set("before", for: MacSettings.temporaryPlace)
+        s.set("limited,sleep,stopped", for: MacSettings.pumpStatus)
         s.set("rapid:point,long:point,carbs:point+amount,note:point", for: MacSettings.marks)
         let c = GraphConfig.load(from: s, wearer: nil)
         #expect(c.bands.tight == 160 && c.hours == 6 && c.gridHours == 3 && c.countdownHours == 4)
-        #expect(c.slots.map(\.kind) == [.cv, .gmi, .average] && c.slots[0].window == 259200 && !c.slots[0].faded)
-        // a GMI covers a week at least; a metric without its on field is on
-        #expect(c.slots[1].window == 7 * 86400 && c.slots.map(\.on) == [true, false, true])
-        #expect(c.rings.map(\.kind) == [.cv, .average])
+        // a GMI covers a week at least
+        #expect(
+            c.slots == [
+                RingSpec(window: 259200, kind: .cv, faded: false), RingSpec(window: 7 * 86400, kind: .gmi), .insulin,
+            ])
+        #expect(c.metricsShown == 2 && c.metricsSmaller && c.mainLeft && c.temporaryBefore)
+        #expect(c.pump.statuses == [.limited, .sleep])  // insulin stopped isn't a choice
         #expect(c.ringRange == .tight && c.ringOrder.first == .veryLow)
         #expect(!c.ringMarks && !c.side && !c.columnCrown && c.lines == [80, 250])
-        #expect(c.lastPlace == .off && c.lastWhere == .end && c.lastElseRing == nil)
-        #expect(c.lastElse == RingSpec(window: 259200, kind: .average, faded: false, on: false))
+        #expect(!c.lastOn && c.lastShown == LastShown(rapid: 9000, carbs: 1800))
         #expect(c.marks.shows("carbs", "amount") && !c.marks.shows("rapid", "line"))
     }
 
     @Test func badValuesLoadAsValidOnes() {
         let s = custom()
-        s.set("TIR:86400:1", for: MacSettings.slots)  // not three
+        s.set("TIR:604800:1:1,TIR:2592000:1:1,GMI:1209600:1:0", for: MacSettings.slots)  // an older version's
         s.set("TIGHT,TIGHT", for: MacSettings.ringOrder)
         s.set("5,100,100,999", for: MacSettings.lines)
-        s.set("SOMEWHERE", for: MacSettings.lastPlace)
+        s.set("SOMEWHERE", for: MacSettings.metricsSide)
         let c = GraphConfig.load(from: s, wearer: nil)
-        #expect(c.slots == GraphConfig().slots && c.ringOrder == DEFAULT_RING_ORDER)
-        #expect(c.lines == [100] && c.lastPlace == .nearValue)
+        #expect(c.slots == nil && !c.mainLeft && c.ringOrder == DEFAULT_RING_ORDER)
+        #expect(c.lines == [100])
     }
 
     @Test func theWidgetKeepsItsOwnHoursAndSensorTime() {
         let s = custom()
         s.setNumber(24, for: MacSettings.widgetHours)
         s.set("off", for: MacSettings.widgetSensorTime)
+        s.set("0", for: MacSettings.widgetMetricsCount)
         let menubar = GraphConfig.load(from: s, wearer: nil)
         let widget = GraphConfig.load(from: s, wearer: nil, place: .widget)
-        #expect(menubar.hours == 12 && menubar.sensorTime)
-        #expect(widget.hours == 24 && !widget.sensorTime)
+        #expect(menubar.hours == 12 && menubar.sensorTime && menubar.metricsShown == 3)
+        #expect(widget.hours == 24 && !widget.sensorTime && widget.metricsShown == 0)
     }
 
     /// #209 (docs/38): the menu bar uses the shared value; the widgets follow it (Same) unless they have their own.
@@ -295,20 +306,20 @@ import Testing
     @Test func settingsFromDecidesTheMirroredValues() throws {
         let s = InMemorySettingsStore()
         s.setNumber(160, for: MacSettings.bandTight)
-        s.set("END", for: MacSettings.lastPlace)
+        s.set("left", for: MacSettings.metricsSide)
         s.setNumber(6, for: MacSettings.widgetHours)
         let wearer = try #require(
             WearerSettings(
-                json: #"{"graph":{"tight":120,"last":false,"slots":"GMI:604800:1:1,TIR:86400:1:1,CV:86400:0:0"}}"#,
+                json: #"{"graph":{"tight":120,"last":false,"slots":"GMI:604800:1,TIR:86400:1,CV:86400:0"}}"#,
                 wearer: "Ana"))
         s.set(SettingsFrom.wearer.rawValue, for: MacSettings.settingsFrom)
         var c = GraphConfig.load(from: s, wearer: wearer, place: .widget)
-        #expect(c.bands.tight == 120 && c.lastPlace == .off && c.slots[0].kind == .gmi)
+        #expect(c.bands.tight == 120 && !c.lastOn && !c.mainLeft && c.slots?[0].kind == .gmi)
         #expect(c.bands.high == 180 && c.hours == 6)  // not sent: the default; the place's own hours stay
         c = GraphConfig.load(from: s, wearer: nil)  // nothing received yet: the defaults
-        #expect(c.bands.tight == 140 && c.lastPlace == .nearValue)
+        #expect(c.bands.tight == 140 && c.lastOn && !c.mainLeft)
         s.set(SettingsFrom.custom.rawValue, for: MacSettings.settingsFrom)
         c = GraphConfig.load(from: s, wearer: wearer)
-        #expect(c.bands.tight == 160 && c.lastPlace == .end)  // their settings never overwrote this Mac's own
+        #expect(c.bands.tight == 160 && c.mainLeft)  // their settings never overwrote this Mac's own
     }
 }

@@ -76,9 +76,10 @@ enum PumpFixture {
     }
 }
 
-/// A pump card's header slots against contracts/graph/pump/slots.json (Android's PumpSlotsFixtureTest runs the same
-/// file): which state each slot takes, ring or square, its words, the rings and the treatment after them, a pill taking
-/// slot 3's room, and the shape's outside ring only where no slot shows the bolus.
+/// What a card shows beside the glucose against contracts/graph/pump/slots.json (Android's PumpSlotsFixtureTest runs the
+/// same file), through the renderer's own decision (`GlucoseCard.arranged`) and order on the card (`Slots.centers`): which
+/// metrics and temporary ones, left to right, each status a ring or a square with its words, what is dimmed, and the shape's
+/// outside ring only where no slot shows the bolus.
 struct PumpSlotsFixtureTests {
     static let root = GraphFixtures.object("pump/slots.json")
     static let now = Int64((root["now"] as? NSNumber)?.int64Value ?? 0)
@@ -99,35 +100,82 @@ struct PumpSlotsFixtureTests {
             tr: mark(o), until: o.number("until").map { TimeInterval(Self.now) + $0 }, carbs: carbs)
     }
 
-    @Test func everyCaseIsHere() { #expect(Self.cases.count >= 30) }
+    static let day: TimeInterval = 86_400
+    static let named: [String: RingSpec] = [
+        "iob": .insulin, "7d": RingSpec(window: 7 * day, faded: false), "30d": RingSpec(window: 30 * day),
+        "1d": RingSpec(window: day), "gmi": RingSpec(window: 14 * day, kind: .gmi),
+    ]
+
+    private func metrics(_ covered: Bool) -> GlucoseMetrics {
+        GlucoseMetrics(
+            tir: TimeInRange(
+                veryLow: 0, low: 0, tight: 0.5, target: 0.3, high: 0.2, veryHigh: 0, coverage: covered ? 1 : 0.1),
+            mean: 140, sd: 40, readings: 100)
+    }
+
+    /// The card's answer for `c` where `n` fit, left to right.
+    private func got(_ c: JSON, pump: PumpCard?, last: LastTreatment.Info?, n: Int, pill: Bool?, _ w: CardWords)
+        -> [String]
+    {
+        let noData = (c["noData"] as? [String] ?? []).map { Self.named[$0]!.window }
+        var config = GraphConfig()
+        config.slots = (c["metrics"] as? [String])?.map { Self.named[$0]! }
+        config.mainLeft = c.string("side") == "left"
+        config.temporaryBefore = c.string("temporary") == "before"
+        config.pump.fullFixed = 1.2
+        if let on = c["status"] as? [String] { config.pump.statuses = PumpLook.statuses(on.joined(separator: ",")) }
+        var st = config.cardStyle(graph: nil)
+        st.maxSlots = Int(c.number("count") ?? 3)
+        st.words = w
+        st.unit = c.string("unit") == "mmol" ? .mmol : .mgdl
+        st.pump = pump
+        let now = TimeInterval(Self.now)
+        let items = GlucoseCard.arranged(
+            st, now: now, last: last, n: min(n, st.maxSlots),
+            pill: pill ?? (StatusBadge.pump(pump, now: now, words: w) != nil), GraphPalette.of(dark: false)
+        ) { spec, _ in metrics(!noData.contains(spec.window)) }.items
+        let cx = Slots.centers(items, right: 1000, size: 60, gap: 8, mainLeft: st.mainLeft)
+        return items.indices.sorted { cx[$0] < cx[$1] }.map { i in
+            switch items[i] {
+            case .pump(let face, _, _): face.ring != nil ? "shape ring" : "shape"
+            case .state(let slot, _): slot.describe
+            case .last(let info): "treatment \(info.tr.k)"
+            case .metric(let spec, _, let emphasis):
+                Self.named.first { $0.value.window == spec.window }!.key + (emphasis < 1 ? " dimmed" : "")
+            }
+        }
+    }
+
+    @Test func everyCaseIsHere() {
+        #expect(Self.cases.count >= 50)
+        #expect(Self.grid.count == 96)
+    }
 
     @Test(arguments: cases)
     func slots(_ c: JSON) {
-        let now = Self.now
         let w: CardWords = c.string("lang") == "es" ? .es : .en
-        let unit: GlucoseUnit = c.string("unit") == "mmol" ? .mmol : .mgdl
-        let p = PumpFixture.card(c.child("pump"), now: now)
-        let logged = GlucoseCard.pumpLast(last(c["last"] == nil ? nil : c.child("last")))
-        let pill = c.bool("pill") ?? (StatusBadge.pump(p, now: TimeInterval(now), words: w) != nil)
-        let rings = Int(c.number("rings") ?? 2)
+        let pump = c["pump"] is [String: Any] ? PumpFixture.card(c.child("pump"), now: Self.now) : nil
+        let last = last(c["last"] == nil ? nil : c.child("last"))
         for (n, want) in c["expect"] as? [String: [String]] ?? [:] {
-            let total = pill ? min(Int(n)!, 2) : Int(n)!
-            let states = PumpSlots.of(p, now: now, unit: unit, words: w)
-            let picks = PumpSlots.order(
-                states, treatment: logged != nil, rings: rings, room: total - (p.sendsIob ? 1 : 0))
-            var shown: Set<OverrideKind> = []
-            let words: [String] = picks.map {
-                switch $0 {
-                case .state(let s):
-                    shown.insert(s.kind)
-                    return s.describe
-                case .treatment: return "treatment \(logged!.tr.k)"
-                case .ring(let i): return "ring \(i)"
-                }
+            #expect(got(c, pump: pump, last: last, n: Int(n)!, pill: c.bool("pill"), w) == want, "[\(n)]")
+        }
+    }
+
+    /// Every mix of where active insulin is, the statuses, a treatment, the sides and the places.
+    static var grid: [JSON] { (root["grid"] as? [[String: Any]] ?? []).map(JSON.init) }
+
+    @Test func everyMix() {
+        let states = Self.root["gridStates"] as? [[String: Any]] ?? []
+        let carbs = last(JSON(["k": "carbs", "a": 20, "age": 900, "until": 1800]))
+        for c in Self.grid {
+            let pump = PumpFixture.card(
+                JSON(["states": Array(states.prefix(Int(c.number("states")!)))]), now: Self.now)
+            for (n, want) in c["expect"] as? [String: [String]] ?? [:] {
+                let got = got(
+                    c, pump: pump, last: c.bool("carbs") == true ? carbs : nil, n: Int(n)!, pill: false, .en
+                ).map { $0.contains(" square ") ? String($0.prefix { $0 != " " }) : $0 }
+                #expect(got == want, "\(c["metrics"] ?? "") \(c["states"] ?? "") [\(n)]")
             }
-            let face = PumpFace.of(p, kind: .drop, now: now, full: 1.2, shown: shown, words: w)
-            let got = (face.map { [$0.ring != nil ? "shape ring" : "shape"] } ?? []) + words
-            #expect(got == want, "[\(n)]")
         }
     }
 

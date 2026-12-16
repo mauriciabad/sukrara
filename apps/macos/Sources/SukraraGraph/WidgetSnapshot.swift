@@ -10,8 +10,8 @@ import SukraraCore
 /// reading. It lives with the renderer (not SukraraCore) because it carries the card's types.
 public struct WidgetSnapshot: Sendable, Codable, Equatable {
     /// The format this build writes and reads (2: with the no-data reason; 4: the wearer's reason says which side is
-    /// quiet, #265).
-    public static let version = 4
+    /// quiet, #265; 5: the metrics, #315).
+    public static let version = 5
 
     public var v: Int
     /// When the app wrote it (epoch s): the widget's "updated" time, never the reading's.

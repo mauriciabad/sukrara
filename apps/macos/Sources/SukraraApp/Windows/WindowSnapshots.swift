@@ -383,14 +383,17 @@
             own.settingsFrom = .custom
             own.updateGraph {
                 $0.lines = [100, 250]
-                $0.slots[2].on = true
+                $0.slots = [
+                    RingSpec(window: 86400, faded: false), RingSpec(window: 7 * 86400),
+                    RingSpec(window: 14 * 86400, kind: .gmi),
+                ]
                 $0.ringOrder = [.veryLow, .low, .tight, .target, .high, .veryHigh]
             }
             // the widgets differ (docs/38): their own time shown, the sensor time left off on them
             own.setPlaceHours(6, .widget)
             own.setSensorPlace(false, .widget)
             let marta = WearerSettings(
-                json: #"{"graph":{"tight":130,"defaultHours":6,"lines":"","lastPlace":"END"}}"#, wearer: "Marta")
+                json: #"{"graph":{"tight":130,"defaultHours":6,"lines":"","metricsSide":"left"}}"#, wearer: "Marta")
             let fromWearer = SettingsModel(store: scratch(), follow: following, wearer: marta, version: "0.12.0")
             // a setting's page in the Graph pane: the widgets following the menu bar (quiet), with their own, following
             // Marta (the menu bar's value read-only)
@@ -487,9 +490,9 @@
                 ))
             // Alerts › Fine-tuning… and Falling fast's Details… (its trend arrow is Readings' setting)
             out.append(("alerts-fine-tuning", AnyView(FineTuning(model: own) {})))
-            // a metric's Details… (the third, on; the one without a recent treatment) and the last treatment's
+            // a metric's Details… (a GMI; the main one, active insulin greyed without a pump) and the last treatment's
             out.append(("metrics-details-third", AnyView(MetricDetails(model: own, slot: .third) {})))
-            out.append(("metrics-details-no-recent", AnyView(MetricDetails(model: own, slot: .noRecent) {})))
+            out.append(("metrics-details-main", AnyView(MetricDetails(model: own, slot: .main) {})))
             out.append(("metrics-details-last", AnyView(LastTreatmentDetails(model: own) {})))
             // a quiet rule's Details…: its switch, its length and what it does
             out.append(("alerts-quiet-details", AnyView(QuietDetails(model: own, which: .afterCarbs) {})))

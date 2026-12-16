@@ -73,7 +73,7 @@ import Testing
         let m = model()
         m.useOwn()
         m.setNumber(150, MacSettings.bandTight)
-        m.updateGraph { $0.slots[2].on = true }
+        m.updateGraph { $0.slots = GraphConfig.defaultSlots.reversed() }
         m.setPlaceHours(6, .widget)
         m.alerts.update {
             $0[.low].threshold = 80

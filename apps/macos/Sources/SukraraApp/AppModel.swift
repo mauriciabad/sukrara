@@ -1624,12 +1624,13 @@ public final class AppModel {
     /// latest reading (this Mac's engine then runs only no data).
     private var cardAlerts: CardAlerts {
         guard let alerts, alerts.mirroring else {
-            return CardAlertsMapping.of(alerts?.ui ?? .idle, settings: alerts?.settings, marks: marks, now: now)
+            return CardAlertsMapping.of(
+                alerts?.ui ?? .idle, settings: alerts?.settings, marks: marks, now: now, shown: graph.lastShown)
         }
         let latest = readings.last.map(GlucoseSample.init)
         return CardAlertsMapping.mirrored(
             latest: latest, settings: alerts.settings, marks: marks, sideMutes: alerts.mirroredSideMutes(at: now),
-            muteAll: alerts.ui.muteAllUntil, now: now)
+            muteAll: alerts.ui.muteAllUntil, now: now, shown: graph.lastShown)
     }
 
     /// The panel card's data: `cardData` with the stored history before the snapshot's readings, so the chart

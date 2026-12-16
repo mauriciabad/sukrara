@@ -46,6 +46,10 @@ import Testing
             value: card.bool("value") ?? true, badge: card.bool("badge") ?? true, sensor: sensor,
             countdownHours: card.number("countdownHours").map { Int($0) } ?? SensorLife.defaultCountdownHours,
             sensorTime: card.bool("sensorTime") ?? false, bands: Bands())
+        // no metrics named: by the pump, its active insulin alone
+        style.byPump = card["rings"] == nil
+        style.mainLeft = card.string("side") == "left"
+        style.temporaryBefore = card.string("temporary") == "before"
         let unit: GlucoseUnit = c.string("unit") == "mmol" ? .mmol : .mgdl
         style.unit = unit
         let pump = c["pump"] == nil ? nil : PumpFixture.card(c.child("pump"), now: Int64(now))

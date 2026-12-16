@@ -67,13 +67,17 @@ import Testing
             g.trend = .smooth
             g.arrows = .stepped
             // Metrics
-            g.slots[0].on = false
+            g.slots = [.insulin, RingSpec(window: 86400), RingSpec(window: 14 * 86400, kind: .gmi)]
+            g.metricsShown = 2
+            g.metricsSmaller = true
+            g.mainLeft = true
+            g.temporaryBefore = true
+            g.pump.statuses = []
             g.ringRange = .tight
             g.ringOrder = DEFAULT_RING_ORDER.reversed()
             g.ringMarks = false
             g.lastOn = false
-            g.lastWhere = .end
-            g.lastElse.on = false
+            g.lastShown = LastShown(rapid: 3600, carbs: 3600)
             // Pump
             g.pump.corrections = false
             g.pump.windowMin = 60
@@ -159,8 +163,12 @@ import Testing
             $0.ringOrder = d.ringOrder
             $0.ringMarks = d.ringMarks
             $0.lastOn = d.lastOn
-            $0.lastWhere = d.lastWhere
-            $0.lastElse = d.lastElse
+            $0.lastShown = d.lastShown
+            $0.metricsShown = d.metricsShown
+            $0.metricsSmaller = d.metricsSmaller
+            $0.mainLeft = d.mainLeft
+            $0.temporaryBefore = d.temporaryBefore
+            $0.pump.statuses = d.pump.statuses
         }
     }
 
@@ -212,6 +220,22 @@ import Testing
         #expect(menu.menu.items.first { $0.title == L10n.t("About Sukrara") }?.isEnabled == true)
     }
 
+    /// #315 (Android `WithMetricTest`): always three metrics, active insulin one of them once: choosing it where another
+    /// metric has it swaps the two; not chosen, they start from the pump's defaults.
+    @Test func choosingActiveInsulinSwapsTheTwo() {
+        func text(_ change: (inout GraphConfig) -> Void) -> String {
+            var g = GraphConfig()
+            change(&g)
+            return g.slots.map(GraphConfig.slotsText) ?? ""
+        }
+        #expect(text { $0.setMetric(.second, .insulin, sendsIob: true) } == "TIR:604800:0,IOB:0:0,TIR:2592000:1")
+        #expect(text { $0.setMetric(.third, .insulin, sendsIob: true) } == "TIR:2592000:1,TIR:604800:0,IOB:0:0")
+        #expect(text { $0.setMetric(.main, .insulin, sendsIob: true) } == "IOB:0:0,TIR:604800:0,TIR:2592000:1")
+        #expect(
+            text { $0.setMetric(.main, RingSpec.insulin.showing(.gmi), sendsIob: true) }
+                == "GMI:1209600:0,TIR:604800:0,TIR:2592000:1")
+    }
+
     /// Appendix G §4 (the owner's Q3; Android `MetricNeedTest`): a metric under the card's 25 % says why in Settings ›
     /// Metrics, in hours up to three days, then days; enough (or unknown) says nothing.
     @Test func aMetricHiddenForWantOfReadingsSaysWhy() throws {
@@ -220,8 +244,7 @@ import Testing
         // 12 h of readings every 5 minutes: the 7-day metric is hidden, the 12-hour one isn't
         let twelve = stride(from: now - 12 * 3600 + 300, through: now, by: 300).map { GraphReading(t: $0, v: 120) }
         var config = GraphConfig()
-        config.slots[0].window = week
-        config.slots[1].window = 43_200
+        config.slots = [RingSpec(window: week), RingSpec(window: 43_200), RingSpec(window: 86_400)]
         let slots = SlotNumbers.of(twelve, now: now, configs: [config])
         let n = try #require(slots.need(week))
         #expect(abs(n.have - 12 * 3600) < 600 && n.need == 42 * 3600)

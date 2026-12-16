@@ -154,14 +154,10 @@ enum DefaultAlertRules {
         if let v = o["sensorTime"] as? Bool { c.sensorTime = v }
         if let v = o["side"] as? Bool { c.side = v }
         if let v = o["slots"] as? String, let s = GraphConfig.parseSlots(v) { c.slots = s }
-        if let v = o["lastElse"] as? String, let s = GraphConfig.parseSlot(v) { c.lastElse = s }
-        // the PoC's ring count (widgets/poc.json): the first that many metrics on
-        if let v = o["ringCount"] as? NSNumber {
-            c.slots = c.slots.enumerated().map { i, s in
-                var x = s; x.on = i < v.intValue; return x
-            }
-        }
-        if let v = o["lastPlace"] as? String, let p = LastPlace(rawValue: v) { c.lastWhere = p }
+        if let v = o["metrics"] as? String { c.metricsShown = Int(v)! }
+        c.metricsSmaller = o["metricsFit"] as? String == "smaller"
+        c.mainLeft = o["metricsSide"] as? String == "left"
+        c.temporaryBefore = o["temporary"] as? String == "before"
         if let v = o["lines"] as? [NSNumber] { c.lines = v.map(\.intValue) }
         if let v = o["gridHours"] as? NSNumber { c.gridHours = v.intValue }
         if let v = o["high"] as? NSNumber { c.bands.high = v.intValue }
@@ -412,8 +408,7 @@ enum DefaultAlertRules {
 
     private func ringsSignature(_ st: CardStyle) -> String {
         st.rings.map { "\($0.kind.rawValue):\(Int($0.window)):\($0.range.rawValue):\($0.marks ? 1 : 0)" }
-            .joined(separator: ",") + "|\(st.last.rawValue)|"
-            + (st.lastElse.map { "\($0.kind.rawValue):\(Int($0.window))" } ?? "-")
+            .joined(separator: ",") + "|\(st.byPump ? "by pump" : "own")|\(st.last ? "last" : "-")"
     }
 
     private func facts(_ r: Render) -> [String: String] {

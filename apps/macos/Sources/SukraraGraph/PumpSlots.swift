@@ -33,7 +33,8 @@ struct PumpSlot: Equatable {
     }
 }
 
-/// The pump's states in the header slots: what each says, which slots take them, and how one is drawn (PumpSlots.kt).
+/// The pump's states in the header slots: what each says and how one is drawn (PumpSlots.kt; `MetricPlaces`
+/// says which show).
 enum PumpSlots {
     /// Whether the slots may show `p`'s states at `now`: only fresh data (a state without its age is never shown).
     static func live(_ p: PumpCard, now: Int64) -> Bool { now - p.t < p.stale }
@@ -132,27 +133,6 @@ enum PumpSlots {
         case .treatment:
             return nil
         }
-    }
-
-    /// What one place beside the shape shows (`order`).
-    enum Pick: Equatable {
-        case state(PumpSlot)
-        /// The treatment logged in Sukrara (the last-treatment slot), priority 10.
-        case treatment
-        /// The user's `i`-th metric with data (the 7-day ring, then the 30-day one in the defaults).
-        case ring(Int)
-    }
-
-    /// The places beside the shape, slot 2 first, at most `room`: every state by its priority with the `treatment`
-    /// logged in Sukrara between less insulin and sleep, then the user's `rings` metrics (slot 2's ring when no state
-    /// takes it; slot 3 the second state, else the ring slot 2 gave up, else the next one).
-    static func order(_ states: [PumpSlot], treatment: Bool, rings: Int, room: Int) -> [Pick] {
-        let t = OverrideKind.allCases.firstIndex(of: .treatment)!
-        func rank(_ k: OverrideKind) -> Int { OverrideKind.allCases.firstIndex(of: k)! }
-        let before = states.filter { rank($0.kind) < t }.map { Pick.state($0) }
-        let after = states.filter { rank($0.kind) > t }.map { Pick.state($0) }
-        let all = before + (treatment ? [.treatment] : []) + after + (0..<max(0, rings)).map { Pick.ring($0) }
-        return Array(all.prefix(max(0, room)))
     }
 
     /// The state's colours, opaque over the ground: the ring's progress, its words and icon, the square's fill, the

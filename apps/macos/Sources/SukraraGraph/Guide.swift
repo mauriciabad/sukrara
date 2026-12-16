@@ -240,12 +240,11 @@ public enum Guide {
         PumpCard.State(kind, since: since.map(ago), end: end.map { now + $0 }, name: name, target: target)
     }
 
-    /// The slots only: no last treatment, no rings unless `rings`.
+    /// The slots only: a pump's active insulin and statuses, no last treatment, no other metric unless `rings`.
     private static func slotsOnly(_ rings: [RingSpec] = []) -> (inout CardStyle, GraphConfig) -> Void {
         { st, _ in
             st.rings = rings
-            st.last = .off
-            st.lastElse = nil
+            st.last = false
         }
     }
 
@@ -302,11 +301,12 @@ public enum Guide {
 
         // beside the value
         case "tir":
-            return Example(readings: readings(132, lo: 60, hi: 215), style: slotsOnly(GraphConfig().rings))
+            return Example(
+                readings: readings(132, lo: 60, hi: 215), style: slotsOnly(Array(GraphConfig.defaultSlots.prefix(2))))
         case "rewards":
             return Example(
                 readings: readings(132, lo: 92, hi: 176, periodH: 5),
-                style: slotsOnly(Array(GraphConfig().rings.prefix(1))))
+                style: slotsOnly(Array(GraphConfig.defaultSlots.prefix(1))))
         case "last":
             let rapid = mark("i", "rapid", 4.5, agoS: 2400), carbs = mark("c", "carbs", 45, agoS: 2400)
             var alerts = mutes([rapid, carbs])
@@ -316,8 +316,7 @@ public enum Guide {
                 readings: readings(146, -0.8), marks: [rapid, carbs], alerts: alerts,
                 style: { st, _ in
                     st.rings = []
-                    st.last = .nearValue
-                    st.lastElse = nil
+                    st.last = true
                 })
 
         // the active-insulin shape

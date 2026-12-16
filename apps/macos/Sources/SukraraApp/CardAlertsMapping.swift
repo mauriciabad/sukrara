@@ -13,14 +13,15 @@ enum CardAlertsMapping {
     /// `settings` = the rules the engine runs (nil = no alert engine in this run: no mute lines, the slot shows the
     /// newest treatment without a mute). `marks` = the live (not deleted) treatments.
     static func of(
-        _ ui: AlertUIState, settings: AlertSettings? = nil, marks: [GraphMark] = [], now: Date
+        _ ui: AlertUIState, settings: AlertSettings? = nil, marks: [GraphMark] = [], now: Date,
+        shown: LastShown = LastShown()
     ) -> CardAlerts {
         var ends: [String: TimeInterval] = [:]
         if let settings {
             for m in marks { if let e = muteEnd(m, settings, lifted: ui.lifted) { ends[m.id] = e } }
         }
         let status = status(ui, marks: marks, now: now)
-        let last = lastTreatment(marks, status: status, now: now.timeIntervalSince1970) { ends[$0.id] }
+        let last = lastTreatment(marks, status: status, now: now.timeIntervalSince1970, shown: shown) { ends[$0.id] }
         return CardAlerts(status: status, last: last, muteEnds: ends)
     }
 
@@ -54,12 +55,14 @@ enum CardAlertsMapping {
     /// use and the slot from that status.
     static func mirrored(
         latest: GlucoseSample?, settings: AlertSettings, marks: [GraphMark], sideMutes: [AlertSide: Date],
-        muteAll: Date?, now: Date
+        muteAll: Date?, now: Date, shown: LastShown = LastShown()
     ) -> CardAlerts {
-        var card = of(.idle, settings: settings, marks: marks, now: now)
+        var card = of(.idle, settings: settings, marks: marks, now: now, shown: shown)
         card.status = mirroredStatus(
             latest: latest, settings: settings, marks: marks, sideMutes: sideMutes, muteAll: muteAll, now: now)
-        card.last = lastTreatment(marks, status: card.status, now: now.timeIntervalSince1970) { card.muteEnds[$0.id] }
+        card.last = lastTreatment(marks, status: card.status, now: now.timeIntervalSince1970, shown: shown) {
+            card.muteEnds[$0.id]
+        }
         return card
     }
 
@@ -105,27 +108,28 @@ enum CardAlertsMapping {
         return min(end, l)
     }
 
-    /// How long an entry stays in the last-treatment slot: rapid insulin 4 h, carbs 3 min per gram between 30 min and
-    /// 3 h; long-acting and notes never.
-    static func keep(_ m: GraphMark) -> TimeInterval? {
+    /// How long an entry stays in the last-treatment slot: rapid insulin the person's hours (4 h), carbs 3 min per gram, at
+    /// least 30 min and at most theirs (3 h); long-acting and notes never.
+    static func keep(_ m: GraphMark, _ shown: LastShown = LastShown()) -> TimeInterval? {
         switch m.k {
-        case Treatment.Kind.rapid.rawValue: 4 * 3600
-        case Treatment.Kind.carbs.rawValue: min(max(m.a * 180, 30 * 60), 3 * 3600)
+        case Treatment.Kind.rapid.rawValue: shown.rapid
+        case Treatment.Kind.carbs.rawValue: min(max(m.a * 180, 30 * 60), max(30 * 60, shown.carbs))
         default: nil
         }
     }
 
-    /// The slot's entry: rapid insulin whose quiet still runs, else the treatment quieting the current alert, else the
-    /// newest rapid / carbs entry still kept (insulin wins a tie in the same minute); nil = nothing recent (the slot
-    /// shows its fallback). Running insulin carries the newest kept carbs along.
+    /// The slot's entry: rapid insulin whose quiet still runs, for as long as the person shows it (`shown`), else the treatment quieting the current alert, else the
+    /// newest rapid / carbs entry still kept (insulin wins a tie in the same minute); nil = nothing recent.
+    /// Running insulin carries the newest kept carbs along.
     static func lastTreatment(
-        _ marks: [GraphMark], status: AlertStatus, now: TimeInterval, muteEnd: (GraphMark) -> TimeInterval?
+        _ marks: [GraphMark], status: AlertStatus, now: TimeInterval, shown: LastShown = LastShown(),
+        muteEnd: (GraphMark) -> TimeInterval?
     ) -> LastTreatment.Info? {
         let rapid = Treatment.Kind.rapid.rawValue, carbsKind = Treatment.Kind.carbs.rawValue
         let live = marks.filter { $0.t <= now }
-        func kept(_ m: GraphMark) -> Bool { keep(m).map { now - m.t < $0 } == true }
+        func kept(_ m: GraphMark) -> Bool { keep(m, shown).map { now - m.t < $0 } == true }
         let tr: GraphMark
-        if let r = live.filter({ $0.k == rapid && (muteEnd($0) ?? 0) > now }).max(by: { $0.t < $1.t }) {
+        if let r = live.filter({ $0.k == rapid && (muteEnd($0) ?? 0) > now && kept($0) }).max(by: { $0.t < $1.t }) {
             tr = r
         } else if case .taken(_, let t, _) = status {
             tr = t

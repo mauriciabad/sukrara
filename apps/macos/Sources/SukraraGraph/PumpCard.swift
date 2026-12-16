@@ -41,6 +41,17 @@ public struct PumpCard: Sendable, Equatable, Codable {
         }
     }
 
+    /// The card with only the statuses she wants beside the glucose (`on`, `pump.statusMetrics`): the others take no slot
+    /// and the shape doesn't wear them. Insulin stopped always stays, and so does `flow`: whatever is hidden, the shape
+    /// never shows insulin going in while it isn't (PumpCard.kt `showing`).
+    func showing(_ on: Set<OverrideKind>) -> PumpCard {
+        var p = self
+        p.states = states.filter { on.contains($0.kind) || $0.kind == .stopped || $0.kind == .pauseOver }
+        if !on.contains(.bolus) { p.bolus = nil }
+        if !on.contains(.extended) { p.extended = nil }
+        return p
+    }
+
     /// A state that takes a header slot (`PumpOverride`): since when, its set end (an end: a ring; none: a square), and
     /// a mode's own words: its `name` as her system says it ("Temp Target", "Boost"), its `target` (mg/dL) and its
     /// `percent` of normal insulin (70, 135).
