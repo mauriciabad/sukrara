@@ -7,7 +7,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -29,10 +28,19 @@ class Wakes(
     /** One exact wake-up this many ms from now ([rang] then), replacing the last; null = none. */
     private val alarm: (Long?) -> Unit,
 ) {
-    /** One waiter's wake-up. [ring]: runs it, and returns when it is done (the phone stays awake for it). */
+    /** One waiter's wake-up. [ring]: runs it, and returns when it is done (the phone stays awake for it); [loop]: [loopSlot]. */
     inner class Slot internal constructor(
-        internal val ring: suspend () -> Unit,
+        internal val loop: Boolean,
+        private val ring: suspend () -> Unit,
     ) {
+        /** Counts each [plan] and [cancel], in the locked step that sets the alarm: a loop's round is over at the next one. */
+        internal val plans = MutableStateFlow(0L)
+
+        internal suspend fun rung(plansBefore: Long) {
+            ring()
+            if (loop) plans.first { it > plansBefore }
+        }
+
         internal var dueAt = NEVER
         internal var latestAt = NEVER
 
@@ -44,6 +52,7 @@ class Wakes(
             dueMs: Long,
             latestMs: Long? = dueMs,
         ) = synchronized(this@Wakes) {
+            plans.value += 1
             val now = elapsed()
             dueAt = now + dueMs.coerceAtLeast(0)
             latestAt = latestMs?.let { now + maxOf(it, dueMs, 0) } ?: NEVER
@@ -65,6 +74,7 @@ class Wakes(
         /** Nothing wakes the phone for it any more. */
         fun cancel() =
             synchronized(this@Wakes) {
+                plans.value += 1
                 dueAt = NEVER
                 latestAt = NEVER
                 guardAt = NEVER
@@ -79,7 +89,10 @@ class Wakes(
     private val slots = LinkedHashSet<Slot>()
     private var armed = NEVER
 
-    fun slot(ring: suspend () -> Unit): Slot = Slot(ring)
+    fun slot(ring: suspend () -> Unit): Slot = Slot(loop = false, ring)
+
+    /** A loop's: [poke] ends its wait, and the round it starts is over when the loop plans the next one or [Slot.cancel]s. */
+    fun loopSlot(poke: () -> Unit): Slot = Slot(loop = true) { poke() }
 
     /** A loop's timer: [WakeTimer.await] between its rounds. */
     fun timer(): WakeTimer = WakeTimer(this, elapsed)
@@ -100,8 +113,8 @@ class Wakes(
         val now = elapsed()
         val due =
             synchronized(this) {
-                val due = slots.filter { minOf(it.dueAt, it.guardAt) <= now }
-                due.forEach {
+                val due = slots.filter { minOf(it.dueAt, it.guardAt) <= now }.map { it to it.plans.value }
+                due.forEach { (it, _) ->
                     it.dueAt = NEVER
                     it.latestAt = NEVER
                     it.guardAt = now + GUARD_MS
@@ -110,7 +123,7 @@ class Wakes(
                 arm(force = true)
                 due
             }
-        coroutineScope { due.forEach { s -> launch { ring(s, now + GUARD_MS) } } }
+        coroutineScope { due.forEach { (s, plans) -> launch { ring(s, plans, now + GUARD_MS) } } }
         return due.isNotEmpty()
     }
 
@@ -118,18 +131,20 @@ class Wakes(
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private suspend fun ring(
         s: Slot,
+        plansBefore: Long,
         guard: Long,
     ) {
         try {
-            s.ring()
+            s.rung(plansBefore)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Unit
         }
         synchronized(this) {
-            // nothing planned since: the ring was all there was to do
-            if (s.guardAt == guard) s.cancel()
+            // a loop's next alarm is set once this has the lock. Any other: nothing planned since, the ring was all there was to
+            // do. A loop's guard is never taken here: without it a round the sleep cut short would have no alarm left
+            if (!s.loop && s.guardAt == guard) s.cancel()
         }
     }
 
@@ -154,9 +169,7 @@ class WakeTimer internal constructor(
 ) {
     private val kicks = Channel<Unit>(Channel.CONFLATED)
     private val rings = Channel<Unit>(Channel.CONFLATED)
-    private val waits = MutableStateFlow(0L)
-    private val loops = MutableStateFlow(0)
-    private val slot = wakes.slot(::ring)
+    private val slot = wakes.loopSlot { rings.trySend(Unit) }
 
     /** Ask now (a new sign-in, the network back, *Try again*): ends the wait, unless it is held. */
     fun kick() {
@@ -166,11 +179,9 @@ class WakeTimer internal constructor(
 
     /** The loop's life: nothing wakes the phone for it once [block] ended. */
     suspend fun <T> running(block: suspend () -> T): T {
-        loops.value += 1
         try {
             return block()
         } finally {
-            loops.value -= 1
             slot.cancel()
         }
     }
@@ -187,7 +198,6 @@ class WakeTimer internal constructor(
     ) {
         val until = waitS?.let { elapsed() + it * 1000 } ?: Long.MAX_VALUE
         if (waitS == null) slot.cancel() else slot.plan(waitS * 1000, asleepS?.let { it * 1000 })
-        waits.value += 1
         while (true) {
             if (kicks.tryReceive().isSuccess && !held()) break
             val left = until - elapsed()
@@ -195,12 +205,6 @@ class WakeTimer internal constructor(
             withTimeoutOrNull(minOf(left, TICK_MS)) { rings.receive() } ?: tick()
         }
         slot.started()
-    }
-
-    private suspend fun ring() {
-        val before = waits.value
-        rings.trySend(Unit)
-        combine(waits, loops) { w, l -> w > before || l == 0 }.first { it }
     }
 
     private companion object {

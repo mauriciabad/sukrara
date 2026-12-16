@@ -4,14 +4,23 @@
 package app.mauri.sukrara.core.model.wake
 
 import app.mauri.sukrara.core.testing.SleepingPhone
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 /** Loops that wait between calls, on a phone that sleeps ([SleepingPhone]): when they ask, and how often they wake it. */
 class WakesTest {
@@ -149,5 +158,79 @@ class WakesTest {
             phone.sleep(3600)
             assertEquals(1, rang)
             assertEquals(listOf(420L), phone.rings)
+        }
+
+    /**
+     * The alarm rings in the very moment it is set (CI, 2026-12-16: a ring between the alarm and the count of the wait returned at
+     * once and took the round's alarm away): it holds the phone until the round it started is over.
+     */
+    @Test
+    fun `an alarm that rings as it is set waits for its round`() =
+        runTest(UnconfinedTestDispatcher()) {
+            var nowMs = 0L
+            var alarm: Long? = null
+            var rounds = 0
+            var over: Int? = null
+            lateinit var wakes: Wakes
+            wakes =
+                Wakes({ nowMs }) { inMs ->
+                    alarm = inMs
+                    if (rounds == 1 && inMs == 60_000L) {
+                        nowMs += inMs
+                        backgroundScope.launch {
+                            wakes.rang()
+                            over = rounds
+                        }
+                    }
+                }
+            val timer = wakes.timer()
+            backgroundScope.launch {
+                timer.running {
+                    while (true) {
+                        delay(500)
+                        rounds++
+                        timer.await(60)
+                    }
+                }
+            }
+            advanceTimeBy(700)
+            assertEquals("the round is running: guarded, not over", Wakes.GUARD_MS to null, alarm to over)
+            advanceTimeBy(1_300)
+            assertEquals("over with its round, the next alarm set", 60_000L to 2, alarm to over)
+        }
+
+    /**
+     * The alarm rings the moment it is set, on another thread than the loop's, thousands of times (CI, 2026-12-16: a ring
+     * between the alarm and the count of the wait returned at once): it always holds the phone until the round it started is over
+     * and the next alarm is set.
+     */
+    @Test
+    fun `an alarm that rings as it is set waits for its round, on real threads`() =
+        runBlocking {
+            val nowMs = AtomicLong(0)
+            val alarm = AtomicReference<Long?>(null)
+            val rounds = AtomicInteger(0)
+            val wakes = Wakes(nowMs::get) { alarm.set(it) }
+            val timer = wakes.timer()
+            val loop =
+                launch(Dispatchers.Default) {
+                    timer.running {
+                        while (true) {
+                            rounds.incrementAndGet()
+                            timer.await(60)
+                        }
+                    }
+                }
+            withContext(Dispatchers.IO) {
+                while (alarm.get() != 60_000L) Thread.onSpinWait()
+                repeat(5_000) { i ->
+                    val before = rounds.get()
+                    nowMs.addAndGet(60_000)
+                    withTimeout(10_000) { wakes.rang() }
+                    assertEquals("ring $i: its round ran", before + 1, rounds.get())
+                    assertEquals("ring $i: the next alarm is set", 60_000L, alarm.get())
+                }
+            }
+            loop.cancel()
         }
 }

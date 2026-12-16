@@ -8,8 +8,6 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.wake.SleepPoll
 import app.mauri.sukrara.core.model.wake.Wakes
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -21,9 +19,8 @@ internal class CareLinkTimer(
     private val clock: Clock,
     wakes: Wakes,
 ) {
-    private val slot = wakes.slot(::wake)
+    private val slot = wakes.loopSlot(::wake)
     private val poke = Channel<Unit>(Channel.CONFLATED)
-    private val rounds = MutableStateFlow(0L)
 
     // all under this object's lock
     private var plannedS = NEVER
@@ -86,7 +83,8 @@ internal class CareLinkTimer(
 
     /** Brings the planned call forward to the newest news after the last call; false = it stays. */
     private fun move(): Boolean {
-        if (!movable || plannedS == NEVER || seenS <= lastS) return false
+        // a round on its way has it all; moved now, the ring that started it would take it for over
+        if (now || !movable || plannedS == NEVER || seenS <= lastS) return false
         val at = CareLinkPoll.news(seenS, lastS, plannedS)
         if (at >= plannedS) return false
         plannedS = at
@@ -137,7 +135,6 @@ internal class CareLinkTimer(
             }
             if (!move()) alarm(plannedS.takeIf { it != NEVER })
         }
-        rounds.value += 1
     }
 
     /** Waits for the next round's time; [tick] every [TICK_MS] awake. */
@@ -154,12 +151,10 @@ internal class CareLinkTimer(
         }
     }
 
-    /** The alarm rang: the round it was set for runs (also when the wall clock moved), and this returns when it ended. */
-    private suspend fun wake() {
-        val before = rounds.value
+    /** The alarm rang: the round it was set for runs (also when the wall clock moved). */
+    private fun wake() {
         synchronized(this) { if (plannedS != NEVER) now = true }
         poke.trySend(Unit)
-        rounds.first { it > before }
     }
 
     /** The channel stopped: nothing wakes the phone for it. */
@@ -169,7 +164,6 @@ internal class CareLinkTimer(
             movable = false
             alarm(null)
         }
-        rounds.value += 1
     }
 
     private companion object {
