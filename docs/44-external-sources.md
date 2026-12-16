@@ -1304,8 +1304,8 @@ and without it the low alarm is late. It is never used for the uploads, the widg
 
 **Measured** on an emulator that really suspends (Android 17, the fake LibreLinkUp, forced deep Doze, no battery exemption, nothing
 touching it): asleep 1,526 of 1,555 s, 10 wake-ups for the source, none for the health check, 11 calls: 1 to 3 min apart while the
-glucose was near the low alert's limit, 4 min after that. One reached the fake a minute late, after a first try at the wake-up that
-didn't. The build before, the same 25 min: 6 calls, 2 to 6 min apart and growing, none in the last 6 min, where it planned one
+glucose was near the low alert's limit, 4 min after that. One came a minute later than planned (not
+looked into: perhaps a first try before the Wi-Fi was back). The build before, the same 25 min: 6 calls, 2 to 6 min apart and growing, none in the last 6 min, where it planned one
 a minute. A real phone should be worse: this emulator's uptime clock runs on through its sleep and something wakes it every 30 s. The
 full lateness shows in the tests (`SleepingPhone`); a real phone's night is still to be looked at.
 
