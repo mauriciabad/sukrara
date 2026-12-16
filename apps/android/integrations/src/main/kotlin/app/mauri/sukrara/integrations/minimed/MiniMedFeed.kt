@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.minimed
 
 import android.os.Handler
 import android.os.HandlerThread
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.android.asCoroutineDispatcher
@@ -68,6 +69,20 @@ object MiniMedFeed {
     private val thread: HandlerThread by lazy { HandlerThread("minimed").apply { start() } }
 
     val handler: Handler by lazy { Handler(thread.looper) }
+
+    /**
+     * Runs [work] (one post, one removal) on MiniMed's looper. One that fails is noted and the next one goes on: an error
+     * thrown on a looper ends the process, at every post again while MiniMed's notification shows (#315).
+     */
+    fun post(work: () -> Unit) {
+        handler.post {
+            try {
+                work()
+            } catch (e: Throwable) {
+                Survived.report("minimed post", e)
+            }
+        }
+    }
 
     val dispatcher: CoroutineDispatcher by lazy { handler.asCoroutineDispatcher("minimed") }
 }

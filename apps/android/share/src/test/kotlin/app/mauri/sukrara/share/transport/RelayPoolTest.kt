@@ -393,4 +393,44 @@ class RelayPoolTest {
             )
             p.close()
         }
+
+    /** #315: a socket that fails while it is opened or written to is replaced; what was asked and unsent goes again. */
+    @Test fun aConnectionThatFailsStartsOver() =
+        runTest {
+            var opened = 0
+            val pool =
+                RelayPool(
+                    listOf("wss://a.example"),
+                    { identity },
+                    crypto,
+                    { _, onEvent ->
+                        opened++
+                        if (opened == 1) error("no socket")
+                        if (opened == 2) {
+                            object : RelaySocket {
+                                override fun send(text: String): Boolean = error("broken pipe")
+
+                                override fun cancel() = Unit
+                            }
+                        } else {
+                            FakeSocket(onEvent).also { sockets += it }
+                        }
+                    },
+                    StandardTestDispatcher(testScheduler),
+                    { 1_000L },
+                    jitter = { 1.0 },
+                )
+            pool.subscribe("inbox", listOf(RelayFilter(kinds = listOf(Wire.KIND_WRAP), p = listOf(identity.public.hex))))
+            pool.start()
+            runCurrent()
+            assertFalse(
+                pool.status.value
+                    .getValue("wss://a.example")
+                    .connected,
+            )
+            advanceTimeBy(30_000)
+            assertEquals(3, opened)
+            assertTrue(sockets.single().sent.any { it.startsWith("[\"REQ\",\"inbox\"") })
+            pool.close()
+        }
 }

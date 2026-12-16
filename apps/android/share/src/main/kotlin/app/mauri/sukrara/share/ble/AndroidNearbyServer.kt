@@ -27,6 +27,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelUuid
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.protocol.NostrCrypto
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.ble.BleUuids
@@ -37,7 +38,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 /**
  * The wearer's GATT server + advertiser for nearby followers (ogs-ble B§2–B§8; the protocol is [NearbyServerCore]).
@@ -94,7 +94,7 @@ class AndroidNearbyServer(
                 receiverOn = true
             }
             enabledJob =
-                scope.launch {
+                scope.keep("bluetooth sharing") {
                     enabled.collect { on ->
                         post {
                             switchOn = on

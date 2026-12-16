@@ -40,6 +40,11 @@ class MonitorServiceLogicTest {
         object : StoppedNotice {
             var shown = 0
             var cancelled = 0
+            var lost = 0
+
+            override fun lost() {
+                lost++
+            }
 
             override fun show() {
                 shown++

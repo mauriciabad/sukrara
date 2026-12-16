@@ -98,6 +98,7 @@ class GattLinkTest {
 
         override fun onNotification(characteristic: UUID, value: ByteArray) {
             calls += "notify ${value.size}"
+            if (value.size == BAD) error("an answer nothing expected")
         }
 
         override fun onRead(characteristic: UUID, value: ByteArray) {
@@ -120,6 +121,11 @@ class GattLinkTest {
         override fun onClosed() {
             calls += "closed"
         }
+    }
+
+    private companion object {
+        /** A notification of this length breaks [FakeDriver]. */
+        const val BAD = 13
     }
 
     private class Statuses : SensorEvents {
@@ -405,5 +411,28 @@ class GattLinkTest {
             runCurrent()
             assertTrue(r.driver.calls.any { it.startsWith("failed operation on") && it.endsWith("133") })
             r.scope.cancel()
+        }
+
+    /** #315: a message the driver fails on drops the link and connects again; every later reading still comes through. */
+    @Test
+    fun aMessageTheDriverFailsOnNeverEndsTheLink() =
+        runTest {
+            val r = Rig(this)
+            r.link.start()
+            runCurrent()
+            r.connectAndDiscover()
+            r.connector.emit(GattEvent.Notification(1, chA, ByteArray(BAD)))
+            runCurrent()
+            assertTrue(
+                r.connector.connections
+                    .first()
+                    .closed,
+            )
+            assertEquals(LinkStatus.WaitingForSensor, r.statuses.all.last())
+            advanceTimeBy(60_000)
+            r.connectAndDiscover()
+            r.connector.emit(GattEvent.Notification(r.connector.current.generation, chA, ByteArray(3)))
+            runCurrent()
+            assertEquals("notify 3", r.driver.calls.last())
         }
 }

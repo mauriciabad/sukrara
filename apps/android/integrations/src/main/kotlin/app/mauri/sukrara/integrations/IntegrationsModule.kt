@@ -30,6 +30,7 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
+import app.mauri.sukrara.core.model.orAgain
 import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
@@ -126,6 +127,7 @@ import app.mauri.sukrara.integrations.tidepool.TidepoolViewModel
 import app.mauri.sukrara.integrations.tidepool.TpState
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -703,34 +705,55 @@ class IntegrationsModule(
             combine(tidepool.settingsFlow, tidepool.signedInKnown) { s, signed -> signed?.let { s.on && it } },
         ) { w, lv, tp -> clinicSet(w, lv, tp) }.distinctUntilChanged()
 
-    suspend fun load() {
-        nightscout.load()
-        nightscoutAccount.load()
-        libreLinkUpAccount.load()
-        careLinkAccount.load()
-        medtrumPump.load()
-        libreView.load()
-        tidepool.load()
-        // a shared export never lingers in the cache
-        ExportViewModel.exportDir(context)
+    /**
+     * Reads what is signed in, each on its own: one that fails is read again in [scope] and never keeps the others (and the
+     * sources' [start]) waiting.
+     */
+    suspend fun load(scope: CoroutineScope) {
+        val signIns =
+            listOf<Pair<String, suspend () -> Unit>>(
+                "carelink" to { careLinkAccount.load() },
+                "nightscout source" to { nightscoutAccount.load() },
+                "librelinkup" to { libreLinkUpAccount.load() },
+                "easyview" to { medtrumPump.load() },
+                "nightscout" to { nightscout.load() },
+                "libreview" to { libreView.load() },
+                "tidepool" to { tidepool.load() },
+                // a shared export never lingers in the cache
+                "exports" to { ExportViewModel.exportDir(context) },
+            )
+        for ((name, load) in signIns) orAgain(scope, "sign-in: $name", load)
     }
 
+    /**
+     * Runs everything for [scope]'s life, each in a scope of its own: whatever of one fails, that one starts over, whole.
+     * The glucose sources are [keep]'s vital work (readings depend on them).
+     */
     fun start(scope: CoroutineScope) {
-        miniMedSource.start(scope)
-        omnipod5.start(scope)
-        careLinkChannel.start(scope)
-        careLinkTreatments.start(scope)
-        nightscout.start(scope)
-        libreView.start(scope)
-        tidepool.start(scope)
-        xdrip.start(scope)
-        nightscoutApi.start(scope)
-        broadcasts.start(scope)
-        healthConnect.start(scope)
-        history.start(scope)
-        fillCareLinkHistory(scope)
         appScope = scope
-        aura.start(scope)
+
+        fun run(
+            name: String,
+            vital: Boolean = false,
+            start: (CoroutineScope) -> Unit,
+        ) = scope.keep(name, vital = vital) {
+            start(this)
+            awaitCancellation()
+        }
+        run("minimed source", vital = true) { miniMedSource.start(it) }
+        run("carelink", vital = true) { careLinkChannel.start(it) }
+        run("carelink entries") { careLinkTreatments.start(it) }
+        run("omnipod 5") { omnipod5.start(it) }
+        run("nightscout") { nightscout.start(it) }
+        run("libreview") { libreView.start(it) }
+        run("tidepool") { tidepool.start(it) }
+        run("xdrip server") { xdrip.start(it) }
+        run("nightscout api") { nightscoutApi.start(it) }
+        run("broadcasts") { broadcasts.start(it) }
+        run("health connect") { healthConnect.start(it) }
+        run("history import") { history.start(it) }
+        run("carelink history") { fillCareLinkHistory(it) }
+        run("garmin") { aura.start(it) }
     }
 
     // MARK: view models (the app's navigation entries create them)

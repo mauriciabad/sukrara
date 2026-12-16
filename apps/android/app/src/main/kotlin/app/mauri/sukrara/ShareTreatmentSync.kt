@@ -4,6 +4,7 @@
 package app.mauri.sukrara
 
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.feature.treatments.TreatmentSync
 import app.mauri.sukrara.feature.treatments.TreatmentWriter
@@ -48,9 +49,10 @@ class ShareTreatmentSync(
                     TreatmentWriter(key = null, throughOutbox = false)
                 }
             }
-        }.stateIn(scope, SharingStarted.Eagerly, TreatmentWriter(key = null, throughOutbox = false))
+        }.keptReading("treatment writer")
+            .stateIn(scope, SharingStarted.Eagerly, TreatmentWriter(key = null, throughOutbox = false))
 
-    private val role = role.stateIn(scope, SharingStarted.Eagerly, null)
+    private val role = role.keptReading("treatment role").stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Hands [record] over without waiting: a save never waits behind a restore or a republish (failures stay in sharing). */
     override suspend fun publish(record: TreatmentRecord) {

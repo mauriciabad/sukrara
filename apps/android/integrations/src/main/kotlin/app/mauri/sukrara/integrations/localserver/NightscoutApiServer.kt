@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -24,7 +25,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -200,7 +200,7 @@ class NightscoutApiServer(
                     } else {
                         combine(wifi, lanPin.data, lanCheck) { w, p, _ -> LanInput(w, p.fingerprint) }
                             // a failing watcher or store reads as "no Wi-Fi" (paused), never as a dead option
-                            .catch { emit(LanInput(null, null)) }
+                            .keptReading("home network") { LanInput(null, null) }
                     }
                 }.collect { input ->
                     try {
@@ -224,7 +224,7 @@ class NightscoutApiServer(
                         // the current person's readings (a person change deletes the others)
                         hourly(WINDOW).flatMapLatest { from -> readings.window(from) }.map { list -> list.asReversed() }
                     }
-                }.catch { emit(emptyList()) }
+                }.keptReading("nightscout api") { emptyList() }
                 .collect { recent = it }
         }
         scope.keep("nightscout api") {
@@ -236,7 +236,7 @@ class NightscoutApiServer(
                     } else {
                         hourly(TREATMENTS_WINDOW).flatMapLatest { from -> treatments.since(from) }
                     }
-                }.catch { emit(emptyList()) }
+                }.keptReading("nightscout api") { emptyList() }
                 .collect { recentTreatments = it }
         }
     }

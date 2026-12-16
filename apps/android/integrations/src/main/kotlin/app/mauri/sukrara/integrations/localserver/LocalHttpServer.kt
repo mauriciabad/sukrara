@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.localserver
 
+import app.mauri.sukrara.core.model.Survived
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -127,6 +128,9 @@ class LocalHttpServer(
         acceptor = null
     }
 
+    /** How a caller is taken (tests make it fail). */
+    internal var accept: (ServerSocket) -> Socket = { it.accept() }
+
     private fun acceptLoop(
         s: ServerSocket,
         p: ThreadPoolExecutor,
@@ -134,9 +138,13 @@ class LocalHttpServer(
         while (!s.isClosed) {
             val c =
                 try {
-                    s.accept()
+                    accept(s)
                 } catch (e: IOException) {
-                    break
+                    if (s.isClosed) break
+                    // not stopped: the phone is out of something for a moment (file handles). Watches and other apps read here
+                    Survived.report("local server", e)
+                    Thread.sleep(ACCEPT_AGAIN_MS)
+                    continue
                 }
             try {
                 p.execute { serve(c) }
@@ -252,6 +260,9 @@ class LocalHttpServer(
         const val MAX_HEAD = 8 * 1024
         const val DEADLINE_MS = 5_000L
         const val STOP_WAIT_MS = 2_000L
+
+        /** After an accept that failed on an open port. */
+        private const val ACCEPT_AGAIN_MS = 1_000L
         private val METHOD = HttpAnswer("405 Method Not Allowed", "", "text/plain")
         private val BAD = HttpAnswer("400 Bad Request", "", "text/plain")
         private val FORBIDDEN = HttpAnswer("403 Forbidden", "", "text/plain")

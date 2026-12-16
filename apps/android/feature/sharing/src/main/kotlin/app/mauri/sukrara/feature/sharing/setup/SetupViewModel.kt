@@ -159,6 +159,8 @@ data class SetupUi(
     val miniMed: MiniMedSetup = MiniMedSetup(),
     /** A follow this phone left whose wearer hasn't been told yet (their name, "" = unknown); null = none. */
     val untold: String? = null,
+    /** Sukrara monitored here and lost what it read (damaged settings): every step says why setup asks again (#315). */
+    val sourceLost: Boolean = false,
     /** The Garmin step's apps: what each gives, its store link (once published), whether a watch has it. */
     val garminApps: List<SetupWatchApp> = emptyList(),
     /** The Garmin step's update notice: a watch app reads another version; null = none. */
@@ -288,9 +290,15 @@ class SetupViewModel(
             m.readiness.readiness,
             combine(mode, alone, shown, connecting) { a, b, c, d -> Where(a, b, c, d) },
             combine(restore, busy, editing, ::Locals),
-            combine(joining, m.pendingInvite, combine(sourceChange, person, ::Pair), combine(rootUi, m.untoldLeave, ::Pair), ::Others),
+            combine(
+                joining,
+                m.pendingInvite,
+                combine(sourceChange, person, ::Pair),
+                combine(rootUi, m.untoldLeave, m.sourceLost, ::Triple),
+                ::Others,
+            ),
         ) { i, readiness, (modeName, aloneName, backTo, waiting), l, (join, invite, pending, rootAndUntold) ->
-            val (root, untold) = rootAndUntold
+            val (root, untold, lost) = rootAndUntold
             val (change, picked) = pending
             // opened from home: nothing until the walk-or-finish decision is made (no step flashes, no early "over")
             val mode = modeName?.let(Mode::valueOf) ?: return@combine null
@@ -345,6 +353,7 @@ class SetupViewModel(
                 connecting = waiting?.let(::specOf),
                 root = root,
                 untold = untold,
+                sourceLost = lost,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -1265,7 +1274,7 @@ class SetupViewModel(
         val join: JoinUi,
         val invite: String?,
         val change: Pair<SourceChange?, String?>,
-        val root: Pair<RootUi, String?>,
+        val root: Triple<RootUi, String?, Boolean>,
     )
 
     /** Where setup is: the mode, the step shown alone, the walk's Back target, the source waiting to connect. */

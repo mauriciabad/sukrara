@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.share.transport
 
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.protocol.KeyPair
 import app.mauri.sukrara.protocol.NostrCrypto
 import app.mauri.sukrara.protocol.RelayOk
@@ -36,6 +37,8 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Reconnect delays: 2 s doubling to 5 min, each scaled by a random 50–100 % so many phones don't reconnect in the same
@@ -198,7 +201,21 @@ class RelayPool(
 
     private fun launchRelay(url: String) {
         lateinit var connection: Connection
-        connection = Connection(scope.launch { run(url, connection) })
+        // a follower's readings and the wearer's followers come and go through it: a connection that fails in any way
+        // starts over, its socket closed, what was subscribed and unsent going again ([resend])
+        connection =
+            Connection(
+                scope.keep("relay", first = RESTART_FIRST, most = RESTART_MOST) {
+                    try {
+                        run(url, connection)
+                    } finally {
+                        connection.socket?.cancel()
+                        connection.socket = null
+                        connection.open = false
+                        setStatus(url, RelayStatus(connected = false, lastError = "failed"))
+                    }
+                },
+            )
         connections[url] = connection
     }
 
@@ -346,7 +363,9 @@ class RelayPool(
         outbox.values.forEach { (ev, _) -> socket.send(eventMessage(ev)) }
     }
 
-    private fun broadcast(text: String) = connections.values.forEach { it.socket?.send(text) }
+    /** To every open socket; one that fails is closed, and its next connection gets everything ([resend]). */
+    private fun broadcast(text: String) =
+        connections.values.forEach { c -> runCatching { c.socket?.send(text) }.onFailure { c.socket?.cancel() } }
 
     private fun setStatus(url: String, s: RelayStatus) = _status.update { it + (url to s) }
 
@@ -369,6 +388,10 @@ class RelayPool(
         private const val KIND_AUTH = 22242
         private const val OUTBOX_SECONDS = 3600L
         private const val INBOUND_BUFFER = 1024
+
+        /** A connection whose handling failed (not its relay: that is [backoff]'s) starts over after this, then slower. */
+        private val RESTART_FIRST = 2.seconds
+        private val RESTART_MOST = 1.minutes
 
         /** Socket events waiting for [run]; more than this means the relay floods us and its socket is dropped. */
         const val INBOUND_QUEUE = 4096

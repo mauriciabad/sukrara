@@ -13,6 +13,8 @@ import android.provider.Settings
 import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.integrations.healthconnect.HcStatus
 import app.mauri.sukrara.integrations.healthconnect.PlatformHealth
 import app.mauri.sukrara.integrations.localserver.LanState
@@ -89,13 +91,14 @@ class AppFeatureChecks(
                     if (r != null) homeNetwork.state() else flowOf(LanState.Off),
                 ) { s, fo, hc, lan -> FeatureChecks.blocked(FeatureFacts(r, s, fo, hc, lan)) }
             }.distinctUntilChanged()
+            .keptReading("blocked features")
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** The role as last read: [refresh] wakes only what it has. */
     @Volatile private var current: SourceSpec? = null
 
     init {
-        scope.launch { role.collect { current = it } }
+        scope.keep("blocked features") { role.collect { current = it } }
     }
 
     override fun refresh() {

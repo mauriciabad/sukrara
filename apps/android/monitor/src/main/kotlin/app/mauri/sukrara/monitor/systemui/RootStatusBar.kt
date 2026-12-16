@@ -40,7 +40,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
@@ -149,7 +148,6 @@ class RootStatusBar(
             ) { s, (p, lock), (bands, unit, arrows), a, beside ->
                 Input(s, p, bands, a.granted, unit, lock, a.module, arrows, beside)
             }.conflate()
-                .catch { Log.w(TAG, "inputs failed: ${it.javaClass.simpleName}") }
                 .collect {
                     // a failure here must never take the app down or stop the next update
                     try {

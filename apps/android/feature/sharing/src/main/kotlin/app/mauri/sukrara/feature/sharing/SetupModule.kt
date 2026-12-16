@@ -226,6 +226,8 @@ class SetupModule(
      * unknown), null = none; setup says so until it goes (PROTOCOL-v2 "Leave").
      */
     val untoldLeave: Flow<String?> = flowOf(null),
+    /** Sukrara monitored here and its damaged settings lost what: setup says why it is asking again (#315). */
+    val sourceLost: Flow<Boolean> = flowOf(false),
 ) {
     /** Root as setup's facts see it ([SetupFacts.root]): Sukrara has root. */
     val rootGranted: Flow<Boolean> by lazy { systemAccess.state.map { it.granted }.distinctUntilChanged() }

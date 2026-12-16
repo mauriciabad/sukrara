@@ -2954,10 +2954,24 @@ storage fails, Sukrara opens, shows every new reading and rings as always, from 
 Home's banner *Your phone's storage is full* (*Sukrara can't save new readings. Alerts still work, but what isn't saved is
 lost if the phone restarts.*) → *Free up space* (Android's own page); *Sukrara can't save on this phone* when there is space
 but storage refuses. It ranks right after *Monitoring stopped*, can't be dismissed, and goes by itself within half a minute
-of there being room: what waited (readings, settings, the alerts' state) is saved then. The history and older days may
+of there being room: what waited (readings, settings, the alerts' state) is saved then. A treatment the
+phone can't store is kept as the dialog's draft: *Treatment not saved* offers it again. The history and older days may
 be missing from the card meanwhile.
 *States and exits*: *saving* → storage full → *not saving* (the banner) → free space → *saving* (by itself). Restarted
 while not saving: the readings since it began are gone from this phone (the source's own backfill brings back what it has).
+
+**Sukrara isn't monitoring** (Android, #315): when both stored copies of whose glucose Sukrara reads are damaged and
+nothing else on the phone says it (a paired sensor, a follow, its own readings do; an online source's readings could be
+anyone's), monitoring can't start. The notification *Sukrara isn't monitoring* · *Its settings were damaged, so it no longer
+knows whose glucose to read. No alerts will ring until you set it up again.* comes without opening the app, again at every
+start of the process, and opens setup, which says the same above every step until a source is chosen. The history stays.
+*States and exits*: *not monitoring* → choose whose glucose and where from → *monitoring* (the notification goes). Before,
+the app went quiet: no notification, and setup from its first page without a word.
+
+**Work that keeps failing** (Android, #315): what readings, alerts and followers depend on starts over by itself after any
+failure; when that doesn't mend it (3 times in a row), the alert checklist's *Alert delivery* is missing: home's *Alerts may
+not ring* with *Copy report*, until it has worked for a minute. docs/ARCHITECTURE.md "Nothing stored ends the process" lists
+each piece of work, and what the person sees while it fails.
 
 **What stopped Sukrara** (Android, #315, `CrashRecord`): the last 3 crashes, failures survived in the background and
 Android's reasons for the last ends are kept on the phone as text, with no page and no sending (#312 builds on it; how to

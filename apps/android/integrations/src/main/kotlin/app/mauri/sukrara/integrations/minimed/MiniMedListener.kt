@@ -50,7 +50,7 @@ class MiniMedListener : NotificationListenerService() {
             ) {
                 val pkg = intent.data?.schemeSpecificPart ?: return
                 if (pkg !in MiniMedApp.packages) return
-                MiniMedFeed.handler.post {
+                MiniMedFeed.post {
                     res = null
                     MiniMedFeed.receiver?.updated(pkg)
                 }
@@ -82,9 +82,9 @@ class MiniMedListener : NotificationListenerService() {
             now.forEach(::handle)
             // after the posts above (one looper, in order): an alert that went while unbound is over
             val keys = now.filter { it.packageName in MiniMedApp.packages && !it.isOngoing }.map { it.key }.toSet()
-            MiniMedFeed.handler.post { MiniMedFeed.receiver?.alertsShowing(keys) }
+            MiniMedFeed.post { MiniMedFeed.receiver?.alertsShowing(keys) }
             val pods = now.filter { Omnipod5App.reads(it.packageName, it.notification.channelId) }.map { it.key }.toSet()
-            MiniMedFeed.handler.post { Omnipod5Feed.receiver?.showing(pods) }
+            MiniMedFeed.post { Omnipod5Feed.receiver?.showing(pods) }
         }
         MiniMedFeed.reread?.invoke()
     }
@@ -109,18 +109,18 @@ class MiniMedListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (Omnipod5App.reads(sbn.packageName, sbn.notification.channelId)) {
             val key = sbn.key
-            MiniMedFeed.handler.post { Omnipod5Feed.receiver?.removed(key) }
+            MiniMedFeed.post { Omnipod5Feed.receiver?.removed(key) }
             return
         }
         if (sbn.packageName !in MiniMedApp.packages) return
         if (!sbn.isOngoing) {
             val key = sbn.key
-            MiniMedFeed.handler.post { MiniMedFeed.receiver?.alertRemoved(key) }
+            MiniMedFeed.post { MiniMedFeed.receiver?.alertRemoved(key) }
             return
         }
         val pkg = sbn.packageName
         if (!(sbn.notification.channelId ?: "").startsWith(MiniMedVocabulary.STATUS_CHANNEL)) return
-        MiniMedFeed.handler.post { MiniMedFeed.receiver?.removed(pkg) }
+        MiniMedFeed.post { MiniMedFeed.receiver?.removed(pkg) }
     }
 
     private fun handle(sbn: StatusBarNotification) {
@@ -131,7 +131,7 @@ class MiniMedListener : NotificationListenerService() {
         val ongoing = sbn.isOngoing
         val key = sbn.key
         val at = Instant.ofEpochMilli(sbn.postTime)
-        MiniMedFeed.handler.post {
+        MiniMedFeed.post {
             val receiver = MiniMedFeed.receiver ?: return@post
             if (!MiniMedApp.trusted(packageManager, pkg)) {
                 // an untrusted alert is never read; only the status post says so
@@ -169,7 +169,7 @@ class MiniMedListener : NotificationListenerService() {
             )
         val pkg = sbn.packageName
         val key = sbn.key
-        MiniMedFeed.handler.post { Omnipod5Feed.receiver?.posted(pkg, key, post) }
+        MiniMedFeed.post { Omnipod5Feed.receiver?.posted(pkg, key, post) }
     }
 
     /** MiniMed's resources, for its view ids' names in the diagnostic line (MiniMed's looper only). */

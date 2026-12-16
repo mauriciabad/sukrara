@@ -11,8 +11,11 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpHub
 import app.mauri.sukrara.core.model.pump.PumpSource
+import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -35,12 +38,14 @@ import app.mauri.sukrara.monitor.service.Readiness
 import app.mauri.sukrara.monitor.systemui.SystemUiRoot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -88,6 +93,8 @@ class MonitorModule(
      * it speaks, null while it doesn't. Read only while the glucose is yours (her phone runs her pump).
      */
     val phonePumps: Flow<PumpSource?> = emptyFlow(),
+    /** What this phone read is lost (both copies of the source damaged): the starter says that nothing is monitored. */
+    sourceLost: () -> Boolean = { false },
 ) {
     val hubImpl = GlucoseHubImpl(scope, dispatchers, clock, readings, record, spec)
 
@@ -101,7 +108,11 @@ class MonitorModule(
     private val glucoseHistory = GlucoseHistory(clock, readings, hubImpl.state.map { it.recent }, historyChanges, rawReadings, historyOpen)
 
     /** One read of the stored days, shared by [storedHistory] and [olderHistory]. */
-    private val storedReads = glucoseHistory.reads.shareIn(scope, SharingStarted.WhileSubscribed(HISTORY_STOP_MS), replay = 1)
+    private val storedReads =
+        glucoseHistory.reads
+            .keptReading(
+                "stored days",
+            ).shareIn(scope, SharingStarted.WhileSubscribed(HISTORY_STOP_MS), replay = 1)
 
     /**
      * The last 31 days before the live window (home's scroll and zoom, the multi-day slots), re-read hourly: a surface
@@ -128,6 +139,7 @@ class MonitorModule(
             notice = AndroidStoppedNotice(context),
             log = { android.util.Log.i("Sukrara.monitor", it) },
             spec = { spec.first() },
+            sourceLost = sourceLost,
         )
 
     val healthCheck = HealthCheck(alarms, starter)
@@ -190,11 +202,33 @@ class MonitorModule(
      * it also runs before the first unlock after a restart (the wearer's phone monitors then, #160).
      */
     suspend fun ready() {
-        Channels.create(context)
-        hubImpl.start()
-        pumpHubImpl.start()
+        // the hub whatever the channels do: called again after a failure, it starts once
+        val channels = runCatching { Channels.create(context) }
+        hubs
         // starters must see the real source from disk, not the initial "setup not done"
         hubImpl.awaitInputs()
+        channels.getOrThrow()
+    }
+
+    private val hubs by lazy {
+        hubImpl.start()
+        pumpHubImpl.start()
+    }
+
+    /**
+     * Reads [source] into the glucose hub until cancelled, and beside it the pumps that come with it: the source's own
+     * (Nightscout) and, for [yours], a pump app on this phone. A pump that fails starts over by itself: the glucose beside
+     * it never stops for it (#315).
+     */
+    suspend fun read(
+        source: ReadingSource,
+        yours: Boolean,
+    ) = coroutineScope {
+        (source as? PumpSourcing)?.let { ps ->
+            keep("source pump") { ps.pumps.collectLatest { p -> p?.let { pumpHub.attach(it) } } }
+        }
+        if (yours) keep("phone pump") { phonePumps.collectLatest { p -> p?.let { pumpHub.attach(it) } } }
+        hubImpl.attach(source)
     }
 
     /**

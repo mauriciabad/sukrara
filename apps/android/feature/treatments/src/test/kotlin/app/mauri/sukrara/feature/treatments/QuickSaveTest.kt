@@ -7,6 +7,8 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
@@ -23,6 +25,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -135,4 +138,32 @@ class QuickSaveTest {
         assertNull(TreatmentDraft.of(TreatmentFormState(), t0))
         assertTrue(!TreatmentDraft.EMPTY.offered(t0))
     }
+
+    /** #315: alerts and followers go by a dose: one the phone couldn't store is offered again, never quietly gone. */
+    @Test fun aSaveThePhoneRefusesIsOfferedAgain() =
+        runTest {
+            val full =
+                object : TreatmentsRepository by repo {
+                    override suspend fun upsertIfNewer(record: TreatmentRecord) = throw IOException("disk full")
+
+                    override suspend fun replace(record: TreatmentRecord) = throw IOException("disk full")
+                }
+            val m =
+                TreatmentsModule(
+                    full,
+                    LocalTreatmentSync(),
+                    clock,
+                    glucose,
+                    InMemorySettingsRepository(),
+                    CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+                    hints,
+                    drafts = drafts,
+                    draftNotice = notice,
+                )
+            assertNotNull(m.save(listOf(NewEntry(TreatmentKind.RapidInsulin, 4.5, "Pasta"), NewEntry(TreatmentKind.Carbs, 30.0)), null))
+            assertEquals(listOf("show:"), notices)
+            val draft = m.draft()!!
+            assertEquals(listOf("4.5", "30", "Pasta"), listOf(draft.rapid, draft.carbs, draft.note))
+            assertEquals(t0, draft.at)
+        }
 }

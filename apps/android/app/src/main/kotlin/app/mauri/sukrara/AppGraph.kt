@@ -47,6 +47,7 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.orAgain
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PartKind
@@ -562,7 +563,8 @@ class AppGraph(
                 // a change, not the first read at start
                 if (read && spec.first()?.kind == SourceKind.PhoneApp) sensor.source.retry()
                 read = true
-            }.stateIn(scope, SharingStarted.Eagerly, SensorTiming.DEFAULT_WEAR_MIN)
+            }.keptReading("sensor wear")
+            .stateIn(scope, SharingStarted.Eagerly, SensorTiming.DEFAULT_WEAR_MIN)
     }
 
     val monitor: MonitorModule by lazy {
@@ -613,6 +615,7 @@ class AppGraph(
             historyOpen = unlocked,
             rawReadings = hubReadings,
             phonePumps = AapsFeed.pumps,
+            sourceLost = { data.sourceLost },
         )
     }
 
@@ -657,11 +660,11 @@ class AppGraph(
                 object : AlertEventSink {
                     override fun publish(event: AlertEvent) {
                         if (unlocked.value) {
-                            scope.launch {
-                                runCatching {
-                                    shareOwner.ownerEngine.publishAlert(
-                                        AlertCodec.decode(AlertEvent.encode(event)),
-                                    )
+                            // a follower's phone rings by it: tried again while it is still news, and told if it can't go
+                            val by = clock.now() + ALERT_NEWS
+                            scope.keep("alert to followers", vital = true) {
+                                if (clock.now().isBefore(by)) {
+                                    shareOwner.ownerEngine.publishAlert(AlertCodec.decode(AlertEvent.encode(event)))
                                 }
                             }
                         }
@@ -1231,6 +1234,7 @@ class AppGraph(
             },
             link = link,
             untoldLeave = untoldLeave,
+            sourceLost = combine(data.sourceLosses, spec) { lost, s -> lost && s == null }.distinctUntilChanged(),
         )
     }
 
@@ -1409,7 +1413,7 @@ class AppGraph(
         val sender = follower.leaves ?: return
         val info = NotificationGroups.Group.INFO
         val untold = LeaveNotifications(app, Channels.REQUESTS, info.key)
-        scope.launch {
+        scope.keep("leaving a follow") {
             sender.resume()
             sender.outbox.map { it.untold?.wearer }.distinctUntilChanged().collectLatest { wearer ->
                 if (wearer == null) {
@@ -2041,14 +2045,14 @@ class AppGraph(
      */
     val monitorReady: Deferred<Unit> =
         scope.async(dispatchers.io, CoroutineStart.LAZY) {
-            step("source") { source.heal() }
+            must("source") { source.heal() }
             // never left undecided: [spec] waits for it
             try {
-                step("infer") { inferSource() }
+                must("infer") { inferSource() }
             } finally {
                 if (inferred.value == null) inferred.value = Inferred(null)
             }
-            step("monitor") { monitor.ready() }
+            must("monitor", late = { startMonitoring(StartReason.App) }) { monitor.ready() }
         }
 
     /**
@@ -2081,7 +2085,8 @@ class AppGraph(
      */
     suspend fun onUnlocked() {
         if (!userUnlocked()) return
-        data.unlock()
+        // everything that waits for the unlock hangs on it
+        must("unlock") { data.unlock() }
     }
 
     /**
@@ -2091,24 +2096,24 @@ class AppGraph(
     val ready: Deferred<Unit> =
         scope.async(dispatchers.io, CoroutineStart.LAZY) {
             unlocked.first { it }
-            // a step that fails is logged and the next one still runs: a damaged database must not keep the hub
-            // (and so the service, the notification and the alerts) from starting
+            // a step that fails is noted and the next one still runs: a damaged database must not keep the hub (and so the
+            // service, the notification and the alerts) from starting. What readings, alerts or followers depend on
+            // ([must]) is tried again in the background until it works, never left out until the next start (#315)
             step("data") { data.ready() }
             // readings a process that died before the unlock left in device-protected storage go into the history
-            step("unlock") { data.unlock() }
+            must("unlock") { data.unlock() }
             // a version change replaced the database with an empty one: Import history is offered again
             step("history") { if (data.databaseReplaced.value) setup.offerHistoryAgain() }
             // the pump stores: the sources attached when the app last ran replay, what came before the unlock is stored
-            step("pump") { monitor.pumpHubImpl.open(data.pumpStore) }
+            must("pump") { monitor.pumpHubImpl.open(data.pumpStore) }
             monitorReady.await()
             // the follow and the setup record are readable now: what an unanswered install reads is decided again
-            step("infer") { inferSource() }
-            step("monitor") { monitor.readyUnlocked() }
-            step("widgets") { widgets.start() }
-            step("integrations") {
-                integrations.load()
-                integrations.start(scope)
-            }
+            must("infer") { inferSource() }
+            sourceLost()
+            step("root") { monitor.readyUnlocked() }
+            must("widgets") { widgets.start() }
+            must("sign-ins") { integrations.load(scope) }
+            step("integrations") { integrations.start(scope) }
             // the MiniMed source's pump feeds the pump hub while MiniMed is the source (docs/54 I2); leaving it detaches
             // it (its stored rows stay as history until a change of whose glucose)
             step("minimed pump") {
@@ -2231,9 +2236,9 @@ class AppGraph(
             step("settingsFrom") { scope.keep("settingsFrom") { followerSettings.keepAlertSource() } }
             // sharing runs while this phone reads your glucose first-hand (needs an identity: created / restored in
             // Settings › Sharing)
-            step("share") { scope.keep("share") { shareOwner.ownerEngine.followSource(spec, scope) } }
-            step("follower") {
-                follower.engine.load()
+            step("share") { scope.keep("share", vital = true) { shareOwner.ownerEngine.followSource(spec, scope) } }
+            must("follower", late = { startMonitoring(StartReason.App) }) { follower.engine.load() }
+            step("follows") {
                 followFoundBehind()
                 // a `leave` a previous run couldn't send goes now (and its notification while it waits)
                 followUntoldLeaves()
@@ -2353,6 +2358,21 @@ class AppGraph(
             .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
     }
 
+    /**
+     * Both copies of whose glucose and where from were damaged and nothing else says it ([inferSource]): this phone
+     * monitored and doesn't any more. The notification says so at once, at every start of the process, whether or not the
+     * app is opened; setup says it above its steps.
+     */
+    private suspend fun sourceLost() =
+        step("lost source") { if (data.sourceLost && spec.first() == null) monitor.starter.start(StartReason.App) }
+
+    /** A step of the start that readings, alerts or followers depend on ([orAgain]); [late] = what waited for it. */
+    private suspend fun must(
+        name: String,
+        late: suspend () -> Unit = {},
+        load: suspend () -> Unit,
+    ) = orAgain(scope, "start: $name", load, vital = true, late = late)
+
     private suspend fun step(
         name: String,
         load: suspend () -> Unit,
@@ -2389,6 +2409,8 @@ class AppGraph(
     data class SpecLoad(val spec: SourceSpec?)
 
     private companion object {
+        /** An alert event for the followers that couldn't go is no news after this. */
+        val ALERT_NEWS: Duration = Duration.ofMinutes(5)
         val TREATMENTS_WINDOW: Duration = Duration.ofHours(25)
 
         /** A config nobody draws with stops being read after this (a screen rotation keeps it). */

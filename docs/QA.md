@@ -473,6 +473,9 @@ a tap on it opens its dialog.
       deleted), open: *Some saved data was damaged* → Review says how many entries came back; the older days are there.
 - [ ] Damaged settings, state files (`files/state/`, `datastore/`), `pump.db`, `no_backup/androidx.work.workdb` and Glance's
       `files/datastore/GlanceAppWidgetManager-*`, one at a time, then with the phone full too.
+- [ ] Both `source.json` and `source-backup.json` damaged (device-protected `files/state/`), MiniMed or Nightscout the source, the
+      phone restarted and the app not opened: *Sukrara isn't monitoring* comes; a tap opens setup, which says why; choose the
+      source again → the notification goes, the glucose is back, the history was never gone.
 - [ ] A pump row from the year 2000: `sqlite3 pump.db "insert into delivery(source,start,kind,why)
       values('minimed',946684800,'suspended','low')"`: opens at once, memory stays low.
 - [ ] `adb shell am crash app.mauri.sukrara`: monitoring is back by itself within a minute; `files/crash/crash-*.txt`

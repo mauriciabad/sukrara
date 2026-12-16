@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.AppUpdates
 import app.mauri.sukrara.core.model.UpdateFailure
 import app.mauri.sukrara.core.model.UpdateRelease
 import app.mauri.sukrara.core.model.UpdateState
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import kotlinx.coroutines.CancellationException
@@ -109,7 +110,7 @@ class UpdateModule(
 
     /** At app start: once the phone is unlocked, the daily check follows its switch. */
     fun start() {
-        ports.scope.launch {
+        ports.scope.keep("updates") {
             ports.unlocked()
             if (ports.checkAtStart) runCatching { UpdateWork.checkNow(ctx) }
             ports.settings

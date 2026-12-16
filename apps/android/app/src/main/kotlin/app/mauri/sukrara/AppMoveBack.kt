@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.feature.sensor.move.KeepHerePort
 import app.mauri.sukrara.feature.sensor.move.KeepHereUi
@@ -113,7 +114,7 @@ class AppMoveBack(
 
     fun start() {
         // the scan row: the sensor's link while it waits (Sukrara is off it: any link is the Libre app's)
-        scope.launch {
+        scope.keep("move back") {
             store.data
                 .map { r -> r.address.takeIf { r.at > 0 && r.scannedAt == 0L && it.isNotEmpty() } }
                 .distinctUntilChanged()
@@ -129,9 +130,9 @@ class AppMoveBack(
                 }
         }
         // LibreLinkUp's newest reading: the Libre app scanned (another phone), signed in, uploads again
-        scope.launch { lluNewest.collect { newest -> advance(null, newest?.epochSecond) } }
+        scope.keep("move back") { lluNewest.collect { newest -> advance(null, newest?.epochSecond) } }
         // the way back ends when Sukrara reads a sensor again; LibreLinkUp chosen later adds its row
-        scope.launch {
+        scope.keep("move back") {
             combine(spec, glucose.map { it.latest }.distinctUntilChanged()) { s, latest -> s to latest }.collect { (s, latest) ->
                 val r = store.data.first()
                 if (r.at == 0L) return@collect

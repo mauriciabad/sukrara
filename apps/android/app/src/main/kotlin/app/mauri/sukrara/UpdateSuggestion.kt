@@ -5,6 +5,7 @@ package app.mauri.sukrara
 
 import app.mauri.sukrara.core.data.settings.UpdateSettings
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.feature.home.banners.BannerKind
@@ -77,7 +78,7 @@ class UpdateSuggestion(
 
     /** At app start: the switch turned off later (Settings › About, an imported settings file) closes the tip. */
     fun start() {
-        scope.launch { checks.drop(1).filter { !it }.collect { close() } }
+        scope.keep("update tip") { checks.drop(1).filter { !it }.collect { close() } }
     }
 
     private suspend fun close() = memory().update { it.dismiss(BannerKind.TurnOnUpdates, clock.now()) }

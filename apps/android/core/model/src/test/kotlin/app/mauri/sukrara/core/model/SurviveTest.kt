@@ -96,4 +96,46 @@ class SurviveTest {
             assertEquals(listOf(0, 7, 8), stored.keptReading("store") { 0 }.take(3).toList())
             assertEquals(2, noted.size)
         }
+
+    @Test
+    fun `vital work that keeps failing is told, until it works again`() =
+        runTest {
+            var broken = true
+            val job =
+                backgroundScope.keep("glucose hub", vital = true) {
+                    if (broken) throw IOException()
+                    awaitCancellation()
+                }
+            runCurrent()
+            advanceTimeBy(2_500)
+            assertEquals("twice may pass by itself", emptySet<String>(), Struggling.now.value)
+            advanceTimeBy(10_000)
+            assertEquals(setOf("glucose hub"), Struggling.now.value)
+            broken = false
+            advanceTimeBy(31_000)
+            assertEquals("started, not proven yet", setOf("glucose hub"), Struggling.now.value)
+            advanceTimeBy(61_000)
+            assertEquals(emptySet<String>(), Struggling.now.value)
+            assertTrue(job.isActive)
+        }
+
+    @Test
+    fun `work that ended or was cancelled is no longer told`() =
+        runTest {
+            val job = backgroundScope.keep("sharing", vital = true) { throw IOException() }
+            advanceTimeBy(60_000)
+            assertEquals(setOf("sharing"), Struggling.now.value)
+            job.cancelAndJoin()
+            assertEquals(emptySet<String>(), Struggling.now.value)
+        }
+
+    @Test
+    fun `other work that keeps failing is only noted`() =
+        runTest {
+            val job = backgroundScope.keep("tidepool") { throw IOException() }
+            advanceTimeBy(120_000)
+            assertEquals(emptySet<String>(), Struggling.now.value)
+            assertTrue(noted.size > 4)
+            job.cancelAndJoin()
+        }
 }

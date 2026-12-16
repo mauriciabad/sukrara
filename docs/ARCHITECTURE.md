@@ -539,16 +539,41 @@ dated in the year 2000. So:
   have it, and it goes in later. `LiveDao.flow`: a query that fails gives the last value, else none, and runs again.
 - *Long-lived work* is started with `keep(what) { … }` (`:core:model` `Survive.kt`), not `launch`: after a failure it is
   noted and starts over, as at a process start, with a growing wait. A flow that must not fail its collectors ends with
-  `keptReading(what) { fallback }`.
+  `keptReading(what) { fallback }`, never with `.catch { emit(…) }`: that ends the flow, and every later change is missed.
+- *Vital work* (readings, alerts or followers depend on it) is kept with `vital = true`: it waits at most 30 s, and after 3
+  failures in a row it is in `Struggling` until it has worked for a minute, which the alert checklist shows as *Alerts may
+  not ring* with *Copy report*. Parts of the start go through `AppGraph.must` / `orAgain`: the next part never waits for a
+  failed one, and the failed one is tried again instead of being left out until the next start.
 - *The net under everything*: `CrashRecord.install` (first thing in `App.attachBaseContext`) keeps a coroutine nobody
   catches from ending the process; only a thread that dies (the main thread, a library's) is still a crash. It is
-  recorded and Android goes on as always, so the service comes back by itself.
+  recorded and Android goes on as always, so the service comes back by itself. Work that only the net catches has ended
+  quietly, so nothing anyone depends on may be plain `launch`ed for longer than one action:
+
+| Work | If it fails | Meanwhile the person has |
+|---|---|---|
+| The sensor's Bluetooth link (`GattLink`, `SourceManager`) | a message it can't take drops the link and connects again; any other step starts the source over after 30 s | the value with its age, then *No readings from the sensor* and *No data* |
+| The service: source → hub, the notification, the alert runtime | starts over (vital) | *No data* by its own exact alarm (the alert check needs no service); *Alerts may not ring* |
+| A pump beside the glucose (Nightscout's, AAPS's, a followed one) | starts over alone, the glucose goes on | the pump's data struck, then gone |
+| MiniMed's posts, CareLink, each uploader, the local servers, Garmin, Health Connect (`IntegrationsModule.start`) | each in a scope of its own: that one starts over whole | each page's own state; the watch and the widgets show the value's age |
+| The relays (`RelayPool`) and the followed stream (`FollowerEngine`) | the connection starts over, what was asked and unsent goes again | *No readings from the wearer's phone*, *No data* |
+| The wearer's sharing (`OwnerEngine`) | a start that fails half-way stops whole and starts again (vital); an event that fails costs that one | the wearer *Alerts may not ring*; the follower *No data*; a follower's entry stays *Not sent* |
+| An alert event to the followers | tried again for 5 minutes (vital) | as above |
+| Signing in again at start, the pump stores, the hub, the follow, the widgets (`must`) | tried again until it works | the source's own state |
+| The boot and update broadcasts | the 15-minute health check is armed first, so a start that takes too long is tried again | |
+| A damaged history's rows | brought back until done, also after a restart | *Some saved data was damaged* |
+| A widget that can't be drawn | emptied (a tap opens the app), drawn again in a minute | never an old value as if it were now |
+| A treatment that can't be stored | once | the notification *Treatment not saved*, with the entry to save again |
+| One action of the person (a switch, a tip closed, an import, a pairing) | once | the page as it was: they do it again |
+
+- *A phone that lost what it read* (both copies of the source damaged, and nothing else says it) says so at every start of
+  the process: the notification *Sukrara isn't monitoring*, and setup above every step (`DataModule.sourceLost`).
 - *Stored data is bounded work*: what walks over time is cut to what the hub keeps (`PumpFloor`), and pump data that
   can't be worked out leaves a card without its pump (`PumpCard.forCard`), never without the glucose.
 - WorkManager is set up by `App` (`Configuration.Provider`), so its own database failing is noted too; a widget is then
   drawn without it. Glance's widget list is never needed and a damaged one is deleted.
 Tests: `StorageFailureTest`, `RefusingStorageTest` (the whole graph on storage that takes nothing: the glucose arrives, a
-very low rings), `SurviveTest`, `CrashRecordTest`, `PumpFuzzTest`; docs/QA.md Q8 "A phone in trouble".
+very low rings), `WorkGoesOnTest`, `SharingGoesOnTest` (one piece made to fail each), `SurviveTest`, `CrashRecordTest`,
+`PumpFuzzTest`; docs/QA.md Q8 "A phone in trouble".
 
 **What device-protected storage costs (#160).** Android encrypts device-protected storage with a key it holds from the
 boot on, without the screen-lock secret. So the sensor pairing (its Keystore key has no user authentication either),

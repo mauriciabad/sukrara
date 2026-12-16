@@ -118,11 +118,14 @@ class CorruptionLog {
         found.update { it - file }
     }
 
-    private companion object {
-        const val QUARANTINE_MARK = FileStore.QUARANTINE_MARK
-        const val SEEN_MARK = ".seen-"
+    internal companion object {
+        private const val QUARANTINE_MARK = FileStore.QUARANTINE_MARK
+        private const val SEEN_MARK = ".seen-"
+
+        /** Beside a damaged database's copy: its readable rows are back (its content: how many). */
+        const val DONE = "-done"
 
         /** SQLite's files beside a database: kept and named with it, never a problem of their own. */
-        val SIDE = listOf("-wal", "-shm", "-journal")
+        private val SIDE = listOf("-wal", "-shm", "-journal", DONE)
     }
 }

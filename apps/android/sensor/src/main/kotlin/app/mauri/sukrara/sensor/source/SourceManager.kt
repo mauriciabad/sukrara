@@ -9,6 +9,8 @@ import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.Survived
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.sensor.SensorInfo
 import app.mauri.sukrara.sensor.SensorLife
 import app.mauri.sukrara.sensor.SensorProfile
@@ -100,7 +102,32 @@ class SourceManager internal constructor(
         const val RECOVERY_MS = 30_000L
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher + CoroutineExceptionHandler { _, e -> log("sensor task failed: $e") })
+    /**
+     * Where the sensor's work runs. A task of it that fails (a store that refuses, an answer nothing expected) starts the
+     * source over after [RECOVERY_MS]: a reading, a new scan or a saved pairing may hang on it, and nothing else would go
+     * on (#315).
+     */
+    private val scope =
+        CoroutineScope(
+            SupervisorJob() + dispatcher +
+                CoroutineExceptionHandler { _, e ->
+                    log("sensor task failed: ${e.javaClass.simpleName}")
+                    Survived.report("sensor", e)
+                    recover()
+                },
+        )
+    private var recovering: Job? = null
+
+    private fun recover() {
+        if (recovering?.isActive == true) return
+        recovering =
+            scope.launch {
+                interrupted()
+                delay(RECOVERY_MS)
+                retry()
+            }
+    }
+
     private val readingsOut = Channel<List<Reading>>(Channel.UNLIMITED)
     private val restarts = MutableStateFlow(0)
     private val _detail = MutableStateFlow<SensorStatus>(SensorStatus.NotRunning)
@@ -161,7 +188,7 @@ class SourceManager internal constructor(
         if (started != null) return
         probeAtStart = true
         started =
-            scope.launch {
+            scope.keep("sensor source", vital = true) {
                 combine(kind.distinctUntilChanged(), restarts) { k, _ -> k }.collectLatest { k ->
                     resetState()
                     try {
@@ -171,7 +198,8 @@ class SourceManager internal constructor(
                         }
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (e: Exception) {
+                    } catch (e: Throwable) {
+                        Survived.report("sensor source", e)
                         // never leave the person without a source because of an unexpected failure: say so, start again
                         log("source failed: ${e.javaClass.simpleName}")
                         interrupted()

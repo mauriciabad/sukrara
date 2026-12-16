@@ -45,6 +45,9 @@ fun interface ServiceLauncher {
 interface StoppedNotice {
     fun show()
 
+    /** *Sukrara isn't monitoring*: what it read is lost (damaged settings), only the person can say it again. */
+    fun lost()
+
     fun cancel()
 }
 
@@ -66,13 +69,16 @@ class MonitorStarter(
      * answer) its copy could still be the one from before and the boot's start found nothing to monitor.
      */
     private val spec: suspend () -> SourceSpec? = { hub.state.value.spec },
+    /** Whose glucose and where from was stored and is lost (both copies damaged): no source, and not a new install. */
+    private val sourceLost: () -> Boolean = { false },
 ) {
     suspend fun start(reason: StartReason): StartResult {
         val now = readinessNow()
         if (now != Readiness.Ready) {
             // nothing to resume any more: an earlier "stopped" goes away
             if (hub.state.value.service is ServiceState.Stopped) hub.setService(ServiceState.NotRunning)
-            notice.cancel()
+            // a phone that monitored and can't any more must never just go quiet (#315)
+            if (now == null && sourceLost()) notice.lost() else notice.cancel()
             settle(now)
             log("start ($reason): ${StartResult.NotNeeded} (${now ?: "no source"})")
             return StartResult.NotNeeded

@@ -10,10 +10,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
@@ -21,7 +25,6 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 /*
  * Background work that fails never takes the process down (#315). The alarms, the service, the widgets and every store's
@@ -51,35 +54,108 @@ object Survived {
 }
 
 /**
+ * The kept work readings, alerts or followers depend on ([keep] with `vital`) that fails again and again: starting over
+ * doesn't mend it, so the person has to know (home's *Alerts may not ring*, through the alert checklist). Empty = none.
+ */
+object Struggling {
+    private val failing = MutableStateFlow<Set<String>>(emptySet())
+
+    val now: StateFlow<Set<String>> = failing.asStateFlow()
+
+    internal fun add(what: String) = failing.update { it + what }
+
+    internal fun done(what: String) = failing.update { it - what }
+}
+
+/** Failures in a row after which vital work counts as [Struggling]: about 15 s of trying. */
+private const val STRUGGLES = 3
+
+/** Kept work that ran this long after a failure works again. */
+private val SETTLED = 1.minutes
+
+/**
  * Runs [block] for the scope's life: what a plain `launch` does, and again after a failure (a store that can't be read
  * now, an answer nothing expected), first after [first], then slower up to [most], at once quick again after it ran a
  * while. Each failure is noted under [what]. It starts over as at a process start, so only for work that may.
+ *
+ * [vital]: readings, alerts or followers depend on it. It never waits longer than half a minute, and while it keeps
+ * failing the person is told ([Struggling]).
  */
 @Suppress("TooGenericExceptionCaught") // also an OutOfMemoryError: it ends this work for now, not the alarms beside it
 fun CoroutineScope.keep(
     what: String,
     context: CoroutineContext = EmptyCoroutineContext,
+    vital: Boolean = false,
     first: Duration = 2.seconds,
-    most: Duration = 5.minutes,
+    most: Duration = if (vital) 30.seconds else 5.minutes,
     block: suspend CoroutineScope.() -> Unit,
 ): Job =
     launch(context) {
         var wait = first
-        while (true) {
-            val began = TimeSource.Monotonic.markNow()
-            try {
-                coroutineScope(block)
-                return@launch
-            } catch (e: Throwable) {
-                // ended from outside: over. A cancellation from inside alone (a timeout that escaped) is a failure
-                if (e is CancellationException && !currentCoroutineContext().isActive) throw e
-                Survived.report(what, e)
+        var failures = 0
+        try {
+            while (true) {
+                try {
+                    coroutineScope {
+                        val settled =
+                            if (failures == 0) {
+                                null
+                            } else {
+                                launch {
+                                    delay(SETTLED)
+                                    failures = 0
+                                    wait = first
+                                    Struggling.done(what)
+                                }
+                            }
+                        coroutineScope(block)
+                        settled?.cancel()
+                    }
+                    return@launch
+                } catch (e: Throwable) {
+                    // ended from outside: over. A cancellation from inside alone (a timeout that escaped) is a failure
+                    if (e is CancellationException && !currentCoroutineContext().isActive) throw e
+                    Survived.report(what, e)
+                }
+                failures++
+                if (vital && failures >= STRUGGLES) Struggling.add(what)
+                delay(wait)
+                wait = minOf(wait * 2, most)
             }
-            if (began.elapsedNow() > most) wait = first
-            delay(wait)
-            wait = minOf(wait * 2, most)
+        } finally {
+            // it works, or nobody needs it any more
+            if (failures > 0) Struggling.done(what)
         }
     }
+
+/**
+ * Runs [load] now; if it fails, again in [scope] until it works ([keep]), then [late] (what had to wait for it). For the
+ * parts of a start: the next part never waits for a failed one, and none is skipped until the next start (#315).
+ */
+@Suppress("TooGenericExceptionCaught")
+suspend fun orAgain(
+    scope: CoroutineScope,
+    what: String,
+    load: suspend () -> Unit,
+    vital: Boolean = false,
+    late: suspend () -> Unit = {},
+) {
+    try {
+        return load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Survived.report(what, e)
+    }
+    scope.keep(what, vital = vital) {
+        delay(AGAIN)
+        load()
+        late()
+    }
+}
+
+/** How long a failed part of the start waits for its second try. */
+private val AGAIN = 2.seconds
 
 /**
  * [this], collected again [every] after a failure (noted under [what]): a reader of stored data never fails its

@@ -17,6 +17,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -106,5 +108,22 @@ class FollowerPumpTest {
             job.cancel()
             p.start(backgroundScope, pump())
             assertEquals(2, hub.attached.size)
+        }
+
+    /** #315: a hub that fails on the followed pump once has it again by itself. */
+    @Test fun aFailedAttachStartsAgain() =
+        runTest {
+            var tries = 0
+            val p =
+                FollowerPump {
+                    tries++
+                    if (tries == 1) error("hub")
+                    awaitCancellation()
+                }
+            p.start(backgroundScope, pump())
+            runCurrent()
+            assertEquals(1, tries)
+            advanceTimeBy(5_000)
+            assertEquals(2, tries)
         }
 }

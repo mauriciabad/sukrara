@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.widgets
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -11,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
 import android.util.Log
+import android.widget.RemoteViews
 import androidx.datastore.core.CorruptionException
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -124,7 +126,8 @@ class WidgetsModule(
         ready: suspend () -> Unit,
     ) {
         if (appWidgetIds.isEmpty()) return
-        scope.launch {
+        // forgotten, the lock screen's card would never be drawn again: an old value there as if it were now
+        scope.keep("lock widget") {
             ready()
             settings.rememberLock(appWidgetIds)
         }
@@ -138,7 +141,7 @@ class WidgetsModule(
         appWidgetId: Int,
         ready: suspend () -> Unit,
     ) {
-        scope.launch {
+        scope.keep("widget size") {
             ready()
             delay(RESIZE_SETTLE_MS)
             probe.allow(appWidgetId)
@@ -200,7 +203,23 @@ class WidgetsModule(
             .recoverCatching { e ->
                 if (e is CancellationException) throw e
                 AppWidgetManager.getInstance(context).updateAppWidget(id, widget.compose(context, manager.getGlanceIdBy(id)))
+            }.onFailure { if (it !is CancellationException) blank(id) }
+
+    /** Widgets that can't be drawn: empty, a tap opens the app. The picture on them would go on as if it were now (#98). */
+    private fun blank(id: Int) {
+        val empty =
+            RemoteViews(context.packageName, R.layout.widget_probe).apply {
+                val tap = WidgetTap.intent(context, WidgetTap.OpenApp)
+                setOnClickPendingIntent(R.id.probe_root, PendingIntent.getActivity(context, 0, tap, PendingIntent.FLAG_IMMUTABLE))
             }
+        runCatching { AppWidgetManager.getInstance(context).updateAppWidget(id, empty) }
+    }
+
+    /** Every placed widget emptied ([blank]): what they are drawn from failed, so no picture of now can come. */
+    fun blankAll() {
+        val placed = AppWidgetManager.getInstance(context)
+        for (kind in WidgetKind.entries) placed.getAppWidgetIds(ComponentName(context, kind.receiver)).forEach(::blank)
+    }
 
     private companion object {
         const val TAG = "Sukrara.widgets"

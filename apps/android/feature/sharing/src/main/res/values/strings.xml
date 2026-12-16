@@ -35,6 +35,8 @@
     <!-- Setup welcome: what setup will do -->
     <string name="sh_setup_welcome_steps">Choose whose glucose and where it comes from, allow what alerts need, connect it and check your alerts: that is all Sukrara needs. Followers, insulin pens and your history are optional. You can leave any step for later.</string>
     <!-- Setup welcome: the reminder that Sukrara is not a medical device (the same sentence as Settings › About) -->
+    <string name="sh_setup_lost_title">Sukrara isn\'t monitoring</string>
+    <string name="sh_setup_lost_text">Its settings were damaged, so it no longer knows whose glucose to read. No alerts will ring until you choose it here. Your history is still on the phone.</string>
     <string name="sh_setup_not_medical">Sukrara isn\'t a medical device: values can be wrong, late or missing, and alerts may not ring. Check your sensor\'s app or a meter, and ask your doctor, before you decide on a treatment.</string>
     <!-- Setup person step: title (docs/44 Person × Source) -->
     <string name="sh_setup_person_title">Whose glucose will Sukrara show?</string>

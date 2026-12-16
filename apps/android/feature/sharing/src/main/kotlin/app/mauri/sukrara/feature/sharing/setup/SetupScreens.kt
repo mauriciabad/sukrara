@@ -73,6 +73,7 @@ import app.mauri.sukrara.designsystem.alerts.AlertSourcesChoice
 import app.mauri.sukrara.designsystem.alerts.PumpApps
 import app.mauri.sukrara.designsystem.alerts.rememberPumpApp
 import app.mauri.sukrara.designsystem.banner.NoticeCard
+import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
@@ -439,6 +440,14 @@ fun SetupContent(
                     // PROTOCOL-v2 "Leave": the follow this phone left hasn't reached the wearer yet (offline); it goes by
                     // itself once a relay or their phone takes it
                     u.untold?.let { UntoldLeaveNotice(it) }
+                    // this phone monitored and doesn't now: said until a source is chosen
+                    if (u.sourceLost) {
+                        NoticeCard(
+                            stringResource(R.string.sh_setup_lost_text),
+                            title = stringResource(R.string.sh_setup_lost_title),
+                            tone = NoticeTone.Error,
+                        )
+                    }
                     when (s) {
                         SetupStep.Welcome -> {
                             WelcomeStep(actions)

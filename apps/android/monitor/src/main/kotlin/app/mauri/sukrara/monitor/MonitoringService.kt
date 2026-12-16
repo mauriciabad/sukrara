@@ -21,7 +21,6 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keep
-import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.stats.toPoint
@@ -37,7 +36,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -47,7 +45,6 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * The one monitoring foreground service, for both roles (`connectedDevice`: the sensor / the nearby wearer over
@@ -80,7 +77,7 @@ class MonitoringService : Service() {
         super.onCreate()
         if (!goForeground()) return
         isRunning = true
-        scope.keep("monitoring", most = 30.seconds) { run() }
+        scope.keep("monitoring", vital = true) { run() }
     }
 
     override fun onStartCommand(
@@ -169,7 +166,7 @@ class MonitoringService : Service() {
             if (bluetoothReceiver == null) watchBluetooth(m)
             if (screenReceiver == null) watchScreen(m)
         }
-        if (posting == null) posting = scope.keep("glucose notification") { post(m) }
+        if (posting == null) posting = scope.keep("glucose notification", vital = true) { post(m) }
         follow(m)
     }
 
@@ -216,17 +213,7 @@ class MonitoringService : Service() {
                     m.starter.nothingToRead()
                     stopSelf()
                 } else {
-                    coroutineScope {
-                        // a source that reads a pump too (Nightscout): its pump feeds the pump hub while it runs
-                        (source as? PumpSourcing)?.let { ps ->
-                            launch { ps.pumps.collectLatest { p -> p?.let { m.pumpHub.attach(it) } } }
-                        }
-                        // her pump app on this phone (AAPS's broadcast) while it speaks: her glucose only
-                        if (role?.person == Person.Yours) {
-                            launch { m.phonePumps.collectLatest { p -> p?.let { m.pumpHub.attach(it) } } }
-                        }
-                        m.hubImpl.attach(source)
-                    }
+                    m.read(source, yours = role?.person == Person.Yours)
                 }
             }
     }

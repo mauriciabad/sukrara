@@ -6,6 +6,7 @@ package app.mauri.sukrara.core.data
 import androidx.datastore.core.DataStore
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keptReading
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -106,7 +107,10 @@ internal class KeptDataStore<T>(
                         writer = null
                         health.saved(name)
                         true
-                    } catch (e: IOException) {
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // whatever it is: what waits is in memory only, so it is tried again
                         failed(e)
                         false
                     }
@@ -115,7 +119,7 @@ internal class KeptDataStore<T>(
         }
     }
 
-    private fun failed(e: IOException) {
+    private fun failed(e: Exception) {
         health.failed(name, e)
         Survived.report("store $name", e)
     }

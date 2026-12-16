@@ -13,8 +13,10 @@ import app.mauri.sukrara.core.model.KindOrder
 import app.mauri.sukrara.core.model.PenDuplicates
 import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.PenReadAt
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpList
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -23,6 +25,7 @@ import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.stats.Bands
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
@@ -72,7 +75,11 @@ class TreatmentsModule(
      * dose near a pump bolus asks first (docs/50 "Treatments").
      */
     val pumpLinked: StateFlow<Boolean> =
-        pump.map { it.source != null }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, pump.value.source != null)
+        pump.map { it.source != null }.distinctUntilChanged().keptReading("pump linked").stateIn(
+            scope,
+            SharingStarted.Eagerly,
+            pump.value.source != null,
+        )
 
     /** *Set changed*: what a change records now and the writes (*Changed now*, *Add treatment* › *Set changed*). */
     val sets =
@@ -87,14 +94,30 @@ class TreatmentsModule(
         )
 
     /** Seconds the quick dialog stays over the lock screen (schema `lock.treatmentTime`). */
-    val lockSeconds: StateFlow<Double> = settings.flow(LockTreatmentTime).stateIn(scope, SharingStarted.Eagerly, LockTreatmentTime.default)
+    val lockSeconds: StateFlow<Double> =
+        settings
+            .flow(
+                LockTreatmentTime,
+            ).keptReading("lock time")
+            .stateIn(scope, SharingStarted.Eagerly, LockTreatmentTime.default)
 
     /** The person's glucose ranges (the tile says the value's range in words, as the card shows it). */
-    val bands: StateFlow<Bands> = GraphSettings.config(settings).map { it.bands }.stateIn(scope, SharingStarted.Eagerly, Bands())
+    val bands: StateFlow<Bands> =
+        GraphSettings
+            .config(settings)
+            .map {
+                it.bands
+            }.keptReading("treatment bands")
+            .stateIn(scope, SharingStarted.Eagerly, Bands())
 
     /** The person's glucose unit: the tile writes the value in it. */
     val unit: StateFlow<GlucoseUnit> =
-        GraphSettings.config(settings).map { it.unit }.stateIn(scope, SharingStarted.Eagerly, GlucoseUnit.MGDL)
+        GraphSettings
+            .config(
+                settings,
+            ).map { it.unit }
+            .keptReading("treatment unit")
+            .stateIn(scope, SharingStarted.Eagerly, GlucoseUnit.MGDL)
 
     /**
      * Saves [entries] at [at] (null = now) in the app's scope, so it completes after the quick dialog has closed.
@@ -105,8 +128,24 @@ class TreatmentsModule(
         at: Instant?,
     ): Saved? {
         if (!canAdd()) return null
-        // a failed write must not crash the app: the entry simply isn't in the list (diagnosable there)
-        val added = scope.async { runCatching { log.add(entries, at) }.getOrNull().orEmpty() }
+        val now = clock.now()
+        val added =
+            scope.async {
+                try {
+                    log.add(entries, at)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // a refused write (a full phone) never crashes the app, and never loses the dose quietly: alerts and
+                    // followers go by it, and the person saw it saved. *Treatment not saved* offers it again (#315)
+                    Survived.report("treatment save", e)
+                    runCatching {
+                        TreatmentDraft.of(entries, at ?: now, now)?.let { d -> drafts.update { d } }
+                        draftNotice.show("")
+                    }
+                    emptyList()
+                }
+            }
         return Saved {
             // a newer deleted version of each, synced like any delete (Undo on home's list works the same way)
             scope.launch { runCatching { added.await().forEach { log.delete(it.id) } } }

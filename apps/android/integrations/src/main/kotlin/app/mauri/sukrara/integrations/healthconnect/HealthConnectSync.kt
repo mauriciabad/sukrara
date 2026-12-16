@@ -19,7 +19,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
@@ -192,8 +191,6 @@ class HealthConnectSync(
                             .map { it?.t }
                             .distinctUntilChanged()
                             .onStart { emit(null) }
-                            // a failing store skips this round; the switch or the next recheck starts it again
-                            .catch { e -> log("health connect paused: ${e.javaClass.simpleName}") }
                     }
                 }
                 // a driver backfill lands as many upserts at once: one pass after it settles

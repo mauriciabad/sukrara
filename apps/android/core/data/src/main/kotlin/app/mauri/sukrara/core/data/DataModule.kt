@@ -55,7 +55,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -108,6 +107,14 @@ class DataModule(
 
     /** Every damaged file found; non-empty = the home screen shows the problem. */
     val corruption = CorruptionLog()
+
+    /** A copy of whose glucose and where from (typed state `source`, `source-backup`) was found damaged and not acknowledged. */
+    val sourceLost: Boolean get() = sourceIn(corruption.files.value)
+
+    /** [sourceLost] as it changes (setup's notice). */
+    val sourceLosses: Flow<Boolean> = corruption.files.map(::sourceIn)
+
+    private fun sourceIn(damaged: List<CorruptFile>) = damaged.any { it.kind == StoreKind.File && it.store in SOURCE_FILES }
 
     /** Whether what is saved reaches the phone's storage; home says when it doesn't (a full phone, #315). */
     val storage = StorageHealth(StorageHealth.freeAt { deviceFiles })
@@ -355,6 +362,8 @@ class DataModule(
                     )
                 } + QuarantineRoot(context.getDatabasePath(SukraraDatabase.FILE).parentFile!!, StoreKind.Database),
             )
+            // before the databases open: one found damaged now is brought back by itself
+            attempt("damaged history") { bringBackRest() }
             // each on its own: a history that can't be opened now never keeps the pump's from opening, nor the reverse
             attempt("history") { database.openHelper.writableDatabase }
             attempt("sharing ledger") { prune() }
@@ -401,15 +410,41 @@ class DataModule(
         if (moved) File(db.path + "-wal").renameTo(File(kept.path + "-wal"))
         corruption.report(CorruptFile(StoreKind.Database, db.name, kept.takeIf { moved }, now, "sqlite corruption"))
         live.replaced()
-        if (!moved) return
-        scope.launch {
+        if (moved) bringBack(kept, db.name, tables, into)
+    }
+
+    /**
+     * Brings back what [kept] still holds, until it is done: a full phone can't take the rows now, and a restart in between
+     * goes on with it ([ready]). A row already there isn't added twice; [DONE] beside [kept] says it is finished.
+     */
+    private fun bringBack(
+        kept: File,
+        name: String,
+        tables: List<String>,
+        into: () -> SupportSQLiteDatabase,
+    ) {
+        scope.keep("salvage of $name") {
             // once the reader that found the damage let go of the old file
             delay(SALVAGE_AFTER_MS)
-            attempt("salvage of ${db.name}") {
-                val rows = DatabaseSalvage.into(kept, into(), tables)
-                corruption.broughtBack(kept, rows)
-                diagLog.log("database", "${db.name} was damaged: $rows rows brought back")
-                broughtBack.tryEmit(Unit)
+            val rows = DatabaseSalvage.into(kept, into(), tables)
+            corruption.broughtBack(kept, rows)
+            diagLog.log("database", "$name was damaged: $rows rows brought back")
+            broughtBack.tryEmit(Unit)
+            runCatching { File(kept.path + CorruptionLog.DONE).writeText("$rows") }
+        }
+    }
+
+    /** The damaged databases of earlier runs whose rows aren't back yet. */
+    private fun bringBackRest() {
+        for (f in corruption.files.value.filter { it.kind == StoreKind.Database }) {
+            val kept = f.quarantinedTo ?: continue
+            val done = File(kept.path + CorruptionLog.DONE)
+            if (done.exists()) {
+                done.readText().toIntOrNull()?.let { corruption.broughtBack(kept, it) }
+            } else if (f.store == SukraraDatabase.FILE) {
+                bringBack(kept, f.store, HISTORY_TABLES) { database.openHelper.writableDatabase }
+            } else {
+                bringBack(kept, f.store, PUMP_TABLES) { pumpDatabase.openHelper.writableDatabase }
             }
         }
     }
@@ -429,5 +464,6 @@ class DataModule(
         val PUMP_TABLES =
             listOf("pump_status", "iob", "auto_dose", "delivery", "mode", "pump_part", "pump_alarm", "pump_bolus")
         const val SALVAGE_AFTER_MS = 500L
+        val SOURCE_FILES = setOf("source.json", "source-backup.json")
     }
 }

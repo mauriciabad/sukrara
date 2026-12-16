@@ -62,6 +62,9 @@ abstract class MonitorReceiver : BroadcastReceiver() {
         action: String,
     ) {
         val host = context.monitorHost
+        // first, before waiting for the app's storage: a start that takes longer than a broadcast may (a slow or full phone)
+        // is tried again every 15 minutes, never forgotten until the app is opened (#315)
+        if (checksAlerts(action)) host.monitor.healthCheck.schedule()
         host.awaitMonitor()
         val monitor = host.monitor
         when (action) {

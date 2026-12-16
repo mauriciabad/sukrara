@@ -266,4 +266,37 @@ class StorageFailureTest {
                 data.database.close()
             }
         }
+
+    /** The process ended before the rows were back (the phone off, a full phone): the next start goes on with it. */
+    @Test
+    fun `a damaged history left half-way is brought back at the next start`() =
+        runBlocking {
+            val file = context.getDatabasePath(SukraraDatabase.FILE)
+            data().let { d ->
+                d.readings.upsert((0L until 200L).map { reading(it * 5) })
+                d.database.openHelper.writableDatabase
+                    .query("PRAGMA wal_checkpoint(TRUNCATE)")
+                    .use { it.moveToFirst() }
+                d.database.close()
+            }
+            // as an earlier run left it: set aside, nothing brought back yet
+            val kept = File(file.path + ".corrupt-1")
+            assertTrue(file.renameTo(kept))
+            val data = data()
+            try {
+                data.ready()
+                withTimeout(20_000) { data.historyBroughtBack.first() }
+                assertEquals(200, data.readings.range(Instant.EPOCH, clock.now().plusSeconds(1)).size)
+                withTimeout(5_000) {
+                    while (data.corruption.files.value
+                            .single()
+                            .broughtBack != 200
+                    ) {
+                        kotlinx.coroutines.delay(20)
+                    }
+                }
+            } finally {
+                data.database.close()
+            }
+        }
 }

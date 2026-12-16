@@ -21,6 +21,8 @@
     <string name="sh_setup_welcome_title">Te damos la bienvenida a Sukrara</string>
     <string name="sh_setup_welcome_body">Sukrara muestra tu glucosa o la de otra persona, te avisa cuando lo necesitas y comparte la tuya con quien tú elijas.</string>
     <string name="sh_setup_welcome_steps">Elige de quién es la glucosa y de dónde viene, permite lo que necesitan las alertas, conéctala y revisa tus alertas: es todo lo que Sukrara necesita. Seguidores, plumas de insulina e historial son opcionales. Puedes dejar cualquier paso para más tarde.</string>
+    <string name="sh_setup_lost_title">Sukrara no está monitorizando</string>
+    <string name="sh_setup_lost_text">Sus ajustes se dañaron y ya no sabe qué glucosa leer. No sonará ninguna alerta hasta que la elijas aquí. Tu historial sigue en el móvil.</string>
     <string name="sh_setup_not_medical">Sukrara no es un producto sanitario: los valores pueden ser erróneos, llegar tarde o faltar, y las alertas pueden no sonar. Mira la app de tu sensor o un glucómetro, y consulta a tu médico, antes de decidir un tratamiento.</string>
     <string name="sh_setup_person_title">¿De quién es la glucosa que mostrará Sukrara?</string>
     <string name="sh_setup_person_yours_means">Llevas tú el sensor.</string>

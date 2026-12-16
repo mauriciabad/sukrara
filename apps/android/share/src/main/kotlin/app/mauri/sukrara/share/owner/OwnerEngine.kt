@@ -5,6 +5,7 @@ package app.mauri.sukrara.share.owner
 
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseHub
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -161,9 +162,23 @@ class OwnerEngine(
         locked {
             if (jobs.isNotEmpty()) return@locked
             when (val l = store.load()) {
-                OwnerIdentityStore.Load.Missing -> _state.value = OwnerShareState.NoIdentity
-                is OwnerIdentityStore.Load.Unreadable -> _state.value = OwnerShareState.IdentityUnreadable(l.transient)
-                is OwnerIdentityStore.Load.Loaded -> run(scope, l.state)
+                OwnerIdentityStore.Load.Missing -> {
+                    _state.value = OwnerShareState.NoIdentity
+                }
+
+                is OwnerIdentityStore.Load.Unreadable -> {
+                    _state.value = OwnerShareState.IdentityUnreadable(l.transient)
+                }
+
+                is OwnerIdentityStore.Load.Loaded -> {
+                    try {
+                        run(scope, l.state)
+                    } catch (e: Throwable) {
+                        // half started is not sharing: all of it stops, so the next start starts all of it
+                        halt()
+                        throw e
+                    }
+                }
             }
         }
 
@@ -222,7 +237,7 @@ class OwnerEngine(
             }
 
             override fun onEvent(event: SignedEvent, peer: String) {
-                runScope?.launch(serial) { locked { onNearby(event, peer) } }
+                runScope?.launch(serial) { locked { alone("bluetooth event") { onNearby(event, peer) } } }
             }
 
             override fun onVersion(follower: String, v: Long) {
@@ -298,6 +313,25 @@ class OwnerEngine(
         }
     }
 
+    /**
+     * One event on its own: one that fails (a phone that can't store it, an event nothing expected) is noted, and the ones
+     * after it still come: a request, a follower's entry. It comes again with the relay's next connection; a follower's
+     * entry stays *Not sent* on their phone until this one has it.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun alone(
+        what: String,
+        block: suspend () -> Unit,
+    ) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Survived.report(what, e)
+        }
+    }
+
     private suspend fun run(scope: CoroutineScope, s0: OwnerState) {
         // Pair nearby never survives a restart: its unclaimed invite can't be claimed (persisted with the next change)
         val s = s0.copy(invites = s0.invites.filterNot { it.nearby && it.claimedBy == null })
@@ -310,13 +344,17 @@ class OwnerEngine(
         readings.chunkEvery = policy.chunkEvery
         jobs =
             listOf(
-                scope.keep("sharing", serial) { transport.inbound.collect { locked { onInbound(it) } } },
-                scope.keep("sharing", serial) { readingsFrom(hub) },
-                scope.keep("sharing", serial) {
+                scope.keep(
+                    "sharing",
+                    serial,
+                    vital = true,
+                ) { transport.inbound.collect { locked { alone("relay event") { onInbound(it) } } } },
+                scope.keep("sharing", serial, vital = true) { readingsFrom(hub) },
+                scope.keep("sharing", serial, vital = true) {
                     sensor.distinctUntilChanged().collect { w -> locked { owner?.let { publish(readings.onSensor(it, w, now())) } } }
                 },
-                scope.keep("sharing", serial) { transport.status.collect { render() } },
-                scope.keep("sharing", serial) {
+                scope.keep("sharing", serial, vital = true) { transport.status.collect { render() } },
+                scope.keep("sharing", serial, vital = true) {
                     while (true) {
                         delay(PublishReadings.CHUNK_EVERY * 1000)
                         locked {
@@ -329,15 +367,15 @@ class OwnerEngine(
                         }
                     }
                 },
-                scope.keep("sharing", serial) { relayPolicy.distinctUntilChanged().collect { locked { onPolicy(it) } } },
+                scope.keep("sharing", serial, vital = true) { relayPolicy.distinctUntilChanged().collect { locked { onPolicy(it) } } },
                 // a follower device named over Bluetooth stays listed out of range too (Nearby devices, the followers list)
-                scope.keep("sharing", serial) {
+                scope.keep("sharing", serial, vital = true) {
                     nearby.links.collect { links ->
                         locked { owner?.let { s -> RememberNearby(s, links.map { it.follower })?.let { commit(it) } } }
                     }
                 },
                 // the source status (#265): its changes, debounced like the settings (a start settles in a moment)
-                scope.keep("sharing", serial) {
+                scope.keep("sharing", serial, vital = true) {
                     combine(
                         hub.state,
                         phoneApp,
@@ -348,13 +386,13 @@ class OwnerEngine(
                         .collect { st -> locked { owner?.let { publish(sourceStatus.onStatus(it, st, now())) } } }
                 },
                 // the pump (docs/54 P1): its event and the hours' rows, debounced like the status
-                scope.keep("sharing", serial) {
+                scope.keep("sharing", serial, vital = true) {
                     combine(pump, pumpParams) { st, p -> st to p }
                         .distinctUntilChanged()
                         .debounce(SETTINGS_DEBOUNCE_MS)
                         .collect { (st, p) -> locked { owner?.let { onPump(it, st, p) } } }
                 },
-                scope.keep("sharing", serial) {
+                scope.keep("sharing", serial, vital = true) {
                     settings.settings().debounce(SETTINGS_DEBOUNCE_MS).collect { w ->
                         locked { owner?.let { apply(settingsMirror.onChange(it, w, now())) } }
                     }

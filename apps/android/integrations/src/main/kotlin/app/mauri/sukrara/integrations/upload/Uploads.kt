@@ -104,7 +104,8 @@ class UploadLoop(
                         cycle()
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (e: Exception) {
+                    } catch (e: Throwable) {
+                        // out of memory too: the next round may fit
                         onFailure(e)
                     }
                     withTimeoutOrNull(intervalMs()) { wake.receive() }

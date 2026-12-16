@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.PenReadAt
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.UploadHold
@@ -66,7 +67,7 @@ class PensModule(
     /** Debug builds only (a made-up read on an emulator without NFC): show the pen surfaces anyway. */
     val fakeNfc = kotlinx.coroutines.flow.MutableStateFlow(false)
 
-    private val role: StateFlow<SourceSpec?> = roleSource.stateIn(scope, SharingStarted.Eagerly, null)
+    private val role: StateFlow<SourceSpec?> = roleSource.keptReading("pens source").stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Pens exist only on the wearer's own phone with NFC (a follower would log into someone else's log). */
     fun available(): Boolean = role.value?.owner == true && (hasNfc || fakeNfc.value)
@@ -90,7 +91,12 @@ class PensModule(
 
     /** One injection's window (s): doses this close are one session (setting `pens.cluster`). */
     private val clusterS: StateFlow<Long> =
-        settings.flow(Cluster).map { (it * 60).toLong() }.stateIn(scope, SharingStarted.Eagerly, PenRules().cluster)
+        settings
+            .flow(
+                Cluster,
+            ).map { (it * 60).toLong() }
+            .keptReading("pens cluster")
+            .stateIn(scope, SharingStarted.Eagerly, PenRules().cluster)
 
     /**
      * The uploads hold a pen entry until its session closes (one injection's window after its last dose): a top-up

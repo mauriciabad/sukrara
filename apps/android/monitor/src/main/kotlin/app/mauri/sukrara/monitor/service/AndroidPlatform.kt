@@ -22,6 +22,7 @@ import app.mauri.sukrara.monitor.R
 import app.mauri.sukrara.monitor.SourceReadReceiver
 import app.mauri.sukrara.monitor.alerts.AlertAlarm
 import app.mauri.sukrara.monitor.lockedboot.LockedBootReceiver
+import app.mauri.sukrara.monitor.notify.AppActivities
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.SoundGap
@@ -62,16 +63,30 @@ class AndroidStoppedNotice(
                 Intent(context, MonitoringService::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+        post(R.string.monitor_stopped_title, R.string.monitor_stopped_text, R.string.monitor_action_resume, resume)
+    }
+
+    override fun lost() {
+        val open = PendingIntent.getActivity(context, 0, AppActivities.launch(context), PendingIntent.FLAG_IMMUTABLE)
+        post(R.string.monitor_lost_title, R.string.monitor_lost_text, R.string.monitor_lost_action, open)
+    }
+
+    private fun post(
+        title: Int,
+        text: Int,
+        button: Int,
+        tap: PendingIntent,
+    ) {
         val notification =
             Notification
                 .Builder(context, Channels.STATUS)
                 .setSmallIcon(R.drawable.monitor_ic_no_readings)
-                .setContentTitle(context.getString(R.string.monitor_stopped_title))
-                .setContentText(context.getString(R.string.monitor_stopped_text))
-                .setStyle(Notification.BigTextStyle().bigText(context.getString(R.string.monitor_stopped_text)))
+                .setContentTitle(context.getString(title))
+                .setContentText(context.getString(text))
+                .setStyle(Notification.BigTextStyle().bigText(context.getString(text)))
                 .setCategory(Notification.CATEGORY_ERROR)
-                .setContentIntent(resume)
-                .addAction(Notification.Action.Builder(null, context.getString(R.string.monitor_action_resume), resume).build())
+                .setContentIntent(tap)
+                .addAction(Notification.Action.Builder(null, context.getString(button), tap).build())
                 .setAutoCancel(true)
                 .build()
         // at once, never waiting in SoundGap: Android is stopping the service, a waiting post could die with the process.

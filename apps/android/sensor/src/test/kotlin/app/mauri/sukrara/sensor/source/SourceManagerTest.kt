@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.sensor.SensorProfile
@@ -44,6 +45,7 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.time.Duration
 import java.time.Instant
@@ -122,8 +124,18 @@ class SourceManagerTest {
     }
 
     private inner class Rig(test: TestScope, security: Libre3Security? = NoSecurity) {
+        /** The phone refuses to save a secret while true (full, its Keystore busy). */
+        var refuses = false
         val secure = InMemorySecureStore()
-        val store = PairingStore(secure)
+        val store =
+            PairingStore(
+                object : SecureStore by secure {
+                    override suspend fun write(
+                        name: String,
+                        secret: ByteArray,
+                    ) = if (refuses) throw IOException("ENOSPC") else secure.write(name, secret)
+                },
+            )
         val connector = FakeConnector()
         val scanner = FakeScanner()
         val kind = MutableStateFlow(SensorSourceKind.Direct)
@@ -785,4 +797,30 @@ class SourceManagerTest {
         /** The same message 172 800 s (2 days) into its session: within its wear, started long before a pairing made now. */
         val EGV_2D = "4e0000a3020009000001050061000601ffff0e".hexToByteArray()
     }
+
+    /** #315: a step of the sensor's work that fails (its pairing can't be saved) starts the source over, by itself. */
+    @Test
+    fun aFailedStepStartsTheSourceOver() =
+        runTest {
+            val r = Rig(this)
+            r.store.saveScanned(Pairing.scanned(SensorProfile.DexcomG7, "", pairedAtMs = r.clock.now().toEpochMilli()))
+            r.manager.start()
+            try {
+                runCurrent()
+                r.scanner.onHit(ScanHit(Advert("aa:bb:cc:dd:ee:01", "DXCMPREV", bonded = true), null))
+                runCurrent()
+                r.refuses = true
+                r.manager.lookForAnother() // saving the skipped device fails before the new scan
+                runCurrent()
+                assertEquals(1, r.scanner.scans)
+                val links = r.connector.opened.size
+                r.refuses = false
+                advanceTimeBy(SourceManager.RECOVERY_MS + 1)
+                assertTrue("read again", r.connector.opened.size > links || r.scanner.scans > 1)
+            } finally {
+                // its watchdog never ends: without this a failing test would hang
+                r.manager.stop()
+                runCurrent()
+            }
+        }
 }

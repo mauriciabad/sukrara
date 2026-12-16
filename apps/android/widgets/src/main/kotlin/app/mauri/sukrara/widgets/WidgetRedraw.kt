@@ -71,13 +71,19 @@ class WidgetRedrawReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                withTimeoutOrNull(BUDGET_MS) {
-                    host.awaitReady()
-                    host.widgets.updater.tick()
-                }
+                val drawn =
+                    withTimeoutOrNull(BUDGET_MS) {
+                        host.awaitReady()
+                        host.widgets.updater.tick()
+                        true
+                    }
+                // a start slower than a broadcast may take: again in a minute, or the old picture would stay for good
+                if (drawn == null) WidgetRedrawAlarm(context).set(Instant.now().plusSeconds(AGAIN_S))
             } catch (e: Throwable) {
                 // a widget that can't be drawn never takes the alarms' process down
                 Survived.report("widget redraw", e)
+                runCatching { host.widgets.blankAll() }
+                WidgetRedrawAlarm(context).set(Instant.now().plusSeconds(AGAIN_S))
             } finally {
                 pending.finish()
             }
@@ -89,5 +95,8 @@ class WidgetRedrawReceiver : BroadcastReceiver() {
 
         /** A receiver gets 10 s before Android calls it unresponsive. */
         const val BUDGET_MS = 8_000L
+
+        /** A redraw that failed or took too long is tried again after this. */
+        const val AGAIN_S = 60L
     }
 }

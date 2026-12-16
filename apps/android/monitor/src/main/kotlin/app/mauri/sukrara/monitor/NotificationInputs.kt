@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.graph.GraphConfig
@@ -17,7 +18,6 @@ import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.monitor.notify.SharingLine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -51,7 +51,7 @@ internal fun notificationInputsOf(
         NotificationStyleSettings.iconFlow(settings),
         treatments,
         graphConfig,
-        sharing.catch { emit(null) },
+        sharing.keptReading("notification sharing line") { null },
     ) { style, icon, list, config, line ->
         NotificationInputs(
             chip = style == NotificationStyle.Chip,

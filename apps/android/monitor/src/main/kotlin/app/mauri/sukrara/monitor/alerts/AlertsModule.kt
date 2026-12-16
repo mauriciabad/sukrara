@@ -25,9 +25,11 @@ import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.Struggling
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -53,7 +55,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -122,7 +123,7 @@ class AlertsModule(
         store.settings
             .map { it.sounds }
             .distinctUntilChanged()
-            .catch { log("sound settings failed: ${it.javaClass.simpleName}") }
+            .keptReading("sound settings")
             .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** What the person heard from the unlocked test (the checklist asks; #129, #183). */
@@ -131,7 +132,7 @@ class AlertsModule(
             .flow(UNLOCKED_SOUND)
             .map(UnlockedSound::of)
             .distinctUntilChanged()
-            .catch { emit(UnlockedSound.Unchecked) }
+            .keptReading("unlocked sound") { UnlockedSound.Unchecked }
 
     /** Read at each ringing alert; null until the store answered (the first alert of a process then reads it). */
     private val unlockedNow = unlockedAnswer.stateIn(scope, SharingStarted.Eagerly, null)
@@ -141,7 +142,7 @@ class AlertsModule(
         alertSettings
             .flow(GraphSettings.GlucoseUnitSetting)
             .map(GlucoseUnit::of)
-            .catch { emit(GlucoseUnit.MGDL) }
+            .keptReading("alert unit") { GlucoseUnit.MGDL }
             .stateIn(scope, SharingStarted.Eagerly, GlucoseUnit.MGDL)
 
     val notifier =
@@ -180,7 +181,7 @@ class AlertsModule(
     private val separateNow =
         alertSettings
             .flow(SurfaceSettings.SeparateAlerts)
-            .catch { emit(false) }
+            .keptReading("separate alerts") { false }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
     /**
@@ -233,7 +234,9 @@ class AlertsModule(
             AlertMirror.inUse(store.settings, wearerSettings),
             needsBluetooth,
             // the runtime publishes its failed steps to the hub; the checklist is the one place that answers for them
-            hub.state.map { it.alerts.failedSteps }.distinctUntilChanged(),
+            // and the work readings, alerts or followers depend on that keeps failing though it starts over (#315)
+            combine(hub.state.map { it.alerts.failedSteps }, Struggling.now) { steps, work -> steps + work.map { "Work $it" } }
+                .distinctUntilChanged(),
             unlockedAnswer,
             { alertSettings.set(UNLOCKED_SOUND, it.wire) },
             // the unlocked test: Android's behaviour alone, without Sukrara's own unlocked sound (#183)
@@ -243,7 +246,7 @@ class AlertsModule(
                 .flow(QUIET_HIDDEN)
                 .map(QuietWarning::decode)
                 .distinctUntilChanged()
-                .catch { emit(emptySet()) },
+                .keptReading("quiet warning") { emptySet() },
             { alertSettings.set(QUIET_HIDDEN, QuietWarning.encode(it)) },
         )
 
@@ -257,9 +260,8 @@ class AlertsModule(
         ) { config, night, hours, chip -> SensorEndSettings(config.withNight(night.first, night.second), hours.toInt(), chip) }
             .distinctUntilChanged()
             // a settings store that fails must never take the service down: the defaults hold
-            .catch {
-                log("sensor-end settings failed: ${it.javaClass.simpleName}")
-                emit(SensorEndSettings(SensorEndConfig(), SettingsSpec.COUNTDOWN_HOURS.default.toInt(), chip = true))
+            .keptReading("sensor-end settings") {
+                SensorEndSettings(SensorEndConfig(), SettingsSpec.COUNTDOWN_HOURS.default.toInt(), chip = true)
             }
 
     val sensorEnd =
@@ -277,10 +279,7 @@ class AlertsModule(
             alertSettings.flow(GraphSettings.Pump.ClockPrompt),
         ) { r, night, clockPrompt -> SetCareSettings(r, night.first, night.second, clockPrompt) }
             .distinctUntilChanged()
-            .catch {
-                log("set-care settings failed: ${it.javaClass.simpleName}")
-                emit(SetCareSettings())
-            }
+            .keptReading("set-care settings") { SetCareSettings() }
 
     /** The set's reminders and the reservoir prompt (null in tests that don't wire them). */
     val setCare: SetCareNotifier? =
@@ -334,7 +333,7 @@ class AlertsModule(
         AlertChannels.ensure(ctx)
         // the wrist (#248): an unlock takes what is up off the watches
         runtime.observe(scope, hub.state, wearerSettings, remoteEvents, PhoneLock(ctx).locked, pumpAlarms, pumpSet)
-        scope.keep("alerts") {
+        scope.keep("alerts", vital = true) {
             // *Separate alert notifications* switched: what is up shows again, silently, on the other side
             separateNow.drop(1).distinctUntilChanged().collect {
                 hub.state.value.alerts.firingKinds
@@ -357,7 +356,6 @@ class AlertsModule(
         setCare?.let { care ->
             scope.keep("alerts") {
                 combine(setCareInputs.distinctUntilChanged(), setCareSettings) { i, s -> i to s }
-                    .catch { log("set care failed: ${it.javaClass.simpleName}") }
                     .collect { (i, s) ->
                         runCatching { care.update(i, s) }.onFailure { log("set care failed: ${it.javaClass.simpleName}") }
                     }

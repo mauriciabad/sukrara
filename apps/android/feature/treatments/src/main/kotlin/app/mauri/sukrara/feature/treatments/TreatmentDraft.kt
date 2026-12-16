@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.treatments
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.storage.StateStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
@@ -51,6 +52,31 @@ data class TreatmentDraft(
 
         /** How long a draft is offered: an entry kept longer is rather typed again. */
         val KEEP: Duration = Duration.ofHours(12)
+
+        /** [entries] that couldn't be stored, at [at], as a draft kept at [now]; null when none is an amount (a set change). */
+        fun of(
+            entries: List<NewEntry>,
+            at: Instant,
+            now: Instant,
+        ): TreatmentDraft? {
+            fun amount(kind: TreatmentKind) =
+                entries
+                    .firstOrNull { it.kind == kind }
+                    ?.let {
+                        java.math.BigDecimal
+                            .valueOf(it.amount)
+                            .stripTrailingZeros()
+                            .toPlainString()
+                    }.orEmpty()
+            return TreatmentDraft(
+                rapid = amount(TreatmentKind.RapidInsulin),
+                long = amount(TreatmentKind.LongInsulin),
+                carbs = amount(TreatmentKind.Carbs),
+                note = entries.firstNotNullOfOrNull { it.note }.orEmpty(),
+                atMs = at.toEpochMilli(),
+                keptMs = now.toEpochMilli(),
+            ).takeIf { it.rapid.isNotEmpty() || it.long.isNotEmpty() || it.carbs.isNotEmpty() }
+        }
 
         /**
          * [form] as a draft kept at [now]; null when nothing was typed (nothing to keep) or an amount is not [exact]:

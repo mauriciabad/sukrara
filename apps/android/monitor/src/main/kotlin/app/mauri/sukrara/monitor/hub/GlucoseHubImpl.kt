@@ -43,7 +43,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
-import kotlin.time.Duration.Companion.seconds
 
 /** What the hub keeps across process restarts (a typed state file). */
 @Serializable
@@ -101,7 +100,7 @@ class GlucoseHubImpl(
 
     /** Follows the source, the stored readings and the record. Call once, after the app's storage is ready. */
     fun start(): Job =
-        scope.keep("glucose hub", serial, most = 30.seconds) {
+        scope.keep("glucose hub", serial, vital = true) {
             // source and record land in one update: a state with the source but not yet `monitoringStartedAt` would
             // briefly look "not monitoring" to the alert runtime (no data off, a showing no-data alert cleared)
             launch {

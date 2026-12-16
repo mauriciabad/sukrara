@@ -19,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -190,5 +191,14 @@ class LocalHttpServerTest {
 
     private companion object {
         const val ROUNDS = 50
+    }
+
+    /** #315: the watch and other apps read here: a moment without file handles must not leave the port open and deaf. */
+    @Test
+    fun `a caller that can't be taken now doesn't end the server`() {
+        var fails = 1
+        server.accept = { s -> if (fails-- > 0) throw IOException("Too many open files") else s.accept() }
+        assertTrue(server.bind())
+        assertTrue(get("GET /sgv.json HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").startsWith("HTTP/1.1 200"))
     }
 }

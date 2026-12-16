@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.sensor.ble
 
+import app.mauri.sukrara.core.model.Survived
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -79,7 +81,10 @@ internal class GattLink(
     private var opRunning = false
     private var running: Op? = null
     private val timers = HashMap<Runnable, Job>()
-    private val pump: Job = scope.launch { for (e in inbox) handle(e) }
+
+    // each event on its own: one the driver can't take (an answer nothing expected) drops the link, which connects again,
+    // and never ends the loop every later reading comes through (#315)
+    private val pump: Job = scope.launch { for (e in inbox) orReconnect("event") { handle(e) } }
 
     fun start() = connectNow()
 
@@ -129,7 +134,7 @@ internal class GattLink(
             scope.launch {
                 delay(delayMs)
                 timers.remove(action)
-                action.run()
+                orReconnect("timer") { action.run() }
             }
     }
 
@@ -161,7 +166,7 @@ internal class GattLink(
         reconnect =
             scope.launch {
                 delay(wait)
-                connectNow()
+                orReconnect("connect") { connectNow() }
             }
     }
 
@@ -289,8 +294,32 @@ internal class GattLink(
             scope.launch {
                 delay(afterMs)
                 log("$what timed out")
-                onTimeout()
+                orReconnect(what) { onTimeout() }
             }
+    }
+
+    /**
+     * Runs a piece of the link's work; whatever it throws is a dropped link (reconnect with backoff), never the end of
+     * the work after it: the sensor's readings depend on it.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private inline fun orReconnect(
+        what: String,
+        block: () -> Unit,
+    ) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Survived.report("sensor link $what", e)
+            if (closed || bluetoothOff) return
+            // the driver may be what failed: telling it that the link is gone must not throw again
+            val had = connection != null
+            teardown()
+            if (had) runCatching { driver.onDisconnected() }
+            scheduleReconnect()
+        }
     }
 
     /**

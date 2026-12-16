@@ -28,6 +28,8 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
@@ -221,10 +223,10 @@ class HomeModule(
     private val resumes = MutableStateFlow(0)
 
     init {
-        scope.launch { nextSetupStep.collect { step -> env.update { it.copy(nextSetupStep = step) } } }
+        scope.keep("home") { nextSetupStep.collect { step -> env.update { it.copy(nextSetupStep = step) } } }
         env.update { it.copy(installedAt = installedAt()) }
-        scope.launch { data.storage.trouble.collect { t -> env.update { it.copy(unsaved = t) } } }
-        scope.launch {
+        scope.keep("home") { data.storage.trouble.collect { t -> env.update { it.copy(unsaved = t) } } }
+        scope.keep("home") {
             systemAccess.collect { a ->
                 // as Settings › Status bar: only with root confirmed (asked while the status-bar value is on)
                 val restart = a.module.takeIf { it.needsRestart && a.granted }
@@ -232,24 +234,24 @@ class HomeModule(
             }
         }
         // "Not backed up" only for a wearer whose identity exists and lives on this phone alone
-        scope.launch {
+        scope.keep("home") {
             sharing().collect { s -> env.update { it.copy(backedUp = (s as? OwnerShareState.Sharing)?.backedUp) } }
         }
-        scope.launch { clinicUploadSet().collect { set -> env.update { it.copy(clinicUploadSet = set) } } }
-        scope.launch { clinicBehind().collect { at -> env.update { it.copy(clinicBehind = at) } } }
-        scope.launch { libreAppStopped().collect { at -> env.update { it.copy(libreAppStopped = at) } } }
-        scope.launch { updateChecksOff().collect { off -> env.update { it.copy(updateChecksOff = off) } } }
-        scope.launch { featureChecks.blocked.collect { b -> env.update { it.copy(blocked = b) } } }
-        scope.launch { followPath().collect { p -> env.update { it.copy(followPath = p) } } }
-        scope.launch { maintenanceAhead().collect { w -> env.update { it.copy(maintenanceAhead = w) } } }
-        scope.launch { garminOff().collect { t -> env.update { it.copy(garminOff = t) } } }
-        scope.launch { garminUpdate().collect { t -> env.update { it.copy(garminUpdate = t) } } }
-        scope.launch { sharingUpdate().collect { t -> env.update { it.copy(sharingUpdate = t) } } }
-        scope.launch { sensorConflict().collect { c -> env.update { it.copy(conflict = c) } } }
-        scope.launch { moveBack().collect { m -> env.update { it.copy(moveBack = m) } } }
-        scope.launch { hiddenCountdowns().collect { h -> env.update { it.copy(hiddenCountdowns = h) } } }
+        scope.keep("home") { clinicUploadSet().collect { set -> env.update { it.copy(clinicUploadSet = set) } } }
+        scope.keep("home") { clinicBehind().collect { at -> env.update { it.copy(clinicBehind = at) } } }
+        scope.keep("home") { libreAppStopped().collect { at -> env.update { it.copy(libreAppStopped = at) } } }
+        scope.keep("home") { updateChecksOff().collect { off -> env.update { it.copy(updateChecksOff = off) } } }
+        scope.keep("home") { featureChecks.blocked.collect { b -> env.update { it.copy(blocked = b) } } }
+        scope.keep("home") { followPath().collect { p -> env.update { it.copy(followPath = p) } } }
+        scope.keep("home") { maintenanceAhead().collect { w -> env.update { it.copy(maintenanceAhead = w) } } }
+        scope.keep("home") { garminOff().collect { t -> env.update { it.copy(garminOff = t) } } }
+        scope.keep("home") { garminUpdate().collect { t -> env.update { it.copy(garminUpdate = t) } } }
+        scope.keep("home") { sharingUpdate().collect { t -> env.update { it.copy(sharingUpdate = t) } } }
+        scope.keep("home") { sensorConflict().collect { c -> env.update { it.copy(conflict = c) } } }
+        scope.keep("home") { moveBack().collect { m -> env.update { it.copy(moveBack = m) } } }
+        scope.keep("home") { hiddenCountdowns().collect { h -> env.update { it.copy(hiddenCountdowns = h) } } }
         // LibreView maintenance's *Read the sensor in Sukrara*, the move tip, the sensor's end: only where MoveRules allow it
-        scope.launch {
+        scope.keep("home") {
             combine(moveFamily(), loopApp) { family, loop ->
                 MoveRules.mayOffer(yours = family, testedFamily = family, loopApp = loop, libre3App = family)
             }.collect { m ->
@@ -257,15 +259,15 @@ class HomeModule(
                 if (m) checkMoveEvidence()
             }
         }
-        scope.launch { miniMed().collect { m -> env.update { it.copy(miniMed = m) } } }
-        scope.launch {
+        scope.keep("home") { miniMed().collect { m -> env.update { it.copy(miniMed = m) } } }
+        scope.keep("home") {
             combine(source(), resumes) { s, _ -> sensorApp(s) }.collect { a -> env.update { it.copy(sensorApp = a) } }
         }
-        scope.launch { miniMedMobileUnread().collect { u -> env.update { it.copy(miniMedMobileUnread = u) } } }
-        scope.launch { historyPlace().collect { h -> env.update { it.copy(historyPlace = h) } } }
-        scope.launch { alertSourcesAsk().collect { a -> env.update { it.copy(alertSourcesAsk = a) } } }
+        scope.keep("home") { miniMedMobileUnread().collect { u -> env.update { it.copy(miniMedMobileUnread = u) } } }
+        scope.keep("home") { historyPlace().collect { h -> env.update { it.copy(historyPlace = h) } } }
+        scope.keep("home") { alertSourcesAsk().collect { a -> env.update { it.copy(alertSourcesAsk = a) } } }
         // Juggluco missing says so (not "no readings from the sensor"); else what its web server answers
-        scope.launch {
+        scope.keep("home") {
             combine(appInstalled, phoneAppLink()) { installed, link -> if (installed) link else PhoneAppProblem.Missing }
                 .collect { p -> env.update { it.copy(phoneApp = p) } }
         }
@@ -289,6 +291,7 @@ class HomeModule(
     override val dataProblems: StateFlow<List<DataProblem>> =
         data.corruption.files
             .map { files -> files.map { it.toProblem() } }
+            .keptReading("damaged data")
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** *Set up* on home's MiniMed tip: the notification is read too; the caller opens its step. */

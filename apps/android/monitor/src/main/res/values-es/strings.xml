@@ -166,6 +166,9 @@
     <string name="monitor_action_set_up_sensor">Configurar sensor</string>
     <string name="monitor_action_replace_sensor">Cambiar sensor</string>
 
+    <string name="monitor_lost_title">Sukrara no está monitorizando</string>
+    <string name="monitor_lost_text">Sus ajustes se dañaron y ya no sabe qué glucosa leer. No sonará ninguna alerta hasta que lo configures de nuevo.</string>
+    <string name="monitor_lost_action">Configurar de nuevo</string>
     <string name="monitor_stopped_title">Monitorización detenida</string>
     <string name="monitor_stopped_text">No hay lecturas de glucosa ni avisos hasta que vuelva a funcionar. Toca para reanudar.</string>
     <string name="monitor_action_resume">Reanudar</string>

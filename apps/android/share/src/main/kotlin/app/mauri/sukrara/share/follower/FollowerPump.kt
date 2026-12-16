@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.share.follower
 
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 
 /** How a follower hands the wearer's pump to this phone's pump hub (`PumpHub.attach`, until cancelled). */
 fun interface PumpAttach {
@@ -110,7 +110,7 @@ class FollowerPump(private val hub: PumpAttach) {
                 override val updates: Flow<PumpUpdate> = ch.receiveAsFlow()
             }
         // the hub replaces a source of the same id itself: the old attach ends there
-        job = s.launch { hub.attach(source) }
+        job = s.keep("followed pump") { hub.attach(source) }
         info = i
         updates = ch
         return ch

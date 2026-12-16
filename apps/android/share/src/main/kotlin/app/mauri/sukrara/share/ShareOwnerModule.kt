@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.GlucoseHub
+import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.SecureStore
@@ -34,7 +35,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.security.SecureRandom
 
@@ -121,7 +121,7 @@ class ShareOwnerModule(
             network = AndroidNetworkWatch(context),
         ).also { engine ->
             // the notification goes as soon as its request is answered anywhere (app, notification) or paused
-            scope.launch { engine.state.collect { requests.onState(it) } }
+            scope.keep("follower requests") { engine.state.collect { requests.onState(it) } }
         }
     }
 
