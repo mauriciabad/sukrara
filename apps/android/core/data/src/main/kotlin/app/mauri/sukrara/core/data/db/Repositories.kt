@@ -70,7 +70,7 @@ class RoomReadingsRepository(
 
     override suspend fun upsert(readings: List<Reading>) {
         if (readings.isEmpty()) return
-        val window = ReadingRank.WINDOW.toMillis()
+        val window = ReadingRank.REACH.toMillis()
         val kept = fence()
         dao.upsertRanked(readings.minOf { it.t.toEpochMilli() } - window, readings.maxOf { it.t.toEpochMilli() } + window) { stored ->
             val plan = ReadingRank.plan(stored.map { it.toReading() }, readings, kept)

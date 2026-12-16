@@ -150,11 +150,18 @@ public struct SourceSpec: Equatable, Sendable {
 }
 
 /// THE rank rule (contracts/sources/dedup.json; Android `ReadingRank`): one reading per measurement whichever sources
-/// brought it. Readings of two sources within `window` (either way) are the same measurement and the higher rank
-/// wins; equal ranks keep what is stored first; a source re-sending its own time replaces itself; one source never
-/// merges with itself.
+/// brought it. Readings of two sources within `window` (either way) are the same measurement, and so are two of a
+/// MiniMed pump's (`fiveMinutes`: one reading every 5 minutes) within `slot`, also of one same source: its clock is set
+/// by hand, so one reading can be minutes apart (#315). The higher rank wins; equal ranks keep what is stored first; a
+/// source re-sending its own time replaces itself, or goes when a better one has that measurement; any other source never merges with itself. A lower reading only
+/// fills gaps: none between two better ones at most `gap` apart.
 public enum ReadingRank {
     public static let window: TimeInterval = 120
+    /// dedup.json `slot_s` and `slotSources`.
+    public static let slot: TimeInterval = 150
+    public static let fiveMinutes: Set<String> = ["minimed", "carelink", "import-carelink"]
+    /// dedup.json `gap_s`.
+    public static let gap: TimeInterval = 330
 
     /// Highest first (dedup.json `rank`).
     public enum Rank: Int, CaseIterable, Sendable, Comparable {
@@ -188,6 +195,22 @@ public enum ReadingRank {
         }
     }
 
+    /// `a` and `b` are one measurement.
+    public static func same(_ a: Sourced, _ b: Sourced) -> Bool {
+        let apart = abs(a.t.timeIntervalSince(b.t))
+        if fiveMinutes.contains(a.source), fiveMinutes.contains(b.source) { return apart <= slot }
+        return a.source != b.source && apart <= window
+    }
+
+    /// Between two better readings of `pool` at most `gap` apart.
+    private static func fillsNothing(_ r: Sourced, in pool: [Sourced]) -> Bool {
+        let better = pool.filter { of($0.source) < of(r.source) && abs($0.t.timeIntervalSince(r.t)) <= gap }.map(\.t)
+        guard let before = better.filter({ $0 <= r.t }).max(), let after = better.filter({ $0 >= r.t }).min() else {
+            return false
+        }
+        return after.timeIntervalSince(before) <= gap
+    }
+
     /// What a store keeps of `stored` and `incoming` (a batch, in time order).
     public static func merge(stored: [Sourced], incoming: [Sourced]) -> [Sourced] {
         var pool = stored
@@ -195,11 +218,41 @@ public enum ReadingRank {
             ($0.t, of($0.source).rawValue, $0.source) < ($1.t, of($1.source).rawValue, $1.source)
         }
         for r in sorted {
-            let near = pool.filter { $0.source != r.source && abs($0.t.timeIntervalSince(r.t)) <= window }
-            if near.contains(where: { of($0.source) <= of(r.source) }) { continue }
-            pool.removeAll { p in near.contains(p) || (p.source == r.source && p.t == r.t) }
+            let own = pool.contains { $0.source == r.source && $0.t == r.t }
+            let near = pool.filter { same($0, r) && ($0.source != r.source || $0.t != r.t) }
+            if near.contains(where: { of($0.source) < of(r.source) }) || fillsNothing(r, in: pool) {
+                // sent again, and a copy of a better one: the stored one shouldn't be there either
+                pool.removeAll { $0.source == r.source && $0.t == r.t }
+                continue
+            }
+            // its own re-send replaces it whatever equal is near
+            if !own, near.contains(where: { of($0.source) == of(r.source) }) { continue }
+            pool.removeAll { p in
+                (p.source == r.source && p.t == r.t) || (of(p.source) > of(r.source) && near.contains(p))
+            }
             pool.append(r)
+            // what filled a gap this one closes
+            let closed = pool.filter {
+                of($0.source) > of(r.source) && abs($0.t.timeIntervalSince(r.t)) <= gap && fillsNothing($0, in: pool)
+            }
+            if !closed.isEmpty { pool.removeAll { closed.contains($0) } }
         }
         return pool.sorted { ($0.t, $0.source) < ($1.t, $1.source) }
+    }
+
+    /// The readings of `incoming` (one MiniMed source's, oldest first) that aren't in `stored` (the same source's) yet: a
+    /// reading read again on a clock placed another way stays the one stored. A re-send of a stored time passes.
+    public static func freshSlots(stored: [Date], incoming: [Reading]) -> [Reading] {
+        let times = stored.sorted()
+        return incoming.filter { r in
+            var lo = 0
+            var hi = times.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if times[mid] < r.t.addingTimeInterval(-slot) { lo = mid + 1 } else { hi = mid }
+            }
+            let near = times[lo...].prefix { $0 <= r.t.addingTimeInterval(slot) }
+            return near.isEmpty || near.contains(r.t)
+        }
     }
 }

@@ -10,10 +10,19 @@
     "to the pump's 5-min grid (contracts/sources/minimed/slots.json), so CareLink's copy of a reading has the same time",
     "and only fills gaps; it never replaces a stored notification reading. 'onlineHistory' = an online source's",
     "graph points (LibreLinkUp's 5-minute history): they only fill gaps between its live readings (docs/44 Appendix D 4).",
+    "'slotSources' (a MiniMed pump's, #315): its sensor writes one reading every 5 minutes, so two of theirs within",
+    "'slot_s' (half of that) are one measurement, also of one same source: the notification is on the phone's clock and",
+    "CareLink on the pump's, which a person sets by hand, so one reading can be minutes apart; the rank decides, the",
+    "first stays between equals. 'gap_s' (a 5-minute sensor's step and some slack): between two higher-ranked readings",
+    "at most this far apart there is no gap, so a lower-ranked one there is dropped, or goes when the second arrives:",
+    "a copy on another clock never draws a second line between the real ones.",
     "'cases': 'stored' then 'incoming'",
     "(each [seconds, source, mg/dL]; one batch) -> 'kept', sorted by time then source."
   ],
   "window_s": 120,
+  "slot_s": 150,
+  "slotSources": ["minimed", "carelink", "import-carelink"],
+  "gap_s": 330,
   "rank": ["sensor", "phoneApp", "network", "online", "onlineHistory", "sukrara", "imported"],
   "readingRank": {
     "libre3": "sensor", "dexcom-g7": "sensor", "dexcom-g6": "sensor", "accu-chek-smartguide": "sensor", "aidex-x": "sensor",
@@ -62,6 +71,16 @@
     {"name": "MiniMed: an unsnapped first reading (15 s off the grid) and CareLink's are the same measurement", "stored": [[15, "minimed", 120]], "incoming": [[0, "carelink", 121]], "kept": [[15, "minimed", 120]]},
     {"name": "MiniMed: one batch of CareLink's 24 h around a notification reading keeps the notification's", "stored": [], "incoming": [[-300, "carelink", 118], [0, "carelink", 120], [0, "minimed", 120], [300, "carelink", 123]], "kept": [[-300, "carelink", 118], [0, "minimed", 120], [300, "carelink", 123]]},
     {"name": "MiniMed: the sensor's reading over the notification's (Libre read by Sukrara, not on a pump)", "stored": [[0, "minimed", 120]], "incoming": [[40, "libre3", 121]], "kept": [[40, "libre3", 121]]},
-    {"name": "MiniMed: CareLink over a relayed copy", "stored": [[0, "relay", 120]], "incoming": [[30, "carelink", 120]], "kept": [[30, "carelink", 120]]}
+    {"name": "MiniMed: CareLink over a relayed copy", "stored": [[0, "relay", 120]], "incoming": [[30, "carelink", 120]], "kept": [[30, "carelink", 120]]},
+    {"name": "MiniMed: the pump's clock 150 s ahead of the phone's: CareLink's copies of the notification's readings are dropped", "stored": [[0, "minimed", 120], [300, "minimed", 125], [600, "minimed", 130]], "incoming": [[150, "carelink", 120], [450, "carelink", 125], [750, "carelink", 130]], "kept": [[0, "minimed", 120], [300, "minimed", 125], [600, "minimed", 130]]},
+    {"name": "MiniMed: CareLink's first, its clock 130 s behind, then the notification: one reading each", "stored": [[-130, "carelink", 120], [170, "carelink", 125]], "incoming": [[0, "minimed", 120], [300, "minimed", 125]], "kept": [[0, "minimed", 120], [300, "minimed", 125]]},
+    {"name": "MiniMed: CareLink's answer read again on a clock a minute off (its state lost): the stored ones stay", "stored": [[0, "carelink", 120], [300, "carelink", 125]], "incoming": [[60, "carelink", 120], [360, "carelink", 125], [660, "carelink", 130]], "kept": [[0, "carelink", 120], [300, "carelink", 125], [660, "carelink", 130]]},
+    {"name": "MiniMed: an import 140 s off CareLink's live readings adds nothing", "stored": [[0, "carelink", 120], [300, "carelink", 125]], "incoming": [[140, "import-carelink", 120], [440, "import-carelink", 125]], "kept": [[0, "carelink", 120], [300, "carelink", 125]]},
+    {"name": "MiniMed: just over half a slot apart at the edge: two readings", "stored": [[0, "minimed", 120]], "incoming": [[151, "carelink", 125]], "kept": [[0, "minimed", 120], [151, "carelink", 125]]},
+    {"name": "MiniMed: CareLink sends again what an earlier version stored beside the notification: the second copy goes", "stored": [[0, "minimed", 120], [150, "carelink", 120], [300, "minimed", 125]], "incoming": [[150, "carelink", 120]], "kept": [[0, "minimed", 120], [300, "minimed", 125]]},
+    {"name": "no gap between two better readings 5 min apart: a copy on another clock is dropped", "stored": [[0, "dexcom-g7", 100], [300, "dexcom-g7", 104]], "incoming": [[150, "import-tandem", 100]], "kept": [[0, "dexcom-g7", 100], [300, "dexcom-g7", 104]]},
+    {"name": "a lower reading between them goes when the second better one arrives", "stored": [[0, "dexcom-g7", 100], [150, "nightscout", 100]], "incoming": [[300, "dexcom-g7", 104]], "kept": [[0, "dexcom-g7", 100], [300, "dexcom-g7", 104]]},
+    {"name": "a missed reading is a gap: the lower one fills it", "stored": [[0, "dexcom-g7", 100], [600, "dexcom-g7", 108]], "incoming": [[300, "nightscout", 104]], "kept": [[0, "dexcom-g7", 100], [300, "nightscout", 104], [600, "dexcom-g7", 108]]},
+    {"name": "equal ranks don't close a gap: only a better source does", "stored": [[0, "relay", 100], [300, "relay", 104]], "incoming": [[150, "nearby", 102]], "kept": [[0, "relay", 100], [150, "nearby", 102], [300, "relay", 104]]}
   ]
 }

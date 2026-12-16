@@ -141,6 +141,21 @@ class SourcesContractTest {
                 .toLong(),
             ReadingRank.WINDOW.seconds,
         )
+        assertEquals(
+            dedup
+                .getValue("slot_s")
+                .jsonPrimitive.int
+                .toLong(),
+            ReadingRank.SLOT.seconds,
+        )
+        assertEquals(dedup.strings("slotSources").map(::SourceId).toSet(), ReadingRank.FIVE_MINUTES)
+        assertEquals(
+            dedup
+                .getValue("gap_s")
+                .jsonPrimitive.int
+                .toLong(),
+            ReadingRank.GAP.seconds,
+        )
     }
 
     @Test

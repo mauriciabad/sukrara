@@ -705,7 +705,13 @@ public actor CareLinkSource: CareLinkSourcing {
         let display = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
             .flatMap { CareLink.display($0, previous: s.sensor, clocks: s.clocks ?? CareLinkClocks()) }
         if let d = display {
-            let batch = d.readings.map(GlucoseRange.normalised)
+            var batch = d.readings.map(GlucoseRange.normalised)
+            if let first = batch.first {
+                // an answer placed another way than what is stored (the log lost, the pump's clock read anew) never
+                // doubles it: one reading per 5-minute slot (THE rank rule)
+                let held = (try? await live.load(since: first.t.addingTimeInterval(-ReadingRank.slot))) ?? []
+                batch = ReadingRank.freshSlots(stored: held.map(\.t), incoming: batch)
+            }
             if !batch.isEmpty { try? await live.merge(batch) }
             guard gen == generation else { return Cycle(outcome: .ok) }
             if let sensor = d.sensor { s.sensor = sensor }

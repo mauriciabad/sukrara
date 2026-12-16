@@ -303,7 +303,8 @@ public enum LibreLinkUp {
     }
 
     /// THE rank rule for LibreLinkUp's two ids (contracts/sources/dedup.json; `ReadingRank.merge` gives the same):
-    /// every live reading, and a graph point only where no live reading lies within the window (they only fill gaps).
+    /// every live reading, and a graph point only where no live reading lies within the window and the live ones around it
+    /// leave a gap (they only fill gaps).
     /// Both lists in time order; linear, for a month of readings.
     public static func merge(live: [Reading], graph: [Reading]) -> [Reading] {
         var out: [Reading] = []
@@ -312,7 +313,10 @@ public enum LibreLinkUp {
         for g in graph {
             while i < live.count, live[i].t.timeIntervalSince(g.t) < -ReadingRank.window { i += 1 }
             let near = i < live.count && live[i].t.timeIntervalSince(g.t) <= ReadingRank.window
-            if !near { out.append(g) }
+            // not near: live[i] is the first after it, live[i - 1] the last before
+            let closed =
+                i > 0 && i < live.count && live[i].t.timeIntervalSince(live[i - 1].t) <= ReadingRank.gap
+            if !near, !closed { out.append(g) }
         }
         out += live
         return out.sorted { $0.t < $1.t }
