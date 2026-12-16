@@ -98,7 +98,7 @@ class CareLinkRoutesTest {
             for (off in listOf(240L, 330, 420, 600, 1320)) {
                 val w = world(3600 + off)
                 w.answer()
-                assertEquals("$off s", 0, w.clocks.ambiguousUntilS)
+                assertEquals("$off s", 0, w.clocks.doubtUntilS)
                 assertTrue("$off s: ${w.stored.all.size} readings", w.stored.all.size >= 286)
                 val late =
                     w.stored.all.count { r ->

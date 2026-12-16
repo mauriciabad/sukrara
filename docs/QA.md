@@ -1676,6 +1676,8 @@ in a test run; the owner's one real sign-in is separate).
       up; `sensor=ended` → *Sensor ended* names the pump.
 - [ ] `/_fake?offline=1` → after a few minutes *Nothing new from CareLink since HH:MM: MiniMed Mobile hasn't
       uploaded…* (never a 0 mg/dL), `offline=0` → the gap backfills, no duplicate on the chart.
+- [ ] `/_fake?tz=1.06` (the pump 3.6 min ahead of the phone), 30 min with readings on: one reading every 5 min, the
+      newest always the fake's, a bolus added shows; `tz=1` (corrected) and 20 min more: still no gap, no double.
 - [ ] `/_fake?limit=lo` (below 40 from now on, sent as the real one: no number, only the state) → *LO* on the card and
       the very low alert at the next read, its repeats while it lasts; `limit=hi` → *HI* and extremely high; `limit=none`
       → numbers again. Never *Nothing new from CareLink*.

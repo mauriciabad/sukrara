@@ -612,7 +612,7 @@ class IntegrationsModule(
             leftOut = {
                 careLinkState.data
                     .first()
-                    .clocks.ambiguousUntilS
+                    .clocks.doubtUntilS
                     .takeIf { it > 0 }
                     ?.let(Instant::ofEpochSecond)
             },

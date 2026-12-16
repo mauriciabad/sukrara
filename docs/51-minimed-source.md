@@ -512,30 +512,31 @@ exactly 08:07 and 09:07, and 63 readings an hour off when the stamps aren't rewr
 
 **Added** (`display.json`, `clock.json`; Android `CareLinkParse`, Mac `CareLink`):
 
-- **The pump's own clock anchors its stamps**: the phone's offset (whole minutes, stable) plus `zone_s`, the pump's
-  clock at its last status (`medicalDeviceTime`, else `activeInsulin.datetime`) against that status's server time,
-  rounded to whole quarter hours when within 180 s of one. Else (2026-12-16, #315) a pump that is **ahead** keeps its
-  own minutes: an upload's delay only makes it look behind, so ahead is ahead for sure. Before, a pump 5 minutes or
-  more ahead of the phone had its newest reading in the future, which read as a clock nothing explains, and every
-  answer was left out whole: no reading, no bolus, no pump data from CareLink for as long as its clock stayed so (found
-  on the emulator; `display.json` had the case, expecting nothing). A pump that looks behind by minutes stays at the
-  phone's offset: it may be the delay. An answer's offset within 90 s of the last one's is the last one's.
-- **Pins**: each stamp (reading `SG|<naive>|<mg/dL>`, entry `<type>|<naive>|<amount>`) keeps the time it was first
-  given (26 h, in the channel's state `clocks`). A stamp not seen before goes on the clock now, else on an earlier
-  answer's offset (`anchors`) that puts it after the last answer (written before a change, first seen after); a
-  rewritten stamp that lands on a pinned twin is that twin.
-- **Never in the future**: no reading after lastSG, no entry more than 300 s after the upload; `newestS` can't run
-  ahead of the upload.
+- **What was placed stays, what is new follows it** (rewritten 2026-12-16, #315, see "The cliff" below;
+  `CareLinkStamps`, reference `generate.py`): each stamp (reading `SG|<naive>|<mg/dL>`, entry
+  `<type>|<naive>|<amount>`) keeps the time it was first given (pins, 26 h, in the channel's state `clocks`). A new
+  reading comes as long after the last placed one as their stamps say. Where the pump's clock changed between the two,
+  the step that makes the sensor's 5 minutes out of it takes the change. So nothing hangs on how exactly one answer's
+  clock is known.
+- **The pump's own clock now**: its last status (`medicalDeviceTime`, else `activeInsulin.datetime`) against that
+  status's server time, never later than `lastSG` allows; a whole quarter hour from UTC when within 90 s of one, else
+  its own minutes, ahead or behind. The last answer's stays while it is within 90 s. Further ahead counts at once (a
+  delay only makes a pump look behind). Further behind counts at once from a quarter hour on, after an hour without an
+  answer, or when the newest reading has no place on the old clock; else when the next upload says it too.
+- **Entries** go on the clock of the readings around them, else on the clock now or an earlier answer's, the first that
+  puts them after the last answer and at most 2 min past the upload. One nothing explains happened before the upload: it
+  is put there. **No dose is ever left out.**
+- **Stamps CareLink writes again** on the new clock: the first one gone from the answer, the same value, within 90 s of
+  its place (or a whole number of quarter hours off): the same entry, one to one.
 - **Ids by time**: `carelink:<type>:<anchored epoch s>`; two stamps of one bolus are one entry.
 - **The answer mirrors CareLink** (`reconcile`): inside the span an answer covers, a kept pump entry it no longer
   lists is removed (Android: a deleted version; Mac: out of `fromPump`); an entry within 2 s of a kept one keeps that
   one's id. This also clears the copy her phone already holds, without a migration (the first answer after the update;
-  while it is inside CareLink's 24 hours). A blank answer, one without markers, or one with an entry it can't place
-  removes nothing.
-- **Doubt, not guesses**: one answer on two clocks it can't tell apart (two readings on one slot; a reading newer than
-  lastSG on every known clock; with nothing pinned, a gap of whole quarter hours) places nothing unpinned up to there
-  (`ambiguousUntil`, kept): left out, never misplaced. The notification's readings carry the phone's own time and fill
-  in.
+  while it is inside CareLink's 24 hours). A blank answer, one without markers, or one with an entry whose time isn't
+  sure removes nothing. Nor does any in the first half hour of its 24: an entry placed minutes late (before a
+  clock change, or by an earlier version) is still there when it has left CareLink's list, and isn't gone.
+- **The one doubt left**: readings an answer lists on two clocks **in no order** (more than 3 stamps closer than 2.5
+  min) with no earlier answer to go by. Those that share a slot stay out (`doubtUntil`, kept), the newest never.
 - `tools/carelink-probe/fake.py`: `tz` sets the pump's clock from now on, `phone` the phone's zone, `rewrite` every
   stamp on the clock now, `--tz` the clock from the start; `medicalDeviceTime` and its server time in the answer.
 - CareLink's CSV (52 D7): readings a set-back clock wrote for the minutes before it stay on the new clock.
@@ -548,18 +549,51 @@ exactly 08:07 and 09:07, and 63 readings an hour off when the stamps aren't rewr
   another equal; with pins and ids by time either works, and nothing says which one a change rewrites.
 - *`TIME_CHANGE` markers*: no answer of hers has shown one; their two times would place the old clock exactly. Read
   them when E5 sees one.
-- *Whole-hour rounding* (xDrip+): half-hour and 45-minute zones exist; quarter hours with a 180 s slack.
+- *Whole-hour rounding* (xDrip+): half-hour and 45-minute zones exist; quarter hours with a 90 s slack.
 - *Matching a bolus to one an hour away by amount alone*: a real second bolus of the same size an hour later would
   vanish. Only a stamp first seen after the last answer may land on a twin a whole number of quarter hours away
   (within 3 h).
+
+**The cliff (2026-12-16, a safety review before 0.25).** The first fix for a pump minutes ahead rounded its clock to
+the quarter hour up to 180 s and took its own minutes beyond, with 90 s of patience between answers. A pump 200 to 250 s
+ahead then jumped 3 to 4 minutes from one answer to the next; each jump put two readings on one slot, which read as two
+clocks, and everything new up to 5 minutes past the upload was left out for good: 4 to 9 of 23 boluses a day.
+
+`contracts/sources/carelink/simulate.py` runs two days of a made-up pump (a reading every 5 minutes, boluses, some twice
+the same 3 minutes apart) through the rules, as a phone that reads CareLink alone: clocks from 15 min behind to 15 ahead,
+polls missed, read once an hour, statuses late by up to 10 min, the phone offline for hours, no sensor, seconds dropped,
+the clock corrected by 1 min to an hour, summer and winter time, stamps kept, written again or sorted, a sign-in after
+the change, and mixes of all. It checks that every reading and bolus is there once and that the newest reading is the
+pump's. `--full` runs it in steps of 10 s, `--old FILE` an earlier version beside it, `--from FILE` an update on the way.
+
+| 184 pumps, 2 days each (2026-12-16) | readings lost | answers whose newest was wrong | boluses lost | there twice |
+|---|---|---|---|---|
+| 0.24.0 | 29,732 | 16,563 | 1,645 | 2 readings, 167 boluses |
+| the first fix (never released) | 3,225 | 2,507 | 178 | 2 readings, 183 boluses |
+| now | 24, all in one pump | 0 | 0 | 0 |
+
+0.24.0 loses everything with a pump some 6 to 12 minutes ahead, and hours of it around a corrected clock; with a clock that
+stays within 5 minutes it loses nothing. The 24 are "the one doubt left": signed in 3 hours after the pump was set an hour back, with
+the stamps listed in order.
+
+`days.json` (generate.py writes it from the same pumps) is the short version both apps run in their tests.
+
+**Where the line is.** A dose is never left out, and the newest reading never is: a wrong time or a copy for a while is
+better than a missing dose or a late low alert. A reading that isn't the newest is left out only when every slot around
+it is taken, or in "the one doubt left". Two readings are one only with one value (1 mg/dL, mmol/L rounds): another
+value within 2.5 min is another reading, until better ones on both sides show there is no gap.
+
+**Not simulated, for want of a real answer**: the order CareLink lists stamps in after a clock change (all three ways
+are), whether it writes them again, what it lists while the pump's clock is being set, a status whose server time isn't
+its own, a value CareLink corrects later, two pumps on one account.
 
 **The span left out, filled (field report, 2026-12-13 evening).** She installed 0.22.0 fresh, after setting the pump
 back at about 14:30 in Italy: the live answer mixed both clocks, so everything up to 15:29 was left out (as above), and
 the automatic fill ([52 Automatic](52-carelink-history.md#automatic-299-2026-12-13)) looks only at what is older than
 the live 24 hours: 00:00–15:30 stayed empty. The fake server replays it (`tz` 2 → 1 at 13:30 UTC, `phone` 1, a fresh
-read at 18:00 UTC: readings from 15:00 on, `ambiguousUntil` 15:29, today's part the fill looks at: none). Now:
+read at 18:00 UTC: readings from 15:00 on, `ambiguousUntil` (now `doubtUntil`) 15:29, today's part the fill looks at: none). Now:
 
-- **Added**: the fill takes the channel's `ambiguousUntil` as where the live span starts (`fill.json` `liveFrom`), so
+- **Added**: the fill takes the channel's `doubtUntil` as where the live span starts (`fill.json` `liveFrom`), so
   today is asked; a day asked under 2 h ago waits (`retryOpenHours`). The ask reaches today, where the live readings
   are, so the report lines up with them (D7 (1)) and its `New Device Time` row places the hours before the change
   (`carelink-reports.json` `clockChange`; `CareLinkOnlineTest`). For 26 h after such a span a pump the stored readings

@@ -222,20 +222,38 @@ public struct CareLinkClocks: Codable, Equatable, Sendable {
     public var pins: [String: Int]
     /// The offsets of recent answers, oldest first, each with the last upload it held for (epoch s).
     public var anchors: [CareLinkAnchor]
-    /// Up to here (epoch s) an answer was on two clocks it couldn't tell apart: nothing not pinned is placed there.
-    public var ambiguousUntil: Int
+    /// Up to here (epoch s) an answer's readings were on two clocks it couldn't tell apart: those not pinned stay out.
+    public var doubtUntil: Int
+    /// The last answer said the pump is further behind than its anchor: its clock was set back, or that status was late.
+    public var late: CareLinkLate?
 
-    public init(pins: [String: Int] = [:], anchors: [CareLinkAnchor] = [], ambiguousUntil: Int = 0) {
+    public init(
+        pins: [String: Int] = [:], anchors: [CareLinkAnchor] = [], doubtUntil: Int = 0, late: CareLinkLate? = nil
+    ) {
         self.pins = pins
         self.anchors = anchors
-        self.ambiguousUntil = ambiguousUntil
+        self.doubtUntil = doubtUntil
+        self.late = late
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         pins = try c.decodeIfPresent([String: Int].self, forKey: .pins) ?? [:]
         anchors = try c.decodeIfPresent([CareLinkAnchor].self, forKey: .anchors) ?? []
-        ambiguousUntil = try c.decodeIfPresent(Int.self, forKey: .ambiguousUntil) ?? 0
+        doubtUntil = try c.decodeIfPresent(Int.self, forKey: .doubtUntil) ?? 0
+        late = try c.decodeIfPresent(CareLinkLate.self, forKey: .late)
+    }
+}
+
+public struct CareLinkLate: Codable, Equatable, Sendable {
+    /// The pump's clock is at most this (s added to its stamps).
+    public var offset: Int
+    /// The upload that said it (epoch s).
+    public var upload: Int
+
+    public init(offset: Int, upload: Int) {
+        self.offset = offset
+        self.upload = upload
     }
 }
 
@@ -251,7 +269,7 @@ public struct CareLinkAnchor: Codable, Equatable, Sendable {
 
 /// One display/message answer, anchored (display.json).
 public struct CareLinkDisplay: Equatable, Sendable {
-    /// Seconds added to the pump's zone-less times: the phone's offset (whole minutes) and `zone`.
+    /// Seconds added to the pump's zone-less times: the phone's offset and `zone`.
     public var offset: Int
     /// MiniMed Mobile can't upload (the phone offline, the pump or sensor out of range): nothing new.
     public var blank: Bool
@@ -263,7 +281,7 @@ public struct CareLinkDisplay: Equatable, Sendable {
     public var sensor: CareLinkSensor?
     public var sensorState: CareLinkSensorState?
     public var pump: CareLinkPump?
-    /// How far the pump's clock is from the phone's (a time zone's quarter hours, or the minutes it was set ahead by).
+    /// How far the pump's clock is from the phone's (a time zone's quarter hours, or the minutes it was set off by).
     public var zone: Int = 0
     /// The span this answer speaks for (its pump entries there mirror it), nil = none (`CareLink.reconcile`).
     public var covers: ClosedRange<Int>?
@@ -291,27 +309,18 @@ public struct CareLinkSuspend: Equatable, Sendable {
 /// the tokens, the calls' answers, whose glucose, and display/message's readings, markers and sensor. Both apps pass
 /// the same fixtures; `CareLinkSource` does the I/O.
 public enum CareLink {
-    /// The reading id (contracts/sources/dedup.json: rank `online`).
-    /// An answer's reading or entry may be this far past the upload that brought it, never more.
+    /// The span an answer speaks for ends this far past the upload that brought it.
     public static let ahead = 300
-    /// The pump's clock and the phone's differ by whole quarter hours (time zones), plus drift.
-    public static let zoneStep = 900
-    /// Drift and upload delay left once that difference is rounded; more = unclear, no difference.
-    public static let zoneSlack = 180.0
-    /// An answer's clock this close to the last one's is the same clock: its rounding, its upload delay.
-    public static let sameClock = 90
-    public static let zoneMax = 26 * 3600
+    /// An answer says nothing of the first minutes of its 24 hours: an entry placed late left the list already.
+    static let edge = 1800
     /// CareLink's 24 hours, and some.
     public static let pinKeep = 26 * 3600
     /// A rewritten stamp (a clock set to the second: 3601 s) lands within this of its first place.
     public static let sameEntry = 2
-    /// A reading this close to a pinned one (another stamp) would take its 5-min slot: not its place.
-    public static let slot = 150
     /// A stamp first seen now was written after the last answer's upload, give or take this.
     public static let sinceSlack = 600
     public static let anchorsMax = 4
-    /// A stamp CareLink rewrote before the anchor shows the new clock: this far off its twin at most.
-    public static let twinMax = 3 * 3600
+    /// The reading id (contracts/sources/dedup.json: rank `online`).
     public static let readingId = "carelink"
     /// What Sukrara says it is (poll.json `headers`): the server refuses an `appVersion` < 3.7.
     public static let appVersion = "3.8.0"
@@ -542,19 +551,30 @@ public enum CareLink {
     /// A pump-local time with no zone (`2026-12-12T20:14:00`, an optional `.000` and a trailing `Z` ignored) read as if
     /// UTC: epoch s.
     public static func naive(_ s: String?) -> Int? {
-        guard var s, !s.isEmpty else { return nil }
-        while s.hasSuffix("Z") { s.removeLast() }
-        if let dot = s.firstIndex(of: ".") { s = String(s[..<dot]) }
-        guard let m = s.wholeMatch(of: /(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/),
-            let y = Int(m.1), let mo = Int(m.2), let d = Int(m.3), let h = Int(m.4), let mi = Int(m.5),
-            let se = Int(m.6), (1...12).contains(mo), (1...31).contains(d), h < 24, mi < 60, se < 60
+        // by hand: an answer has some 500 of these, and a regex and a calendar for each take a second in all
+        var b = Array((s ?? "").utf8)
+        while b.last == UInt8(ascii: "Z") { b.removeLast() }
+        if let dot = b.firstIndex(of: UInt8(ascii: ".")) { b.removeSubrange(dot...) }
+        guard b.count == 19, b[4] == 0x2D, b[7] == 0x2D, b[10] == UInt8(ascii: "T"), b[13] == 0x3A, b[16] == 0x3A else {
+            return nil
+        }
+        func part(_ r: Range<Int>) -> Int? {
+            var n = 0
+            for x in b[r] {
+                guard (0x30...0x39).contains(x) else { return nil }
+                n = n * 10 + Int(x - 0x30)
+            }
+            return n
+        }
+        guard let y = part(0..<4), let mo = part(5..<7), let d = part(8..<10), let h = part(11..<13),
+            let mi = part(14..<16), let se = part(17..<19), (1...12).contains(mo), h < 24, mi < 60, se < 60
         else { return nil }
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "UTC")!
-        guard let date = cal.date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi, second: se)),
-            cal.component(.day, from: date) == d
-        else { return nil }
-        return Int(date.timeIntervalSince1970)
+        let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
+        let length = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        guard (1...length[mo - 1]).contains(d) else { return nil }
+        let before = y - 1
+        let days = before * 365 + before / 4 - before / 100 + before / 400 + length[..<(mo - 1)].reduce(0, +) + d - 1
+        return (days - 719_162) * 86_400 + h * 3600 + mi * 60 + se
     }
 
     /// A pump entry's id: UUID v5 of `carelink:<type>:<its anchored epoch s>` (never its stamp text: CareLink rewrites
@@ -564,29 +584,6 @@ public enum CareLink {
     }
 
     static func r1000(_ x: Double) -> Int { Int((x * 1000 + 0.5).rounded(.down)) }
-
-    /// How far the pump's clock is from the phone's (s): the pump's own clock at its last status
-    /// (`medicalDeviceTime`, ms of its local time read as UTC; else `activeInsulin.datetime`) against the server time
-    /// that status came in (`lastMedicalDeviceDataUpdateServerTime`, else the conduit's), minus the phone's offset.
-    /// Whole quarter hours (a time zone) when the rest is small (drift and delay), else the whole minutes a pump is
-    /// ahead by; 0 when nothing tells, or a pump that looks behind by what may be the delay.
-    static func zoneDiff(_ p: [String: Any], conduitOffset: Int, server: Double) -> Int {
-        let pump: Double
-        if let m = number(p["medicalDeviceTime"]), m > 0 {
-            pump = m / 1000
-        } else if let t = naive(text((p["activeInsulin"] as? [String: Any])?["datetime"])) {
-            pump = Double(t)
-        } else {
-            return 0
-        }
-        let srv = number(p["lastMedicalDeviceDataUpdateServerTime"]).flatMap { $0 > 0 ? $0 : nil } ?? server
-        let raw = srv / 1000 - pump - Double(conduitOffset)
-        let step = Int((raw / Double(zoneStep) + 0.5).rounded(.down)) * zoneStep
-        if abs(raw) > Double(zoneMax) + zoneSlack { return 0 }
-        if abs(raw - Double(step)) <= zoneSlack { return step }
-        // ahead for sure (a delay only makes it look behind): its own minutes (#315)
-        return raw < 0 ? Int((raw / 60 + 0.5).rounded(.down)) * 60 : 0
-    }
 
     /// The sensor's LO or HI when that is what a `sensorState` says (`SG_BELOW_40_MGDL`, `SG_ABOVE_400_MGDL`; an older
     /// pump's `SG_BELOW_50_MGDL`), else nil.
@@ -623,17 +620,11 @@ public enum CareLink {
         return (t, v)
     }
 
-    struct Pinned {
-        var type: String
-        var value: Int
-        var t: Int
-    }
-
     /// One display/message answer (`body` = its whole object) -> readings, treatments, sensor, pump; nil = no anchor
     /// (nothing is placed). `previous` = the sensor known before (its id stays while the end moves less than an hour);
-    /// `clocks` = what earlier answers placed (docs/51 "Clocks"): a stamp seen before keeps its time; a new one goes on
-    /// the pump's clock now, else an earlier one (written before a clock change, first seen after it); never in the
-    /// future.
+    /// `clocks` = what earlier answers placed (docs/51 "Clocks"): a stamp seen before keeps its time; a new one follows
+    /// them by what its stamp says (`CareLinkStamps`). Nothing CareLink lists is left out but readings on two clocks
+    /// nothing tells apart.
     public static func display(
         _ body: [String: Any], previous: CareLinkSensor? = nil, clocks: CareLinkClocks = CareLinkClocks()
     ) -> CareLinkDisplay? {
@@ -641,124 +632,68 @@ public enum CareLink {
         guard let server = number(p["lastConduitUpdateServerDateTime"]), server > 0,
             let conduit = naive(text(p["lastConduitDateTime"]))
         else { return nil }
-        let conduitOffset = Int(((server / 1000 - Double(conduit)) / 60 + 0.5).rounded(.down)) * 60
-        let now = conduitOffset + zoneDiff(p, conduitOffset: conduitOffset, server: server)
-        let offset = clocks.anchors.last.map(\.offset).flatMap { abs($0 - now) <= sameClock ? $0 : nil } ?? now
-        let zone = offset - conduitOffset
         let lastUpload = Int((server / 1000).rounded(.down))
         let limit = lastUpload + ahead
-        let pins = clocks.pins
-        var offsets: [Int] = []
-        for o in [offset] + clocks.anchors.reversed().map(\.offset) where !offsets.contains(o) { offsets.append(o) }
-        let since = clocks.anchors.last.map { $0.last - sinceSlack }
-        var pinnedSg: [Pinned] = []
-        var pinnedMk: [Pinned] = []
-        for (k, v) in pins {
-            let f = k.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-            guard f.count > 2, let value = Int(f[2]) else { continue }
-            if f[0] == "SG" {
-                pinnedSg.append(Pinned(type: f[0], value: value, t: v))
-            } else {
-                pinnedMk.append(Pinned(type: f[0], value: value, t: v))
-            }
-        }
-        let lastT = newest(p)?.t
+        let said = newest(p)
+        let lastT = said?.t
         let blank = lastT == nil
-        // no reading is newer than lastSG (the pump's newest, on its clock now)
-        let latest = blank ? limit : min(limit, (lastT ?? 0) + offset + sameEntry)
-
-        /// The time for a stamp, and whether to pin it: pinned; or where it lands on a pinned twin (CareLink rewrote
-        /// its stamp); or the first clock that puts it after the last answer and not on another reading's slot; or the
-        /// clock now when it is free (an entry older than the last answer: its nearest twin a whole number of quarter
-        /// hours off, else unpinned, and the answer speaks for no span); nil = nowhere (never in the future).
-        func place(_ key: String, _ t0: Int, _ type: String, _ value: Int, _ pinned: [Pinned], taken: Bool, top: Int)
-            -> (t: Int, pin: Bool)?
-        {
-            if let t = pins[key] { return (t, true) }
-            let cs = offsets.map { t0 + $0 }
-            if let t = cs.first(where: { t in
-                pinned.contains { $0.type == type && $0.value == value && abs(t - $0.t) <= sameEntry }
-            }) {
-                return (t, true)
+        let pins = clocks.pins
+        let sgPins = pins.filter { $0.key.hasPrefix("SG|") }
+        let lastKey = said.map { "SG|\($0.t)|\($0.mgdl)" }  // card-ok: a pin's key, never shown
+        let upload = CareLinkStamps.Upload(
+            server: server / 1000, conduit: conduit, lastT: lastT,
+            pump: number(p["medicalDeviceTime"]).flatMap { $0 > 0 ? $0 / 1000 : nil }
+                ?? naive(text((p["activeInsulin"] as? [String: Any])?["datetime"])).map(Double.init),
+            heard: number(p["lastMedicalDeviceDataUpdateServerTime"]).flatMap { $0 > 0 ? $0 / 1000 : nil })
+        let clock = CareLinkStamps.clockNow(
+            upload, clocks, newestPin: sgPins.values.max(), lastPin: lastKey.flatMap { sgPins[$0] })
+        let offset = clock.offset
+        let zone = offset - CareLinkStamps.snap(server / 1000 - Double(conduit))
+        // a stamp not seen before: on the clock now, else on an earlier one (written before a clock change, first seen
+        // after it), tried newest first
+        var offsets: [Int] = []
+        for o in [offset, clock.other].compactMap({ $0 }) + clocks.anchors.reversed().map(\.offset)
+        where !offsets.contains(o) { offsets.append(o) }
+        let near = clock.other != nil && clock.other != offset ? 2 : 1
+        let since = clocks.anchors.last.map { $0.last - sinceSlack }
+        let rows: [CareLinkStamps.Row] = (p["sgs"] as? [Any] ?? []).compactMap { e in
+            guard let s = e as? [String: Any], let t0 = naive(text(s["timestamp"]) ?? text(s["datetime"])) else {
+                return nil
             }
-            func free(_ t: Int) -> Bool { !taken || !pinned.contains { abs(t - $0.t) < slot } }
-            if let t = cs.first(where: { $0 <= top && (since == nil || $0 >= since!) && free($0) }) { return (t, true) }
-            let t = cs[0]
-            if t > top || !free(t) { return nil }
-            if let since, t < since, !taken {
-                // an entry first seen now that says it is older than the last answer: a stamp CareLink rewrote on a
-                // clock this answer's anchor doesn't show yet lands a whole number of quarter hours off its pinned twin
-                let twin = pinned.filter {
-                    let d = abs(t - $0.t)
-                    return $0.type == type && $0.value == value && d > 0 && d <= twinMax
-                        && min(d % zoneStep, zoneStep - d % zoneStep) <= sameEntry
-                }.min { (abs(t - $0.t), $0.t) < (abs(t - $1.t), $1.t) }
-                return twin.map { ($0.t, true) } ?? (t, false)
-            }
-            return (t, true)
+            return CareLinkStamps.Row(t0: t0, mgdl: glucose(s))
         }
-
-        struct Placed {
-            var t: Int
-            var key: String
-            var was: Bool
-            var t0: Int
-            var mgdl: Int
-        }
+        let newest = blank ? nil : rows.last { $0.key == lastKey }
+        let steady = clock.other == nil && clocks.anchors.last?.offset == offset
+        let cut = CareLinkStamps.placeReadings(
+            rows, newest: newest, sg: sgPins, offsets: offsets, near: near, steady: steady, upload: lastUpload,
+            doubt: clocks.doubtUntil)
 
         let rate = text(p["lastSGTrend"]).flatMap { trends[$0] }
         var newPins: [String: Int] = [:]
-        var window: [Int] = []
-        var late = false
-        var cut = clocks.ambiguousUntil
-        var placed: [Placed] = []
-        for case let s as [String: Any] in p["sgs"] as? [Any] ?? [] {
-            guard let t0 = naive(text(s["timestamp"]) ?? text(s["datetime"])) else { continue }
-            window.append(t0 + offset)
-            guard let mgdl = glucose(s) else { continue }
-            let key = "SG|\(t0)|\(mgdl)"  // card-ok: a pin's key, never shown
-            guard let got = place(key, t0, "SG", mgdl, pinnedSg, taken: true, top: latest) else {
-                // newer than the newest on every clock known: a clock this answer can't tell
-                if offsets.allSatisfy({ t0 + $0 > latest }) { cut = max(cut, limit) }
-                continue
-            }
-            placed.append(Placed(t: got.t, key: key, was: pins[key] != nil, t0: t0, mgdl: mgdl))
-        }
-        // one answer on two clocks (set back: an hour twice; forward, when nothing earlier is pinned: an hour missing)
-        // shows as two readings on one slot, or a gap of whole quarter hours: nothing not pinned up to there is placed
-        placed.sort { ($0.t, $0.key) < ($1.t, $1.key) }
-        for (a, b) in zip(placed, placed.dropFirst()) {
-            if a.key != b.key, b.t - a.t < slot, !(a.mgdl == b.mgdl && b.t - a.t <= sameEntry) {
-                // up to the newest reading: the hour twice reaches now, and so does the doubt
-                cut = max(cut, b.t >= placed[placed.count - 1].t - 300 ? limit : b.t)
-            }
-            let gap = b.t - a.t - 300
-            let steps = Int((Double(gap) / Double(zoneStep) + 0.5).rounded(.down)) * zoneStep
-            if pinnedSg.isEmpty, steps > 0, abs(gap - steps) <= slot { cut = max(cut, a.t) }
-        }
         var readings: [Int: Reading] = [:]
-        for x in placed {
-            if !x.was && x.t <= cut { continue }
-            newPins[x.key] = x.t
-            let measured = !GlucoseRange.isLo(x.mgdl) && !GlucoseRange.isHi(x.mgdl)
-            let r = !blank && x.t0 == lastT && measured ? rate : nil
-            if readings[x.t] == nil {
-                readings[x.t] = Reading(t: Date(timeIntervalSince1970: TimeInterval(x.t)), mgdl: x.mgdl, sensorRate: r)
+        for x in rows {
+            guard let t = x.t, let key = x.key, let mgdl = x.mgdl else { continue }
+            newPins[key] = t
+            let r = x === newest && (GlucoseRange.floor...GlucoseRange.ceiling).contains(mgdl) ? rate : nil
+            if readings[t] == nil || x === newest {
+                readings[t] = Reading(t: Date(timeIntervalSince1970: TimeInterval(t)), mgdl: mgdl, sensorRate: r)
             }
         }
+        var times = rows.compactMap(\.t)
         var treatments: [String: CareLinkTreatment] = [:]
         var doses: [DoseKey: AutoDose] = [:]
         var boluses: [String: PumpBolusDetail] = [:]
         var suspends: [CareLinkSuspend] = []
         var maxBasal: (t: Int, uh: Double)?
+        var late = false
         var pumpLate = false
-        var seen = 0
+        var listed = 0
+        var entries: [(mark: CareLinkStamps.Mark, row: ((Int) -> Void)?, made: ((Int) -> CareLinkTreatment)?)] = []
         for case let m as [String: Any] in p["markers"] as? [Any] ?? [] {
             guard let type = text(m["type"]), !type.isEmpty,
                 let t0 = naive(text(m["timestamp"]) ?? text(m["dateTime"]))
             else { continue }
-            seen += 1
-            window.append(t0 + offset)
+            listed += 1
             // v13 nests each marker's values, most of them numeric strings
             let v = (m["data"] as? [String: Any])?["dataValues"] as? [String: Any] ?? [:]
             let value: Int
@@ -833,18 +768,18 @@ public enum CareLink {
             default:
                 continue
             }
-            let key = "\(type)|\(t0)|\(value)"
-            var got = place(key, t0, type, value, pinnedMk, taken: false, top: limit)
-            // on a span whose clock this answer can't tell: nowhere
-            if let g = got, pins[key] == nil, g.t <= cut { got = nil }
-            // an entry after the upload that brought it, or older than the last answer: this answer's clock is doubtful
-            if got == nil || got?.pin == false {
-                if made != nil { late = true } else { pumpLate = true }
-            }
-            guard let got else { continue }
-            if got.pin { newPins[key] = got.t }
-            row?(got.t)
-            guard let x = made?(got.t) else { continue }
+            entries.append(
+                (CareLinkStamps.Mark(key: "\(type)|\(t0)|\(value)", t0: t0, type: type, value: value), row, made))
+        }
+        let placed = CareLinkStamps.placeMarks(
+            entries.map(\.mark), rows, pins: pins, offsets: offsets, near: near, since: since, upload: lastUpload)
+        for (e, at) in zip(entries, placed) {
+            // a doubtful clock: the answer speaks for no span, so nothing it lacks is removed
+            if !at.sure { if e.made != nil { late = true } else { pumpLate = true } }
+            newPins[e.mark.key] = at.t
+            times.append(at.t)
+            e.row?(at.t)
+            guard let x = e.made?(at.t) else { continue }
             // the same entry twice (an old stamp and a rewritten one): one, the larger
             if let had = treatments[x.id], x.amount <= had.amount { continue }
             treatments[x.id] = x
@@ -853,7 +788,9 @@ public enum CareLink {
         var keptPins = pins.filter { $0.value >= lastUpload - pinKeep }
         keptPins.merge(newPins) { _, new in new }
         var anchors = clocks.anchors.filter { $0.last >= lastUpload - pinKeep }
-        if let a = anchors.last, a.offset == offset {
+        if blank {
+            // an old status says nothing of the clock now
+        } else if let a = anchors.last, a.offset == offset {
             anchors[anchors.count - 1] = CareLinkAnchor(offset: offset, last: max(a.last, lastUpload))
         } else {
             anchors.append(CareLinkAnchor(offset: offset, last: lastUpload))
@@ -889,14 +826,16 @@ public enum CareLink {
                 pumpBattery: level(number(p["pumpBatteryLevelPercent"]), 100),
                 phoneBattery: level(number(p["conduitBatteryLevel"]), 100))
         }
-        // the span this answer speaks for: its pump entries there mirror it, never before CareLink's 24 hours
-        let from = max(window.min() ?? limit + 1, lastUpload - 86_400)
-        let covers: ClosedRange<Int>? = !blank && seen > 0 && !late && from <= limit ? from...limit : nil
+        // the span this answer speaks for: its pump entries there mirror it, never before CareLink's 24 hours, nor in
+        // their first half hour: what just left the list is still there when its clock was off, and isn't gone
+        let from = max(times.min() ?? limit + 1, lastUpload - 86_400 + edge)
+        let covers: ClosedRange<Int>? = !blank && listed > 0 && !late && from <= limit ? from...limit : nil
         return CareLinkDisplay(
             offset: offset, blank: blank, lastUpload: lastUpload,
             readings: readings.keys.sorted().compactMap { readings[$0] }, treatments: sorted,
             sensor: sensor, sensorState: state, pump: pump, zone: zone, covers: covers,
-            clocks: CareLinkClocks(pins: keptPins, anchors: Array(anchors.suffix(anchorsMax)), ambiguousUntil: cut),
+            clocks: CareLinkClocks(
+                pins: keptPins, anchors: Array(anchors.suffix(anchorsMax)), doubtUntil: cut, late: clock.late),
             doses: doses.values.sorted { ($0.t, $0.bolus ? 1 : 0) < ($1.t, $1.bolus ? 1 : 0) },
             boluses: boluses.values.sorted { ($0.t, $0.record) < ($1.t, $1.record) },
             suspends: suspends.sorted { ($0.t, $0.on ? 1 : 0) < ($1.t, $1.on ? 1 : 0) }, maxBasal: maxBasal?.uh,

@@ -2,18 +2,22 @@
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Writes the CareLink fixtures of the MiniMed source (python3 -I generate.py): discovery.json, auth.json, calls.json,
-# display.json, pump.json, poll.json. docs/51 "Contracts", docs/49 "CareLink", docs/54 I2.
+# display.json, clock.json, pump.json, poll.json, days.json. docs/51 "Contracts", docs/49 "CareLink", docs/54 I2.
 # The answers are synthetic, shaped like CareLink's (field names from the spike cl216.py and the bridges docs/49
 # cites; every id, name, token and client id here is made up). Field names not seen live yet are marked in the
 # _about (docs/51 E5 confirms them with tools/carelink-probe). The rules below are THE reference both apps implement
 # (Android :core:data carelink/CareLinkParse, CareLinkAuth; Mac SukraraCore CareLink); change a rule or a case here,
 # run it, review the diff.
 import base64
+import bisect
+import functools
 import hashlib
+import importlib.util
 import json
 import math
 import os
 import re
+import sys
 import uuid
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlsplit
@@ -459,19 +463,6 @@ def num(v):
     return None
 
 
-AHEAD_S = 300  # an answer's reading or entry may be this far past the upload that brought it, never more
-ZONE_STEP_S = 900  # the pump's clock and the phone's differ by whole quarter hours (time zones), plus drift
-ZONE_SLACK_S = 180  # drift and upload delay left once that difference is rounded; more = set by hand, or unclear
-SAME_CLOCK_S = 90  # an answer's clock this close to the last one's is the same clock (its rounding, its upload delay)
-ZONE_MAX_S = 26 * 3600
-PIN_KEEP_S = 26 * 3600  # CareLink's 24 hours, and some
-SAME_ENTRY_S = 2  # a re-expressed stamp (a clock set to the second, 3601 s) lands within this of its first place
-SLOT_S = 150  # a reading this close to a pinned one (another stamp) would take its 5-min slot: not its place
-SINCE_SLACK_S = 600  # a stamp first seen now was written after the last answer's upload, give or take this
-TWIN_MAX_S = 3 * 3600  # a stamp CareLink rewrote before the anchor shows the new clock: this far off its twin at most
-ANCHORS_MAX = 4
-
-
 def tid(kind, t):
     """A pump entry's id: UUID v5 of 'carelink:<type>:<its anchored epoch s>' (never its stamp text, which CareLink
     rewrites after a pump clock change)."""
@@ -529,36 +520,276 @@ def newest_of(p):
     return (t, v) if t is not None and v is not None else (None, None)
 
 
-def zone_diff(p, conduit_offset, server):
-    """How far the pump's clock is from the phone's (s): the pump's own clock at its last status
+AHEAD_S = 300  # the span an answer speaks for ends this far past the upload that brought it
+TOP_S = 120  # an entry may look this far past the upload that brought it (the clock's slack), never more
+ZONE_STEP_S = 900  # a pump on the right time of its zone is whole quarter hours from UTC
+CLOCK_SLACK_S = 90  # drift and delay: a clock this close to a quarter hour, or to the last answer's, is that one
+OLD_S = 3600  # an answer older than this says nothing of the clock now
+LATE_AGAIN_S = 120  # two answers at least this far apart that both say the pump is behind: its clock was set back
+PIN_KEEP_S = 26 * 3600  # CareLink's 24 hours, and some
+DAY_S = 86400
+EDGE_S = 1800  # an answer says nothing of the first minutes of its 24 hours: an entry placed late left the list already
+STEP_S = 300  # the sensor's
+SAME_ENTRY_S = 2  # a re-expressed stamp (a clock set to the second, 3601 s) lands within this of its first place
+SLOT_S = 150  # two readings of an answer are further apart than this (dedup.json slot_s: closer ones could be one)
+SHORT_MAX = 3  # more stamps closer than that: two clocks' stamps mixed in one list, in no order that tells them apart
+SINCE_SLACK_S = 600  # a stamp first seen now was written after the last answer's upload, give or take this
+FRESH_S = 400  # the newest reading is at most this old in an upload (5 minutes, and about 80 s to get there)
+TWIN_MAX_S = 3 * 3600  # a stamp CareLink rewrote before the anchor shows the new clock: this far off its twin at most
+ANCHORS_MAX = 4
+
+
+def whole(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
+
+
+def nearest(x, step):
+    """The multiple of `step` nearest to x, half up."""
+    return int(math.floor(x / step + 0.5)) * step
+
+
+def snap(x):
+    """A clock's offset as it is used: a whole quarter hour when within CLOCK_SLACK_S of one, else whole minutes."""
+    step = nearest(x, ZONE_STEP_S)
+    return step if abs(x - step) <= CLOCK_SLACK_S else nearest(x, 60)
+
+
+def clock_now(p, server, conduit, last_t, anchors, late, newest_pin, last_pin):
+    """What turns the pump's stamps into UTC now (s), and 'late' to keep. The pump's own clock at its last status
     (medicalDeviceTime, ms of its local time read as UTC; else activeInsulin.datetime) against the server time that
-    status came in (lastMedicalDeviceDataUpdateServerTime, else the conduit's), minus the phone's offset. Whole quarter
-    hours (a time zone) when the rest is small (drift and delay). Else a pump ahead is ahead for sure, since a delay only
-    makes it look behind: whole minutes of it (#315: 5 minutes ahead, its newest readings were in the future and the
-    whole answer was left out). 0 when nothing tells, or a pump that looks behind by what may be the delay."""
-    pump = None
-    mdt = p.get("medicalDeviceTime")
-    if isinstance(mdt, (int, float)) and not isinstance(mdt, bool) and mdt > 0:
-        pump = mdt / 1000
-    else:
-        pump = naive((p.get("activeInsulin") or {}).get("datetime"))
+    status came in (lastMedicalDeviceDataUpdateServerTime, else the conduit's): a delay only makes the pump look behind,
+    so it is at most that. The last answer's clock stays while it is within CLOCK_SLACK_S of it. Further ahead: the
+    pump's clock was set forward, for sure. Further behind: it was set back, or this status came late; it counts at once
+    when no status is that late (a quarter hour), when the last answer is too old to go by, or when the newest reading has
+    no place after the last one on the old clock; else when the next upload says the same."""
+    phone = snap(server - conduit)
+    last = anchors[-1][0] if anchors else None
+    mdt = whole(p.get("medicalDeviceTime"))
+    pump = mdt / 1000 if mdt else naive((p.get("activeInsulin") or {}).get("datetime"))
+    heard = whole(p.get("lastMedicalDeviceDataUpdateServerTime"))
+    if last_t is None:  # blank: an old status, nothing new
+        if last is not None:
+            return last, None, late
+        return (snap(heard / 1000 - pump) if pump is not None and heard else phone), None, None
+    if pump is not None and not -TOP_S <= pump - last_t <= DAY_S:
+        pump = None  # not the clock its readings are on
     if pump is None:
-        return 0
-    srv = p.get("lastMedicalDeviceDataUpdateServerTime")
-    if not isinstance(srv, (int, float)) or isinstance(srv, bool) or srv <= 0:
-        srv = server
-    raw = srv / 1000 - pump - conduit_offset
-    step = int(math.floor(raw / ZONE_STEP_S + 0.5)) * ZONE_STEP_S
-    if abs(raw) > ZONE_MAX_S + ZONE_SLACK_S:
-        return 0
-    if abs(raw - step) <= ZONE_SLACK_S:
-        return step
-    return int(math.floor(raw / 60 + 0.5)) * 60 if raw < 0 else 0
+        # only the phone's zone to go by; a newest reading in the future tells it is another one's
+        for o in ([last] if last is not None else []) + [phone]:
+            if -CLOCK_SLACK_S <= server - last_t - o <= SINCE_SLACK_S:
+                return o, None, None
+        return (phone if last_t + phone <= server else snap(server - last_t)), None, None
+    most = min((heard or server * 1000) / 1000 - pump, server - last_t)
+    if last is None:
+        return snap(most), None, None
+    if abs(most - last) <= CLOCK_SLACK_S:
+        return last, None, None
+    if most < last:
+        return snap(most), None, None
+    upload = int(server)
+    if most - last >= ZONE_STEP_S - CLOCK_SLACK_S or upload - anchors[-1][1] > OLD_S:
+        return snap(most), None, None
+    if newest_pin is not None and last_pin != newest_pin and last_t + last <= newest_pin + SLOT_S:
+        return snap(most), None, None
+    if late and abs(most - late[0]) <= CLOCK_SLACK_S and upload - late[1] >= LATE_AGAIN_S:
+        return snap(min(most, late[0])), None, None
+    if late and upload - late[1] < LATE_AGAIN_S:
+        return last, snap(most), late
+    return last, snap(most), [int(math.floor(most)), upload]
+
+
+class Row:
+    """One entry of 'sgs' while it is placed: its stamp, its mg/dL (None = no reading there), its time."""
+
+    def __init__(self, t0, mgdl):
+        self.t0, self.mgdl, self.t, self.was = t0, mgdl, None, False
+        self.key = None if mgdl is None else f"SG|{t0}|{mgdl}"
+
+
+def place_sgs(rows, newest, pins, offsets, near, steady, upload, cut):
+    """Every reading's time. 'rows' in the answer's order, 'newest' = lastSG's row or None. A stamp seen before keeps its
+    time; a stamp CareLink wrote again on the pump's new clock is its reading; new ones follow the last placed one by
+    what their stamps say, so nothing depends on how exactly this answer's clock is known. Where the clock changed
+    between them, the step that makes the sensor's 5 minutes out of it takes the change. Never two within SLOT_S of each
+    other, never the newest left out. -> the doubtful span's end."""
+    now = offsets[0]
+    sg = {k: t for k, t in pins.items() if k.startswith("SG|")}
+    newest_pin = max(sg.values(), default=None)
+    here = {r.key for r in rows}
+    taken = set()
+
+    def take(r, t, was=True):
+        r.t, r.was = t, was
+        taken.add(t)
+    for r in rows:
+        t = sg.get(r.key)
+        # lastSG is the newest: an older reading's stamp and value again (an hour set back) isn't it
+        if t is not None and t not in taken and not (r is newest and t < newest_pin - SLOT_S):
+            take(r, t)
+    gone = [(k.split("|"), t) for k, t in sg.items() if k not in here]
+    if gone:
+        for r in rows:
+            if r.t is not None or r.mgdl is None:
+                continue
+            again = [(abs(r.t0 + o - t), t) for o in offsets[:near] for f, t in gone
+                     if int(f[2]) == r.mgdl and t not in taken and abs(r.t0 + o - t) <= CLOCK_SLACK_S]
+            if again and not (r is newest and min(again)[1] < newest_pin - SLOT_S):
+                take(r, min(again)[1])
+            elif steady:
+                # the same stamp with another value: CareLink corrected it
+                same = [t for f, t in gone if int(f[1]) == r.t0 and t not in taken]
+                if same and not (r is newest and same[0] < newest_pin - SLOT_S):
+                    take(r, same[0], False)
+
+    def free(t):
+        return all(abs(t - x) > SLOT_S for x in taken)
+
+    left = max((i for i, r in enumerate(rows) if r.t is not None), default=-1)
+    tail = rows[left + 1:]
+    top = upload
+    if newest is not None:
+        top = newest.t0 + now
+        if newest not in tail:
+            tail = []  # what the list has after the newest is on an earlier clock
+    # what is new among readings placed before: in the hole between its neighbours, else on the clock now
+    for i, r in enumerate(rows[:len(rows) - len(tail)]):
+        if r.t is not None or r.mgdl is None or r is newest:
+            continue
+        by = [x for x in [next((x for x in reversed(rows[:i]) if x.t is not None), None),
+                          next((x for x in rows[i + 1:] if x.t is not None), None)] if x]
+        for o in [x.t - x.t0 for x in by] + offsets:
+            if r.t0 + o <= top and free(r.t0 + o):
+                if r.t0 + o > cut:
+                    take(r, r.t0 + o, False)
+                break
+    if tail:
+        steps = [b.t0 - a.t0 for a, b in zip(rows[left:] if left >= 0 else tail, tail if left >= 0 else tail[1:])]
+        short = [i for i, s in enumerate(steps) if s < SLOT_S]
+        if len(short) > SHORT_MAX:
+            # two clocks' stamps mixed: what shares a slot can't be told; the rest is on the clock now
+            at = [r.t0 + now for r in tail if r.mgdl is not None]
+            for r in tail:
+                t = r.t0 + now
+                if r.mgdl is None or r is newest:
+                    continue
+                if sum(abs(t - x) < SLOT_S for x in at) > 1:
+                    cut = max(cut, t)
+                elif t > cut and t <= upload + TOP_S and free(t):
+                    take(r, t, False)
+        else:
+            for i in short:
+                steps[i] = STEP_S  # set back: the next reading came 5 minutes later all the same
+            end = tail[-1].t0 + now
+            if left >= 0:
+                change = end - rows[left].t - sum(steps)
+                if change:
+                    def fit(i):
+                        s = steps[i] + change
+                        off = abs(s - max(STEP_S, nearest(s, STEP_S)))
+                        # the 5-minute step first, then the longest gap (set back in it) or the shortest rest, the latest
+                        return (s <= SLOT_S, off // 30, -s if change > 0 else s, -i)
+                    i = min(range(len(steps)), key=fit)
+                    # no step shows it and the newest is old on the clock now, not on theirs: set after all of them
+                    old = upload - end > FRESH_S and 0 <= upload - (end - change) <= FRESH_S
+                    if not (old and (fit(i)[0] or fit(i)[1] > 3)):
+                        steps[i] += change
+                t = rows[left].t
+            else:
+                # no earlier answer: more than CareLink's 24 hours of them = the clock was set forward at the gap it left
+                over = upload - DAY_S - SINCE_SLACK_S - (end - sum(steps))
+                if over > 0:
+                    i = min(range(len(steps)), key=lambda i: (abs(steps[i] - STEP_S - over - SINCE_SLACK_S), -i))
+                    if abs(steps[i] - STEP_S - over - SINCE_SLACK_S) <= SINCE_SLACK_S:
+                        steps[i] = STEP_S
+                t = end - sum(steps)
+                take(tail[0], t, False)
+            for r, s in zip(tail if left >= 0 else tail[1:], steps):
+                t = max(t + s, t + SLOT_S + 1)
+                if r.mgdl is None or r is newest or t > cut:
+                    r.t = t
+                    if r.mgdl is not None:
+                        taken.add(t)
+    if newest is not None:
+        most = max((t for t in list(taken) + list(sg.values()) if t != newest.t), default=None)
+        if newest.t is None:
+            newest.t = newest.t0 + now
+        if not newest.was and newest.t != newest_pin and most is not None and newest.t <= most + SLOT_S:
+            newest.t = most + SLOT_S + 1
+    return cut
+
+
+def place_markers(rows, sgs, pins, offsets, near, since, upload):
+    """Every pump entry's time, and whether it is sure. 'rows' = [key, stamp, type, value x 1000] in the answer's order
+    (each type's by time). A stamp seen before keeps its time. A new one is on the clock of the readings around it, else
+    the clock now, else an earlier answer's, the first that puts it after the last answer ('since') and not past the
+    upload; between two, in the order it is listed. A stamp CareLink wrote again (its first one gone from the answer)
+    keeps its entry's time. One that nothing explains happened before the upload all the same: there, never nowhere."""
+    here = {k for k, _, _, _ in rows}
+    like = {}  # what is placed already, by type and amount
+    for k, t in pins.items():
+        f = k.split("|")
+        if f[0] != "SG":
+            like.setdefault((f[0], int(f[2])), []).append((k, t))
+    points = sorted((r.t0, r.t - r.t0) for r in sgs if r.t is not None)
+    top = upload + TOP_S
+    taken = set()
+    after = {}
+    out = [None] * len(rows)
+
+    def around(t0):
+        """The clocks of the readings within 5 minutes of a stamp (two after the pump was set back), the nearest to the
+        clock now first."""
+        os = []
+        i = bisect.bisect_left(points, (t0 - STEP_S,))
+        j = bisect.bisect_right(points, (t0 + STEP_S, math.inf))
+        for _, o in sorted(points[i:j], key=lambda p: (abs(p[0] - t0), -p[0], p[1])):
+            if all(abs(o - a) > CLOCK_SLACK_S for a in os):
+                os.append(o)
+        return sorted(os, key=lambda o: abs(o - offsets[0]))
+
+    def place(i):
+        key, t0, typ, value = rows[i]
+        same = like.get((typ, value), [])
+        if key in pins:
+            t = pins[key]
+            if len(same) > 1 and abs(t0 + offsets[0] - t) > SAME_ENTRY_S:
+                # its stamp is another entry's of that amount now, when that is where the readings around put it
+                fits = [x for _, x in same for o in around(t0) if abs(t0 + o - x) <= SAME_ENTRY_S]
+                t = t if t in fits or not fits else min(fits)
+            return t, True
+        by = around(t0)
+        tries = by + [o for o in offsets if all(abs(o - a) > CLOCK_SLACK_S for a in by)]
+        twins = [(abs(t0 + o - t), t) for o in by + offsets[:near] for k, t in same if abs(t0 + o - t) <= SAME_ENTRY_S or
+                 (abs(t0 + o - t) <= CLOCK_SLACK_S and k not in here and t not in taken)]
+        t = t0 + tries[0]
+        if not twins and since is not None and t < since:
+            # a stamp CareLink rewrote on a clock this answer doesn't show yet: whole quarter hours off its first place
+            twins = [(abs(t - x), x) for k, x in same if k not in here and x not in taken and abs(t - x) <= TWIN_MAX_S and
+                     abs(abs(t - x) - nearest(abs(t - x), ZONE_STEP_S)) <= SAME_ENTRY_S]
+        if twins:
+            taken.add(min(twins)[1])
+            return min(twins)[1], True
+        if since is None:
+            tries = by or tries[:1]
+        ok = [t0 + o for o in tries if t0 + o <= top and (since is None or t0 + o >= since)]
+        sure = bool(ok) and sum(t0 + o in ok for o in by) <= 1
+        if not ok:
+            # older than the last answer: CareLink lists it late, or an earlier version left it out
+            ok = [t0 + o for o in by if t0 + o <= top]
+            sure = len(ok) == 1
+        last = after.get(typ)
+        ordered = [t for t in ok if last is None or t <= last + SAME_ENTRY_S]
+        return (ordered or ok or [upload if last is None else min(upload, last - 1)])[0], sure
+    for i in reversed(range(len(rows))):
+        out[i] = place(i)
+        after[rows[i][2]] = out[i][0]
+    return out
 
 
 def parse(payload, prev_sensor=None, clocks=None):
     """display/message's answer -> readings, treatments, the sensor, the pump snapshot, and the clocks to keep:
-    'pins' (each stamp's key -> the time it was first given) and 'anchors' ([offset, the last upload it held for])."""
+    'pins' (each stamp's key -> the time it was first given), 'anchors' ([offset, the last upload it held for]),
+    'late' ([offset at most, upload]: the last answer said the pump is further behind) and 'doubtUntil'."""
     clocks = clocks or {}
     pins = clocks.get("pins") or {}
     anchors = clocks.get("anchors") or []
@@ -567,119 +798,61 @@ def parse(payload, prev_sensor=None, clocks=None):
     conduit = naive(p.get("lastConduitDateTime"))
     if not server or conduit is None:
         return {"outcome": "noAnchor"}
-    conduit_offset = int(math.floor((server / 1000 - conduit) / 60 + 0.5)) * 60
-    zone = zone_diff(p, conduit_offset, server)
-    offset = conduit_offset + zone
-    if anchors and abs(anchors[-1][0] - offset) <= SAME_CLOCK_S:
-        offset = anchors[-1][0]
-        zone = offset - conduit_offset
     last_upload = server // 1000
     limit = last_upload + AHEAD_S
+    last_t, last_sg = newest_of(p)
+    blank = last_t is None
+    last_key = None if blank else f"SG|{last_t}|{last_sg}"
+    offset, other, behind = clock_now(p, server / 1000, conduit, last_t, anchors, clocks.get("late"),
+                                      max((t for k, t in pins.items() if k.startswith("SG|")), default=None),
+                                      pins.get(last_key))
+    zone = offset - snap(server / 1000 - conduit)
     # a stamp not seen before: on the clock now, else on an earlier one (written before a clock change, first seen
     # after it), tried newest first
-    offsets = [offset] + [o for o, _ in reversed(anchors) if o != offset]
-    offsets = [o for i, o in enumerate(offsets) if o not in offsets[:i]]
-    last_t, _ = newest_of(p)
-    blank = last_t is None
-    # no reading is newer than lastSG (the pump's newest, on its clock now)
-    newest = limit if blank else min(limit, last_t + offset + SAME_ENTRY_S)
+    offsets = [offset] + ([other] if other is not None else [])
+    near = len(offsets)
+    for o, _ in reversed(anchors):
+        if o not in offsets:
+            offsets.append(o)
     since = anchors[-1][1] - SINCE_SLACK_S if anchors else None
-    pinned_sg = []
-    pinned_mk = []
-    for k, v in pins.items():
-        f = k.split("|")
-        (pinned_sg if f[0] == "SG" else pinned_mk).append((f[0], int(f[2]), v))
-
-    def fits(t, top):
-        return t <= top and (since is None or t >= since)
-
-    def place(key, t0, typ, value, pinned, taken, top):
-        """The time for a stamp, and whether to pin it: pinned; or where it lands on a pinned twin (CareLink rewrote
-        its stamp); or the first clock that puts it after the last answer and not on another reading's slot; or the
-        clock now when it is free (an entry older than the last answer: its nearest twin a whole number of quarter
-        hours off, else unpinned, and the answer speaks for no span); None = nowhere (never in the future)."""
-        if key in pins:
-            return pins[key], True
-        cs = [t0 + o for o in offsets]
-        for t in cs:
-            if any(ty == typ and v == value and abs(t - pt) <= SAME_ENTRY_S for ty, v, pt in pinned):
-                return t, True
-
-        def free(t):
-            return not taken or not any(abs(t - pt) < SLOT_S for _, _, pt in pinned)
-        for t in cs:
-            if fits(t, top) and free(t):
-                return t, True
-        t = cs[0]
-        if t > top or not free(t):
-            return None
-        if since is not None and t < since and not taken:
-            # an entry first seen now that says it is older than the last answer: a stamp CareLink rewrote on a clock
-            # this answer's anchor doesn't show yet lands a whole number of quarter hours off its pinned twin
-            twins = sorted((abs(t - pt), pt) for ty, v, pt in pinned if ty == typ and v == value and
-                           0 < abs(t - pt) <= TWIN_MAX_S and
-                           min(abs(t - pt) % ZONE_STEP_S, ZONE_STEP_S - abs(t - pt) % ZONE_STEP_S) <= SAME_ENTRY_S)
-            if twins:
-                return twins[0][1], True
-            return t, False
-        return t, True
-
-    rate = TREND.get(p.get("lastSGTrend"))
-    new_pins = {}
-    window = []
-    late = False
-    cut = clocks.get("ambiguousUntil") or 0
-    placed = []
+    cut = clocks.get("doubtUntil") or 0
+    rows = []
     for s in p.get("sgs") or []:
         t0 = naive(s.get("timestamp") or s.get("datetime"))
         if t0 is None:
             continue
-        window.append(t0 + offset)
-        mgdl = glucose_of(s)
-        if mgdl is None:
-            continue
-        key = f"SG|{t0}|{mgdl}"
-        got = place(key, t0, "SG", mgdl, pinned_sg, True, newest)
-        if got is None:
-            if all(t0 + o > newest for o in offsets):
-                cut = max(cut, limit)  # newer than the newest on every clock known: a clock this answer can't tell
-            continue
-        placed.append((got[0], key, key in pins, t0, mgdl))
-    # one answer on two clocks (set back: an hour twice; forward, when nothing earlier is pinned: an hour missing)
-    # shows as two readings on one slot, or a gap of whole quarter hours: nothing not pinned up to there is placed
-    placed.sort()
-    for (a, ka, _, _, va), (b, kb, _, _, vb) in zip(placed, placed[1:]):
-        if ka != kb and b - a < SLOT_S and not (va == vb and b - a <= SAME_ENTRY_S):
-            # up to the newest reading: the hour twice reaches now, and so does the doubt
-            cut = max(cut, limit if b >= placed[-1][0] - 300 else b)
-        gap = b - a - 300
-        steps = int(math.floor(gap / ZONE_STEP_S + 0.5)) * ZONE_STEP_S
-        if not pinned_sg and steps > 0 and abs(gap - steps) <= SLOT_S:
-            cut = max(cut, a)
+        rows.append(Row(t0, glucose_of(s)))
+    newest = next((r for r in reversed(rows) if r.key is not None and r.key == last_key), None)
+    steady = other is None and anchors and anchors[-1][0] == offset
+    cut = place_sgs(rows, newest, pins, offsets, near, steady, last_upload, cut)
+    rate = TREND.get(p.get("lastSGTrend"))
+    new_pins = {}
     readings = {}
-    for t, key, was, t0, mgdl in placed:
-        if not was and t <= cut:
+    for r in rows:
+        if r.mgdl is None or r.t is None:
             continue
-        new_pins[key] = t
-        r = rate if (not blank and t0 == last_t and 40 <= mgdl <= 400) else None
-        if t not in readings:
-            readings[t] = [t, mgdl, r]
+        new_pins[r.key] = r.t
+        v = rate if (r is newest and 40 <= r.mgdl <= 400) else None
+        if r.t not in readings or r is newest:
+            readings[r.t] = [r.t, r.mgdl, v]
     readings = [readings[t] for t in sorted(readings)]
+    seen = [r.t for r in rows if r.t is not None]
     treatments = {}
     doses = {}
     boluses = {}
     suspends = []
     max_basal = None
+    late = False
     pump_late = False
-    seen = 0
+    marks = []
+    listed = 0
     for m in p.get("markers") or []:
         kind = m.get("type")
         ps = m.get("timestamp") or m.get("dateTime")
         t0 = naive(ps)
         if t0 is None or not kind:
             continue
-        seen += 1
-        window.append(t0 + offset)
+        listed += 1
         v = (m.get("data") or {}).get("dataValues") or {}
         pump_row = None  # (what, row maker) for the pump hub: never a treatment
         entry = None
@@ -731,7 +904,6 @@ def parse(payload, prev_sensor=None, clocks=None):
                 continue
             value = r1000(units)
             pump_row = ("dose", lambda t, u=units: [t, u, False])
-            mb = num(v.get("maxAutoBasalRate"))
         elif kind == "LOW_GLUCOSE_SUSPENDED":
             on = v.get("deliverySuspended")
             if not isinstance(on, bool):
@@ -740,28 +912,25 @@ def parse(payload, prev_sensor=None, clocks=None):
             pump_row = ("suspend", lambda t, o=on: [t, o])
         else:
             continue
-        key = f"{kind}|{t0}|{value}"
-        got = place(key, t0, kind, value, pinned_mk, False, limit)
-        if got is not None and key not in pins and got[0] <= cut:
-            got = None  # on a span whose clock this answer can't tell
-        if got is None or not got[1]:
-            # an entry after the upload that brought it, or older than the last answer: doubtful clock
+        marks.append(([f"{kind}|{t0}|{value}", t0, kind, value], pump_row, entry,
+                      num(v.get("maxAutoBasalRate")) if kind == "AUTO_BASAL_DELIVERY" else None))
+    placed = place_markers([m[0] for m in marks], rows, pins, offsets, near, since, last_upload)
+    for ((key, _, kind, _), pump_row, entry, mb), (t, sure) in zip(marks, placed):
+        if not sure:
+            # a doubtful clock: the answer speaks for no span, so nothing it lacks is removed
             if entry is not None:
                 late = True
             else:
                 pump_late = True
-        if got is None:
-            continue
-        t = got[0]
-        if got[1]:
-            new_pins[key] = t
+        new_pins[key] = t
+        seen.append(t)
         if pump_row is not None:
             what, make = pump_row
             row = make(t)
             if what == "dose":
                 k = (row[0], row[2])
                 doses[k] = [row[0], round(doses[k][1] + row[1], 6) if k in doses else row[1], row[2]]
-                if kind == "AUTO_BASAL_DELIVERY" and mb is not None and (max_basal is None or t >= max_basal[0]):
+                if mb is not None and (max_basal is None or t >= max_basal[0]):
                     max_basal = (t, mb)
             elif what == "bolus":
                 rec = record_id("INSULIN", t)
@@ -780,7 +949,9 @@ def parse(payload, prev_sensor=None, clocks=None):
     kept_pins = {k: v for k, v in pins.items() if v >= last_upload - PIN_KEEP_S}
     kept_pins.update(new_pins)
     kept_anchors = [a for a in anchors if a[1] >= last_upload - PIN_KEEP_S]
-    if kept_anchors and kept_anchors[-1][0] == offset:
+    if blank:
+        pass  # an old status says nothing of the clock now
+    elif kept_anchors and kept_anchors[-1][0] == offset:
         kept_anchors[-1] = [offset, max(kept_anchors[-1][1], last_upload)]
     else:
         kept_anchors.append([offset, last_upload])
@@ -821,11 +992,12 @@ def parse(payload, prev_sensor=None, clocks=None):
             "pumpBattery": level(p.get("pumpBatteryLevelPercent"), 100),
             "phoneBattery": level(p.get("conduitBatteryLevel"), 100),
         }
-    # the span this answer speaks for: its pump entries there mirror it (reconcile), never before CareLink's 24 h
+    # the span this answer speaks for: its pump entries there mirror it (reconcile), never before CareLink's 24 h, nor in
+    # their first half hour: what just left the list is still there when its clock was off, and isn't gone
     covers = None
     pump_covers = None
-    start = max(min(window) if window else limit + 1, last_upload - 86400)
-    if not blank and seen and not late and start <= limit:
+    start = max(min(seen, default=limit + 1), last_upload - DAY_S + EDGE_S)
+    if not blank and listed and not late and start <= limit:
         covers = [start, limit]
         if not pump_late:
             pump_covers = [start, limit]
@@ -838,7 +1010,7 @@ def parse(payload, prev_sensor=None, clocks=None):
             "suspends": sorted(suspends),
             "maxBasal": max_basal[1] if max_basal else None,
             "pumpCovers": pump_covers,
-            "clocks": {"pins": kept_pins, "anchors": kept_anchors, "ambiguousUntil": cut}}
+            "clocks": {"pins": kept_pins, "anchors": kept_anchors, "late": behind, "doubtUntil": cut}}
 
 
 def reconcile(kept, got, keep_from):
@@ -1084,19 +1256,21 @@ Y("medicalDeviceTime and its own server time win over activeInsulin's time", tra
     "medicalDeviceTime": (GRID + 84 - 5 + 7200) * 1000 + 55, "lastMedicalDeviceDataUpdateServerTime": (GRID + 84) * 1000 + 412,
     "activeInsulin": {"amount": 1.25, "datetime": stamp(GRID + 84 + 3600)}}),
   check=lambda g: g["zone_s"] == -3600)
-Y("the pump's clock 2 min off the phone's: drift, the same zone", travel(3600 + 120, 3600, BOLUS),
+Y("the pump's clock 80 s ahead of the phone's: drift, the same zone", travel(3600 + 80, 3600, BOLUS),
   check=lambda g: g["zone_s"] == 0 and g["offset_s"] == -3600)
+Y("the pump's clock 2 min ahead: more than drift, its own minutes", travel(3600 + 120, 3600, BOLUS),
+  check=lambda g: g["zone_s"] == -120 and at_real(g) is None)
 Y("the pump's clock 22 min ahead, set by hand: ahead for sure (a delay only makes it look behind), its own minutes",
   travel(3600 + 900 + 420, 3600, BOLUS), check=lambda g: g["zone_s"] == -1320 and at_real(g) is None)
 Y("the pump's clock 7 min ahead: the newest reading isn't in the future, nothing is left out", travel(3600 + 420, 3600, BOLUS),
   check=lambda g: g["zone_s"] == -420 and at_real(g) is None)
-Y("the pump's clock 7 min behind, or its status that late: unclear, the phone's offset alone", travel(3600 - 420, 3600, BOLUS),
-  check=lambda g: g["zone_s"] == 0 and g["readings"][-1][0] == GRID - 420)
-Y("a bolus stamped after the upload that brought it (a clock nothing explains): dropped, and the answer speaks for no "
-  "span (nothing it lacks is removed)", payload(markers=[
+Y("the pump's clock 7 min behind: its own minutes", travel(3600 - 420, 3600, BOLUS),
+  check=lambda g: g["zone_s"] == 420 and at_real(g) is None)
+Y("a bolus stamped after the upload that brought it (a clock nothing explains): it happened before it all the same, and "
+  "the answer speaks for no span (nothing it lacks is removed)", payload(markers=[
     mk("INSULIN", GRID + 1200, activationType="MANUAL", programmedFastAmount="1.0", deliveredFastAmount="1.0"),
     mk("AUTO_BASAL_DELIVERY", GRID, bolusAmount="0.075")]),
-  check=lambda g: g["treatments"] == [] and g["covers"] is None)
+  check=lambda g: [x["t"] for x in g["treatments"]] == [g["lastUpload"]] and g["covers"] is None)
 OLD = [dict(m, timestamp=stamp(GRID - 1800 + 7200), displayTime=stamp(GRID - 1800 + 7200)) for m in BOLUS[:2]]
 Y("a bolus listed twice, its stamp seen before a clock change pinned, the rewritten one anchored now: one entry, one id",
   travel(3600, 3600, BOLUS + OLD),
@@ -1668,3 +1842,15 @@ dump("poll.json", {
     "cases": pc,
     "renew": rc,
 })
+
+
+# ================================================================== days.json
+
+# simulate.py's pumps, run by the rules above (-I: not on the path, so loaded by its file)
+spec = importlib.util.spec_from_file_location("simulate", os.path.join(HERE, "simulate.py"))
+simulate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(simulate)
+naive, stamp = functools.lru_cache(None)(naive), functools.lru_cache(None)(stamp)
+with open(os.path.join(HERE, "days.json"), "w", encoding="utf-8") as f:
+    json.dump(simulate.days(sys.modules[__name__]), f, ensure_ascii=False, separators=(",", ":"))
+    f.write("\n")

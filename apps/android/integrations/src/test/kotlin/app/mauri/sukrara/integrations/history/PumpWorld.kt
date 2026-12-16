@@ -215,7 +215,7 @@ internal class PumpWorld(
                 Dispatchers.Unconfined,
                 pause = {},
                 liveClocks = { if (liveClock) anchors else emptyList() },
-                leftOut = { clocks.ambiguousUntilS.takeIf { it > 0 }?.let(Instant::ofEpochSecond) },
+                leftOut = { clocks.doubtUntilS.takeIf { it > 0 }?.let(Instant::ofEpochSecond) },
                 livePins = { if (liveClock) clocks.pins else emptyMap() },
             )
         i.importTexts(reports.toList())

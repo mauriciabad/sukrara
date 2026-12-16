@@ -1347,9 +1347,10 @@ older one, so the sign-in says so).
 - **Travel and a pump clock set by hand** (51 "Clocks"): CareLink's times are the pump's clock, which the person sets by
   hand. They are placed by the pump's own clock (its last status against the server's time), not the phone's zone, so
   landing in another zone before setting the pump changes nothing; a time once placed stays, whichever clock CareLink
-  later writes it on; a bolus or meal CareLink lists again under a rewritten time stays one entry (the copy goes). No
-  reading lands after the pump's newest and no entry after the upload that brought it; where one answer mixes two
-  clocks it can't tell apart (no earlier answer to go by), those readings and entries are left out, never misplaced.
+  later writes it on; a bolus or meal CareLink lists again under a rewritten time stays one entry (the copy goes). A
+  pump minutes ahead or behind, corrected at any time, loses nothing: a new reading follows the last one by what their
+  stamps say, every bolus and meal is there, and the newest reading is always the current one. Only readings one answer
+  lists on two clocks in no order (no earlier answer to go by) are left out.
 - **Sensor**: CareLink says the time left: the end, the start = end − *Lasts* (`source.miniMedWear`, 15 d); *Sensor
   ended* names the pump (*Replace it on your pump*); `WARM_UP` = warming up.
 - **Panel**: the *CareLink* path badge; the no-data reasons below; widgets the same in fewer words.
@@ -1496,7 +1497,9 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   high / low, the states, the refusals); a failed check reads nothing from that version. Posts become readings on the
   pump's 5-min grid (`MiniMedSlots`, `slots.json`: a burst settles to its last post, the grid learnt from value changes
   and, until then, the one the first reading gives; a steady value is one reading a slot from the first reading on, the
-  first post in the slot's window, active-insulin re-posts after it ignored; *Above 400* / *Below 40* as HI / LO); the
+  first post in the slot's window, active-insulin re-posts after it ignored; after a reconnect, when MiniMed posts the
+  value from before and the new one seconds later, the new one is the slot's at once and the older one goes a slot back;
+  *Above 400* / *Below 40* as HI / LO); the
   pump's arrow is the reading's sensor
   rate (D3; THE trend stays computed). Outputs (`outputs.json` `minimed`): Nightscout, Health Connect, followers,
   Garmin; never LibreView; Tidepool only with *Glucose from MiniMed* on (off: CareLink may send it already); no app
@@ -1617,9 +1620,10 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   own clock (its last status against the server's time), not the phone's zone: landing in another zone before setting
   the pump, or setting it first, changes no time. A time once placed stays, whichever clock CareLink later writes it on;
   a bolus or meal CareLink lists again under a rewritten time stays one entry, and a copy an older version kept is
-  removed (a deleted version: followers drop it too). No reading lands after the pump's newest and no entry after the
-  upload that brought it; where one answer mixes two clocks it can't tell apart (no earlier answer to go by), those
-  are left out, never misplaced (the notification's readings carry the phone's own time and fill in). A span left out
+  removed (a deleted version: followers drop it too). A pump minutes ahead or behind, corrected at any time, loses
+  nothing: a new reading follows the last one by what their stamps say, every bolus and meal is there, and the newest
+  reading is always the current one. Only readings one answer lists on two clocks in no order (no earlier answer to go
+  by) are left out (the notification's readings carry the phone's own time and fill in). A span left out
   comes back by itself from CareLink's history (the automatic fill, [Import history](#import-history)): placed by the
   live readings after it and the report's `New Device Time` row, never by the phone's zone; until CareLink's history
   reaches those readings it stays empty and is asked again every 2 hours.
@@ -1744,7 +1748,7 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
   encrypted until then); the stored days are back on every card the moment the phone is unlocked (`GlucoseHistory`,
   `LockedGraphTest`). A read that fails keeps the days already shown and is tried again at the next reading.
   A change of whose glucose drops the earlier person's days from every card at once, as from storage.
-- **One reading per measurement** (THE rank rule, `contracts/sources/dedup.json`, both apps): readings of two sources within 2 minutes (either way) are the same measurement and the higher rank wins (sensor > phone app > network > online > another Sukrara > imported): a lower stored one goes when the higher arrives, a lower incoming one is dropped, equal ranks keep the first (relay and nearby carry the same reading); one source never merges with itself (a sensor reads every minute), except a MiniMed pump's (#315): its sensor writes one reading every 5 minutes and its clock is set by hand, so two of its readings within 2.5 minutes are one, whichever of the notification, CareLink or an import brought them. Between two better readings at most 5.5 minutes apart there is no gap, so a lower one there is dropped, or goes when the second arrives: a copy on another clock never draws a second line. CareLink sending again a second copy an earlier version stored removes it (the last 24 hours, at the first read after an update). Android: every store goes through `ReadingRank.plan` in one Room transaction (`ReadingDao.upsertRanked`; `SourcesContractTest`, `SukraraDatabaseTest`).
+- **One reading per measurement** (THE rank rule, `contracts/sources/dedup.json`, both apps): readings of two sources within 2 minutes (either way) are the same measurement and the higher rank wins (sensor > phone app > network > online > another Sukrara > imported): a lower stored one goes when the higher arrives, a lower incoming one is dropped, equal ranks keep the first (relay and nearby carry the same reading); one source never merges with itself (a sensor reads every minute), except a MiniMed pump's (#315): its sensor writes one reading every 5 minutes and its clock is set by hand, so two of its readings within 2.5 minutes with one value are one, whichever of the notification, CareLink or an import brought them; another value is another reading, so the newest is never dropped for an older one. Between two better readings at most 5.5 minutes apart there is no gap, so a lower one there is dropped, or goes when the second arrives: a copy on another clock never draws a second line. CareLink sending again a second copy an earlier version stored removes it (the last 24 hours, at the first read after an update). Android: every store goes through `ReadingRank.plan` in one Room transaction (`ReadingDao.upsertRanked`; `SourcesContractTest`, `SukraraDatabaseTest`).
 - Android: imported history (Import history) is stored under its own sources and is part of your history (a change of
   whose glucose deletes it with the rest). It ranks lowest: a reading this phone gets, a backfill included, removes the
   imported readings within 2 minutes of it.
@@ -3396,7 +3400,7 @@ an empty one, docs/ARCHITECTURE.md). The history comes back from where it alread
   to it.
 - **An import puts an earlier one right** (CareLink, when it knows the pump's clock): the report lists everything the
   pump did, so one of its entries stored at another time moves, a copy of one at a time it lists none goes, and
-  CareLink's readings it doesn't confirm make room for its own ("N corrected: at the wrong time, or twice"). Never
+  CareLink's readings it doesn't confirm make room for its own, never where the report misses one ("N corrected: at the wrong time, or twice"). Never
   her own entries, never a dose the report can't speak for (outside its days, its first and last half hour, a bolus
   source it can't tell). The live channel does the same for the last 24 hours at its first read. **To clean a history
   with doubles: Import history › CareLink, once.** Older than CareLink's 90 days stays as it is.
