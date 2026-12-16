@@ -470,6 +470,7 @@
     "es": ["alerta", "anillo", "apagar", "archivo", "barra de menú", "cambiar", "clave", "conectar", "configuración", "confirmar", "copia", "cuenta", "cuidador", "dato", "entrar", "esfera", "listo", "notificación", "panel", "registro", "reiniciar", "restaurar", "salir", "servidor", "sesión", "web", "zona"]
   },
   "reused_ok": {
+    "What it shows": "a metric's page, the reservoir's and the pump battery's: each under its own page's title",
     "Menu bar": "Graph › Time Shown and Metrics › Metrics Shown: the menu bar's value of each page's own setting, under the page's title",
     "Widgets": "Graph's and Metrics' pages: the widgets' own value of the page's setting (docs/38), under the page's title with a footer that says they follow the menu bar",
     "Email": "Settings › Source › LibreLinkUp's sign-in (the LibreLinkUp account whose glucose it reads); Settings › Insulin pump › Medtrum EasyView's sheet titled Sign in to EasyView (the EasyView follower account whose pump it reads): two accounts of two services, each sheet named by its service",

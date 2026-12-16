@@ -69,10 +69,9 @@
                 return m
             }
             let pen = { pumpSettings(nil, user: false, sets: []) }
-            // her newest reading, for the trend's *Your Data*
             func trend(_ m: SettingsModel, pump: Bool) -> SettingsModel {
                 m.pumpArrows = { pump }
-                m.newestReading = { [unowned m] in TrendPreview.example(m.usedTrend) }
+                m.newestReading = { Reading(t: Date().addingTimeInterval(-60), mgdl: 118) }
                 return m
             }
             let missing = trend(pumpSettings([]), pump: true)

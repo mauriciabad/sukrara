@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import AppKit
 import SukraraCore
 import SukraraGraph
 import SwiftUI
@@ -314,17 +315,12 @@ struct PictureChoice<V: Hashable, Picture: View>: View {
     @ViewBuilder var picture: (V) -> Picture
 
     var body: some View {
-        Picker(label, selection: $selection) {
-            ForEach(options, id: \.value) { o in
-                row(o)
-                    .padding(.vertical, 3)
-                    .tag(o.value)
-                    .selectionDisabled(o.greyed != nil)
-            }
+        RadioChoice(
+            label: label, values: options.map(\.value), selection: $selection, greyed: greyed,
+            why: { v in options.first { $0.value == v }?.greyed }
+        ) { v in
+            if let o = options.first(where: { $0.value == v }) { row(o) }
         }
-        .pickerStyle(.radioGroup)
-        .labelsHidden()
-        .greyed(greyed)
     }
 
     private func row(_ o: PictureOption<V>) -> some View {
@@ -346,6 +342,72 @@ struct PictureChoice<V: Hashable, Picture: View>: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// THE radio buttons of the settings (the owner: before their choice and centred on it, as a Mac has them). A `Picker` puts
+/// them at a grouped form's trailing edge, or at the first line of a choice of two; VoiceOver still gets the picker. A
+/// click anywhere on a choice takes it.
+struct RadioChoice<V: Hashable, Row: View>: View {
+    let label: String
+    let values: [V]
+    @Binding var selection: V
+    var greyed: Greyed? = nil
+    /// Why one of them can't be chosen.
+    var why: (V) -> Greyed? = { _ in nil }
+    @ViewBuilder var row: (V) -> Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(values, id: \.self) { v in
+                Button {
+                    selection = v
+                } label: {
+                    HStack(spacing: 8) {
+                        RadioMark(on: v == selection).allowsHitTesting(false)
+                        row(v).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.vertical, 4)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(Still())
+                .greyed(greyed == nil ? why(v) : nil)
+            }
+        }
+        .greyed(greyed)
+        .accessibilityRepresentation {
+            Picker(label, selection: $selection) {
+                ForEach(values, id: \.self) { v in row(v).tag(v).selectionDisabled(why(v) != nil) }
+            }
+            .pickerStyle(.radioGroup)
+            .greyed(greyed)
+        }
+    }
+
+    /// The row as it is: each dims its own words.
+    private struct Still: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View { configuration.label }
+    }
+}
+
+/// AppKit's radio button, showing whether it is `on`; what it stands in takes the click.
+private struct RadioMark: NSViewRepresentable {
+    let on: Bool
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(radioButtonWithTitle: "", target: nil, action: nil)
+        button.imagePosition = .imageOnly
+        button.refusesFirstResponder = true
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) {
+        // SwiftUI itself dims an AppKit control in a greyed view
+        button.state = on ? .on : .off
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSButton, context: Context) -> CGSize? {
+        nsView.intrinsicContentSize
     }
 }
 

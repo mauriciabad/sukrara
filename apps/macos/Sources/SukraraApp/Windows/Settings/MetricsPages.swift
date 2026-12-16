@@ -448,18 +448,13 @@ struct TirRingPage: View {
             SettingsPreview(model: model, example: .card(pump: model.sendsIob))
         } sections: {
             Section {
-                Picker(L10n.t("Number in the ring"), selection: model.graphValue(\.ringRange)) {
-                    ForEach([TirRange.inRange, .tight], id: \.self) { r in
-                        RowLabel(
-                            r == .tight ? L10n.t("Very good") : L10n.t("In range"), span(r),
-                            dimmed: model.mirrored != nil
-                        ).padding(.vertical, 2)
-                            .tag(r)
-                    }
+                RadioChoice(
+                    label: L10n.t("Number in the ring"), values: [TirRange.inRange, .tight],
+                    selection: model.graphValue(\.ringRange), greyed: model.mirrored
+                ) { r in
+                    RowLabel(
+                        r == .tight ? L10n.t("Very good") : L10n.t("In range"), span(r), dimmed: model.mirrored != nil)
                 }
-                .pickerStyle(.radioGroup)
-                .labelsHidden()
-                .greyed(model.mirrored)
             } header: {
                 GroupHeader(L10n.t("Number in the ring"))
             }

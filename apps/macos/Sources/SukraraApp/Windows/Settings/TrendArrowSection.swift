@@ -25,9 +25,11 @@ struct TrendArrowSection: View {
             GroupHeader(L10n.t("Trend Arrow"), greyed: theirs).padding(.bottom, 8)
         } preview: {
             PreviewFrame(model: model, yoursGreyed: .unless(newest != nil, L10n.t("No readings yet"))) {
+                let sample =
+                    model.previewsYours
+                    ? newest.map { TrendPreview.Sample($0, setting: shown, unit: model.unit) } : nil
                 TrendPreview(
-                    reading: model.previewsYours && newest != nil ? newest : TrendPreview.example(shown),
-                    setting: shown, unit: model.unit, arrows: model.arrows)
+                    sample: sample ?? .example(shown, unit: model.unit), unit: model.unit, arrows: model.arrows)
             }
         }
         Section {
@@ -145,78 +147,98 @@ struct TrendArrowSection: View {
     }
 }
 
-/// The preview: the newest value and its arrow as the card shows them (`GlucoseCard.face`, surface `trend-preview`),
-/// the arrow turning with a short spring when the trend or the choice changes (none with Reduce Motion), and where
-/// the trend came from with its rate (and what the sensor says).
+/// The preview: a value and its arrow as the card shows them (`GlucoseCard.face`, surface `trend-preview`), the arrow
+/// turning with a short spring when the trend or the choice changes (none with Reduce Motion), and under them where the
+/// trend comes from with its rate (and what the sensor says).
 struct TrendPreview: View {
-    let reading: Reading?
-    let setting: TrendSetting
+    /// What it shows: a reading as the card has it, and its line.
+    struct Sample {
+        var reading: GraphReading
+        var line: String
+
+        /// The person's newest reading.
+        init(_ r: Reading, setting: TrendSetting, unit: GlucoseUnit) {
+            reading = GraphReading(r)
+            line = TrendPreview.detail(r, setting: setting, unit: unit)
+        }
+
+        private init(reading: GraphReading, line: String) {
+            self.reading = reading
+            self.line = line
+        }
+
+        /// Made up: 162, rising 2.4 a minute, as `setting` would say it.
+        static func example(_ setting: TrendSetting, unit: GlucoseUnit) -> Sample {
+            let from: TrendFrom = setting == .pump ? .pump : setting == .sensor ? .sensor : .readings
+            return Sample(
+                reading: GraphReading(t: Date().timeIntervalSince1970 - 60, v: 162, rate: 2.4),
+                line: TrendPreview.line(2.4, from, unit))
+        }
+    }
+
+    let sample: Sample
     let unit: GlucoseUnit
     var arrows = ArrowStyle.turning
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let look = Self.look(reading, unit: unit)
+        let look = Self.look(sample.reading, unit: unit)
         VStack(spacing: 4) {
-            if let text = look?.text {
+            if let text = look.text {
                 HStack(spacing: 5) {
                     Text(text).font(.system(size: 34, weight: .bold, design: .rounded)).fontWeight(.bold)
                         .monospacedDigit()
-                        .strikethrough(look?.strike == true)
+                        .strikethrough(look.strike)
                     arrow(look)
                 }
-                .foregroundStyle(look?.strike == true ? .secondary : .primary)
+                .foregroundStyle(look.strike ? .secondary : .primary)
             }
-            Text(Self.detail(reading, setting: setting, unit: unit))
+            Text(sample.line)
                 .font(.callout).fontWeight(.regular).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            Text(
-                [
-                    reading.map {
-                        GlucoseCard.accessibilityLabel(
-                            Self.data($0), unit: unit, surface: .trendPreview, config: GraphConfig())
-                    },
-                    Self.detail(reading, setting: setting, unit: unit),
-                ].compactMap { $0 }.joined(separator: ". ")))
+            GlucoseCard.accessibilityLabel(
+                Self.data(sample.reading, now: Date()), unit: unit, surface: .trendPreview, config: GraphConfig())
+                + ". "
+                + sample.line)
     }
 
     /// The card's arrow in the *Arrow style* (`ArrowMark`), or the "no trend" ring.
-    @ViewBuilder private func arrow(_ look: GlucoseLook?) -> some View {
+    @ViewBuilder private func arrow(_ look: GlucoseLook) -> some View {
         let size: CGFloat = 26
-        if look?.trend == .arrow, let rate = look?.rate, let band = look?.band {
+        if look.trend == .arrow, let rate = look.rate, let band = look.band {
             ArrowMark(rate: rate, band: band, arrows: arrows, size: size)
-        } else if look?.trend != nil,
+        } else if look.trend != nil,
             let cg = GlucoseCard.trendImage(rate: nil, band: nil, arrows: arrows, size: size, scale: 2, color: .black)
         {
             Image(decorative: cg, scale: 2).renderingMode(.template)
         }
     }
 
-    /// Made up: 162, rising 2.4 a minute, as `setting` would say it.
-    static func example(_ setting: TrendSetting) -> Reading {
-        let from: TrendFrom = setting == .pump ? .pump : setting == .sensor ? .sensor : .readings
-        var r = Reading(t: Date().addingTimeInterval(-60), mgdl: 162)
-        r.trend = ReadingTrend(rate: 2.4, band: TrendRate.plainBand(2.4), from: from, held: nil)
-        return r
+    /// `r` as the card's data now, and its look as the card shows it.
+    private static func data(_ r: GraphReading, now: Date) -> CardData {
+        CardData(readings: [r], now: now.timeIntervalSince1970)
     }
 
-    /// The newest reading as the card's data now.
-    static func data(_ r: Reading, now: Date = Date()) -> CardData {
-        CardData(readings: [GraphReading(r)], now: now.timeIntervalSince1970)
-    }
-
-    /// The newest reading's look as the card shows it now.
-    static func look(_ r: Reading?, unit: GlucoseUnit, now: Date = Date()) -> GlucoseLook? {
-        r.map { GlucoseCard.face(data($0, now: now), unit: unit, surface: .trendPreview) }
+    static func look(_ r: GraphReading, unit: GlucoseUnit, now: Date = Date()) -> GlucoseLook {
+        GlucoseCard.face(data(r, now: now), unit: unit, surface: .trendPreview)
     }
 
     /// "+1.0 mg/dL/min" in the unit.
     static func rateText(_ rate: Double, _ unit: GlucoseUnit) -> String {
         (rate < 0 ? "−" : "+") + unit.rateText(abs(rate)) + " " + unit.rateSymbol
+    }
+
+    /// "+2.4 mg/dL/min · from your pump".
+    static func line(_ rate: Double, _ from: TrendFrom, _ unit: GlucoseUnit) -> String {
+        let rate = rateText(rate, unit)
+        return switch from {
+        case .pump: L10n.t("\(rate) · from your pump")
+        case .sensor: L10n.t("\(rate) · from your sensor")
+        case .readings: L10n.t("\(rate) · from the last readings")
+        }
     }
 
     /// Where the newest reading's trend came from, with its rate and what the sensor says.
@@ -231,11 +253,10 @@ struct TrendPreview: View {
                 ? L10n.t("No trend: the sensor sent no rate.") : L10n.t("No trend yet: too few readings.")
         }
         switch (t.from, setting) {
-        case (.pump, _): return L10n.t("\(rateText(t.rate, unit)) · from your pump")
-        case (.sensor, .sensor): return L10n.t("\(rateText(t.rate, unit)) · from your sensor")
+        case (.pump, _), (.sensor, .sensor): return line(t.rate, t.from, unit)
         case (.sensor, _): return L10n.t("Too few readings: the sensor's rate, \(rateText(t.rate, unit))")
         case (.readings, _):
-            let own = L10n.t("\(rateText(t.rate, unit)) · from the last readings")
+            let own = line(t.rate, .readings, unit)
             return says.map { own + " · " + $0 } ?? own
         }
     }

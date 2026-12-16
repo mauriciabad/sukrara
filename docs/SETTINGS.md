@@ -68,6 +68,8 @@ one tap shows **the person's own**. One shared component does this everywhere (A
 - ***Same as your pump*, *Automatic*** are parents, not one more choice: a main switch above the choices. On, the
   choices are greyed, the one in use stays ticked and *Recommended* still shows. Off, they start from that one.
   A place's single value keeps *Same as the app* as its first choice ([38](38-place-overrides.md)).
+- **One of several** on the Mac: radio buttons before their choice and centred on it, as a Mac has them, never at the right
+  edge (`RadioChoice`, and `PictureChoice` over it).
 - **Good:** *Last treatment*: main switch on top; off, how long each shows is greyed with its value in place.
 - **Bad:** *As on the pump*, listed as a fourth arrow style, and only when there is a pump.
 

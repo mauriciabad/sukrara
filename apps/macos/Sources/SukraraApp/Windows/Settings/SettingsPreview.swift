@@ -107,7 +107,7 @@ private struct ExampleOrYours: View {
 }
 
 /// The form's first section: what stands above it (a page's header), the preview with its choice, one line about it
-/// (`note`).
+/// (`note`). A page with nothing to preview (`EmptyView`) has its header alone.
 struct PreviewSection<Header: View, Preview: View>: View {
     var note: String? = nil
     @ViewBuilder var header: () -> Header
@@ -115,9 +115,11 @@ struct PreviewSection<Header: View, Preview: View>: View {
 
     var body: some View {
         Section {
-            VStack(spacing: 10) {
-                preview()
-                if let note { Text(note).formFooter().padding(.horizontal, 10) }
+            if Preview.self != EmptyView.self {
+                VStack(spacing: 10) {
+                    preview()
+                    if let note { Text(note).formFooter().padding(.horizontal, 10) }
+                }
             }
         } header: {
             header()

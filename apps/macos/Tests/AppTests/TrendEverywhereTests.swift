@@ -95,7 +95,8 @@ import Testing
             threshold: 180, n: 1, treated: 0)
         #expect(AlertText(language: .en).body(firing, now: clock.now) == "182 mg/dL \(arrow.text)")
         // Settings › General › Trend arrow's preview
-        #expect(TrendPreview.look(model.newestReading, unit: .mgdl, now: clock.now)?.arrowText == arrow.text)
+        let shown = GraphReading(try #require(model.newestReading))
+        #expect(TrendPreview.look(shown, unit: .mgdl, now: clock.now).arrowText == arrow.text)
         #expect(
             TrendPreview.detail(model.newestReading, setting: model.graph.usedTrend.setting, unit: .mgdl)
                 .contains(setting == "balanced" ? " · from the last readings" : "+0.8 mg/dL/min · from your sensor"))

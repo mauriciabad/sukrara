@@ -266,25 +266,19 @@ private struct FormatSection: View {
         let greyed =
             needs ?? model.mirrored ?? .bySwitch(model.shows(part == .insulin ? .reservoir : .battery))
         Section {
-            Picker(
-                L10n.t("What it shows"),
+            RadioChoice(
+                label: L10n.t("What it shows"), values: BadgeFormat.pageOrder,
                 selection: Binding(
-                    get: { model.graph.pump[keyPath: path] }, set: { v in model.updatePump { $0[keyPath: path] = v } })
-            ) {
-                ForEach(BadgeFormat.pageOrder, id: \.self) { f in
-                    HStack {
-                        Text(name(f))
-                        Spacer()
-                        BadgePicture(part: part, format: f)
-                    }
-                    .opacity(greyed == nil ? 1 : 0.45)  // macOS dims the button alone
-                    .padding(.vertical, 3)
-                    .tag(f)
+                    get: { model.graph.pump[keyPath: path] }, set: { v in model.updatePump { $0[keyPath: path] = v } }),
+                greyed: greyed
+            ) { f in
+                HStack {
+                    Text(name(f))
+                    Spacer()
+                    BadgePicture(part: part, format: f)
                 }
+                .opacity(greyed == nil ? 1 : 0.45)  // macOS dims the button alone
             }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
-            .greyed(greyed)
         } header: {
             GroupHeader(L10n.t("What it shows"))
         }
