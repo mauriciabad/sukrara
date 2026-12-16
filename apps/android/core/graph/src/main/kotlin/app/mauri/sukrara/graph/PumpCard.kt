@@ -95,6 +95,18 @@ data class PumpCard(
                 PumpFlow.Paused, PumpFlow.PauseOver, PumpFlow.Stopped -> t
             }
 
+    /**
+     * The card with only the statuses she wants beside the glucose ([on], `pump.statusMetrics`): the others take no slot
+     * and the shape doesn't wear them. Insulin stopped always stays, and so does [flow]: whatever is hidden, the shape
+     * never shows insulin going in while it isn't.
+     */
+    fun showing(on: Set<OverrideKind>): PumpCard =
+        copy(
+            states = states.filter { it.kind in on || it.kind == OverrideKind.Stopped || it.kind == OverrideKind.PauseOver },
+            bolus = bolus.takeIf { OverrideKind.Bolus in on },
+            extended = extended.takeIf { OverrideKind.Extended in on },
+        )
+
     /** The kinds of [states], most important first. */
     val overrides: List<OverrideKind> get() = states.map { it.kind }
 

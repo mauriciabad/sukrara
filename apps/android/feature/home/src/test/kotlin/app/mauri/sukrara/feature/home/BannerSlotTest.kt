@@ -230,10 +230,10 @@ class BannerSlotTest {
         assertEquals(true, MainMetric.short(hours(40, 60), week, NOW))
         assertEquals(false, MainMetric.short(hours(43, 300), week, NOW))
         assertEquals(false, MainMetric.short(hours(43, 60), week, NOW))
-        // a one-day main metric has its data; every metric off: nothing to fill
-        val day = week.copy(slots = listOf(RingSpec(86_400L)) + week.slots.drop(1))
+        // a one-day main metric has its data; none shown: nothing to fill
+        val day = week.copy(slots = listOf(RingSpec(86_400L)) + GraphConfig.DEFAULT_SLOTS.drop(1))
         assertEquals(false, MainMetric.short(hours(40, 300), day, NOW))
-        assertEquals(false, MainMetric.short(emptyList(), week.copy(slots = week.slots.map { it.copy(on = false) }), NOW))
+        assertEquals(false, MainMetric.short(emptyList(), week.copy(appMetrics = 0), NOW))
     }
 
     @Test fun `Undo and Show closed tips bring closed tips back`() {

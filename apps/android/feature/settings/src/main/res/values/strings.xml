@@ -971,9 +971,6 @@
     <string name="st_metric_main">Main metric</string>
     <string name="st_metric_second">Second metric</string>
     <string name="st_metric_third">Third metric</string>
-    <string name="st_metric_show_main">Show the main metric</string>
-    <string name="st_metric_show_second">Show the second metric</string>
-    <string name="st_metric_show_third">Show the third metric</string>
     <string name="st_metric_shows">Shows</string>
     <string name="st_metric_period">Period</string>
     <string name="st_metric_dimmed">Dimmed</string>
@@ -981,6 +978,18 @@
     <string name="st_metric_main_footer">The main metric sits at the right end, at full strength. In the sensor\'s last hours its countdown ring goes around it.</string>
     <string name="st_metric_other_footer">Shows to the left of the main metric, when there\'s room. A small widget or the notification shows fewer.</string>
     <!-- what a metric shows, and one line on it (a goal from the international consensus, as the gauge's tick) -->
+    <string name="st_metric_kind_iob">Active insulin</string>
+    <string name="st_metric_kind_iob_summary">Insulin still working, as your pump counts it</string>
+    <string name="st_watch_insulin">The watch shows it in its own place</string>
+    <string name="st_needs_pump">Needs an insulin pump</string>
+    <string name="st_metric_swap_main">It\'s the main metric now: choosing it here swaps the two</string>
+    <string name="st_metric_swap_second">It\'s the second metric now: choosing it here swaps the two</string>
+    <string name="st_metric_swap_third">It\'s the third metric now: choosing it here swaps the two</string>
+    <string name="st_metric_period_iob">Active insulin is always now</string>
+    <string name="st_last_summary">For a while after you log insulin or carbs</string>
+    <string name="st_last_long">How long it shows</string>
+    <string name="st_last_rapid">Rapid insulin</string>
+    <string name="st_last_carbs">Carbs</string>
     <string name="st_metric_kind_tir">Time in range</string>
     <string name="st_metric_kind_tir_summary">A ring of the time in each range</string>
     <string name="st_metric_kind_gmi">GMI</string>
@@ -993,14 +1002,7 @@
     <string name="st_metric_summary">%1$s · %2$s</string>
     <string name="st_last">Last treatment</string>
     <string name="st_last_show">Show the last treatment</string>
-    <string name="st_last_where">Where</string>
-    <string name="st_last_near">Next to the value</string>
-    <string name="st_last_end">At the right end</string>
-    <string name="st_last_footer">The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. Rapid insulin shows for 4 h, carbs for up to 3 h; long-acting insulin and notes don\'t show.</string>
-    <string name="st_last_else">No recent treatment</string>
-    <string name="st_last_else_show">Show a metric instead</string>
-    <string name="st_last_else_needs">Needs the last treatment on</string>
-    <string name="st_last_else_footer">Shows in the last treatment\'s place while there\'s no recent treatment.</string>
+    <string name="st_last_footer">The time since your last rapid insulin or carbs, the amount, and a ring for the time its alerts stay quiet. A small amount of carbs shows for less time; long-acting insulin and notes don\'t show.</string>
     <string name="st_tir_title">Time-in-range rings</string>
     <!-- the rings page's row: what the number counts, and whether the rewards are on: "In range (70–179 mg/dL) · rewards" -->
     <string name="st_tir_summary">%1$s (%2$s)</string>

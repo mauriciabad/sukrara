@@ -92,35 +92,21 @@ internal object MetricRoom {
     const val THIN_SPACE = "\u2009"
 
     /**
-     * A pump card's metrics after the value ([all]: `GlucoseCard.liveMetrics`, active insulin first) with a muted side's
-     * countdown [mute], in a row with room for [maxMetrics] (the value included): active insulin never gives way (two
+     * A pump card's metrics after the value ([all]: `GlucoseCard.liveMetrics`, the main one first) with a muted side's
+     * countdown [mute], in a row with room for [maxMetrics] (the value included): the main one never gives way (two
      * metrics at least); a stop (the state in danger) goes before the mute's countdown, any other state after it; then
-     * the slots as room allows. Returns the metrics and whether the pump's state had no room (the title says it then).
+     * the rest as room allows.
      */
     fun pumpRow(
         all: List<LiveMetric>,
         mute: LiveMetric?,
         maxMetrics: Int,
-    ): Pair<List<LiveMetric>, Boolean> {
+    ): List<LiveMetric> {
         val room = maxOf(maxMetrics, 2) - 1
-        val ordered =
-            all.toMutableList().apply {
-                if (mute != null) {
-                    val stop = getOrNull(1)?.let { it.state && it.tone == PumpGlance.Tone.DANGER } == true
-                    add(
-                        if (isEmpty()) {
-                            0
-                        } else if (stop) {
-                            2
-                        } else {
-                            1
-                        },
-                        mute,
-                    )
-                }
-            }
-        val taken = ordered.take(room)
-        return taken to (all.any { it.state } && taken.none { it.state })
+        if (mute == null) return all.take(room)
+        val stop = all.indexOfFirst { it.state && it.tone == PumpGlance.Tone.DANGER }
+        val at = maxOf(stop + 1, 1).coerceAtMost(all.size)
+        return (all.take(at) + mute + all.drop(at)).take(room)
     }
 
     /** The system's `NotificationExpandedMetricValue` style (28 sp, its font and features) as a paint. */

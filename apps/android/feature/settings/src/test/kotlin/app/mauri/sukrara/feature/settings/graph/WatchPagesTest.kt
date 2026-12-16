@@ -101,7 +101,7 @@ class WatchPagesTest {
         follow.assertIsOn()
         follow.performClick()
         // its own now, starting from the app's
-        assertEquals(listOf(null, app.slots[1], null), own.slots)
+        assertEquals(listOf(null, app.metrics(sendsIob = false)[1], null), own.slots)
         follow.assertIsOff()
         follow.performClick()
         assertTrue(own.same)

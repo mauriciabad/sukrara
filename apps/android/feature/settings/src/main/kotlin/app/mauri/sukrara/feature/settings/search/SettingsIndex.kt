@@ -889,10 +889,10 @@ object SettingsIndex {
             rows(metrics, null, R.string.st_metrics_reset_all to null)
             for (slot in MetricSlot.entries) {
                 val page = SettingsRoute.MetricPage(slot)
-                rows(page, null, slot.show to null)
                 rows(
                     page,
                     R.string.st_metric_shows,
+                    R.string.st_metric_kind_iob to R.string.st_metric_kind_iob_summary,
                     R.string.st_metric_kind_tir to R.string.st_metric_kind_tir_summary,
                     R.string.st_metric_kind_gmi to R.string.st_metric_kind_gmi_summary,
                     R.string.st_metric_kind_average to null,
@@ -902,7 +902,7 @@ object SettingsIndex {
                 if (slot.dims) rows(page, null, R.string.st_metric_dimmed to R.string.st_metric_dimmed_summary)
             }
             rows(SettingsRoute.LastTreatment, null, R.string.st_last_show to null)
-            rows(SettingsRoute.LastTreatment, R.string.st_last_where, R.string.st_last_near to null, R.string.st_last_end to null)
+            rows(SettingsRoute.LastTreatment, R.string.st_last_long, R.string.st_last_rapid to null, R.string.st_last_carbs to null)
             val rings = SettingsRoute.TirRings
             rows(rings, R.string.st_tir_number, R.string.st_tir_in_range to null, R.string.st_tir_tight to null)
             rows(rings, null, R.string.st_tir_rewards to R.string.st_tir_rewards_summary)

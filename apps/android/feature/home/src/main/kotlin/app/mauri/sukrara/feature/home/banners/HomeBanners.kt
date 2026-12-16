@@ -19,6 +19,7 @@ import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.SlotKind
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.GlucoseMetrics
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -373,7 +374,7 @@ object MainMetric {
     /**
      * The first metric that is on lacks the readings to show: [history] (oldest first) and the [older] stored days
      * before it cover under 25 % of its window before [now], counted as the card counts it (time, so a 5-minute source
-     * counts like a 1-minute one). False when every metric is off.
+     * counts like a 1-minute one). False when no metric shows.
      */
     fun short(
         history: List<Reading>,
@@ -381,7 +382,8 @@ object MainMetric {
         now: Instant,
         older: List<GlucosePoint> = emptyList(),
     ): Boolean {
-        val spec = config.rings().firstOrNull() ?: return false
+        if (config.appMetrics == 0) return false
+        val spec = config.metrics(sendsIob = false).firstOrNull { it.kind != SlotKind.IOB } ?: return false
         val to = now.epochSecond
         val from = to - spec.windowS
         val start = history.firstOrNull()?.t?.epochSecond ?: Long.MAX_VALUE

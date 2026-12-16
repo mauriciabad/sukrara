@@ -16,8 +16,6 @@ data class WatchDisplay(
     val slots: List<RingSpec?> = SAME_SLOTS,
     /** The last treatment beside the value (`graph.last`). */
     val lastOn: Boolean? = null,
-    /** No recent treatment (`graph.lastElse`). */
-    val lastElse: RingSpec? = null,
     val ringOrder: List<Band>? = null,
     /** The number in a time-in-range ring (`graph.ringRange`). */
     val ringRange: TirRange? = null,
@@ -39,14 +37,19 @@ data class WatchDisplay(
     val ownCount: Int
         get() =
             slots.count { it != null } +
-                listOf(lastOn, lastElse, ringOrder, ringRange, ringMarks, hours, marks, side, reportDays).count { it != null }
+                listOf(lastOn, ringOrder, ringRange, ringMarks, hours, marks, side, reportDays).count { it != null }
 
-    /** [c] as this watch shows it: each own value in place of the app's. */
-    fun applyTo(c: GraphConfig): GraphConfig =
+    /**
+     * [c] as this watch shows it: each own value in place of the app's. Active insulin has its own place on the watch, so
+     * it is none of these metrics ([sendsIob] = a pump sends it: the app's metrics not chosen have it first).
+     */
+    fun applyTo(
+        c: GraphConfig,
+        sendsIob: Boolean = false,
+    ): GraphConfig =
         c.copy(
-            slots = c.slots.mapIndexed { i, s -> slots.getOrNull(i) ?: s },
+            slots = c.metrics(sendsIob).mapIndexed { i, s -> slots.getOrNull(i) ?: s }.filter { it.kind != SlotKind.IOB },
             lastOn = lastOn ?: c.lastOn,
-            lastElse = lastElse ?: c.lastElse,
             ringOrder = ringOrder ?: c.ringOrder,
             ringRange = ringRange ?: c.ringRange,
             ringMarks = ringMarks ?: c.ringMarks,

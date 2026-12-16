@@ -60,7 +60,7 @@ class CardScreenshotTest {
     private val style =
         CardStyle(
             rings = listOf(RingSpec(86_400), RingSpec(7 * 86_400L)),
-            last = LastPlace.NEAR_VALUE,
+            last = LastShown(),
             sensorTime = true,
             bands = Bands(),
             unit = GlucoseUnit.MGDL,

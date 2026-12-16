@@ -156,7 +156,8 @@ class PumpSlotsShotsTest {
     private val style =
         CardStyle(
             rings = listOf(RingSpec(7 * 86_400L, faded = false), RingSpec(30 * 86_400L)),
-            last = LastPlace.NEAR_VALUE,
+            byPump = true,
+            last = LastShown(),
             sensorTime = true,
             bands = Bands(),
             unit = GlucoseUnit.MGDL,

@@ -15,7 +15,7 @@ import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.graph.GraphConfig
-import app.mauri.sukrara.graph.LastPlace
+import app.mauri.sukrara.graph.LastShown
 import app.mauri.sukrara.graph.LastTreatment
 import app.mauri.sukrara.graph.MarkShow
 import app.mauri.sukrara.graph.RingSpec
@@ -119,8 +119,8 @@ object WatchPayload {
         settings: GraphConfig,
         watches: Collection<WatchDisplay> = emptyList(),
     ): Set<Long> =
-        (listOf(settings) + watches.map { it.applyTo(settings) })
-            .flatMap { g -> g.rings().map { it.windowS } + listOfNotNull(g.lastElseRing()?.windowS) }
+        (watches + WatchDisplay())
+            .flatMap { w -> listOf(false, true).flatMap { pump -> w.applyTo(settings, pump).metrics(pump).map { it.windowS } } }
             .plus(RANGES + REPORT_DAYS.map { it * 86_400L })
             .toSet()
 
@@ -154,7 +154,7 @@ object WatchPayload {
         if (profile == WatchProfile.Field) return p
         if (profile == WatchProfile.Face) {
             // the face's treatment field is its own: always the card's rule, whatever the card's place says
-            p["last"] = last(state, i.treatments, nowS, i.pump != null).takeIf { monitoring }
+            p["last"] = last(state, i.treatments, nowS, i.pump != null, i.graph.lastShown).takeIf { monitoring }
             p["pump"] = i.pump?.takeIf { monitoring }?.let(::pump)
             p["sensor"] = sensor(state, i.countdownHours, i.sensor)
             p["tir"] = i.tir?.takeIf { monitoring }?.let { linkedMapOf("pct" to percent(it), "until" to i.dayEnd.epochSecond.toInt()) }
@@ -162,18 +162,16 @@ object WatchPayload {
         }
         val metrics = if (monitoring) i.metrics else emptyMap()
         // the display settings as this watch shows them, resolved in one place: the last treatment follows them too
-        val d = GarminDisplay.resolve(i.graph, i.watch)
-        p["last"] = last(state, i.treatments, nowS, i.pump != null).takeIf { monitoring && d.graph.lastPlace != LastPlace.OFF }
+        val d = GarminDisplay.resolve(i.graph, i.watch, i.pump?.sendsIob == true)
+        p["last"] = last(state, i.treatments, nowS, i.pump != null, d.graph.lastShown).takeIf { monitoring && d.graph.lastOn }
         p["pump"] = i.pump?.takeIf { monitoring }?.let(::pump)
         p["sensor"] = sensor(state, i.countdownHours, i.sensor)
         p["tx"] = tx(if (monitoring) i.treatments else emptyList(), nowS)
         p["ranges"] = RANGES.map { w -> metrics[w]?.takeIf { it.tir.coverage >= METRIC_COVERAGE }?.let { range(w, it) } }
-        p["m"] = d.graph.rings().map { metric(it, metrics[it.windowS]) }
-        p["else"] =
-            d.graph
-                .lastElseRing()
-                ?.takeIf { d.graph.lastPlace != LastPlace.OFF }
-                ?.let { metric(it, metrics[it.windowS]) }
+        // without active insulin: the watch has it in `pump`, in a place of its own
+        p["m"] = d.graph.ringsOnly().map { metric(it, metrics[it.windowS]) }
+        // nothing takes the last treatment's place any more (#315); payload 7 keeps the key
+        p["else"] = null
         p["ro"] = d.graph.ringOrder.map { it.ordinal }
         p["log"] = if (monitoring && i.logOpen) log(i.treatments, i.kinds, nowS, i.quiet) else null
         p["ds"] = display(d)
@@ -288,6 +286,7 @@ object WatchPayload {
             linkedMapOf<String, Any?>(
                 "k" to
                     when (spec.kind) {
+                        SlotKind.IOB -> error("active insulin is the payload's `pump`, never an `m`")
                         SlotKind.TIR -> "tir"
                         SlotKind.GMI -> "gmi"
                         SlotKind.AVERAGE -> "avg"
@@ -297,6 +296,7 @@ object WatchPayload {
                 "v" to
                     ok?.let {
                         when (spec.kind) {
+                            SlotKind.IOB -> null
                             SlotKind.TIR -> percent(it.tir.of(spec.range))
                             SlotKind.GMI -> (Math.round(it.gmi * 10) / 10.0).toFloat()
                             SlotKind.AVERAGE -> Math.round(it.mean).toInt()
@@ -428,6 +428,7 @@ object WatchPayload {
         treatments: List<Treatment>,
         nowS: Long,
         pump: Boolean = false,
+        shown: LastShown = LastShown(),
     ): Map<String, Any?>? {
         val rule = muteRuleOf(state.alerts)
         val status = state.alerts.status
@@ -436,7 +437,7 @@ object WatchPayload {
 
         fun at(s: Long): Map<String, Any?>? {
             val st = if (taken != null && s >= taken.until) CardStatus.None else status
-            val found = LastTreatment.of(logged, rule, st, s) ?: return null
+            val found = LastTreatment.of(logged, rule, st, s, shown) ?: return null
             // a pump card's slot: never rapid insulin (the pump's active insulin covers it), its carbs riding along
             // take its place (GlucoseCard.pumpLast)
             val info =
@@ -464,7 +465,7 @@ object WatchPayload {
         }
         val ends =
             logged
-                .flatMap { listOfNotNull(LastTreatment.keepS(it)?.let { k -> it.at.epochSecond + k }, rule?.muteUntil(it)) }
+                .flatMap { listOfNotNull(LastTreatment.keepS(it, shown)?.let { k -> it.at.epochSecond + k }, rule?.muteUntil(it)) }
                 .plus(listOfNotNull(taken?.until?.takeIf { it < CardStatus.NEVER }))
                 .filter { it > nowS }
                 .distinct()

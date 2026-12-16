@@ -167,7 +167,7 @@ internal fun WidgetSettingsScreen(
     // what this widget follows: the Widgets place's values in Settings
     val hoursSettings = hoursLabel(inherited.hours(GraphPlace.WIDGETS))
     val sideSettings = inherited.side
-    val metricsSettings = metricsLabel(inherited.slots.count { it.on } + if (inherited.lastOn) 1 else 0)
+    val metricsSettings = metricsLabel(inherited.metricsShown(GraphPlace.WIDGETS))
     val rangeSettings = rangeLabel(inherited.ringRange)
     val sensorSettings = inherited.sensorTime(GraphPlace.WIDGETS)
     val same = stringResource(R.string.widget_config_same)

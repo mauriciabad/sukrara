@@ -1802,17 +1802,15 @@ there is nothing to undo; TalkBack / VoiceOver read the reason's title and sente
 - Widgets redraw when the alert settings change (badge, mute lines and slot depend on them; Mac: the host writes its alert settings into the widget snapshot); the Android widget's description for screen readers includes the badge's words.
 - A treatment's mute ending between two readings never leaves the widgets on its last minute while the alert sounds: Android widgets redraw when an alert fires or clears (the wearer's own engine, and a follower mirroring the wearer's alert events); Mac widgets get a timeline entry at each mute end, so the ring empties and the badge turns from Taken to Needed on time (also when the Mac mirrors the wearer).
 - Mac widgets in tinted rendering (desktop not focused: accented / vibrant, where the system keeps opacity or luminance and drops the hue) knock text out of filled shapes: the Needed pill is solid with its words and marker cut out (transparent); Taken stays a faint pill under solid words; the last-treatment slot gets a faint track under a solid mute arc, and the gap around the latest dot is cut out of the lines. The card is one ink there, the system's primary for the material (light or dark by the wallpaper): the value, rings and curve strong, the grid and band faint (`TintedWidgetTests`). Full-colour rendering is unchanged. Mac-only: Android widgets have no tinted mode.
-- Last-treatment slot beside the value (Android + Mac; on by default, its own switch; *Next to the value* = leftmost, or *At the right end*): kind marker, the time since it as the main number in the middle (the card's short duration: *12m*, *1h 5m*, *now*) and the amount under it, smaller, in the kind's colour (#206, the owner: "the time since it was done is more important than the amount"), inside a ring in the kind's colour for the share of the alert mute left (shrinking towards 12 o'clock); empty grey track once the mute is over or when the kind's mute is off. Both lines shrink to fit the ring, the time always the larger, at every size and font scale (the slot's text follows its ring, not the system font; `layout/rules.json` `lastSlot`, CardLayoutTest + LayoutTests). TalkBack / VoiceOver say the time first: *12 min ago, rapid insulin 4.5 units* (contracts/graph/spoken `slots.json`); the notification's metrics show it the same way (*12m* over *4.5u*).
+- Last-treatment slot beside the glucose (Android + Mac; on by default, its own switch; a temporary metric, *Metrics beside the glucose* below): kind marker, the time since it as the main number in the middle (the card's short duration: *12m*, *1h 5m*, *now*) and the amount under it, smaller, in the kind's colour (#206, the owner: "the time since it was done is more important than the amount"), inside a ring in the kind's colour for the share of the alert mute left (shrinking towards 12 o'clock); empty grey track once the mute is over or when the kind's mute is off. Both lines shrink to fit the ring, the time always the larger, at every size and font scale (the slot's text follows its ring, not the system font; `layout/rules.json` `lastSlot`, CardLayoutTest + LayoutTests). TalkBack / VoiceOver say the time first: *12 min ago, rapid insulin 4.5 units* (contracts/graph/spoken `slots.json`); the notification's metrics show it the same way (*12m* over *4.5u*).
 - Insulin and carbs together (the user, 2026-10-21): while rapid insulin's mute runs, the newest carbs still inside their keep time (3 min per gram, 30 min–3 h) ride along in the same slot (`LastTreatment.Info.carbs`, fixtures `status.json` `last.with`): two concentric rings, the outer one (0.16 × the radius) the insulin's mute left, the inner one (0.13 ×, 0.05 × apart) the carbs' mute left, each in its kind's colour over a grey track, and inside the insulin's time as the main number over the two amounts in their colours on one line (`40m` over `8u 5g`, #206); no markers (the colours and units say which is which). Only on slots at least 40 dp across (radius ≥ 20 dp: every card size, the app panel, the lock screen, the notification strip without a laurel); a smaller slot shows the insulin alone (the priority below). Same on the Mac (`LastSlot.drawPair`).
 
 <p>
   <img src="img/home/insulin-carbs-slot.webp" alt="The app card with 4u of rapid insulin and 40g of carbs logged a minute ago: one slot, insulin in the outer blue ring and carbs in the inner orange one, amounts stacked; the badge under 91 shows the carbs mute with 14m left" width="540">
 </p>
 
-- The slot shows rapid insulin while its mute runs (carbs logged on top of it show only once that mute is over, or in the inner ring above), else the treatment that mutes the current alert, else the newest rapid insulin (kept 4 h) or carbs (kept 3 min per gram, 30 min–3 h: 15 g → 45 min, 60 g → 3 h); a meal logged at the same minute shows the insulin. Long-acting insulin and notes never show.
-- Without a recent treatment the slot shows *No recent treatment*'s metric (default: time in range over 1 day, dimmed 55 % beside the user's metrics: the metrics show the week and the month, #282; any kind and period, or off), only where the slot's data covers ≥ 25 % of its window. While none of the user's metrics has the data to show (a new source's first days: the 7-day metric needs 42 h, the 30-day one 7.5 days), it is the card's only metric and is drawn at full strength, in the main ring's place (a lone dimmed ring read as switched off; both apps, every card surface: `Slots.arrange`, layout rule `slot-dim`). Coverage is time, each reading standing for the time until the next one (≤ 15 min), so a 5-minute source (MiniMed, CareLink) counts like a 1-minute sensor.
-- Slot priority when room is short: main ring, recent treatment, second ring, fallback, third ring. Slots are sized from the height of the box they sit in (≤ 84 dp) and never squeezed; beside the value they take at most 55 % of the row (the number shrinks to fit the rest) and as many fit as there is room for, small ones too (the PoC's widgets, which the owner asked to keep in #181; the two-slot cap of #71 is gone), in a box of their own (lock screen, notification) as many as fit whole, laurels included (≤ 4). The app panel is the same card (its header is 76 dp tall: 73 dp slots, two beside the value on a phone), so it follows the same rule as the widgets and the Mac.
-- Settings `last` (on / off), `lastPlace` (`NEAR_VALUE` / `END`, kept while off) and `lastElse` (`TIR:86400:1:1`, the last field = on): Android in the graph settings JSON, Mac in UserDefaults keys of the same names and spellings, set in Settings › Metrics (*Last treatment*, *No recent treatment*; docs/39).
+- The slot shows rapid insulin while its mute runs (carbs logged on top of it show only once that mute is over, or in the inner ring above), else the treatment that mutes the current alert, else the newest rapid insulin or carbs. Rapid insulin stays for the person's hours (*How long it shows*: 1 to 8 h by halves, 4 h by default), carbs 3 min per gram, at least 30 min and at most theirs (0.5 to 8 h, 3 h by default): 15 g → 45 min, 60 g → 3 h. A meal logged at the same minute shows the insulin. Long-acting insulin and notes never show.
+- Slots are sized from the height of the box they sit in (≤ 84 dp); beside the glucose they take at most 55 % of the row (the number shrinks to fit the rest) and as many show as there is room for, up to three, small ones too (the PoC's widgets, which the owner asked to keep in #181); in a box of their own (lock screen, notification) as many as fit whole, laurels included. The app panel is the same card (its header is 76 dp tall: 73 dp slots, two beside the glucose on a phone), so it follows the same rule as the widgets and the Mac. *Make them smaller* instead: *Metrics beside the glucose* below.
 
 - Time shares next to a goal (Android report card rows and its coverage note and footer; Mac report rows and coverage line) use one rule (`ShareText`, fixtures `contracts/graph/share`): whole percent from 10 %, one decimal under 10 % (`4.2 %`, `0.6 %`), and more decimals (up to two) whenever whole-number rounding would put the number on the other side of its goal than the value: 5.2 % very high reads `5.2 %` against `< 5 %` (not `5 %`), 70.2 % in range `70.2`, 24.6 % above range `24.6 %`, 69.7 % coverage `69.7 %` against the 70 % the report needs, 0.96 % very low `0.96 %`. A value that is on the same side as its rounding stays whole (69.8 % in range → `70`, not > 70, missed). A non-zero share that rounds to nothing is `<0.1 %`, none at all `0` (never `0.0`: a figure with a decimal beside the value reads as a reading); one that isn't all never reads `100` (that number is the crown's): 99.6 % is `99.6`, 99.96 % `99.96`, closer than that `>99.9`. Goals: very high < 5 %, above range < 25 %, in range > 70 %, below range < 4 %, very low < 1 %, coverage ≥ 70 %; the very-good (tight) ring has no goal. Decimal separator from the locale on Android (`5,2` in Spanish), `.` on the Mac.
 - **A time-in-range ring's number is whole** (the owner, #297: "It should only show whole numbers"; `ShareText.whole`, fixtures `contracts/graph/mark` `text`), on every surface that shows it (the card, widgets, lock screen, notification slots, the Live Update metric, the Mac dropdown and widgets) and in what TalkBack / VoiceOver say: 70.3 % in range is `70`, 99.6 % `99` (`100` is only for all of it, the crown's number), a trace `1` (`0` only for none). It rounds like the mark (`94.6` → `95`, flowers). Any number with its `%` (`100%`) is shrunk to fit inside the ring.
@@ -2429,59 +2427,65 @@ stays quiet; the page's line stays until the clocks match; another mismatch, or 
 through CareLink), CareLink's pump clock unheard for 12 h or the pump no longer through CareLink (it goes), *Start
 fresh* / another person. The Mac has no *Pump care* notifications (as the set's reminders); a follower never gets it.
 
-## Metrics beside the value
+## Metrics beside the glucose
 
-<p>
-  <img src="img/metrics/metrics-light.webp" alt="Settings › Metrics on Android: the live card on top, then Main metric (Time in range · 1 day), Second metric (Time in range · 7 days) and Third metric (Off) each with its switch, Last treatment (Next to the value) and No recent treatment (Time in range · 30 days), Time-in-range rings" width="270">
-  <img src="img/metrics/metric-third-light.webp" alt="Settings › Metrics › Third metric: the main switch on, Shows: Time in range, GMI (selected, Estimated A1c · goal under 7 %), Average glucose, Variability; Period 14 days; Dimmed" width="270">
-</p>
+What stands beside the glucose on every card (app panel, notification, widgets, lock screen; Mac panel and widgets): once
+"Rings" (docs/39). Schema `graph.slots` (always three, `KIND:windowS:dimmed`), `graph.metricsCount` (and `.place`),
+`graph.metricsFit`, `graph.metricsSide`, `graph.temporaryPlace`, `pump.statusMetrics`, `graph.last`, `graph.lastRapidHours`,
+`graph.lastCarbsHours`, `graph.ringRange`, `graph.ringMarks`, `graph.ringOrder`; mirrored (a follower in *Settings from:
+Wearer* shows the wearer's, read-only) but for the places' own and *When they don't fit*, which are each device's.
 
-What sits beside the value on every card (app panel, notification, widgets, lock screen; Mac panel and widgets): once
-"Rings" (docs/39, the owner: "they dont have to be rings"). Schema `graph.slots` (each metric `KIND:windowS:dimmed:on`),
-`graph.last`, `graph.lastPlace`, `graph.lastElse`, `graph.ringRange`, `graph.ringMarks`, `graph.ringOrder`; all
-mirrored (a follower in *Settings from: Wearer* shows the wearer's, read-only).
-
-- **Main, second and third metric**, each on or off (no count: any of the three can be off; the first one on is the
-  main one: the right end, full strength, the sensor's countdown ring around it in its last hours). Each shows *Time in
-  range* (a ring), *GMI*, *Average glucose* or *Variability* (CV) over its period (12 h – 90 days, counted over the
-  stored history's last 90 days on both apps; a GMI 7 – 90 days:
-  an estimated A1c needs weeks, so a GMI chosen over a shorter period starts at 14 days), and the second and third
-  can be *Dimmed*. Defaults: 7-day (main) and 30-day (second) time in range on, a 14-day GMI as the third, off
-  (#282, the owner: "7 day on main, and 30 day on second"; were 1 and 7 days).
-- **Last treatment** (its own switch; *Next to the value* or *At the right end*, kept while it's off) and **No recent
-  treatment** (the metric its place shows meanwhile, with its own switch; greyed with *Needs the last treatment on*
-  while the last treatment is off).
+- **Main, second and third metric**, always set (#315): *Active insulin* (a pump's, as the pump counts it: the shape of
+  *Insulin pump* above; always now), *Time in range* (a ring), *GMI*, *Average glucose* or *Variability* (CV) over its
+  period (12 h – 90 days, counted over the stored history's last 90 days on both apps; a GMI 7 – 90 days: an estimated A1c
+  needs weeks, so a GMI chosen over a shorter period starts at 14 days). The second and third can be *Dimmed*; the main
+  one, the first that has something to show, never is, and in the sensor's last hours its countdown ring goes around the
+  first ring. Not chosen, they go by the pump: with one that sends active insulin *Active insulin*, time in range over 7
+  days, over 30 days dimmed; without, 7 days, 30 days and 1 day, the last two dimmed. Choosing active insulin where another
+  metric has it swaps the two.
+- **Temporary metrics** stand there while they last: the pump's status (insulin stopped, always; suspended, automation
+  limited, manual mode, a bolus or an extended bolus going in, less or more insulin, sleep, each can be hidden) and the last
+  treatment. They follow the main one, or go before it. Where there's no room for all, each takes the place of the last
+  metric, never active insulin's; the last treatment never the main one's. Without a place, active insulin's shape wears
+  the status. THE rule, every mix of it: contracts/graph/README "The metrics beside the glucose"
+  (`pump/slots.json`; Android `PumpSlotsFixtureTest`, Mac `PumpSlotsFixtureTests`).
+- **Safety**: active insulin shows only while the card has the pump of the person whose glucose it shows (docs/44 "Whose
+  pump"); old pump data is struck with its age, then says *no data*, and shows no status; a pump that sends no active
+  insulin has none on the card. With a status hidden the shape still says when no insulin goes in, and *Metrics shown:
+  None* keeps the pump's pill under the glucose.
+- **Metrics shown**: none, 1, 2 or up to 3, temporary ones included (the app's; the notification and the widgets follow it
+  or have their own, a placed widget too). **When they don't fit**: fewer (the glucose stays big), or smaller: the metrics
+  and the glucose shrink together so all stand side by side, never under 72 % of the glucose's size nor a metric under
+  30 dp (then one fewer; `layout/rules.json` `smaller`).
+- **Metrics order**: the main one at the right end with the others to its left, or beside the glucose with the others to
+  its right. TalkBack and VoiceOver say the main one first either way.
+- **Last treatment**: its switch, and how long rapid insulin and carbs show.
 - **Time-in-range rings**: *Number in the ring* (*In range* or *Very good*, each with the values it counts), *Rewards*
   (laurel from 90 %, flowers from 95 %, crown at 100 %), *Colour order* (drag; Reset).
-- A metric shows once its period has data for a quarter of it; as many as fit, in the card's priority (main, last
-  treatment, second, no recent treatment, third). One home-screen widget can show fewer: *Metrics* in its own settings
-  (Home screen widgets). A metric that's on but hidden for want of readings says why in Settings › Metrics, never on
+- A metric shows once its period has data for a quarter of it. A metric hidden for want of readings says why in Settings › Metrics, never on
   the card (it stays glanceable): its row's summary adds *Needs more readings: 12 h of the last 7 days, 42 h needed*
   (the renderer's 25 %; hours up to three days, then days; Android `MetricNeed`, `MetricNeedTest`; the Mac's rows and
   the read-only summary outside *This Mac's own* too, `MetricNeed`, `SettingsWindowTests`; docs/44 Appendix G
-  §4 Q3). States and exits: the line goes by itself once the readings cover a quarter of the period; the row's switch
-  hides the metric, its page (Mac *Details…*) picks a shorter period.
-- **Android**: Settings › *Metrics* (`ds_ic_speed`): the live card on top; the three metrics (each row's icon the card's
-  three places, the same size, with its own filled: `MetricIconsTest`), then the last treatment and *No recent treatment*, each a two-target row (the switch shows or hides it, the row opens its page; summary
-  *Time in range · 1 day* or *Off*); *Time-in-range rings* (summary *In range (70–179 mg/dL) · rewards*); *Reset
-  metrics* while anything differs. A metric's page: the live card, its main switch (*Show the main metric*…), *Shows*
-  as radio rows (each with what it is and its goal: *Estimated A1c · goal under 7 %*, *Goal under 154 mg/dL*,
-  *CV: how much glucose swings · goal 36 % or less*), *Period* (the one number input with the kind's choices),
-  *Dimmed* (not the main one); greyed under the switch while off. *Last treatment*'s page: its main switch and
-  *Where* (two radio rows). The rings' page: *Number in the ring* (radio rows), *Rewards*, *Colour order* (drag, its own
-  Reset), *See also* Readings.
-- **Mac**: the *Metrics* pane: the same rows, each a switch with *Details…* (a sheet: the switch, *Shows* as a radio
-  group with the chosen kind's line, *Period*, *Dimmed*; the last treatment's: the switch and *Where*), then
-  *Time-in-range rings* (*Number in the ring* with *Ranges…*, *Rewards*), *Colour order* and *Reset Metrics…*
-  (confirmation). Outside Custom the pane shows what's in use, read-only.
+  §4 Q3). States and exits: the line goes by itself once the readings cover a quarter of the period; the metric's page
+  (Mac *Details…*) picks a shorter one.
+- **Android**: Settings › *Metrics* (`ds_ic_speed`): the live card on top; the three metrics (each row opens its page;
+  summary *Time in range · 7 days*, *Active insulin*); *Last treatment* (a two-target row: its switch, and its page with how
+  long each kind shows); *Time-in-range rings*; *Reset metrics* while anything differs. A metric's page: the live card,
+  *Shows* as radio rows (each with what it is and its goal; *Active insulin* greyed with *Needs an insulin pump*, or saying
+  which metric has it now), *Period* (the one number input with the kind's choices; greyed for active insulin), *Dimmed*
+  (not the main one). The rings' page: *Number in the ring* (radio rows), *Rewards*, *Colour order* (drag, its own Reset),
+  *See also* Readings.
+- **Mac**: the *Metrics* pane: the same rows with *Details…* (a sheet), then *Time-in-range rings* (*Number in the ring*
+  with *Ranges…*, *Rewards*), *Colour order* and *Reset Metrics…* (confirmation). Outside Custom the pane shows what's in
+  use, read-only.
 
-**States and exits**: *a metric off* → its row's switch or its page's main switch (Mac: the switch or Details…'s);
-*the last treatment off* → the same, and *No recent treatment* comes back from greyed; *changed from the defaults* →
-*Reset metrics* (Android, a confirmation) / *Reset Metrics…* (Mac, a confirmation), the colour order alone with its
-Reset; *a follower mirroring the wearer* → every value read-only with *Settings from* above (Android: the pages open,
-the switches show the value; Mac: the summary), out through *Settings from* (*Custom*). Every row and page with
-TalkBack / VoiceOver: a row is the setting's name and value, its switch a switch; Back (Android) or Done / Escape (Mac)
-leaves a page or sheet.
+**States and exits**: *a metric that isn't the one you want* → its page (Mac *Details…*); *active insulin chosen, then no
+pump* → the next metrics move up by themselves, and it comes back with the pump; *the last treatment off* → its switch, on
+the list and on its page; *a temporary metric* → it goes by itself when it ends; *changed from the defaults* → *Reset
+metrics* (Android, a confirmation) / *Reset Metrics…* (Mac, a confirmation), the colour order alone with its Reset; *a
+follower mirroring the wearer* → every value read-only with *Settings from* above (Android: the pages open, the switches
+show the value; Mac: the summary), out through *Settings from* (*Custom*). Every row and page with TalkBack / VoiceOver: a
+row is the setting's name and value, its switch a switch; Back (Android) or Done / Escape (Mac) leaves a page or sheet.
 
 ## One card on every surface
 

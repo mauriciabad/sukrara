@@ -639,11 +639,19 @@ object TreatmentMarks {
  * hours and mute alerts; long-acting would hold the slot all day, notes have no amount).
  */
 object LastTreatment {
-    /** How long after it was logged an entry stays: rapid 4 h; carbs 3 min per gram between 30 min and 3 h. */
-    fun keepS(tr: Treatment): Long? =
+    private const val CARBS_AT_LEAST_S = 30 * 60L
+
+    /**
+     * How long after its time an entry stays: rapid insulin the person's hours ([LastShown.rapidS], 4 h); carbs 3 min
+     * per gram, at least 30 min and at most theirs ([LastShown.carbsS], 3 h).
+     */
+    fun keepS(
+        tr: Treatment,
+        shown: LastShown = LastShown(),
+    ): Long? =
         when (tr.k) {
-            "rapid" -> 4 * 3600L
-            "carbs" -> (tr.amount * 180).toLong().coerceIn(30 * 60L, 3 * 3600L)
+            "rapid" -> shown.rapidS
+            "carbs" -> (tr.amount * 180).toLong().coerceIn(CARBS_AT_LEAST_S, maxOf(CARBS_AT_LEAST_S, shown.carbsS))
             else -> null
         }
 
@@ -661,30 +669,33 @@ object LastTreatment {
     }
 
     /**
-     * The entry for the slot at [now], or null: running rapid insulin wins; then the treatment covering the current
-     * alert ([status] Taken); else the newest rapid / carbs still inside [keepS] (insulin first at the same minute).
-     * Running insulin carries the newest carbs inside [keepS] along.
+     * The entry for the slot at [now], or null: rapid insulin that still mutes wins, for as long as the person shows it
+     * ([shown]); then the treatment covering the current alert ([status] Taken); else the newest rapid / carbs still
+     * inside [keepS] (insulin first at the same minute). Such insulin carries the newest carbs inside [keepS] along.
      */
     fun of(
         treatments: List<Treatment>,
         rule: MuteRule?,
         status: CardStatus,
         now: Long,
+        shown: LastShown = LastShown(),
     ): Info? {
         fun until(t: Treatment) = rule?.muteUntil(t)
+
+        fun fresh(t: Treatment) = keepS(t, shown)?.let { now - t.t < it } == true
         val live = treatments.filter { !it.deleted && it.t <= now }
         val taken = (status as? CardStatus.Taken)?.let { s -> live.lastOrNull { it.kind == s.treatment && it.t == s.at } }
         val tr =
-            live.filter { it.k == "rapid" && (until(it) ?: 0) > now }.maxByOrNull { it.t }
+            live.filter { it.k == "rapid" && (until(it) ?: 0) > now && fresh(it) }.maxByOrNull { it.t }
                 ?: taken
                 ?: live
-                    .filter { t -> keepS(t)?.let { now - t.t < it } == true }
+                    .filter(::fresh)
                     .maxWithOrNull(compareBy<Treatment> { it.t / 60 }.thenBy { if (it.k == "rapid") 1 else 0 })
                 ?: return null
         val u = until(tr)
         val carbs =
             if (tr.k == "rapid" && (u ?: 0) > now) {
-                live.filter { it.k == "carbs" && keepS(it)?.let { k -> now - it.t < k } == true }.maxByOrNull { it.t }
+                live.filter { it.k == "carbs" && fresh(it) }.maxByOrNull { it.t }
             } else {
                 null
             }

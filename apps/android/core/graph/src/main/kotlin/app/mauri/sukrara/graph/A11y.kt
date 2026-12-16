@@ -473,6 +473,11 @@ object A11y {
         return sentence(
             w,
             when (kind) {
+                // active insulin has its own sentence ([pumpShape])
+                SlotKind.IOB -> {
+                    w.string(R.string.live_active_insulin)
+                }
+
                 SlotKind.TIR -> {
                     w.string(
                         if (range ==

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -54,46 +55,89 @@ class GraphSettingsTest {
         runTest {
             settings.set(GraphSettings.Hours, 6.0)
             settings.set(GraphSettings.GridHours, 2.0)
-            settings.set(GraphSettings.Slots, "TIR:86400:1:1,TIR:604800:1:0,GMI:1209600:1:0")
+            settings.set(GraphSettings.Slots, "TIR:86400:1,IOB:0:0,GMI:1209600:1")
             settings.set(GraphSettings.Last, false)
             settings.set(GraphSettings.Side, false)
             settings.set(GraphSettings.ColumnCrown, false)
             settings.set(GraphSettings.RingMarks, false)
             settings.set(GraphSettings.RingRange, "TIGHT")
-            settings.set(GraphSettings.LastPlace, "END")
+            settings.set(GraphSettings.LastRapidHours, 2.5)
+            settings.set(GraphSettings.LastCarbsHours, 0.5)
+            settings.set(GraphSettings.MetricsCount, "2")
+            settings.set(GraphSettings.MetricsCountPlace.getValue(GraphPlace.NOTIFICATION), "0")
+            settings.set(GraphSettings.MetricsFit, "smaller")
+            settings.set(GraphSettings.MetricsSide, "left")
+            settings.set(GraphSettings.TemporaryPlace, "before")
+            settings.set(GraphSettings.PumpStatus, "limited,sleep,stopped")
             val c = GraphSettings.config(settings).first()
             assertEquals(6, c.hours(GraphPlace.APP))
             assertEquals(6, c.hours(GraphPlace.WIDGETS))
             assertEquals(2, c.gridHours)
-            assertEquals(1, c.rings().size)
-            assertEquals(LastPlace.OFF, c.lastPlace)
+            assertEquals(listOf(SlotKind.TIR, SlotKind.IOB, SlotKind.GMI), c.metrics(sendsIob = false).map { it.kind })
+            assertEquals(RingSpec.INSULIN, c.metrics(sendsIob = true)[1])
+            assertFalse(c.lastOn)
+            assertEquals("how long it shows is kept while it's off", LastShown(9_000, 1_800), c.lastShown)
+            assertEquals(listOf(2, 0, 2), GraphPlace.entries.map(c::metricsShown))
+            assertTrue(c.metricsSmaller && c.mainLeft && c.temporaryBefore)
+            assertEquals("insulin stopped isn't a choice", setOf(OverrideKind.Limited, OverrideKind.Sleep), c.pump.statuses)
+            val st = c.appPanelStyle()
+            assertEquals(2, st.maxSlots)
+            assertEquals(null, st.last)
+            assertEquals(0, notificationCardStyle(c).maxSlots)
+            assertEquals("a widget's own", 3, widgetCardStyle(CardSurface.WIDGET_VALUE, c, PlaceOverrides(slots = 3)).maxSlots)
             assertFalse(c.side || c.columnCrown || c.ringMarks)
             assertEquals(TirRange.TIGHT, c.ringRange)
-            assertEquals("the place is kept while it's off", LastPlace.END, c.lastWhere)
+        }
+
+    /** #315: not chosen = by the pump; a text that isn't exactly three metrics (an older app's too) reads the same. */
+    @Test fun theMetricsNotChosenAreByThePump() =
+        runTest {
+            val day = 86_400L
+            for (text in listOf(
+                "",
+                "TIR:604800:1:1,TIR:2592000:1:1,GMI:1209600:1:0",
+                "TIR:86400:0,GMI:604800:1",
+                "IOB:0:0,IOB:0:0,TIR:86400:1",
+            )) {
+                settings.set(GraphSettings.Slots, text)
+                val c = GraphSettings.config(settings).first()
+                assertEquals(text, null, c.slots)
+                assertEquals(
+                    listOf(SlotKind.IOB to 0L, SlotKind.TIR to 7 * day, SlotKind.TIR to 30 * day),
+                    c.metrics(true).map {
+                        it.kind to
+                            it.windowS
+                    },
+                )
+                assertEquals(listOf(7 * day to false, 30 * day to true, day to true), c.metrics(false).map { it.windowS to it.faded })
+                // the card makes the same list for its own pump
+                val st = c.appPanelStyle()
+                assertEquals(c.metrics(true), st.metrics(PumpCard(0, 1.0, true, 0.5)))
+                assertEquals(c.metrics(false), st.metrics(PumpCard(0, null, false, 0.5)))
+                assertEquals(c.metrics(false), st.metrics(null))
+            }
+            val own = listOf(RingSpec(day, faded = false), RingSpec.INSULIN, RingSpec(14 * day, kind = SlotKind.GMI))
+            assertEquals("TIR:86400:0,IOB:0:0,GMI:1209600:1", GraphText.slotsText(own))
+            assertEquals(own, GraphText.parseSlots(GraphText.slotsText(own)))
         }
 
     @Test fun theStructuredKeysLandInTheConfig() =
         runTest {
-            settings.set(GraphSettings.Slots, "GMI:86400:0:1,AVERAGE:604800:1:0,CV:2592000:0")
+            settings.set(GraphSettings.Slots, "GMI:86400:0,AVERAGE:604800:1,CV:2592000:0")
             settings.set(GraphSettings.RingOrder, "VERY_HIGH,HIGH,TARGET,TIGHT,LOW,VERY_LOW")
             settings.set(GraphSettings.Lines, "120,80")
-            settings.set(GraphSettings.LastElse, "AVERAGE:259200:0:0")
             settings.set(GraphSettings.Marks, "rapid:point,long:point,carbs:point+amount,note:")
             settings.set(GraphSettings.PlaceHours.getValue(GraphPlace.NOTIFICATION), 3.0)
             settings.set(GraphSettings.SensorTimePlace.getValue(GraphPlace.WIDGETS), "off")
             val c = GraphSettings.config(settings).first()
-            assertEquals(listOf(SlotKind.GMI, SlotKind.AVERAGE, SlotKind.CV), c.slots.map { it.kind })
-            assertFalse(c.slots[0].faded)
-            assertEquals("a GMI covers a week at least", 7 * 86_400L, c.slots[0].windowS)
-            assertEquals(listOf(true, false, true), c.slots.map { it.on })
-            assertEquals(listOf(SlotKind.GMI, SlotKind.CV), c.rings().map { it.kind })
+            assertEquals(listOf(SlotKind.GMI, SlotKind.AVERAGE, SlotKind.CV), c.slots!!.map { it.kind })
+            assertFalse(c.slots!![0].faded)
+            assertEquals("a GMI covers a week at least", 7 * 86_400L, c.slots!![0].windowS)
             assertEquals(
                 "VERY_HIGH,HIGH,TARGET,TIGHT,LOW,VERY_LOW",
                 GraphText.ringOrderText(c.ringOrder),
             )
             assertEquals(listOf(80, 120), c.lines)
-            assertEquals(RingSpec(259_200L, kind = SlotKind.AVERAGE, faded = false, on = false), c.lastElse)
-            assertEquals(null, c.lastElseRing())
             assertTrue(c.marks.has("carbs", MarkShow.AMOUNT))
             assertFalse(c.marks.has("rapid", MarkShow.LINE))
             assertEquals(3, c.hours(GraphPlace.NOTIFICATION))
@@ -179,7 +223,7 @@ class GraphSettingsTest {
             settings.set(GraphSettings.RingOrder, "TIGHT,TIGHT,LOW")
             settings.set(GraphSettings.Lines, "abc,5,100,100,999")
             val c = GraphSettings.config(settings).first()
-            assertEquals(GraphConfig.DEFAULT_SLOTS, c.slots)
+            assertEquals(null, c.slots)
             assertEquals(RingSpec.DEFAULT_RING_ORDER, c.ringOrder)
             assertEquals(listOf(100), c.lines)
         }

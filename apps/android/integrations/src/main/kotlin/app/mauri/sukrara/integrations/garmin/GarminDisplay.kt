@@ -23,12 +23,13 @@ data class GarminDisplay(
     val reportDays: Int,
 ) {
     companion object {
-        /** THE one place a watch's values resolve: [own] over the app's [config] (nothing own = the app's). */
+        /** THE one place a watch's values resolve: [own] over the app's [config] (nothing own = the app's; [sendsIob] = a pump does). */
         fun resolve(
             config: GraphConfig,
             own: WatchDisplay = WatchDisplay(),
+            sendsIob: Boolean = false,
         ): GarminDisplay {
-            val g = own.applyTo(config)
+            val g = own.applyTo(config, sendsIob)
             return GarminDisplay(g, g.appHours, g.marks, g.side, g.columnCrown, own.reportDays ?: WatchDisplay.REPORT_START)
         }
     }

@@ -108,6 +108,7 @@ import app.mauri.sukrara.feature.settings.statusbar.StatusBarContent
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.RingSpec
+import app.mauri.sukrara.graph.SlotKind
 import app.mauri.sukrara.graph.stats.TirRange
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -355,7 +356,7 @@ class SettingsGallery {
             "metric-main" to { MetricContent(MetricSlot.Main, GraphConfig(), GraphActions(), {}) },
             "metric-third" to { MetricContent(MetricSlot.Third, GraphConfig(), GraphActions(), {}) },
             "metric-third-on" to { MetricContent(MetricSlot.Third, customMetrics, GraphActions(), {}) },
-            "metric-no-recent-last-off" to { MetricContent(MetricSlot.NoRecent, customMetrics, GraphActions(), {}) },
+            "metric-insulin" to { MetricContent(MetricSlot.Second, customMetrics, GraphActions(), {}, sendsIob = true) },
             "last-treatment" to { LastTreatmentContent(GraphConfig(), GraphActions(), {}) },
             "last-treatment-off" to { LastTreatmentContent(customMetrics, GraphActions(), {}) },
             "tir-rings" to { TirRingsContent(GraphConfig(), GraphActions(), {}) },
@@ -835,14 +836,13 @@ class SettingsGallery {
         )
 
     /**
-     * Metrics changed: the third metric on, nothing without a recent treatment, the last treatment off, the ring's number
+     * Metrics changed: active insulin second, a GMI third, the last treatment off, the ring's number
      * very good without rewards, very high first in the colour order.
      */
     private val customMetrics =
         GraphConfig(
-            slots = GraphConfig.DEFAULT_SLOTS.map { it.copy(on = true) },
+            slots = listOf(RingSpec(86_400L, faded = false), RingSpec.INSULIN, RingSpec(14 * 86_400L, kind = SlotKind.GMI)),
             lastOn = false,
-            lastElse = GraphConfig.DEFAULT_LAST_ELSE.copy(on = false),
             ringRange = TirRange.TIGHT,
             ringMarks = false,
             ringOrder = Reorder.moved(RingSpec.DEFAULT_RING_ORDER, 5, 0),

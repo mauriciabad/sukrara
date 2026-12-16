@@ -57,7 +57,7 @@ enum class PlaceOverride(
 /**
  * Everything the graph and slot settings decide (contracts/settings/settings.json `graph.*`), with the schema's
  * defaults. The settings repository stores each field under its own schema key and builds this; the renderer only
- * reads it ([rings], [graphStyle], [lastElseRing]).
+ * reads it ([metrics], [graphStyle]).
  */
 data class GraphConfig(
     val bands: Bands = Bands(),
@@ -65,8 +65,18 @@ data class GraphConfig(
     val appHours: Int = SettingsSpec.GRAPH_HOURS.default.toInt(),
     /** The places in [GraphPlace.OWN] with their own time shown (`graph.hours.place`); absent = [appHours]. */
     val placeHours: Map<GraphPlace, Int> = emptyMap(),
-    /** The main, second and third metric (`graph.slots`), each on or off ([RingSpec.on]); the first one on is the main. */
-    val slots: List<RingSpec> = DEFAULT_SLOTS,
+    /** The main, second and third metric (`graph.slots`); null = not chosen: by the pump ([metrics]). */
+    val slots: List<RingSpec>? = null,
+    /** *Metrics shown* in the app, 0 to 3 (`graph.metricsCount`): every place without its own follows it. */
+    val appMetrics: Int = Slots.MAX,
+    /** The places in [GraphPlace.OWN] with their own *Metrics shown* (`graph.metricsCount.place`); absent = [appMetrics]. */
+    val placeMetrics: Map<GraphPlace, Int> = emptyMap(),
+    /** *Make them smaller* when the metrics don't fit (`graph.metricsFit`); this device's own. */
+    val metricsSmaller: Boolean = false,
+    /** The main metric beside the glucose, the others to its right (`graph.metricsSide`). */
+    val mainLeft: Boolean = false,
+    /** The temporary metrics before the main one (`graph.temporaryPlace`). */
+    val temporaryBefore: Boolean = false,
     val ringRange: TirRange = TirRange.IN_RANGE,
     val ringOrder: List<Band> = RingSpec.DEFAULT_RING_ORDER,
     /** The distribution and % column beside the chart. */
@@ -76,11 +86,9 @@ data class GraphConfig(
     val ringMarks: Boolean = true,
     val lines: List<Int> = DEFAULT_LINES,
     val gridHours: Int = SettingsSpec.GRID_HOURS.default.toInt(),
-    /** The last treatment beside the value (`graph.last`), and where it sits while on (`graph.lastPlace`: never OFF). */
+    /** The last treatment beside the glucose (`graph.last`), and how long it shows while on ([LastShown]). */
     val lastOn: Boolean = true,
-    val lastWhere: LastPlace = LastPlace.NEAR_VALUE,
-    /** What the last-treatment slot shows while there's no recent treatment, shown while [RingSpec.on]. */
-    val lastElse: RingSpec = DEFAULT_LAST_ELSE,
+    val lastShown: LastShown = LastShown(),
     /** Whether the app's card shows the sensor's time left (`graph.sensorTime`): every place without its own follows it. */
     val appSensorTime: Boolean = true,
     /** The places in [GraphPlace.OWN] with their own (`graph.sensorTime.place` On / Off); absent = [appSensorTime]. */
@@ -112,15 +120,34 @@ data class GraphConfig(
     /** The place's window; 0 in the schema means "same as the app". */
     fun hours(p: GraphPlace) = placeHours[p]?.takeIf { it > 0 } ?: appHours
 
-    /** Where a card puts the last treatment: [lastWhere] while it's on, else [LastPlace.OFF]. */
-    val lastPlace: LastPlace get() = if (lastOn) lastWhere else LastPlace.OFF
+    /** How many metrics [p] shows at most. */
+    fun metricsShown(p: GraphPlace) = placeMetrics[p] ?: appMetrics
 
-    /** [lastElse] with the ring settings applied; null while it's off. */
-    fun lastElseRing() = lastElse.takeIf { it.on }?.copy(range = ringRange, order = ringOrder, marks = ringMarks)
+    /** The three metrics by rank: the person's, else the defaults with or without a pump that sends active insulin. */
+    fun metrics(sendsIob: Boolean): List<RingSpec> = slots ?: if (sendsIob) PUMP_SLOTS else DEFAULT_SLOTS
 
-    /** The metrics that are on, main first, with the ring settings applied ([range]: a widget's own). */
-    fun rings(range: TirRange = ringRange) =
-        slots.take(3).filter { it.on }.map { it.copy(range = range, order = ringOrder, marks = ringMarks) }
+    /** The metrics of a place without active insulin among them (the watch, [WatchDisplay.applyTo]), the ring settings applied. */
+    fun ringsOnly(): List<RingSpec> =
+        metrics(
+            sendsIob = false,
+        ).filter { it.kind != SlotKind.IOB }.map { it.copy(range = ringRange, order = ringOrder, marks = ringMarks) }
+
+    /** [card] with this config's metrics at [p], the ring settings applied ([range], [shown]: a widget's own). */
+    internal fun beside(
+        card: CardStyle,
+        p: GraphPlace,
+        range: TirRange = ringRange,
+        shown: Int? = null,
+    ) = card.copy(
+        rings = (slots ?: DEFAULT_SLOTS).map { it.copy(range = range, order = ringOrder, marks = ringMarks) },
+        byPump = slots == null,
+        last = lastShown.takeIf { lastOn },
+        maxSlots = (shown ?: metricsShown(p)).coerceIn(0, Slots.MAX),
+        smaller = metricsSmaller,
+        mainLeft = mainLeft,
+        temporaryBefore = temporaryBefore,
+        pumpStatuses = pump.statuses,
+    )
 
     fun graphStyle(hours: Int) =
         GraphStyle(
@@ -138,20 +165,20 @@ data class GraphConfig(
             pumpBadges = pump.badges,
         )
 
-    /** The app's home panel: the app's window and sensor time, the rings and last-treatment slot. */
+    /** The app's home panel: the app's window, sensor time and metrics. */
     fun appPanelStyle() =
-        CardStyle(
-            graph = graphStyle(appHours),
-            rings = rings(),
-            last = lastPlace,
-            lastElse = lastElseRing(),
-            sensorTime = appSensorTime,
-            bands = bands,
-            unit = unit,
-            arrows = arrows,
-            pumpShape = pump.shape,
-            pumpFullFixed = pump.fullFixed,
-            pumpModeNames = pump.modeNames,
+        beside(
+            CardStyle(
+                graph = graphStyle(appHours),
+                sensorTime = appSensorTime,
+                bands = bands,
+                unit = unit,
+                arrows = arrows,
+                pumpShape = pump.shape,
+                pumpFullFixed = pump.fullFixed,
+                pumpModeNames = pump.modeNames,
+            ),
+            GraphPlace.APP,
         )
 
     companion object {
@@ -161,11 +188,10 @@ data class GraphConfig(
         /** The chart's extra lines: 100 mg/dL unless the user changes them. */
         val DEFAULT_LINES = listOf(SettingsSpec.LINE.default.toInt())
 
-        /** The last week and month as time in range (#282); the third metric (off by default) the 14-day GMI. */
-        val DEFAULT_SLOTS =
-            listOf(RingSpec(7 * 86_400L), RingSpec(30 * 86_400L), RingSpec(14 * 86_400L, kind = SlotKind.GMI, on = false))
+        /** Without a pump that sends active insulin: the last week, month and day as time in range (#282, #315). */
+        val DEFAULT_SLOTS = listOf(RingSpec(7 * 86_400L, faded = false), RingSpec(30 * 86_400L), RingSpec(86_400L))
 
-        /** The last-treatment slot's fallback: the last day's time in range (#282), faded like a second slot beside a metric. */
-        val DEFAULT_LAST_ELSE = RingSpec(86_400L)
+        /** With one: active insulin, the last week and month ([CardStyle.metrics] makes the same list). */
+        val PUMP_SLOTS = listOf(RingSpec.INSULIN) + DEFAULT_SLOTS.take(2)
     }
 }

@@ -73,7 +73,7 @@ class ScreenMotionTest {
                 SettingsRoute.PlacePage(PlaceSetting.SensorTime),
                 SettingsRoute.Metrics,
                 SettingsRoute.MetricPage(MetricSlot.Main),
-                SettingsRoute.MetricPage(MetricSlot.NoRecent),
+                SettingsRoute.MetricPage(MetricSlot.Third),
                 SettingsRoute.LastTreatment,
                 SettingsRoute.TirRings,
                 SettingsRoute.ImportExport,

@@ -28,6 +28,8 @@ import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.numberLabeler
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.MarkShow
+import app.mauri.sukrara.graph.RingSpec
+import app.mauri.sukrara.graph.SlotKind
 import app.mauri.sukrara.graph.WatchDisplay
 import app.mauri.sukrara.graph.stats.TirRange
 import app.mauri.sukrara.settings.SettingsSpec
@@ -46,7 +48,6 @@ enum class WatchPage {
     Main,
     Second,
     Third,
-    NoRecent,
     RingOrder,
     Marks,
     ;
@@ -58,7 +59,6 @@ enum class WatchPage {
                 Main -> MetricSlot.Main
                 Second -> MetricSlot.Second
                 Third -> MetricSlot.Third
-                NoRecent -> MetricSlot.NoRecent
                 else -> null
             }
 
@@ -71,7 +71,6 @@ enum class WatchPage {
 private fun WatchDisplay.at(page: WatchPage): Any? =
     when (page) {
         WatchPage.Main, WatchPage.Second, WatchPage.Third -> slots[page.ordinal]
-        WatchPage.NoRecent -> lastElse
         WatchPage.RingOrder -> ringOrder
         WatchPage.Marks -> marks
     }
@@ -83,18 +82,20 @@ fun WatchDisplay.following(
     app: GraphConfig,
 ): WatchDisplay =
     when (page) {
-        WatchPage.Main, WatchPage.Second, WatchPage.Third -> withSlot(page.ordinal, if (follow) null else app.slots[page.ordinal])
-        WatchPage.NoRecent -> copy(lastElse = if (follow) null else app.lastElse)
+        WatchPage.Main, WatchPage.Second, WatchPage.Third -> withSlot(page.ordinal, if (follow) null else app.watchMetric(page.ordinal))
         WatchPage.RingOrder -> copy(ringOrder = if (follow) null else app.ringOrder)
         WatchPage.Marks -> copy(marks = if (follow) null else app.marks)
     }
+
+/** The app's [i]-th metric as a watch's own starts: active insulin has a place of its own on the watch, so never it. */
+private fun GraphConfig.watchMetric(i: Int): RingSpec =
+    metrics(sendsIob = false)[i].takeIf { it.kind != SlotKind.IOB } ?: GraphConfig.DEFAULT_SLOTS[i]
 
 /** The page's open dialog (one at a time), saved across rotation. */
 private enum class WatchDialog { Last, Range, Rewards, Hours, Side, Report }
 
 /**
- * A watch's *Sukrara* settings: what it shows beside the value (the three metrics, the last treatment, no recent
- * treatment), its time-in-range rings (the number, the rewards, the colour order), its chart (time shown, treatments,
+ * A watch's *Sukrara* settings: what it shows beside the value (the three metrics, the last treatment), its time-in-range rings (the number, the rewards, the colour order), its chart (time shown, treatments,
  * the % column) and the period its Numbers page opens on; each row its own value or *Same as the app*. [gone] = Garmin
  * Connect no longer knows this watch: the page says so and its last row lets the values go. [app] = the app's settings,
  * [own] = this watch's, [set] stores them, [open] opens a value's page.
@@ -129,12 +130,6 @@ fun WatchSettingsContent(
             ValueRow(stringResource(R.string.st_last), own.lastOn?.let { onOffText(it) } ?: same, {
                 dialog = WatchDialog.Last
             }, icon = DsR.drawable.ds_ic_history)
-            ValueRow(
-                stringResource(R.string.st_last_else),
-                own.lastElse?.let { metricSummary(it) } ?: same,
-                { open(WatchPage.NoRecent) },
-                icon = MetricSlot.NoRecent.icon,
-            )
         }
         SettingsGroup(title = stringResource(R.string.st_tir_title)) {
             ValueRow(
@@ -269,7 +264,7 @@ fun WatchSettingsContent(
 
 /**
  * A watch value's page: the app's own page for it ([MetricContent], [GraphMarksContent], the colour order of
- * [TirRingsContent]) bound to this watch's values, under a *Same as the app* switch with the app's value: on, the page
+ * [TirRingsContent]; active insulin isn't one of a watch's own metrics, as the watch has it in its own place) bound to this watch's values, under a *Same as the app* switch with the app's value: on, the page
  * shows the app's, read-only; off, this watch's own (starting from the app's), editable.
  */
 @Composable
@@ -280,9 +275,10 @@ fun WatchValueContent(
     set: (WatchDisplay) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    sendsIob: Boolean = false,
 ) {
     val following = own.at(page) == null
-    val c = own.applyTo(app)
+    val c = own.applyTo(app).copy(slots = app.metrics(sendsIob).mapIndexed { i, s -> own.slots[i] ?: s })
     val followRow: @Composable () -> Unit = {
         SettingsGroup {
             SwitchRow(
@@ -291,8 +287,7 @@ fun WatchValueContent(
                 { on -> set(own.following(page, on, app)) },
                 summary =
                     when (page) {
-                        WatchPage.Main, WatchPage.Second, WatchPage.Third -> metricSummary(app.slots[page.ordinal])
-                        WatchPage.NoRecent -> metricSummary(app.lastElse)
+                        WatchPage.Main, WatchPage.Second, WatchPage.Third -> metricSummary(app.metrics(sendsIob)[page.ordinal])
                         WatchPage.Marks -> marksSummary(app.marks)
                         WatchPage.RingOrder -> null
                     },
@@ -302,7 +297,6 @@ fun WatchValueContent(
     val actions =
         GraphActions(
             slots = { s -> page.takeIf { it in WatchPage.METRICS }?.let { set(own.withSlot(it.ordinal, s[it.ordinal])) } },
-            lastElse = { set(own.copy(lastElse = it)) },
             ringOrder = { set(own.copy(ringOrder = it)) },
             marks = { set(own.copy(marks = it)) },
             reset = { section -> if (section == GraphSection.Marks) set(own.copy(marks = MarkShow.DEFAULT)) },
@@ -311,7 +305,16 @@ fun WatchValueContent(
     ReadOnlyBecause(stringResource(R.string.st_needs_same_off)) {
         when {
             metric != null -> {
-                MetricContent(metric, c, actions, onBack, modifier, readOnly = following, preview = followRow)
+                MetricContent(
+                    metric,
+                    c,
+                    actions,
+                    onBack,
+                    modifier,
+                    readOnly = following,
+                    insulinNeeds = stringResource(R.string.st_watch_insulin),
+                    preview = followRow,
+                )
             }
 
             page == WatchPage.Marks -> {

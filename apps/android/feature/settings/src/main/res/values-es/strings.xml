@@ -971,9 +971,6 @@
     <string name="st_metric_main">Métrica principal</string>
     <string name="st_metric_second">Segunda métrica</string>
     <string name="st_metric_third">Tercera métrica</string>
-    <string name="st_metric_show_main">Mostrar la métrica principal</string>
-    <string name="st_metric_show_second">Mostrar la segunda métrica</string>
-    <string name="st_metric_show_third">Mostrar la tercera métrica</string>
     <string name="st_metric_shows">Muestra</string>
     <string name="st_metric_period">Periodo</string>
     <string name="st_metric_dimmed">Atenuada</string>
@@ -981,6 +978,18 @@
     <string name="st_metric_main_footer">La métrica principal va en el extremo derecho, con toda su intensidad. En las últimas horas del sensor, su anillo de cuenta atrás la rodea.</string>
     <string name="st_metric_other_footer">Va a la izquierda de la métrica principal, si cabe. Un widget pequeño o la notificación muestran menos.</string>
     <!-- lo que muestra una métrica, y una línea sobre ella (un objetivo del consenso internacional, como la marca del indicador) -->
+    <string name="st_metric_kind_iob">Insulina activa</string>
+    <string name="st_metric_kind_iob_summary">La insulina que aún hace efecto, según tu bomba</string>
+    <string name="st_watch_insulin">El reloj la muestra en su propio sitio</string>
+    <string name="st_needs_pump">Necesita una bomba de insulina</string>
+    <string name="st_metric_swap_main">Ahora es la principal: si la eliges aquí, se intercambian</string>
+    <string name="st_metric_swap_second">Ahora es la segunda: si la eliges aquí, se intercambian</string>
+    <string name="st_metric_swap_third">Ahora es la tercera: si la eliges aquí, se intercambian</string>
+    <string name="st_metric_period_iob">La insulina activa es siempre la de ahora</string>
+    <string name="st_last_summary">Un rato después de registrar insulina o hidratos</string>
+    <string name="st_last_long">Cuánto tiempo se ve</string>
+    <string name="st_last_rapid">Insulina rápida</string>
+    <string name="st_last_carbs">Hidratos</string>
     <string name="st_metric_kind_tir">Tiempo en rango</string>
     <string name="st_metric_kind_tir_summary">Un anillo con el tiempo en cada rango</string>
     <string name="st_metric_kind_gmi">GMI</string>
@@ -993,14 +1002,7 @@
     <string name="st_metric_summary">%1$s · %2$s</string>
     <string name="st_last">Último tratamiento</string>
     <string name="st_last_show">Mostrar el último tratamiento</string>
-    <string name="st_last_where">Dónde</string>
-    <string name="st_last_near">Junto al valor</string>
-    <string name="st_last_end">Al final, a la derecha</string>
-    <string name="st_last_footer">El tiempo desde tu última insulina rápida o hidratos, la cantidad y un anillo con el tiempo que sus alertas siguen en silencio. La insulina rápida se muestra durante 4 h y los hidratos hasta 3 h; la insulina lenta y las notas no se muestran.</string>
-    <string name="st_last_else">Sin tratamiento reciente</string>
-    <string name="st_last_else_show">Mostrar una métrica en su lugar</string>
-    <string name="st_last_else_needs">Necesita el último tratamiento activado</string>
-    <string name="st_last_else_footer">Se muestra en el lugar del último tratamiento mientras no hay uno reciente.</string>
+    <string name="st_last_footer">El tiempo desde tu última insulina rápida o hidratos, la cantidad y un anillo con el tiempo que sus alertas siguen en silencio. Si los hidratos son pocos, se ven menos tiempo; la insulina lenta y las notas no se muestran.</string>
     <string name="st_tir_title">Anillos de tiempo en rango</string>
     <!-- la fila de la página de los anillos: lo que cuenta el número y si los premios están activados: "En rango (70–179 mg/dL) · premios" -->
     <string name="st_tir_summary">%1$s (%2$s)</string>

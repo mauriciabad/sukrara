@@ -12,7 +12,7 @@ import app.mauri.sukrara.graph.stats.TirRange
  */
 data class PlaceOverrides(
     val hours: Int? = null,
-    /** At most this many things beside the value (metrics and the last treatment, in the card's order; 0 = none). */
+    /** Its own *Metrics shown*: at most this many beside the glucose, temporary ones included (0 = none). */
     val slots: Int? = null,
     val ringRange: TirRange? = null,
     val side: Boolean? = null,
@@ -29,24 +29,22 @@ fun widgetCardStyle(
     own: PlaceOverrides = PlaceOverrides(),
 ): CardStyle {
     val graph = config.graphStyle(own.hours ?: config.hours(GraphPlace.WIDGETS)).copy(side = own.side ?: config.side)
-    val rings = config.rings(own.ringRange ?: config.ringRange)
     val sensorTime = own.sensorTime ?: config.sensorTime(GraphPlace.WIDGETS)
-    val maxSlots = own.slots?.coerceIn(0, Slots.MAX) ?: Slots.MAX
+
+    fun beside(card: CardStyle) = config.beside(card, GraphPlace.WIDGETS, own.ringRange ?: config.ringRange, own.slots)
     return when (surface) {
         CardSurface.WIDGET_VALUE -> {
-            CardStyle(
-                graph = null,
-                rings = rings,
-                last = config.lastPlace,
-                lastElse = config.lastElseRing(),
-                maxSlots = maxSlots,
-                sensorTime = sensorTime,
-                bands = config.bands,
-                unit = config.unit,
-                arrows = config.arrows,
-                pumpShape = config.pump.shape,
-                pumpFullFixed = config.pump.fullFixed,
-                pumpModeNames = config.pump.modeNames,
+            beside(
+                CardStyle(
+                    graph = null,
+                    sensorTime = sensorTime,
+                    bands = config.bands,
+                    unit = config.unit,
+                    arrows = config.arrows,
+                    pumpShape = config.pump.shape,
+                    pumpFullFixed = config.pump.fullFixed,
+                    pumpModeNames = config.pump.modeNames,
+                ),
             )
         }
 
@@ -66,19 +64,17 @@ fun widgetCardStyle(
         }
 
         CardSurface.WIDGET_COMBINED -> {
-            CardStyle(
-                graph = graph,
-                rings = rings,
-                last = config.lastPlace,
-                lastElse = config.lastElseRing(),
-                maxSlots = maxSlots,
-                sensorTime = sensorTime,
-                bands = config.bands,
-                unit = config.unit,
-                arrows = config.arrows,
-                pumpShape = config.pump.shape,
-                pumpFullFixed = config.pump.fullFixed,
-                pumpModeNames = config.pump.modeNames,
+            beside(
+                CardStyle(
+                    graph = graph,
+                    sensorTime = sensorTime,
+                    bands = config.bands,
+                    unit = config.unit,
+                    arrows = config.arrows,
+                    pumpShape = config.pump.shape,
+                    pumpFullFixed = config.pump.fullFixed,
+                    pumpModeNames = config.pump.modeNames,
+                ),
             )
         }
 
@@ -102,22 +98,22 @@ fun notificationCardStyle(
     ground: Int? = null,
     rangeSaid: Boolean = false,
 ): CardStyle =
-    CardStyle(
-        graph = config.graphStyle(config.hours(GraphPlace.NOTIFICATION)),
-        rings = config.rings(),
-        last = config.lastPlace,
-        lastElse = config.lastElseRing(),
-        sensorTime = config.sensorTime(GraphPlace.NOTIFICATION),
-        slotDisc = slotDisc,
-        valueInk = valueInk,
-        ground = ground,
-        rangeSaid = rangeSaid,
-        bands = config.bands,
-        unit = config.unit,
-        arrows = config.arrows,
-        pumpShape = config.pump.shape,
-        pumpFullFixed = config.pump.fullFixed,
-        pumpModeNames = config.pump.modeNames,
+    config.beside(
+        CardStyle(
+            graph = config.graphStyle(config.hours(GraphPlace.NOTIFICATION)),
+            sensorTime = config.sensorTime(GraphPlace.NOTIFICATION),
+            slotDisc = slotDisc,
+            valueInk = valueInk,
+            ground = ground,
+            rangeSaid = rangeSaid,
+            bands = config.bands,
+            unit = config.unit,
+            arrows = config.arrows,
+            pumpShape = config.pump.shape,
+            pumpFullFixed = config.pump.fullFixed,
+            pumpModeNames = config.pump.modeNames,
+        ),
+        GraphPlace.NOTIFICATION,
     )
 
 /**
@@ -125,18 +121,18 @@ fun notificationCardStyle(
  * the App place's settings: the ONE mapping, used by `:feature:sensor` and CardLayoutTest.
  */
 fun sensorReadyCardStyle(config: GraphConfig): CardStyle =
-    CardStyle(
-        graph = null,
-        rings = config.rings(),
-        last = config.lastPlace,
-        lastElse = config.lastElseRing(),
-        sensorTime = config.sensorTime(GraphPlace.APP),
-        bands = config.bands,
-        unit = config.unit,
-        arrows = config.arrows,
-        pumpShape = config.pump.shape,
-        pumpFullFixed = config.pump.fullFixed,
-        pumpModeNames = config.pump.modeNames,
+    config.beside(
+        CardStyle(
+            graph = null,
+            sensorTime = config.sensorTime(GraphPlace.APP),
+            bands = config.bands,
+            unit = config.unit,
+            arrows = config.arrows,
+            pumpShape = config.pump.shape,
+            pumpFullFixed = config.pump.fullFixed,
+            pumpModeNames = config.pump.modeNames,
+        ),
+        GraphPlace.APP,
     )
 
 /**

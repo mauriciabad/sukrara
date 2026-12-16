@@ -512,6 +512,8 @@ private fun SettingsPages(
             val vm = viewModel { GraphViewModel(deps.settings) }
             val config by vm.config.collectAsStateWithLifecycle()
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
+            // a pump that sends active insulin: the metrics not chosen start with it
+            val sendsIob by remember(deps.pump) { deps.pump.map { it.source?.caps?.sendsIob == true } }.collectAsStateWithLifecycle(false)
             val withNote: @Composable () -> Unit = {
                 SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }, preview = cardPreview)
             }
@@ -522,8 +524,6 @@ private fun SettingsPages(
                     lines = vm::lines,
                     slots = vm::slots,
                     lastOn = vm::lastOn,
-                    lastWhere = vm::lastWhere,
-                    lastElse = vm::lastElse,
                     ringRange = vm::ringRange,
                     ringOrder = vm::ringOrder,
                     marks = vm::marks,
@@ -551,12 +551,13 @@ private fun SettingsPages(
                             onBack,
                             readOnly = from.readOnly,
                             coverage = rememberCoverage(deps, it),
+                            sendsIob = sendsIob,
                             preview = withNote,
                         )
                     }
 
                     is SettingsRoute.MetricPage -> {
-                        MetricContent(route.slot, it, actions, onBack, readOnly = from.readOnly, preview = withNote)
+                        MetricContent(route.slot, it, actions, onBack, readOnly = from.readOnly, sendsIob = sendsIob, preview = withNote)
                     }
 
                     SettingsRoute.LastTreatment -> {
@@ -893,7 +894,7 @@ private fun rememberCoverage(
     deps: SettingsDeps,
     c: app.mauri.sukrara.graph.GraphConfig,
 ): Map<Long, Double> {
-    val windows = (c.slots.take(3) + c.lastElse).filter { it.on }.map { it.windowS }.toSortedSet()
+    val windows = (c.metrics(false) + c.metrics(true)).map { it.windowS }.filter { it > 0 }.toSortedSet()
     val flow =
         remember(deps, windows) {
             if (windows.isEmpty()) {

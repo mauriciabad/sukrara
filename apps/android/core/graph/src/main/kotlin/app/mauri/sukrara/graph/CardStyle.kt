@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.graph.stats.Band
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.graph.stats.TirRange
+import app.mauri.sukrara.settings.SettingsSpec
 
 /** Colours of every graph surface; [dark] picks the set. Range colours are the same hue family in both. */
 data class GraphPalette(
@@ -131,19 +132,25 @@ data class ChartView(
     }
 }
 
-/** What a slot beside the value shows: a time-in-range ring or one of the report's numbers. */
-enum class SlotKind { TIR, GMI, AVERAGE, CV }
-
 /**
- * Where the last-treatment slot sits among the slots: [NEAR_VALUE] = leftmost, next to the number; [END] = rightmost;
- * [OFF] = a card without it (the settings keep its switch and its place apart: [GraphConfig.lastOn]).
+ * What a metric beside the glucose shows: a pump's active insulin ([IOB]: always now, [RingSpec.windowS] 0), a
+ * time-in-range ring or one of the report's numbers.
  */
-enum class LastPlace { OFF, NEAR_VALUE, END }
+enum class SlotKind { IOB, TIR, GMI, AVERAGE, CV }
 
 /**
- * One metric beside the value (Settings › Metrics): its [kind], window and, for a ring, which range its centre number
+ * How long the last treatment shows after its time (`graph.lastRapidHours`, `graph.lastCarbsHours`), seconds: [rapidS],
+ * and [carbsS] at most (a small amount shows for less, [LastTreatment.keepS]).
+ */
+data class LastShown(
+    val rapidS: Long = (SettingsSpec.RAPID_HOURS.default * 3600).toLong(),
+    val carbsS: Long = (SettingsSpec.CARBS_HOURS.default * 3600).toLong(),
+)
+
+/**
+ * One metric beside the glucose (Settings › Metrics): its [kind], window and, for a ring, which range its centre number
  * counts. [faded] = dimmed wherever it isn't the main one; [order] = the ring's segments clockwise from 12 o'clock;
- * [marks] = it wears its [TirMark]; [on] = the person shows it (a setting: a card is only given the ones that are on).
+ * [marks] = it wears its [TirMark].
  */
 data class RingSpec(
     val windowS: Long,
@@ -152,27 +159,41 @@ data class RingSpec(
     val faded: Boolean = true,
     val order: List<Band> = DEFAULT_RING_ORDER,
     val marks: Boolean = true,
-    val on: Boolean = true,
 ) {
     companion object {
         /** In range from the top (very good first), the lows, then the highs, very high last. */
         val DEFAULT_RING_ORDER = listOf(Band.TIGHT, Band.TARGET, Band.LOW, Band.VERY_LOW, Band.HIGH, Band.VERY_HIGH)
+
+        /** Active insulin as a metric: always now, never dimmed (after the ring order, which it is made with). */
+        val INSULIN = RingSpec(0, kind = SlotKind.IOB, faded = false)
     }
 }
 
 /**
- * What a whole card shows: value header and/or chart, up to three rings (main first), the last-treatment slot ([last],
- * [lastElse] while there's none) and the status badge under the value ([badge]). A surface builds it from its place's
- * settings only; [sensorTime], [bands] and [unit] have no default so every place passes its own.
+ * What a whole card shows: value header and/or chart, the metrics beside the glucose (main first) with the temporary ones
+ * ([MetricPlaces]) and the status badge under the value ([badge]). A surface builds it from its place's settings only; [sensorTime], [bands] and [unit] have no default so every place passes its own.
  */
 data class CardStyle(
     val graph: GraphStyle? = GraphStyle(),
+    /** The person's metrics by rank, at most three; with [byPump] the ones for a card without active insulin. */
     val rings: List<RingSpec> = listOf(RingSpec(86_400), RingSpec(7 * 86_400L)),
+    /** The person chose no metrics: with a pump that sends active insulin it goes first ([metrics]). */
+    val byPump: Boolean = false,
     val value: Boolean = true,
-    val last: LastPlace = LastPlace.OFF,
-    val lastElse: RingSpec? = null,
-    /** At most this many slots, in the card's priority order (one widget's own *Beside the value*); room decides the rest. */
+    /** How long the last treatment shows beside the glucose; null = never (`graph.last` off). */
+    val last: LastShown? = null,
+    /** *Metrics shown*: at most this many beside the glucose, temporary ones included; room decides the rest. */
     val maxSlots: Int = Slots.MAX,
+    /** *Make them smaller* when they don't fit (`graph.metricsFit`, [MetricRoom]); false = fewer. */
+    val smaller: Boolean = false,
+    /** *Main metric* on the left, beside the glucose, the others to its right (`graph.metricsSide`). */
+    val mainLeft: Boolean = false,
+    /** *Temporary metrics* before the main one (`graph.temporaryPlace`). */
+    val temporaryBefore: Boolean = false,
+    /** The pump's statuses that show beside the glucose (`pump.statusMetrics`); insulin stopped always does. */
+    val pumpStatuses: Set<app.mauri.sukrara.core.model.pump.OverrideKind> = PumpLook.STATUSES.toSet(),
+    /** The metrics' share of the row beside the glucose (the settings' pictures give them more, [MetricRoom.SHARE]). */
+    val slotShare: Float = MetricRoom.SHARE,
     val badge: Boolean = true,
     /** The sensor's time left on this card; warm-up and ended show regardless. */
     val sensorTime: Boolean,
@@ -208,7 +229,11 @@ data class CardStyle(
     val pumpFullFixed: Double? = null,
     /** Her names for the modes (`pump.modeNames`): a slot shows hers instead of her system's word. */
     val pumpModeNames: Map<app.mauri.sukrara.core.model.pump.OverrideKind, String> = emptyMap(),
-)
+) {
+    /** The card's metrics by rank for its [pump]: the person's, or the defaults by the pump ([byPump]). */
+    fun metrics(pump: PumpCard?): List<RingSpec> =
+        (if (byPump && pump?.sendsIob == true) listOf(RingSpec.INSULIN) + rings else rings).take(Slots.METRICS)
+}
 
 /**
  * Which part of a card one [GlucoseCard.draw] call paints. A surface that puts parts in boxes of its own draws each

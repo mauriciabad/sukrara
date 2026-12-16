@@ -173,12 +173,11 @@ class NotificationCardShotsTest {
                 notificationCardStyle(f.config),
                 3,
             )
-        // two slots, time in range 1 d and 7 d: a 7-day window needs the stored days (≥ 25 % covered); no recent
-        // treatment's 30 days never are here
+        // two slots, time in range 1 d and 7 d: a 7-day window needs the stored days (≥ 25 % covered); the
+        // third metric's 30 days never are here
         val dayAndWeek =
             GraphConfig(
-                slots = listOf(RingSpec(86_400L), RingSpec(7 * 86_400L), RingSpec(14 * 86_400L, on = false)),
-                lastElse = RingSpec(30 * 86_400L),
+                slots = listOf(RingSpec(86_400L), RingSpec(7 * 86_400L), RingSpec(30 * 86_400L)),
             )
         val live = texts(frame(Duration.ofMinutes(1), false, config = dayAndWeek))
         val week = texts(frame(Duration.ofMinutes(1), false, storedDays = 6, config = dayAndWeek))

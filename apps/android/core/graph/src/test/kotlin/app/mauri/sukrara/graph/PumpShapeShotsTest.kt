@@ -181,6 +181,7 @@ class PumpShapeShotsTest {
         val st =
             CardStyle(
                 rings = listOf(RingSpec(86_400), RingSpec(7 * 86_400L)),
+                byPump = true,
                 sensorTime = true,
                 bands = Bands(),
                 unit = GlucoseUnit.MGDL,

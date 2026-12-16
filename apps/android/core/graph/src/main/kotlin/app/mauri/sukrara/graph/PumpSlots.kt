@@ -67,7 +67,7 @@ fun pumpStateWord(
         .firstOrNull { it.kind != OverrideKind.Bolus && it.kind != OverrideKind.Extended }
         ?.let { s -> PumpStateWord(s.kind, s.sub.ifEmpty { s.main }, p.states.firstOrNull { it.kind == s.kind }?.end) }
 
-/** The pump's states in the header slots: what each says, which slots take them, and how one is drawn. */
+/** The pump's states in the header slots: what each says and how one is drawn ([MetricPlaces] says which show). */
 internal object PumpSlots {
     /** Whether the slots may show [p]'s states at [now]: only fresh data (a state without its age is never shown). */
     fun live(
@@ -218,38 +218,6 @@ internal object PumpSlots {
                 null
             }
         }
-    }
-
-    /** What one place beside the shape shows ([order]). */
-    sealed interface Pick {
-        data class State(
-            val slot: PumpSlot,
-        ) : Pick
-
-        /** The treatment logged in Sukrara (the last-treatment slot), priority 10. */
-        data object Treatment : Pick
-
-        /** The user's [i]-th metric with data (the 7-day ring, then the 30-day one in the defaults). */
-        data class Ring(
-            val i: Int,
-        ) : Pick
-    }
-
-    /**
-     * The places beside the shape, slot 2 first, at most [room]: every state by its priority with the [treatment]
-     * logged in Sukrara between less insulin and sleep, then the user's [rings] metrics (slot 2's ring when no state
-     * takes it; slot 3 the second state, else the ring slot 2 gave up, else the next one).
-     */
-    fun order(
-        states: List<PumpSlot>,
-        treatment: Boolean,
-        rings: Int,
-        room: Int,
-    ): List<Pick> {
-        val before = states.filter { it.kind.ordinal < OverrideKind.Treatment.ordinal }.map { Pick.State(it) }
-        val after = states.filter { it.kind.ordinal > OverrideKind.Treatment.ordinal }.map { Pick.State(it) }
-        val all = before + (if (treatment) listOf(Pick.Treatment) else emptyList()) + after + (0 until rings).map { Pick.Ring(it) }
-        return all.take(max(0, room))
     }
 
     /**

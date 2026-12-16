@@ -18,14 +18,13 @@ import kotlinx.serialization.Serializable
 
 /**
  * One watch's own values as stored (settings.json `apps.garmin.watch`), each field under its schema key, the compound
- * ones in the app's own text formats (`graph.slots`, `graph.lastElse`, `graph.ringOrder`, `graph.marks`); null = Same
- * as the app. The metrics are three comma-separated parts, an empty one Same as the app (",TIR:604800:1:1,").
+ * ones in the app's own text formats (`graph.slots`, `graph.ringOrder`, `graph.marks`); null = Same
+ * as the app. The metrics are three comma-separated parts, an empty one Same as the app (",TIR:604800:1,").
  */
 @Serializable
 data class WatchOverrides(
     @SerialName("watchSlots") val slots: String? = null,
     @SerialName("watchLast") val last: Boolean? = null,
-    @SerialName("watchLastElse") val lastElse: String? = null,
     @SerialName("watchRingOrder") val ringOrder: String? = null,
     @SerialName("watchRingRange") val ringRange: TirRange? = null,
     @SerialName("watchRingMarks") val ringMarks: Boolean? = null,
@@ -39,7 +38,6 @@ data class WatchOverrides(
         WatchDisplay(
             slots = slots?.let(::parseSlots) ?: WatchDisplay.SAME_SLOTS,
             lastOn = last,
-            lastElse = lastElse?.let(GraphText::parseSlot),
             ringOrder = ringOrder?.let(GraphText::parseRingOrder),
             ringRange = ringRange,
             ringMarks = ringMarks,
@@ -61,7 +59,6 @@ data class WatchOverrides(
             WatchOverrides(
                 d.slots.takeIf { s -> s.any { it != null } }?.joinToString(",") { it?.let(GraphText::slotText).orEmpty() },
                 d.lastOn,
-                d.lastElse?.let(GraphText::slotText),
                 d.ringOrder?.let(GraphText::ringOrderText),
                 d.ringRange,
                 d.ringMarks,

@@ -172,7 +172,10 @@ class CardLayoutTest {
             if (o["sensorTime"].bool() == false) x = x.copy(appSensorTime = false)
             o["side"].bool()?.let { x = x.copy(side = it) }
             o["slots"].str()?.let { x = x.copy(slots = GraphText.parseSlots(it)!!) }
-            o["lastPlace"].str()?.let { x = x.copy(lastWhere = LastPlace.valueOf(it)) }
+            o["metrics"].str()?.let { x = x.copy(appMetrics = it.toInt()) }
+            if (o["metricsFit"].str() == GraphSettings.FIT_SMALLER) x = x.copy(metricsSmaller = true)
+            if (o["metricsSide"].str() == GraphSettings.SIDE_LEFT) x = x.copy(mainLeft = true)
+            if (o["temporary"].str() == GraphSettings.TEMPORARY_BEFORE) x = x.copy(temporaryBefore = true)
             o["lines"]?.jsonArray?.let { l -> x = x.copy(lines = l.map { it.long()!!.toInt() }) }
             o["gridHours"].long()?.let { x = x.copy(gridHours = it.toInt()) }
             o["high"].long()?.let { x = x.copy(bands = x.bands.copy(high = it.toInt())) }
@@ -224,15 +227,15 @@ class CardLayoutTest {
         c: GraphConfig,
         p: GraphPlace,
         graph: Boolean = true,
-    ) = CardStyle(
-        graph = if (graph) c.graphStyle(c.hours(p)) else null,
-        rings = c.rings(),
-        last = c.lastPlace,
-        lastElse = c.lastElseRing(),
-        sensorTime = c.sensorTime(p),
-        // a card without a chart still colours the value and the rings by the user's bands
-        bands = c.bands,
-        unit = c.unit,
+    ) = c.beside(
+        CardStyle(
+            graph = if (graph) c.graphStyle(c.hours(p)) else null,
+            sensorTime = c.sensorTime(p),
+            // a card without a chart still colours the value and the rings by the user's bands
+            bands = c.bands,
+            unit = c.unit,
+        ),
+        p,
     )
 
     /** The registered card surfaces' shapes (surfaces.json parts and sizes). */
@@ -646,7 +649,7 @@ class CardLayoutTest {
 
     private fun ringsSignature(st: CardStyle) =
         st.rings.joinToString(",") { "${it.kind.name}:${it.windowS}:${it.range.name}:${if (it.marks) 1 else 0}" } +
-            "|${st.last.name}|" + (st.lastElse?.let { "${it.kind.name}:${it.windowS}" } ?: "-")
+            "|${if (st.byPump) "by pump" else "own"}|${if (st.last != null) "last" else "-"}"
 
     private fun descriptor(
         r: Render,
@@ -1096,10 +1099,6 @@ class CardLayoutTest {
                 var x = GraphConfig()
                 // the PoC's metrics, not today's defaults (#282)
                 o["slots"].str()?.let { t -> x = x.copy(slots = GraphText.parseSlots(t)!!) }
-                o["lastElse"].str()?.let { t -> x = x.copy(lastElse = GraphText.parseSlot(t)!!) }
-                // the PoC's ring count: the first that many metrics on
-                o["ringCount"].long()?.let { n -> x = x.copy(slots = x.slots.mapIndexed { i, s -> s.copy(on = i < n) }) }
-                o["lastPlace"].str()?.let { x = x.copy(lastWhere = LastPlace.valueOf(it)) }
                 x
             }
         val scenes = scenes().associateBy { it.id }

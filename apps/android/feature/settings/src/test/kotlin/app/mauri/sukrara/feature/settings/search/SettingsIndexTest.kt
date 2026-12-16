@@ -375,9 +375,9 @@ class SettingsIndexTest {
             },
             Scene("graph", SearchTarget.Page(SettingsRoute.Graph)) { GraphContent(GraphConfig(), GraphActions(), {}) },
             Scene("metrics", SearchTarget.Page(SettingsRoute.Metrics)) { MetricsContent(GraphConfig(), GraphActions(), {}) },
-            // the third metric on, and changed: its Reset all shows
+            // changed: its Reset all shows
             Scene("metrics, changed", SearchTarget.Page(SettingsRoute.Metrics)) {
-                MetricsContent(GraphConfig(slots = GraphConfig.DEFAULT_SLOTS.map { it.copy(on = true) }), GraphActions(), {})
+                MetricsContent(GraphConfig(slots = GraphConfig.DEFAULT_SLOTS.reversed()), GraphActions(), {})
             },
             Scene("main metric", SearchTarget.Page(SettingsRoute.MetricPage(MetricSlot.Main))) {
                 MetricContent(MetricSlot.Main, GraphConfig(), GraphActions(), {})
@@ -387,9 +387,6 @@ class SettingsIndexTest {
             },
             Scene("third metric", SearchTarget.Page(SettingsRoute.MetricPage(MetricSlot.Third))) {
                 MetricContent(MetricSlot.Third, GraphConfig(), GraphActions(), {})
-            },
-            Scene("no recent treatment", SearchTarget.Page(SettingsRoute.MetricPage(MetricSlot.NoRecent))) {
-                MetricContent(MetricSlot.NoRecent, GraphConfig(), GraphActions(), {})
             },
             Scene("last treatment", SearchTarget.Page(SettingsRoute.LastTreatment)) {
                 LastTreatmentContent(GraphConfig(), GraphActions(), {})

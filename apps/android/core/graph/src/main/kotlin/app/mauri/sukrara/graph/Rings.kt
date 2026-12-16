@@ -322,7 +322,7 @@ internal object MetricGauge {
         k: SlotKind,
         w: CardWords,
     ) = when (k) {
-        SlotKind.TIR -> ""
+        SlotKind.IOB, SlotKind.TIR -> ""
         SlotKind.GMI -> w.slotGmi
         SlotKind.AVERAGE -> w.slotAverage
         SlotKind.CV -> w.slotCv

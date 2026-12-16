@@ -47,7 +47,7 @@ class MetricNeedTest {
     @Test
     fun `the metric's row says it`() {
         val c = GraphConfig()
-        val main = c.slots.first()
+        val main = c.metrics(sendsIob = false).first()
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 MetricsContent(c, GraphActions(), {}, coverage = mapOf(main.windowS to 0.1))

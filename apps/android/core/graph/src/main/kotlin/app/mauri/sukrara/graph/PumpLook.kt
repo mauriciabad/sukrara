@@ -34,6 +34,8 @@ data class PumpLook(
     val icons: Set<FloorKind> = ICONS,
     val bands: Set<FloorKind> = PumpBands.DEFAULTS,
     val flow: Boolean = false,
+    /** The statuses that show beside the glucose while they last (`pump.statusMetrics`); insulin stopped always does. */
+    val statuses: Set<OverrideKind> = STATUSES.toSet(),
     /** *My infusion sets*: the site badge's set and its days. */
     val sets: SetConfig = SetConfig(),
 ) {
@@ -46,6 +48,27 @@ data class PumpLook(
     companion object {
         /** Every state the floor line marks with an icon (flowing has none). */
         val ICONS: Set<FloorKind> = FloorKind.entries.toSet() - FloorKind.FLOWING
+
+        /** The statuses she can show or hide beside the glucose, in the page's order (schema options `pumpMetric`). */
+        val STATUSES: List<OverrideKind> =
+            listOf(
+                OverrideKind.Paused,
+                OverrideKind.Limited,
+                OverrideKind.Manual,
+                OverrideKind.Less,
+                OverrideKind.Bolus,
+                OverrideKind.Extended,
+                OverrideKind.More,
+                OverrideKind.Sleep,
+            )
+
+        /** A stored comma list (`paused,bolus`) as its ids, blanks left out. */
+        fun list(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+        /** `pump.statusMetrics` as kinds; an unknown id is left out. */
+        fun statuses(text: String): Set<OverrideKind> = list(text).mapNotNull { id -> STATUSES.firstOrNull { it.id == id } }.toSet()
+
+        fun statusesText(on: Set<OverrideKind>): String = STATUSES.filter { it in on }.joinToString(",") { it.id }
 
         /** The modes she can rename (schema options `pumpMode`), by their stored id. */
         val MODES: Map<String, OverrideKind> =

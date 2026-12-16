@@ -38,22 +38,53 @@ object GraphSettings {
     val Arrows =
         SchemaSettings.text("graph.arrowStyle", ArrowStyle.PUMP.key, SettingsSpec.OPTIONS.getValue("arrowStyle").toSet())
 
-    /** The last treatment beside the value, and where it sits (schema option `lastPlace`: next to the value or the end). */
+    /** The last treatment beside the glucose, and how long each kind shows (hours). */
     val Last = SchemaSettings.bool("graph.last", default = GraphConfig().lastOn)
-    val LastPlace =
-        SchemaSettings.text("graph.lastPlace", GraphConfig().lastWhere.name, SettingsSpec.OPTIONS.getValue("lastPlace").toSet())
+    val LastRapidHours = SchemaSettings.number("graph.lastRapidHours")
+    val LastCarbsHours = SchemaSettings.number("graph.lastCarbsHours")
 
-    /** The main, second and third metric (on, what, period, dimmed), [GraphText.slotsText]. */
-    val Slots = SchemaSettings.text("graph.slots", GraphText.slotsText(GraphConfig.DEFAULT_SLOTS))
+    /** The main, second and third metric (what, period, dimmed), [GraphText.slotsText]; "" = by the pump. */
+    val Slots = SchemaSettings.text("graph.slots", "")
+
+    /** *Metrics shown* in the app, and each place's own ([SAME_AS_APP] follows it). */
+    val MetricsCount = option("graph.metricsCount", "metricsCount", "${GraphConfig().appMetrics}")
+    val MetricsCountPlace: Map<GraphPlace, Setting<String>> =
+        GraphPlace.OWN.associateWith {
+            SchemaSettings.textAt(
+                "graph.metricsCount.place",
+                placeIndex(it),
+                SAME_AS_APP,
+                SettingsSpec.OPTIONS.getValue("metricsCount").toSet() + SAME_AS_APP,
+            )
+        }
+
+    /** *When they don't fit*, *Main metric* and *Temporary metrics* (Settings › Metrics). */
+    val MetricsFit = option("graph.metricsFit", "metricsFit", FIT_FEWER)
+    val MetricsSide = option("graph.metricsSide", "metricsSide", SIDE_RIGHT)
+    val TemporaryPlace = option("graph.temporaryPlace", "temporaryPlace", TEMPORARY_AFTER)
+
+    /** The pump's statuses that show beside the glucose, [PumpLook.statusesText]. */
+    val PumpStatus = SchemaSettings.text("pump.statusMetrics", PumpLook.statusesText(PumpLook.STATUSES.toSet()))
+
+    const val SAME_AS_APP = "same"
+    const val FIT_FEWER = "fewer"
+    const val FIT_SMALLER = "smaller"
+    const val SIDE_RIGHT = "right"
+    const val SIDE_LEFT = "left"
+    const val TEMPORARY_AFTER = "after"
+    const val TEMPORARY_BEFORE = "before"
+
+    private fun option(
+        id: String,
+        name: String,
+        default: String,
+    ) = SchemaSettings.text(id, default, SettingsSpec.OPTIONS.getValue(name).toSet())
 
     /** The ring's segments clockwise from 12 o'clock, [GraphText.ringOrderText]. */
     val RingOrder = SchemaSettings.text("graph.ringOrder", GraphText.ringOrderText(RingSpec.DEFAULT_RING_ORDER))
 
     /** The extra lines across the chart (mg/dL), [GraphText.linesText]. */
     val Lines = SchemaSettings.text("graph.lines", GraphText.linesText(GraphConfig.DEFAULT_LINES))
-
-    /** The last-treatment slot's metric while there's no recent treatment (on or off), [GraphText.slotText]. */
-    val LastElse = SchemaSettings.text("graph.lastElse", GraphText.slotText(GraphConfig.DEFAULT_LAST_ELSE))
 
     /** Treatments on the graph, [MarkShow.text]. */
     val Marks = SchemaSettings.text("graph.marks", MarkShow.DEFAULT.text)
@@ -130,6 +161,27 @@ object GraphSettings {
             acc.with(k, MarkShow.LINE, !pump && MarkShow.DEFAULT.has(k, MarkShow.LINE))
         }
 
+    /**
+     * The mirrored rows sharing format 5 carries for #315's next steps (the graph's and the trend arrow's pages): stored
+     * and passed on already, so the phones exchange one version; each step makes its own rows do something.
+     */
+    val NEXT: List<Setting<*>> =
+        listOf(
+            SchemaSettings.text("glucose.trendSame", "auto", SettingsSpec.OPTIONS.getValue("trendSame").toSet()),
+            SchemaSettings.bool("graph.iob", default = true),
+            SchemaSettings.bool("pump.line", default = true),
+            SchemaSettings.text("pump.lineKinds", "paused,limited,manual,less,more,sleep"),
+            SchemaSettings.text("pump.reservoirFormat", BadgeFormat.BOTH.id, SettingsSpec.OPTIONS.getValue("pumpBadges").toSet()),
+            SchemaSettings.text("pump.batteryFormat", BadgeFormat.BOTH.id, SettingsSpec.OPTIONS.getValue("pumpBadges").toSet()),
+            SchemaSettings.bool("pump.scaleAuto", default = true),
+            SchemaSettings.number("pump.colourTimes"),
+            SchemaSettings.number("pump.colourDays"),
+            SchemaSettings.number("pump.colourExtra"),
+            SchemaSettings.number("pump.tipTimes"),
+            SchemaSettings.number("pump.tipDays"),
+            SchemaSettings.number("pump.tipExtra"),
+        )
+
     /** Settings › Pump as the renderer and the pump logic read it, a new [PumpLook] on every change. */
     fun pumpLook(settings: SettingsRepository): Flow<PumpLook> {
         val rate =
@@ -159,8 +211,9 @@ object GraphSettings {
             look,
             chart,
             MySetsSetting.flow(settings),
-        ) { (corrections, window, fixed), (shape, badges, names), (icons, bands, flow), set ->
-            PumpLook(shape, corrections, window, fixed, badges, names, icons, bands, flow, set)
+            settings.flow(PumpStatus),
+        ) { (corrections, window, fixed), (shape, badges, names), (icons, bands, flow), set, status ->
+            PumpLook(shape, corrections, window, fixed, badges, names, icons, bands, flow, PumpLook.statuses(status), set)
         }.distinctUntilChanged()
     }
 
@@ -182,10 +235,23 @@ object GraphSettings {
                 Triple(side, crown, marks)
             }
         val enums =
-            combine(settings.flow(RingRange), settings.flow(LastPlace), settings.flow(Arrows), pump) { range, last, arrows, p ->
-                Triple(range, last, ArrowStyle.of(arrows).drawn(p))
+            combine(settings.flow(RingRange), settings.flow(LastRapidHours), settings.flow(LastCarbsHours), settings.flow(Arrows), pump) {
+                range,
+                rapid,
+                carbs,
+                arrows,
+                p,
+                ->
+                Triple(range, LastShown((rapid * 3600).toLong(), (carbs * 3600).toLong()), ArrowStyle.of(arrows).drawn(p))
             }
-        val texts = combine(listOf(Slots, RingOrder, Lines, LastElse, Marks).map(settings::flow)) { it.toList() }
+        val texts = combine(listOf(Slots, RingOrder, Lines, Marks).map(settings::flow)) { it.toList() }
+        val own = GraphPlace.OWN
+        val metrics =
+            combine(
+                listOf(MetricsCount, MetricsFit, MetricsSide, TemporaryPlace).plus(own.map { MetricsCountPlace.getValue(it) }).map(
+                    settings::flow,
+                ),
+            ) { it.toList() }
         val hours =
             combine(GraphPlace.OWN.map { settings.flow(PlaceHours.getValue(it)) }) { v ->
                 GraphPlace.OWN
@@ -206,7 +272,7 @@ object GraphSettings {
             bands,
             numbers,
             switches,
-            combine(enums, texts) { e, t -> e to t },
+            combine(enums, texts, metrics) { e, t, m -> Triple(e, t, m) },
             combine(places, pumpLook(settings)) { p, l ->
                 p to
                     l
@@ -215,7 +281,7 @@ object GraphSettings {
             b,
             (appHours, grid, last),
             (side, crown, marks),
-            (e, t),
+            (e, t, m),
             (places, pump),
             ->
             val (placeHours, sensor, unit) = places
@@ -224,7 +290,12 @@ object GraphSettings {
                 appHours = appHours,
                 placeHours = placeHours,
                 gridHours = grid,
-                slots = GraphText.parseSlots(t[0]) ?: GraphConfig.DEFAULT_SLOTS,
+                slots = GraphText.parseSlots(t[0]),
+                appMetrics = m[0].toInt(),
+                metricsSmaller = m[1] == FIT_SMALLER,
+                mainLeft = m[2] == SIDE_LEFT,
+                temporaryBefore = m[3] == TEMPORARY_BEFORE,
+                placeMetrics = own.zip(m.drop(4)).mapNotNull { (p, n) -> n.toIntOrNull()?.let { p to it } }.toMap(),
                 ringOrder = GraphText.parseRingOrder(t[1]) ?: RingSpec.DEFAULT_RING_ORDER,
                 side = side,
                 columnCrown = crown,
@@ -232,13 +303,10 @@ object GraphSettings {
                 lines = GraphText.parseLines(t[2]),
                 ringRange = TirRange.valueOf(e.first),
                 lastOn = last,
-                lastWhere =
-                    app.mauri.sukrara.graph.LastPlace
-                        .valueOf(e.second),
-                lastElse = GraphText.parseSlot(t[3]) ?: GraphConfig.DEFAULT_LAST_ELSE,
+                lastShown = e.second,
                 appSensorTime = sensor.first,
                 sensorPlace = sensor.second,
-                marks = MarkShow.parse(t[4]),
+                marks = MarkShow.parse(t[3]),
                 unit = unit,
                 arrows = e.third,
                 pump = pump,

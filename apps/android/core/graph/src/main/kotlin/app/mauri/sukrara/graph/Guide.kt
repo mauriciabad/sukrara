@@ -286,9 +286,9 @@ object Guide {
         target: Double? = null,
     ) = PumpCard.State(kind, sinceS?.let(::ago), endS?.let { NOW + it }, name, target)
 
-    /** The slots only: no last treatment, no rings unless [rings]. */
+    /** The slots only: a pump's active insulin and statuses, no last treatment, no other metric unless [rings]. */
     private fun slotsOnly(rings: List<RingSpec> = emptyList()): (CardStyle, GraphConfig) -> CardStyle =
-        { s, _ -> s.copy(rings = rings, last = LastPlace.OFF, lastElse = null) }
+        { s, _ -> s.copy(rings = rings, last = null) }
 
     /** A chart of [hours] with the % column only when [side]; a [pump] user's treatments without their mute lines. */
     private fun chart(
@@ -370,11 +370,11 @@ object Guide {
 
             // beside the value
             "tir" -> {
-                Example(card(readings(132, lo = 60, hi = 215), w), slotsOnly(GraphConfig().rings()))
+                Example(card(readings(132, lo = 60, hi = 215), w), slotsOnly(GraphConfig.DEFAULT_SLOTS.take(2)))
             }
 
             "rewards" -> {
-                Example(card(readings(132, lo = 92, hi = 176, periodH = 5.0), w), slotsOnly(GraphConfig().rings().take(1)))
+                Example(card(readings(132, lo = 92, hi = 176, periodH = 5.0), w), slotsOnly(GraphConfig.DEFAULT_SLOTS.take(1)))
             }
 
             "last" -> {
@@ -388,7 +388,7 @@ object Guide {
                                 treatment("c", TreatmentKind.Carbs, 45.0, 2400),
                             ),
                     ),
-                    { s, _ -> s.copy(rings = emptyList(), last = LastPlace.NEAR_VALUE, lastElse = null) },
+                    { s, _ -> s.copy(rings = emptyList(), last = LastShown()) },
                 )
             }
 

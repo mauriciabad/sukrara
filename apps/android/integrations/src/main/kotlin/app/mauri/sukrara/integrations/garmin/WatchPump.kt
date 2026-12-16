@@ -20,6 +20,8 @@ data class WatchPump(
     val lost: Long,
     val iob: Double?,
     val mode: Mode? = null,
+    /** The pump's source sends active insulin (not in the payload: the metrics not chosen start with it then). */
+    val sendsIob: Boolean = iob != null,
 ) {
     /** A state as the card's slot says it: its kind's id, its word or value, its set end (null = none). */
     data class Mode(
@@ -47,6 +49,7 @@ data class WatchPump(
                 old = card.numberT + card.stale,
                 lost = card.numberT + card.lost,
                 iob = card.iob?.takeIf { card.sendsIob },
+                sendsIob = card.sendsIob,
                 mode = m?.let { Mode(it.kind.id, it.word, it.end) },
             )
         }

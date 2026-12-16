@@ -1091,7 +1091,7 @@ fun SukraraNavigation(
                         val a = app
                         val o = own
                         if (a != null && o != null) {
-                            when (val p = r.page?.let(WatchPage::valueOf)) {
+                            when (val p = WatchPage.entries.firstOrNull { it.name == r.page }) {
                                 null -> {
                                     WatchSettingsContent(
                                         r.name,
@@ -1105,7 +1105,9 @@ fun SukraraNavigation(
                                 }
 
                                 else -> {
-                                    WatchValueContent(p, a, o, set, back)
+                                    val pump by graph.monitor.pumpHub.state
+                                        .collectAsStateWithLifecycle()
+                                    WatchValueContent(p, a, o, set, back, sendsIob = pump.source?.caps?.sendsIob == true)
                                 }
                             }
                         }

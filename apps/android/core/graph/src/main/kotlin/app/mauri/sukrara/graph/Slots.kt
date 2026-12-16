@@ -54,61 +54,26 @@ sealed interface SlotItem {
 
 /** The slots beside the value: which show (priority when room is short), where, and how they are drawn. */
 object Slots {
-    /** The most slots a card shows: the three metrics and the last treatment. */
-    const val MAX = 4
+    /** The person's metrics: main, second and third. */
+    const val METRICS = 3
+
+    /** The most a card shows beside the glucose, temporary ones included. */
+    const val MAX = 3
 
     private val RING_EMPHASIS = floatArrayOf(1f, 0.55f, 0.35f)
-    internal const val FALLBACK_EMPHASIS = 0.55f
 
-    /** The user's [i]-th metric's strength: the main one full, a faded second and third dimmed. */
+    /**
+     * The strength of a metric that isn't the main one: full, or dimmed by its rank [i] among the metrics other than
+     * active insulin. The main one is always at full strength.
+     */
     internal fun emphasis(
         i: Int,
         spec: RingSpec,
     ) = if (spec.faded) RING_EMPHASIS[i.coerceIn(0, 2)] else 1f
 
     /**
-     * What to draw, right to left (main first), at most [max] slots. [rings] = the user's slots (index, spec, metrics)
-     * with data. Priority: main ring, a recent treatment, second ring, the fallback ring, third ring. The fallback is
-     * dimmed like a second ring beside the user's metrics; while none of them has the data to show (a new person's
-     * first days) it is the card's only metric and is drawn at full strength (a lone dimmed ring read as switched off).
-     */
-    internal fun arrange(
-        rings: List<Triple<Int, RingSpec, GlucoseMetrics>>,
-        place: LastPlace,
-        last: LastTreatment.Info?,
-        fallback: Pair<RingSpec, GlucoseMetrics>?,
-        max: Int,
-        unit: GlucoseUnit,
-    ): List<SlotItem> {
-        val alone = rings.isEmpty()
-        val metric =
-            rings.map { (i, s, m) -> i to SlotItem.Metric(s, m, if (s.faded) RING_EMPHASIS[i.coerceIn(0, 2)] else 1f, unit) }
-        val extra: SlotItem? =
-            when {
-                place == LastPlace.OFF -> null
-                last != null -> SlotItem.Last(last)
-                else -> fallback?.let { (s, m) -> SlotItem.Metric(s, m, if (s.faded && !alone) FALLBACK_EMPHASIS else 1f, unit) }
-            }
-        val priority =
-            buildList {
-                metric.firstOrNull { it.first == 0 }?.let { add(it.second) }
-                if (extra is SlotItem.Last) add(extra)
-                metric.firstOrNull { it.first == 1 }?.let { add(it.second) }
-                if (extra is SlotItem.Metric) add(extra)
-                metric.filter { it.first >= 2 }.forEach { add(it.second) }
-            }
-        val keep = priority.take(max.coerceAtLeast(0)).toSet()
-        val ordered = metric.map { it.second }.filter { it in keep }
-        return when {
-            extra == null || extra !in keep -> ordered
-            place == LastPlace.END -> listOf(extra) + ordered
-            else -> ordered + extra
-        }
-    }
-
-    /**
-     * The main ring (the one the sensor countdown covers): the first ring, else the last treatment; -1 = none (the
-     * pump's shape and states never carry it).
+     * The slot the sensor countdown covers: the first metric of her readings by rank ([items] go from the main end
+     * outwards), else the last treatment; -1 = none (the pump's shape and states never carry it).
      */
     internal fun mainIndex(items: List<SlotItem>): Int =
         items.indexOfFirst { it is SlotItem.Metric }.takeIf { it >= 0 } ?: items.indexOfFirst { it is SlotItem.Last }
@@ -192,7 +157,7 @@ object Slots {
                 w.shortDuration(now - item.info.tr.t) to lastLabel(item.info, w)
             }
 
-            // the shape's words are S5's (the Live Update) and G7's (TalkBack); no slot list holds it yet
+            // the shape's words are PumpGlance's (GlucoseCard.liveMetrics)
             is SlotItem.Pump -> {
                 null
             }
@@ -249,45 +214,54 @@ object Slots {
 
     internal fun hasLaurel(item: SlotItem) = mark(item) != TirMark.NONE
 
-    /** Extra room after [items]`[i]` when it or its left neighbour wears a laurel (0.22 r): the wreaths meet in the gap. */
+    /** Extra room after [items]`[i]` when it or the next one outwards wears a laurel (0.22 r): the wreaths meet in the gap. */
     internal fun extraGap(
         items: List<SlotItem>,
         i: Int,
         r: Float,
     ): Float = if (i + 1 < items.size && (hasLaurel(items[i]) || hasLaurel(items[i + 1]))) r * 0.22f else 0f
 
-    /** Room at the card's edge when the rightmost item wears a laurel. */
-    private fun edgeInset(
-        items: List<SlotItem>,
+    /** Room beside [item] at an edge of the slots, so its laurel's leaves keep clear of the card's edge or the value. */
+    private fun inset(
+        item: SlotItem?,
         r: Float,
-    ) = if (items.isNotEmpty() && hasLaurel(items[0])) r * 0.3f else 0f
+    ) = if (item != null && hasLaurel(item)) r * 0.3f else 0f
 
-    /** The slots' centres, right to left from [right]. */
+    /**
+     * The slots' centres, in [items]' order (from the main one outwards), their block ending at [right] with the main
+     * metric at that end, or at the other one ([mainLeft]). The block stays where it is on either side: the glucose and
+     * the metrics never move with a digit that comes or goes.
+     */
     internal fun centers(
         items: List<SlotItem>,
         right: Float,
         size: Float,
         gap: Float,
+        mainLeft: Boolean = false,
     ): List<Float> {
+        val placed = if (mainLeft) items.reversed() else items
         val out = ArrayList<Float>(items.size)
-        var x = right - edgeInset(items, size / 2) - size / 2
-        for (i in items.indices) {
+        var x = right - inset(placed.firstOrNull(), size / 2) - size / 2
+        for (i in placed.indices) {
             out += x
-            x -= size + gap + extraGap(items, i, size / 2)
+            x -= size + gap + extraGap(placed, i, size / 2)
         }
-        return out
+        return if (mainLeft) out.reversed() else out
     }
 
-    /** Room left of the leftmost item when it wears a laurel, so the value's words don't run into its leaves. */
+    /** Room left of the slots when the one beside the glucose wears a laurel, so the value's words don't run into it. */
     internal fun leftInset(
         items: List<SlotItem>,
         r: Float,
-    ) = if (items.isNotEmpty() && hasLaurel(items.last())) r * 0.3f else 0f
+        mainLeft: Boolean = false,
+    ) = inset(if (mainLeft) items.firstOrNull() else items.lastOrNull(), r)
 
     internal fun extraWidth(
         items: List<SlotItem>,
         r: Float,
-    ) = items.indices.sumOf { extraGap(items, it, r).toDouble() }.toFloat() + edgeInset(items, r)
+        mainLeft: Boolean = false,
+    ) = items.indices.sumOf { extraGap(items, it, r).toDouble() }.toFloat() +
+        inset(if (mainLeft) items.lastOrNull() else items.firstOrNull(), r)
 
     /** The laurels and flowers under all the slots, before any [draw] (neighbours cover what reaches them). */
     internal fun drawUnder(

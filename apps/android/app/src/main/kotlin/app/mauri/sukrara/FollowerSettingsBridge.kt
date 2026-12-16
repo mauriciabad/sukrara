@@ -152,15 +152,19 @@ class FollowerSettingsBridge(
                     GraphSettings.RingRange,
                     GraphSettings.Arrows,
                     GraphSettings.Last,
-                    GraphSettings.LastPlace,
+                    GraphSettings.LastRapidHours,
+                    GraphSettings.LastCarbsHours,
                     GraphSettings.Slots,
+                    GraphSettings.MetricsCount,
+                    GraphSettings.MetricsSide,
+                    GraphSettings.TemporaryPlace,
+                    GraphSettings.PumpStatus,
                     GraphSettings.RingOrder,
                     GraphSettings.Lines,
-                    GraphSettings.LastElse,
                     GraphSettings.Marks,
                     SurfaceSettings.CountdownHours,
                     TrendReadings.TrendArrow,
-                ) + GraphSettings.Pump.MIRRORED
+                ) + GraphSettings.Pump.MIRRORED + GraphSettings.NEXT
 
         fun sourceOf(from: SettingsFrom): AlertSource = if (from == SettingsFrom.Wearer) AlertSource.WEARER else AlertSource.OWN
 

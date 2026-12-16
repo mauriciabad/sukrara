@@ -56,18 +56,21 @@ class MetricRoomTest {
             .LiveMetric(null, "Time left", 200L, countdown = true)
 
     @Test fun `insulin, then the state, then the slots, as room allows`() {
-        assertEquals(listOf(insulin, paused) to false, MetricRoom.pumpRow(listOf(insulin, paused, ring), null, 3))
-        assertEquals(listOf(insulin, ring) to false, MetricRoom.pumpRow(listOf(insulin, ring), null, 3))
+        assertEquals(listOf(insulin, paused), MetricRoom.pumpRow(listOf(insulin, paused, ring), null, 3))
+        assertEquals(listOf(insulin, ring), MetricRoom.pumpRow(listOf(insulin, ring), null, 3))
     }
 
     @Test fun `a wide value leaves insulin its place, and the state's words go to the title`() {
-        assertEquals(listOf(insulin) to true, MetricRoom.pumpRow(listOf(insulin, paused, ring), null, 2))
-        assertEquals(listOf(insulin) to true, MetricRoom.pumpRow(listOf(insulin, paused, ring), null, 1))
+        assertEquals(listOf(insulin), MetricRoom.pumpRow(listOf(insulin, paused, ring), null, 2))
+        assertEquals(listOf(insulin), MetricRoom.pumpRow(listOf(insulin, paused, ring), null, 1))
     }
 
     @Test fun `a mute counts down after insulin, after a stop, before any other state`() {
-        assertEquals(listOf(insulin, mute) to true, MetricRoom.pumpRow(listOf(insulin, paused, ring), mute, 3))
-        assertEquals(listOf(insulin, stopped) to false, MetricRoom.pumpRow(listOf(insulin, stopped, ring), mute, 3))
-        assertEquals(listOf(mute) to false, MetricRoom.pumpRow(emptyList(), mute, 3))
+        assertEquals(listOf(insulin, mute), MetricRoom.pumpRow(listOf(insulin, paused, ring), mute, 3))
+        assertEquals(listOf(insulin, stopped), MetricRoom.pumpRow(listOf(insulin, stopped, ring), mute, 3))
+        assertEquals(listOf(mute), MetricRoom.pumpRow(emptyList(), mute, 3))
+        // another main metric, the stop alone (Metrics shown 1), the stop before the main one
+        assertEquals(listOf(ring, mute), MetricRoom.pumpRow(listOf(ring, insulin), mute, 3))
+        assertEquals(listOf(stopped, mute), MetricRoom.pumpRow(listOf(stopped), mute, 3))
     }
 }

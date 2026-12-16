@@ -26,9 +26,8 @@ import org.junit.Test
 class WatchSettingsTest {
     private val own =
         WatchDisplay(
-            slots = listOf(null) + GraphConfig.DEFAULT_SLOTS.drop(1).map { it.copy(on = false) },
+            slots = listOf(null, RingSpec(86_400L), RingSpec(14 * 86_400L, kind = SlotKind.GMI)),
             lastOn = false,
-            lastElse = GraphConfig.DEFAULT_LAST_ELSE.copy(on = false),
             ringOrder = RingSpec.DEFAULT_RING_ORDER.reversed(),
             ringRange = TirRange.TIGHT,
             ringMarks = false,
@@ -86,7 +85,7 @@ class WatchSettingsTest {
         val d = WatchOverrides(slots = "nonsense", hours = 400, reportDays = 5).toDisplay()
         assertTrue(d.same)
         // one part that doesn't parse: that metric follows the app, the others keep theirs
-        val one = WatchOverrides(slots = "nonsense,GMI:1209600:1:1,").toDisplay()
+        val one = WatchOverrides(slots = "nonsense,GMI:1209600:1,").toDisplay()
         assertEquals(listOf(null, RingSpec(1_209_600, kind = SlotKind.GMI, faded = true), null), one.slots)
     }
 
@@ -94,7 +93,9 @@ class WatchSettingsTest {
     fun theOnePlaceResolvesEveryValue() {
         val app = GraphConfig()
         val same = GarminDisplay.resolve(app)
-        assertEquals(app, same.graph)
+        assertEquals(app.copy(slots = GraphConfig.DEFAULT_SLOTS), same.graph)
+        // a pump's active insulin has its own place on the watch: the app's other metrics stay
+        assertEquals(GraphConfig.DEFAULT_SLOTS.take(2), GarminDisplay.resolve(app, sendsIob = true).graph.slots)
         assertEquals(WatchDisplay.REPORT_START, same.reportDays)
         val d = GarminDisplay.resolve(app, own)
         assertEquals(6, d.hours)
@@ -104,8 +105,8 @@ class WatchSettingsTest {
         assertEquals(TirRange.TIGHT, d.graph.ringRange)
         assertEquals(own.ringOrder, d.graph.ringOrder)
         assertEquals(false, d.graph.lastOn)
-        // the main metric follows the app, the second and third are off on this watch
-        assertEquals(listOf(app.slots[0].windowS), d.graph.rings().map { it.windowS })
+        // the main metric follows the app, the second and third are this watch's
+        assertEquals(listOf(7, 1, 14).map { it * 86_400L }, d.graph.ringsOnly().map { it.windowS })
         // never per watch: the unit and the limits stay the app's
         assertEquals(app.unit, d.graph.unit)
         assertEquals(app.bands, d.graph.bands)

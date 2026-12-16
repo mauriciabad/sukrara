@@ -57,8 +57,8 @@ class SchemaSearchTest {
             put("graph.ringOrder", R.string.st_tir_order to page(SettingsRoute.TirRings))
             put("graph.ringMarks", R.string.st_tir_rewards to page(SettingsRoute.TirRings))
             put("graph.last", R.string.st_last to page(SettingsRoute.Metrics))
-            put("graph.lastPlace", R.string.st_last_near to page(SettingsRoute.LastTreatment))
-            put("graph.lastElse", R.string.st_last_else to page(SettingsRoute.Metrics))
+            put("graph.lastRapidHours", R.string.st_last_rapid to page(SettingsRoute.LastTreatment))
+            put("graph.lastCarbsHours", R.string.st_last_carbs to page(SettingsRoute.LastTreatment))
             put("graph.sensorTime", R.string.st_graph_sensor to page(SettingsRoute.SensorEnd))
             put("graph.sensorTime.place", R.string.st_place_notification to page(SettingsRoute.PlacePage(PlaceSetting.SensorTime)))
             put("sensor.countdownHours", R.string.st_sensorend_countdown_hours to page(SettingsRoute.SensorEnd))
@@ -194,7 +194,36 @@ class SchemaSearchTest {
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
             "pump.omnipod5" to
                 "Settings › Insulin pump › Omnipod 5 (:integrations' page): its row shows only while Omnipod 5 is installed or the reader is on",
-        )
+        ) + METRICS_PAGES.associateWith { "Metrics shown, Metrics order and Pump status: their pages come next (#315 step 3)" } +
+            NEXT_STEPS.associateWith { "mirrored since sharing format 5, its page comes with #315 steps 4 and 5" }
+
+    private companion object {
+        val METRICS_PAGES =
+            listOf(
+                "graph.metricsCount",
+                "graph.metricsCount.place",
+                "graph.metricsFit",
+                "graph.metricsSide",
+                "graph.temporaryPlace",
+                "pump.statusMetrics",
+            )
+        val NEXT_STEPS =
+            listOf(
+                "glucose.trendSame",
+                "graph.iob",
+                "pump.line",
+                "pump.lineKinds",
+                "pump.reservoirFormat",
+                "pump.batteryFormat",
+                "pump.scaleAuto",
+                "pump.colourTimes",
+                "pump.colourDays",
+                "pump.colourExtra",
+                "pump.tipTimes",
+                "pump.tipDays",
+                "pump.tipExtra",
+            )
+    }
 
     /** The pages a schema `section` may be on (the section of the overview row the page is under). */
     private val sections: Map<String, Set<Section>> =

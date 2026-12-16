@@ -77,7 +77,6 @@ import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.GraphSettings
-import app.mauri.sukrara.graph.LastPlace
 import app.mauri.sukrara.graph.MarkShow
 import app.mauri.sukrara.graph.RingSpec
 import app.mauri.sukrara.graph.SlotKind
@@ -92,12 +91,9 @@ class GraphActions(
     val number: (app.mauri.sukrara.core.data.settings.Setting<Double>, Double) -> Unit = { _, _ -> },
     val bool: (app.mauri.sukrara.core.data.settings.Setting<Boolean>, Boolean) -> Unit = { _, _ -> },
     val lines: (List<Int>) -> Unit = {},
-    /** The main, second and third metric (each on or off, its kind, period and dimmed). */
+    /** The main, second and third metric (its kind, period and dimmed). */
     val slots: (List<RingSpec>) -> Unit = {},
     val lastOn: (Boolean) -> Unit = {},
-    val lastWhere: (LastPlace) -> Unit = {},
-    /** The metric shown in the last treatment's place while there's no recent treatment. */
-    val lastElse: (RingSpec) -> Unit = {},
     val ringRange: (TirRange) -> Unit = {},
     val ringOrder: (List<Band>) -> Unit = {},
     val marks: (MarkShow) -> Unit = {},

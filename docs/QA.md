@@ -60,7 +60,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
 - [ ] JVM gallery before/after: marks, mute lines, badge, slots, bands; light and dark; small and large sizes.
 - [ ] Mac `sukrara-snap card <dir>` before/after shows the same decisions (same labels, same badge text, same slot order).
 - [ ] A new source's first days (emulator `SYNTHETIC --ez on true --ei every 5 --ei hours 40`, then reopen the app;
-      Mac `*-newsource-*`): the default 7- and 30-day metrics are missing and *No recent treatment*'s 1-day ring is the
+      Mac `*-newsource-*`): the default 7- and 30-day metrics are missing and the third one's 1-day ring is the
       only one, in the main ring's place, at full strength (never dimmed); with 43 h the 7-day ring comes and the 1-day
       one beside it is dimmed.
 - [ ] Units mg/dL and mmol/L both read right (setting in the app).
@@ -801,17 +801,21 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       times: each rule is a row with its summary, *Details…* and its switch; the sheet has the switch, the length (greyed
       while off) and what it does; Done and Esc close it; VoiceOver reads *… details* on the button. TalkBack reads the
       row and its switch as two nodes.
-- [ ] Metrics (docs/39; once Rings), light and dark, English and Spanish, font size 1× and 2×, wearer and follower,
-      TalkBack / VoiceOver. Android: Settings › *Metrics* lists *Main metric*, *Second metric*, *Third metric*, then
-      *Last treatment* and *No recent treatment*, each a switch beside a row that opens its page, then *Time-in-range
-      rings*. Turn the second metric off: the live card drops it at once, the row says *Off*, its page greys *Shows*,
-      *Period* and *Dimmed* under the switch. Choose GMI on a 1-day metric: its period becomes 14 days and *Period*
-      offers 7 / 14 / 30 days. Turn the last treatment off: *No recent treatment* greys with *Needs the last treatment
-      on*; on again: back where it was (*At the right end* kept). *Time-in-range rings*: *Very good* changes every ring's
-      number, *Rewards* off drops the laurel, the colour order drags and resets. *Reset metrics* asks first. A follower
-      in Wearer: every switch shows the wearer's value and can't be flipped. A widget's own *Metrics: None* shows the
-      value alone (no last treatment), *Up to 1* the main metric. Mac: the Metrics pane does the same with switches
-      and *Details…* sheets (Done and Esc close them); outside Custom it is a read-only summary.
+- [ ] Metrics (#315; docs/39), light and dark, English and Spanish, font size 1× and 2×, wearer and follower, a pump
+      that sends active insulin, one that doesn't, and pens, TalkBack / VoiceOver. Android: Settings › *Metrics* lists *Main
+      metric*, *Second metric*, *Third metric* (each opens its page), then *Last treatment* (a switch beside a row that opens
+      its page) and *Time-in-range rings*. Nothing chosen: with the pump active insulin, 7 and 30 days; without, 7, 30 and 1
+      day. *Active insulin* on the second metric's page swaps it with the main one; without a pump it is greyed with *Needs
+      an insulin pump*. Choose GMI on a 1-day metric: its period becomes 14 days and *Period* offers 7 / 14 / 30 days. *Last
+      treatment*: 1 h of rapid insulin: the slot goes an hour after a dose; off: it never shows. *Time-in-range rings*: *Very
+      good* changes every ring's number, *Rewards* off drops the laurel, the colour order drags and resets. *Reset metrics*
+      asks first. A follower in Wearer: the wearer's values, read-only. A widget's own *Metrics: None* shows the glucose
+      alone, *Up to 1* the main metric. Mac: the Metrics pane does the same with *Details…* sheets (Done and Esc close them);
+      outside Custom it is a read-only summary.
+- [ ] The metrics beside the glucose (#315), a phone with a pump, the app, a 2×1 and a wide widget, the notification, the lock
+      screen: suspend the pump: its square stands next to the main metric, active insulin stays; with active insulin as the
+      second metric it stays too and the main one gives way. Wide widget: a third one shows. *Insulin stopped* shows whatever is
+      switched off. TalkBack says the main metric first.
 - [ ] A setting the app sets, that a place can change (#209, docs/38), light and dark, English and Spanish, font size
       1× and 2×, wearer and follower, TalkBack / VoiceOver. Android: Graph › *Time shown* says *12 h*; its page has the
       live card, the *App* radios and *Notification and widgets* (both *Same as the app*). Notification → 3 h (the

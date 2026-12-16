@@ -365,7 +365,6 @@ class WatchPayloadFixtureTest {
                 kind = SLOTS.getValue(s.getValue("k").jsonPrimitive.content),
                 faded = s.getValue("dim").jsonPrimitive.booleanOrNull!!,
             )
-        val lastElse = p["lastElse"]?.takeIf { it !is JsonNull }?.jsonObject?.let(::spec)
         val marks =
             p["marks"]?.jsonObject?.let { m ->
                 MarkShow.parse(m.entries.joinToString(",") { (k, v) -> "$k:" + v.jsonArray.joinToString("+") { it.jsonPrimitive.content } })
@@ -378,7 +377,6 @@ class WatchPayloadFixtureTest {
             side = p["side"]?.jsonPrimitive?.booleanOrNull ?: true,
             columnCrown = p["crown"]?.jsonPrimitive?.booleanOrNull ?: true,
             lastOn = p["lastPlace"]?.jsonPrimitive?.content != "off",
-            lastElse = lastElse ?: GraphConfig.DEFAULT_LAST_ELSE.copy(on = false),
             marks = marks,
         )
     }

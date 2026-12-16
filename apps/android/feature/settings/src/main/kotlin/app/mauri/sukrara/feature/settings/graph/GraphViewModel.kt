@@ -11,7 +11,6 @@ import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.GraphText
-import app.mauri.sukrara.graph.LastPlace
 import app.mauri.sukrara.graph.MarkShow
 import app.mauri.sukrara.graph.PlaceOverride
 import app.mauri.sukrara.graph.RingSpec
@@ -43,11 +42,7 @@ class GraphViewModel(
 
     fun slots(slots: List<RingSpec>) = set(GraphSettings.Slots, GraphText.slotsText(slots))
 
-    fun lastElse(slot: RingSpec) = set(GraphSettings.LastElse, GraphText.slotText(slot))
-
     fun lastOn(on: Boolean) = set(GraphSettings.Last, on)
-
-    fun lastWhere(place: LastPlace) = set(GraphSettings.LastPlace, place.name)
 
     fun ringRange(range: TirRange) = set(GraphSettings.RingRange, range.name)
 
@@ -86,8 +81,20 @@ enum class GraphSection(
     Lines(listOf(GraphSettings.Lines, GraphSettings.GridHours)),
     Time(listOf(GraphSettings.Hours) + GraphSettings.PlaceHours.values),
 
-    /** The main, second and third metric, the last treatment and what shows while there's none. */
-    Beside(listOf(GraphSettings.Slots, GraphSettings.Last, GraphSettings.LastPlace, GraphSettings.LastElse)),
+    /** The three metrics, how many show and in which order, the pump's statuses and the last treatment. */
+    Beside(
+        listOf(
+            GraphSettings.Slots,
+            GraphSettings.MetricsCount,
+            GraphSettings.MetricsFit,
+            GraphSettings.MetricsSide,
+            GraphSettings.TemporaryPlace,
+            GraphSettings.PumpStatus,
+            GraphSettings.Last,
+            GraphSettings.LastRapidHours,
+            GraphSettings.LastCarbsHours,
+        ) + GraphSettings.MetricsCountPlace.values,
+    ),
 
     /** How a time-in-range ring looks: its number, its rewards. */
     TirRings(listOf(GraphSettings.RingRange, GraphSettings.RingMarks)),
@@ -120,7 +127,17 @@ enum class GraphSection(
             }
 
             Beside -> {
-                c.slots != d.slots || c.lastOn != d.lastOn || c.lastWhere != d.lastWhere || c.lastElse != d.lastElse
+                c.copy(
+                    slots = d.slots,
+                    appMetrics = d.appMetrics,
+                    placeMetrics = d.placeMetrics,
+                    metricsSmaller = d.metricsSmaller,
+                    mainLeft = d.mainLeft,
+                    temporaryBefore = d.temporaryBefore,
+                    lastOn = d.lastOn,
+                    lastShown = d.lastShown,
+                    pump = c.pump.copy(statuses = d.pump.statuses),
+                ) != c
             }
 
             TirRings -> {

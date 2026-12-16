@@ -637,8 +637,8 @@ class LiveNotification(
      * The row: the value whole in its cell (docs/36 §14: a thin space, then fewer of the card's slots, before Android's
      * "…", [MetricRoom]); while a side is muted its countdown; then the card's slots as words
      * ([GlucoseCard.liveMetrics]: time in range, average, the last treatment), only while the value is a reading. With
-     * a pump (docs/50 "Live Update"): active insulin labelled with its rate always (it never gives way), then slot 2's
-     * state as a live timer (a stop before the mute's countdown, any other state after it), then the slots.
+     * a pump (docs/50 "Live Update"): active insulin labelled with its rate, a state as a live timer (a stop before the
+     * mute's countdown, any other state after it). A state that shows in the card but has no metric is in the title.
      */
     private fun liveRow(
         content: LiveNotificationContent,
@@ -662,16 +662,15 @@ class LiveNotification(
             return LiveRow(shown, listOfNotNull(mute) + slots, bands = bands, unit = unit)
         }
         val all = GlucoseCard.liveMetrics(model, st, MAX_METRICS)
-        val (taken, dropped) = MetricRoom.pumpRow(all, mute, maxMetrics)
+        val taken = MetricRoom.pumpRow(all, mute, maxMetrics)
+        // the pump's status, unless the person hid it (insulin stopped never is)
+        val status = content.pump?.state?.takeIf { it.kind in st.pumpStatuses || it.tone == PumpGlance.Tone.DANGER }
         // the title names the state when its metric can't: no room, or a label too short to say it ("Ends in")
-        val named = content.pump?.state?.named != false
+        val named = status?.named != false
         return LiveRow(
             shown,
             taken,
-            content.pump
-                ?.state
-                ?.word
-                ?.takeIf { dropped || (!named && taken.any { it.state }) },
+            status?.word?.takeIf { taken.none { it.state } || !named },
             bands,
             unit,
         )

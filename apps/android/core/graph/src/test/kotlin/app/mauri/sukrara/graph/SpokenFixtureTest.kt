@@ -76,6 +76,10 @@ class SpokenFixtureTest {
                                 SlotKind.valueOf(it["kind"].str()!!),
                             )
                         } ?: emptyList(),
+                    // no metrics named: by the pump, its active insulin alone
+                    byPump = card?.get("rings") == null,
+                    mainLeft = card?.get("side").str() == GraphSettings.SIDE_LEFT,
+                    temporaryBefore = card?.get("temporary").str() == GraphSettings.TEMPORARY_BEFORE,
                     value = card?.get("value").bool() ?: true,
                     badge = card?.get("badge").bool() ?: true,
                     sensorTime = card?.get("sensorTime").bool() ?: false,

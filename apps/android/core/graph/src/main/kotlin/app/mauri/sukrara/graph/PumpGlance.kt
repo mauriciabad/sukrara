@@ -34,7 +34,12 @@ data class PumpGlance(
     val bolus: String?,
     val state: State?,
     val spoken: String,
+    /** Every state with its own time, most important first; [state] = the first. */
+    val states: List<State> = listOfNotNull(state),
 ) {
+    /** The state of [kind] as a live timer; null = it has none (a bolus: active insulin's label counts it). */
+    fun state(kind: OverrideKind): State? = states.firstOrNull { it.kind == kind }
+
     enum class Fresh { LIVE, OLD, NONE }
 
     /** The metric's semantic style (Android's, not Sukrara's palette): a stop is danger, sport info, more insulin caution. */
@@ -144,7 +149,7 @@ data class PumpGlance(
                     p.flow != PumpFlow.Flowing -> PumpAmount.rate(0.0, locale)
                     else -> p.rate?.let { PumpAmount.rate(it, locale) } ?: w.string(R.string.live_active_insulin)
                 }
-            val state = if (live) p.states.firstNotNullOfOrNull { state(it, p, now, w, unit, names) } else null
+            val states = if (live) p.states.mapNotNull { state(it, p, now, w, unit, names) } else emptyList()
             val spoken =
                 when (fresh) {
                     Fresh.NONE -> {
@@ -157,7 +162,7 @@ data class PumpGlance(
                         if (fresh == Fresh.OLD) head + ", " + w.string(R.string.a11y_pump_old) else head
                     }
                 }
-            return PumpGlance(fresh, p.numberT, iob, label, bolus, state, spoken)
+            return PumpGlance(fresh, p.numberT, iob, label, bolus, states.firstOrNull(), spoken, states)
         }
 
         private fun cap(
