@@ -1319,7 +1319,8 @@ older one, so the sign-in says so).
   Medtronic's hosts), then `display/message` every 5 min, timed to MiniMed Mobile's uploads (the newest reading + 5 min
   + a margin of 90 s that grows by 10 s to 150 s while nothing new comes, at least 2 min apart; failures back off 1 →
   10 min, a 429 at least 10 min, *Upgrade application* an hour). The last 24 hours: pump times anchored to the server's
-  clock in whole minutes (never the zone name), `sg: 0` never a reading, below 40 / above 400 as LO / HI, the pump's
+  clock in whole minutes (never the zone name), below 40 / above 400 as LO / HI (CareLink
+  sends `sg: 0` and the state `SG_BELOW_40_MGDL` / `SG_ABOVE_400_MGDL`), any other `sg: 0` never a reading, the pump's
   arrow as the newest reading's sensor rate (THE trend unchanged, D3). Readings id `carelink` (ranked *online*).
 - **Sign-in** (D5): *Sign In to CareLink…* opens Medtronic's page in the system browser's sheet
   (`ASWebAuthenticationSession`, ephemeral, the CareLink Connect app's public client, PKCE): Sukrara never sees the

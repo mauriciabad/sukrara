@@ -207,6 +207,8 @@ What `patientData` held:
 | Field | Content |
 |---|---|
 | `sgs` | 287 readings, 24 h, every 5 min on the pump's grid, each `{sg, timestamp, sensorState, isBackfill}` |
+| below 40 / above 400 | **no number**: `sg: 0` and `sensorState` `SG_BELOW_40_MGDL` / `SG_ABOVE_400_MGDL` (older pumps `SG_BELOW_50_MGDL`). Seen in a [public 780G answer](https://github.com/CvetomirKuzmanov/carelink-python-client/blob/610aece4b0778943c00e7e23b63f03e41ad29ef7/data-20250823_194941.json) (five such entries, 25 min, between 50 and 53); the names for above and 50 from [another client](https://github.com/paul1956/CareLink/blob/master/src/CareLink/Records/Pump%20Records/SummaryRecord.vb). Read as LO / HI since 2026-12-16 (#315); until then as no reading. What `lastSG` holds meanwhile isn't seen: its state, the answer's own `sensorState` and the last `sgs` entry are each enough |
+| no number otherwise | `sg: 0` with another `sensorState` (`NO_SENSOR_SIGNAL`, `WARM_UP`, `CALIBRATION_REQUIRED`, `UPDATING`, `SENSOR_OFF`, `NO_DATA_FROM_PUMP`, `UNKNOWN`…): no reading |
 | `lastSG`, `lastSGTrend` | value + time; trend `NONE` / `UP` / `UP_DOUBLE` / … |
 | `activeInsulin` | amount + time |
 | `markers` (204) | `AUTO_BASAL_DELIVERY` (150, the 5-min microboluses), `INSULIN` (40: programmed/delivered, `activationType` e.g. `AUTOCORRECTION`), `MEAL` (12, grams), `AUTO_MODE_STATUS`, `LOW_GLUCOSE_SUSPENDED`; each one's values under `data.dataValues`, mostly numeric strings (`"deliveredFastAmount":"0.2"`), the app's texts under `data.resourceValues`, then `views` (seen 2026-12-13: a flat reading imported no treatment, #216) |

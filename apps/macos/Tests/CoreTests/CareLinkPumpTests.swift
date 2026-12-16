@@ -19,8 +19,9 @@ enum CareLinkPumpForms {
         case let a as [Any]: return "[" + a.map { canon($0) }.joined(separator: ",") + "]"
         case let s as String: return "\"\(s)\""
         case let n as NSNumber where CFGetTypeID(n) == CFBooleanGetTypeID(): return n.boolValue ? "true" : "false"
-        case let b as Bool: return b ? "true" : "false"
+        // a JSON 1 is also a Bool to Swift: the number first
         case let n as NSNumber: return num(n.doubleValue)
+        case let b as Bool: return b ? "true" : "false"
         case let d as Double: return num(d)
         case let i as Int: return num(Double(i))
         case let i as Int64: return num(Double(i))

@@ -36,3 +36,19 @@ scenario At a 5-minute cadence a falling high is never quieted: four readings in
 15                                           => High glucose   # its repeat: the fall can't quiet it
 25                                           => clear high     # 170: back in range
 41
+
+scenario Below what the sensor measures (a word, no number) for 15 min: very low from the first one until it's back above
+ 0  readings every 5, glucose 50 age 2   => Very low glucose
+ 5  glucose 39 age 2                     => Very low glucose   # LO: below 40, its 5-min repeat
+10  glucose 39 age 2                     => Very low glucose
+15  glucose 39 age 2                     => Very low glucose
+20  glucose 58 age 2                     => clear very_low; Low glucose
+25  glucose 75 age 2                     => clear low
+26
+
+scenario Above what the sensor measures: extremely high until a number below its threshold
+ 0  readings every 5, glucose 290 age 2  => Very high glucose
+ 5  glucose 401 age 2                    => clear very_high; Extremely high glucose   # HI: above 400
+10  glucose 401 age 2                    => Extremely high glucose
+15  glucose 295 age 2                    => clear extremely_high
+16

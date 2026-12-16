@@ -98,7 +98,7 @@ NOW0 = int(time.time())
 
 STATE = {"offline": 0, "offlineAt": None, "backfilled": [], "rotate": "on", "upgrade": 0, "down": 0, "ratelimit": 0,
          "role": "patient", "region": "eu", "patients": "two", "sensorStart": NOW0 - 3 * 86400,
-         "sensorEnd": NOW0 - 3 * 86400 + LIFE, "ttl": 10800, "tz": 1.0, "lo": None, "reports": "ok", "status": "ready",
+         "sensorEnd": NOW0 - 3 * 86400 + LIFE, "ttl": 10800, "tz": 1.0, "lo": None, "limit": None, "reports": "ok", "status": "ready",
          "history": 40, "clocks": [(0, 1.0)], "phone": None, "rewrite": 0,
          "historyLag": 0, "pump": "auto", "reservoir": 142, "battery": 75}
 REPORTS: dict[str, dict] = {}  # uuid -> {first, last, polls}
@@ -138,6 +138,8 @@ def value(t: int, lag: int) -> int:
         return 38
     if lo and t == lo + 1200:
         return 412
+    if STATE["limit"] and t >= STATE["limit"][1]:
+        return STATE["limit"][0]
     return max(40, min(400, round(130 + 70 * math.sin(2 * math.pi * (t - lag) / 10800))))
 
 
@@ -262,9 +264,12 @@ def payload(patient: str) -> dict:
             state, sg = "WARM_UP", 0
         if t > seen:
             state, sg = "NO_ERROR_MESSAGE", 0
+        if sg and not 40 <= sg <= 400:
+            # as the real one: beyond what the sensor measures there is no number, only the state
+            state, sg = "SG_BELOW_40_MGDL" if sg < 40 else "SG_ABOVE_400_MGDL", 0
         back = any(a <= t + LAG <= b for a, b in STATE["backfilled"])
         sgs.append({"sg": sg, "timestamp": local(t), "sensorState": state, "isBackfill": back})
-        if sg:
+        if sg or state.startswith("SG_"):
             good = t
     upload = (seen if offline else newest) + 80
     if offline:
@@ -276,6 +281,11 @@ def payload(patient: str) -> dict:
     else:
         sensor_state = "NO_ERROR_MESSAGE"
     blank = offline or good is None
+    last = {"sg": 0}
+    if not blank:
+        last = next({k: s[k] for k in ("sg", "timestamp", "sensorState")} for s in sgs if s["timestamp"] == local(good))
+        if last["sg"] == 0 and good == seen:
+            sensor_state = last["sensorState"]
     left = max(0, (end - upload) // 60)
     lr = rate(good, lag) if good is not None else 0
     ok_range = good is not None and 40 <= value(good, lag) <= 400
@@ -285,7 +295,7 @@ def payload(patient: str) -> dict:
         "lastMedicalDeviceDataUpdateServerTime": upload * 1000 + 412,
         "lastConduitUpdateServerDateTime": upload * 1000 + 412,
         "sgs": sgs,
-        "lastSG": {"sg": 0} if blank else {"sg": value(good, lag), "timestamp": local(good)},
+        "lastSG": last,
         "lastSGTrend": trend(lr) if not blank and good == seen and ok_range else "NONE",
         "activeInsulin": {"amount": -1 if offline else iob([t for t in grid if t <= seen], upload),
                           "datetime": stamp(upload - 5, pump_tz(upload))},
@@ -668,6 +678,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     STATE["sensorEnd"] = now + round(float(v) * 86400)
                     STATE["sensorStart"] = min(STATE["sensorEnd"] - LIFE, now - 7200)
+            elif k == "limit":  # beyond what the sensor measures from the newest reading on: lo, hi, none
+                STATE["limit"] = {"lo": [38, slot(now)], "hi": [412, slot(now)]}.get(v)
             elif k == "lo":
                 STATE["lo"] = slot(now) - 2700 if int(v) else None
             elif k == "reports" and v in ("ok", "refused", "gone", "down", "page"):

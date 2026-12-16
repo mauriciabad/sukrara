@@ -588,6 +588,41 @@ public enum CareLink {
         return raw < 0 ? Int((raw / 60 + 0.5).rounded(.down)) * 60 : 0
     }
 
+    /// The sensor's LO or HI when that is what a `sensorState` says (`SG_BELOW_40_MGDL`, `SG_ABOVE_400_MGDL`; an older
+    /// pump's `SG_BELOW_50_MGDL`), else nil.
+    static func limitOf(_ state: String?) -> Int? {
+        guard let m = state?.wholeMatch(of: /SG_(BELOW|ABOVE)_[0-9]+_MGDL/) else { return nil }
+        return m.1 == "BELOW" ? GlucoseRange.lo : GlucoseRange.hi
+    }
+
+    /// An `sgs` entry's mg/dL (`GlucoseRange.lo`, `.hi`), nil = no reading: its number, else what its `sensorState`
+    /// says. Below 40 and above 400 come without a number: `sg` 0 and the state.
+    static func glucose(_ s: [String: Any]) -> Int? {
+        guard let sg = number(s["sg"]), sg > 0 else { return limitOf(text(s["sensorState"])) }
+        return GlucoseRange.isLo(sg) ? GlucoseRange.lo : GlucoseRange.isHi(sg) ? GlucoseRange.hi : Int(sg)
+    }
+
+    static func stamped(_ s: [String: Any]) -> Int? { naive(text(s["timestamp"]) ?? text(s["datetime"])) }
+
+    /// The stamp and mg/dL of the pump's newest reading, nil = none: `lastSG`; where the answer's own `sensorState` says
+    /// LO or HI, that at `lastSG`'s time, or the last `sgs` entry that says so when it is newer.
+    static func newest(_ p: [String: Any]) -> (t: Int, mgdl: Int)? {
+        let last = p["lastSG"] as? [String: Any] ?? [:]
+        var t = stamped(last)
+        let now = limitOf(text(p["sensorState"]))
+        var v = glucose(last) ?? now
+        if let now {
+            let said = (p["sgs"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+                .last { glucose($0) == now && stamped($0) != nil }.flatMap(stamped)
+            if let said, t.map({ said > $0 }) ?? true {
+                t = said
+                v = now
+            }
+        }
+        guard let t, let v else { return nil }
+        return (t, v)
+    }
+
     struct Pinned {
         var type: String
         var value: Int
@@ -627,11 +662,10 @@ public enum CareLink {
                 pinnedMk.append(Pinned(type: f[0], value: value, t: v))
             }
         }
-        let last = p["lastSG"] as? [String: Any] ?? [:]
-        let lastT = naive(text(last["timestamp"]) ?? text(last["datetime"]))
-        let blank = (number(last["sg"]) ?? 0) == 0 || lastT == nil
+        let lastT = newest(p)?.t
+        let blank = lastT == nil
         // no reading is newer than lastSG (the pump's newest, on its clock now)
-        let newest = blank ? limit : min(limit, (lastT ?? 0) + offset + sameEntry)
+        let latest = blank ? limit : min(limit, (lastT ?? 0) + offset + sameEntry)
 
         /// The time for a stamp, and whether to pin it: pinned; or where it lands on a pinned twin (CareLink rewrote
         /// its stamp); or the first clock that puts it after the last answer and not on another reading's slot; or the
@@ -681,12 +715,11 @@ public enum CareLink {
         for case let s as [String: Any] in p["sgs"] as? [Any] ?? [] {
             guard let t0 = naive(text(s["timestamp"]) ?? text(s["datetime"])) else { continue }
             window.append(t0 + offset)
-            guard let sg = number(s["sg"]), sg > 0 else { continue }
-            let mgdl = Int(sg)
+            guard let mgdl = glucose(s) else { continue }
             let key = "SG|\(t0)|\(mgdl)"  // card-ok: a pin's key, never shown
-            guard let got = place(key, t0, "SG", mgdl, pinnedSg, taken: true, top: newest) else {
+            guard let got = place(key, t0, "SG", mgdl, pinnedSg, taken: true, top: latest) else {
                 // newer than the newest on every clock known: a clock this answer can't tell
-                if offsets.allSatisfy({ t0 + $0 > newest }) { cut = max(cut, limit) }
+                if offsets.allSatisfy({ t0 + $0 > latest }) { cut = max(cut, limit) }
                 continue
             }
             placed.append(Placed(t: got.t, key: key, was: pins[key] != nil, t0: t0, mgdl: mgdl))
@@ -707,17 +740,10 @@ public enum CareLink {
         for x in placed {
             if !x.was && x.t <= cut { continue }
             newPins[x.key] = x.t
-            var mgdl = x.mgdl
-            var r = !blank && x.t0 == lastT && (40...400).contains(mgdl) ? rate : nil
-            if mgdl < 40 {
-                mgdl = 39
-                r = nil
-            } else if mgdl > 400 {
-                mgdl = 401
-                r = nil
-            }
+            let measured = !GlucoseRange.isLo(x.mgdl) && !GlucoseRange.isHi(x.mgdl)
+            let r = !blank && x.t0 == lastT && measured ? rate : nil
             if readings[x.t] == nil {
-                readings[x.t] = Reading(t: Date(timeIntervalSince1970: TimeInterval(x.t)), mgdl: mgdl, sensorRate: r)
+                readings[x.t] = Reading(t: Date(timeIntervalSince1970: TimeInterval(x.t)), mgdl: x.mgdl, sensorRate: r)
             }
         }
         var treatments: [String: CareLinkTreatment] = [:]
@@ -833,7 +859,8 @@ public enum CareLink {
             anchors.append(CareLinkAnchor(offset: offset, last: lastUpload))
         }
         let state: CareLinkSensorState? = text(p["sensorState"]).flatMap { s in
-            s.isEmpty ? nil : sensorStates[s] ?? .message
+            // beyond what it can measure, the sensor reads
+            s.isEmpty ? nil : sensorStates[s] ?? (limitOf(s) != nil ? .active : .message)
         }
         var sensor: CareLinkSensor?
         let leftMin = int(p["sensorDurationMinutes"]).flatMap { $0 >= 0 ? $0 : nil }

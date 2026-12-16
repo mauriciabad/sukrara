@@ -1676,6 +1676,9 @@ in a test run; the owner's one real sign-in is separate).
       up; `sensor=ended` → *Sensor ended* names the pump.
 - [ ] `/_fake?offline=1` → after a few minutes *Nothing new from CareLink since HH:MM: MiniMed Mobile hasn't
       uploaded…* (never a 0 mg/dL), `offline=0` → the gap backfills, no duplicate on the chart.
+- [ ] `/_fake?limit=lo` (below 40 from now on, sent as the real one: no number, only the state) → *LO* on the card and
+      the very low alert at the next read, its repeats while it lasts; `limit=hi` → *HI* and extremely high; `limit=none`
+      → numbers again. Never *Nothing new from CareLink*.
 - [ ] `/_fake?signedout=1` → *CareLink signed Sukrara out…* (panel *Sign In Again…*, Settings *Sign In Again*) →
       signing in reads on; `rotate=reuse` the same; `upgrade=1` → *CareLink stopped answering Sukrara…*; `down=1` →
       *No answer from CareLink*, back by itself; Wi-Fi off → *No internet*, catches up.

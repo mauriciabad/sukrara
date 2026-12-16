@@ -341,6 +341,54 @@ object CareLinkParse {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    private val LIMIT = Regex("SG_(BELOW|ABOVE)_[0-9]+_MGDL")
+
+    /**
+     * The sensor's LO or HI when that is what a `sensorState` says (`SG_BELOW_40_MGDL`, `SG_ABOVE_400_MGDL`; an older
+     * pump's `SG_BELOW_50_MGDL`), else null.
+     */
+    private fun limitOf(state: String?): Int? =
+        LIMIT.matchEntire(state.orEmpty())?.let { if (it.groupValues[1] == "BELOW") GlucoseRange.LO else GlucoseRange.HI }
+
+    /**
+     * An `sgs` entry's mg/dL ([GlucoseRange.LO], [GlucoseRange.HI]), null = no reading: its number, else what its
+     * `sensorState` says. Below 40 and above 400 come without a number: `sg` 0 and the state.
+     */
+    private fun glucose(s: JsonObject): Int? =
+        s.double("sg")?.takeIf { it > 0 }?.let {
+            when {
+                it < GlucoseRange.FLOOR -> GlucoseRange.LO
+                it > GlucoseRange.CEILING -> GlucoseRange.HI
+                else -> it.toInt()
+            }
+        } ?: limitOf(s.text("sensorState"))
+
+    private fun stamped(s: JsonObject): Long? = naive(s.text("timestamp") ?: s.text("datetime"))
+
+    /**
+     * The stamp and mg/dL of the pump's newest reading, null = none: `lastSG`; where the answer's own `sensorState` says
+     * LO or HI, that at `lastSG`'s time, or the last `sgs` entry that says so when it is newer.
+     */
+    private fun newest(p: JsonObject): Pair<Long, Int>? {
+        val last = p["lastSG"] as? JsonObject ?: JsonObject(emptyMap())
+        var t = stamped(last)
+        val now = limitOf(p.text("sensorState"))
+        var v = glucose(last) ?: now
+        if (now != null) {
+            val said =
+                (p["sgs"] as? JsonArray)
+                    .orEmpty()
+                    .mapNotNull { it as? JsonObject }
+                    .lastOrNull { glucose(it) == now && stamped(it) != null }
+                    ?.let(::stamped)
+            if (said != null && (t == null || said > t)) {
+                t = said
+                v = now
+            }
+        }
+        return if (t != null && v != null) t to v else null
+    }
+
     /** Discovery's address: the region's own cloud (`us` = Medtronic's US one, else the EU one). */
     fun discoverUrl(us: Boolean): String =
         "https://clcloud.minimed.${if (us) "com" else "eu"}/connect/carepartner/v13/discover/android/$DISCOVER_VERSION"
@@ -637,9 +685,8 @@ object CareLinkParse {
             val x = Pinned(f[0], f.getOrNull(2)?.toLongOrNull() ?: continue, v)
             if (f[0] == "SG") pinnedSg += x else pinnedMk += x
         }
-        val last = p["lastSG"] as? JsonObject ?: JsonObject(emptyMap())
-        val lastT = naive(last.text("timestamp") ?: last.text("datetime"))
-        val blank = (last.double("sg") ?: 0.0) == 0.0 || lastT == null
+        val lastT = newest(p)?.first
+        val blank = lastT == null
         // no reading is newer than lastSG (the pump's newest, on its clock now)
         val newest = if (blank || lastT == null) limit else minOf(limit, lastT + offset + SAME_ENTRY_S)
 
@@ -701,8 +748,7 @@ object CareLinkParse {
             val s = e as? JsonObject ?: return@forEach
             val t0 = naive(s.text("timestamp") ?: s.text("datetime")) ?: return@forEach
             window += t0 + offset
-            val sg = s.double("sg")?.takeIf { it > 0 } ?: return@forEach
-            val mgdl = sg.toInt()
+            val mgdl = glucose(s) ?: return@forEach
             val key = "SG|$t0|$mgdl"
             val got = place(key, t0, "SG", mgdl.toLong(), pinnedSg, true, newest)
             if (got == null) {
@@ -730,16 +776,8 @@ object CareLinkParse {
         for (x in placed) {
             if (!x.was && x.t <= cut) continue
             newPins[x.key] = x.t
-            var mgdl = x.mgdl
-            var r = if (!blank && x.t0 == lastT && mgdl in GlucoseRange.FLOOR..GlucoseRange.CEILING) rate else null
-            if (mgdl < GlucoseRange.FLOOR) {
-                mgdl = GlucoseRange.LO
-                r = null
-            } else if (mgdl > GlucoseRange.CEILING) {
-                mgdl = GlucoseRange.HI
-                r = null
-            }
-            if (x.t !in readings) readings[x.t] = Reading(java.time.Instant.ofEpochSecond(x.t), mgdl, r, SourceId.CareLink)
+            val r = if (!blank && x.t0 == lastT && x.mgdl in GlucoseRange.FLOOR..GlucoseRange.CEILING) rate else null
+            if (x.t !in readings) readings[x.t] = Reading(java.time.Instant.ofEpochSecond(x.t), x.mgdl, r, SourceId.CareLink)
         }
         val treatments = LinkedHashMap<String, CareLinkTreatment>()
         val doses = LinkedHashMap<Pair<Long, Boolean>, AutoDose>()
@@ -879,12 +917,13 @@ object CareLinkParse {
         }
         val state =
             p.text("sensorState")?.takeIf { it.isNotEmpty() }?.let { s ->
-                if (s in
-                    SENSOR_STATES
-                ) {
-                    SENSOR_STATES[s]
-                } else {
-                    CareLinkSensorState.Message
+                when {
+                    s in SENSOR_STATES -> SENSOR_STATES[s]
+
+                    // it reads, beyond what it can measure
+                    limitOf(s) != null -> CareLinkSensorState.Active
+
+                    else -> CareLinkSensorState.Message
                 }
             }
         val leftMin = p.long("sensorDurationMinutes")?.takeIf { it >= 0 }

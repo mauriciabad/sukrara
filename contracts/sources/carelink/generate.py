@@ -495,6 +495,40 @@ def r1000(x):
     return int(math.floor(x * 1000 + 0.5))
 
 
+LIMIT = re.compile(r"SG_(BELOW|ABOVE)_[0-9]+_MGDL")
+
+
+def limit_of(state):
+    """The sensor's LO (39) or HI (401) when that is what a sensorState says (SG_BELOW_40_MGDL, SG_ABOVE_400_MGDL; an
+    older pump's SG_BELOW_50_MGDL), else None."""
+    m = LIMIT.fullmatch(state) if isinstance(state, str) else None
+    return (39 if m.group(1) == "BELOW" else 401) if m else None
+
+
+def glucose_of(s):
+    """An sgs entry's mg/dL (LO 39, HI 401), None = no reading: its number, else what its sensorState says. Below 40 and
+    above 400 come without a number: sg 0 and the state."""
+    sg = s.get("sg")
+    if isinstance(sg, (int, float)) and not isinstance(sg, bool) and sg > 0:
+        return 39 if sg < 40 else 401 if sg > 400 else int(sg)
+    return limit_of(s.get("sensorState"))
+
+
+def newest_of(p):
+    """The pump's newest reading as (its stamp read as UTC, mg/dL), (None, None) = none: lastSG; where the answer's own
+    sensorState says LO or HI, that at lastSG's time, or the last sgs entry that says so when it is newer."""
+    last = p.get("lastSG") or {}
+    t, v = naive(last.get("timestamp") or last.get("datetime")), glucose_of(last)
+    now = limit_of(p.get("sensorState"))
+    if now is not None:
+        v = v if v is not None else now
+        said = [x for x in (naive(s.get("timestamp") or s.get("datetime")) for s in p.get("sgs") or []
+                            if glucose_of(s) == now) if x is not None]
+        if said and (t is None or said[-1] > t):
+            t, v = said[-1], now
+    return (t, v) if t is not None and v is not None else (None, None)
+
+
 def zone_diff(p, conduit_offset, server):
     """How far the pump's clock is from the phone's (s): the pump's own clock at its last status
     (medicalDeviceTime, ms of its local time read as UTC; else activeInsulin.datetime) against the server time that
@@ -545,9 +579,8 @@ def parse(payload, prev_sensor=None, clocks=None):
     # after it), tried newest first
     offsets = [offset] + [o for o, _ in reversed(anchors) if o != offset]
     offsets = [o for i, o in enumerate(offsets) if o not in offsets[:i]]
-    last = p.get("lastSG") or {}
-    last_t = naive(last.get("timestamp") or last.get("datetime"))
-    blank = not last.get("sg") or last_t is None
+    last_t, _ = newest_of(p)
+    blank = last_t is None
     # no reading is newer than lastSG (the pump's newest, on its clock now)
     newest = limit if blank else min(limit, last_t + offset + SAME_ENTRY_S)
     since = anchors[-1][1] - SINCE_SLACK_S if anchors else None
@@ -602,10 +635,9 @@ def parse(payload, prev_sensor=None, clocks=None):
         if t0 is None:
             continue
         window.append(t0 + offset)
-        sg = s.get("sg")
-        if not isinstance(sg, (int, float)) or isinstance(sg, bool) or sg <= 0:
+        mgdl = glucose_of(s)
+        if mgdl is None:
             continue
-        mgdl = int(sg)
         key = f"SG|{t0}|{mgdl}"
         got = place(key, t0, "SG", mgdl, pinned_sg, True, newest)
         if got is None:
@@ -630,10 +662,6 @@ def parse(payload, prev_sensor=None, clocks=None):
             continue
         new_pins[key] = t
         r = rate if (not blank and t0 == last_t and 40 <= mgdl <= 400) else None
-        if mgdl < 40:
-            mgdl, r = 39, None
-        elif mgdl > 400:
-            mgdl, r = 401, None
         if t not in readings:
             readings[t] = [t, mgdl, r]
     readings = [readings[t] for t in sorted(readings)]
@@ -758,6 +786,8 @@ def parse(payload, prev_sensor=None, clocks=None):
         kept_anchors.append([offset, last_upload])
     kept_anchors = kept_anchors[-ANCHORS_MAX:]
     state = SENSOR.get(p.get("sensorState"), "message") if p.get("sensorState") else None
+    if limit_of(p.get("sensorState")) is not None:
+        state = "active"  # the sensor reads, beyond what it can measure
     left_min = p.get("sensorDurationMinutes")
     left_h = p.get("sensorDurationHours")
     sensor = None
@@ -897,7 +927,7 @@ disp = []
 def Y(name, body, prev=None, check=None, pins=None):
     got = parse(body, prev, {"pins": pins} if pins else None)
     if check:
-        check(got)
+        assert check(got) is not False, (name, got)
     case = {"name": name, "previousSensor": prev, "payload": body,
             "expect": {k: v for k, v in got.items() if k != "clocks"}}
     if pins:
@@ -929,6 +959,50 @@ Y("LO and HI: below 40 and above 400", payload(n=2, extra={"sgs": [
     {"sg": 402, "timestamp": stamp(GRID + TZ), "sensorState": "NO_ERROR_MESSAGE", "isBackfill": False}],
     "lastSG": {"sg": 402, "timestamp": stamp(GRID + TZ)}}),
   check=lambda g: [r[1] for r in g["readings"]] == [39, 401] and g["readings"][-1][2] is None)
+
+
+def beyond(state, n, last=None):
+    """payload() whose newest `n` readings are beyond what the sensor measures, as CareLink sends them (a public 780G
+    answer, 2025-08: five entries of sg 0 and SG_BELOW_40_MGDL between 50 and 53); `last` = another lastSG."""
+    body = payload(markers=BOLUS_EARLY)
+    pd = body["patientData"]
+    for s in pd["sgs"][len(pd["sgs"]) - n:]:
+        s.update(sg=0, sensorState=state)
+    pd["lastSG"] = last or dict(pd["sgs"][-1])
+    pd["sensorState"] = state
+    return body
+
+
+BOLUS_EARLY = [mk("INSULIN", GRID - 3000, activationType="MANUAL", programmedFastAmount="1.0", deliveredFastAmount="1.0",
+                  completed=True)]
+
+
+def last4(g):
+    return [r[1:] for r in g["readings"][-4:]]
+
+
+Y("below 40: CareLink sends no number, sg 0 and the state: LO, each of them, the newest too; the pump's data stays",
+  beyond("SG_BELOW_40_MGDL", 3),
+  check=lambda g: last4(g) == [[124, None], [39, None], [39, None], [39, None]] and g["readings"][-1][0] == GRID
+  and not g["blank"] and g["sensorState"] == "active" and g["pump"]["iob"] == 1.25 and len(g["treatments"]) == 1)
+Y("above 400: HI the same way", beyond("SG_ABOVE_400_MGDL", 2),
+  check=lambda g: last4(g)[-2:] == [[401, None], [401, None]] and not g["blank"])
+Y("an older pump's limit, below 50: LO too, never a number", beyond("SG_BELOW_50_MGDL", 1),
+  check=lambda g: last4(g)[-1] == [39, None])
+Y("below 40, lastSG without a state or a time: the answer's own state and the last entry that says it",
+  beyond("SG_BELOW_40_MGDL", 2, last={"sg": 0}),
+  check=lambda g: g["readings"][-1] == [GRID, 39, None] and not g["blank"])
+Y("below 40, lastSG still the last number before: the newer entries are read", beyond(
+    "SG_BELOW_40_MGDL", 2, last={"sg": 127, "timestamp": stamp(GRID - 600 + TZ), "sensorState": "NO_ERROR_MESSAGE"}),
+  check=lambda g: last4(g) == [[124, None], [127, None], [39, None], [39, None]])
+Y("no number for another reason (no signal, calibration, an update…): no reading, never LO", beyond("NO_SENSOR_SIGNAL", 2),
+  check=lambda g: g["blank"] and g["readings"][-1][1] == 127)
+Y("back above 40: the number, with the pump's arrow", payload(extra={"sgs": [
+    {"sg": 50, "timestamp": stamp(GRID - 600 + TZ), "sensorState": "NO_ERROR_MESSAGE"},
+    {"sg": 0, "timestamp": stamp(GRID - 300 + TZ), "sensorState": "SG_BELOW_40_MGDL"},
+    {"sg": 53, "timestamp": stamp(GRID + TZ), "sensorState": "NO_ERROR_MESSAGE"}],
+    "lastSG": {"sg": 53, "timestamp": stamp(GRID + TZ)}}),
+  check=lambda g: [r[1:] for r in g["readings"]] == [[50, None], [39, None], [53, 1.5]])
 Y("manual boluses and meals: read-only treatments; automatic doses and other markers skipped (D4)", payload(markers=[
     mk("INSULIN", GRID - 3000, insulinType="UNKNOWN", activationType="RECOMMENDED", programmedFastAmount="6.5",
        deliveredFastAmount="6.5", completed=True),
@@ -1043,9 +1117,11 @@ dump("display.json", {
         "<mg/dL>' / '<type>|<naive>|<amount x 1000>' -> the time it was first given: kept), 'anchors' ([offset, the last",
         "upload it held for]: a new stamp goes on the clock now, else an earlier one if that puts it after the last",
         "answer, 600 s slack), 'ambiguousUntil' (nothing not pinned is placed up to it). No reading after lastSG, no",
-        "entry more than 300 s after the upload. 'readings' = [t, mg/dL, rate] from 'sgs' (sg 0 or missing = no reading,",
-        "never 0 mg/dL; < 40 -> LO 39, > 400 -> HI 401, no rate), sorted; the rate (mg/dL/min, D3) only on the reading at",
-        "lastSG's time, from 'lastSGTrend' ('trends'; unknown = none). 'blank' = lastSG has no sg or no time (MiniMed",
+        "entry more than 300 s after the upload. 'readings' = [t, mg/dL, rate] from 'sgs' (< 40 -> LO 39, > 400 -> HI",
+        "401, no rate; CareLink sends those as sg 0 and a 'sensorState' SG_BELOW_40_MGDL / SG_ABOVE_400_MGDL (any limit), so",
+        "the state is read where there is no number; any other sg 0 or missing = no reading, never 0 mg/dL), sorted; the rate (mg/dL/min, D3) only on the reading at",
+        "lastSG's time, from 'lastSGTrend' ('trends'; unknown = none). 'blank' = no newest reading: lastSG has neither number nor limit, and",
+        "the answer's own 'sensorState' is no limit (with one, the last sgs entry that says it is the newest) (MiniMed",
         "Mobile can't upload: the phone offline, the pump or sensor out of range): health noNewReadings since",
         "'lastUpload' (the server time of the conduit's last upload, s); no sensor and no pump snapshot from it (its",
         "zeros mean nothing). 'sensor': the time left = sensorDurationMinutes, else sensorDurationHours (E5: confirm",
