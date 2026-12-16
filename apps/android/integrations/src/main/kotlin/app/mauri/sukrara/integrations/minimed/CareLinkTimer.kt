@@ -47,7 +47,10 @@ internal class CareLinkTimer(
     }
 
     /** A new sign-in ends the old one's wait. */
-    fun release() = synchronized(this) { holdS = 0L }
+    fun release() {
+        synchronized(this) { holdS = 0L }
+        poke.trySend(Unit)
+    }
 
     /** The notification showed a new reading at [atS]: CareLink has it, and the pump's doses, a moment later. */
     fun news(atS: Long) {
@@ -78,6 +81,14 @@ internal class CareLinkTimer(
         plannedS = at
         alarm(at)
         return true
+    }
+
+    /** Returns once a 429's wait is over (at once without one): the channel starting again never asks inside it. */
+    suspend fun held() {
+        val until = synchronized(this) { holdS.also { if (it > nowS()) alarm(it) } }
+        while (synchronized(this) { holdS } > nowS()) {
+            withTimeoutOrNull(minOf(until - nowS(), TICK_MS / 1000).coerceAtLeast(1) * 1000) { poke.receive() }
+        }
     }
 
     /** A round starts. */

@@ -395,6 +395,8 @@ class CareLinkChannel(
         var failures = 0
         var margin = CareLinkPoll.MARGIN_S
         var first = true
+        // a setting changed or the person picked again inside a 429's wait: it still stands
+        timer.held()
         while (true) {
             timer.asking()
             val before = store.data.first().newestS

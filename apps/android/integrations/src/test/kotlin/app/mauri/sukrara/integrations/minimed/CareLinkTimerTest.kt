@@ -155,6 +155,37 @@ class CareLinkTimerTest {
         }
 
     @Test
+    fun `a channel started again inside a 429's wait waits it out, a new sign-in ends it`() =
+        runTest {
+            val first = backgroundScope.launch { loop { CareLinkPoll.Outcome.RateLimited } }
+            runCurrent()
+            first.cancel()
+            timer.stop()
+            var started = 0L
+            backgroundScope.launch {
+                timer.held()
+                started = nowS()
+            }
+            awake(120)
+            assertEquals(0L, started)
+            assertEquals(start + CareLinkPoll.RATE_LIMITED_MIN_S, alarm)
+            awake(490)
+            assertEquals(start + CareLinkPoll.RATE_LIMITED_MIN_S, started)
+            timer.asking()
+            timer.asked(CareLinkPoll.Outcome.RateLimited, nowS() + 600, null)
+            var again = false
+            backgroundScope.launch {
+                timer.held()
+                again = true
+            }
+            runCurrent()
+            assertEquals(false, again)
+            timer.release()
+            runCurrent()
+            assertEquals(true, again)
+        }
+
+    @Test
     fun `stopping leaves no alarm`() =
         runTest {
             val job = backgroundScope.launch { loop() }
