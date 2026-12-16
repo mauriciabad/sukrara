@@ -25,6 +25,7 @@ import app.mauri.sukrara.designsystem.banner.BannerSlot
 import app.mauri.sukrara.designsystem.banner.updateBanner
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
+import app.mauri.sukrara.designsystem.opensOneOf
 import app.mauri.sukrara.designsystem.rows.ActionButtonsRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
@@ -482,7 +483,7 @@ class GarminViewModel(
         return start(Intent(Intent.ACTION_VIEW, Uri.parse(watchApp.storeUrl(language))))
     }
 
-    private fun start(i: Intent) = runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    private fun start(i: Intent) = app.opensOneOf(i)
 }
 
 class GarminActions(

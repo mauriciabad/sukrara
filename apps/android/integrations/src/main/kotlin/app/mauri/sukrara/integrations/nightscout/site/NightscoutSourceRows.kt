@@ -21,6 +21,7 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.openWeb
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
@@ -128,7 +129,7 @@ fun NightscoutSourceRows(
         if (view.root.isNotEmpty()) {
             NavigationRow(
                 stringResource(R.string.in_nss_open),
-                { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(view.root))) } },
+                { context.openWeb(view.root) },
                 summary = stringResource(R.string.in_nss_open_summary),
                 icon = DsR.drawable.ds_ic_open_in_new,
             )

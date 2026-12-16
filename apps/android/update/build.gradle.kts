@@ -14,6 +14,7 @@ plugins {
 dependencies {
     api(project(":core:model"))
     implementation(project(":core:data"))
+    implementation(project(":core:designsystem"))
     implementation(libs.androidx.work.runtime)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)

@@ -22,6 +22,7 @@ import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeDefaults
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.Reveal
+import app.mauri.sukrara.designsystem.opensOneOf
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import java.net.URLEncoder
 
@@ -91,11 +92,12 @@ internal fun UntestedSensorCard(family: String?) {
                 NoticeAction(stringResource(R.string.home_send_feedback), {
                     haptics.tick()
                     val url = SensorFeedback.issueUrl(name, SensorFeedback.Device.of(context))
-                    runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    if (!context.opensOneOf(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(url)),
                         )
-                    }.onFailure { Toast.makeText(context, noBrowser, Toast.LENGTH_LONG).show() }
+                    ) {
+                        Toast.makeText(context, noBrowser, Toast.LENGTH_LONG).show()
+                    }
                 }),
         )
     }

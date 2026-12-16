@@ -32,6 +32,7 @@ import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.notification.GlucoseNotificationChoice
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.designsystem.rows.FooterText
@@ -229,7 +230,7 @@ fun Context.openLiveUpdateSettings() {
         Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { startActivity(intent) }
+    openPage(intent)
 }
 
 /**
@@ -244,7 +245,7 @@ fun Context.openGlucoseChannelSettings() {
         } else {
             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, GlucoseNotificationChannel.ID)
         }.putExtra(Settings.EXTRA_APP_PACKAGE, packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { startActivity(intent) }
+    openPage(intent)
 }
 
 /**

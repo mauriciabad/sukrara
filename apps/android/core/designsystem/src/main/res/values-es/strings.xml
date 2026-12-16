@@ -440,4 +440,5 @@
     <string name="ds_rings_effect_quiet">Sukrara muestra las bajadas, las subidas y los cambios rápidos sin sonido. Muy baja, extremadamente alta y sin datos siguen sonando como las configuraste. Quienes te siguen reciben todas las alertas.</string>
     <string name="ds_rings_not_chosen">Sin elegir</string>
     <string name="ds_rings_kind_silent">Sin sonido (fuentes de alertas)</string>
+    <string name="ds_no_page">Este teléfono no puede abrir esa pantalla</string>
 </resources>

@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.model.PenSessionStatus
 import app.mauri.sukrara.core.model.PenTaps
 import app.mauri.sukrara.core.model.PenTypedBy
 import app.mauri.sukrara.core.model.PensPort
+import app.mauri.sukrara.designsystem.opensOneOf
 import app.mauri.sukrara.pen.engine.Ledger
 import app.mauri.sukrara.pen.engine.PdDose
 import app.mauri.sukrara.pen.engine.PenEngine
@@ -272,13 +273,7 @@ class PensPortImpl(
         start(module.notices.readChannelSettings())
     }
 
-    private fun start(i: Intent): Boolean =
-        try {
-            context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        }
+    private fun start(i: Intent): Boolean = context.opensOneOf(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
     companion object {
         private val STATUS =

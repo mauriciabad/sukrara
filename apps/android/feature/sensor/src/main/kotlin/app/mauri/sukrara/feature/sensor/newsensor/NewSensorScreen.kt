@@ -72,6 +72,7 @@ import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.motion.Swap
 import app.mauri.sukrara.designsystem.nfc.DefaultAntenna
 import app.mauri.sukrara.designsystem.nfc.antennaSpot
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.feature.sensor.R
 import app.mauri.sukrara.feature.sensor.StopAppSteps
 import app.mauri.sukrara.feature.sensor.rememberOpenAppInfo
@@ -188,11 +189,11 @@ fun NewSensorRoute(
             }
 
             NewSensorAction.NfcSettings -> {
-                context.open(Intent(Settings.ACTION_NFC_SETTINGS))
+                context.openPage(Intent(Settings.ACTION_NFC_SETTINGS))
             }
 
             NewSensorAction.BluetoothSettings -> {
-                context.open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                context.openPage(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             }
 
             NewSensorAction.AllowBluetooth -> {
@@ -204,7 +205,7 @@ fun NewSensorRoute(
             }
 
             NewSensorAction.AppSettings -> {
-                context.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                context.openPage(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             }
 
             NewSensorAction.Continue, NewSensorAction.NotNow, NewSensorAction.TakeOver -> {
@@ -535,13 +536,5 @@ private fun Actions(
                 else -> OutlinedButton({ onAction(action) }, wide, enabled = on) { text() }
             }
         }
-    }
-}
-
-private fun Context.open(intent: Intent) {
-    try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        // a phone without that settings page: the step stays, with its other ways out
     }
 }

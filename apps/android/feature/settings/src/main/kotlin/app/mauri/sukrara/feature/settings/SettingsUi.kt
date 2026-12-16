@@ -40,6 +40,8 @@ import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeDefaults
 import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
+import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.openWeb
 import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
@@ -266,12 +268,12 @@ fun clockTime(
 
 /** Opens a web page in the browser. */
 fun Context.openUrl(url: String) {
-    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    openWeb(url)
 }
 
 /** Opens this app's notification settings (where every alert channel's sound and Do Not Disturb override live). */
 fun Context.openNotificationSettings() {
-    startActivity(
+    openPage(
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

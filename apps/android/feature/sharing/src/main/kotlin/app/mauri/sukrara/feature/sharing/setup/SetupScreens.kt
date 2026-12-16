@@ -81,6 +81,7 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.PageBackHandler
 import app.mauri.sukrara.designsystem.notification.GlucoseNotificationChoice
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
 import app.mauri.sukrara.designsystem.root.accessStep
 import app.mauri.sukrara.designsystem.rows.DndChoice
@@ -1045,7 +1046,7 @@ private fun ColumnScope.PumpStep(
             u.rings,
             actions.setRing,
             rememberPumpApp(),
-            onOpenApp = { runCatching { context.startActivity(PumpApps.notificationSettings(it.pkg)) } },
+            onOpenApp = { context.openPage(PumpApps.notificationSettings(it.pkg)) },
             title = null,
         )
         StepButtons(stringResource(R.string.sh_setup_continue), actions.completePump, enabled = !u.busy)
@@ -1203,7 +1204,7 @@ private fun UpdatesPoint(
     }
 }
 
-/** Opens [intent] if anything can handle it (a settings page some phones lack). */
+/** [openPage]: a page some phones lack. */
 internal fun android.content.Context.startSafely(intent: Intent) {
-    runCatching { startActivity(intent) }
+    openPage(intent)
 }

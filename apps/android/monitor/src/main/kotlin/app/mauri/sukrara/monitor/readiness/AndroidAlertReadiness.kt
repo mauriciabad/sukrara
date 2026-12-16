@@ -33,6 +33,7 @@ import app.mauri.sukrara.core.model.QuietWarning
 import app.mauri.sukrara.core.model.SoundTest
 import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.model.keptReading
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.monitor.alerts.AlertCategory
 import app.mauri.sukrara.monitor.alerts.AlertChannels
 import app.mauri.sukrara.monitor.notify.Channels
@@ -142,7 +143,7 @@ class AndroidAlertReadiness(
     override fun letThroughDnd(through: Boolean) {
         if (through && !nm.isNotificationPolicyAccessGranted) {
             throughAsked = true
-            start(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) || start(appNotificationSettings())
+            start(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), appNotificationSettings())
             return
         }
         throughAsked = false
@@ -193,8 +194,8 @@ class AndroidAlertReadiness(
 
                 // *Vibrate only when unlocked* is on Android's cooldown page (no public action: then the notifications page)
                 AlertRequirement.SoundWhenUnlocked -> {
-                    if (NotificationCooldown.PAGES.any(::start)) return
-                    appNotificationSettings()
+                    start(*NotificationCooldown.PAGES.toTypedArray(), appNotificationSettings())
+                    return
                 }
 
                 // a silenced channel: its page (importance, sound)
@@ -212,7 +213,7 @@ class AndroidAlertReadiness(
                     }
                 }
             }
-        start(intent) || start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+        start(intent, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
     }
 
     private data class Inputs(
@@ -397,16 +398,14 @@ class AndroidAlertReadiness(
 
     // a task of its own: Back / the dialog's answer returns to Sukrara, never to a Settings page another app left open
     // in Settings' task (the field test, 2026-12-12); it leaves Recents when it closes
-    private fun start(intent: Intent): Boolean =
-        try {
-            ctx.startActivity(
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+    private fun start(vararg pages: Intent): Boolean {
+        for (p in pages) {
+            p.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK,
             )
-            true
-        } catch (e: ActivityNotFoundException) {
-            Log.w("Sukrara.readiness", "no screen for ${intent.action}: ${e.javaClass.simpleName}")
-            false
         }
+        return ctx.openPage(*pages)
+    }
 
     internal companion object {
         const val STOP_AFTER_MS = 5_000L

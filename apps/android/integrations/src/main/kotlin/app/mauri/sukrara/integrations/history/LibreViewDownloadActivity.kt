@@ -67,6 +67,7 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.motion.Swap
+import app.mauri.sukrara.designsystem.openWeb
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.integrations.R
 import kotlinx.coroutines.Dispatchers
@@ -679,5 +680,5 @@ private fun open(
     context: Context,
     url: String,
 ) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    context.openWeb(url)
 }

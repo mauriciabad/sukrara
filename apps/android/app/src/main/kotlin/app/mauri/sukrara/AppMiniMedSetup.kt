@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.storage.SettingsRepository
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.feature.sharing.setup.MiniMedScreen
 import app.mauri.sukrara.feature.sharing.setup.MiniMedSetup
 import app.mauri.sukrara.feature.sharing.setup.MiniMedSetupPort
@@ -99,9 +100,7 @@ class AppMiniMedSetup(
             }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         intent ?: return
         // the access page may be missing on some phones: every app's list instead
-        if (runCatching { context.startActivity(intent) }.isFailure && screen == MiniMedScreen.Access) {
-            runCatching { context.startActivity(phone.access.list()) }
-        }
+        if (screen == MiniMedScreen.Access) context.openPage(intent, phone.access.list()) else context.openPage(intent)
     }
 
     override suspend fun setCareLinkOnly(on: Boolean) = storeCareLinkOnly(on)
@@ -119,6 +118,6 @@ internal object MiniMedScreens {
         context: Context,
         intent: Intent,
     ) {
-        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        context.openPage(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

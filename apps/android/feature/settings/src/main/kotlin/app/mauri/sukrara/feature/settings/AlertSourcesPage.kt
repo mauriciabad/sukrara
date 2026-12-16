@@ -11,6 +11,7 @@ import app.mauri.sukrara.designsystem.alerts.AlertSourcesChoice
 import app.mauri.sukrara.designsystem.alerts.PumpApp
 import app.mauri.sukrara.designsystem.alerts.PumpApps
 import app.mauri.sukrara.designsystem.alerts.rememberPumpApp
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -33,7 +34,7 @@ fun AlertSourcesContent(
             ui.settings.rings,
             { r, on -> edit { it.copy(rings = if (on) it.rings + r else it.rings - r) } },
             app,
-            onOpenApp = { runCatching { context.startActivity(PumpApps.notificationSettings(it.pkg)) } },
+            onOpenApp = { context.openPage(PumpApps.notificationSettings(it.pkg)) },
         )
     }
 }

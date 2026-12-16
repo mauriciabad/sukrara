@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.mauri.sukrara.designsystem.appInfo
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.share.ble.NearbyStatus
@@ -58,9 +60,7 @@ fun ColumnScope.NearbyFixRow(
                 summary = stringResource(R.string.sh_nearby_allow_summary),
                 onClick = {
                     if (refused) {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                        )
+                        context.openPage(context.appInfo())
                     } else {
                         ask.launch(permissions.toTypedArray())
                     }
@@ -71,7 +71,7 @@ fun ColumnScope.NearbyFixRow(
         NearbyStatus.BluetoothOff -> {
             NavigationRow(
                 title = stringResource(R.string.sh_nearby_turn_on),
-                onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                onClick = { context.openPage(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
             )
         }
 

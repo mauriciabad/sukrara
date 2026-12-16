@@ -42,6 +42,7 @@ import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
@@ -388,7 +389,7 @@ private fun StateNotice(
                 stringResource(R.string.st_sensor_bluetooth_off_text),
                 listOf(
                     stringResource(R.string.st_sensor_open_bluetooth) to
-                        { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                        { context.openPage(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
                 ),
             )
         }

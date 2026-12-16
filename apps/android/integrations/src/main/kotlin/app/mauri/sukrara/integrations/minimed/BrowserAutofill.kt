@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.mauri.sukrara.designsystem.banner.NoticeAction
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.motion.Reveal
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.integrations.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -123,5 +124,5 @@ private fun openSettings(
     context: Context,
     browser: String,
 ) {
-    runCatching { context.startActivity(BrowserAutofill.settings(browser)) }
+    context.openPage(BrowserAutofill.settings(browser))
 }

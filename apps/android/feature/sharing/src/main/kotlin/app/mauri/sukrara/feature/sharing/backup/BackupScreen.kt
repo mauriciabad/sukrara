@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sharing.backup
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
 import android.os.PersistableBundle
@@ -125,7 +124,8 @@ fun BackupScreen(
             try {
                 settings.launch(intent)
                 true
-            } catch (_: ActivityNotFoundException) {
+            } catch (_: RuntimeException) {
+                // missing, or refused (a SecurityException: #315)
                 false
             }
         }

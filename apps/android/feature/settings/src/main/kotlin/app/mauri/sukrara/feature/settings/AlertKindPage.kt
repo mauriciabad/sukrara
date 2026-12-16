@@ -26,6 +26,7 @@ import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.CheckboxRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
@@ -301,7 +302,7 @@ internal fun soundPreview(
 
 /** Opens Android's settings of one notification channel of this app. */
 fun android.content.Context.openChannelSettings(channel: String) {
-    startActivity(
+    openPage(
         android.content
             .Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)

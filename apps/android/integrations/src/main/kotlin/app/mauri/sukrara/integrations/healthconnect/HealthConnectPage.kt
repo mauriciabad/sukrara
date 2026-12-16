@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.healthconnect
 
-import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.designsystem.open
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
@@ -100,15 +101,11 @@ fun HealthConnectPage(
                     when {
                         !on -> viewModel.setOff()
                         viewModel.granted() -> viewModel.onPermission(true)
-                        else -> ask.launch(arrayOf(PlatformHealth.PERMISSION))
+                        else -> ask.open(context, arrayOf(PlatformHealth.PERMISSION))
                     }
                 },
                 openHealthConnect = {
-                    try {
-                        context.startActivity(PlatformHealth.manageIntent(context))
-                    } catch (e: ActivityNotFoundException) {
-                        // Health Connect missing or disabled: the status line already says so
-                    }
+                    context.openPage(*PlatformHealth.managePages(context))
                 },
             ),
             modifier,

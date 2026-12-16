@@ -15,6 +15,8 @@ import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
+import app.mauri.sukrara.designsystem.appInfo
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.integrations.healthconnect.HcStatus
 import app.mauri.sukrara.integrations.healthconnect.PlatformHealth
 import app.mauri.sukrara.integrations.localserver.LanState
@@ -139,18 +141,7 @@ class AppFeatureChecks(
         }
 
     override fun open(feature: BlockedFeature) {
-        val app = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
-        val intent =
-            if (feature == BlockedFeature.HealthConnect) {
-                PlatformHealth.manageIntent(ctx)
-            } else {
-                app
-            }
-        try {
-            ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
-            runCatching { ctx.startActivity(app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }
+        if (feature == BlockedFeature.HealthConnect) ctx.openPage(*PlatformHealth.managePages(ctx)) else ctx.openPage(ctx.appInfo())
     }
 
     override fun turnOff(feature: BlockedFeature) {

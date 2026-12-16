@@ -62,6 +62,8 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
 import app.mauri.sukrara.designsystem.motion.Swap
+import app.mauri.sukrara.designsystem.open
+import app.mauri.sukrara.designsystem.openWeb
 import app.mauri.sukrara.designsystem.rows.ActionRow
 import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.FooterText
@@ -355,7 +357,7 @@ fun ImportPage(
                 openLibreView = openLibreView,
                 openLibreViewBrowser = { open(context, LibreViewWeb.SITE) },
                 openCareLink = { open(context, careLinkSite(Locale.getDefault().country)) },
-                chooseFile = { picker.launch(FILE_TYPES) },
+                chooseFile = { picker.open(context, FILE_TYPES) },
                 signInTandem = { region -> viewModel.beginTandem(region)?.let(tandemPage::launch) },
                 stop = viewModel::stop,
                 dismiss = viewModel::dismiss,
@@ -383,9 +385,7 @@ private fun open(
     context: Context,
     url: String,
 ) {
-    runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+    context.openWeb(url)
 }
 
 /**

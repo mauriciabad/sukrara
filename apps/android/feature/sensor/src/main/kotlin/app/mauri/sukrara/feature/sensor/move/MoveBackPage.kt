@@ -31,6 +31,7 @@ import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
 import app.mauri.sukrara.designsystem.rows.StepRow
 import app.mauri.sukrara.feature.sensor.R
@@ -59,7 +60,7 @@ fun MoveBackRoute(
         onOpenLibreApp =
             ui?.appPackage?.let { pkg ->
                 context.packageManager.getLaunchIntentForPackage(pkg)?.let { intent ->
-                    { runCatching { context.startActivity(intent) } }
+                    { context.openPage(intent) }
                 }
             },
         onSeeHere = onSeeHere,

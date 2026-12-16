@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.open
 import app.mauri.sukrara.designsystem.rows.CardRow
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
@@ -213,8 +214,8 @@ fun ImportExportScreen(
         }
     ImportExportContent(
         SettingsFileActions(
-            export = { exporter.launch(settingsFileName(today())) },
-            import = { importer.launch(arrayOf(MIME, "text/plain", "*/*")) },
+            export = { exporter.open(context, settingsFileName(today())) },
+            import = { importer.open(context, arrayOf(MIME, "text/plain", "*/*")) },
             reset = {
                 scope.launch {
                     withContext(NonCancellable) { port.resetSettings() }

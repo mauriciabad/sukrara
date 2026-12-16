@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.mauri.sukrara.designsystem.appInfo
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.StepRow
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.source.ReaderApps
@@ -116,18 +118,13 @@ fun rememberOtherApps(): List<OtherApp> {
     return apps
 }
 
-/** Android's App info page of [pkg] (Force stop, Uninstall); a phone without it: nothing happens. */
+/** Android's App info page of [pkg] (Force stop, Uninstall); a phone without it says so. */
 @Composable
 fun rememberOpenAppInfo(): (String) -> Unit {
     val context = LocalContext.current
     return remember(context) {
         { pkg: String ->
-            runCatching {
-                context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
+            context.openPage(context.appInfo(pkg))
             Unit
         }
     }

@@ -50,6 +50,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.designsystem.findActivity
 import app.mauri.sukrara.designsystem.motion.ScreenHost
 import app.mauri.sukrara.designsystem.motion.ScreenMotion
+import app.mauri.sukrara.designsystem.openWeb
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -1275,11 +1276,7 @@ private fun updateGarmin(
     val language =
         context.resources.configuration.locales[0]
             .language
-    runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(watchApp.storeUrl(language))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }
+    context.openWeb(watchApp.storeUrl(language))
 }
 
 /**

@@ -454,4 +454,5 @@
     <string name="ds_rings_effect_quiet">Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert.</string>
     <string name="ds_rings_not_chosen">Not chosen</string>
     <string name="ds_rings_kind_silent">Without sound (Alert sources)</string>
+    <string name="ds_no_page">This phone can’t open that screen</string>
 </resources>

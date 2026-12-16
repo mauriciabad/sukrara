@@ -60,7 +60,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.mauri.sukrara.designsystem.appInfo
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.protocol.invite.InviteLink
@@ -207,12 +209,7 @@ internal fun ColumnScope.ScanInvite(
                         ScanState.Denied -> {
                             TextButton(
                                 onClick = {
-                                    ctx.startActivity(
-                                        Intent(
-                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                            Uri.fromParts("package", ctx.packageName, null),
-                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
+                                    ctx.openPage(ctx.appInfo())
                                 },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text(stringResource(R.string.sh_scan_settings)) }

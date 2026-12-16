@@ -4,7 +4,6 @@
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="app_restart_systemui_failed">No se ha podido reiniciar la IU del sistema: %1$s</string>
-    <string name="app_open_failed">Este teléfono no puede abrir esa pantalla</string>
     <string name="app_screen_failed">Esa página ha fallado y Sukrara la ha cerrado. Las lecturas y las alertas siguen.</string>
     <string name="app_mute_sheet_title">Silenciar %1$s</string>
 </resources>

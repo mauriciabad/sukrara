@@ -2916,7 +2916,7 @@ scanned family refused the pairing: wrong ID or PIN) → Pair sensor again (Sett
 readings from the wearer's phone* (last heard …); wearer *No readings from the sensor* (last reading …) → Sensor
 details. Turn on Bluetooth and Date & time settings open the phone's Settings app on a phone without Android's page for
 them; when a home action can open nothing at all (those pages, the treatment window), a short message says *This phone
-can't open that screen* instead of the tap doing nothing (`OpenScreenTest`). The Nearby devices permission and the LibreView sign-in keep *No readings from the sensor*: the alert checklist
+can't open that screen* instead of the tap doing nothing (`OpenScreenTest`). So does every button that opens a page of Android or another app, also one Android refuses (Android 17 keeps Health Connect's permissions page for itself: *Open Health Connect* opens Health Connect): `Context.openPage`, the only way to such a page (`OpenPageTest`). The Nearby devices permission and the LibreView sign-in keep *No readings from the sensor*: the alert checklist
 and Settings › Sensor ask for them.
 
 **One banner slot**, by priority: (0) *Monitoring stopped* (Android stopped the service; shown even while the last value is on screen) → Resume monitoring; (0b) *Your phone's storage is full* / *Sukrara can't save on this phone* (below) → Free up space; (1) *Alerts may not ring* + the alert checklist's first problem (`AlertReadiness`,

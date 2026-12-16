@@ -18,6 +18,8 @@ import app.mauri.sukrara.core.model.UpdateState
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.openWeb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -157,8 +159,7 @@ class UpdateModule(
 
     override fun confirm() {
         val intent = confirmIntent ?: return update()
-        runCatching { ctx.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { ports.log("confirm: ${it.javaClass.simpleName}") }
+        if (!ctx.openPage(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) ports.log("confirm: not opened")
     }
 
     /**
@@ -333,7 +334,7 @@ class UpdateModule(
 
     private fun openPage(url: String) {
         if (!ports.endpoint.isReleasePage(url) && url != ports.endpoint.releasesPage) return
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        ctx.openWeb(url)
     }
 
     /** A screen of Sukrara is in front (Android lets it start the install prompt). */

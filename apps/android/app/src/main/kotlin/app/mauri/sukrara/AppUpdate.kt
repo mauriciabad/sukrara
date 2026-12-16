@@ -6,6 +6,7 @@ package app.mauri.sukrara
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import app.mauri.sukrara.designsystem.openPage
 
 /**
  * *Update Sukrara* wherever another version of a shared format says this phone is the one to update (docs/48 "When
@@ -22,10 +23,8 @@ internal object AppUpdate {
             openAbout()
             return
         }
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
+        context.openPage(
+            Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 }

@@ -16,6 +16,7 @@ import android.health.connect.datatypes.MealType
 import android.health.connect.datatypes.Metadata
 import android.health.connect.datatypes.units.BloodGlucose
 import android.os.OutcomeReceiver
+import app.mauri.sukrara.designsystem.appInfo
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.time.ZoneId
 import kotlin.coroutines.resume
@@ -90,10 +91,20 @@ class PlatformHealth(
         /** Health Connect's own factor (Jetpack's `milligramsPerDeciliter`). */
         private const val MGDL_PER_MMOL = 18.0
 
-        /** Health Connect's page for this app's permissions (allow again, or see what it can write). */
-        fun manageIntent(context: Context): Intent =
-            Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
-                .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        /**
+         * Where the person allows Sukrara again or sees what it can write, best first: Sukrara's own page in Health
+         * Connect, Health Connect itself (Android 17 keeps the first for system apps), App info.
+         */
+        fun managePages(context: Context): Array<Intent> =
+            arrayOf(
+                Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
+                    .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                context.appInfo(),
+            )
+
+        /** Health Connect's first page (Android 14+; `HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS`). */
+        private const val HOME = "android.health.connect.action.HEALTH_HOME_SETTINGS"
     }
 }

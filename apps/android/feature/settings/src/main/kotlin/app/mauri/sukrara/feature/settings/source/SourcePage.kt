@@ -21,6 +21,7 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.DangerRow
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
@@ -218,7 +219,7 @@ fun SourcePageContent(
                 SettingsGroup {
                     NavigationRow(
                         stringResource(R.string.st_sensor_open_juggluco),
-                        { context.startActivity(open) },
+                        { context.openPage(open) },
                         summary = stringResource(R.string.st_source_open_juggluco_summary),
                         leading = { ServiceIcon(Service.Juggluco) },
                     )

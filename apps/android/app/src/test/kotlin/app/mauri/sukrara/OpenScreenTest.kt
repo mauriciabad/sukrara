@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * Home's ways out to another screen (#79: a missing screen was swallowed, the tap did nothing): Bluetooth and date
@@ -61,7 +62,7 @@ class OpenScreenTest {
     @Test fun whenNothingOpensAMessageSaysSo() {
         openSystemScreen(activity, Settings.ACTION_BLUETOOTH_SETTINGS)
         assertNull(started())
-        assertEquals(app.getString(R.string.app_open_failed), ShadowToast.getTextOfLatestToast())
+        assertEquals(app.getString(DsR.string.ds_no_page), ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun ourOwnActionsStayInSukrara() {

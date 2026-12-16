@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
@@ -72,10 +73,9 @@ class Omnipod5ViewModel(
             turn = { on -> viewModelScope.launch { turn(on) } },
             openAccess = {
                 val restricted = source.view.value.restricted
-                runCatching { context.startActivity(if (restricted) access.appInfo() else access.page()) }
-                    .recoverCatching { context.startActivity(access.list()) }
+                context.openPage(if (restricted) access.appInfo() else access.page(), access.list())
             },
-            openOmnipod = { Omnipod5App.open(context)?.let { runCatching { context.startActivity(it) } } },
+            openOmnipod = { Omnipod5App.open(context)?.let { context.openPage(it) } },
             refresh = source::refresh,
         )
 

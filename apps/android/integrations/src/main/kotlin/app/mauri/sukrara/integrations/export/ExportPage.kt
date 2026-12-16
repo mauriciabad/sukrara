@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
+import app.mauri.sukrara.designsystem.open
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -177,7 +178,7 @@ fun ExportPage(
         actions =
             ExportActions(
                 choose = viewModel::choose,
-                save = { d -> saver.launch(viewModel.fileName(d)) },
+                save = { d -> saver.open(context, viewModel.fileName(d)) },
                 share = { d ->
                     scope.launch { viewModel.shareIntent(context, d, chooser).onSuccess(context::startActivity).onFailure { failed() } }
                 },
