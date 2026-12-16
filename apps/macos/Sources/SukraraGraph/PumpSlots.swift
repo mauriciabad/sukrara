@@ -44,10 +44,12 @@ enum PumpSlots {
         _ p: PumpCard, now: Int64, unit: GlucoseUnit, words w: CardWords, names: [OverrideKind: String] = [:]
     ) -> [PumpSlot] {
         guard live(p, now: now) else { return [] }
-        // her own name for a mode (`pump.modeNames`) takes the place of her system's word
+        // her own name for a mode (`pump.modeNames`) takes the place of her system's word and of its value
         return p.states.compactMap { s in
             var s = s
-            if let name = names[s.kind], !name.trimmingCharacters(in: .whitespaces).isEmpty { s.name = name }
+            if let name = names[s.kind], !name.trimmingCharacters(in: .whitespaces).isEmpty {
+                (s.name, s.target, s.percent) = (name, nil, nil)
+            }
             return one(s, p, now: now, unit: unit, w)
         }
     }

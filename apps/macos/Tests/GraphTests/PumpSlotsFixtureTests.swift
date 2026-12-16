@@ -125,6 +125,10 @@ struct PumpSlotsFixtureTests {
         config.pump.scale = PumpScale(auto: false, tipTimes: 0, tipExtra: 1.2)
         if let on = c["status"] as? [String] { config.pump.statuses = PumpLook.statuses(on.joined(separator: ",")) }
         var st = config.cardStyle(graph: nil)
+        st.pumpModeNames = Dictionary(
+            uniqueKeysWithValues: (c["names"] as? [String: String] ?? [:]).map {
+                (OverrideKind(rawValue: $0.key)!, $0.value)
+            })
         st.maxSlots = Int(c.number("count") ?? 3)
         st.words = w
         st.unit = c.string("unit") == "mmol" ? .mmol : .mgdl

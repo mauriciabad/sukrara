@@ -1,5 +1,5 @@
 {
-  "about": "Whose word it is (#315): what each pump calls its auto mode and its mode with less insulin, by model id (or its family's: a model starting with it), and which statuses a source can send beside the glucose (options pumpMetric), by source id. A text names only the connected pump's words; another pump, or none, reads 'Auto mode'. A source that isn't here can send any status its capabilities allow (PumpCaps.liveBolus for bolus and extended). Android: PumpWords (:feature:settings), PumpWordsTest; the Mac's pages take them with #315 step 7.",
+  "about": "Whose word it is (#315): what each pump calls its auto mode and its mode with less insulin, by model id (or its family's: a model starting with it), and which statuses a source can send beside the glucose (options pumpMetric), by source id. `modes`: the modes a person can name (Settings › Insulin pump › Mode names), checked in the pumps' manuals: the pump's own name, its kind (the name a person gives belongs to the kind, pump.modeNames), and which pumps have it (`on`: a model id or its family's, or a source id, `aaps`); Loop's and Trio's presets arrive with the names the person gave them, and CamAPS FX's Boost and Ease-off aren't listed until Sukrara reads it. `parts`: what a source can say is left (contracts/pump/model.json PartKind), all of them when it isn't here. A text names only the connected pump's words; another pump, or none, reads 'Auto mode'. A source that isn't here can send any status its capabilities allow (PumpCaps.liveBolus for bolus and extended). Android: PumpWords (:feature:settings), PumpWordsTest; the Mac's pages take them with #315 step 7.",
   "default": {"auto": {"en": "Auto mode", "es": "Modo automático"}},
   "models": [
     {"id": "minimed_780g", "auto": {"en": "SmartGuard", "es": "SmartGuard"}, "less": {"en": "Temp Target", "es": "Objetivo temporal"}},
@@ -8,6 +8,14 @@
   ],
   "sources": [
     {"id": "minimed", "sends": ["paused", "limited", "manual", "less"]},
-    {"id": "omnipod5", "sends": ["limited", "manual", "less"]}
+    {"id": "omnipod5", "sends": ["limited", "manual", "less"], "parts": []}
+  ],
+  "modes": [
+    {"id": "temp_target", "kind": "less", "name": {"en": "Temp Target", "es": "Objetivo temporal"}, "on": ["minimed_780g"]},
+    {"id": "activity", "kind": "less", "name": {"en": "Activity", "es": "Actividad"}, "on": ["omnipod_5", "aaps"]},
+    {"id": "exercise", "kind": "less", "name": {"en": "Exercise", "es": "Ejercicio"}, "on": ["tandem"]},
+    {"id": "hypo", "kind": "less", "name": {"en": "Hypo", "es": "Hipo"}, "on": ["aaps"]},
+    {"id": "eating_soon", "kind": "more", "name": {"en": "Eating Soon", "es": "Comiendo Pronto"}, "on": ["aaps"]},
+    {"id": "sleep", "kind": "sleep", "name": {"en": "Sleep", "es": "Sueño"}, "on": ["tandem"]}
   ]
 }

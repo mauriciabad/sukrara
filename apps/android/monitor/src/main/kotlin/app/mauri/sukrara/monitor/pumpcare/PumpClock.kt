@@ -15,12 +15,12 @@ data class PumpClockNow(
 /**
  * The new-time-zone prompt (docs/50 "Alerts and prompts", docs/54 L3; pure): a MiniMed 780G's clock is set by hand and
  * runs its basal pattern, so after a trip (or a daylight-saving change) the pump keeps the old time. When the pump's
- * clock and this phone's are [APART_S] or more apart, ask once per mismatch (the pair of offsets) to set the pump's
- * time; it goes when they match again (and a later trip asks again), when CareLink no longer says ([GONE_S]), or when
- * she swipes it (that pair stays quiet) or turns it off. CareLink only: it is where Sukrara learns the pump's clock.
+ * clock and this phone's are *Difference allowed* (`pump.clockApartMin`, [APART_S] by default) or more apart, ask once per
+ * mismatch (the pair of offsets) to set the pump's time; it goes when they match again (and a later trip asks again), when
+ * CareLink no longer says ([GONE_S]), or when she swipes it (that pair stays quiet) or turns it off. CareLink only: it is where Sukrara learns the pump's clock.
  */
 object PumpClockPrompt {
-    /** Clocks this far apart or more: a time zone, not drift (the pump's own drift is minutes; zones are 30 min+). */
+    /** The default: a time zone, not drift (the pump's own drift is minutes; zones are 30 min+). */
     const val APART_S = 30 * 60L
 
     /** A pump clock heard this recently decides (CareLink polls every few minutes). */
@@ -46,7 +46,7 @@ object PumpClockPrompt {
     }
 
     /**
-     * How far the pump's clock is behind this phone's now (s; negative: ahead) while they differ by [APART_S] or more
+     * How far the pump's clock is behind this phone's now (s; negative: ahead) while they differ by [atS] or more
      * and CareLink still says it ([GONE_S]); null = they match, or nothing to say ([on] off, no clock).
      */
     fun apart(
@@ -54,9 +54,10 @@ object PumpClockPrompt {
         pump: PumpClockNow?,
         phoneOffsetS: Long,
         now: Long,
+        atS: Long = APART_S,
     ): Long? {
         if (!on || pump == null || now - pump.t > GONE_S) return null
-        return (phoneOffsetS - pump.offsetS).takeIf { kotlin.math.abs(it) >= APART_S }
+        return (phoneOffsetS - pump.offsetS).takeIf { kotlin.math.abs(it) >= atS }
     }
 
     /** The mismatch's key: the pair of offsets (a swipe is remembered for it). */
@@ -67,7 +68,8 @@ object PumpClockPrompt {
 
     /**
      * At [now]: [on] the setting (and this phone is the wearer's), [pump] CareLink's newest pump clock (null = none),
-     * [phoneOffsetS] this phone's UTC offset now, [asked] the pair up now ("" = none), [seen] the pair she swiped.
+     * [phoneOffsetS] this phone's UTC offset now, [asked] the pair up now ("" = none), [seen] the pair she swiped, [atS]
+     * *Difference allowed*.
      */
     fun step(
         on: Boolean,
@@ -76,12 +78,13 @@ object PumpClockPrompt {
         now: Long,
         asked: String,
         seen: String,
+        atS: Long = APART_S,
     ): Step {
         if (!on || pump == null || now - pump.t > GONE_S) return if (asked.isNotEmpty()) Step.Clear(forget = false) else Step.Keep
         // an old pump clock asks nothing new and takes nothing away: she may not have set it yet
         if (now - pump.t > FRESH_S) return Step.Keep
         val apart = phoneOffsetS - pump.offsetS
-        if (kotlin.math.abs(apart) < APART_S) {
+        if (kotlin.math.abs(apart) < atS) {
             return if (asked.isNotEmpty() || seen.isNotEmpty()) Step.Clear(forget = true) else Step.Keep
         }
         val k = key(pump.offsetS, phoneOffsetS)

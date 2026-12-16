@@ -426,6 +426,10 @@ data class SettingsKey(
                 SettingsRoute.Pump
             }
 
+            "modenames" -> {
+                SettingsRoute.ModeNames
+            }
+
             "timeshown" -> {
                 SettingsRoute.TimeShown
             }
@@ -517,6 +521,7 @@ data class SettingsKey(
                 SettingsRoute.Log -> SettingsKey("log")
                 SettingsRoute.SettingsFrom -> SettingsKey("from")
                 SettingsRoute.Pump -> SettingsKey("pump")
+                SettingsRoute.ModeNames -> SettingsKey("modenames")
                 SettingsRoute.TimeShown -> SettingsKey("timeshown")
                 SettingsRoute.InsulinShape -> SettingsKey("shape")
                 SettingsRoute.ShapeScale -> SettingsKey("scale")

@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -64,6 +65,9 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsHeader
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.WORN_LOOK
+import app.mauri.sukrara.designsystem.rows.WornHeader
+import app.mauri.sukrara.designsystem.rows.WornState
 import app.mauri.sukrara.designsystem.rows.greyedBySwitch
 import app.mauri.sukrara.designsystem.rows.greyedReadOnly
 import app.mauri.sukrara.designsystem.rows.greyedUnless
@@ -77,6 +81,7 @@ import app.mauri.sukrara.feature.settings.pump.ChoosePumpRow
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.SetText
+import app.mauri.sukrara.graph.pumpLevelColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -266,9 +271,12 @@ private fun WornGroup(
 /** The set change's sheet for a new change ([WornGroup]'s `sheet`; else an entry's id). */
 private const val NEW = "new"
 
-/** The set's picture, *5 days left*, its name and *Change it on Mon 21 Dec*; not [usable] (no pump): what would be here. */
+/**
+ * The set she wears, as Sensor's and Insulin pump's tops: its picture and its name, *5 days left* with the icon and the
+ * colour the card's time left has, *Change it on Mon 21 Dec*; not [usable] (no pump): what would be here, greyed.
+ */
 @Composable
-private fun Worn(
+internal fun Worn(
     ui: InfusionSetUi,
     worn: PumpPart?,
     usable: Boolean,
@@ -280,39 +288,28 @@ private fun Worn(
     val life = worn?.lifeDays
     val left = life?.let { PumpDays.left(worn.start, it, ui.now.epochSecond, start, zone) }
     val shown = worn?.type ?: ui.choice?.next
-    val (title, under) =
-        when {
-            !usable -> stringResource(R.string.st_set_days_it_has) to stringResource(R.string.st_set_yours)
-            worn == null -> stringResource(R.string.st_set_none) to SetText.name(res, shown, ui.mine)
-            left == null -> SetText.name(res, shown, ui.mine) to null
-            else -> SetText.left(res, left).replaceFirstChar { it.titlecase(locale) } to SetText.name(res, shown, ui.mine)
-        }
     val due = life?.let { DayWords.of(LocalDate.ofEpochDay(PumpDays.due(worn.start, it, start, zone)), locale).full }
-    val colors = MaterialTheme.colorScheme
-    val alpha = if (usable) 1f else GREYED
-    Row(
-        Modifier.semantics(mergeDescendants = true) { },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        SetPicture(shown ?: PICTURED, 76.dp, ui.mine, alpha = alpha)
-        Column {
-            Text(
-                title,
-                style = if (left != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                color = (if (left != null && left < 0) colors.error else colors.onSurface).copy(alpha = alpha),
-                modifier = Modifier.testTag("set-days"),
-            )
-            if (under != null) Text(under, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface.copy(alpha = alpha))
-            if (due != null && left != null && left != 0) {
-                Text(
-                    stringResource(if (left < 0) R.string.st_set_was_due else R.string.st_set_change_on, due),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-        }
-    }
+
+    fun timeLeft(
+        text: String,
+        color: Color? = null,
+    ) = WornState(text, color) { Icon(painterResource(DsR.drawable.ds_ic_dia_set), contentDescription = null, Modifier.size(20.dp)) }
+    WornHeader(
+        if (usable) SetText.name(res, shown, ui.mine) else stringResource(R.string.st_set_yours),
+        Modifier.testTag("set-days"),
+        state =
+            when {
+                !usable -> timeLeft(stringResource(R.string.st_set_days_it_has))
+                worn == null -> WornState(stringResource(R.string.st_set_none), quiet = true)
+                left == null -> null
+                else -> timeLeft(SetText.left(res, left).replaceFirstChar { it.titlecase(locale) }, pumpLevelColor(PumpDays.level(left)))
+            },
+        detail =
+            due?.takeIf { usable && left != null && left != 0 }?.let {
+                stringResource(if (left!! < 0) R.string.st_set_was_due else R.string.st_set_change_on, it)
+            },
+        usable = usable,
+    ) { SetPicture(shown ?: PICTURED, WORN_LOOK, ui.mine) }
 }
 
 /** What the page asks or suggests about the set: a new reservoir, the sensor due the same day. */

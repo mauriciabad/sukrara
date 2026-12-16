@@ -9,7 +9,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
-import app.mauri.sukrara.graph.PumpShapeKind
 import app.mauri.sukrara.graph.RoundedFont
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziComposeOptions
@@ -30,10 +29,9 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Goldens of Settings › Insulin pump (docs/54 S2; synthetic: the made-up 780G's numbers): the page before she says she
- * uses a pump (the switch alone), with a pump linked (the Shape tiles and the *How to read it* grid drawn by the
- * renderer, *Full at* with her shape under each choice, the badges, mode names, the chart, the status bar), the
- * cookie, and its two chart pages. Light and dark, reduced motion, tall enough for the whole page.
+ * Goldens of Settings › Insulin pump (#315; synthetic: a made-up 780G's numbers): the page without a pump and with one,
+ * every state its top says, the mode names, and the pages of the active-insulin shape and the chart. Light and dark,
+ * reduced motion, tall enough for the whole page.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -75,21 +73,39 @@ class PumpPageGoldenTest {
     }
 
     @Test
-    fun offLight() = shot("pump-page-off-light", dark = false) { PumpContent(PumpScenes.OFF, PumpActions(), {}) }
+    fun offLight() =
+        shot(
+            "pump-page-off-light",
+            dark = false,
+            heightDp = 1400,
+        ) { InsulinPumpContent(PumpScenes.OFF, InsulinPumpActions(), {}) }
 
     @Test
-    fun linkedLight() = shot("pump-page-light", dark = false, heightDp = TALL) { PumpContent(PumpScenes.LINKED, PumpActions(), {}) }
+    fun linkedLight() =
+        shot(
+            "pump-page-light",
+            dark = false,
+            heightDp = 1400,
+        ) { InsulinPumpContent(PumpScenes.PUMP, InsulinPumpActions(), {}) }
 
     @Test
-    fun linkedDark() = shot("pump-page-dark", dark = true, heightDp = TALL) { PumpContent(PumpScenes.LINKED, PumpActions(), {}) }
+    fun linkedDark() =
+        shot(
+            "pump-page-dark",
+            dark = true,
+            heightDp = 1400,
+        ) { InsulinPumpContent(PumpScenes.PUMP, InsulinPumpActions(), {}) }
 
-    /** The cookie chosen, a follower's mirrored rows read-only. */
     @Test
-    fun cookieReadOnly() =
-        shot("pump-page-cookie-light", dark = false, heightDp = TALL) {
-            val ui = PumpScenes.LINKED
-            PumpContent(ui.copy(look = ui.look.copy(shape = PumpShapeKind.COOKIE), readOnly = true), PumpActions(), {})
-        }
+    fun modeNamesLight() = shot("pump-mode-names-light", dark = false) { ModeNamesContent(PumpScenes.PUMP, InsulinPumpActions(), {}) }
+
+    /** The one top of Insulin pump, Infusion set and Sensor, in every state. */
+    @Test
+    fun heads() {
+        shot("heads-pump-light", dark = false, heightDp = TALL) { HeadScenes.Pumps() }
+        shot("heads-set-dark", dark = true, heightDp = TALL) { HeadScenes.Sets() }
+        shot("heads-sensor-light", dark = false, heightDp = TALL) { HeadScenes.Sensors() }
+    }
 
     private companion object {
         const val TALL = 2700

@@ -300,9 +300,11 @@ class AlertsModule(
             SetReminderSettings.flow(alertSettings),
             store.settings.map { it.night.fromMin to it.night.toMin }.distinctUntilChanged(),
             alertSettings.flow(GraphSettings.Pump.ClockPrompt),
+            alertSettings.flow(GraphSettings.Pump.ClockApart),
             MySetsSetting.flow(alertSettings),
-        ) { r, night, clockPrompt, sets -> SetCareSettings(r, night.first, night.second, clockPrompt, sets.sets) }
-            .distinctUntilChanged()
+        ) { r, night, clockPrompt, apartMin, sets ->
+            SetCareSettings(r, night.first, night.second, clockPrompt, (apartMin * 60).toLong(), sets.sets)
+        }.distinctUntilChanged()
             .keptReading("set-care settings") { SetCareSettings() }
 
     /** The set's reminders and the reservoir prompt (null in tests that don't wire them). */

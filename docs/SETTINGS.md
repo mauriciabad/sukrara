@@ -76,6 +76,11 @@ A setting lives on one page; other pages have a row that opens it, with the page
 its inputs directly and never opens another one. A number in a text that nobody can change is a missing setting, unless
 it is a fact of someone else's ("CareLink keeps 90 days").
 
+**What a page is about comes first, its state of the moment second** (the owner, 2026-12-17). The top of Infusion set, Sensor
+and Insulin pump is one component (`WornHeader`): its drawing, what it is in large, below and smaller its state with the
+picture and the colour the card gives it, smallest a date or the data's age, then the page's one button. A state is never
+the headline, and never only coloured text.
+
 - **Good:** *Nightscout site*: address, token and *Test* in one dialog.
 - **Bad:** *New reminder*: its day and its time each open one more dialog. *Last treatment*: "shows for 4 h".
 

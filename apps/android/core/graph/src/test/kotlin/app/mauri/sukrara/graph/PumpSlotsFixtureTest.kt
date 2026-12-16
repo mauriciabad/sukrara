@@ -104,6 +104,7 @@ class PumpSlotsFixtureTest {
                         scale =
                             app.mauri.sukrara.core.model.pump
                                 .PumpScale(auto = false, tipTimes = 0.0, tipExtra = 1.2),
+                        modeNames = PumpLook.modeNames(c["names"]?.toString().orEmpty()),
                         statuses =
                             c["status"]?.jsonArray?.let { s -> PumpLook.statuses(s.joinToString(",") { it.str()!! }) }
                                 ?: PumpLook.STATUSES.toSet(),

@@ -478,7 +478,7 @@ fun ActionRow(
 /**
  * A value that opens a choice or number dialog: the current [value] below the title (SPA ListPreference's summary).
  * [readOnly]: shown at full contrast but not opened (a follower's mirrored setting). [description]: what the thing is,
- * under its value, which is then in the text's colour.
+ * under its value, which is then in the text's colour. [leading] as in [NavigationRow].
  */
 @Composable
 fun ValueRow(
@@ -490,15 +490,16 @@ fun ValueRow(
     greyed: Greyed? = null,
     readOnly: Boolean = false,
     description: String? = null,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val grey = if (readOnly) theirs() else rowGrey(greyed)
     val shown = if (description == null) value else valueOver(value, description)
     RowBox(title, modifier, grey) {
         if (readOnly) {
             // full contrast, no click; TalkBack: "disabled" (as RestrictedSwitchPreference marks what can't change here)
-            Preference(model(title, shown, iconOf(icon, null), true, null), rowModifier = Modifier.semantics { disabled() })
+            Preference(model(title, shown, iconOf(icon, leading), true, null), rowModifier = Modifier.semantics { disabled() })
         } else {
-            Preference(model(title, shown, iconOf(icon, null), grey.usable, onClick))
+            Preference(model(title, shown, iconOf(icon, leading), grey.usable, onClick))
         }
     }
 }

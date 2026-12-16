@@ -35,6 +35,9 @@ import app.mauri.sukrara.designsystem.rows.titleRes
 import app.mauri.sukrara.designsystem.source.sourceSummary
 import app.mauri.sukrara.feature.settings.follower.SettingsFromState
 import app.mauri.sukrara.feature.settings.follower.settingsFromLabel
+import app.mauri.sukrara.feature.settings.pump.InsulinPumpUi
+import app.mauri.sukrara.feature.settings.pump.pumpRowSummary
+import app.mauri.sukrara.feature.settings.pump.setRowSummary
 import app.mauri.sukrara.feature.settings.search.OtherPage
 import app.mauri.sukrara.feature.settings.search.RecentSearch
 import app.mauri.sukrara.feature.settings.search.SearchEntry
@@ -71,12 +74,10 @@ class OverviewActions(
     val restoreClosedTips: () -> Unit = {},
     /** Settings › Insulin pens is offered (the wearer's phone with NFC). */
     val pens: Boolean = false,
-    /** Settings › Insulin pump's row: she uses a pump or one is linked (in a build that offers it). */
-    val pump: Boolean = false,
     /** This build has Settings › Infusion set, and there is a pump for it ([infusionSetPump]; without one it is greyed). */
     val infusionSet: Boolean = false,
     val infusionSetPump: Boolean = false,
-    /** This build has Settings › Insulin pump (its search rows: the way in after a no). */
+    /** This build has Settings › Insulin pump (its row and its search rows). */
     val pumpOffered: Boolean = false,
     /** This build has the updater: the GitHub version, not the Google Play one (search shows its rows only then). */
     val updater: Boolean = true,
@@ -96,7 +97,7 @@ class OverviewActions(
  * The settings overview: *Share your data with your clinic* until set up, Mute all's state with Unmute, then one row per
  * page in the order of docs/35 (as AOSP Settings' homepage, `top_level_settings.xml`: groups of coloured icons, each
  * row titled as the page it opens): [Alerts · Alert reliability] [Source] [Settings from · Readings · Graph · Metrics] [Status
- * bar · Lock screen] [Sensor · Sensor end · Insulin pens] [Sharing · Share with apps · Backup · Import and export]
+ * bar · Lock screen] [Sensor · Sensor end · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup · Import and export]
  * [Show closed tips · Advanced · Help and feedback · About].
  */
 @Composable
@@ -128,6 +129,10 @@ fun SettingsOverviewContent(
     /** What the phone runs on (the *Source* row's summary) and the name of the person a stream follows. */
     source: SourceSpec? = null,
     sourceName: String? = null,
+    /** The pump and the set as Settings › Insulin pump knows them: what their rows say. */
+    pump: InsulinPumpUi? = null,
+    /** The sensor is the wearer's own, read here: its page has LibreView. */
+    ownSensor: Boolean = true,
     onBack: () -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -333,7 +338,7 @@ fun SettingsOverviewContent(
             NavigationRow(
                 stringResource(R.string.st_sensor),
                 actions.openSensor,
-                summary = stringResource(R.string.st_sensor_summary),
+                summary = stringResource(if (ownSensor) R.string.st_sensor_summary else R.string.st_sensor_summary_other),
                 leading = { SectionIcon(Section.Sensor) },
             )
             NavigationRow(
@@ -350,12 +355,21 @@ fun SettingsOverviewContent(
                     leading = { SectionIcon(Section.Pens) },
                 )
             }
+            // always there: without a pump it has *Choose pump*
+            if (actions.pumpOffered) {
+                NavigationRow(
+                    stringResource(R.string.st_pump_title),
+                    { actions.open(SettingsRoute.Pump) },
+                    summary = pumpRowSummary(pump),
+                    leading = { SectionIcon(Section.Pump) },
+                )
+            }
             // the one row that doesn't open while it is greyed (the owner's, #315)
             if (actions.infusionSet) {
                 NavigationRow(
                     stringResource(R.string.st_set_title),
                     { actions.open(SettingsRoute.InfusionSet) },
-                    summary = stringResource(R.string.st_set_overview),
+                    summary = pump?.takeIf { actions.infusionSetPump }?.let { setRowSummary(it) } ?: stringResource(R.string.st_ipump_set),
                     greyed =
                         greyedUnless(
                             actions.infusionSetPump,
@@ -364,15 +378,6 @@ fun SettingsOverviewContent(
                         ),
                     opensGreyed = false,
                     leading = { SectionIcon(Section.InfusionSet) },
-                )
-            }
-            // while she uses a pump or one is linked; else the search finds it (*I use an insulin pump*)
-            if (actions.pump) {
-                NavigationRow(
-                    stringResource(R.string.st_pump_title),
-                    { actions.open(SettingsRoute.Pump) },
-                    summary = stringResource(R.string.st_overview_pump),
-                    leading = { SectionIcon(Section.Pump) },
                 )
             }
         }

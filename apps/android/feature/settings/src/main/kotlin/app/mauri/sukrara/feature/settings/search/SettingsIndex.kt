@@ -209,6 +209,7 @@ object SettingsIndex {
             SettingsRoute.Pens -> R.string.st_pens_title
             SettingsRoute.PenDetection -> R.string.st_pens_detection
             SettingsRoute.Pump -> R.string.st_pump_title
+            SettingsRoute.ModeNames -> R.string.st_modes_title
             SettingsRoute.InfusionSet -> R.string.st_set_title
             SettingsRoute.MySets -> R.string.st_set_mine
             SettingsRoute.AddSet -> R.string.st_set_add
@@ -247,9 +248,9 @@ object SettingsIndex {
                 SettingsRoute.Graph
             }
 
-            // the shape is how active insulin looks: from Insulin pump, whatever her metrics show
+            // the shape is how active insulin looks: from the metric that shows it
             SettingsRoute.InsulinShape -> {
-                SettingsRoute.Pump
+                SettingsRoute.MetricPage(MetricSlot.Main)
             }
 
             SettingsRoute.ShapeScale -> {
@@ -284,6 +285,10 @@ object SettingsIndex {
 
             SettingsRoute.PenDetection, is SettingsRoute.Pen -> {
                 SettingsRoute.Pens
+            }
+
+            SettingsRoute.ModeNames -> {
+                SettingsRoute.Pump
             }
 
             SettingsRoute.MySets -> {
@@ -353,7 +358,7 @@ object SettingsIndex {
         target: SearchTarget,
         @StringRes summary: Int? = null,
         seen: Seen = Seen.Everyone,
-        @StringRes group: Int = R.string.st_see_also,
+        @StringRes group: Int? = R.string.st_see_also,
     ) {
         val on = SearchTarget.Page(route)
         add(SearchEntry(title, on, trail(route), target, summary, group, highlight = null, seen = seen))
@@ -1009,7 +1014,7 @@ object SettingsIndex {
             link(
                 SettingsRoute.MetricPage(MetricSlot.Main),
                 R.string.st_iob_shape,
-                SearchTarget.Page(SettingsRoute.Pump),
+                SearchTarget.Page(SettingsRoute.InsulinShape),
                 group = R.string.st_metric_looks,
             )
             rows(SettingsRoute.LastTreatment, null, R.string.st_last_show to R.string.st_last_note)
@@ -1151,33 +1156,43 @@ object SettingsIndex {
             pageRow(SettingsRoute.CustomSet, null, R.string.st_set_custom_summary, pumpOnly = true, seen = Seen.Wearer)
             rows(SettingsRoute.CustomSet, null, R.string.st_set_lasts to null, pumpOnly = true, seen = Seen.Wearer)
 
-            // Settings › Insulin pump (docs/50 "Settings"): only in a build that has it; its first row opens Source,
-            // where the pump is chosen
+            // Settings › Insulin pump (#315): only in a build that has it; found also without a pump. *Choose pump* is Source's
             val pump = SettingsRoute.Pump
-            add(
-                SearchEntry(
-                    R.string.st_source_title,
-                    SearchTarget.Page(pump),
-                    trail(pump),
-                    SearchTarget.Other(OtherPage.Source),
-                    R.string.st_source_summary,
-                    highlight = null,
-                    pumpOnly = true,
-                ),
+            // what she looks after: each row opens the page that has it
+            for ((title, route, what) in listOf(
+                Triple(R.string.st_set_title, SettingsRoute.InfusionSet, R.string.st_ipump_set),
+                Triple(R.string.st_left_reservoir, SettingsRoute.PartPage(GraphPart.RESERVOIR), R.string.st_ipump_reservoir),
+                Triple(R.string.st_left_battery, SettingsRoute.PartPage(GraphPart.BATTERY), R.string.st_ipump_battery),
+            )) {
+                link(pump, title, SearchTarget.Page(route), what, group = null)
+            }
+            rows(
+                pump,
+                null,
+                R.string.st_pump_clock to R.string.st_pump_clock_summary,
+                R.string.st_pump_apart to R.string.st_pump_apart_summary,
+                pumpOnly = true,
             )
-            // without a pump the first row is Source's own *Choose pump*: the result is that row
-            add(
-                SearchEntry(
-                    DsR.string.ds_choose_pump,
-                    SearchTarget.Page(pump),
-                    trail(pump),
-                    SearchTarget.Other(OtherPage.Source),
-                    R.string.st_pump_page_needs,
-                    highlight = null,
-                    pumpOnly = true,
-                ),
+            pageRow(SettingsRoute.ModeNames, null, R.string.st_modes_summary, pumpOnly = true)
+            for ((title, route, what) in listOf(
+                Triple(R.string.st_metrics_title, SettingsRoute.Metrics, R.string.st_ipump_metrics),
+                Triple(R.string.st_graph_title, SettingsRoute.Graph, R.string.st_ipump_graph),
+                Triple(R.string.st_statusbar_title, SettingsRoute.StatusBar, R.string.st_ipump_statusbar),
+                Triple(R.string.st_alerts_title, SettingsRoute.Alerts, R.string.st_ipump_alerts),
+            )) {
+                link(pump, title, SearchTarget.Page(route), what, group = R.string.st_ipump_shown)
+            }
+            rows(
+                SettingsRoute.ModeNames,
+                null,
+                R.string.st_mode_temp_target to R.string.st_modes_on_minimed,
+                R.string.st_mode_activity to R.string.st_modes_on_omnipod_aaps,
+                R.string.st_mode_exercise to R.string.st_modes_on_tandem,
+                R.string.st_mode_hypo to R.string.st_modes_on_aaps,
+                R.string.st_mode_eating_soon to R.string.st_modes_on_aaps,
+                R.string.st_mode_sleep to R.string.st_modes_on_tandem,
+                pumpOnly = true,
             )
-            pageRow(SettingsRoute.InsulinShape, null, pumpOnly = true)
             val shape = SettingsRoute.InsulinShape
             // the shape's tiles: found as their group (the tiles are one choice, no row of their own)
             add(
@@ -1213,18 +1228,6 @@ object SettingsIndex {
                     pumpOnly = true,
                 )
             }
-            rows(
-                pump,
-                R.string.st_pump_modes,
-                R.string.st_pump_mode_less to null,
-                R.string.st_pump_mode_more to null,
-                R.string.st_pump_mode_sleep to null,
-                pumpOnly = true,
-            )
-            rows(pump, null, R.string.st_pump_iob to R.string.st_pump_iob_summary, pumpOnly = true)
-            rows(pump, null, R.string.st_pump_clock to R.string.st_pump_clock_summary, pumpOnly = true)
-            link(pump, R.string.st_graph_title, SearchTarget.Page(graph), R.string.st_pump_see_graph)
-            link(pump, R.string.st_set_title, SearchTarget.Page(SettingsRoute.InfusionSet), R.string.st_set_overview)
 
             val statusBar = SettingsRoute.StatusBar
             // THE choice (docs/36 §11, §14): each option by its name
@@ -1257,6 +1260,7 @@ object SettingsIndex {
                 R.string.st_root_colour to null,
                 R.string.st_root_placement to null,
             )
+            rows(statusBar, null, R.string.st_pump_iob to R.string.st_pump_iob_summary, pumpOnly = true)
             // with the root text: the icon hidden, the notification's on / off (Android's)
             rows(statusBar, R.string.st_statusbar_icon_group, R.string.st_statusbar_icon_none to null)
             rows(statusBar, R.string.st_statusbar_notification, R.string.st_statusbar_glucose_notification to null)

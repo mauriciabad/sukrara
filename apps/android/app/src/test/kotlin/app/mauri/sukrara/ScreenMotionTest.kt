@@ -79,6 +79,8 @@ class ScreenMotionTest {
                 SettingsRoute.MetricsShown,
                 SettingsRoute.MetricsOrder,
                 SettingsRoute.PumpStatus,
+                SettingsRoute.Pump,
+                SettingsRoute.ModeNames,
                 SettingsRoute.ImportExport,
                 SettingsRoute.LockScreen,
                 SettingsRoute.Pens,

@@ -222,7 +222,7 @@
     <string name="st_req_failed">Falló</string>
     <string name="st_fix">Arreglar</string>
     <string name="st_fix_item">Arreglar %1$s</string>
-    <string name="st_overview_alerts_on">Activadas · umbrales, sonidos, Silenciar todo</string>
+    <string name="st_overview_alerts_on">Activadas · niveles, sonidos, Silenciar todo</string>
     <string name="st_overview_alerts_off">Desactivadas: nada te avisará</string>
     <string name="st_overview_reliability_problem">%1$d por arreglar</string>
     <string name="st_overview_graph">Tiempo mostrado, tratamientos, tiempo restante, líneas</string>
@@ -440,7 +440,7 @@
 
     <!-- Ajustes › Fin del sensor -->
     <string name="st_sensorend_title">Fin del sensor</string>
-    <string name="st_overview_sensorend">Recordatorios y cuentas atrás en vivo</string>
+    <string name="st_overview_sensorend">Recordatorios y cuentas atrás</string>
     <string name="st_sensorend_current">Este sensor</string>
     <string name="st_sensorend_current_ends">Termina %1$s</string>
     <string name="st_sensorend_current_ended">Terminó %1$s</string>
@@ -796,7 +796,7 @@
     <string name="st_export_title">Exportar datos</string>
     <string name="st_export_summary">Lecturas y tratamientos en un archivo</string>
     <string name="st_adv_title">Avanzado</string>
-    <string name="st_adv_overview_summary">Relays, registro, estadísticas</string>
+    <string name="st_adv_overview_summary">Relés, actividad reciente, estadísticas</string>
     <string name="st_adv_file">Archivo de ajustes</string>
     <string name="st_adv_export">Exportar ajustes</string>
     <string name="st_adv_export_summary">Tus opciones en un archivo, para guardarlas o preparar otro teléfono</string>
@@ -956,7 +956,7 @@
     <string name="st_finish_setup">Termina la configuración</string>
     <!-- Ajustes › Métricas (docs/39): lo que va junto al valor. Antes "Anillos" -->
     <string name="st_metrics_title">Métricas</string>
-    <string name="st_overview_metrics">Insulina activa, tiempo en rango, estado de la bomba, último tratamiento</string>
+    <string name="st_overview_metrics">Insulina activa, tiempo en rango, último tratamiento</string>
     <string name="st_metrics_keywords">Anillos, estadísticas, GMI, A1c, media, CV, variabilidad, tiempo en rango, premios, laurel, corona, último tratamiento, huecos, insulina activa, IOB</string>
     <string name="st_metric_main">Métrica principal</string>
     <string name="st_metric_second">Segunda métrica</string>
@@ -1196,6 +1196,7 @@
     <string name="st_sensor_worn_ends">Termina el %1$s</string>
     <string name="st_sensor_worn_ended">Terminó el %1$s</string>
     <string name="st_sensor_yours">Tu sensor</string>
+    <string name="st_sensor_theirs">Su sensor</string>
     <string name="st_sensor_untested">Sin probar</string>
     <string name="st_sensor_choose">Elegir sensor</string>
     <string name="st_sensor_choose_summary">Para ver su dibujo y cuánto dura</string>
@@ -1236,21 +1237,93 @@
     <string name="st_sensor_pump">Tu bomba lee este sensor. Inicia uno nuevo con tu bomba y MiniMed Mobile.</string>
     <string name="st_sensor_status_warming_pump">Calentándose · MiniMed Mobile dice cuándo está listo</string>
     <string name="st_pump_title">Bomba de insulina</string>
+    <!-- el principio de Ajustes › Bomba de insulina (#315): qué hace ahora la bomba o qué falta. %1$s = hace cuánto («2 min»); st_head_named: %1$s = de quién, %2$s = la bomba -->
+    <string name="st_head_auto_minimed">SmartGuard activado</string>
+    <string name="st_head_auto_omnipod">Modo Automatizado activado</string>
+    <string name="st_head_auto_tandem">Control-IQ activado</string>
+    <string name="st_head_auto">Modo automático activado</string>
+    <string name="st_head_still_suspended">Insulina aún suspendida</string>
+    <string name="st_head_old">Sin datos nuevos</string>
+    <string name="st_head_last">Últimos datos hace %1$s</string>
+    <string name="st_head_waiting">Aún no llega nada de tu bomba</string>
+    <string name="st_head_held">No se ve en la tarjeta</string>
+    <string name="st_head_held_else">La glucosa que se ve es de otra persona</string>
+    <string name="st_head_held_unknown">Sukrara no sabe de quién es la bomba</string>
+    <string name="st_head_held_theirs">Es de otra persona</string>
+    <string name="st_head_held_own">Sukrara solo la lee con la glucosa de su propio sensor</string>
+    <string name="st_head_unread">Sukrara no puede leerla</string>
+    <string name="st_head_unread_set">Aun así, cuenta los días de tu equipo</string>
+    <string name="st_head_none">Sin bomba de insulina</string>
+    <string name="st_head_updated">Actualizada hace %1$s</string>
+    <string name="st_head_updated_now">Actualizada ahora mismo</string>
+    <string name="st_head_yours">Tu bomba</string>
+    <string name="st_head_theirs">Su bomba</string>
+    <string name="st_head_pump">bomba</string>
+    <string name="st_head_named">%2$s de %1$s</string>
+    <string name="st_head_check">Revisar fuente</string>
+    <!-- Ajustes › Bomba de insulina (#315) y sus Nombres de modos -->
+    <string name="st_ipump_set">Sus días, recordatorios y tus equipos</string>
+    <string name="st_ipump_reservoir">Cuánta insulina queda</string>
+    <string name="st_ipump_battery">Cuánta carga queda</string>
+    <string name="st_ipump_percent">%1$d %%</string>
+    <string name="st_ipump_charging">%1$s · cargando</string>
+    <string name="st_pump_apart">Diferencia permitida</string>
+    <string name="st_pump_apart_summary">A partir de ahí, te lo recuerda</string>
+    <string name="st_pump_apart_needs">Necesita Reloj de la bomba activado</string>
+    <string name="st_ipump_shown">Dónde la muestra Sukrara</string>
+    <string name="st_ipump_metrics">Insulina activa, estado de la bomba</string>
+    <string name="st_ipump_graph">Gráfica de insulina activa, línea de estado, tiempo restante</string>
+    <string name="st_ipump_statusbar">Insulina activa en el chip, el texto o el icono</string>
+    <string name="st_ipump_alerts">Dónde suenan: la bomba, su app o Sukrara</string>
+    <string name="st_modes_title">Nombres de modos</string>
+    <string name="st_modes_summary">Tus nombres para Ejercicio, Actividad, Sueño</string>
+    <string name="st_modes_shows_as">%1$s se ve como %2$s</string>
+    <string name="st_modes_yours">Tu nombre para %1$s</string>
+    <string name="st_modes_own">Como en tu bomba</string>
+    <string name="st_modes_only">El único modo de tu %1$s</string>
+    <string name="st_modes_more">Un objetivo de glucosa más bajo un rato, como antes de comer</string>
+    <string name="st_modes_sleep">Para la noche</string>
+    <string name="st_modes_not_here">Tu %1$s no los tiene</string>
+    <string name="st_modes_not_here_pump">Tu bomba no los tiene</string>
+    <string name="st_modes_footer">La tarjeta muestra tu nombre en lugar del de la bomba.</string>
+    <string name="st_modes_footer_loop">Con Loop y Trio ya ves los nombres que diste allí a tus preajustes.</string>
+    <string name="st_modes_name">Nombre</string>
+    <string name="st_modes_empty">Vacío, conserva el nombre de la bomba</string>
+    <string name="st_modes_save">Guardar</string>
+    <string name="st_mode_temp_target">Objetivo temporal</string>
+    <string name="st_mode_activity">Actividad</string>
+    <string name="st_mode_exercise">Ejercicio</string>
+    <string name="st_mode_hypo">Hipo</string>
+    <string name="st_mode_eating_soon">Comiendo Pronto</string>
+    <string name="st_mode_sleep">Sueño</string>
+    <string name="st_modes_on_minimed">En la MiniMed 780G</string>
+    <string name="st_modes_on_omnipod_aaps">En Omnipod 5 y AAPS</string>
+    <string name="st_modes_on_tandem">En las bombas Tandem</string>
+    <string name="st_modes_on_aaps">En AAPS</string>
+    <!-- %1$s = lo que queda (112u, 80 %), %2$d = para cuánto -->
+    <plurals name="st_ipump_days_left">
+        <item quantity="one">%1$s · queda cerca de %2$d día</item>
+        <item quantity="other">%1$s · quedan unos %2$d días</item>
+    </plurals>
+    <plurals name="st_ipump_hours_left">
+        <item quantity="one">%1$s · queda cerca de %2$d hora</item>
+        <item quantity="other">%1$s · quedan unas %2$d horas</item>
+    </plurals>
+    <string name="st_sensor_summary_other">Sensor actual y su vida útil</string>
+    <string name="st_overview_pump_none">Aún sin elegir</string>
+    <string name="st_overview_pump_held">%1$s · no se ve en la tarjeta</string>
+    <string name="st_overview_pump_now">%1$s · ahora</string>
+    <string name="st_overview_pump_ago">%1$s · hace %2$s</string>
+    <string name="st_overview_set_reminder">%1$s · recordatorio %2$s</string>
     <string name="st_overview_pump">De dónde vienen sus datos, nombres de los modos</string>
     <string name="st_pump_keywords">bomba, bomba de insulina, insulina activa, IOB, basal, gota, galleta, AAPS, Medtrum, EasyView</string>
     <string name="st_pump_clock">Reloj de la bomba</string>
-    <string name="st_pump_clock_summary">Te avisa para ajustarlo cuando va 30 min o más desfasado respecto al móvil</string>
+    <string name="st_pump_clock_summary">Te recuerda ajustarlo si va mal, como tras un viaje</string>
     <string name="st_pump_corrections">Correcciones automáticas</string>
     <string name="st_pump_window">Tiempo de la media</string>
-    <string name="st_pump_modes">Nombres de los modos</string>
     <string name="st_pump_mode_less">Menos insulina</string>
     <string name="st_pump_mode_more">Más insulina</string>
     <string name="st_pump_mode_sleep">Sueño</string>
-    <string name="st_pump_mode_system">La palabra de tu bomba</string>
-    <string name="st_pump_mode_dialog_text">Se muestra en lugar de la palabra de tu bomba cuando el modo no tiene valor.</string>
-    <string name="st_pump_mode_name">Nombre</string>
-    <string name="st_pump_mode_save">Guardar</string>
-    <string name="st_pump_mode_reset">Usar la de la bomba</string>
     <string name="st_pump_iob">Insulina activa junto a la glucosa</string>
     <string name="st_pump_iob_summary">En el chip y la barra de estado: 124 2,4u</string>
     <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->

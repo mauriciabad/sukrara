@@ -86,8 +86,11 @@ internal object PumpSlots {
         if (!live(p, now)) {
             emptyList()
         } else {
-            // her own name for a mode (`pump.modeNames`) takes the place of her system's word
-            p.states.mapNotNull { s -> one(names[s.kind]?.takeIf { it.isNotBlank() }?.let { s.copy(name = it) } ?: s, p, now, unit, w) }
+            // her own name for a mode (`pump.modeNames`) takes the place of her system's word and of its value
+            p.states.mapNotNull { s ->
+                val named = names[s.kind]?.takeIf { it.isNotBlank() }?.let { s.copy(name = it, target = null, percent = null) }
+                one(named ?: s, p, now, unit, w)
+            }
         }
 
     private fun one(

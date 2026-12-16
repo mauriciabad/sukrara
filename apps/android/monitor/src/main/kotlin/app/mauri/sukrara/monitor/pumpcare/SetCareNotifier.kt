@@ -45,6 +45,8 @@ data class SetCareSettings(
     val nightTo: Int = 7 * 60,
     /** The new-time-zone prompt's switch (`pump.clockPrompt`). */
     val clockPrompt: Boolean = true,
+    /** From how far apart it asks (s, `pump.clockApartMin`). */
+    val clockApartS: Long = PumpClockPrompt.APART_S,
     /** *My infusion sets* (a custom one's name). */
     val sets: List<MySet> = emptyList(),
 )
@@ -304,7 +306,7 @@ class SetCareNotifier(
                 .getOffset(java.time.Instant.ofEpochSecond(now))
                 .totalSeconds
                 .toLong()
-        val clockStep = PumpClockPrompt.step(s.clockPrompt, mem.clock, phoneOffset, now, mem.clockAsked, mem.clockSeen)
+        val clockStep = PumpClockPrompt.step(s.clockPrompt, mem.clock, phoneOffset, now, mem.clockAsked, mem.clockSeen, s.clockApartS)
         mem =
             when (clockStep) {
                 is PumpClockPrompt.Step.Ask -> {
@@ -324,7 +326,7 @@ class SetCareNotifier(
                 }
             }.let { m ->
                 // the Pump page's line: the mismatch asked about or swiped, while CareLink still says it
-                val apart = PumpClockPrompt.apart(s.clockPrompt, m.clock, phoneOffset, now)
+                val apart = PumpClockPrompt.apart(s.clockPrompt, m.clock, phoneOffset, now, s.clockApartS)
                 val k = m.clock?.let { PumpClockPrompt.key(it.offsetS, phoneOffset) }
                 m.copy(clockApart = if (apart != null && (k == m.clockAsked || k == m.clockSeen)) apart else 0)
             }

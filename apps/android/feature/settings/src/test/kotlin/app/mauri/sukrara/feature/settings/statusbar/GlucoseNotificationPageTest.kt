@@ -121,7 +121,7 @@ class GlucoseNotificationPageTest {
                     setAlertsInside = vm::setAlertsInside,
                     checkRoot = vm::checkRoot,
                 ),
-                {},
+                onBack = {},
             )
         }
     }

@@ -165,11 +165,12 @@ class SchemaSearchTest {
                 put("pump.${id}Days", R.string.st_scale_days to page(SettingsRoute.ShapeScale))
                 put("pump.${id}Extra", R.string.st_scale_extra to page(SettingsRoute.ShapeScale))
             }
-            put("pump.modeNames", R.string.st_pump_mode_less to page(SettingsRoute.Pump))
-            put("pump.iobBeside", R.string.st_pump_iob to page(SettingsRoute.Pump))
+            put("pump.modeNames", R.string.st_mode_temp_target to page(SettingsRoute.ModeNames))
+            put("pump.iobBeside", R.string.st_pump_iob to page(SettingsRoute.StatusBar))
             put("pump.sets", R.string.st_set_mine to page(SettingsRoute.InfusionSet))
             put("pump.setReminders", R.string.st_set_reminders_on to page(SettingsRoute.InfusionSet))
             put("pump.clockPrompt", R.string.st_pump_clock to page(SettingsRoute.Pump))
+            put("pump.clockApartMin", R.string.st_pump_apart to page(SettingsRoute.Pump))
             put("pens.reading", R.string.st_pens_reading to page(SettingsRoute.Pens))
             put("pens.notify", R.string.st_pens_notify to page(SettingsRoute.Pens))
             put("pens.primeBelow", R.string.st_pens_prime_below to page(SettingsRoute.PenDetection))
@@ -222,7 +223,8 @@ class SchemaSearchTest {
             "statusbar" to setOf(Section.StatusBar),
             "lock" to setOf(Section.LockScreen),
             "pens" to setOf(Section.Pens),
-            "pump" to setOf(Section.Pump, Section.InfusionSet),
+            // its shape is the metric's look, and active insulin beside the glucose the status bar's (the owner, #315)
+            "pump" to setOf(Section.Metrics, Section.StatusBar, Section.Pump, Section.InfusionSet),
             "general" to setOf(Section.About, Section.SettingsFrom),
         )
 

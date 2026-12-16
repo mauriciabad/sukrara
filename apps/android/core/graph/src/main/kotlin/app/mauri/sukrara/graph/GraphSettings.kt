@@ -131,6 +131,9 @@ object GraphSettings {
 
         /** The new-time-zone prompt (CareLink's pump clock against this phone's zone): the wearer's phone's own. */
         val ClockPrompt = SchemaSettings.bool("pump.clockPrompt", default = true)
+
+        /** *Difference allowed*: from how many minutes between the two clocks it asks. */
+        val ClockApart = SchemaSettings.number("pump.clockApartMin")
         val Shape = SchemaSettings.text("pump.shape", PumpShapeKind.DROP.id, SettingsSpec.OPTIONS.getValue("pumpShape").toSet())
         val Corrections = SchemaSettings.bool("pump.rateCorrections", default = PumpLook().corrections)
         val Window = SchemaSettings.number("pump.rateWindow")

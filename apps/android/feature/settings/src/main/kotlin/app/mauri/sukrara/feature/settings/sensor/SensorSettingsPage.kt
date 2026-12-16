@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -26,7 +29,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.OtherReader
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
@@ -55,6 +62,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SplitSwitchRow
 import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.WornCard
+import app.mauri.sukrara.designsystem.rows.WornState
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.showUndo
 import app.mauri.sukrara.designsystem.source.titleRes
@@ -70,6 +78,7 @@ import app.mauri.sukrara.feature.settings.TapsBlockedCard
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
+import app.mauri.sukrara.graph.GraphPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -309,64 +318,80 @@ private fun noSensor(state: SensorSettingsState): Boolean =
     state.state == SensorState.None && !state.online && state.worn.name == null && state.source == SourceChoice.Libre3Direct
 
 /**
- * The sensor the page is about (#315): its drawing (the plain one when nobody says which), the time left or the state in
- * words, its name, when it ends, and *Pair new sensor* where Sukrara reads it itself.
+ * The sensor the page is about (#315): its drawing (the plain one when nobody says which) and its name, the time left or its
+ * state, when it ends, and *Pair new sensor* where Sukrara reads it itself.
  */
 @Composable
-private fun WornRow(
+internal fun WornRow(
     state: SensorSettingsState,
-    now: Instant,
+    at: Instant,
     zone: ZoneId,
     actions: SensorSettingsActions,
 ) {
     val none = noSensor(state)
-    val name = if (none) null else state.worn.name ?: stringResource(R.string.st_sensor_yours)
+    val theirs = state.spec?.person == Person.Theirs
+    val name = if (none) null else state.worn.name ?: stringResource(if (theirs) R.string.st_sensor_theirs else R.string.st_sensor_yours)
     val end = state.life?.end ?: state.sensor?.endsAt
     // only a running sensor has time left: an ended one (also ended early) has none
     val running = !state.stopped && (state.state is SensorState.Active || state.state is SensorState.WarmingUp)
-    val left = end?.takeIf { running }?.let { Duration.between(now, it).toMinutes() }?.takeIf { it > 0 }
-    val headline =
+    val left = end?.takeIf { running }?.let { Duration.between(at, it).toMinutes() }?.takeIf { it > 0 }
+    val res = LocalContext.current.resources
+    val ended = Color(GraphPalette.of(MaterialTheme.colorScheme.surface.luminance() < 0.5f).veryLow)
+
+    // the time left with the icon of the card's own (Graph › Time left), in its colour
+    fun timeLeft(
+        text: String,
+        color: Color? = null,
+    ) = WornState(
+        text,
+        color,
+    ) { Icon(painterResource(DsR.drawable.ds_ic_dia_sensor_left), contentDescription = null, Modifier.size(20.dp)) }
+    val now =
         when {
+            none -> {
+                null
+            }
+
             state.stopped -> {
-                stringResource(R.string.st_sensor_status_stopped)
+                WornState(stringResource(R.string.st_sensor_status_stopped))
             }
 
             state.state == SensorState.Ended -> {
-                stringResource(R.string.st_sensor_ended_title)
+                timeLeft(stringResource(R.string.st_sensor_ended_title), ended)
             }
 
             state.state is SensorState.WarmingUp -> {
-                stringResource(R.string.st_sensor_warming_title)
+                timeLeft(stringResource(R.string.st_sensor_warming_title))
             }
 
-            left != null && left >= MIN_PER_DAY -> {
-                (left / MIN_PER_DAY).toInt().let { pluralStringResource(R.plurals.st_sensor_days_left, it, it) }
+            left == null -> {
+                null
             }
 
-            left != null -> {
-                stringResource(R.string.st_sensor_left, Durations.whole(left, CardWords.of(LocalContext.current.resources).durations))
-            }
-
-            none -> {
-                stringResource(R.string.st_sensor_status_none)
+            left >= MIN_PER_DAY -> {
+                (left / MIN_PER_DAY).toInt().let {
+                    timeLeft(
+                        pluralStringResource(R.plurals.st_sensor_days_left, it, it),
+                    )
+                }
             }
 
             else -> {
-                name.orEmpty()
+                timeLeft(stringResource(R.string.st_sensor_left, Durations.whole(left, CardWords.of(res).durations)))
             }
         }
     WornCard(
         state.worn.look.drawable,
-        headline,
-        name = name.takeIf { it != headline },
+        name ?: stringResource(R.string.st_sensor_status_none),
         tag = stringResource(R.string.st_sensor_untested).takeIf { state.family?.untested == true },
+        state = now,
         detail =
             end?.takeIf { running || state.state == SensorState.Ended }?.let {
-                stringResource(if (it > now) R.string.st_sensor_worn_ends else R.string.st_sensor_worn_ended, dayTime(it, zone))
+                stringResource(if (it > at) R.string.st_sensor_worn_ends else R.string.st_sensor_worn_ended, dayTime(it, zone))
             },
         action =
             (stringResource(R.string.st_sensor_pair_new) to actions.pairNewSensor)
-                .takeIf { !state.online && state.source == SourceChoice.Libre3Direct },
+                .takeIf { !state.online && state.spec?.stream != true && state.source == SourceChoice.Libre3Direct },
     )
 }
 

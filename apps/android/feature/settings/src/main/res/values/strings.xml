@@ -223,7 +223,7 @@
     <string name="st_req_failed">Failed</string>
     <string name="st_fix">Fix</string>
     <string name="st_fix_item">Fix %1$s</string>
-    <string name="st_overview_alerts_on">On · thresholds, sounds, Mute all</string>
+    <string name="st_overview_alerts_on">On · levels, sounds, Mute all</string>
     <string name="st_overview_alerts_off">Off: nothing will alert you</string>
     <string name="st_overview_reliability_problem">%1$d to fix</string>
     <string name="st_overview_graph">Time shown, treatments, time left, lines</string>
@@ -452,7 +452,7 @@
 
     <!-- Settings › Sensor end -->
     <string name="st_sensorend_title">Sensor end</string>
-    <string name="st_overview_sensorend">Reminders and live countdowns</string>
+    <string name="st_overview_sensorend">Reminders and countdowns</string>
     <string name="st_sensorend_current">This sensor</string>
     <string name="st_sensorend_current_ends">Ends %1$s</string>
     <string name="st_sensorend_current_ended">Ended %1$s</string>
@@ -803,7 +803,7 @@
     <string name="st_export_title">Export data</string>
     <string name="st_export_summary">Readings and treatments as a file</string>
     <string name="st_adv_title">Advanced</string>
-    <string name="st_adv_overview_summary">Relays, log, statistics</string>
+    <string name="st_adv_overview_summary">Relays, recent activity, statistics</string>
     <string name="st_adv_file">Settings file</string>
     <string name="st_adv_export">Export settings</string>
     <string name="st_adv_export_summary">Your options as a file, to keep or to set up another phone</string>
@@ -956,7 +956,7 @@
     <string name="st_finish_setup">Finish setup</string>
     <!-- Settings › Metrics (docs/39): what sits beside the value. Once "Rings" -->
     <string name="st_metrics_title">Metrics</string>
-    <string name="st_overview_metrics">Active insulin, time in range, pump status, last treatment</string>
+    <string name="st_overview_metrics">Active insulin, time in range, last treatment</string>
     <string name="st_metrics_keywords">Rings, stats, statistics, GMI, A1c, average, CV, variability, time in range, rewards, laurel, crown, last treatment, slots, active insulin, IOB</string>
     <string name="st_metric_main">Main metric</string>
     <string name="st_metric_second">Second metric</string>
@@ -1201,6 +1201,7 @@
     <string name="st_sensor_worn_ends">Ends %1$s</string>
     <string name="st_sensor_worn_ended">Ended %1$s</string>
     <string name="st_sensor_yours">Your sensor</string>
+    <string name="st_sensor_theirs">Their sensor</string>
     <string name="st_sensor_untested">Untested</string>
     <string name="st_sensor_choose">Choose sensor</string>
     <string name="st_sensor_choose_summary">To see its picture and how long it lasts</string>
@@ -1243,21 +1244,93 @@
     <string name="st_sensor_pump">Your pump reads this sensor. Start a new one with your pump and MiniMed Mobile.</string>
     <string name="st_sensor_status_warming_pump">Warming up · MiniMed Mobile says when it\'s ready</string>
     <string name="st_pump_title">Insulin pump</string>
+    <!-- the top of Settings › Insulin pump (#315): what the pump does now, else what is missing. %1$s = an age ("2 min"); st_head_named: %1$s = whose, %2$s = the pump -->
+    <string name="st_head_auto_minimed">SmartGuard on</string>
+    <string name="st_head_auto_omnipod">Automated Mode\u00A0on</string>
+    <string name="st_head_auto_tandem">Control-IQ on</string>
+    <string name="st_head_auto">Auto mode on</string>
+    <string name="st_head_still_suspended">Insulin still suspended</string>
+    <string name="st_head_old">No new data</string>
+    <string name="st_head_last">Last data %1$s ago</string>
+    <string name="st_head_waiting">Nothing from your pump yet</string>
+    <string name="st_head_held">Not on the card</string>
+    <string name="st_head_held_else">The glucose shown is someone else\'s</string>
+    <string name="st_head_held_unknown">Sukrara can\'t tell whose pump it is</string>
+    <string name="st_head_held_theirs">It\'s someone else\'s</string>
+    <string name="st_head_held_own">Sukrara reads it only with its own sensor\'s glucose</string>
+    <string name="st_head_unread">Sukrara can\'t read it</string>
+    <string name="st_head_unread_set">It still counts your infusion set\'s days</string>
+    <string name="st_head_none">No insulin pump</string>
+    <string name="st_head_updated">Updated %1$s ago</string>
+    <string name="st_head_updated_now">Updated just now</string>
+    <string name="st_head_yours">Your pump</string>
+    <string name="st_head_theirs">Their pump</string>
+    <string name="st_head_pump">pump</string>
+    <string name="st_head_named">%1$s\'s %2$s</string>
+    <string name="st_head_check">Check source</string>
+    <!-- Settings › Insulin pump (#315) and its Mode names -->
+    <string name="st_ipump_set">Its days, reminders and your sets</string>
+    <string name="st_ipump_reservoir">How much insulin is left</string>
+    <string name="st_ipump_battery">How much charge is left</string>
+    <string name="st_ipump_percent">%1$d%%</string>
+    <string name="st_ipump_charging">%1$s · charging</string>
+    <string name="st_pump_apart">Difference allowed</string>
+    <string name="st_pump_apart_summary">From there on, it reminds you</string>
+    <string name="st_pump_apart_needs">Needs Pump\'s clock on</string>
+    <string name="st_ipump_shown">Where Sukrara shows it</string>
+    <string name="st_ipump_metrics">Active insulin, pump status</string>
+    <string name="st_ipump_graph">Active insulin graph, status line, time left</string>
+    <string name="st_ipump_statusbar">Active insulin in the chip, the text or the icon</string>
+    <string name="st_ipump_alerts">Where alerts ring: the pump, its app or Sukrara</string>
+    <string name="st_modes_title">Mode names</string>
+    <string name="st_modes_summary">Your own names for Exercise, Activity, Sleep</string>
+    <string name="st_modes_shows_as">%1$s shows as %2$s</string>
+    <string name="st_modes_yours">Your own name for %1$s</string>
+    <string name="st_modes_own">As on your pump</string>
+    <string name="st_modes_only">The only mode of your %1$s</string>
+    <string name="st_modes_more">A lower glucose goal for a while, as before a meal</string>
+    <string name="st_modes_sleep">For the night</string>
+    <string name="st_modes_not_here">Your %1$s doesn\'t have these</string>
+    <string name="st_modes_not_here_pump">Your pump doesn\'t have these</string>
+    <string name="st_modes_footer">The card shows your name instead of the pump\'s.</string>
+    <string name="st_modes_footer_loop">With Loop and Trio you already see the names you gave your presets there.</string>
+    <string name="st_modes_name">Name</string>
+    <string name="st_modes_empty">Empty, it keeps the pump\'s name</string>
+    <string name="st_modes_save">Save</string>
+    <string name="st_mode_temp_target">Temp Target</string>
+    <string name="st_mode_activity">Activity</string>
+    <string name="st_mode_exercise">Exercise</string>
+    <string name="st_mode_hypo">Hypo</string>
+    <string name="st_mode_eating_soon">Eating Soon</string>
+    <string name="st_mode_sleep">Sleep</string>
+    <string name="st_modes_on_minimed">On the MiniMed 780G</string>
+    <string name="st_modes_on_omnipod_aaps">On Omnipod 5 and AAPS</string>
+    <string name="st_modes_on_tandem">On Tandem pumps</string>
+    <string name="st_modes_on_aaps">On AAPS</string>
+    <!-- %1$s = what is left (112u, 80%), %2$d = for how long -->
+    <plurals name="st_ipump_days_left">
+        <item quantity="one">%1$s · about %2$d day left</item>
+        <item quantity="other">%1$s · about %2$d days left</item>
+    </plurals>
+    <plurals name="st_ipump_hours_left">
+        <item quantity="one">%1$s · about %2$d hour left</item>
+        <item quantity="other">%1$s · about %2$d hours left</item>
+    </plurals>
+    <string name="st_sensor_summary_other">Current sensor and its life</string>
+    <string name="st_overview_pump_none">None chosen yet</string>
+    <string name="st_overview_pump_held">%1$s · not on the card</string>
+    <string name="st_overview_pump_now">%1$s · now</string>
+    <string name="st_overview_pump_ago">%1$s · %2$s ago</string>
+    <string name="st_overview_set_reminder">%1$s · reminder %2$s</string>
     <string name="st_overview_pump">Where its data comes from, mode names</string>
     <string name="st_pump_keywords">pump, insulin pump, active insulin, IOB, basal, drop, cookie, AAPS, Medtrum, EasyView</string>
     <string name="st_pump_clock">Pump\'s clock</string>
-    <string name="st_pump_clock_summary">Asks you to set it when it\'s 30 min or more off this phone\'s time</string>
+    <string name="st_pump_clock_summary">Reminds you to set it when it\'s wrong, as after a trip</string>
     <string name="st_pump_corrections">Automatic corrections</string>
     <string name="st_pump_window">Time averaged</string>
-    <string name="st_pump_modes">Mode names</string>
     <string name="st_pump_mode_less">Less insulin</string>
     <string name="st_pump_mode_more">More insulin</string>
     <string name="st_pump_mode_sleep">Sleep</string>
-    <string name="st_pump_mode_system">Your pump\'s word</string>
-    <string name="st_pump_mode_dialog_text">Shown instead of your pump\'s word when the mode has no value.</string>
-    <string name="st_pump_mode_name">Name</string>
-    <string name="st_pump_mode_save">Save</string>
-    <string name="st_pump_mode_reset">Use the pump\'s word</string>
     <string name="st_pump_iob">Active insulin beside the glucose</string>
     <string name="st_pump_iob_summary">In the chip and the status bar: 124 2.4u</string>
     <!-- Settings › What the symbols mean (#303): THE guide is contracts/guide/guide.json (GuideStringsTest) -->

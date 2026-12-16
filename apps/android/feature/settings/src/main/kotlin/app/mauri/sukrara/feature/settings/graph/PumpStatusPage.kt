@@ -67,8 +67,15 @@ internal enum class PumpWords(
 internal fun ChoosePumpRow(
     pump: PumpHere,
     actions: GraphActions,
+) = ChoosePumpRow(pump, actions.openChoosePump, actions.openSource)
+
+@Composable
+internal fun ChoosePumpRow(
+    pump: PumpHere,
+    openChoosePump: () -> Unit,
+    openSource: () -> Unit,
 ) {
-    if (pump.source == null) ChoosePumpRow(pump.user, pump.now, pump.at, actions.openChoosePump, actions.openSource)
+    if (pump.source == null) ChoosePumpRow(pump.user, pump.now, pump.at, openChoosePump, openSource)
 }
 
 /**

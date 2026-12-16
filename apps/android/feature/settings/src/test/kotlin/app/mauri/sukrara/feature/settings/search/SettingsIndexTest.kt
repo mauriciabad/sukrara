@@ -119,6 +119,7 @@ import app.mauri.sukrara.feature.settings.graph.PumpStatusContent
 import app.mauri.sukrara.feature.settings.graph.ScaleContent
 import app.mauri.sukrara.feature.settings.graph.TimeShownContent
 import app.mauri.sukrara.feature.settings.graph.TirRingsContent
+import app.mauri.sukrara.feature.settings.guide.itemName
 import app.mauri.sukrara.feature.settings.help.HelpActions
 import app.mauri.sukrara.feature.settings.help.HelpContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenContent
@@ -126,6 +127,10 @@ import app.mauri.sukrara.feature.settings.lock.LockWidgetUi
 import app.mauri.sukrara.feature.settings.pens.PenDetectionContent
 import app.mauri.sukrara.feature.settings.pens.PensContent
 import app.mauri.sukrara.feature.settings.pens.PensViewModel
+import app.mauri.sukrara.feature.settings.pump.InsulinPumpActions
+import app.mauri.sukrara.feature.settings.pump.InsulinPumpContent
+import app.mauri.sukrara.feature.settings.pump.ModeNamesContent
+import app.mauri.sukrara.feature.settings.pump.PumpScenes
 import app.mauri.sukrara.feature.settings.repeatedRowIcons
 import app.mauri.sukrara.feature.settings.sensor.LibreViewSummary
 import app.mauri.sukrara.feature.settings.sensor.LifeRows
@@ -276,7 +281,7 @@ class SettingsIndexTest {
                     AlertUiState(),
                     AlertReadiness.Ready,
                     clock,
-                    OverviewActions(pens = true, pump = true, pumpOffered = true, infusionSet = true, infusionSetPump = true),
+                    OverviewActions(pens = true, pumpOffered = true, infusionSet = true, infusionSetPump = true),
                     closedTips = 2,
                     sharing = OverviewSharing(name = "Alex", backup = BackupState.NotSaved),
                 ) {}
@@ -455,23 +460,9 @@ class SettingsIndexTest {
             Scene("lock screen", SearchTarget.Page(SettingsRoute.LockScreen)) {
                 LockScreenContent(20.0, {}, {}, LockWidgetUi(on = true, look = LockLook()))
             },
-            Scene("pump, off", SearchTarget.Page(SettingsRoute.Pump)) {
-                app.mauri.sukrara.feature.settings.pump
-                    .PumpContent(
-                        app.mauri.sukrara.feature.settings.pump.PumpScenes.OFF,
-                        app.mauri.sukrara.feature.settings.pump
-                            .PumpActions(),
-                        {},
-                    )
-            },
-            Scene("pump", SearchTarget.Page(SettingsRoute.Pump)) {
-                app.mauri.sukrara.feature.settings.pump.PumpContent(
-                    app.mauri.sukrara.feature.settings.pump.PumpScenes.LINKED,
-                    app.mauri.sukrara.feature.settings.pump
-                        .PumpActions(),
-                    {},
-                )
-            },
+            Scene("pump, off", SearchTarget.Page(SettingsRoute.Pump)) { InsulinPumpContent(PumpScenes.OFF, InsulinPumpActions(), {}) },
+            Scene("pump", SearchTarget.Page(SettingsRoute.Pump)) { InsulinPumpContent(PumpScenes.PUMP, InsulinPumpActions(), {}) },
+            Scene("mode names", SearchTarget.Page(SettingsRoute.ModeNames)) { ModeNamesContent(PumpScenes.OFF, InsulinPumpActions(), {}) },
             Scene("set", SearchTarget.Page(SettingsRoute.InfusionSet)) { InfusionSetContent(setUi, null, InfusionSetActions(), {}) },
             Scene("set, hers", SearchTarget.Page(SettingsRoute.MySets)) { MySetsContent(setUi, null, MySetsActions(), {}) },
             Scene("set, add", SearchTarget.Page(SettingsRoute.AddSet)) { AddSetContent(setUi, null, MySetsActions(), {}) },
@@ -621,9 +612,15 @@ class SettingsIndexTest {
                 Regex("11u of active insulin|An insulin rate of .*").matches(row)
             }
 
-            // the way to choose a pump, as Infusion set's: found as Insulin pump
-            scene == "pump status" -> {
-                row == string(R.string.st_pump_title)
+            // the way to choose a pump, the same first row on every page that needs one: found as Insulin pump, and in Source
+            scene == "pump status" || scene == "mode names" -> {
+                row == string(R.string.st_pump_title) || row == string(DsR.string.ds_choose_pump)
+            }
+
+            // a symbol has the name of its own row in Graph and Metrics settings, which the search finds there
+            scene == "card guide" -> {
+                app.mauri.sukrara.graph.Guide.ITEMS
+                    .any { it.part.symbol && itemName(context.resources, it.id) == row }
             }
 
             // relays are listed by their host

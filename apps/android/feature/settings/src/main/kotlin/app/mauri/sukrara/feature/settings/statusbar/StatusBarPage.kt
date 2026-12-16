@@ -43,6 +43,8 @@ import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsPage
+import app.mauri.sukrara.feature.settings.graph.PumpHere
+import app.mauri.sukrara.feature.settings.graph.pumpNeeds
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphSettings
@@ -77,6 +79,8 @@ data class NotificationPagePrefs(
     val look: GlucoseLook? = null,
     /** How the pictures draw the arrow (`graph.arrowStyle`). */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
+    /** Active insulin beside the glucose in the chip and the text (`pump.iobBeside`). */
+    val iobBeside: Boolean = false,
 )
 
 /**
@@ -112,8 +116,8 @@ class StatusBarViewModel(
             NotificationStyleSettings.iconFlow(settings),
             combine(settings.flow(SurfaceSettings.LockScreen), settings.flow(SurfaceSettings.Colorize), ::Pair),
             combine(settings.flow(SurfaceSettings.RootPosition), settings.flow(SurfaceSettings.RootColor), ::Pair),
-            combine(settings.flow(SurfaceSettings.SeparateAlerts), look, ::Pair),
-        ) { style, icon, (lock, colorize), (position, color), (separate, look) ->
+            combine(settings.flow(SurfaceSettings.SeparateAlerts), look, settings.flow(GraphSettings.Pump.IobBeside), ::Triple),
+        ) { style, icon, (lock, colorize), (position, color), (separate, look, iob) ->
             NotificationPagePrefs(
                 style,
                 icon,
@@ -124,6 +128,7 @@ class StatusBarViewModel(
                 alertsInside = !separate,
                 look = look.first,
                 arrows = look.second,
+                iobBeside = iob,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -185,6 +190,10 @@ class StatusBarViewModel(
 
     fun setRootColor(on: Boolean) = set(SurfaceSettings.RootColor, on)
 
+    fun setIobBeside(on: Boolean) {
+        viewModelScope.launch { settings.set(GraphSettings.Pump.IobBeside, on) }
+    }
+
     /** *Alerts in the notification* (the same setting as Alerts › *Separate alert notifications*, the other way round). */
     fun setAlertsInside(on: Boolean) = set(SurfaceSettings.SeparateAlerts, !on)
 }
@@ -198,6 +207,9 @@ class NotificationPageActions(
     val setAlertsInside: (Boolean) -> Unit = {},
     val setPosition: (String) -> Unit = {},
     val setRootColor: (Boolean) -> Unit = {},
+    val setIobBeside: (Boolean) -> Unit = {},
+    /** Settings › Source's *Choose pump*: active insulin needs one. */
+    val openChoosePump: () -> Unit = {},
     val allowLiveUpdates: () -> Unit = {},
     /** Android's page of the glucose notification's channel (where the person turns it on or off). */
     val openGlucoseChannel: () -> Unit = {},
@@ -268,6 +280,7 @@ fun StatusBarContent(
     busy: Boolean,
     problem: AccessProblem?,
     actions: NotificationPageActions,
+    pump: PumpHere = PumpHere(),
     onBack: () -> Unit,
 ) {
     var choosing by remember { mutableStateOf(false) }
@@ -306,6 +319,17 @@ fun StatusBarContent(
         if (style == NotificationStyle.Text) RootChoiceRows(prefs, access, busy, problem, actions) { choosing = true }
         val shown = android.shown && style != NotificationStyle.Off
         if (shown) NotificationIconPicker(style, prefs.icon, prefs.look, prefs.arrows, access.module.active, actions.setIcon)
+        // the pump's active insulin beside the glucose, where there is text (until *What the text shows*, #315 step 5)
+        SettingsGroup {
+            SwitchRow(
+                stringResource(R.string.st_pump_iob),
+                prefs.iobBeside,
+                actions.setIobBeside,
+                summary = stringResource(R.string.st_pump_iob_summary),
+                icon = DsR.drawable.ds_ic_dia_active_insulin,
+                greyed = pumpNeeds(pump, actions.openChoosePump),
+            )
+        }
         // the notification's own rows
         SettingsGroup(title = stringResource(R.string.st_statusbar_notification)) {
             if (style == NotificationStyle.Text) {

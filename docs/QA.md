@@ -1956,7 +1956,12 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       animations* (Android) / *Reduce motion* (Mac) every change is immediate. No haptic. TalkBack / VoiceOver read the
       card in order: the value, the shape ("Active insulin 2.4 units, 0.8 units per hour"), each state, the parts, the
       chart's summary and its pump words, also in Spanish.
-- [ ] The pump's settings (#315): the goldens `apps/android/feature/settings` `pump-page-*` and the graph's pages
+- [ ] Settings › Insulin pump (#315): the goldens `apps/android/feature/settings` `pump-page-off-light`, `pump-page-light`,
+      `pump-page-dark`, `heads-pump-light`, `heads-set-dark`, `heads-sensor-light` (every state of the three tops), `pump-mode-names-light`. By hand: the whole top card opens Source and TalkBack reads it as
+      one button; its name is the large line and a state has the status line's picture; a pump out of range 10 min says *No new data*, never its last state; *Temp Target* named *Gym* shows
+      *Gym* beside the glucose on the phone, the widgets and the Mac; *Difference allowed* 60 min takes a 30-min reminder
+      away. Without a pump: every row is there, greyed, and only *Infusion set* doesn't open.
+- [ ] The pump's settings (#315): the goldens `apps/android/feature/settings` the graph's pages
       (`GraphPagesGoldenTest`), the Mac's `settings-pump-off`, `settings-pump` (`sukrara-snap windows <dir>`); every page
       whole, with and without a pump, light and dark, English, Spanish and the largest text, into
       `build/outputs/roborazzi/graph` (`./gradlew :feature:settings:testDebugUnitTest --tests '*GraphGallery'`): the
