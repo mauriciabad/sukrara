@@ -154,3 +154,18 @@ def tube(p,o,w=11,c=('#7F93A5','#E4EDF4'),fade=None,shadow=True,hi='#FFFFFFCC'):
     if hi: 
         if fade: p.body.append(f'<path d="{o.move(-w*.06,-w*.1).d()}" fill="none" stroke="{p.grad(fade[0],fade[1],[(0,hi),(1,hi[:7]+"00")])}" stroke-width="{f(w*.2)}" stroke-linecap="round"/>')
         else: p.stroke(o.move(-w*.06,-w*.1),hi,w*.2)
+
+# ---- what the sensors and the patches share: a body whose edge rounds over
+def mix(a,b,t): return '#'+''.join('%02X'%round(int(a[i:i+2],16)*(1-t)+int(b[i:i+2],16)*t) for i in(1,3,5))
+SNOW=['#FFFFFF','#F6F8FA','#DFE5EB']; SNOW_S=['#D3DAE2','#98A5B3']; SNOW_E='#A3AFBC'
+def body(F,o,z0,zs,z1,top=SNOW,side=SNOW_S,edge=SNOW_E,inset=.09,n=5,w=1.5,hi=3.2,lip=True):
+    """straight wall z0..zs, then a shoulder rounding over to the flat top at z1 (shrinks by `inset`);
+    lip: a thin darker line around its lower half"""
+    F.slab(o,z0,zs,[mix(top[0],side[0],.2),mix(top[1],side[0],.62),mix(top[-1],side[1],.30)],side,edge,w)
+    for i in range(1,n):
+        t=i/n; a=math.pi/2*t
+        F.top(o.scale(1-inset*(1-math.cos(a))),zs+(z1-zs)*math.sin(a),[mix(top[0],side[0],.2*(1-t)),mix(top[1],side[0],.62*(1-t)),mix(top[-1],side[1],.30*(1-t))])
+    T=o.scale(1-inset); F.top(T,z1,top)
+    if hi: F.line(T.scale(.985),z1,[(0,'#FFFFFFF0'),(.42,'#FFFFFF10'),(1,'#FFFFFF00')],hi)
+    if lip and hi: F.line(T,z1,[(0,edge+'00'),(.5,edge+'00'),(1,edge+'90')],1.4)
+    return T

@@ -113,7 +113,7 @@ public enum SetCatalog {
             id: "ilet-flex", brand: "Beta Bionics", name: "iLet Flex", days: 3, kind: .straight, look: "bell-clear",
             pumps: ["ilet"], status: .current),
         .init(
-            id: "beta-bionics-mint", brand: "Beta Bionics", name: "Mint", days: 3, kind: .patch, look: "patch-window",
+            id: "beta-bionics-mint", brand: "Beta Bionics", name: "Mint", days: 3, kind: .patch, look: "patch-ribs",
             pumps: ["mint"], status: .upcoming),
         .init(
             id: "icu-cleo-90", brand: "ICU Medical", name: "Cleo 90", days: 3, kind: .straight, look: "tower",
@@ -137,7 +137,7 @@ public enum SetCatalog {
             id: "accu-chek-insight-rapid", brand: "Accu-Chek", name: "Insight Rapid", days: 2, kind: .steel, look: "steel-tail",
             pumps: ["accu_chek_insight"], status: .ended),
         .init(
-            id: "accu-chek-solo", brand: "Accu-Chek", name: "Solo", days: 3, kind: .patch, look: "patch-window",
+            id: "accu-chek-solo", brand: "Accu-Chek", name: "Solo", days: 3, kind: .patch, look: "patch-smooth",
             pumps: ["accu_chek_solo"], status: .ended),
         .init(
             id: "equil", brand: "Equil", name: "Equil", days: 3, kind: .patch, look: "patch-window",
@@ -146,13 +146,13 @@ public enum SetCatalog {
             id: "eopatch", brand: "EOFlow", name: "EOPatch", days: 3, kind: .pod, look: "pod",
             pumps: ["eopatch"], status: .ended),
         .init(
-            id: "carelevo", brand: "CareMedi", name: "CareLevo", days: 7, kind: .patch, look: "patch-window",
+            id: "carelevo", brand: "CareMedi", name: "CareLevo", days: 7, kind: .patch, look: "patch-smooth",
             pumps: ["carelevo"], status: .current),
         .init(
-            id: "medisafe-with", brand: "Terumo", name: "MEDISAFE WITH", days: 3, kind: .patch, look: "patch-window",
+            id: "medisafe-with", brand: "Terumo", name: "MEDISAFE WITH", days: 3, kind: .patch, look: "patch-smooth",
             pumps: ["medisafe_with"], status: .current),
         .init(
-            id: "modular-pivot", brand: "Modular Medical", name: "Pivot", days: 3, kind: .patch, look: "patch-window",
+            id: "modular-pivot", brand: "Modular Medical", name: "Pivot", days: 3, kind: .patch, look: "patch-smooth",
             pumps: ["pivot"], status: .current),
     ]
 

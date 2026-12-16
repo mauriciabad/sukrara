@@ -43,7 +43,7 @@ object SetCatalog {
             CatalogSet("convatec-contact-detach", "Convatec", "contact detach", 2, SetKind.Steel, "steel", listOf("ilet", "twiist"), SetStatus.Current),
             CatalogSet("convatec-comfort", "Convatec", "comfort", 3, SetKind.Angled, "angled", listOf("twiist"), SetStatus.Current),
             CatalogSet("ilet-flex", "Beta Bionics", "iLet Flex", 3, SetKind.Straight, "bell-clear", listOf("ilet"), SetStatus.Current),
-            CatalogSet("beta-bionics-mint", "Beta Bionics", "Mint", 3, SetKind.Patch, "patch-window", listOf("mint"), SetStatus.Upcoming),
+            CatalogSet("beta-bionics-mint", "Beta Bionics", "Mint", 3, SetKind.Patch, "patch-ribs", listOf("mint"), SetStatus.Upcoming),
             CatalogSet("icu-cleo-90", "ICU Medical", "Cleo 90", 3, SetKind.Straight, "tower", listOf("twiist"), SetStatus.Current),
             CatalogSet("accu-chek-flexlink", "Accu-Chek", "FlexLink", 3, SetKind.Straight, "clip", listOf("accu_chek_combo"), SetStatus.Ended),
             CatalogSet("accu-chek-tenderlink", "Accu-Chek", "TenderLink", 3, SetKind.Angled, "angled", listOf("accu_chek_combo"), SetStatus.Ended),
@@ -51,12 +51,12 @@ object SetCatalog {
             CatalogSet("accu-chek-insight-flex", "Accu-Chek", "Insight Flex", 3, SetKind.Straight, "clip", listOf("accu_chek_insight"), SetStatus.Ended),
             CatalogSet("accu-chek-insight-tender", "Accu-Chek", "Insight Tender", 3, SetKind.Angled, "angled", listOf("accu_chek_insight"), SetStatus.Ended),
             CatalogSet("accu-chek-insight-rapid", "Accu-Chek", "Insight Rapid", 2, SetKind.Steel, "steel-tail", listOf("accu_chek_insight"), SetStatus.Ended),
-            CatalogSet("accu-chek-solo", "Accu-Chek", "Solo", 3, SetKind.Patch, "patch-window", listOf("accu_chek_solo"), SetStatus.Ended),
+            CatalogSet("accu-chek-solo", "Accu-Chek", "Solo", 3, SetKind.Patch, "patch-smooth", listOf("accu_chek_solo"), SetStatus.Ended),
             CatalogSet("equil", "Equil", "Equil", 3, SetKind.Patch, "patch-window", listOf("equil"), SetStatus.Current),
             CatalogSet("eopatch", "EOFlow", "EOPatch", 3, SetKind.Pod, "pod", listOf("eopatch"), SetStatus.Ended),
-            CatalogSet("carelevo", "CareMedi", "CareLevo", 7, SetKind.Patch, "patch-window", listOf("carelevo"), SetStatus.Current),
-            CatalogSet("medisafe-with", "Terumo", "MEDISAFE WITH", 3, SetKind.Patch, "patch-window", listOf("medisafe_with"), SetStatus.Current),
-            CatalogSet("modular-pivot", "Modular Medical", "Pivot", 3, SetKind.Patch, "patch-window", listOf("pivot"), SetStatus.Current),
+            CatalogSet("carelevo", "CareMedi", "CareLevo", 7, SetKind.Patch, "patch-smooth", listOf("carelevo"), SetStatus.Current),
+            CatalogSet("medisafe-with", "Terumo", "MEDISAFE WITH", 3, SetKind.Patch, "patch-smooth", listOf("medisafe_with"), SetStatus.Current),
+            CatalogSet("modular-pivot", "Modular Medical", "Pivot", 3, SetKind.Patch, "patch-smooth", listOf("pivot"), SetStatus.Current),
         )
 
     /** Model id (or a family's) to name. */

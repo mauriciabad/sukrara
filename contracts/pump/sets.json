@@ -11,7 +11,7 @@
   "it (contracts/pump/model.json), and the families a source that can't tell the model sends ('omnipod' fits every omnipod_…).",
   "A change runs python3 tools/looks/gen.py: the code and the pictures both apps have."
  ],
- "looks": ["round", "wings", "grip", "spin", "bell-clear", "bell-blue", "tower", "angled", "angled-window", "steel", "steel-tail", "clip", "short-tube", "pod", "patch-small", "patch-button", "patch-window", "patch-tube", "patch-cartridge"],
+ "looks": ["round", "wings", "grip", "spin", "bell-clear", "bell-blue", "tower", "angled", "angled-window", "steel", "steel-tail", "clip", "short-tube", "pod", "patch-small", "patch-button", "patch-window", "patch-smooth", "patch-ribs", "patch-tube", "patch-cartridge"],
  "sets": [
   {"id": "minimed-extended", "brand": "MiniMed", "name": "Extended", "days": 7, "kind": "straight", "look": "bell-blue", "pumps": ["minimed_780g", "minimed_flex", "minimed_770g", "minimed_670g", "minimed_640g", "minimed_630g"], "status": "current"},
   {"id": "minimed-mio-advance", "brand": "MiniMed", "name": "Mio Advance", "days": 3, "kind": "straight", "look": "bell-clear", "pumps": ["minimed_780g", "minimed_flex", "minimed_770g", "minimed_670g", "minimed_640g", "minimed_630g"], "status": "current"},
@@ -48,7 +48,7 @@
   {"id": "convatec-contact-detach", "brand": "Convatec", "name": "contact detach", "days": 2, "kind": "steel", "look": "steel", "pumps": ["ilet", "twiist"], "status": "current"},
   {"id": "convatec-comfort", "brand": "Convatec", "name": "comfort", "days": 3, "kind": "angled", "look": "angled", "pumps": ["twiist"], "status": "current"},
   {"id": "ilet-flex", "brand": "Beta Bionics", "name": "iLet Flex", "days": 3, "kind": "straight", "look": "bell-clear", "pumps": ["ilet"], "status": "current"},
-  {"id": "beta-bionics-mint", "brand": "Beta Bionics", "name": "Mint", "days": 3, "kind": "patch", "look": "patch-window", "pumps": ["mint"], "status": "upcoming"},
+  {"id": "beta-bionics-mint", "brand": "Beta Bionics", "name": "Mint", "days": 3, "kind": "patch", "look": "patch-ribs", "pumps": ["mint"], "status": "upcoming"},
   {"id": "icu-cleo-90", "brand": "ICU Medical", "name": "Cleo 90", "days": 3, "kind": "straight", "look": "tower", "pumps": ["twiist"], "status": "current"},
   {"id": "accu-chek-flexlink", "brand": "Accu-Chek", "name": "FlexLink", "days": 3, "kind": "straight", "look": "clip", "pumps": ["accu_chek_combo"], "status": "ended"},
   {"id": "accu-chek-tenderlink", "brand": "Accu-Chek", "name": "TenderLink", "days": 3, "kind": "angled", "look": "angled", "pumps": ["accu_chek_combo"], "status": "ended"},
@@ -56,12 +56,12 @@
   {"id": "accu-chek-insight-flex", "brand": "Accu-Chek", "name": "Insight Flex", "days": 3, "kind": "straight", "look": "clip", "pumps": ["accu_chek_insight"], "status": "ended"},
   {"id": "accu-chek-insight-tender", "brand": "Accu-Chek", "name": "Insight Tender", "days": 3, "kind": "angled", "look": "angled", "pumps": ["accu_chek_insight"], "status": "ended"},
   {"id": "accu-chek-insight-rapid", "brand": "Accu-Chek", "name": "Insight Rapid", "days": 2, "kind": "steel", "look": "steel-tail", "pumps": ["accu_chek_insight"], "status": "ended"},
-  {"id": "accu-chek-solo", "brand": "Accu-Chek", "name": "Solo", "days": 3, "kind": "patch", "look": "patch-window", "pumps": ["accu_chek_solo"], "status": "ended"},
+  {"id": "accu-chek-solo", "brand": "Accu-Chek", "name": "Solo", "days": 3, "kind": "patch", "look": "patch-smooth", "pumps": ["accu_chek_solo"], "status": "ended"},
   {"id": "equil", "brand": "Equil", "name": "Equil", "days": 3, "kind": "patch", "look": "patch-window", "pumps": ["equil"], "status": "current"},
   {"id": "eopatch", "brand": "EOFlow", "name": "EOPatch", "days": 3, "kind": "pod", "look": "pod", "pumps": ["eopatch"], "status": "ended"},
-  {"id": "carelevo", "brand": "CareMedi", "name": "CareLevo", "days": 7, "kind": "patch", "look": "patch-window", "pumps": ["carelevo"], "status": "current"},
-  {"id": "medisafe-with", "brand": "Terumo", "name": "MEDISAFE WITH", "days": 3, "kind": "patch", "look": "patch-window", "pumps": ["medisafe_with"], "status": "current"},
-  {"id": "modular-pivot", "brand": "Modular Medical", "name": "Pivot", "days": 3, "kind": "patch", "look": "patch-window", "pumps": ["pivot"], "status": "current"}
+  {"id": "carelevo", "brand": "CareMedi", "name": "CareLevo", "days": 7, "kind": "patch", "look": "patch-smooth", "pumps": ["carelevo"], "status": "current"},
+  {"id": "medisafe-with", "brand": "Terumo", "name": "MEDISAFE WITH", "days": 3, "kind": "patch", "look": "patch-smooth", "pumps": ["medisafe_with"], "status": "current"},
+  {"id": "modular-pivot", "brand": "Modular Medical", "name": "Pivot", "days": 3, "kind": "patch", "look": "patch-smooth", "pumps": ["pivot"], "status": "current"}
  ],
  "pumps": [
   {"id": "minimed_780g", "name": "MiniMed 780G"},
