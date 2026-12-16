@@ -137,6 +137,7 @@ extension GraphConfig {
         c.lastShown = LastShown(
             rapid: src.number(MacSettings.lastRapidHours) * 3600, carbs: src.number(MacSettings.lastCarbsHours) * 3600)
         c.countdownHours = n(MacSettings.countdownHours)
+        c.trendSame = TrendSame(stored: src.string("glucose.trendSame", MacSettings.trendSame))
         c.trend = TrendSetting(stored: src.string("glucose.trend", MacSettings.trend))
         c.arrows = ArrowStyle(stored: src.string("graph.arrowStyle", MacSettings.arrowStyle))
         c.pump = PumpLook.load(src)

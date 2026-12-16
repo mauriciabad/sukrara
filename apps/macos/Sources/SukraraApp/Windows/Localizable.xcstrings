@@ -2659,22 +2659,6 @@
         }
       }
     },
-    "Every arrow, spoken trend and the Falling fast / Rising fast alerts use this." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every arrow, spoken trend and the Falling fast / Rising fast alerts use this."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todas las flechas, la tendencia leída en voz alta y las alertas Bajada rápida / Subida rápida usan esto."
-          }
-        }
-      }
-    },
     "Extremely high" : {
       "localizations" : {
         "en" : {
@@ -3183,102 +3167,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De Nightscout · cámbialo allí"
-          }
-        }
-      }
-    },
-    "From the readings: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the readings: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De las lecturas: %@"
-          }
-        }
-      }
-    },
-    "From the readings: about 4 minutes behind, steady. Recommended." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the readings: about 4 minutes behind, steady. Recommended."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De las lecturas: unos 4 minutos de retraso, estable. Recomendada."
-          }
-        }
-      }
-    },
-    "From the readings: the calmest, about 6 minutes behind." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the readings: the calmest, about 6 minutes behind."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De las lecturas: la más tranquila, unos 6 minutos de retraso."
-          }
-        }
-      }
-    },
-    "From the readings: turns soonest, moves more." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the readings: turns soonest, moves more."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De las lecturas: gira antes, se mueve más."
-          }
-        }
-      }
-    },
-    "From the sensor" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the sensor"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Del sensor"
-          }
-        }
-      }
-    },
-    "From the sensor: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the sensor: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Del sensor: %@"
           }
         }
       }
@@ -5205,22 +5093,6 @@
         }
       }
     },
-    "The same choice as Readings › Trend arrow: every arrow and spoken trend follow it too. %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The same choice as Readings › Trend arrow: every arrow and spoken trend follow it too. %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La misma elección que Lecturas › Flecha de tendencia: todas las flechas y la tendencia leída en voz alta también la siguen. %@"
-          }
-        }
-      }
-    },
     "The unit, the ranges and the trend arrow" : {
       "localizations" : {
         "en" : {
@@ -6133,22 +6005,6 @@
         }
       }
     },
-    "The sensor's own trend: calm, but often minutes late." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The sensor's own trend: calm, but often minutes late."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La tendencia del propio sensor: tranquila, pero a menudo minutos tarde."
-          }
-        }
-      }
-    },
     "The version, the privacy policy, the website and Sukrara on other devices" : {
       "localizations" : {
         "en" : {
@@ -6193,38 +6049,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pocas lecturas: la del sensor, %@"
-          }
-        }
-      }
-    },
-    "Trend arrow" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trend arrow"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flecha de tendencia"
-          }
-        }
-      }
-    },
-    "Trend from" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trend from"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendencia a partir de"
           }
         }
       }
@@ -15285,22 +15109,6 @@
         }
       }
     },
-    "Arrow style" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrow style"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estilo de flecha"
-          }
-        }
-      }
-    },
     "Precise angle" : {
       "localizations" : {
         "en" : {
@@ -15333,22 +15141,6 @@
         }
       }
     },
-    "One arrow that turns with the trend." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One arrow that turns with the trend."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una flecha que gira con la tendencia."
-          }
-        }
-      }
-    },
     "45° steps" : {
       "localizations" : {
         "en" : {
@@ -15361,54 +15153,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pasos de 45°"
-          }
-        }
-      }
-    },
-    "One arrow at 0°, 45° or 90°, as on FreeStyle Libre." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One arrow at 0°, 45° or 90°, as on FreeStyle Libre."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una flecha a 0°, 45° o 90°, como en FreeStyle Libre."
-          }
-        }
-      }
-    },
-    "0 to 3 straight arrows by speed, as on MiniMed pumps." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "0 to 3 straight arrows by speed, as on MiniMed pumps."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De 0 a 3 flechas rectas según la velocidad, como en las bombas MiniMed."
-          }
-        }
-      }
-    },
-    "Only the look: the trend, its words and the alerts stay the same." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only the look: the trend, its words and the alerts stay the same."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo cambia el aspecto: la tendencia, sus palabras y las alertas no cambian."
           }
         }
       }
@@ -15921,86 +15665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vacío: la palabra de tu bomba. Un nombre se muestra en su lugar cuando el modo no tiene valor."
-          }
-        }
-      }
-    },
-    "From the pump" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the pump"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De la bomba"
-          }
-        }
-      }
-    },
-    "The pump's own arrows, as it shows them. Balanced when it sends none." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The pump's own arrows, as it shows them. Balanced when it sends none."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las flechas de la propia bomba, como las muestra. Equilibrada cuando no envía ninguna."
-          }
-        }
-      }
-    },
-    "From the pump: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the pump: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De la bomba: %@"
-          }
-        }
-      }
-    },
-    "As on the pump" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As on the pump"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Como en la bomba"
-          }
-        }
-      }
-    },
-    "Your pump's own look: 0 to 3 arrows on MiniMed." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your pump's own look: 0 to 3 arrows on MiniMed."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El aspecto de tu bomba: de 0 a 3 flechas en MiniMed."
           }
         }
       }
@@ -18577,6 +18241,502 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Equipo"
+          }
+        }
+      }
+    },
+    "How the arrow looks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How the arrow looks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo se ve la flecha"
+          }
+        }
+      }
+    },
+    "Comes with each reading" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comes with each reading"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llega con cada lectura"
+          }
+        }
+      }
+    },
+    "One arrow that turns with the trend" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One arrow that turns with the trend"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una flecha que gira con la tendencia"
+          }
+        }
+      }
+    },
+    "By your sensor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By your sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por tu sensor"
+          }
+        }
+      }
+    },
+    "Same as your sensor's app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same as your sensor's app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Igual que la app de tu sensor"
+          }
+        }
+      }
+    },
+    "Same as your pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same as your pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Igual que tu bomba"
+          }
+        }
+      }
+    },
+    "“Same as your sensor's app” is on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Same as your sensor's app” is on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Igual que la app de tu sensor» está activado"
+          }
+        }
+      }
+    },
+    "“Same as your pump” is on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Same as your pump” is on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Igual que tu bomba» está activado"
+          }
+        }
+      }
+    },
+    "Comes with each reading, often late" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comes with each reading, often late"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llega con cada lectura, a menudo tarde"
+          }
+        }
+      }
+    },
+    "Your sensor doesn't send its arrow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sensor doesn't send its arrow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu sensor no envía su flecha"
+          }
+        }
+      }
+    },
+    "Steady, about 4 min behind" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steady, about 4 min behind"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estable, unos 4 min por detrás"
+          }
+        }
+      }
+    },
+    "One arrow at 0°, 45° or 90°, as on FreeStyle Libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One arrow at 0°, 45° or 90°, as on FreeStyle Libre"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una flecha a 0°, 45° o 90°, como en FreeStyle Libre"
+          }
+        }
+      }
+    },
+    "The arrows you see on your %@. Turn it off to choose yours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The arrows you see on your %@. Turn it off to choose yours."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las flechas que ves en tu %@. Desactívalo para elegir las tuyas."
+          }
+        }
+      }
+    },
+    "The arrows you see on your pump. Turn it off to choose yours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The arrows you see on your pump. Turn it off to choose yours."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las flechas que ves en tu bomba. Desactívalo para elegir las tuyas."
+          }
+        }
+      }
+    },
+    "Turn it on for the arrow of the Libre app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it on for the arrow of the Libre app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo para ver la flecha de la app Libre."
+          }
+        }
+      }
+    },
+    "%@ · from your pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · from your pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · de tu bomba"
+          }
+        }
+      }
+    },
+    "The arrow you see in the Libre app. Turn it off to choose yours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The arrow you see in the Libre app. Turn it off to choose yours."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flecha que ves en la app Libre. Desactívalo para elegir la tuya."
+          }
+        }
+      }
+    },
+    "0 to 3 straight arrows by speed, as on MiniMed pumps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 to 3 straight arrows by speed, as on MiniMed pumps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 0 a 3 flechas rectas según la velocidad, como en las bombas MiniMed"
+          }
+        }
+      }
+    },
+    "Reacts soonest, moves more" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reacts soonest, moves more"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reacciona antes, se mueve más"
+          }
+        }
+      }
+    },
+    "Trend Arrow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trend Arrow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flecha de tendencia"
+          }
+        }
+      }
+    },
+    "By your pump" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By your pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por tu bomba"
+          }
+        }
+      }
+    },
+    "Turn it on for the arrows of your %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it on for the arrows of your %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo para ver las flechas de tu %@."
+          }
+        }
+      }
+    },
+    "The alerts Falling fast and Rising fast, and the spoken trend, use the same calculation." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The alerts Falling fast and Rising fast, and the spoken trend, use the same calculation."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas Bajada rápida y Subida rápida, y la tendencia hablada, usan el mismo cálculo."
+          }
+        }
+      }
+    },
+    "%@ · from the last readings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · from the last readings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · de las últimas lecturas"
+          }
+        }
+      }
+    },
+    "Turn it on for the arrows of your pump." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it on for the arrows of your pump."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo para ver las flechas de tu bomba."
+          }
+        }
+      }
+    },
+    "The same choice as Readings › Trend Arrow: every arrow and spoken trend follow it too." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The same choice as Readings › Trend Arrow: every arrow and spoken trend follow it too."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La misma elección que Lecturas › Flecha de tendencia: todas las flechas y la tendencia leída en voz alta también la siguen."
+          }
+        }
+      }
+    },
+    "How the trend is calculated" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How the trend is calculated"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo se calcula la tendencia"
+          }
+        }
+      }
+    },
+    "%@ · from your sensor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · from your sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · de tu sensor"
+          }
+        }
+      }
+    },
+    "Turn it on for the arrow of your sensor's app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it on for the arrow of your sensor's app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo para ver la flecha de la app de tu sensor."
+          }
+        }
+      }
+    },
+    "The arrow you see in your sensor's app. Turn it off to choose yours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The arrow you see in your sensor's app. Turn it off to choose yours."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flecha que ves en la app de tu sensor. Desactívalo para elegir la tuya."
+          }
+        }
+      }
+    },
+    "Calmest, about 6 min behind" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calmest, about 6 min behind"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La más calmada, unos 6 min por detrás"
           }
         }
       }

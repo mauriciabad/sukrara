@@ -468,7 +468,14 @@ private fun SettingsPages(
                     clock,
                     AlertKindActions(vm::edit, vm::unmute, vm::remindAsUsual, deps.alertPlayback),
                     header = { if (it.mirrors(route.kind)) SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
-                    trend = if (route.kind in RateKinds) ({ RateTrendRow(deps, from.readOnly) }) else null,
+                    trend =
+                        if (route.kind in
+                            RateKinds
+                        ) {
+                            ({ RateTrendRow(deps, from.readOnly) { navigate(SettingsRoute.TrendArrow) } })
+                        } else {
+                            null
+                        },
                     onBack = onBack,
                 )
             }
@@ -546,7 +553,6 @@ private fun SettingsPages(
                     onUnit = vm::setUnit,
                     onTrend = { navigate(SettingsRoute.TrendArrow) },
                     onAlerts = { navigate(SettingsRoute.Alerts) },
-                    onArrows = vm::setArrows,
                 ) {
                     SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }, preview = cardPreview)
                 }
@@ -554,13 +560,23 @@ private fun SettingsPages(
         }
 
         SettingsRoute.TrendArrow -> {
-            val vm = viewModel { TrendArrowViewModel(deps.settings, deps.recent, deps.clock, deps.pumpArrows) }
+            val vm = trendViewModel(deps)
             val ui by vm.ui.collectAsStateWithLifecycle()
             val from by deps.settingsFrom.state.collectAsStateWithLifecycle(null)
+            val own =
+                OwnPreview(
+                    note = { SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
+                    yours = cardOwn,
+                    choice = previewChoice,
+                )
             ui?.let {
-                TrendArrowContent(it, vm::choose, onBack, readOnly = from.readOnly) {
-                    SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) })
-                }
+                TrendArrowContent(
+                    it,
+                    TrendArrowActions(vm::same, vm::choose, vm::arrows),
+                    onBack,
+                    readOnly = from.readOnly,
+                    preview = own,
+                )
             }
         }
 
@@ -1094,19 +1110,24 @@ private fun rememberCoverage(
 /** The alerts that use the trend arrow (falling fast, rising fast). */
 private val RateKinds = setOf(AlertKind.FALLING_FAST, AlertKind.RISING_FAST)
 
+/** Readings › Trend arrow's, also behind the fast alerts' row. */
+@Composable
+private fun trendViewModel(deps: SettingsDeps): TrendArrowViewModel =
+    viewModel { TrendArrowViewModel(deps.settings, deps.recent, deps.clock, deps.pumpArrows, deps.pump) }
+
 /**
- * The fast alerts' *Trend from* row (docs/35 §7): the same setting as Readings › Trend arrow (`glucose.trend`, one
- * store), read-only while a follower mirrors the wearer's.
+ * The fast alerts' *How the trend is calculated* row (docs/35 §7): the same setting as Readings › Trend arrow
+ * (`glucose.trend`, one store), read-only while a follower mirrors the wearer's; [openTrend] opens that page.
  */
 @Composable
 private fun RateTrendRow(
     deps: SettingsDeps,
     readOnly: Boolean,
+    openTrend: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    val choice by remember(deps.settings) { TrendReadings.setting(deps.settings) }.collectAsStateWithLifecycle(null)
-    val pump by remember(deps) { deps.pumpArrows }.collectAsStateWithLifecycle(false)
-    choice?.let { c -> TrendChoiceRow(c, { s -> scope.launch { deps.settings.set(TrendReadings.TrendArrow, s.id) } }, readOnly, pump) }
+    val vm = trendViewModel(deps)
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    ui?.let { TrendChoiceRow(it, vm::choose, openTrend, readOnly) }
 }
 
 /**

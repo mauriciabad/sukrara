@@ -86,10 +86,10 @@ import app.mauri.sukrara.feature.settings.ReadingsContent
 import app.mauri.sukrara.feature.settings.ReliabilityContent
 import app.mauri.sukrara.feature.settings.SettingsOverviewContent
 import app.mauri.sukrara.feature.settings.SettingsRoute
+import app.mauri.sukrara.feature.settings.TrendArrowActions
 import app.mauri.sukrara.feature.settings.TrendArrowContent
 import app.mauri.sukrara.feature.settings.TrendArrowUi
 import app.mauri.sukrara.feature.settings.TrendChoiceRow
-import app.mauri.sukrara.feature.settings.TrendPreview
 import app.mauri.sukrara.feature.settings.advanced.AdvancedActions
 import app.mauri.sukrara.feature.settings.advanced.AdvancedContent
 import app.mauri.sukrara.feature.settings.advanced.AdvancedState
@@ -342,7 +342,7 @@ class SettingsIndexTest {
                             // the fast alerts show the trend arrow's choice (the app passes it for those two)
                             trend =
                                 if (kind == AlertKind.FALLING_FAST || kind == AlertKind.RISING_FAST) {
-                                    { TrendChoiceRow(TrendSetting.Balanced, {}) }
+                                    { TrendChoiceRow(TrendArrowUi(), {}) }
                                 } else {
                                     null
                                 },
@@ -387,11 +387,11 @@ class SettingsIndexTest {
                 ReadingsContent(GraphPrefs(listOf(54.0, 70.0, 120.0, 180.0, 250.0, 300.0)), { _, _ -> }, {})
             },
             Scene("trend arrow", SearchTarget.Page(SettingsRoute.TrendArrow)) {
-                TrendArrowContent(
-                    TrendArrowUi(TrendSetting.Balanced, TrendSetting.entries.associateWith { TrendPreview(null, null) }, GlucoseUnit.MGDL),
-                    {},
-                    {},
-                )
+                TrendArrowContent(TrendArrowUi(), TrendArrowActions(), {})
+            },
+            // a pump that sends its arrow: the parent and the last calculation are the pump's
+            Scene("trend arrow, pump", SearchTarget.Page(SettingsRoute.TrendArrow)) {
+                TrendArrowContent(TrendArrowUi(pump = true), TrendArrowActions(), {})
             },
             Scene("graph", SearchTarget.Page(SettingsRoute.Graph)) { GraphContent(GraphConfig(), GraphActions(), {}) },
             Scene("metrics", SearchTarget.Page(SettingsRoute.Metrics)) { MetricsContent(GraphConfig(), GraphActions(), {}) },

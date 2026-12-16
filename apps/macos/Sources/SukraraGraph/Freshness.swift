@@ -234,7 +234,7 @@ public enum TrendAngle {
     /// -45", "stepped 90 double").
     static func layoutInfo(band: Int, _ style: ArrowStyle) -> String {
         switch style {
-        case .turning, .pump: return isDouble(band: band) ? "arrow double" : "arrow single"
+        case .turning: return isDouble(band: band) ? "arrow double" : "arrow single"
         case .stepped: return "stepped \(Int(bandDeg(band: band)))" + (isDouble(band: band) ? " double" : "")
         case .stacked:
             let n = stack(band: band)
@@ -252,35 +252,26 @@ public enum TrendAngle {
 }
 
 /// How the drawn trend arrow looks (schema `graph.arrowStyle`, #295; graph/CardModel.kt ArrowStyle): only the look, on
-/// every surface that draws the arrow. The trend, its band, the words and the text arrows stay the same. `pump` is a
-/// choice, never a look: surfaces draw `drawn(pump:)` (`GraphConfig.drawnArrows`).
+/// every surface that draws the arrow. The trend, its band, the words and the text arrows stay the same. Surfaces draw
+/// `GraphConfig.drawnArrows`: while *Same as your pump* / *Same as your sensor's app* is on, theirs.
 public enum ArrowStyle: String, CaseIterable, Codable, Sendable {
-    /// As on the pump (the default, #289): the pump's own look, MiniMed's `stacked` arrows, while the readings come from
-    /// a pump that sends its own arrow (`PumpArrows`), else Sukrara's arrow (`turning`).
-    case pump
-    /// Sukrara's arrow: one arrow turning with the rate (`TrendAngle.deg`), doubled at ±3.
+    /// *Precise angle*: one arrow turning with the rate (`TrendAngle.deg`), doubled at ±3.
     case turning
-    /// Stacked arrows (MiniMed's look): as many straight arrows as the band (`TrendAngle.stack`: 0–3), up when rising,
-    /// down when falling, nothing when steady.
-    case stacked
-    /// Arrow in steps (FreeStyle Libre's look): Sukrara's arrow at its band's angle (`TrendAngle.bandDeg`: flat, ±45°,
-    /// ±90°), doubled at ±3 like the turning arrow (the Libre has no such level; it keeps "very fast" in the picture).
+    /// *45° steps* (FreeStyle Libre's look): the arrow at its band's angle (`TrendAngle.bandDeg`: flat, ±45°, ±90°),
+    /// doubled at ±3 like the turning arrow (the Libre has no such level; it keeps "very fast" in the picture).
     case stepped
+    /// *Number of arrows* (MiniMed's look): as many straight arrows as the band (`TrendAngle.stack`: 0–3), up when
+    /// rising, down when falling, nothing when steady.
+    case stacked
 
     /// The default (`graph.arrowStyle`).
-    public static let standard = ArrowStyle.pump
+    public static let standard = ArrowStyle.turning
 
     /// A stored value; anything else reads as the default.
     public init(stored: String) { self = ArrowStyle(rawValue: stored) ?? Self.standard }
 
-    /// The look this choice draws: `pump` is `stacked` with a pump's readings, else `turning`; the others are their own.
-    public func drawn(pump: Bool) -> ArrowStyle { self != .pump ? self : pump ? .stacked : .turning }
-
-    /// The choice a picker shows as picked: without a pump's readings `pump` is `turning` (its row isn't offered).
-    public func shown(pump: Bool) -> ArrowStyle { self == .pump && !pump ? .turning : self }
-
-    /// The looks a person picks from with or without a pump's readings: *As on the pump* only with one.
-    public static func choices(pump: Bool) -> [ArrowStyle] { pump ? allCases : allCases.filter { $0 != .pump } }
+    /// The look of the trend's own device: a pump's arrows (MiniMed's), else a sensor's app's (FreeStyle Libre's).
+    public static func same(pump: Bool) -> ArrowStyle { pump ? .stacked : .stepped }
 }
 
 /// `Freshness.look`'s answer (graph/Freshness.kt GlucoseLook): the state; for a value its text, whether it's struck

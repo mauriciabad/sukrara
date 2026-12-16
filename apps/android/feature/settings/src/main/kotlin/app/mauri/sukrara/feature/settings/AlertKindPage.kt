@@ -87,7 +87,7 @@ fun AlertKindContent(
     /** Above the page's groups (a follower's *Settings from* note while [AlertsUi.mirrors] this kind). */
     header: @Composable () -> Unit = {},
     /**
-     * The fast alerts' *Trend from* row (docs/35 §7: the same setting as Readings › Trend arrow), in a *Trend arrow*
+     * The fast alerts' *How the trend is calculated* row (docs/35 §7: the same setting as Readings › Trend arrow), in a *Trend arrow*
      * group of its own whose footer says it is Readings' choice; null = the alert doesn't use the trend.
      */
     trend: (@Composable () -> Unit)? = null,

@@ -645,23 +645,25 @@ private struct TrendSourceSection: View {
 
     var body: some View {
         Section {
+            let pump = model.pumpArrows()
             if model.editable {
-                Picker(L10n.t("Trend from"), selection: $model.trendShown) {
-                    ForEach(TrendSetting.choices(pump: model.pumpArrows()), id: \.self) {
-                        Text(TrendArrowSection.name($0)).tag($0)
+                Picker(L10n.t("How the trend is calculated"), selection: $model.trend) {
+                    ForEach(TrendSetting.own, id: \.self) {
+                        Text(TrendArrowSection.name($0, pump: pump)).tag($0)
                     }
                 }
+                .greyed(.unless(!model.trendSame, TrendArrowSection.sameReason(pump: pump)), reason: .under)
             } else {
-                LabeledContent(L10n.t("Trend from")) {
-                    ReadOnlyValue(value: TrendArrowSection.name(model.trendShown), source: model.mirrorSource)
+                LabeledContent(L10n.t("How the trend is calculated")) {
+                    ReadOnlyValue(value: TrendArrowSection.name(model.trend, pump: pump), source: model.mirrorSource)
                 }
             }
         } header: {
-            Text(L10n.t("Trend arrow"))
+            Text(L10n.t("Trend Arrow"))
         } footer: {
             Text(
                 L10n.t(
-                    "The same choice as Readings › Trend arrow: every arrow and spoken trend follow it too. \(TrendArrowSection.line(model.trendShown))"
+                    "The same choice as Readings › Trend Arrow: every arrow and spoken trend follow it too."
                 )
             )
             .formFooter()

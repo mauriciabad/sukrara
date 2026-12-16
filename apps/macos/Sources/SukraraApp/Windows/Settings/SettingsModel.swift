@@ -217,18 +217,45 @@ public final class SettingsModel {
         return GraphConfig.load(from: store, wearer: wearer)
     }
 
-    /// *Trend arrow* in use (the wearer's, the default or this Mac's, like the other mirrored settings); set in Custom.
+    /// The readings come from a pump that sends its own arrow (`AppModel.pumpArrows`, #289): what *Same as your pump* and
+    /// *By your pump* are about; without one, the sensor's.
+    @ObservationIgnored public var pumpArrows: () -> Bool = { false }
+
+    /// The readings come with a rate of their own (the sensor's or the pump's); false = there is no arrow to take.
+    @ObservationIgnored public var arrowArrives: () -> Bool = { true }
+
+    /// The card's settings in use, with whether the readings are a pump's (`graph` doesn't know it: it is the source's).
+    private var arrowGraph: GraphConfig {
+        var g = graph
+        g.pumpArrows = pumpArrows()
+        return g
+    }
+
+    /// *Same as your pump* / *Same as your sensor's app* (Readings › Trend arrow; mirrored): on, the two below wait.
+    public var trendSame: Bool {
+        get { graph.trendSame.isOn(pump: pumpArrows()) }
+        set { updateGraph { $0.trendSame = newValue ? .on : .off } }
+    }
+
+    /// *How the trend is calculated*: the one in use. While `trendSame` is on that is the rate that comes with each
+    /// reading, or where none comes the calculation that stands in for it. A pick is the person's own choice, which
+    /// turning `trendSame` off brings back.
     public var trend: TrendSetting {
-        get { graph.trend }
+        get {
+            guard trendSame else { return graph.trend }
+            return arrowArrives() ? .sensor : arrowGraph.usedTrend.otherwise ?? .ownStandard
+        }
         set { updateGraph { $0.trend = newValue } }
     }
 
-    /// *Arrow style* (Readings): as on the pump, Sukrara's turning arrow, stacked arrows or in steps; mirrored like the
-    /// trend.
+    /// *How the arrow looks*, the same way.
     public var arrows: ArrowStyle {
-        get { graph.arrows }
+        get { arrowGraph.drawnArrows }
         set { updateGraph { $0.arrows = newValue } }
     }
+
+    /// Where every arrow takes the trend from now.
+    public var usedTrend: TrendSetting { arrowGraph.usedTrend.setting }
 
     // MARK: Settings › Pump (schema section `pump`)
 
@@ -283,22 +310,6 @@ public final class SettingsModel {
     public var muteLines: Bool {
         get { PumpLook.muteLines(graph.marks) }
         set { updateGraph { $0.marks = PumpLook.marks($0.marks, pump: !newValue) } }
-    }
-
-    /// The readings come from a pump that sends its own arrow (`AppModel.pumpArrows`, #289): the Trend arrow and the
-    /// Arrow style offer *From the pump* / *As on the pump*; without one their default shows as Balanced / Sukrara's.
-    @ObservationIgnored public var pumpArrows: () -> Bool = { false }
-
-    /// The *Trend arrow* as its pickers show it picked (`TrendSetting.shown`); a pick stores it as it is.
-    public var trendShown: TrendSetting {
-        get { trend.shown(pump: pumpArrows()) }
-        set { trend = newValue }
-    }
-
-    /// The *Arrow style* as its picker shows it picked (`ArrowStyle.shown`); a pick stores it as it is.
-    public var arrowsShown: ArrowStyle {
-        get { arrows.shown(pump: pumpArrows()) }
-        set { arrows = newValue }
     }
 
     /// The newest reading the app shows, with its trend (Readings › Trend arrow's preview); nil = none.
@@ -502,6 +513,7 @@ public final class SettingsModel {
         store.set(g.lastOn, for: MacSettings.lastTreatment)
         store.setNumber(g.lastShown.rapid / 3600, for: MacSettings.lastRapidHours)
         store.setNumber(g.lastShown.carbs / 3600, for: MacSettings.lastCarbsHours)
+        store.set(g.trendSame.rawValue, for: MacSettings.trendSame)
         store.set(g.trend.rawValue, for: MacSettings.trend)
         store.set(g.arrows.rawValue, for: MacSettings.arrowStyle)
         // Settings › Pump's mirrored rows (the shape is this Mac's own, never written from here)

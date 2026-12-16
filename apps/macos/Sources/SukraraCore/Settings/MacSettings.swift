@@ -80,11 +80,13 @@ public enum MacSettings {
     public static let reportDays = SettingSpec(key: SettingsSpec.Keys.reportDays, defaultValue: 14)
     public static let settingsFrom = SettingSpec(key: SettingsSpec.Keys.settingsFrom, defaultValue: "wearer")
     public static let unit = SettingSpec(key: SettingsSpec.Keys.unit, defaultValue: GlucoseUnit.mgdl.rawValue)
-    /// *Trend arrow* (schema `glucose.trend`, mirrored as `graph.trend`): pump / quick / balanced / smooth / sensor.
-    public static let trend = SettingSpec(key: SettingsSpec.Keys.trend, defaultValue: TrendSetting.standard.rawValue)
-    /// *Arrow style* (schema `graph.arrowStyle`, mirrored): as on the pump, Sukrara's turning arrow, stacked arrows or
-    /// in steps (#295, #289).
-    public static let arrowStyle = SettingSpec(key: SettingsSpec.Keys.arrowStyle, defaultValue: "pump")
+    /// *Same as your pump* / *Same as your sensor's app* (schema `glucose.trendSame`, mirrored): auto / on / off.
+    public static let trendSame = SettingSpec(
+        key: SettingsSpec.Keys.trendSame, defaultValue: TrendSame.auto.rawValue)
+    /// *How the trend is calculated* (schema `glucose.trend`, mirrored as `graph.trend`): quick / balanced / smooth / sensor.
+    public static let trend = SettingSpec(key: SettingsSpec.Keys.trend, defaultValue: TrendSetting.ownStandard.rawValue)
+    /// *How the arrow looks* (schema `graph.arrowStyle`, mirrored): turning / stepped / stacked (#295).
+    public static let arrowStyle = SettingSpec(key: SettingsSpec.Keys.arrowStyle, defaultValue: "turning")
     // Settings › Pump (schema section `pump`; read into `PumpLook` by `GraphConfig.load`)
     /// The pump used (`PumpSystem`, schema `source.pump`; "" = not answered, `none` = no pump): each device's own.
     public static let sourcePump = SettingSpec(key: SettingsSpec.Keys.sourcePump, defaultValue: "")
@@ -101,9 +103,6 @@ public enum MacSettings {
     /// The statuses that also shade the graph while they're on the line (options `pumpBand`, comma-separated).
     public static let pumpBands = SettingSpec(
         key: SettingsSpec.Keys.pumpBands, defaultValue: "less,more,paused,limited,manual,holding")
-    /// The mirrored row sharing format 5 carries for #315's next step (the trend arrow's page): known here already, so the
-    /// phones and the Mac exchange one version.
-    public static let trendSame = SettingSpec(key: SettingsSpec.Keys.trendSame, defaultValue: "auto")
     // What shows under the graph: the active insulin graph, the pump status line and its statuses (options `pumpLine`).
     public static let iobGraph = SettingSpec(key: SettingsSpec.Keys.iob, defaultValue: true)
     public static let pumpLine = SettingSpec(key: SettingsSpec.Keys.pumpLine, defaultValue: true)

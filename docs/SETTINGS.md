@@ -58,7 +58,7 @@ A preview is drawn by the code that draws the real thing (`GlucoseCard`, `PumpPr
 text), never by a lookalike. A card shows **example data**, marked as an example and chosen so every option is seen, and
 one tap shows **the person's own**. One shared component does this everywhere (Android `SettingsPreview` over `ExampleCard`). Choices of a look each show their look.
 
-- **Good:** *Arrow style*: each choice turns its own arrow, drawn by the renderer.
+- **Good:** *How the arrow looks*: each choice turns its own arrow, drawn by the renderer.
 - **Bad:** *Status bar & notification*: a sketched phone whose chip has another colour and arrow than the real one.
 
 ## 4. Switches

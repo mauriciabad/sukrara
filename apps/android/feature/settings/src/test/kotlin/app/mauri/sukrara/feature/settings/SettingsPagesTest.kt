@@ -32,6 +32,8 @@ class SettingsPagesTest {
         setOf(
             // Settings › Ranges: the glucose unit, then the six ranges
             "general.unit",
+            // Readings › Trend arrow
+            "glucose.trendSame",
             "glucose.trend",
             "graph.arrowStyle",
             "graph.band.veryLow",
@@ -218,8 +220,7 @@ class SettingsPagesTest {
             "lock.hideNotification",
             "lock.background",
             "lock.appearance",
-            // mirrored since sharing format 5, their pages come with #315 steps 4 and 5
-            "glucose.trendSame",
+            // mirrored since sharing format 5, their pages come with #315 step 4
             "graph.iob",
             "pump.line",
             "pump.lineKinds",

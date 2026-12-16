@@ -15,7 +15,9 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.TrendSame
 import app.mauri.sukrara.core.model.TrendSetting
+import app.mauri.sukrara.core.model.TrendUse
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.feature.settings.TrendArrowPreview
@@ -127,11 +129,10 @@ class TrendEverywhereTest {
 
     private val now: Instant = rise.last().t.plusSeconds(30)
     private val nowS = now.epochSecond
-    private val setting = MutableStateFlow(TrendSetting.Balanced)
-    private val pump = MutableStateFlow(false)
+    private val use = MutableStateFlow(TrendUse(TrendSetting.Balanced))
 
     private fun trendReadings(list: List<Reading>) =
-        TrendReadings(InMemoryReadingsRepository().also { runBlocking { it.upsert(list) } }, setting, pump)
+        TrendReadings(InMemoryReadingsRepository().also { runBlocking { it.upsert(list) } }, use)
 
     private var readings = trendReadings(rise)
 
@@ -197,7 +198,7 @@ class TrendEverywhereTest {
         GlucoseCard.faceObserver = { surface, _ -> if (Thread.currentThread() == me) asked += surface }
         val preview =
             try {
-                TrendArrowPreview.of(s.recent, now, GlucoseUnit.MGDL, pump.value).getValue(setting.value).look!!
+                TrendArrowPreview.look(s.recent, now, GlucoseUnit.MGDL)!!
             } finally {
                 GlucoseCard.faceObserver = null
             }
@@ -237,29 +238,27 @@ class TrendEverywhereTest {
         val readingsArrows = arrows(state())
         assertTrue(readingsArrows.toString(), readingsArrows.values.all { it == "↗" })
 
-        setting.value = TrendSetting.Sensor
+        use.value = TrendUse(TrendSetting.Sensor)
         val sensorArrows = arrows(state())
         assertTrue(sensorArrows.toString(), sensorArrows.values.all { it == "→" })
         assertEquals(readingsArrows.keys, sensorArrows.keys)
     }
 
     /**
-     * #289: the same readings from a pump that sends its own arrow, two arrows up (2.5) on each: the default *From the
-     * pump* shows the pump's ↑ everywhere; without a pump the default is Balanced's ↗; Balanced with the pump too.
+     * #289: the same readings from a pump that sends its own arrow, two arrows up (2.5) on each: with nothing chosen the
+     * pump's ↑ shows everywhere (*Same as your pump* is on); without a pump Balanced's ↗; with it off too.
      */
     @Test fun `every place shows the pump's arrow by default when the readings are a pump's`() {
         readings = trendReadings(rise.map { it.copy(sensorRate = 2.5, source = SourceId.MiniMed) })
-        setting.value = TrendSetting.DEFAULT
-        pump.value = true
+        use.value = TrendSame.Auto.use(TrendSetting.DEFAULT, pump = true)
         val pumpArrows = arrows(state())
         assertTrue(pumpArrows.toString(), pumpArrows.values.all { it == "↑" })
 
-        pump.value = false
+        use.value = TrendSame.Auto.use(TrendSetting.DEFAULT, pump = false)
         val noPump = arrows(state())
         assertTrue(noPump.toString(), noPump.values.all { it == "↗" })
 
-        pump.value = true
-        setting.value = TrendSetting.Balanced
+        use.value = TrendSame.Off.use(TrendSetting.DEFAULT, pump = true)
         val balanced = arrows(state())
         assertTrue(balanced.toString(), balanced.values.all { it == "↗" })
         assertEquals(pumpArrows.keys, balanced.keys)

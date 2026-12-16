@@ -38,9 +38,9 @@ import Testing
         let c = try #require(Self.file("rate.json")["constants"] as? [String: Any])
         let tau = try #require(c["tauS"] as? [String: NSNumber])
         for s in TrendSetting.allCases where s.tau != nil { #expect(tau[s.rawValue]?.doubleValue == s.tau) }
-        #expect(c["pumpElse"] as? String == TrendSetting.pumpElse.rawValue)
-        #expect((c["settings"] as? [String]) == TrendSetting.allCases.map(\.rawValue))
+        #expect((c["settings"] as? [String]) == TrendSetting.own.map(\.rawValue))
         #expect(c["default"] as? String == TrendSetting(stored: nil).rawValue)
+        #expect((c["same"] as? [String]) == TrendSame.allCases.map(\.rawValue))
         #expect(Self.num(c["windowTaus"]) == TrendRate.windowTaus)
         #expect(Self.num(c["minReadings"]).map { Int($0) } == TrendRate.minReadings)
         #expect(Self.num(c["minSpanS"]) == TrendRate.minSpan)
@@ -49,13 +49,15 @@ import Testing
         #expect(Self.num(c["fullScale"]) == TrendRate.fullScale)
         #expect(Self.num(c["doubleHoldS"]) == TrendRate.doubleHold)
         #expect(Self.num(c["alertHoldS"]) == TrendRate.alertHold)
-        #expect(SettingsSpec.options["trend"] == TrendSetting.allCases.map(\.rawValue))
+        // what is stored never says `pump`: the parent and *By your pump* do (`TrendSame`)
+        #expect(SettingsSpec.options["trend"] == TrendSetting.own.map(\.rawValue))
     }
 
     /// rate.json: at every reading, the rate, where it came from, the band and what the fast alerts judge.
     @Test(arguments: cases("rate.json"))
     func rate(_ c: Case) throws {
-        let setting = try #require(TrendSetting(rawValue: c.o["trend"] as? String ?? ""))
+        let own = try #require(TrendSetting.own.first { $0.rawValue == c.o["trend"] as? String })
+        let same = TrendSame(stored: c.o["same"] as? String ?? "auto")
         let readings = try #require(c.o["readings"] as? [[Any]]).map { r -> Reading in
             let t = Date(timeIntervalSince1970: Self.num(r[0]) ?? 0)
             let mgdl =
@@ -66,7 +68,7 @@ import Testing
                 }
             return Reading(t: t, mgdl: mgdl, sensorRate: Self.num(r[2]))
         }
-        let got = TrendRate.annotate(readings, setting: setting, pump: c.o["pump"] as? Bool ?? false)
+        let got = TrendRate.annotate(readings, same.use(own, pump: c.o["pump"] as? Bool ?? false))
         #expect(got.count == readings.count)
         #expect(zip(got, got.dropFirst()).allSatisfy { $0.t <= $1.t })
         let byTime = Dictionary(got.map { ($0.t.timeIntervalSince1970, $0.trend) }, uniquingKeysWith: { a, _ in a })
@@ -194,9 +196,20 @@ import Testing
 
     @Test func theSettingReadsAnyStoredValue() {
         #expect(TrendSetting(stored: "quick") == .quick)
-        #expect(TrendSetting(stored: "pump") == .pump)
-        #expect(TrendSetting(stored: "fast") == .pump)
-        #expect(TrendSetting(stored: nil) == .pump)
+        #expect(TrendSetting(stored: "pump") == .balanced)
+        #expect(TrendSetting(stored: "fast") == .balanced)
+        #expect(TrendSetting(stored: nil) == .balanced)
+        #expect(TrendSame(stored: "on") == .on && TrendSame(stored: "maybe") == .auto)
+    }
+
+    /// #315: *Same as your sensor's app* can be chosen while the readings of the last hours bring a rate.
+    @Test func anArrowArrivesWhenTheLastHoursBroughtOne() {
+        func at(_ min: Double, _ rate: Double?) -> Reading {
+            Reading(t: t0.addingTimeInterval(-min * 60), mgdl: 120, sensorRate: rate)
+        }
+        #expect(TrendRate.arrives([], now: t0))
+        #expect(TrendRate.arrives([at(10, 1), at(5, nil)], now: t0))
+        #expect(!TrendRate.arrives([at(300, 1), at(5, nil)], now: t0))
     }
 
     /// #289: the readings come from a pump that sends its own arrow on MiniMed, or following a wearer whose source is.
@@ -205,8 +218,19 @@ import Testing
         #expect(PumpArrows.of(miniMed: false, wearer: "miniMed"))
         #expect(!PumpArrows.of(miniMed: false, wearer: "sensor"))
         #expect(!PumpArrows.of(miniMed: false, wearer: nil))
-        #expect(TrendSetting.pump.shown(pump: false) == .balanced)
-        #expect(TrendSetting.pump.shown(pump: true) == .pump)
-        #expect(!TrendSetting.choices(pump: false).contains(.pump))
+    }
+
+    /// #315: what every arrow uses, by *Same as…*, the person's own choice and whether a pump sends its arrow.
+    /// While it is on, the person's own calculation stands in for a rate that doesn't arrive.
+    @Test func whatEveryArrowUses() {
+        #expect(TrendSame.auto.use(.balanced, pump: true) == TrendUse(.pump, otherwise: .balanced))
+        #expect(TrendSame.auto.use(.balanced, pump: false) == TrendUse(.balanced))
+        #expect(TrendSame.auto.use(.sensor, pump: false) == TrendUse(.sensor))
+        #expect(TrendSame.on.use(.quick, pump: true) == TrendUse(.pump, otherwise: .quick))
+        #expect(TrendSame.on.use(.quick, pump: false) == TrendUse(.sensor, otherwise: .quick))
+        #expect(TrendSame.on.use(.sensor, pump: false) == TrendUse(.sensor, otherwise: .balanced))
+        #expect(TrendSame.off.use(.quick, pump: true) == TrendUse(.quick))
+        #expect(TrendSame.off.use(.sensor, pump: true) == TrendUse(.pump, otherwise: .balanced))
+        #expect(TrendSame.off.use(.sensor, pump: false) == TrendUse(.sensor))
     }
 }

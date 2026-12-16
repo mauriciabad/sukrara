@@ -256,9 +256,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   one of Sukrara's apps but sending is off.
 - A trend arrow you can trust: worked out from your readings (minutes sooner than the sensor's own arrow), turning
   smoothly with how fast glucose moves, and the same on every screen. Quick, Balanced, Smooth, or the sensor's own.
-  With a MiniMed pump, the pump's own arrows by default, so Sukrara never says something else than the pump.
-  Or the number of arrows like a MiniMed pump (one to three straight arrows by speed, none when steady), or 45° steps
-  like a FreeStyle Libre.
+  With a MiniMed pump, the pump's own arrows by default, so Sukrara never says something else than the pump; with a
+  sensor, *Same as your sensor's app* shows the arrow you already know. Or your own: a precise angle, the number of arrows
+  like a MiniMed pump (one to three straight arrows by speed, none when steady), or 45° steps like a FreeStyle Libre.
 - What the symbols mean: everything beside your glucose and on the graph, one example each drawn by the app itself
   (Settings › Guides on Android, Help › What the Symbols Mean on the Mac, and on the website). New people are offered it on
   home a day after installing.

@@ -26,12 +26,9 @@ OUT = ROOT + "contracts/trend/"
 # THE trend (docs/34 §5, the owner's decisions of #204)
 
 TAU_S = {"quick": 120, "balanced": 180, "smooth": 300}  # the setting's weighting; "sensor" = the sensor's own rate
-# "pump" (the default, #289): the pump's own arrow when the readings come from a pump that sends one (MiniMed: its
-# 0-3 arrows as the reading's sensor rate, docs/51 D3), at the band it shows (no hysteresis, no hold) and judged by the
-# fast alerts as it is; every other reading (no pump, or the pump sent no arrow) has Balanced from the readings
-SETTINGS = ["pump", "quick", "balanced", "smooth", "sensor"]
-DEFAULT = "pump"
-PUMP_ELSE = "balanced"  # what "pump" is without a pump's arrow
+SETTINGS = ["quick", "balanced", "smooth", "sensor"]  # the person's own choice (glucose.trend)
+DEFAULT = "balanced"  # until she makes one; also what stands in for "sensor" where a rate doesn't arrive
+SAME = ["auto", "on", "off"]  # the parent, Same as your pump / Same as your sensor's app (glucose.trendSame, #315)
 WINDOW_TAUS = 5  # the window: the readings of the last 5 tau
 MIN_READINGS = 2  # at least two readings ...
 MIN_SPAN_S = 180  # ... spanning at least 3 min
@@ -156,28 +153,41 @@ def held(points, i):
     return 0.0
 
 
-def annotate(readings, setting, pump=False):
+def use(same, own, pump):
+    """(the trend in use, what stands in for a reading without a rate of its own). The parent on (auto: with a pump that
+    sends its own arrow as the readings' sensor rate, MiniMed's 0-3 arrows, #289, docs/51 D3): "pump" = the pump's own
+    arrow, or "sensor"; a reading without one has the person's own calculation, never no trend. Off: her own choice,
+    "sensor" with such a pump being the pump's arrow (By your pump), else the sensor's rate alone."""
+    if same == "on" or (same == "auto" and pump):
+        return ("pump" if pump else "sensor", own if own in TAU_S else DEFAULT)
+    if own == "sensor" and pump:
+        return ("pump", DEFAULT)
+    return (own, None)
+
+
+def annotate(readings, setting, otherwise=None):
     """readings [(t, mg/dL or None for LO / HI, the sensor's rate or None)] in any order (the last one given for a
     time wins) -> per time, ascending: (t, rate, from, band, held). The rate: from the readings (the setting's tau),
-    else the sensor's own rate, else none; "sensor": the sensor's own rate only; a LO / HI: none. "pump" with `pump`
-    (the readings come from a pump that sends its own arrow as their sensor rate): a reading's own arrow, from "pump",
-    at its plain band and held as it is; a reading without one, and every reading without `pump`: Balanced."""
+    else the sensor's own rate, else none; "sensor" and "pump": the reading's own rate, else from the readings with
+    `otherwise`'s tau, else none; a LO / HI: none. "pump" is the arrow the pump shows: at its plain band. The setting's
+    own rate is held as it is."""
     by_t = {}
     for t, v, s in readings:
         by_t[t] = (v, s)
     ts = sorted(by_t)
     pts = [(t, by_t[t][0]) for t in ts]
-    computed = PUMP_ELSE if setting == "pump" else setting
+    theirs = setting if setting in ("sensor", "pump") else None
+    tau = TAU_S.get(setting) or TAU_S.get(otherwise)
     rates = []
     for i, t in enumerate(ts):
         v, s = by_t[t]
         r, frm = None, "none"
         if v is not None:
-            if setting == "pump" and pump and s is not None:
-                r, frm = s, "pump"
+            if theirs and s is not None:
+                r, frm = s, theirs
             else:
-                if computed != "sensor":
-                    r = from_readings(pts, i, TAU_S[computed])
+                if tau:
+                    r = from_readings(pts, i, tau)
                     frm = "readings" if r is not None else "none"
                 if r is None and s is not None:
                     r, frm = s, "sensor"
@@ -187,7 +197,7 @@ def annotate(readings, setting, pump=False):
     out = []
     for i, t in enumerate(ts):
         r, frm = rates[i]
-        h = (r if setting == "sensor" or frm == "pump" else held(points, i)) if r is not None else None
+        h = (r if theirs and frm == theirs else held(points, i)) if r is not None else None
         out.append((t, r, frm, bs[i], h))
     return out
 
@@ -253,10 +263,12 @@ def rate_cases():
     rnd = random.Random(204)
     c = []
 
-    def add(name, about, readings, setting="balanced", pump=False):
+    def add(name, about, readings, setting="balanced", pump=False, same="auto"):
         ins = [(t, None if isinstance(v, str) else v, s) for t, v, s in readings]
-        exp = [[t, r9(r), frm, b, r9(h)] for t, r, frm, b, h in annotate(ins, setting, pump)]
+        exp = [[t, r9(r), frm, b, r9(h)] for t, r, frm, b, h in annotate(ins, *use(same, setting, pump))]
         case = {"name": name, "about": about, "trend": setting}
+        if same != "auto":
+            case["same"] = same
         if pump:
             case["pump"] = True
         case.update({"readings": readings, "expect": exp})
@@ -333,19 +345,34 @@ def rate_cases():
         pumped.append([T0 + i * 300, level, a])
         level += round(a * 5)
     add("the pump's arrows", "a 5-min pump's 0-3 arrows: its band at once (⇈ with its first 3 arrows, no hold), its rate "
-        "judged by the fast alerts as it is", pumped, "pump", True)
-    for s in ["balanced", "sensor"]:
-        add(f"the pump's arrows, {s}", "the same pump readings with a choice of Sukrara's: as before #289", pumped, s, True)
-    add("the pump's arrows without a pump", "From the pump with readings that aren't a pump's: Balanced", pumped, "pump")
+        "judged by the fast alerts as it is", pumped, pump=True)
+    add("the pump's arrows, Same as your pump off", "the same pump readings with her own choice, from the readings",
+        pumped, pump=True, same="off")
+    add("the pump's arrows, By your pump", "Same as your pump off and the fourth choice: still the pump's own arrow",
+        pumped, "sensor", True, "off")
+    add("the pump's arrows without a pump", "nothing chosen and readings that aren't a pump's: Balanced", pumped)
     gaps = [[t, v, None if i in (4, 5, 9) else a] for i, (t, v, a) in enumerate(pumped)]
     add("the pump sends no arrow", "a reading without the pump's arrow: Balanced from the readings, its band from the "
-        "one before", gaps, "pump", True)
+        "one before", gaps, pump=True)
+    add("the pump sends no arrow, Quick", "a reading without the pump's arrow: her own choice from the readings",
+        gaps, "quick", True, "on")
     add("the pump's arrow against its readings", "the readings rise 3 a minute while the pump shows 1 arrow: the pump's",
-        ramp(3, 20, step=300, sensor=1.5), "pump", True)
+        ramp(3, 20, step=300, sensor=1.5), pump=True)
     add("a LO from the pump", "a LO has no trend, the pump's arrow before it stays the pump's",
-        [[T0, 70, -2.5], [T0 + 300, 55, -2.5], [T0 + 600, "LO", None], [T0 + 900, 45, 1.5]], "pump", True)
+        [[T0, 70, -2.5], [T0 + 300, 55, -2.5], [T0 + 600, "LO", None], [T0 + 900, 45, 1.5]], pump=True)
     add("a fall the pump calls 2 arrows", "1-min readings with the pump's arrow (CareLink's every 5 min, the notification "
-        "in between): the arrow as the pump shows it", ramp(-2.2, 12, sensor=-2.5), "pump", True)
+        "in between): the arrow as the pump shows it", ramp(-2.2, 12, sensor=-2.5), pump=True)
+
+    # Same as your sensor's app (#315): the sensor's rate, and never no trend for want of one
+    add("same as the sensor's app", "on: every reading has the sensor's rate, the fast alerts judge it as it is",
+        ramp(-2.2, 12, sensor=-3.2), "smooth", same="on")
+    add("same as the sensor's app, no rate sent", "on with a source that sends no rate: her own calculation, held like it",
+        ramp(-4, 12), "smooth", same="on")
+    add("same as the sensor's app, no rate and no calculation of her own", "on, and her own choice is the sensor's too: "
+        "Balanced", ramp(-4, 12), "sensor", same="on")
+    sent = ramp(2, 14, sensor=1.2)
+    add("same as the sensor's app, a rate now and then", "on: the readings without a rate have her own calculation",
+        [[t, v, None if 5 <= i <= 9 else r] for i, (t, v, r) in enumerate(sent)], same="on")
     return c
 
 
@@ -562,15 +589,15 @@ def write(name, about, body):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    constants = {"tauS": TAU_S, "settings": SETTINGS, "default": DEFAULT, "pumpElse": PUMP_ELSE, "windowTaus": WINDOW_TAUS,
+    constants = {"tauS": TAU_S, "settings": SETTINGS, "default": DEFAULT, "same": SAME, "windowTaus": WINDOW_TAUS,
                  "minReadings": MIN_READINGS, "minSpanS": MIN_SPAN_S, "maxStepS": MAX_STEP_S, "hysteresis": HYSTERESIS,
                  "fullScale": FULL_SCALE, "doubleHoldS": DOUBLE_HOLD_S, "alertHoldS": ALERT_HOLD_S}
     rc = rate_cases()
     write("rate.json", [
-        "THE trend at every reading (contracts/trend/README.md, docs/34-trend.md, #204). A case: the setting ('trend':",
-        "quick / balanced / smooth = tau 2 / 3 / 5 min, sensor = the sensor's own rate, pump = the pump's own arrow when",
-        "'pump' is true, else balanced, #289), 'pump' (true = the readings come from a pump that sends its own arrow as their",
-        "sensor rate; absent = false) and the readings [epoch s, mg/dL",
+        "THE trend at every reading (contracts/trend/README.md, docs/34-trend.md, #204, #315). A case: the person's choice",
+        "('trend': quick / balanced / smooth = tau 2 / 3 / 5 min, sensor = the rate that comes with each reading), the parent",
+        "('same': Same as your pump / Same as your sensor's app; auto, on, off; absent = auto, on with a pump), 'pump' (true =",
+        "the readings come from a pump that sends its own arrow as their sensor rate; absent = false) and the readings [epoch s, mg/dL",
         "or \"LO\" / \"HI\", the sensor's rate or null] in any order (the last one given for a time wins); 'expect' per time,",
         "ascending: [t, rate (mg/dL/min, null = no trend), from (readings / sensor / pump / none), band (-3 … 3 with hysteresis",
         "and the doubled arrow's hold, null), held (what the fast alerts judge, null)]. Rates and held compare within",

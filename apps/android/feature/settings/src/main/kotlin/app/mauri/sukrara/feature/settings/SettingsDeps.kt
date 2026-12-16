@@ -108,8 +108,8 @@ interface SettingsDeps {
     fun coverage(windowS: Long): Flow<Double?> = flowOf(null)
 
     /**
-     * The readings come from a pump that sends its own arrow (#289, `PumpArrows`): the Trend arrow and Arrow style
-     * offer *From the pump* / *As on the pump* and show what they draw.
+     * The readings come from a pump that sends its own arrow (#289, `PumpArrows`): what *Same as your pump* and *By
+     * your pump* on the Trend arrow page are about.
      */
     val pumpArrows: Flow<Boolean> get() = flowOf(false)
 

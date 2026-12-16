@@ -160,7 +160,7 @@ data class HookState(
                 readyAtS = b.getLong(READY_AT, 0).coerceAtLeast(0),
                 iconsShown = b.getBoolean(ICONS_SHOWN, false),
                 unit = GlucoseUnit.of(b.getString(UNIT)),
-                arrows = ArrowStyle.of(b.getString(ARROWS)).drawn(false),
+                arrows = ArrowStyle.of(b.getString(ARROWS)),
                 spoken = spoken(b.getStringArray(SPOKEN_KEYS), b.getStringArray(SPOKEN)),
                 lockWidget = b.getBoolean(LOCK_WIDGET, false),
                 lockLook = LockLook(LockBackground.of(b.getString(LOCK_BACKGROUND)), LockAppearance.of(b.getString(LOCK_APPEARANCE))),

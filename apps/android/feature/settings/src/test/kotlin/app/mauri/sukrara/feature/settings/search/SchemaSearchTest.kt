@@ -39,7 +39,8 @@ class SchemaSearchTest {
     private val rows: Map<String, Pair<Int, SearchTarget>> =
         buildMap {
             put("glucose.trend", R.string.st_trend_balanced to page(SettingsRoute.TrendArrow))
-            put("graph.arrowStyle", R.string.st_arrow_style_stacked to page(SettingsRoute.Readings))
+            put("glucose.trendSame", R.string.st_trend_same_pump to page(SettingsRoute.TrendArrow))
+            put("graph.arrowStyle", R.string.st_arrow_style_stacked to page(SettingsRoute.TrendArrow))
             put("graph.band.veryLow", R.string.st_band_very_low to page(SettingsRoute.Readings))
             put("graph.band.low", R.string.st_band_low to page(SettingsRoute.Readings))
             put("graph.band.tight", R.string.st_band_tight to page(SettingsRoute.Readings))
@@ -205,11 +206,7 @@ class SchemaSearchTest {
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
-        ) + NEXT_STEPS.associateWith { "mirrored since sharing format 5, its page comes with #315 step 5" }
-
-    private companion object {
-        val NEXT_STEPS = listOf("glucose.trendSame")
-    }
+        )
 
     /** The pages a schema `section` may be on (the section of the overview row the page is under). */
     private val sections: Map<String, Set<Section>> =

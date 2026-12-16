@@ -56,6 +56,37 @@ import Testing
         #expect(m.store.value(MacSettings.trend) == TrendSetting.smooth.rawValue)
     }
 
+    /// #315: *Same as your pump* is the parent of how the trend is calculated and how the arrow looks. On, both show the
+    /// pump's; off, the person's own choices come back, also the ones made before a pump came.
+    @Test func sameAsYourPumpIsTheParentOfBothChoices() {
+        let m = model()
+        m.settingsFrom = .custom
+        #expect(!m.trendSame && m.trend == .balanced && m.arrows == .turning)
+        m.trend = .quick
+        m.arrows = .stepped
+        m.pumpArrows = { true }
+        // a pump that sends its arrow: on until the person chooses
+        #expect(m.trendSame && m.usedTrend == .pump && m.trend == .sensor && m.arrows == .stacked)
+        m.trendSame = false
+        #expect(m.store.value(MacSettings.trendSame) == "off")
+        #expect(m.usedTrend == .quick && m.trend == .quick && m.arrows == .stepped)
+        // *By your pump* alone, with the person's own arrow
+        m.trend = .sensor
+        #expect(m.usedTrend == .pump && m.arrows == .stepped)
+        // the pump goes: the same choice is the sensor's rate, and *Same as your sensor's app* its look
+        m.pumpArrows = { false }
+        #expect(m.usedTrend == .sensor)
+        m.arrows = .turning
+        m.trend = .smooth
+        m.trendSame = true
+        #expect(m.usedTrend == .sensor && m.trend == .sensor && m.arrows == .stepped)
+        // no rate comes: what stands in shows as the one in use
+        m.arrowArrives = { false }
+        #expect(m.trend == .smooth)
+        m.trendSame = false
+        #expect(m.trend == .smooth && m.arrows == .turning)
+    }
+
     /// A model in This Mac's own whose card settings all differ from the defaults, in every pane that has any.
     func everythingChanged() -> SettingsModel {
         let m = model()
@@ -64,6 +95,7 @@ import Testing
         m.updateGraph { g in
             // Readings
             g.bands = Bands(veryLow: 50, low: 75, tight: 120, high: 160, veryHigh: 220, extremelyHigh: 350)
+            g.trendSame = .off
             g.trend = .smooth
             g.arrows = .stepped
             // Metrics

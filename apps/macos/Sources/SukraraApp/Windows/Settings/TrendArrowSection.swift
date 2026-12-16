@@ -5,64 +5,140 @@ import SukraraCore
 import SukraraGraph
 import SwiftUI
 
-/// Settings › Readings › Trend arrow (#204, contracts/trend): where every arrow, spoken trend and the fast alerts take
-/// the trend from: with a pump that sends its own arrow first From the pump (the default, #289), then Quick / Balanced /
-/// Smooth from the readings, or From the sensor. A live preview of the newest value
-/// and its arrow on top (registered glyph surface `trend-preview`); outside Custom the choice is read-only with where
-/// it comes from, like the other mirrored settings (the exit: Settings from › Custom, at the top of General).
+/// Settings › Readings › Trend arrow (#204, #295, #315; contracts/trend): where every arrow, spoken trend and the fast
+/// alerts take the trend from, and how the arrow looks. *Same as your pump* / *Same as your sensor's app* is the parent of
+/// both (on with a pump that sends its arrow until she chooses): while it is on, the choices under it are greyed with the
+/// ones in use picked; off, her own come back. A live preview of the newest value and its arrow on top (registered glyph
+/// surface `trend-preview`). Outside Custom everything is greyed, like the other mirrored settings.
 struct TrendArrowSection: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
-        let pump = model.pumpArrows()
+        let pump = model.pumpArrows(), same = model.trendSame
+        let theirs = Greyed.theirs(!model.editable)
+        let under = theirs ?? .unless(!same, Self.sameReason(pump: pump))
         Section {
             TrendPreview(
-                reading: model.newestReading(), setting: model.trendShown, unit: model.unit,
-                arrows: model.arrows.drawn(pump: pump))
-            if model.editable {
-                Picker(L10n.t("Trend from"), selection: $model.trendShown) {
-                    ForEach(TrendSetting.choices(pump: pump), id: \.self) { s in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(Self.name(s))
-                            Text(Self.line(s)).font(.callout).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 2)
-                        .tag(s)
-                    }
-                }
-                .pickerStyle(.radioGroup)
-            } else {
-                LabeledContent(L10n.t("Trend from")) {
-                    ReadOnlyValue(value: Self.name(model.trendShown), source: model.mirrorSource)
+                reading: model.newestReading(), setting: model.usedTrend, unit: model.unit, arrows: model.arrows)
+            Toggle(isOn: $model.trendSame) { words(Self.sameTitle(pump: pump), sameLine(pump: pump, on: same)) }
+                // on with nothing to take, it can still be turned off
+                .greyed(
+                    theirs
+                        ?? .unless(model.arrowArrives() || pump || same, L10n.t("Your sensor doesn't send its arrow")),
+                    reason: theirs == nil ? .under : .onClick)
+            Picker(L10n.t("How the trend is calculated"), selection: $model.trend) {
+                ForEach(TrendSetting.own, id: \.self) { s in
+                    words(Self.name(s, pump: pump), Self.line(s, pump: pump), recommended: s == .ownStandard).tag(s)
                 }
             }
+            .pickerStyle(.radioGroup)
+            .greyed(under)
+            Picker(L10n.t("How the arrow looks"), selection: $model.arrows) {
+                ForEach(ArrowStyle.allCases, id: \.self) { a in
+                    HStack(spacing: 12) {
+                        words(Self.name(a), Self.line(a), recommended: a == .standard)
+                        Spacer(minLength: 8)
+                        ArrowStylePreview(arrows: a)
+                    }
+                    .tag(a)
+                }
+            }
+            .pickerStyle(.radioGroup)
+            .greyed(under)
         } header: {
-            Text(L10n.t("Trend arrow"))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.t("Trend Arrow"))
+                GreyedNote(why: theirs)
+            }
         } footer: {
-            Text(L10n.t("Every arrow, spoken trend and the Falling fast / Rising fast alerts use this."))
-                .formFooter()
+            Text(
+                L10n.t(
+                    "The alerts Falling fast and Rising fast, and the spoken trend, use the same calculation."
+                )
+            )
+            .formFooter()
         }
     }
 
-    /// A choice's name.
-    static func name(_ s: TrendSetting) -> String {
+    /// A choice: its name, *Recommended* right after it, and its line.
+    private func words(_ title: String, _ line: String, recommended: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 6) {
+                Text(title)
+                if recommended {
+                    Text(L10n.t("Recommended")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(.quaternary, in: Capsule())
+                }
+            }
+            Text(line).font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+    }
+
+    static func sameTitle(pump: Bool) -> String {
+        pump ? L10n.t("Same as your pump") : L10n.t("Same as your sensor's app")
+    }
+
+    /// Why the choices under it can't be used while it is on.
+    static func sameReason(pump: Bool) -> String {
+        pump ? L10n.t("“Same as your pump” is on") : L10n.t("“Same as your sensor's app” is on")
+    }
+
+    private func sameLine(pump: Bool, on: Bool) -> String {
+        if pump {
+            guard let name = model.pumpState().source?.model.flatMap({ SetCatalog.pumps[$0] }) else {
+                return on
+                    ? L10n.t("The arrows you see on your pump. Turn it off to choose yours.")
+                    : L10n.t("Turn it on for the arrows of your pump.")
+            }
+            return on
+                ? L10n.t("The arrows you see on your \(name). Turn it off to choose yours.")
+                : L10n.t("Turn it on for the arrows of your \(name).")
+        }
+        if model.source.running?.kind == .libreLinkUp {
+            return on
+                ? L10n.t("The arrow you see in the Libre app. Turn it off to choose yours.")
+                : L10n.t("Turn it on for the arrow of the Libre app.")
+        }
+        return on
+            ? L10n.t("The arrow you see in your sensor's app. Turn it off to choose yours.")
+            : L10n.t("Turn it on for the arrow of your sensor's app.")
+    }
+
+    /// A calculation's name; the rate that comes with each reading is the pump's with one that sends its arrow.
+    static func name(_ s: TrendSetting, pump: Bool) -> String {
         switch s {
-        case .pump: L10n.t("From the pump")
         case .quick: L10n.t("Quick")
         case .balanced: L10n.t("Balanced")
         case .smooth: L10n.t("Smooth")
-        case .sensor: L10n.t("From the sensor")
+        case .sensor, .pump: pump ? L10n.t("By your pump") : L10n.t("By your sensor")
         }
     }
 
-    /// A choice's one line.
-    static func line(_ s: TrendSetting) -> String {
+    static func line(_ s: TrendSetting, pump: Bool) -> String {
         switch s {
-        case .pump: L10n.t("The pump's own arrows, as it shows them. Balanced when it sends none.")
-        case .quick: L10n.t("From the readings: turns soonest, moves more.")
-        case .balanced: L10n.t("From the readings: about 4 minutes behind, steady. Recommended.")
-        case .smooth: L10n.t("From the readings: the calmest, about 6 minutes behind.")
-        case .sensor: L10n.t("The sensor's own trend: calm, but often minutes late.")
+        case .quick: L10n.t("Reacts soonest, moves more")
+        case .balanced: L10n.t("Steady, about 4 min behind")
+        case .smooth: L10n.t("Calmest, about 6 min behind")
+        case .sensor, .pump:
+            pump ? L10n.t("Comes with each reading") : L10n.t("Comes with each reading, often late")
+        }
+    }
+
+    static func name(_ a: ArrowStyle) -> String {
+        switch a {
+        case .turning: L10n.t("Precise angle")
+        case .stepped: L10n.t("45° steps")
+        case .stacked: L10n.t("Number of arrows")
+        }
+    }
+
+    static func line(_ a: ArrowStyle) -> String {
+        switch a {
+        case .turning: L10n.t("One arrow that turns with the trend")
+        case .stepped: L10n.t("One arrow at 0°, 45° or 90°, as on FreeStyle Libre")
+        case .stacked: L10n.t("0 to 3 straight arrows by speed, as on MiniMed pumps")
         }
     }
 }
@@ -144,11 +220,11 @@ struct TrendPreview: View {
                 ? L10n.t("No trend: the sensor sent no rate.") : L10n.t("No trend yet: too few readings.")
         }
         switch (t.from, setting) {
-        case (.pump, _): return L10n.t("From the pump: \(rateText(t.rate, unit))")
-        case (.sensor, .sensor): return L10n.t("From the sensor: \(rateText(t.rate, unit))")
+        case (.pump, _): return L10n.t("\(rateText(t.rate, unit)) · from your pump")
+        case (.sensor, .sensor): return L10n.t("\(rateText(t.rate, unit)) · from your sensor")
         case (.sensor, _): return L10n.t("Too few readings: the sensor's rate, \(rateText(t.rate, unit))")
         case (.readings, _):
-            let own = L10n.t("From the readings: \(rateText(t.rate, unit))")
+            let own = L10n.t("\(rateText(t.rate, unit)) · from the last readings")
             return says.map { own + " · " + $0 } ?? own
         }
     }
@@ -168,7 +244,7 @@ struct ArrowMark: View {
 
     var body: some View {
         switch arrows {
-        case .turning, .stepped, .pump:
+        case .turning, .stepped:
             let deg = TrendAngle.markDeg(rate: rate, band: band, arrows)
             if let cg = GlucoseCard.trendImage(rate: 0, band: band, arrows: .turning, size: size, color: .black) {
                 Image(decorative: cg, scale: 2).renderingMode(.template)
@@ -192,70 +268,10 @@ struct ArrowMark: View {
     }
 }
 
-/// Settings › Readings › Arrow style (#295, schema `graph.arrowStyle`, mirrored): with a pump that sends its own arrow
-/// first As on the pump (the default, #289: its own look, MiniMed's stacked arrows), then Sukrara's arrow turning with the
-/// trend's rate, stacked arrows (0–3 by the band, none when steady, MiniMed's look) or the arrow in 45° steps (the
-/// band's angle, the Libre's look). Each choice shows its live preview, THE renderer's mark following one rate that
-/// sweeps continuously through a rise and a fall, in step with the others (`ArrowStylePreview`, `ArrowSweep`);
-/// outside Custom read-only with where it comes from, like the trend.
-struct ArrowStyleSection: View {
-    @Bindable var model: SettingsModel
-
-    var body: some View {
-        let pump = model.pumpArrows()
-        Section {
-            if model.editable {
-                Picker(L10n.t("Arrow style"), selection: $model.arrowsShown) {
-                    ForEach(ArrowStyle.choices(pump: pump), id: \.self) { a in
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(Self.name(a))
-                                Text(Self.line(a)).font(.callout).foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 8)
-                            ArrowStylePreview(arrows: a.drawn(pump: pump))
-                        }
-                        .padding(.vertical, 2)
-                        .tag(a)
-                    }
-                }
-                .pickerStyle(.radioGroup)
-            } else {
-                LabeledContent(L10n.t("Arrow style")) {
-                    HStack(spacing: 8) {
-                        ArrowStylePreview(arrows: model.arrows.drawn(pump: pump))
-                        ReadOnlyValue(value: Self.name(model.arrowsShown), source: model.mirrorSource)
-                    }
-                }
-            }
-        } footer: {
-            Text(L10n.t("Only the look: the trend, its words and the alerts stay the same.")).formFooter()
-        }
-    }
-
-    static func name(_ a: ArrowStyle) -> String {
-        switch a {
-        case .pump: L10n.t("As on the pump")
-        case .turning: L10n.t("Precise angle")
-        case .stacked: L10n.t("Number of arrows")
-        case .stepped: L10n.t("45° steps")
-        }
-    }
-
-    static func line(_ a: ArrowStyle) -> String {
-        switch a {
-        case .pump: L10n.t("Your pump's own look: 0 to 3 arrows on MiniMed.")
-        case .turning: L10n.t("One arrow that turns with the trend.")
-        case .stacked: L10n.t("0 to 3 straight arrows by speed, as on MiniMed pumps.")
-        case .stepped: L10n.t("One arrow at 0°, 45° or 90°, as on FreeStyle Libre.")
-        }
-    }
-}
-
 /// The style previews' sweep: one rate moving continuously, `peak · sin(2π · phase)` over `period` (a sine, so it eases
 /// into each turn): steady → rising very fast → steady → falling very fast → steady. Its band is what the card would show
 /// for it (`TrendRate.bands`: the 0.2 hysteresis and the 2-min hold for ±3) at `readings` readings `readingS` apart per
-/// sweep (it stands for 96 min of readings), so *Arrow in steps* and *Stacked arrows* change exactly where the card
+/// sweep (it stands for 96 min of readings), so *45° steps* and *Number of arrows* change exactly where the card
 /// would while Sukrara's arrow turns smoothly. Reduce Motion: still at `still` (rising fast, between the steps' ↗ and
 /// ↑). Android's ArrowSweep.
 enum ArrowSweep {

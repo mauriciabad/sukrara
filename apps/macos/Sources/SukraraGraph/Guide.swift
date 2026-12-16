@@ -314,11 +314,11 @@ public enum Guide {
     ) {
         var base = GraphConfig()
         base.bands = config.bands
-        base.arrows = config.arrows
+        base.arrows = config.drawnArrows
         let ex = example(item.id)
         var st = base.cardStyle(graph: base.graphStyle())
         st.pumpShape = config.pump.shape
-        st.arrows = config.arrows
+        st.arrows = config.drawnArrows
         st.unit = unit
         st.sensor = ex.sensor
         st.pump = ex.pump

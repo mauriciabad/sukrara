@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.rows.Greyable
@@ -74,7 +75,8 @@ class OwnPreview(
 /**
  * THE preview of a settings page (#315, docs/SETTINGS.md "Previews are real"): what the page changes, by the renderer,
  * on the card's ground, with made-up data ([example], with [config]: the person's settings) or their own, one tap apart.
- * [yoursGreyed] = why there is nothing of theirs to show. It keeps its height whatever the page below changes.
+ * [yoursGreyed] = why there is nothing of theirs to show. [line] = one line under the picture, on its ground, for what the
+ * picture can't say (the trend's rate). It keeps its height whatever the page below changes.
  */
 @Composable
 fun SettingsPreview(
@@ -83,24 +85,28 @@ fun SettingsPreview(
     own: OwnPreview,
     modifier: Modifier = Modifier,
     yoursGreyed: Greyed? = null,
+    line: (@Composable (yours: Boolean) -> String)? = null,
 ) {
     val resources = LocalResources.current
     val words = remember(resources) { CardWords.of(resources) }
     val header = example is ExampleCard.Header
     PreviewFrame(own, modifier, yoursGreyed, PaddingValues(horizontal = 12.dp, vertical = if (header) 20.dp else 12.dp)) { yours ->
-        if (yours) {
-            own.yours(header)
-        } else {
-            val spoken =
-                stringResource(
-                    R.string.st_preview_spoken,
-                    ExampleCard.describe(example, config, words, CardSurface.SETTINGS_EXAMPLE),
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (yours) {
+                own.yours(header)
+            } else {
+                val spoken =
+                    stringResource(
+                        R.string.st_preview_spoken,
+                        ExampleCard.describe(example, config, words, CardSurface.SETTINGS_EXAMPLE),
+                    )
+                ExamplePicture(
+                    example,
+                    config,
+                    Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
                 )
-            ExamplePicture(
-                example,
-                config,
-                Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
-            )
+            }
+            line?.let { Text(it(yours), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
         }
     }
 }

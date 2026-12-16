@@ -9,7 +9,9 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingCadence
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendRate
+import app.mauri.sukrara.core.model.TrendSame
 import app.mauri.sukrara.core.model.TrendSetting
+import app.mauri.sukrara.core.model.TrendUse
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StoredSpan
@@ -27,9 +29,8 @@ import java.time.Instant
 
 /**
  * THE one place readings get their trend on Android (contracts/trend, #204): every read of [base] comes back with each
- * reading's [Reading.trend] at its own time ([TrendRate.annotate] under the *Trend arrow* [setting], the follower's
- * mirrored one when it mirrors the wearer, with [pump]: the readings come from a pump that sends its own arrow,
- * [app.mauri.sukrara.core.model.PumpArrows], #289), and its [Reading.every] ([ReadingCadence]: when the card turns it old).
+ * reading's [Reading.trend] at its own time ([TrendRate.annotate] with the *Trend arrow* in [use], the follower's
+ * mirrored one when it mirrors the wearer), and its [Reading.every] ([ReadingCadence]: when the card turns it old).
  * The hub (card, every surface, the glucose notification, the alerts), the history, the uploads, the local endpoints and the export all read through it, so a late or backfilled reading
  * corrects itself and the ones after it, and a setting change applies at once. Each read reaches [LOOKBACK] further
  * back than asked, so the first readings asked for have the readings their trend needs. Writes pass through.
@@ -37,10 +38,9 @@ import java.time.Instant
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrendReadings(
     private val base: ReadingsRepository,
-    setting: Flow<TrendSetting>,
-    pump: Flow<Boolean> = flowOf(false),
+    use: Flow<TrendUse>,
 ) : ReadingsRepository {
-    private val choice: Flow<Pair<TrendSetting, Boolean>> = combine(setting, pump, ::Pair).distinctUntilChanged()
+    private val choice: Flow<TrendUse> = use.distinctUntilChanged()
 
     override fun window(from: Instant): Flow<List<Reading>> =
         combine(base.window(from.minus(LOOKBACK)), choice) { list, c -> annotated(list, c, from) }
@@ -71,19 +71,35 @@ class TrendReadings(
 
     private fun annotated(
         readings: List<Reading>,
-        c: Pair<TrendSetting, Boolean>,
+        c: TrendUse,
         from: Instant,
-    ): List<Reading> = ReadingCadence.annotate(TrendRate.annotate(readings, c.first, c.second)).filter { !it.t.isBefore(from) }
+    ): List<Reading> = ReadingCadence.annotate(TrendRate.annotate(readings, c)).filter { !it.t.isBefore(from) }
 
     companion object {
-        /** The *Trend arrow* setting (`glucose.trend`, mirrored from the wearer). */
+        /** *How the trend is calculated* (`glucose.trend`, mirrored from the wearer): the person's own choice. */
         val TrendArrow: Setting<String> =
             SchemaSettings.text("glucose.trend", TrendSetting.DEFAULT.id, SettingsSpec.OPTIONS.getValue("trend").toSet())
 
-        /** The setting in use from [settings] (a follower's: what *Settings from* chooses). */
+        /** *Same as your pump* / *Same as your sensor's app* (`glucose.trendSame`, mirrored): the parent ([TrendSame]). */
+        val Same: Setting<String> =
+            SchemaSettings.text("glucose.trendSame", TrendSame.Auto.id, SettingsSpec.OPTIONS.getValue("trendSame").toSet())
+
+        /** The person's own choice from [settings] (a follower's: what *Settings from* chooses). */
         fun setting(
             settings: SettingsRepository,
         ): Flow<TrendSetting> = settings.flow(TrendArrow).map(TrendSetting::of).distinctUntilChanged()
+
+        /** The parent, as stored in [settings]. */
+        fun same(settings: SettingsRepository): Flow<TrendSame> = settings.flow(Same).map(TrendSame::of).distinctUntilChanged()
+
+        /**
+         * What every arrow is worked out with ([TrendSame.use]); [pump]: the readings come from a pump that sends its own
+         * arrow ([app.mauri.sukrara.core.model.PumpArrows], #289).
+         */
+        fun use(
+            settings: SettingsRepository,
+            pump: Flow<Boolean>,
+        ): Flow<TrendUse> = combine(same(settings), setting(settings), pump) { same, own, p -> same.use(own, p) }.distinctUntilChanged()
 
         /**
          * How much earlier each read starts: the Smooth window (5 × 5 min), the fast alerts' 5-min hold and a reading

@@ -104,10 +104,9 @@ class StatusBarViewModel(
         combine(
             recent,
             settings.flow(GraphSettings.GlucoseUnitSetting),
-            settings.flow(GraphSettings.Arrows),
-            pump,
-        ) { readings, unit, arrows, p ->
-            clock?.let { NotificationIconPreview.look(readings, it.now(), GlucoseUnit.of(unit)) } to ArrowStyle.of(arrows).drawn(p)
+            GraphSettings.arrows(settings, pump),
+        ) { readings, unit, arrows ->
+            clock?.let { NotificationIconPreview.look(readings, it.now(), GlucoseUnit.of(unit)) } to arrows
         }.onStart { emit(null to ArrowStyle.TURNING) }
 
     val prefs: StateFlow<NotificationPagePrefs?> =

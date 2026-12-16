@@ -748,13 +748,16 @@ afterwards). Never a hosted site, never the user's phone.
 
 ## Q26 Trend arrow
 
-- Android (emulator, debug synthetic source): Settings › Readings › *Trend arrow*: the preview shows the newest value
-  and an arrow that matches the home card's; pick each choice: the preview's arrow turns with a short spring (none with
-  Remove animations on), each row's own arrow says what it would show, the Ranges row's summary follows. With the
+- Android (emulator, debug synthetic source): Settings › Readings › *Trend arrow*: *Your data* shows the home card's value
+  and arrow, with the rate and where it comes from; pick each calculation and look: the arrow on top follows, the Readings
+  row's summary too. *Same as your sensor's app* on: both groups greyed with *By your sensor* and *45° steps* picked, a tap
+  says why; off: the earlier choices are back. With a MiniMed (`tools/minimed-fake`) it is *Same as your pump*, already
+  on, and the arrows are the pump's. A source without a rate: the parent is greyed with its reason; turned on before, the
+  arrow stays (the last readings') and it can be turned off. With the
   synthetic source rising and falling, the home card's arrow turns smoothly between readings (not in 45° steps), the
   glucose notification's title arrow, the alert text and the status bar agree with it.
-- *From the sensor*: every arrow goes back to the sensor's own rate at once; *Balanced* again: back.
-- *Arrow style › Number of arrows* with the source rising and falling fast: one, two and three arrows as big as *Precise
+- *By your sensor*: every arrow goes back to the sensor's own rate at once; *Balanced* again: back.
+- *Number of arrows* with the source rising and falling fast: one, two and three arrows as big as *Precise
   angle*'s, tips touching, on the home card (three beside two slots: narrower tips, same length, the number doesn't
   shrink), the widgets, the notification, the status bar icon and the Mac's menu bar.
 - A follower mirroring the wearer: the page is read-only with the *Settings from* note; the wearer's change reaches it.
@@ -846,7 +849,7 @@ throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh`
       range → Graph's *Ranges* row and the menu bar colour follow; *Alert Levels…* opens Alerts; in Wearer / Default the
       ranges and the trend are read-only with their source, the unit stays editable. Graph *Edit in Readings…*, Metrics
       *Ranges…*, Alerts *Ranges…* land on Readings; the panel's Juggluco no-data button lands on Following with the
-      Juggluco rows under the follow link. Falling fast *Details…* › *Trend from* and Readings › Trend arrow change each
+      Juggluco rows under the follow link. Falling fast *Details…* › *How the trend is calculated* and Readings › Trend arrow change each
       other; *Fine-tuning…* opens the sheet, Done and Esc close it, VoiceOver reads every row.
 - [ ] Every number row (Readings: the six ranges; Graph: time shown and the widgets' own, lines, vertical lines; Metrics: each metric's
       period (a GMI from 7 days); Alerts: thresholds, remind, quiet times, Mute all custom; Fine-tuning: Mute…, Relax, the margin; Sensor countdown; Nostr / LibreView intervals) opens the

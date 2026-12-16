@@ -297,19 +297,18 @@ per-place windows and sensor time, the alerts main switch) is per device and nev
   comma-separated; insulin stopped always shows and is never in it), `ringRange` (`IN_RANGE` / `TIGHT`), `ringOrder` (the six bands
   comma-separated, `TIGHT,TARGET,HIGH,VERY_HIGH,VERY_LOW,LOW`), `ringMarks`, `side`, `columnCrown` (bools), `lines`
   (`"100,120"`), `gridHours` (h, 0 = off), `last` (bool: the last treatment beside the glucose), `lastRapidHours` and
-  `lastCarbsHours` (h, by halves), plus `countdownHours` (the sensor countdown, h) and `trend` (the *Trend arrow* setting, #204: `pump` /
-  `quick` / `balanced` / `smooth` / `sensor`, [contracts/trend](../trend/README.md)). Each device works the trend out
-  from the readings it has with this setting (the wire's `r` / `rate100` stay the sensor's own rate; `pump`, #289: the
-  pump's own arrow when the readings are a pump's, which a follower tells from the source status's `src`, else
-  `balanced`; an app that doesn't know it reads its default). Settings › Pump's mirrored
+  `lastCarbsHours` (h, by halves), plus `countdownHours` (the sensor countdown, h) and the *Trend arrow* page's
+  three (#204, #295, #315, [contracts/trend](../trend/README.md)): `trendSame` (`auto` / `on` / `off`: the pump's or the
+  sensor's app's own arrow and look; `auto` = on with a pump that sends its arrow), and under it the person's own `trend`
+  (`quick` / `balanced` / `smooth` / `sensor`) and `arrowStyle` (`turning` / `stepped` / `stacked`). Each device works the
+  trend out from the readings it has with them (the wire's `r` / `rate100` stay the sensor's own rate; whether the
+  readings are a pump's a follower tells from the source status's `src`, #289). Settings › Pump's mirrored
   rows (docs/50 "Settings"): `pumpCorrections` (bool), `pumpWindow` (min: 15 / 30 / 60), `pumpModeNames` (a JSON object
   as text, `{"less":"Gym"}`), `iob` and `pumpLine` (bools: the active insulin graph and the pump status line under the
   graph), `pumpLineKinds` and `pumpBands` (the line's statuses and those that also shade the graph: state ids
   comma-separated; insulin stopped always does both and isn't sent), `reservoirFormat` and `batteryFormat` (`both` /
   `timeFirst` / `units` / `time`), `pumpScaleAuto` (bool) with `colourTimes`, `colourDays`, `colourExtra`, `tipTimes`,
-  `tipDays`, `tipExtra` (numbers, the shape's scale: contracts/pump "The scale"). Sent already, at its default, for #315's
-  next step (a phone stores and passes it on; nothing reads it yet): `trendSame` (`auto` / `on` / `off`: the parent of
-  `trend` and `arrowStyle`, which lose their `pump` value then; `auto` = on with a pump that sends its arrow).
+  `tipDays`, `tipExtra` (numbers, the shape's scale: contracts/pump "The scale").
   The shape, the pump chosen (`source.pump`) and active insulin in the menu bar are each device's own.
 - `alerts`: the [alerts SPEC §3](../alerts/SPEC.md) shape with only `alerts.<kind>.{on, mgdl|rate, repeatMin}` for the 7
   kinds other than `no_data`, `muteAfterInsulin`, `muteFallingHigh`, `muteRisingLow` (#193), `muteAfterCarbs`

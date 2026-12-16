@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Readings (docs/35 §7): how each reading is shown, judged and where it heads. The unit (this Mac's own, always
 /// editable), the six ranges (mirrored: read-only with where they come from outside Custom) with the way to the alert
-/// levels, which stay separate in Alerts, and the trend arrow (mirrored) with its live preview.
+/// levels, which stay separate in Alerts, and the trend arrow (mirrored): its parent, how it is calculated and how it looks.
 struct ReadingsPane: View {
     @Bindable var model: SettingsModel
 
@@ -28,7 +28,6 @@ struct ReadingsPane: View {
             }
             rangesSection
             TrendArrowSection(model: model)
-            ArrowStyleSection(model: model)
         }
         .formStyle(.grouped)
     }

@@ -28,11 +28,9 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.TrendRate
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
-import app.mauri.sukrara.designsystem.rows.FooterText
-import app.mauri.sukrara.designsystem.rows.GreyedBelow
+import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
-import app.mauri.sukrara.designsystem.rows.greyedReadOnly
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.TrendAngle
 import app.mauri.sukrara.graph.ValueGlyphs
@@ -76,7 +74,7 @@ internal fun TrendMarkPicture(
  * The style previews' sweep: one rate moving continuously, `PEAK · sin(2π · phase)` over [PERIOD_MS] (a sine, so it
  * eases into each turn): steady → rising very fast → steady → falling very fast → steady. Its band is what the card would
  * show for it ([TrendRate.bands]: the 0.2 hysteresis and the 2-min hold for ±3) at [READINGS] readings [READING_S]
- * apart per sweep (it stands for 96 min of readings), so *Arrow in steps* and *Stacked arrows* change exactly where the
+ * apart per sweep (it stands for 96 min of readings), so *45° steps* and *Number of arrows* change exactly where the
  * card would while Sukrara's arrow turns smoothly. Reduced motion: still at [STILL] (rising fast, between the steps' ↗
  * and ↑). The Mac's `ArrowSweep`.
  */
@@ -138,24 +136,21 @@ private fun SweepMarkPicture(
 }
 
 /**
- * *Arrow style* on Settings › Readings (schema `graph.arrowStyle`, #295): with a [pump]'s readings first *As on the pump*
- * (its own look, MiniMed's stacked arrows, #289; without one it isn't offered and the default shows as Sukrara's arrow),
- * Sukrara's arrow turning with the trend's
- * rate, stacked arrows (0–3 by the band, none when steady, MiniMed's look) or the arrow in 45° steps (the band's
- * angle, the Libre's look). Every choice shows its live preview, the renderer's mark following one rate that sweeps
- * continuously through a rise and a fall, in step with the others ([ArrowSweep]; reduced motion: still, rising fast);
- * [readOnly] = a follower mirroring the wearer's (the page's note says where to change it).
+ * *How the arrow looks* on Readings › Trend arrow (schema `graph.arrowStyle`, #295): the arrow turning with the trend's
+ * rate, in 45° steps (the band's angle, the Libre's look) or as many arrows as the band (0–3, none when steady, MiniMed's
+ * look). Every choice shows its live preview, the renderer's mark following one rate that sweeps continuously through a
+ * rise and a fall, in step with the others ([ArrowSweep]; reduced motion and [greyed]: still, rising fast). [arrows] =
+ * the look in use. [greyed]: the parent above, or a follower mirroring the wearer's.
  */
 @Composable
 internal fun ArrowStyleGroup(
     arrows: ArrowStyle,
     onChoose: (ArrowStyle) -> Unit,
-    readOnly: Boolean,
-    pump: Boolean = false,
+    greyed: Greyed?,
 ) {
-    val reduced = LocalReducedMotion.current
+    val still = LocalReducedMotion.current || greyed != null
     val phase: (() -> Float)? =
-        if (reduced) {
+        if (still) {
             null
         } else {
             val sweep =
@@ -167,29 +162,28 @@ internal fun ArrowStyleGroup(
                 )
             remember(sweep) { { sweep.value } }
         }
-    SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_arrow_style), greyedAbove = greyedReadOnly(readOnly)) {
-        for (a in ArrowStyle.choices(pump)) {
+    SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_arrow_style), greyedAbove = greyed) {
+        for (a in ArrowStyle.entries) {
             val (title, summary) =
                 when (a) {
-                    ArrowStyle.PUMP -> R.string.st_arrow_style_pump to R.string.st_arrow_style_pump_summary
                     ArrowStyle.TURNING -> R.string.st_arrow_style_turning to R.string.st_arrow_style_turning_summary
-                    ArrowStyle.STACKED -> R.string.st_arrow_style_stacked to R.string.st_arrow_style_stacked_summary
                     ArrowStyle.STEPPED -> R.string.st_arrow_style_stepped to R.string.st_arrow_style_stepped_summary
+                    ArrowStyle.STACKED -> R.string.st_arrow_style_stacked to R.string.st_arrow_style_stacked_summary
                 }
             RadioRow(
                 stringResource(title),
-                a == arrows.shown(pump),
+                a == arrows,
                 { onChoose(a) },
                 summary = stringResource(summary),
+                mark = if (a == ArrowStyle.TURNING) stringResource(R.string.st_recommended) else null,
                 leading = {
                     if (phase != null) {
-                        SweepMarkPicture(phase, a.drawn(pump), 28.dp)
+                        SweepMarkPicture(phase, a, 28.dp)
                     } else {
-                        TrendMarkPicture(ArrowSweep.STILL, TrendRate.plainBand(ArrowSweep.STILL), a.drawn(pump), 28.dp)
+                        TrendMarkPicture(ArrowSweep.STILL, TrendRate.plainBand(ArrowSweep.STILL), a, 28.dp)
                     }
                 },
             )
         }
     }
-    FooterText(stringResource(R.string.st_arrow_style_footer))
 }

@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.model.TrendSame
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
@@ -42,13 +44,19 @@ class GraphSettingsTest {
             assertEquals(GraphConfig(), GraphSettings.config(settings).first())
         }
 
-    /** #289: *As on the pump* (the default) draws the pump's stacked arrows with a pump's readings, else Sukrara's arrow. */
-    @Test fun likeThePumpDrawsThePumpsLookOnlyWithAPump() =
+    /** #289, #315: *Same as your pump* (on with a pump until the person chooses) draws the pump's arrows; off, the person's own look. */
+    @Test fun theArrowsLookIsThePumpsWhileItIsTheSame() =
         runTest {
-            assertEquals(ArrowStyle.TURNING, GraphSettings.config(settings, flowOf(false)).first().arrows)
-            assertEquals(ArrowStyle.STACKED, GraphSettings.config(settings, flowOf(true)).first().arrows)
+            suspend fun drawn(pump: Boolean) = GraphSettings.config(settings, flowOf(pump)).first().arrows
+            assertEquals(ArrowStyle.TURNING, drawn(pump = false))
+            assertEquals(ArrowStyle.STACKED, drawn(pump = true))
+            settings.set(TrendReadings.Same, TrendSame.Off.id)
+            assertEquals(ArrowStyle.TURNING, drawn(pump = true))
             settings.set(GraphSettings.Arrows, ArrowStyle.STEPPED.key)
-            assertEquals("a picked look stays", ArrowStyle.STEPPED, GraphSettings.config(settings, flowOf(true)).first().arrows)
+            assertEquals("the person's own", ArrowStyle.STEPPED, drawn(pump = true))
+            settings.set(GraphSettings.Arrows, ArrowStyle.TURNING.key)
+            settings.set(TrendReadings.Same, TrendSame.On.id)
+            assertEquals("as the sensor's app", ArrowStyle.STEPPED, drawn(pump = false))
         }
 
     @Test fun everyReadKeyLandsInTheConfig() =

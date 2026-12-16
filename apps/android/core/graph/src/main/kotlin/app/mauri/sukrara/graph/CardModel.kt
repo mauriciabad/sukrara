@@ -142,7 +142,7 @@ object TrendAngle {
         style: ArrowStyle,
     ): String =
         when (style) {
-            ArrowStyle.TURNING, ArrowStyle.PUMP -> {
+            ArrowStyle.TURNING -> {
                 if (isDouble(band)) "arrow double" else "arrow single"
             }
 
@@ -182,52 +182,33 @@ object TrendAngle {
 /**
  * How the drawn trend arrow looks (schema `graph.arrowStyle`, #295): only the look, on every surface that draws the
  * arrow ([ValueGlyphs.trend]); the trend, its band, the words and the text arrows ([TrendAngle.symbol]) are the same.
- * [PUMP] is a choice, never a look: the config draws it as [drawn] ([GraphSettings.config]).
+ * While *Same as your pump* / *Same as your sensor's app* is on, every surface draws [same] ([GraphSettings.arrows]).
  */
 enum class ArrowStyle(
     val key: String,
 ) {
-    /**
-     * As on the pump (the default, #289): the pump's own look, MiniMed's [STACKED] arrows, while the readings come from a
-     * pump that sends its own arrow ([app.mauri.sukrara.core.model.PumpArrows]), else Sukrara's arrow ([TURNING]).
-     */
-    PUMP("pump"),
-
-    /** Sukrara's arrow: one arrow turning with the rate ([TrendAngle.deg]), doubled at ±3. */
+    /** *Precise angle* (the default): one arrow turning with the rate ([TrendAngle.deg]), doubled at ±3. */
     TURNING("turning"),
 
     /**
-     * Stacked arrows (MiniMed's look): as many straight arrows as the band ([TrendAngle.stack]: 0–3), up when rising,
+     * *45° steps* (FreeStyle Libre's look): the arrow at its band's angle ([TrendAngle.bandDeg]: flat, ±45°, ±90°),
+     * doubled at ±3 like the turning arrow (the Libre has no such level; it keeps "very fast" in the picture).
+     */
+    STEPPED("stepped"),
+
+    /**
+     * *Number of arrows* (MiniMed's look): as many straight arrows as the band ([TrendAngle.stack]: 0–3), up when rising,
      * down when falling, nothing when steady.
      */
     STACKED("stacked"),
-
-    /**
-     * Arrow in steps (FreeStyle Libre's look): Sukrara's arrow at its band's angle ([TrendAngle.bandDeg]: flat, ±45°,
-     * ±90°), doubled at ±3 like the turning arrow (the Libre has no such level; it keeps "very fast" in the picture).
-     */
-    STEPPED("stepped"),
     ;
-
-    /** The look this choice draws: [PUMP] is [STACKED] with a [pump]'s readings, else [TURNING]; the others are their own. */
-    fun drawn(pump: Boolean): ArrowStyle =
-        if (this != PUMP) {
-            this
-        } else if (pump) {
-            STACKED
-        } else {
-            TURNING
-        }
-
-    /** The choice a picker shows as picked: without a [pump]'s readings [PUMP] is [TURNING] (its row isn't offered). */
-    fun shown(pump: Boolean): ArrowStyle = if (this == PUMP && !pump) TURNING else this
 
     companion object {
         /** A stored value; anything else reads as the default. */
-        fun of(key: String?): ArrowStyle = entries.firstOrNull { it.key == key } ?: PUMP
+        fun of(key: String?): ArrowStyle = entries.firstOrNull { it.key == key } ?: TURNING
 
-        /** The looks a person picks from with ([pump]) or without a pump's readings: *As on the pump* only with one. */
-        fun choices(pump: Boolean): List<ArrowStyle> = if (pump) entries else entries - PUMP
+        /** The look of the trend's own device: a [pump]'s arrows (MiniMed's), else a sensor's app's (FreeStyle Libre's). */
+        fun same(pump: Boolean): ArrowStyle = if (pump) STACKED else STEPPED
     }
 }
 

@@ -3,48 +3,99 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.exp
 
 /**
- * The *Trend arrow* setting (`glucose.trend`, mirrored from the wearer): the pump's own arrow when the readings come
- * from a pump that sends one, else Balanced ([Pump], the default, #289); from the readings with the weighting [tauS]
- * (Quick / Balanced / Smooth); or the sensor's own rate ([Sensor]). contracts/trend, docs/34-trend.md.
+ * How the trend is worked out: [OWN] are a person's choices (`glucose.trend`, mirrored from the wearer): from the
+ * readings with the weighting [tauS] (Quick / Balanced / Smooth), or the rate that comes with each reading ([Sensor]:
+ * *By your pump* with a pump that sends its arrow, else *By your sensor*). [Pump], the pump's own arrow as it shows it,
+ * is never stored: it is what those two come to with a pump ([TrendSame.use], #289). contracts/trend, docs/34-trend.md.
  */
 enum class TrendSetting(
     val id: String,
     val tauS: Long?,
 ) {
-    Pump("pump", null),
     Quick("quick", 120),
     Balanced("balanced", 180),
     Smooth("smooth", 300),
     Sensor("sensor", null),
+    Pump("pump", null),
     ;
 
-    /** What this choice works out from the readings: [Pump] without a pump's arrow is [Balanced]. */
-    val computed: TrendSetting get() = if (this == Pump) PUMP_ELSE else this
-
-    /** The choice a picker shows as picked: without a [pump]'s readings [Pump] is [Balanced] (its row isn't offered). */
-    fun shown(pump: Boolean): TrendSetting = if (this == Pump && !pump) PUMP_ELSE else this
-
     companion object {
-        val DEFAULT = Pump
+        /** The choice until the person makes one, the recommended one; and what stands in for a rate that doesn't arrive. */
+        val DEFAULT = Balanced
 
-        /** What [Pump] is for a reading without the pump's own arrow (and for readings that aren't a pump's). */
-        val PUMP_ELSE = Balanced
+        /** *How the trend is calculated*, in the page's order: the stored values. */
+        val OWN: List<TrendSetting> = entries - Pump
 
         /** The stored / wire value; anything else reads as the default. */
-        fun of(id: String?): TrendSetting = entries.firstOrNull { it.id == id } ?: DEFAULT
-
-        /** The choices a person picks from with ([pump]) or without a pump's readings: *From the pump* only with one. */
-        fun choices(pump: Boolean): List<TrendSetting> = if (pump) entries else entries - Pump
+        fun of(id: String?): TrendSetting = OWN.firstOrNull { it.id == id } ?: DEFAULT
     }
 }
 
 /**
+ * *Same as your pump* / *Same as your sensor's app* (`glucose.trendSame`, mirrored from the wearer, #315): the parent of
+ * how the trend is calculated and of how the arrow looks. While it is on, both are the pump's or the sensor's app's;
+ * off, the person's own choices count. [Auto] = not chosen: on with a pump that sends its arrow ([PumpArrows]), else off.
+ */
+enum class TrendSame(
+    val id: String,
+) {
+    Auto("auto"),
+    On("on"),
+    Off("off"),
+    ;
+
+    /** Whether it is on; [pump]: the readings come from a pump that sends its own arrow. */
+    fun isOn(pump: Boolean): Boolean = this == On || (this == Auto && pump)
+
+    /**
+     * What every arrow is worked out with, [own] being the person's choice. While it is on, a reading without a rate of
+     * its own takes the person's own calculation (never no trend because the source sends none: the arrow and the fast
+     * alerts need one).
+     */
+    fun use(
+        own: TrendSetting,
+        pump: Boolean,
+    ): TrendUse =
+        when {
+            isOn(pump) -> {
+                TrendUse(
+                    if (pump) TrendSetting.Pump else TrendSetting.Sensor,
+                    own.takeIf { it.tauS != null } ?: TrendSetting.DEFAULT,
+                )
+            }
+
+            own == TrendSetting.Sensor && pump -> {
+                TrendUse(TrendSetting.Pump, TrendSetting.DEFAULT)
+            }
+
+            else -> {
+                TrendUse(own)
+            }
+        }
+
+    companion object {
+        /** The stored / wire value; anything else reads as not chosen. */
+        fun of(id: String?): TrendSame = entries.firstOrNull { it.id == id } ?: Auto
+    }
+}
+
+/**
+ * The trend in use ([TrendSame.use]): [setting], and for a reading without a rate of its own [otherwise], the calculation
+ * from the readings that stands in (null = none does: *By your sensor* chosen by itself says no trend then).
+ */
+data class TrendUse(
+    val setting: TrendSetting,
+    val otherwise: TrendSetting? = null,
+)
+
+/**
  * Where a reading's trend came from: the readings around it, the sensor's own rate (the setting or the fallback), or
- * the pump's own arrow ([TrendSetting.Pump] with a pump's readings, #289).
+ * the pump's own arrow ([TrendSetting.Pump], #289).
  */
 enum class TrendFrom { Readings, Sensor, Pump }
 
@@ -73,8 +124,8 @@ interface TrendPoint {
  *
  * From the readings, at each reading: walk back while readings are less than 5τ older, stopping at a LO / HI or a step
  * over [MAX_STEP_S]; at least [MIN_READINGS] readings spanning [MIN_SPAN_S]; a least-squares slope weighted
- * `exp(−age / τ)`. Else the reading's own sensor rate, else no trend. A LO / HI has none. [TrendSetting.Pump] with a
- * pump's readings: each reading's own arrow (its sensor rate) as the pump shows it, else Balanced.
+ * `exp(−age / τ)`. Else the reading's own sensor rate, else no trend. A LO / HI has none. [TrendSetting.Pump]: each
+ * reading's own arrow (its sensor rate) as the pump shows it, else [TrendUse.otherwise]'s from the readings.
  */
 object TrendRate {
     /** The window: the readings of the last 5 τ. */
@@ -101,17 +152,22 @@ object TrendRate {
     /** The fast alerts: the rate past their threshold at every reading of the last 5 min. */
     const val ALERT_HOLD_S = 300L
 
-    /**
-     * [readings] with every reading's [Reading.trend] at its own time, from the readings at or before it, under
-     * [setting]; sorted by time (the last one given for a time wins the computation; readings of the same time get the
-     * same trend). [pump]: the readings come from a pump that sends its own arrow as their sensor rate (MiniMed, docs/51
-     * D3; [PumpArrows]): under [TrendSetting.Pump] a reading's own arrow is its trend, at the band the pump shows (no
-     * hysteresis, no hold) and judged by the fast alerts as it is (#289). The one function that writes [Reading.trend].
-     */
+    /** [annotate] with one way alone and nothing standing in for it. */
     fun annotate(
         readings: List<Reading>,
         setting: TrendSetting,
-        pump: Boolean = false,
+    ): List<Reading> = annotate(readings, TrendUse(setting))
+
+    /**
+     * [readings] with every reading's [Reading.trend] at its own time, from the readings at or before it, as [use] says;
+     * sorted by time (the last one given for a time wins the computation; readings of the same time get the same trend).
+     * [TrendSetting.Pump]: a reading's sensor rate is the arrow its pump sent (MiniMed, docs/51 D3; [PumpArrows]), its
+     * trend at the band the pump shows (no hysteresis, no hold) and judged by the fast alerts as it is (#289). A reading
+     * without a rate of its own is worked out as [TrendUse.otherwise]. The one function that writes [Reading.trend].
+     */
+    fun annotate(
+        readings: List<Reading>,
+        use: TrendUse,
     ): List<Reading> {
         if (readings.isEmpty()) return readings
         val sorted = readings.sortedBy { it.t }
@@ -121,16 +177,22 @@ object TrendRate {
         val values = ts.map { t -> byT.getValue(t).let { if (it.isLo || it.isHi) null else it.mgdl } }
         val rates = arrayOfNulls<Double>(ts.size)
         val from = arrayOfNulls<TrendFrom>(ts.size)
-        val arrows = pump && setting == TrendSetting.Pump
+        // the reading's own rate first (the pump's arrow or the sensor's), or the readings'
+        val theirs =
+            when (use.setting) {
+                TrendSetting.Pump -> TrendFrom.Pump
+                TrendSetting.Sensor -> TrendFrom.Sensor
+                else -> null
+            }
+        val tau = use.setting.tauS ?: use.otherwise?.tauS
         for (i in ts.indices) {
             if (values[i] == null) continue
             val sensor = byT.getValue(ts[i]).sensorRate
-            if (arrows && sensor != null) {
+            if (theirs != null && sensor != null) {
                 rates[i] = sensor
-                from[i] = TrendFrom.Pump
+                from[i] = theirs
                 continue
             }
-            val tau = setting.computed.tauS
             val own = if (tau != null) fromReadings(ts, values, i, tau) else null
             when {
                 own != null -> {
@@ -149,11 +211,21 @@ object TrendRate {
         val trends =
             ts.indices.associate { i ->
                 val r = rates[i]
-                val asIs = setting == TrendSetting.Sensor || from[i] == TrendFrom.Pump
+                // a rate that is the setting's own is judged as it is; one worked out, or standing in, is held
+                val asIs = theirs != null && from[i] == theirs
                 ts[i] to r?.let { ReadingTrend(it, bands[i]!!, from[i]!!, if (asIs) it else held(ts, rateList, i)) }
             }
         return sorted.map { it.copy(trend = trends[it.t.epochSecond]) }
     }
+
+    /** One reading without a rate says nothing of its source: the last 3 h' do. */
+    const val ARRIVES_WITHIN_S = 3 * 3600L
+
+    /** Whether [readings] come with a rate of their own (the sensor's, the pump's); none lately: nothing says they don't. */
+    fun arrives(
+        readings: List<Reading>,
+        now: Instant,
+    ): Boolean = readings.filter { it.t >= now.minusSeconds(ARRIVES_WITHIN_S) }.let { r -> r.isEmpty() || r.any { it.sensorRate != null } }
 
     /** Nightscout's direction bands ±1 / 2 / 3 (a boundary belongs to the steeper band): -3 … 3, nothing before it. */
     fun plainBand(rate: Double): Int {
@@ -392,8 +464,8 @@ object TrendRate {
 /**
  * Whether the readings come from a pump that sends its own arrow as their sensor rate (#289, docs/51 D3): this device
  * reads a MiniMed ([SourceKind.MiniMed]: MiniMed Mobile's notification and / or CareLink), or follows a Sukrara whose
- * wearer's source says it does (the source status's `src`, PROTOCOL-v2 "Source status"). What [TrendSetting.Pump] and
- * the arrow style *As on the pump* go by; the Mac's `PumpArrows` is the same rule.
+ * wearer's source says it does (the source status's `src`, PROTOCOL-v2 "Source status"). What [TrendSame] goes by; the
+ * Mac's `PumpArrows` is the same rule.
  */
 object PumpArrows {
     /** This device's source [kind]; [wearer] = the followed wearer's source, when [kind] is following a Sukrara. */

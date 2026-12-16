@@ -90,7 +90,7 @@
         "Status",
         "LastLogged",
         "Moment",
-        "MARKS",
+        "MARKS", "RISING_RATE",
         "IOB",
         "RATE",
         "PEAK"

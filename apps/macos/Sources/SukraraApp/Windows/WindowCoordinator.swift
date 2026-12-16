@@ -50,6 +50,11 @@ final class WindowCoordinator {
         settings.followsSomeoneElse = { [weak model] in model?.followsSomeoneElse ?? false }
         settings.pumpParams = { [weak model] in model?.pumpParams ?? PumpParams() }
         settings.pumpArrows = { [weak model] in model?.pumpArrows ?? false }
+        settings.arrowArrives = { [weak model] in
+            let now = Date()
+            return TrendRate.arrives(
+                model?.readings(since: now.addingTimeInterval(-TrendRate.arrivesWithin)) ?? [], now: now)
+        }
         settings.source.following = { [weak model] in model?.link.isFollowing ?? false }
         setup = SetupModel(settings: settings)
         treatments = TreatmentsModel(rows: [], canWrite: false, actions: adapter)

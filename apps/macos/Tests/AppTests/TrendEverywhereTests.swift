@@ -97,8 +97,8 @@ import Testing
         // Settings › General › Trend arrow's preview
         #expect(TrendPreview.look(model.newestReading, unit: .mgdl, now: clock.now)?.arrowText == arrow.text)
         #expect(
-            TrendPreview.detail(model.newestReading, setting: model.graph.trend, unit: .mgdl)
-                .hasPrefix(setting == "balanced" ? "From the readings: +1" : "From the sensor: +0.8"))
+            TrendPreview.detail(model.newestReading, setting: model.graph.usedTrend.setting, unit: .mgdl)
+                .contains(setting == "balanced" ? " · from the last readings" : "+0.8 mg/dL/min · from your sensor"))
     }
 
     /// Changing the setting turns every arrow at once (the readings are worked out again).
@@ -118,7 +118,7 @@ import Testing
         #expect(model.statusTitle == "182 ↗")
     }
 
-    /// #289: the same readings from a MiniMed wearer, two arrows up (2.5) on each: the default *From the pump* shows the
+    /// #289: the same readings from a MiniMed wearer, two arrows up (2.5) on each: *Same as your pump*, not chosen, shows the
     /// pump's ↑ in its own look (stacked arrows); a wearer without a pump: Balanced's ↗ and Sukrara's arrow.
     @Test func thePumpsArrowByDefaultWhenTheReadingsAreAPumps() throws {
         let (rise, _) = try Self.rise()
@@ -132,7 +132,7 @@ import Testing
         snapshot.readings = readings
         snapshot.wearerStatus = WearerStatus(src: "sensor", st: "live", at: 0)
         model.apply(snapshot)
-        #expect(!model.pumpArrows && model.graph.trend == .pump)
+        #expect(!model.pumpArrows && model.graph.usedTrend == TrendUse(.balanced))
         #expect(model.statusTitle == "182 ↗")
         #expect(model.graph.drawnArrows == .turning)
 
@@ -144,8 +144,31 @@ import Testing
         #expect(model.graph.drawnArrows == .stacked)
         #expect(model.widgetGraph.drawnArrows == .stacked)
 
-        model.graph.trend = .balanced
+        // off: the person's own calculation and look
+        model.graph.trendSame = .off
         #expect(model.statusTitle == "182 ↗")
-        #expect(model.graph.drawnArrows == .stacked, "the look stays the pump's while the readings are")
+        #expect(model.graph.drawnArrows == .turning)
+        // *By your pump* with the person's own look
+        model.graph.trend = .sensor
+        #expect(model.statusTitle == "182 ↑")
+        #expect(model.graph.drawnArrows == .turning)
+    }
+
+    /// #315: *Same as your sensor's app* with readings that bring no rate: the person's own calculation, never no trend.
+    @Test func sameAsTheSensorsAppWithoutItsArrowKeepsATrend() throws {
+        let (rise, _) = try Self.rise()
+        let clock = FakeClock(rise.last!.t.addingTimeInterval(30))
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .isolated(root: URL(fileURLWithPath: "/tmp")))
+        let model = AppModel(plan: plan, clock: clock)
+        var snapshot = FollowerSnapshot.empty
+        snapshot.link = .following(wearer: "Ana", canWrite: false)
+        snapshot.readings = rise
+        model.apply(snapshot)
+        model.graph.trendSame = .on
+        #expect(model.statusTitle == "182 →" && model.graph.drawnArrows == .stepped)
+        snapshot.readings = rise.map { Reading(t: $0.t, mgdl: $0.mgdl, sensorRate: nil) }
+        model.apply(snapshot)
+        #expect(model.statusTitle == "182 ↗")
+        #expect(model.newestReading?.trend?.from == .readings)
     }
 }

@@ -466,16 +466,20 @@ public struct GraphConfig: Codable, Equatable, Sendable {
     public var iobGraph = true, pumpLine = true, setTime = true, reservoir = true, battery = true
     /// Per treatment kind: the point, the mute line, the amount and the time label on the chart (carbs: the point only).
     public var marks = MarkShow.defaults
-    /// The *Trend arrow* setting (`glucose.trend`, mirrored): where every arrow takes the trend from (contracts/trend).
-    /// Read by the one place that works the trend out (`AppModel`), not by the renderer.
-    public var trend = TrendSetting.standard
-    /// *Arrow style* (`graph.arrowStyle`, mirrored, #295): the choice, as stored; every surface draws `drawnArrows`.
+    /// *Same as your pump* / *Same as your sensor's app* (`glucose.trendSame`, mirrored): while on, the two below wait.
+    public var trendSame = TrendSame.auto
+    /// *How the trend is calculated* (`glucose.trend`, mirrored), the person's choice; every arrow uses `usedTrend`.
+    public var trend = TrendSetting.ownStandard
+    /// *How the arrow looks* (`graph.arrowStyle`, mirrored, #295), the person's choice; every surface draws `drawnArrows`.
     public var arrows = ArrowStyle.standard
     /// The readings come from a pump that sends its own arrow (`PumpArrows`, #289): not a setting, the source's; set by
-    /// `AppModel` for *From the pump* (the trend) and *As on the pump* (`drawnArrows`).
+    /// `AppModel`.
     public var pumpArrows = false
-    /// The look every surface draws: the arrow style with *As on the pump* worked out (`ArrowStyle.drawn`).
-    public var drawnArrows: ArrowStyle { arrows.drawn(pump: pumpArrows) }
+    /// Where every arrow takes the trend from (contracts/trend). Read by the one place that works the trend out
+    /// (`AppModel`), not by the renderer.
+    public var usedTrend: TrendUse { trendSame.use(trend, pump: pumpArrows) }
+    /// The look every surface draws.
+    public var drawnArrows: ArrowStyle { trendSame.isOn(pump: pumpArrows) ? .same(pump: pumpArrows) : arrows }
     /// The pump's settings (`pump.*`): the shape, the rate and its scale, the time left's formats, the mode names, the line.
     public var pump = PumpLook()
 

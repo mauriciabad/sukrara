@@ -133,15 +133,34 @@ class SecondPlacesTest {
                 AlertsUi(AlertSettings(), AlertUiState()),
                 clock,
                 AlertKindActions(),
-                trend = { TrendChoiceRow(TrendSetting.Balanced, { chosen = it }) },
+                trend = { TrendChoiceRow(TrendArrowUi(), { chosen = it }) },
             ) {}
         }
         // its own group says what it is, and that it's Readings' choice
         compose.onNodeWithText("Trend arrow").performScrollTo()
         compose.onNodeWithText("The same choice as Readings › Trend arrow", substring = true).assertExists()
-        compose.onNodeWithText("Trend from").performScrollTo().performClick()
+        compose.onNodeWithText("How the trend is calculated").performScrollTo().performClick()
         compose.onNodeWithText("Quick").performClick()
         assertEquals(TrendSetting.Quick, chosen)
+    }
+
+    @Test
+    fun `the fast alerts' trend row is greyed while the arrow is the pump's`() {
+        var chosen: TrendSetting? = null
+        show {
+            AlertKindContent(
+                AlertKind.FALLING_FAST,
+                AlertsUi(AlertSettings(), AlertUiState()),
+                clock,
+                AlertKindActions(),
+                trend = { TrendChoiceRow(TrendArrowUi(own = TrendSetting.Quick, pump = true), { chosen = it }) },
+            ) {}
+        }
+        compose.onNodeWithText("By your pump").performScrollTo().assertExists()
+        compose.onNodeWithText("Turn off Same as your pump to change it").assertExists()
+        compose.onNodeWithText("How the trend is calculated").performClick()
+        compose.onNodeWithText("Smooth").assertDoesNotExist()
+        assertEquals(null, chosen)
     }
 
     @Test

@@ -131,8 +131,8 @@ data class GraphConfig(
      */
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
     /**
-     * *Arrow style* (`graph.arrowStyle`, mirrored, #295): how every surface draws the trend arrow; only the look. The look
-     * drawn: *As on the pump* is already the pump's or Sukrara's here ([ArrowStyle.drawn], #289).
+     * *How the arrow looks* (`graph.arrowStyle`, mirrored, #295): how every surface draws the trend arrow; only the look.
+     * The look drawn: the pump's or the sensor's app's while *Same as…* is on ([GraphSettings.arrows]).
      */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
     /** The pump's settings (`pump.*`): the shape, the rate and its scale, the time left's formats, the mode names, the line. */

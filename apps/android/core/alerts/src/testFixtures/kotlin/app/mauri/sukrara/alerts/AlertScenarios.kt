@@ -6,6 +6,7 @@ package app.mauri.sukrara.alerts
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendRate
+import app.mauri.sukrara.core.model.TrendSame
 import app.mauri.sukrara.core.model.TrendSetting
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.AutomaticDose
@@ -349,7 +350,7 @@ object AlertScenarios {
             }
 
         fun annotates(kv: String) = kv.startsWith("trend=") || kv.startsWith("source=")
-        var trend = sc.settings.lastOrNull { it.startsWith("trend=") }?.let(::trendOf) ?: TrendSetting.DEFAULT
+        var trend = sc.settings.lastOrNull { it.startsWith("trend=") }?.let(::trendOf)
         var pump = sc.settings.lastOrNull { it.startsWith("source=") }?.let(::pumpOf) ?: false
         var s = sc.settings.filterNot(::annotates).fold(AlertSettings()) { acc, kv -> set(acc, kv) }
         val got = HashMap<Int, MutableList<String>>()
@@ -928,7 +929,15 @@ object AlertScenarios {
                 // stamped by the wearer's clock; the follower gets it with the wearer's own time
                 val mgdl = floor(glucose + moving * (t - movingFrom) / 60.0 + 0.5).toInt()
                 delivered += Reading(Instant.ofEpochSecond(t - age * 60L), mgdl, rate, SourceId.Libre3)
-                val tr = TrendRate.annotate(delivered, trend, pump).last { it.t.epochSecond == t - age * 60L }.trend
+                // a choice of the person's own is *Same as…* off with it; `trend=pump` and nothing chosen: the pump's arrow
+                val same =
+                    when (trend) {
+                        null -> TrendSame.Auto
+                        TrendSetting.Pump -> TrendSame.On
+                        else -> TrendSame.Off
+                    }
+                val use = same.use(trend?.takeIf { it != TrendSetting.Pump } ?: TrendSetting.DEFAULT, pump)
+                val tr = TrendRate.annotate(delivered, use).last { it.t.epochSecond == t - age * 60L }.trend
                 val r = AlertReading(wall() - age * 60L, mgdl, tr?.rate, tr?.held)
                 wearerDid(wearer(AlertInput.Reading(r)))
                 highCheck.reading(r)

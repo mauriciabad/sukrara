@@ -39,7 +39,7 @@ class CorrectedReadingTest {
         if (found.isEmpty()) return
         val plan = ReadingRank.plan(held, found.map { Reading(Instant.ofEpochSecond(it.t), it.mgdl, it.rate, SourceId.MiniMed) })
         held = (held.filter { h -> h !in plan.remove && plan.upsert.none { it.t == h.t } } + plan.upsert).sortedBy { it.t }
-        onState(rig.wearerState(latest = TrendRate.annotate(held, app.mauri.sukrara.core.model.TrendSetting.DEFAULT, false).last()))
+        onState(rig.wearerState(latest = TrendRate.annotate(held, app.mauri.sukrara.core.model.TrendSetting.DEFAULT).last()))
     }
 
     private suspend fun AlertRuntime.before(vararg values: Int) = values.forEachIndexed { i, v -> post(300L * i + 65, v) }

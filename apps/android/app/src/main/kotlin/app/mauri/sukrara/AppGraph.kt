@@ -336,18 +336,18 @@ class AppGraph(
      * The readings (the current person's: a change of whose glucose deletes the others), with THE trend: what the
      * history, the report, the export and the uploads read.
      */
-    val readings by lazy { TrendReadings(data.readings, trendSetting, pumpArrows) }
+    val readings by lazy { TrendReadings(data.readings, trendUse) }
 
     /**
-     * The *Trend arrow* in use (`glucose.trend`; a follower's per *Settings from*): every read of [readings] and the
-     * hub's readings comes with THE trend under it ([TrendReadings], contracts/trend).
+     * The *Trend arrow* in use (`glucose.trendSame`, `glucose.trend`; a follower's per *Settings from*): every read of
+     * [readings] and the hub's readings comes with THE trend under it ([TrendReadings], contracts/trend).
      */
-    private val trendSetting by lazy { TrendReadings.setting(followerSettings.settings) }
+    private val trendUse by lazy { TrendReadings.use(followerSettings.settings, pumpArrows) }
 
     /**
      * The readings come from a pump that sends its own arrow ([PumpArrows], #289): MiniMed is the source, or the followed
-     * wearer's source is (its source status; the follow is read once unlocked). What *From the pump* (the trend) and
-     * *As on the pump* (the arrow style) go by.
+     * wearer's source is (its source status; the follow is read once unlocked). What *Same as your pump* goes by: the
+     * trend and the arrow's look.
      */
     val pumpArrows: Flow<Boolean> by lazy {
         combine(spec, unlocked) { s, u -> s to u }
@@ -364,7 +364,7 @@ class AppGraph(
     }
 
     /** THE hub's readings with THE trend: what the hub, and the xDrip+ broadcast's live reading, read. */
-    private val hubTrendReadings by lazy { TrendReadings(hubReadings, trendSetting, pumpArrows) }
+    private val hubTrendReadings by lazy { TrendReadings(hubReadings, trendUse) }
 
     /**
      * THE hub's readings ([app.mauri.sukrara.core.data.readings.HubReadings]): [readings] once [unlocked], before that

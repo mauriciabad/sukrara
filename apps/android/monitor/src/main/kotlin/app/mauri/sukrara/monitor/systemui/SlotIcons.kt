@@ -127,7 +127,7 @@ object SlotIcons {
         arrows: ArrowStyle = ArrowStyle.TURNING,
     ): String? =
         when (arrows) {
-            ArrowStyle.TURNING, ArrowStyle.STEPPED, ArrowStyle.PUMP -> TREND_DRAWABLES[band.coerceIn(-3, 3) + 3]
+            ArrowStyle.TURNING, ArrowStyle.STEPPED -> TREND_DRAWABLES[band.coerceIn(-3, 3) + 3]
             ArrowStyle.STACKED -> STACKED_DRAWABLES[band.coerceIn(-3, 3) + 3]
         }
 

@@ -841,7 +841,7 @@ object SettingsIndex {
                 )
             }
             // the fast alerts use the trend arrow: its choice is on their pages too (docs/35 §7: the same setting), as
-            // *Trend from* in a *Trend arrow* group of its own (under *Alert when* it read as a condition)
+            // *How the trend is calculated* in a *Trend arrow* group of its own (under *Alert when* it read as a condition)
             for (kind in listOf(AlertKind.FALLING_FAST, AlertKind.RISING_FAST)) {
                 rows(SettingsRoute.AlertKindPage(kind), R.string.st_trend_title, R.string.st_trend_from to R.string.st_trend_shared_footer)
             }
@@ -887,6 +887,8 @@ object SettingsIndex {
                     keywords = R.string.st_trend_keywords,
                 ),
             )
+            // the parent, by what she has: one row, named after the pump or the sensor's app
+            rows(SettingsRoute.TrendArrow, null, R.string.st_trend_same_pump to null, R.string.st_trend_same_sensor to null)
             rows(
                 SettingsRoute.TrendArrow,
                 R.string.st_trend_from,
@@ -894,13 +896,14 @@ object SettingsIndex {
                 R.string.st_trend_balanced to R.string.st_trend_balanced_summary,
                 R.string.st_trend_smooth to R.string.st_trend_smooth_summary,
                 R.string.st_trend_sensor to R.string.st_trend_sensor_summary,
+                R.string.st_trend_pump to R.string.st_trend_pump_summary,
             )
             rows(
-                readings,
+                SettingsRoute.TrendArrow,
                 R.string.st_arrow_style,
                 R.string.st_arrow_style_turning to R.string.st_arrow_style_turning_summary,
-                R.string.st_arrow_style_stacked to R.string.st_arrow_style_stacked_summary,
                 R.string.st_arrow_style_stepped to R.string.st_arrow_style_stepped_summary,
+                R.string.st_arrow_style_stacked to R.string.st_arrow_style_stacked_summary,
             )
             rows(
                 readings,

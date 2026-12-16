@@ -37,13 +37,13 @@ class TrendRateTest {
         val doc = load("rate.json")
         val constants = doc.getValue("constants").jsonObject
         assertEquals(
-            TrendSetting.entries.map { it.id },
+            TrendSetting.OWN.map { it.id },
             constants.getValue("settings").jsonArray.map { it.jsonPrimitive.content },
         )
         val taus = constants.getValue("tauS").jsonObject
         TrendSetting.entries.filter { it.tauS != null }.forEach { assertEquals(taus.getValue(it.id).jsonPrimitive.long, it.tauS) }
         assertEquals(TrendSetting.DEFAULT.id, constants.getValue("default").jsonPrimitive.content)
-        assertEquals(TrendSetting.PUMP_ELSE.id, constants.getValue("pumpElse").jsonPrimitive.content)
+        assertEquals(TrendSame.entries.map { it.id }, constants.getValue("same").jsonArray.map { it.jsonPrimitive.content })
         assertEquals(TrendRate.MAX_STEP_S, constants.getValue("maxStepS").jsonPrimitive.long)
         assertEquals(TrendRate.HYSTERESIS, constants.getValue("hysteresis").jsonPrimitive.double, 0.0)
         assertEquals(TrendRate.ALERT_HOLD_S, constants.getValue("alertHoldS").jsonPrimitive.long)
@@ -52,7 +52,8 @@ class TrendRateTest {
         assertTrue(cases.size > 30)
         for (c in cases) {
             val name = c.getValue("name").jsonPrimitive.content
-            val setting = TrendSetting.entries.first { it.id == c.getValue("trend").jsonPrimitive.content }
+            val own = TrendSetting.OWN.first { it.id == c.getValue("trend").jsonPrimitive.content }
+            val same = TrendSame.of(c["same"]?.jsonPrimitive?.content)
             val readings =
                 c.getValue("readings").jsonArray.map {
                     val p = it.jsonArray
@@ -65,7 +66,7 @@ class TrendRateTest {
                     }
                 }
             val pump = c["pump"]?.jsonPrimitive?.boolean == true
-            val got = TrendRate.annotate(readings, setting, pump)
+            val got = TrendRate.annotate(readings, same.use(own, pump))
             assertEquals("$name: every reading, ascending", readings.size, got.size)
             assertEquals(name, got.sortedBy { it.t }, got)
             val byT = got.groupBy { it.t.epochSecond }
@@ -142,9 +143,44 @@ class TrendRateTest {
     @Test fun theSettingReadsItsStoredValue() {
         assertEquals(TrendSetting.Quick, TrendSetting.of("quick"))
         assertEquals(TrendSetting.Sensor, TrendSetting.of("sensor"))
-        assertEquals(TrendSetting.Pump, TrendSetting.of("pump"))
-        assertEquals(TrendSetting.Pump, TrendSetting.of(null))
-        assertEquals(TrendSetting.Pump, TrendSetting.of("whatever"))
+        assertEquals("never stored", TrendSetting.Balanced, TrendSetting.of("pump"))
+        assertEquals(TrendSetting.Balanced, TrendSetting.of(null))
+        assertEquals(TrendSame.On, TrendSame.of("on"))
+        assertEquals(TrendSame.Auto, TrendSame.of(null))
+    }
+
+    /**
+     * #315: what every arrow uses, by *Same as…*, the person's own choice and whether a pump sends its arrow; while it is
+     * on, the person's own calculation stands in for a rate that doesn't arrive.
+     */
+    @Test fun whatEveryArrowUses() {
+        fun use(
+            same: TrendSame,
+            own: TrendSetting,
+            pump: Boolean,
+        ) = same.use(own, pump).let { it.setting to it.otherwise }
+        assertEquals(TrendSetting.Pump to TrendSetting.Balanced, use(TrendSame.Auto, TrendSetting.Balanced, true))
+        assertEquals(TrendSetting.Balanced to null, use(TrendSame.Auto, TrendSetting.Balanced, false))
+        assertEquals(TrendSetting.Sensor to null, use(TrendSame.Auto, TrendSetting.Sensor, false))
+        assertEquals(TrendSetting.Pump to TrendSetting.Quick, use(TrendSame.On, TrendSetting.Quick, true))
+        assertEquals(TrendSetting.Sensor to TrendSetting.Quick, use(TrendSame.On, TrendSetting.Quick, false))
+        assertEquals(TrendSetting.Sensor to TrendSetting.Balanced, use(TrendSame.On, TrendSetting.Sensor, false))
+        assertEquals(TrendSetting.Quick to null, use(TrendSame.Off, TrendSetting.Quick, true))
+        assertEquals(TrendSetting.Pump to TrendSetting.Balanced, use(TrendSame.Off, TrendSetting.Sensor, true))
+        assertEquals(TrendSetting.Sensor to null, use(TrendSame.Off, TrendSetting.Sensor, false))
+    }
+
+    /** #315: *Same as your sensor's app* can be chosen while the readings of the last hours bring a rate. */
+    @Test fun anArrowArrivesWhenTheLastHoursBroughtOne() {
+        val now = Instant.ofEpochSecond(1_800_000_000)
+
+        fun at(
+            min: Long,
+            rate: Double?,
+        ) = Reading(now.minusSeconds(min * 60), 120, rate, SourceId.Libre3)
+        assertTrue("nothing yet says it doesn't", TrendRate.arrives(emptyList(), now))
+        assertTrue(TrendRate.arrives(listOf(at(10, 1.0), at(5, null)), now))
+        assertFalse("an old one doesn't count", TrendRate.arrives(listOf(at(300, 1.0), at(5, null)), now))
     }
 
     /** #289: the readings come from a pump that sends its own arrow on MiniMed, or following a wearer whose source is. */

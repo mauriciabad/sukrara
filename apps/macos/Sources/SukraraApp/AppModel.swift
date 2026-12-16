@@ -297,7 +297,7 @@ public final class AppModel {
             // a loaded config: whether the readings are a pump's is the source's, never the settings' (#289)
             if graph.pumpArrows != pumpArrows { graph.pumpArrows = pumpArrows }
             guard graph != oldValue else { return }
-            if graph.trend != oldValue.trend || graph.pumpArrows != oldValue.pumpArrows { trendChanged() }
+            if graph.usedTrend != oldValue.usedTrend { trendChanged() }
             refreshSlots()
         }
     }
@@ -315,7 +315,7 @@ public final class AppModel {
         }
     }
     /// The readings come from a pump that sends its own arrow (`PumpArrows`, #289): MiniMed (CareLink) is the source, or
-    /// the followed wearer's source is (its source status). *From the pump* and *As on the pump* go by it; `graph` and
+    /// the followed wearer's source is (its source status). *Same as your pump* goes by it; `graph` and
     /// `widgetGraph` carry it.
     var pumpArrows: Bool {
         PumpArrows.of(miniMed: sourceKind == .miniMed, wearer: followsSource ? wearerStatus?.src : nil)
@@ -1577,21 +1577,17 @@ public final class AppModel {
 
     /// THE one place the Mac works out the trend (contracts/trend, #204): every reading the card, the menu bar, the
     /// widgets, the alerts, the report and read aloud get has the trend of its own time, from the readings before it
-    /// with the *Trend arrow* setting in use (`graph.trend`: this Mac's, or the wearer's mirrored one). Sorted by time.
+    /// with the *Trend arrow* in use (`graph.usedTrend`: this Mac's, or the wearer's mirrored one). Sorted by time.
     private func withTrend(_ list: [Reading]) -> [Reading] {
-        Self.withTrend(list, setting: graph.trend, pump: graph.pumpArrows)
-    }
-
-    nonisolated private static func withTrend(_ list: [Reading], setting: TrendSetting, pump: Bool) -> [Reading] {
-        TrendRate.annotate(list, setting: setting, pump: pump)
+        TrendRate.annotate(list, graph.usedTrend)
     }
 
     /// `withTrend` off the main thread, for the history (a month: 0.04 s in a release build, 0.8 s in a debug one; on
     /// the main thread it stalled the panel as it opened, #181): the same function, so the same trends.
-    @concurrent nonisolated private static func withTrendInBackground(
-        _ list: [Reading], setting: TrendSetting, pump: Bool
-    ) async -> [Reading] {
-        withTrend(list, setting: setting, pump: pump)
+    @concurrent nonisolated private static func withTrendInBackground(_ list: [Reading], _ use: TrendUse) async
+        -> [Reading]
+    {
+        TrendRate.annotate(list, use)
     }
 
     /// The *Trend arrow* setting changed: every arrow follows at once (the history's as soon as it is worked out); the
@@ -1605,10 +1601,10 @@ public final class AppModel {
     /// The history's trends with the setting in use, worked out off the main thread; again when the history changed
     /// meanwhile (a reading joined it), dropped when the setting changed again (its own pass follows).
     private func trendHistory() {
-        let setting = graph.trend, pump = graph.pumpArrows, list = history, version = historyVersion
+        let use = graph.usedTrend, list = history, version = historyVersion
         Task { [weak self] in
-            let annotated = await Self.withTrendInBackground(list, setting: setting, pump: pump)
-            guard let self, self.graph.trend == setting, self.graph.pumpArrows == pump else { return }
+            let annotated = await Self.withTrendInBackground(list, use)
+            guard let self, self.graph.usedTrend == use else { return }
             guard self.historyVersion == version else { return self.trendHistory() }
             self.history = annotated
             self.feedWidget()
@@ -1781,13 +1777,12 @@ public final class AppModel {
                 self.applyTreatments()
                 self.apply(readings: self.monitoredReadings)
             }
-            let setting = self.graph.trend, pump = self.graph.pumpArrows
+            let use = self.graph.usedTrend
             let current = self.history, version = self.historyVersion
             let sorted = await Self.withTrendInBackground(
-                LinkRules.continuing(kept: before.filter { $0.t >= since }, current: loaded), setting: setting,
-                pump: pump)
+                LinkRules.continuing(kept: before.filter { $0.t >= since }, current: loaded), use)
             guard self.historySource == source, self.historyIdentity == identity, self.historyVersion == version,
-                self.graph.trend == setting, self.graph.pumpArrows == pump, await Self.differ(sorted, current)
+                self.graph.usedTrend == use, await Self.differ(sorted, current)
             else { return }
             self.history = sorted
             self.historyLoads += 1

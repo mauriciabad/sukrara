@@ -38,7 +38,13 @@ object ExampleCard {
 
         /** Every kind of treatment along the day ([MARKS]). */
         MARKS,
+
+        /** Nothing temporary, glucose rising ([RISING_RATE]): the trend arrow's page. */
+        RISING,
     }
+
+    /** [Moment.RISING]'s trend, mg/dL/min: between ↗ and ↑, so each look of the arrow is told from the others. */
+    const val RISING_RATE = 2.4
 
     /** One picture of the example. [pump]: with a pump that sends its active insulin. */
     sealed interface Picture
@@ -183,7 +189,13 @@ object ExampleCard {
                 val plain = st.copy(rings = st.rings.map { it.copy(marks = false) })
                 if (p.all) {
                     val everything = plain.copy(pumpStatuses = PumpLook.STATUSES.toSet(), last = LastShown())
-                    if (p.moment == Moment.CALM) everything.copy(slotShare = ALL_SHARE) else roomForAll(everything)
+                    if (p.moment == Moment.CALM ||
+                        p.moment == Moment.RISING
+                    ) {
+                        everything.copy(slotShare = ALL_SHARE)
+                    } else {
+                        roomForAll(everything)
+                    }
                 } else {
                     plain
                 }
@@ -248,8 +260,9 @@ object ExampleCard {
                         dose("d", TreatmentKind.Carbs, 35.0, 38 * MIN).takeIf { treated },
                     )
             }
+        val rising = (p as? Card)?.moment == Moment.RISING || (p as? Header)?.moment == Moment.RISING
         return CardModel(
-            readings = readings,
+            readings = if (rising) risingReadings else readings,
             treatments = treatments,
             nowS = NOW,
             words = words,
@@ -290,6 +303,10 @@ object ExampleCard {
             }
             addAll(today)
         }
+    }
+
+    private val risingReadings: List<GlucosePoint> by lazy {
+        readings.dropLast(1) + readings.last().copy(sgv = 162, rate = RISING_RATE, band = TrendAngle.step(RISING_RATE))
     }
 
     private fun dose(

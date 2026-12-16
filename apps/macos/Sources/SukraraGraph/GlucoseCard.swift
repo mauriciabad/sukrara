@@ -872,7 +872,7 @@ public enum GlucoseCard {
         room: CGFloat? = nil
     ) {
         switch style {
-        case .turning, .stepped, .pump:
+        case .turning, .stepped:
             ctx.saveGState()
             ctx.rotate(by: CGFloat(TrendAngle.markDeg(rate: rate, band: band, style)) * .pi / 180)
             drawArrow(ctx, scale: box * arrowInBox, color: color, double: TrendAngle.isDouble(band: band))

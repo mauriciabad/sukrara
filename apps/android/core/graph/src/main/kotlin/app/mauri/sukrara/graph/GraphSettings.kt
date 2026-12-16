@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.Setting
@@ -38,9 +39,21 @@ object GraphSettings {
     val RingMarks = SchemaSettings.bool("graph.ringMarks", default = GraphConfig().ringMarks)
     val RingRange = SchemaSettings.text("graph.ringRange", GraphConfig().ringRange.name, TirRange.entries.map { it.name }.toSet())
 
-    /** *Arrow style* (schema option `arrowStyle`): like the pump, Sukrara's turning arrow, stacked arrows or in steps ([ArrowStyle]). */
+    /** *How the arrow looks* (schema option `arrowStyle`, [ArrowStyle]): the person's own; every surface draws [arrows]. */
     val Arrows =
-        SchemaSettings.text("graph.arrowStyle", ArrowStyle.PUMP.key, SettingsSpec.OPTIONS.getValue("arrowStyle").toSet())
+        SchemaSettings.text("graph.arrowStyle", ArrowStyle.TURNING.key, SettingsSpec.OPTIONS.getValue("arrowStyle").toSet())
+
+    /**
+     * The look every surface draws the arrow with: the pump's or the sensor's app's while *Same as…* is on, else the
+     * person's own. [pump]: the readings come from a pump that sends its own arrow ([app.mauri.sukrara.core.model.PumpArrows]).
+     */
+    fun arrows(
+        settings: SettingsRepository,
+        pump: Flow<Boolean>,
+    ): Flow<ArrowStyle> =
+        combine(TrendReadings.same(settings), settings.flow(Arrows), pump) { same, own, p ->
+            if (same.isOn(p)) ArrowStyle.same(p) else ArrowStyle.of(own)
+        }.distinctUntilChanged()
 
     /** The last treatment beside the glucose, and how long each kind shows (hours). */
     val Last = SchemaSettings.bool("graph.last", default = GraphConfig().lastOn)
@@ -193,15 +206,6 @@ object GraphSettings {
             acc.with(k, MarkShow.LINE, !pump && MarkShow.DEFAULT.has(k, MarkShow.LINE))
         }
 
-    /**
-     * The mirrored row sharing format 5 carries for #315's next step (the trend arrow's page): stored and passed on
-     * already, so the phones exchange one version.
-     */
-    val NEXT: List<Setting<*>> =
-        listOf(
-            SchemaSettings.text("glucose.trendSame", "auto", SettingsSpec.OPTIONS.getValue("trendSame").toSet()),
-        )
-
     /** The pump's settings as the renderer and the pump logic read them, a new [PumpLook] on every change. */
     fun pumpLook(settings: SettingsRepository): Flow<PumpLook> {
         val scale =
@@ -266,14 +270,13 @@ object GraphSettings {
                 Triple(side, crown, marks)
             }
         val enums =
-            combine(settings.flow(RingRange), settings.flow(LastRapidHours), settings.flow(LastCarbsHours), settings.flow(Arrows), pump) {
+            combine(settings.flow(RingRange), settings.flow(LastRapidHours), settings.flow(LastCarbsHours), arrows(settings, pump)) {
                 range,
                 rapid,
                 carbs,
                 arrows,
-                p,
                 ->
-                Triple(range, LastShown((rapid * 3600).toLong(), (carbs * 3600).toLong()), ArrowStyle.of(arrows).drawn(p))
+                Triple(range, LastShown((rapid * 3600).toLong(), (carbs * 3600).toLong()), arrows)
             }
         val texts = combine(listOf(Slots, RingOrder, Lines, Marks).map(settings::flow)) { it.toList() }
         val own = GraphPlace.OWN

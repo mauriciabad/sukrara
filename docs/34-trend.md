@@ -271,6 +271,10 @@ bit between platforms).
 
 ## In Sukrara
 
+Since #315 *Trend arrow* is a page of its own: *Same as your pump* / *Same as your sensor's app* (`glucose.trendSame`)
+over *How the trend is calculated* (the four choices below, the fourth now *By your sensor* / *By your pump*) and *How the
+arrow looks*; contracts/trend says what each comes to.
+
 Built in #204 (both apps, one round). The numbers below are `investigations/204-trend/holds.py` run over the owner's
 1-min readings (4.7 days by then; aggregates only); "truth" is the ±10-min hindsight slope of §4.
 

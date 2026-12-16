@@ -14,7 +14,6 @@ import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.core.model.GlucoseUnit
-import app.mauri.sukrara.core.model.TrendSetting
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
@@ -27,7 +26,6 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.ValueRow
 import app.mauri.sukrara.feature.settings.graph.PreviewCard
 import app.mauri.sukrara.feature.settings.search.Section
-import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.GraphSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,17 +37,14 @@ import kotlinx.coroutines.launch
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
- * The six stored ranges the Readings page shows (mg/dL), lowest first, the glucose unit they are shown in and the *Trend
- * arrow* choice its row says.
+ * The six stored ranges the Readings page shows (mg/dL), lowest first, the glucose unit they are shown in and what the
+ * *Trend arrow* row says.
  */
 data class GraphPrefs(
     val bands: List<Double> = SchemaPrefs.Bands.map { it.default },
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
-    val trend: TrendSetting = TrendSetting.DEFAULT,
-    /** *Arrow style* (`graph.arrowStyle`). */
-    val arrows: ArrowStyle = ArrowStyle.PUMP,
-    /** The readings come from a pump that sends its own arrow (#289): the pump's choices are offered. */
-    val pump: Boolean = false,
+    /** What the trend arrow follows ([trendInUse]). */
+    val trend: TrendArrowUi = TrendArrowUi(),
 ) {
     val isDefault: Boolean get() = bands == SchemaPrefs.Bands.map { it.default }
 }
@@ -81,10 +76,10 @@ class GraphPrefsViewModel(
         combine(
             combine(SchemaPrefs.Bands.map { settings.flow(it) }) { it.toList() },
             settings.flow(GraphSettings.GlucoseUnitSetting),
+            TrendReadings.same(settings),
             TrendReadings.setting(settings),
-            settings.flow(GraphSettings.Arrows),
             pump,
-        ) { bands, unit, trend, arrows, p -> GraphPrefs(bands, GlucoseUnit.of(unit), trend, ArrowStyle.of(arrows), p) }
+        ) { bands, unit, same, own, p -> GraphPrefs(bands, GlucoseUnit.of(unit), TrendArrowUi(same, own, pump = p)) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun set(
@@ -99,11 +94,6 @@ class GraphPrefsViewModel(
         viewModelScope.launch { settings.set(GraphSettings.GlucoseUnitSetting, unit.key) }
     }
 
-    /** How every surface draws the trend arrow (`graph.arrowStyle`, mirrored: set in Custom). */
-    fun setArrows(arrows: ArrowStyle) {
-        viewModelScope.launch { settings.set(GraphSettings.Arrows, arrows.key) }
-    }
-
     /** Every range back to its default (the order of the defaults is valid, so writing them one by one is safe). */
     fun reset() {
         viewModelScope.launch { SchemaPrefs.Bands.forEach { settings.set(it, it.default) } }
@@ -112,8 +102,7 @@ class GraphPrefsViewModel(
 
 /**
  * Settings › Readings (docs/35: how each reading is shown, judged and where it heads): the live card, the glucose unit
- * (mg/dL or mmol/L, every number in the app), the *Trend arrow* row (its page: [onTrend]), the *Arrow style* with each
- * style's live preview ([onArrows]), the six ranges the graph,
+ * (mg/dL or mmol/L, every number in the app), the *Trend arrow* row (its page: [onTrend]), the six ranges the graph,
  * rings, report and status bar colour with, Reset ranges, and *See also* Alerts ([onAlerts]: the alert levels are
  * separate, as LibreLink keeps them). [readOnly] = a follower not in Custom: the bands in use, nothing to change
  * ([preview] says why and opens *Settings from*); the unit is this phone's own and stays editable; the trend's page
@@ -129,7 +118,6 @@ fun ReadingsContent(
     onUnit: (GlucoseUnit) -> Unit = {},
     onTrend: () -> Unit = {},
     onAlerts: () -> Unit = {},
-    onArrows: (ArrowStyle) -> Unit = {},
     preview: @Composable () -> Unit = {},
 ) {
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -162,11 +150,10 @@ fun ReadingsContent(
             NavigationRow(
                 stringResource(R.string.st_trend_title),
                 onTrend,
-                summary = trendChoiceName(prefs.trend.shown(prefs.pump)),
+                summary = trendInUse(prefs.trend),
                 icon = DsR.drawable.ds_ic_trending_up,
             )
         }
-        ArrowStyleGroup(prefs.arrows, onArrows, readOnly, prefs.pump)
         val words = spanWords()
         SettingsGroup(title = stringResource(R.string.st_ranges_title)) {
             SchemaPrefs.Bands.forEachIndexed { i, setting ->

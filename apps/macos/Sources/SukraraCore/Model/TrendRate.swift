@@ -3,47 +3,76 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// The setting *Trend arrow* (`glucose.trend`, mirrored from the wearer as `graph.trend`): where every arrow, spoken
-/// trend and the fast alerts take the trend from (contracts/trend, #204).
+/// How the trend is worked out (contracts/trend, #204). `own` are a person's choices (`glucose.trend`, mirrored from the
+/// wearer as `graph.trend`); `pump`, the pump's own arrow as it shows it, is never stored: it is what *Same as your pump*
+/// and *By your pump* come to (`TrendSame.use`, #289).
 public enum TrendSetting: String, CaseIterable, Codable, Sendable {
-    /// The pump's own arrow when the readings come from a pump that sends one (`PumpArrows`), else Balanced (the
-    /// default, #289).
-    case pump
     /// From the readings, weighted over about 2 minutes.
     case quick
-    /// From the readings, weighted over about 3 minutes.
+    /// From the readings, about 3 minutes.
     case balanced
-    /// From the readings, weighted over about 5 minutes.
+    /// From the readings, about 5 minutes.
     case smooth
-    /// The sensor's own rate.
+    /// The rate that comes with each reading (*By your pump* with a pump that sends its arrow, else *By your sensor*).
     case sensor
+    /// The pump's own arrow.
+    case pump
 
-    /// The weighting's time constant, seconds; nil = the sensor's own rate (and the pump's: see `computed`).
+    /// The weighting τ of a trend from the readings (s); nil = the reading's own rate.
     public var tau: TimeInterval? {
         switch self {
+        case .sensor, .pump: nil
         case .quick: 120
         case .balanced: 180
         case .smooth: 300
-        case .sensor, .pump: nil
         }
     }
 
-    /// The default (`glucose.trend`).
-    public static let standard = TrendSetting.pump
-    /// What `pump` is for a reading without the pump's own arrow (and for readings that aren't a pump's).
-    public static let pumpElse = TrendSetting.balanced
+    /// *How the trend is calculated*, in the page's order: the stored values.
+    public static let own: [TrendSetting] = [.quick, .balanced, .smooth, .sensor]
+    /// The choice until the person makes one, the recommended one; and what stands in for a rate that doesn't arrive.
+    public static let ownStandard = TrendSetting.balanced
 
-    /// What this choice works out from the readings: `pump` without a pump's arrow is Balanced.
-    public var computed: TrendSetting { self == .pump ? Self.pumpElse : self }
+    /// A stored or received choice; anything else is the one to start with.
+    public init(stored: String?) {
+        self = Self.own.first { $0.rawValue == stored } ?? Self.ownStandard
+    }
+}
 
-    /// The choice a picker shows as picked: without a pump's readings `pump` is Balanced (its row isn't offered).
-    public func shown(pump: Bool) -> TrendSetting { self == .pump && !pump ? Self.pumpElse : self }
+/// *Same as your pump* / *Same as your sensor's app* (`glucose.trendSame`, mirrored, #315): the parent of how the trend
+/// is calculated and of how the arrow looks. While it is on, both are the pump's or the sensor's app's; off, the person's
+/// own choices count.
+public enum TrendSame: String, CaseIterable, Codable, Sendable {
+    /// Not chosen: on with a pump that sends its arrow (`PumpArrows`), else off.
+    case auto
+    case on, off
 
-    /// The choices a person picks from with or without a pump's readings: *From the pump* only with one.
-    public static func choices(pump: Bool) -> [TrendSetting] { pump ? allCases : allCases.filter { $0 != .pump } }
+    public init(stored: String) { self = TrendSame(rawValue: stored) ?? .auto }
 
-    /// A stored or received value; anything else is the default.
-    public init(stored: String?) { self = stored.flatMap(Self.init(rawValue:)) ?? Self.standard }
+    /// Whether it is on; `pump`: the readings come from a pump that sends its own arrow.
+    public func isOn(pump: Bool) -> Bool { self == .on || (self == .auto && pump) }
+
+    /// What every arrow is worked out with, `own` being the person's choice. While it is on, a reading without a rate of
+    /// its own takes the person's own calculation (never no trend because the source sends none: the arrow and the fast
+    /// alerts need one).
+    public func use(_ own: TrendSetting, pump: Bool) -> TrendUse {
+        if isOn(pump: pump) {
+            return TrendUse(pump ? .pump : .sensor, otherwise: own.tau == nil ? .ownStandard : own)
+        }
+        return own == .sensor && pump ? TrendUse(.pump, otherwise: .ownStandard) : TrendUse(own)
+    }
+}
+
+/// The trend in use (`TrendSame.use`): `setting`, and for a reading without a rate of its own `otherwise`, the calculation
+/// from the readings that stands in (nil = none does: *By your sensor* chosen by itself says no trend then).
+public struct TrendUse: Equatable, Sendable {
+    public var setting: TrendSetting
+    public var otherwise: TrendSetting?
+
+    public init(_ setting: TrendSetting, otherwise: TrendSetting? = nil) {
+        self.setting = setting
+        self.otherwise = otherwise
+    }
 }
 
 /// Where a reading's trend came from: the readings, the sensor's own rate, or the pump's own arrow (#289).
@@ -53,7 +82,7 @@ public enum TrendFrom: String, Sendable {
 
 /// Whether the readings come from a pump that sends its own arrow as their sensor rate (#289, docs/51 D3): this Mac
 /// reads a MiniMed (CareLink), or follows a Sukrara whose wearer's source says it does (the source status's `src`).
-/// What `TrendSetting.pump` and the arrow style *As on the pump* go by; Android's `PumpArrows` is the same rule.
+/// What *Same as your pump* and *By your pump* go by; Android's `PumpArrows` is the same rule.
 public enum PumpArrows {
     /// The status `src` of a MiniMed wearer (contracts/sources/sources.json).
     public static let miniMedSource = "miniMed"
@@ -107,11 +136,25 @@ public enum TrendRate {
     /// The fast alerts: the rate past their threshold at every reading of the last 5 min.
     public static let alertHold: TimeInterval = 300
 
-    /// `readings` sorted by time (stable), each with the trend of its own time (`Reading.trend`); a reading of the same
-    /// time as another: the last one given counts for the computation. `pump`: the readings come from a pump that sends
-    /// its own arrow as their sensor rate (`PumpArrows`): under `.pump` a reading's own arrow is its trend, at the band
-    /// the pump shows (no hysteresis, no hold) and judged by the fast alerts as it is (#289).
-    public static func annotate(_ readings: [Reading], setting: TrendSetting, pump: Bool = false) -> [Reading] {
+    /// One reading without a rate says nothing of its source: the last 3 h' do.
+    public static let arrivesWithin: TimeInterval = 3 * 3600
+
+    /// Whether `readings` come with a rate of their own (the sensor's, the pump's); none lately: nothing says they don't.
+    public static func arrives(_ readings: [Reading], now: Date) -> Bool {
+        let recent = readings.filter { $0.t >= now.addingTimeInterval(-arrivesWithin) }
+        return recent.isEmpty || recent.contains { $0.sensorRate != nil }
+    }
+
+    /// `annotate` with one way alone and nothing standing in for it.
+    public static func annotate(_ readings: [Reading], setting: TrendSetting) -> [Reading] {
+        annotate(readings, TrendUse(setting))
+    }
+
+    /// `readings` sorted by time (stable), each with the trend of its own time (`Reading.trend`) as `use` says; a reading
+    /// of the same time as another: the last one given counts for the computation. `.pump`: a reading's sensor rate is the
+    /// arrow its pump sent (`PumpArrows`), its trend at the band the pump shows (no hysteresis, no hold) and judged by the
+    /// fast alerts as it is (#289). A reading without a rate of its own is worked out as `use.otherwise`.
+    public static func annotate(_ readings: [Reading], _ use: TrendUse) -> [Reading] {
         guard !readings.isEmpty else { return [] }
         var byTime: [TimeInterval: (v: Double?, s: Double?)] = [:]
         for r in readings {
@@ -120,7 +163,7 @@ public enum TrendRate {
         }
         let ts = byTime.keys.sorted()
         let trends = trends(
-            ts: ts, values: ts.map { byTime[$0]!.v }, sensor: ts.map { byTime[$0]!.s }, setting: setting, pump: pump)
+            ts: ts, values: ts.map { byTime[$0]!.v }, sensor: ts.map { byTime[$0]!.s }, use: use)
         let at = Dictionary(uniqueKeysWithValues: zip(ts, trends))
         let sorted = readings.enumerated().sorted { a, b in
             a.element.t == b.element.t ? a.offset < b.offset : a.element.t < b.element.t
@@ -132,22 +175,23 @@ public enum TrendRate {
         }
     }
 
-    /// The trend at each time `ts` (ascending, one per time): `values` mg/dL (nil = LO / HI), `sensor` the sensor's
-    /// rate. From the readings (the setting's τ), else the sensor's own rate, else none; From the sensor: its rate only;
-    /// From the pump with `pump`: the reading's own arrow, else Balanced; a LO / HI: none.
+    /// The trend at each time `ts` (ascending, one per time): `values` mg/dL (nil = LO / HI), `sensor` the readings' own
+    /// rates. `.sensor` and `.pump` take that rate first, else the readings with `use.otherwise`'s τ; the others the
+    /// readings with their own τ, else that rate; else none; a LO / HI: none.
     public static func trends(
-        ts: [TimeInterval], values: [Double?], sensor: [Double?], setting: TrendSetting, pump: Bool = false
+        ts: [TimeInterval], values: [Double?], sensor: [Double?], use: TrendUse
     ) -> [ReadingTrend?] {
         var rates: [(Double, TrendFrom)?] = []
-        let arrows = pump && setting == .pump
+        let theirs: TrendFrom? = use.setting == .pump ? .pump : use.setting == .sensor ? .sensor : nil
+        let tau = use.setting.tau ?? use.otherwise?.tau
         for i in ts.indices {
             guard values[i] != nil else {
                 rates.append(nil)
                 continue
             }
-            if arrows, let s = sensor[i] {
-                rates.append((s, .pump))
-            } else if let tau = setting.computed.tau, let r = fromReadings(ts: ts, values: values, i, tau: tau) {
+            if let theirs, let s = sensor[i] {
+                rates.append((s, theirs))
+            } else if let tau, let r = fromReadings(ts: ts, values: values, i, tau: tau) {
                 rates.append((r, .readings))
             } else if let s = sensor[i] {
                 rates.append((s, .sensor))
@@ -159,7 +203,8 @@ public enum TrendRate {
         let bs = bands(ts: ts, rates: points, fixed: rates.map { $0?.1 == .pump })
         return ts.indices.map { i in
             guard let (r, from) = rates[i], let b = bs[i] else { return nil }
-            let h = setting == .sensor || from == .pump ? r : held(ts: ts, rates: points, i)
+            // a rate that is the setting's own is judged as it is; one worked out, or standing in, is held
+            let h = from == theirs ? r : held(ts: ts, rates: points, i)
             return ReadingTrend(rate: r, band: b, from: from, held: h)
         }
     }

@@ -32,8 +32,8 @@ class TrendArrowPreviewTest {
         val hub = readings.trended(TrendSetting.Balanced)
         val card = hub.last().trend!!
         assertEquals("the card keeps → through the drift", 0, card.band)
-        val preview = TrendArrowPreview.of(hub, hub.last().t.plusSeconds(20), GlucoseUnit.MGDL).getValue(TrendSetting.Balanced)
-        assertEquals(card.band, preview.look!!.band)
-        assertEquals(card.rate, preview.look!!.rate!!, 1e-9)
+        val preview = TrendArrowPreview.look(hub, hub.last().t.plusSeconds(20), GlucoseUnit.MGDL)!!
+        assertEquals(card.band, preview.band)
+        assertEquals(card.rate, preview.rate!!, 1e-9)
     }
 }

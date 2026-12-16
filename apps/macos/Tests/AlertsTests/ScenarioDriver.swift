@@ -244,7 +244,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
     var s = AlertSettings()
     // the *Trend arrow* setting (`trend=`, #204) and whether the readings are a pump's (`source=`, #289): not alert
     // settings, they decide the readings' trend
-    var trend = TrendSetting.standard
+    var trend: TrendSetting?  // nil = nothing chosen
     var pump = false
     func setTrend(_ kv: String) throws -> Bool {
         if kv.hasPrefix("source=") {
@@ -713,7 +713,10 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             let mgdl = moving.map { (glucose + $0 * Double(t - movingFrom) / 60 + 0.5).rounded(.down) } ?? glucose
             let stamp = clock.addingTimeInterval(TimeInterval(-age * 60))
             delivered.append(Reading(t: stamp, mgdl: Int(mgdl), sensorRate: rate))
-            let annotated = TrendRate.annotate(delivered, setting: trend, pump: pump).last { $0.t == stamp }
+            // a choice of the person's own is *Same as…* off with it; `trend=pump` and nothing chosen: the pump's arrow
+            let same: TrendSame = trend == nil ? .auto : trend == .pump ? .on : .off
+            let own = trend.flatMap { $0 == .pump ? nil : $0 } ?? .ownStandard
+            let annotated = TrendRate.annotate(delivered, same.use(own, pump: pump)).last { $0.t == stamp }
             let tr = annotated?.trend
             let rd = GlucoseSample(at: stamp, mgdl: mgdl, rate: tr?.rate, band: tr?.band, held: tr?.held)
             both(.reading(rd))
