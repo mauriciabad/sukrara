@@ -31,6 +31,4 @@
     <string name="widget_config_sensor">Sensor time left</string>
     <string name="widget_config_reset">Reset</string>
     <string name="widget_config_save">Save</string>
-    <!-- the widget picker's static synthetic preview (not a reading) -->
-    <string name="widget_preview_value" translatable="false">112 →</string>
 </resources>

@@ -21,6 +21,8 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.TrendRate
+import app.mauri.sukrara.core.model.TrendSetting
 import app.mauri.sukrara.graph.GraphConfig
 import java.time.Duration
 import java.time.Instant
@@ -53,7 +55,7 @@ internal val WidgetKind.previewSizes: Set<DpSize>
 private val SAMPLE = SourceId("widget-preview")
 
 /**
- * A sample day for the previews at [now]: in range, the newest reading 120 and slowly rising, a sensor with days
+ * A sample day for the previews at [now]: in range, the newest reading 120 and rising, a sensor with days
  * left. The same picture whenever it's drawn (the curve is anchored to the minute of the day).
  */
 fun previewFrame(
@@ -61,14 +63,15 @@ fun previewFrame(
     dark: Boolean,
 ): WidgetFrame {
     val end = Instant.ofEpochSecond(now.epochSecond / 60 * 60)
-    val readings =
+    val day =
         (288 downTo 0).map { i ->
             val t = end.minusSeconds(i * 300L)
             // a 3-hour wave around 120 with a small ripple ([m] = minutes before now), rising at "now"
             val m = i * 5.0
             val v = 120 - 25 * sin(2 * PI * m / 180) + 4 * sin(2 * PI * m / 23)
-            Reading(t, v.roundToInt(), 0.8, SAMPLE)
+            Reading(t, v.roundToInt(), 1.2, SAMPLE)
         }
+    val readings = TrendRate.annotate(day, TrendSetting.Sensor)
     val glucose =
         GlucoseState.Initial.copy(
             spec = SourceSpec.YourSensor,

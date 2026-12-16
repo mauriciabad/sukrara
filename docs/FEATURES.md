@@ -3183,12 +3183,18 @@ TalkBack reads the renderer's value sentence plus, with a chart, its summary.
   private receiver (`WidgetRedrawReceiver`) starts the process if needed and redraws from the reading's age at that
   moment, also with the screen off (the process may be gone again by the time it comes on). A sleeping phone delivers
   it as it wakes. `WidgetUpdaterTest`, `WidgetManifestTest`.
-- **Picker preview** (`WidgetPreview.kt`): on Android 15+ the picker shows each widget drawn by the renderer over a
-  sample day (`previewFrame`: in range, 120 and rising, source `widget-preview`; never the person's readings, and
-  only in the picker and the pin dialog), composed at two sizes per widget (`CardWidget.providePreview`,
-  `previewSizeMode`) and shown at the picture's own aspect ratio wherever the picker or the pin dialog lays it out
-  (`ContentScale.Fit`: they stretched it before, #181), handed to the system when the widgets start (`setWidgetPreviews`; rate-limited by the
-  system, a refused call keeps the previous preview). Older launchers show the static layout (`previewLayout`).
+- **In the picker** (#315): *Glucose and graph*, the main one, comes first. Android 17's picker lists an app's widgets in
+  the manifest's order (`WidgetManifestTest`), as Android registered them: a phone that updates Sukrara sees the
+  new order after its next restart. Android 16's picker
+  puts the smallest first, whatever the app says (AOSP `WidgetsTableUtils`): there only the pictures and names tell them
+  apart.
+  **Pictures** (`WidgetPreview.kt`): on Android 15+ each widget drawn by the renderer over a sample day (`previewFrame`:
+  in range, 120 and rising, source `widget-preview`; never the person's readings, and only in the picker and the pin
+  dialog), composed at several sizes (`previewSizeMode`), shown at the picture's own aspect ratio (`ContentScale.Fit`,
+  #181) and handed to the system when the widgets start (`setWidgetPreviews`; rate-limited by the system, a refused call
+  keeps the previous one). Before Sukrara's first start, and before Android 15, the picker shows the static
+  `previewLayout`: the same card as a picture (light and dark, `tools/img/widget-previews.sh` draws them again after a
+  change to the card), so the value, the graph and both together are told apart at once.
 - **Right after an update** (#315): until Sukrara has drawn again, a placed widget shows Glance's loading card (the
   widget's background and a small spinner; a tap opens the app), never a value. The resources a widget names keep their
   numbers between versions, from 0.24.0 on (`apps/android/app/resource-ids.txt`, `ResourceIdsTest`): a launcher that still has the other version's resources open draws the same widget (it drew a big white circle over it,

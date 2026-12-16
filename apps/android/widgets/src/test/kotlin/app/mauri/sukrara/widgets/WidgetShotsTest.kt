@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.graph.CardSurface
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPalette
@@ -26,6 +27,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -33,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
@@ -68,6 +71,7 @@ class WidgetShotsTest {
     fun tearDown() {
         TimeZone.setDefault(savedZone)
         Locale.setDefault(savedLocale)
+        ClockText.hour24Source = null
     }
 
     /** A synthetic day ending [age] before now (every 5 min, a slow wave around 140). */
@@ -189,6 +193,7 @@ class WidgetShotsTest {
         val sample = previewFrame(now, dark = false)
         val latest = sample.glucose.latest!!
         assertTrue("the sample sits in range", latest.mgdl in 70..180)
+        assertEquals("with the arrow, not the no-trend ring", 1, latest.trend?.band)
         assertTrue("and rises", latest.mgdl > sample.glucose.recent[sample.glucose.recent.size - 4].mgdl)
         assertTrue("never the person's readings", sample.glucose.recent.all { it.source == SourceId("widget-preview") })
         for (kind in WidgetKind.entries) {
@@ -196,6 +201,26 @@ class WidgetShotsTest {
                 val w = size.width.value
                 val h = size.height.value
                 shoot(kind, "preview-${w.roundToInt()}x${h.roundToInt()}", w, h, sample, "light")
+            }
+        }
+    }
+
+    /**
+     * The same pictures for the static preview layouts (before Sukrara's first start, and before Android 15): after a
+     * change to the card, `tools/img/widget-previews.sh` makes the WebP files in res/ from these.
+     */
+    @Test
+    fun staticPreviews() {
+        // one picture for every language and clock: 24 hours needs no "PM"
+        ClockText.hour24Source = { true }
+        for (kind in WidgetKind.entries) {
+            for (dark in listOf(false, true)) {
+                val size = kind.previewSizes.maxBy { it.height }
+                val card = renderWidget(context, kind, size.width.value, size.height.value, previewFrame(now, dark), WidgetOverrides())
+                val dir = File("build/picker", if (dark) "drawable-night-xxhdpi" else "drawable-xxhdpi").apply { mkdirs() }
+                val name = "widget_preview_${kind.name.lowercase()}_card"
+                File(dir, "$name.png").outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                assertTrue("$dir/$name in res/", File("src/main/res/${dir.name}/$name.webp").isFile)
             }
         }
     }

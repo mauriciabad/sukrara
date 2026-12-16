@@ -162,6 +162,9 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       home screen, wait 2 min; `adb root`, then `am broadcast -n
       app.mauri.sukrara/.monitor.HealthCheckReceiver -a app.mauri.sukrara.monitor.HEALTH_CHECK`): the Live Update and its
       chip stay, never *130 ↑* / *Reading at …* as plain text. While an alert rings, the sound goes on and doesn't start again.
+- [ ] The widget picker (#315; uninstall, install, don't open Sukrara): *Glucose and graph* first on Android 17, three
+      pictures that can't be confused, light and dark. With a widget placed, update from the last release: a spinner at
+      most, then the card; no white circle. Tap and hold the card: the ripple covers it.
 - [ ] One notification (docs/36; Android 16 and 17 emulators, `SYNTHETIC --ei cycle 170` then `--ei cycle 116`, chip and
       graph, light and dark): exactly one Sukrara notification while a low rings (`dumpsys notification --noredact`: id 1
       on `alert.low` without `ONLY_ALERT_ONCE`, `category=alarm`, `PROMOTED_ONGOING` with the chip; 10 s later on

@@ -48,6 +48,16 @@ class WidgetManifestTest {
         }
     }
 
+    /** #315: Android 17's picker lists them in the manifest's order, and a person added the graph alone by mistake. */
+    @Test
+    fun `the main widget comes first in the picker`() {
+        val widgets =
+            parse(
+                File(main, "AndroidManifest.xml"),
+            ).children("receiver").map { it.a("name") }.filter { it.endsWith("WidgetReceiver") }
+        assertEquals(CombinedWidgetReceiver::class.java.name, widgets.first())
+    }
+
     @Test
     fun `the settings screen answers the configure action and the pin callback stays private`() {
         val app = parse(File(main, "AndroidManifest.xml"))
