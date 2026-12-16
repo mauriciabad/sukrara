@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.SystemAccessPort
@@ -46,6 +47,16 @@ class FakeRoles(
     var loss: HistoryLoss? = null
 
     override suspend fun loss(spec: SourceSpec): HistoryLoss? = loss
+
+    /** What this phone holds, whoever's. */
+    var held: HistoryLoss? = null
+
+    override suspend fun held(): HistoryLoss? = held
+
+    override suspend fun leavePerson(next: SourceKind) {
+        events += "leave:${next.id}"
+        held = null
+    }
 
     override suspend fun set(spec: SourceSpec) {
         events += "source:${spec.person.id}:${spec.kind.id}"

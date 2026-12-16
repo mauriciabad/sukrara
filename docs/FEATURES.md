@@ -1052,9 +1052,15 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   sources (*Juggluco on this network*, *Nightscout*, *LibreLinkUp*) → Connect → alerts. A Mac set up before the
   question isn't asked it. The Mac keeps its own treatment log with a Nightscout source (`nightscout/state.json`): *Add Treatment*, edit,
   delete and undo work on it, the site's arrive read-only; the panel shows a *Nightscout* path badge and each state as
-  its no-data reason. Reading another site asks first when this Mac's entries haven't reached the old one (*Read another
-  site?*), then starts with that site's own history: the earlier site's readings and log are kept apart on this Mac
-  (`kept/`, per site) and come back when it is read again (two people's data never mix, none is lost).
+  its no-data reason. **Another site asks whose it is** (both apps; a new token, or the same address written another way, asks
+  nothing): its address can't say whether the same person's site moved or it is someone else's. Mac: *Is it the same person?*
+  → *Same Person* (the readings, the log and the pump's rows go on under the new address) / *Someone Else* (the earlier
+  site's readings and log are kept apart on this Mac, `kept/` per site, and come back when it is read again) / *Cancel*.
+  Android, once the new site answered and while there is a history to lose: *Is this your site too?* → *It's mine* / *Is it
+  the same person?* → *Same person* (the history stays; what was logged here goes up to the new address; its first read
+  deletes nothing here), or *Someone else* → *Delete the earlier history?* (what goes, *Export CSV first*) → deleted
+  before the new site is read; over your own site the glucose becomes someone else's, so it is never shared as yours. *Cancel*
+  keeps the site read. A site still answering when it is changed never reaches the next one's history.
 
 **States and exits**: Source → *Nightscout* → *Continue* → Connect. Connect: typing → *Connect* → connecting (Back
 leaves, nothing saved) → refused / not https / not a Nightscout / no answer / no internet (the reason; fix and
@@ -1193,7 +1199,12 @@ says the same of its site (*nothing arrives while your site is down*), as on the
   Leo Example's glucose* / *Cancel*; `ReadAnotherPersonDialog`), on the Person row, setup's list and when a sign-in or
   *Try again* would read someone else (*Cancel* keeps the person read). Reading another person deletes the earlier
   one's readings and treatments first and starts monitoring over (`LluSourceState.held`; an answer for the earlier
-  person still on its way is dropped). Mac: *Read Leo Example's glucose?* (*This Mac then shows Leo Example's glucose
+  person still on its way is dropped). **What a change of whose glucose leaves behind** (Android; also another someone else):
+  an import under way ends first; the Nightscout site is only offered to confirm; LibreLinkUp's and CareLink's sign-ins
+  stay and read nobody until a tap says whose the account is (*Whose glucose?* with the account's people, its only one too, or
+  the CareLink account itself; or *Change account*), also after the app restarts; the sensor's start set by hand, the pump's
+  rows and how far back a site was read go. Someone else's glucose from another source (LibreLinkUp → CareLink, a site…)
+  asks *Is it the same person?* → *Same person* / *Someone else* → *Delete the earlier history?*. Mac: *Read Leo Example's glucose?* (*This Mac then shows Leo Example's glucose
   and alerts on it instead of Ana Example's. Ana Example's readings and treatments stay here, apart, and come back if Ana
   Example is read again.*, *Read Leo Example's Glucose* (default) / *Cancel*): it still asks, because the alerts change
   person, but deletes nothing: each person's readings and log are kept per patient (`kept/`, `KeptHistory`; Appendix G

@@ -980,12 +980,7 @@ class AppGraph(
                     MiniMedSourceState(),
                     whenCorrupt = MiniMedSourceState(),
                 ),
-            anotherLluPerson = {
-                hubReadings.deleteAll()
-                data.treatments.deleteAll()
-                monitor.pumpHubImpl.forget()
-                resetMonitoring()
-            },
+            anotherLluPerson = { anotherPersonRead(SourceKind.LibreLinkUp) },
             // a lost state only reads CareLink's 24 hours again
             careLinkState = careLinkState,
             // a lost one asks CareLink again for windows already stored (nothing is added twice)
@@ -999,12 +994,7 @@ class AppGraph(
             // a lost one only forgets what the last import said (the history it added stays)
             lastImport = data.typedStore("history-import-last", LastImport.serializer(), LastImport(), whenCorrupt = LastImport()),
             careLinkConfig = careLinkConfig,
-            anotherCareLinkPerson = {
-                hubReadings.deleteAll()
-                data.treatments.deleteAll()
-                monitor.pumpHubImpl.forget()
-                resetMonitoring()
-            },
+            anotherCareLinkPerson = { anotherPersonRead(SourceKind.MiniMed) },
             sensorLife = ::lifeSettings,
             appVersion = appVersion,
             readings = readings,
@@ -1152,6 +1142,19 @@ class AppGraph(
         )
     }
 
+    /**
+     * [kind] (LibreLinkUp, CareLink) reads another person from now on (the person said so): the one before's history goes
+     * first, and the other sources' site and sign-ins were theirs.
+     */
+    private suspend fun anotherPersonRead(kind: SourceKind) {
+        integrations.leavePerson(except = kind)
+        source.update { it.forAnotherPerson(except = kind) }
+        hubReadings.deleteAll()
+        data.treatments.deleteAll()
+        monitor.pumpHubImpl.forget()
+        resetMonitoring()
+    }
+
     override val setup by lazy {
         SetupModule(
             context = app,
@@ -1163,12 +1166,15 @@ class AppGraph(
                     spec,
                     hubReadings,
                     data.treatments,
-                    anotherPerson = { was, now ->
-                        // the other person's pump history goes with their glucose
+                    leaving = integrations::leavePerson,
+                    // the other person's pump history goes with their glucose
+                    left = {
                         monitor.pumpHubImpl.forget()
-                        // the other person's site is only offered to confirm; LibreLinkUp's pick (cleared) loses its name
+                        resetMonitoring()
+                    },
+                    anotherPerson = { was, now ->
+                        // the other person's site is only offered to confirm
                         if (now.kind == SourceKind.Nightscout && was.nightscoutUrl.isNotEmpty()) siteSource.confirm(was.nightscoutUrl)
-                        integrations.libreLinkUpSource.forgetPick()
                         // still the same link (yours ↔ someone else's): the wearer's history comes again
                         if (now.stream) follower.engine.refetch()
                     },
@@ -1393,7 +1399,9 @@ class AppGraph(
 
     /** The Nightscout source's Connect step and *Bring back 90 days* (setup), and the site to confirm after a person change. */
     private val siteSource by lazy {
-        AppSiteSource(integrations.nightscoutAccount, integrations.nightscoutSource, nightscoutSourceConfig)
+        AppSiteSource(integrations.nightscoutAccount, integrations.nightscoutSource, nightscoutSourceConfig) { from, to ->
+            monitor.pumpHubImpl.moved(NsPump.sourceId(from), NsPump.sourceId(to))
+        }
     }
 
     /** A Sukrara stream: joins, the other phone's stream while the service runs, Stop following. */

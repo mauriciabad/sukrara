@@ -207,6 +207,8 @@ data class SetupActions(
     /** *Export CSV first* in the delete-history dialog: the CSV export on everything, the dialog stays. */
     val exportHistory: () -> Unit = {},
     val chooseSource: (SourceSpec) -> Unit = {},
+    /** *Someone else* on *Same person?* ([SourceChange.whose]): what goes is said first. */
+    val anotherSomeone: () -> Unit = {},
     /** *Stop following* on *Keep following?*: the leave questions show (one person, one link). */
     val stopFollowingFirst: () -> Unit = {},
     /** *Stop following* on the leave questions: the link is left with these answers, then the picked source is stored. */
@@ -246,6 +248,9 @@ data class SetupActions(
     /** *Connect* on the online source's step (address, token or API secret). */
     val connectSite: (address: String, credential: String) -> Unit = { _, _ -> },
     val clearSiteResult: () -> Unit = {},
+    /** *Same person* / *Someone else* on another site ([SiteWhose]), and *Cancel* (the site read stays). */
+    val answerSite: (same: Boolean) -> Unit = {},
+    val cancelSiteAnswer: () -> Unit = {},
     /** *Continue* on the history step while your CareLink or your own site brings the 90 days back by itself (#299). */
     val historyComing: () -> Unit = {},
     /** LibreLinkUp's step: *Sign in*, *Sign in as …* (LibreView's account), *Try again*, whose glucose. */
@@ -330,6 +335,7 @@ private fun SetupViewModel.actions(
             dismissDirect = ::dismissDirect,
             exportHistory = onExportHistory,
             chooseSource = ::chooseSource,
+            anotherSomeone = ::anotherSomeone,
             stopFollowingFirst = ::stopFollowingFirst,
             leaveAndChoose = ::leaveAndChoose,
             lookUp = ::lookUp,
@@ -353,6 +359,8 @@ private fun SetupViewModel.actions(
             completeConnect = ::completeConnect,
             connectSite = ::connectSite,
             clearSiteResult = ::clearSiteResult,
+            answerSite = ::answerSite,
+            cancelSiteAnswer = ::cancelSiteAnswer,
             historyComing = ::historyComing,
             connectLlu = ::connectLlu,
             connectLluLibreView = ::connectLluLibreView,

@@ -1272,6 +1272,20 @@ public final class AppModel {
         }
     }
 
+    /// The same person's Nightscout site moved: its readings, log and pump rows go on under the new address.
+    func moveNightscout(from: String, to: String) async {
+        nightscoutSent = nil
+        toNightscout { await $0.move(from: from, to: to) }
+        await nightscoutTask?.value
+        let was = NightscoutPump.sourceId(root: NightscoutSite.parse(from).root)
+        let now = NightscoutPump.sourceId(root: NightscoutSite.parse(to).root)
+        followNightscoutPump(nil)
+        guard was != now, let pumpStore, let taken = try? await pumpStore.take(was) else { return }
+        var info = taken.info
+        info.id = now
+        try? await pumpStore.put(info, taken.rows)
+    }
+
     /// Try Again on the Nightscout source.
     func retryNightscout() {
         guard nightscoutSent != nil else { return }

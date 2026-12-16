@@ -85,9 +85,16 @@ data class SourceRecord(
     /**
      * This record after a change of whose glucose: the Nightscout site and LibreLinkUp's pick were the other person's,
      * so neither is read for the new one until the person confirms the site or LibreLinkUp picks again (docs/44
-     * Appendix G finding 4).
+     * Appendix G finding 4). [except]: the source that reads the new person already keeps its own. The sensor's start set by
+     * hand was the other person's sensor's.
      */
-    fun forAnotherPerson(): SourceRecord = copy(nightscoutUrl = "", libreLinkUpPatient = "", careLinkPatient = "")
+    fun forAnotherPerson(except: SourceKind? = null): SourceRecord =
+        copy(
+            nightscoutUrl = nightscoutUrl.takeIf { except == SourceKind.Nightscout }.orEmpty(),
+            libreLinkUpPatient = libreLinkUpPatient.takeIf { except == SourceKind.LibreLinkUp }.orEmpty(),
+            careLinkPatient = careLinkPatient.takeIf { except == SourceKind.MiniMed }.orEmpty(),
+            manualStart = 0,
+        )
 
     /** This record with [kind]'s wear length set to [minutes]. */
     fun withWear(

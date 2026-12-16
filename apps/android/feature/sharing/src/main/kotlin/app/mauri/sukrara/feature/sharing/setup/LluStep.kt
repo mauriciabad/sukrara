@@ -109,7 +109,8 @@ internal fun ColumnScope.LluStep(
                 LluMode.Form
             }
 
-            c.patient.isEmpty() && c.people.size > 1 -> {
+            // one person too: after a change of whose glucose the account's only person is a tap, never read by itself
+            c.patient.isEmpty() && c.people.isNotEmpty() -> {
                 LluMode.Choose
             }
 
@@ -125,6 +126,7 @@ internal fun ColumnScope.LluStep(
         stringResource(if (mode == LluMode.Choose) R.string.sh_setup_llu_choose_title else R.string.sh_setup_llu_title),
         stringResource(
             when {
+                mode == LluMode.Choose && c.people.size == 1 -> R.string.sh_setup_llu_choose_one
                 mode == LluMode.Choose -> R.string.sh_setup_llu_choose_body
                 person == Person.Yours -> R.string.sh_setup_llu_body
                 else -> R.string.sh_setup_llu_body_theirs

@@ -286,6 +286,7 @@
     <string name="ds_online_carelink_unreachable">CareLink no responde. Sukrara lo vuelve a intentar sola.</string>
     <string name="ds_online_carelink_rate_limited">CareLink pidió a Sukrara que espere. Lo vuelve a intentar sola.</string>
     <string name="ds_online_carelink_not_shared">Nadie comparte su glucosa con esta cuenta de cuidador todavía. En MiniMed Mobile: Sincronizar con CareLink › Gestionar cuidadores, acéptala (antes de 24 horas) y vuelve a intentarlo.</string>
+    <string name="ds_online_carelink_whose">Comprueba de quién es esta cuenta de CareLink: ha cambiado de quién es la glucosa que muestra Sukrara.</string>
     <string name="ds_online_carelink_stopped">CareLink dejó de responder a Sukrara: Medtronic lo cambió. Una actualización de Sukrara puede devolverlo.</string>
     <string name="ds_online_carelink_warming_up">Sensor calentando. Las lecturas empiezan cuando termine el calentamiento de la bomba.</string>
     <string name="ds_online_llu_maintenance_until">Mantenimiento de LibreView hasta las %1$s. LibreLinkUp no envía glucosa hasta entonces; las lecturas vuelven solas.</string>

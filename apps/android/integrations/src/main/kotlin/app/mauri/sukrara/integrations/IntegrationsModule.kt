@@ -680,6 +680,18 @@ class IntegrationsModule(
     }
 
     /**
+     * Another person's glucose from now on: an import under way ends before the history goes, and the sign-ins that stay
+     * (LibreLinkUp's, CareLink's) read nothing until the person says whose they are, [except] the source that reads the
+     * new person already. Call it before the delete.
+     */
+    suspend fun leavePerson(except: SourceKind? = null) {
+        history.leavePerson()
+        if (except != SourceKind.MiniMed) careLinkChannel.leavePerson()
+        if (except != SourceKind.LibreLinkUp) libreLinkUpSource.forgetPick()
+        if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
+    }
+
+    /**
      * An import ended (done, stopped or failed) having added something, or your site's history read-back brought
      * readings: home's stored days are read again.
      */

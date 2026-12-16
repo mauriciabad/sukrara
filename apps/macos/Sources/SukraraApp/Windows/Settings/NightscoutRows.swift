@@ -35,8 +35,12 @@ public final class NightscoutModel {
     var problem: NightscoutSite.Problem?
     /// A token is saved (the field says so without showing it).
     var hasSecret = false
-    /// Another site typed while this Mac's log has entries the old site hasn't got: asked first.
+    /// Another site typed while one is read: its address can't say whether it is the same person's (a site that moved) or
+    /// someone else's, so it is asked first.
     var confirmingSite: String?
+    /// The same person's site moved from one root to another: this Mac's history of it goes on under the new one (awaited
+    /// before the new site is read, or it would start without it).
+    @ObservationIgnored var moveSite: (_ from: String, _ to: String) async -> Void = { _, _ in }
     /// Sign in again asked for the token field (it takes the focus).
     var signInRequests = 0
     private var revision = 0
@@ -88,7 +92,7 @@ public final class NightscoutModel {
     }
 
     /// Connect (setup) and Return (Settings): checks the address, then saves it and a new token; the source asks the
-    /// site at once. Another site with entries the old one hasn't got asks first (`confirmingSite`).
+    /// site at once. Another site than the one read asks whose it is first (`confirmingSite`).
     func connect() {
         let parsed = NightscoutSite.parse(siteDraft)
         if let p = parsed.problem {
@@ -96,15 +100,23 @@ public final class NightscoutModel {
             return
         }
         siteDraft = parsed.root
-        if !site.isEmpty, !NightscoutSite.same(site, parsed.root), snapshot().unsent > 0 {
+        if !site.isEmpty, !NightscoutSite.same(site, parsed.root) {
             confirmingSite = parsed.root
             return
         }
         commit(parsed.root)
     }
 
+    /// *Same Person* on another site: it moved, so what this Mac holds of it goes on with the new address.
+    @MainActor func commitMoved() async {
+        guard let root = confirmingSite else { return }
+        confirmingSite = nil
+        await moveSite(site, root)
+        commit(root, moved: true)
+    }
+
     /// Saves `root` and the typed token (after the confirmation when one was asked).
-    func commit(_ root: String) {
+    func commit(_ root: String, moved: Bool = false) {
         confirmingSite = nil
         let token = secretDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         if !token.isEmpty, let secrets {
@@ -114,7 +126,7 @@ public final class NightscoutModel {
         secretDraft = ""
         let changed = root != site
         // another site is another source: the manual sensor start was set for the old one's sensor
-        if !site.isEmpty, !NightscoutSite.same(site, root) { store.set(0.0, for: MacSettings.manualStart) }
+        if !moved, !site.isEmpty, !NightscoutSite.same(site, root) { store.set(0.0, for: MacSettings.manualStart) }
         store.set(root, for: MacSettings.nightscoutURL)
         revision += 1
         if !token.isEmpty || changed { secretChanged(Self.secret(secrets)) } else { retry() }
@@ -320,17 +332,18 @@ struct NightscoutRows: View {
             Text(verbatim: "Nightscout")
         }
         .confirmationDialog(
-            L10n.t("Read another site?"),
+            L10n.t("Is it the same person?"),
             isPresented: Binding(get: { model.confirmingSite != nil }, set: { if !$0 { model.confirmingSite = nil } })
         ) {
-            Button(L10n.t("Read the New Site")) {
+            Button(L10n.t("Same Person")) { Task { await model.commitMoved() } }
+            Button(L10n.t("Someone Else")) {
                 if let root = model.confirmingSite { model.commit(root) }
             }
             Button(L10n.t("Cancel"), role: .cancel) { model.confirmingSite = nil }
         } message: {
             Text(
                 L10n.t(
-                    "Treatments logged on this Mac that \(NightscoutSite.parse(model.site).host) hasn't got yet stay here with its glucose, apart, and go to it if it is read again."
+                    "This Mac reads \(NightscoutSite.parse(model.site).host) now. If \(NightscoutSite.parse(model.confirmingSite ?? "").host) is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again."
                 ))
         }
         Section {

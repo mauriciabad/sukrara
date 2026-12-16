@@ -232,4 +232,34 @@ class AppSourcesTest {
             sources.set(SourceSpec.YourSensor)
             assertEquals(1, all().size)
         }
+
+    /** Someone else's from another source: another someone's, so the one before's history and picks go, in that order. */
+    @Test fun anotherSomeoneElseStartsClean() =
+        runTest {
+            val steps = mutableListOf<String>()
+            val sources =
+                AppSources(
+                    store,
+                    running,
+                    readings,
+                    treatments,
+                    leaving = { steps += "leaving:${it?.id}:${readings.span().count}" },
+                    left = { steps += "left:${readings.span().count}" },
+                )
+            sources.set(SourceSpec(Person.Theirs, SourceKind.Nightscout))
+            readings.upsert(listOf(reading(0, SourceId.Nightscout)))
+            addTreatment()
+            store.update { it.copy(nightscoutUrl = "https://ana.example", libreLinkUpPatient = "leo", manualStart = 5) }
+            assertEquals(1, sources.held()!!.treatments)
+
+            // LibreLinkUp reads Leo already; Ana's site goes
+            sources.leavePerson(SourceKind.LibreLinkUp)
+            assertNull(sources.held())
+            assertEquals(listOf("leaving:libreLinkUp:1", "left:0"), steps)
+            val r = store.data.first()
+            assertEquals("", r.nightscoutUrl)
+            assertEquals("leo", r.libreLinkUpPatient)
+            assertEquals(0L, r.manualStart)
+            assertEquals(SourceSpec(Person.Theirs, SourceKind.Nightscout), r.spec)
+        }
 }

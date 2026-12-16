@@ -83,6 +83,14 @@
     <string name="sh_setup_juggluco_missing">Juggluco isn\'t installed on this phone.</string>
     <!-- Setup connect step for Juggluco: opens Juggluco -->
     <string name="sh_setup_juggluco_open">Open Juggluco</string>
+    <string name="sh_setup_same_person_title">Is it the same person?</string>
+    <string name="sh_setup_same_person_source">The history on this phone stays if the new source reads the same person. If it reads someone else, the history is deleted first: two people\'s glucose never mix.</string>
+    <string name="sh_setup_same_person_yes">Same person</string>
+    <string name="sh_setup_same_person_no">Someone else</string>
+    <string name="sh_setup_site_whose_title_yours">Is this your site too?</string>
+    <string name="sh_setup_site_whose_yours">Sukrara reads %1$s now. If %2$s is yours too, your history stays. If it\'s someone else\'s, your history on this phone is deleted first, and Sukrara shows their glucose as someone else\'s.</string>
+    <string name="sh_setup_site_whose_theirs">Sukrara reads %1$s now. If %2$s is the same person\'s, the history on this phone stays. If it\'s someone else\'s, the history is deleted first: two people\'s glucose never mix.</string>
+    <string name="sh_setup_site_whose_mine">It\'s mine</string>
     <!-- Setup person change that deletes history: dialog title -->
     <string name="sh_setup_person_delete_title">Delete the earlier history?</string>
     <!-- Setup person change that deletes history: %1$s = whose glucose was chosen, %2$s = what is deleted ("4 days of glucose and 12 treatments"), %3$s = when ("from 3 Oct 2026 to 10 Nov 2026") -->
@@ -737,6 +745,7 @@
     <string name="sh_setup_llu_problem_unreachable">No answer from LibreLinkUp. Try again in a moment.</string>
     <string name="sh_setup_llu_problem_maintenance">LibreView is down for maintenance, so LibreLinkUp can\'t sign in now. Sign in once it\'s back, usually within the hour, or choose another source.</string>
     <string name="sh_setup_llu_choose_title">Whose glucose?</string>
+    <string name="sh_setup_llu_choose_one">This account follows one person. Pick them if they\'re who Sukrara should show now, or change the account.</string>
     <string name="sh_setup_llu_choose_body">This account follows several people. Pick the one Sukrara shows; you can change it in Settings › Source.</string>
     <string name="sh_setup_llu_unnamed">Someone without a name</string>
     <string name="sh_setup_llu_signed_in">Signed in as %1$s</string>

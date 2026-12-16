@@ -388,6 +388,40 @@ import Testing
         #expect(await r.store.load(since: .distantPast).isEmpty)
     }
 
+    /// The same person's site at another address: the readings and the log go on there, nothing is kept aside, and an entry
+    /// the new one never had stays.
+    @Test func aSiteThatMovedKeepsItsHistory() async throws {
+        let site = Site()
+        site.entries = [entry(60, 120)]
+        site.treatments = [
+            [
+                "_id": "c1", "eventType": "Carb Correction", "carbs": 15,
+                "created_at": NightscoutTime.iso(clock.now.timeIntervalSince1970 - 600),
+            ]
+        ]
+        let r = rig(site, kept: true)
+        let kept = r.dir.appending(path: "kept")
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        // the old address is another host of the same fake: only ns.example.org answers
+        let moved = "https://ns.example.org/moved"
+        await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: true))
+        _ = await wait(r.source) { $0.readings.count == 1 && $0.treatments.count == 1 }
+        let carbs = Treatment(k: .carbs, a: 20, t: Int64(clock.now.timeIntervalSince1970) - 60, u: 1, o: .mac)
+        #expect(await r.source.write(carbs))
+        await r.source.move(from: Self.site, to: moved)
+        site.entries = []
+        site.treatments = []
+        await r.source.set(NightscoutConfig(site: moved, secret: Self.token, treatments: true))
+        try await Task.sleep(for: .milliseconds(300))
+        let now = try #require(await wait(r.source) { $0.readings.count == 1 })
+        #expect(now.treatments.map(\.a).sorted() == [15, 20])
+        #expect(KeptHistory.list(in: kept).isEmpty)
+        let saved = try JSONDecoder().decode(
+            NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
+        #expect(saved.site == moved)
+        await r.source.set(nil)
+    }
+
     /// Holds whoever waits until it opens, cancelled or not (a site that answers late answers all the same).
     final class Gate: Sendable {
         private let state = Mutex<(open: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))

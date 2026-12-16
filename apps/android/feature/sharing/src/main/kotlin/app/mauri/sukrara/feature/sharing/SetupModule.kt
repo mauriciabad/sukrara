@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.AlertReadinessSource
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseHub
 import app.mauri.sukrara.core.model.NotificationStyle
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.SystemAccessState
@@ -59,6 +60,16 @@ interface SourcePort {
 
     /** What [set] with [spec] would delete (a person change: every reading and treatment); null = nothing. */
     suspend fun loss(spec: SourceSpec): HistoryLoss?
+
+    /** The readings and treatments on this phone, whoever's they are; null = none. */
+    suspend fun held(): HistoryLoss?
+
+    /**
+     * Someone else's glucose from now on without a change of [Person] (another person's site, another someone else): what is
+     * held is deleted as [set] does for a person change, and the sign-ins that stay wait for their own check; [next] = the
+     * source that reads the new person.
+     */
+    suspend fun leavePerson(next: SourceKind)
 
     /** Stores [spec]; a person change deletes the previous person's readings and treatments, a source change keeps them. */
     suspend fun set(spec: SourceSpec)

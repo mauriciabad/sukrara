@@ -1,6 +1,70 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "This Mac reads %@ now. If %@ is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac reads %@ now. If %@ is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac lee ahora %@. Si %@ es de la misma persona, el historial de este Mac sigue con él. Si es de otra, el historial se guarda aparte y vuelve si se lee otra vez el primer sitio."
+          }
+        }
+      }
+    },
+    "Someone Else" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Someone Else"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra persona"
+          }
+        }
+      }
+    },
+    "Same Person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same Person"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La misma persona"
+          }
+        }
+      }
+    },
+    "Is it the same person?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is it the same person?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es la misma persona?"
+          }
+        }
+      }
+    },
     "High that won't come down" : {
       "localizations" : {
         "en" : {
@@ -4500,38 +4564,6 @@
         }
       }
     },
-    "Read another site?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Read another site?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Leer otro sitio?"
-          }
-        }
-      }
-    },
-    "Read the New Site" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Read the New Site"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leer el sitio nuevo"
-          }
-        }
-      }
-    },
     "Reading received" : {
       "localizations" : {
         "en" : {
@@ -5457,22 +5489,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tratamientos en ambos sentidos"
-          }
-        }
-      }
-    },
-    "Treatments logged on this Mac that %@ hasn't got yet stay here with its glucose, apart, and go to it if it is read again." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Treatments logged on this Mac that %@ hasn't got yet stay here with its glucose, apart, and go to it if it is read again."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los tratamientos registrados en este Mac que %@ aún no tiene se quedan aquí con su glucosa, aparte, y le llegan si se vuelve a leer."
           }
         }
       }

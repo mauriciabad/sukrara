@@ -21,6 +21,10 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     public var sensor: NightscoutSensorLife.Life?
     /// The automatic history fill's memory (#299; nil = none yet).
     public var fill: FillMemory?
+    /// The person's site moved here (`NightscoutSource.move`): its first read deletes nothing on this Mac.
+    public var moved: Bool?
+    /// Entries of the address before that the site doesn't have: they stay here, neither sent nor deleted.
+    public var kept: Set<String>?
 
     public init(
         site: String, device: String = NightscoutTreatments.newDevice(), entries: [String: Treatment] = [:],

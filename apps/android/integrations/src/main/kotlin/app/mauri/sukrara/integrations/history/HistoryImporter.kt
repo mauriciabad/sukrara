@@ -28,6 +28,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -368,6 +369,17 @@ class HistoryImporter(
     /** *Stop*: cancels the running import (what it stored stays). */
     fun stop() {
         job?.cancel()
+    }
+
+    /**
+     * The person's history is deleted (a change of whose glucose, another person read from now on): a running import ends
+     * before it, so none of its rows land in the next person's, and one to continue is forgotten with what it stored.
+     */
+    suspend fun leavePerson() {
+        job?.cancelAndJoin()
+        mutableState.value = ImportState.Idle
+        progress.update { CareLinkImportProgress() }
+        last.update { LastImport() }
     }
 
     /** *OK* on a finished, stopped or failed import: back to the sources (an open CareLink import stays continuable). */

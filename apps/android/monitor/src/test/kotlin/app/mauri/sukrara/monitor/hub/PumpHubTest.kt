@@ -537,4 +537,31 @@ class PumpHubTest {
             )
             assertEquals(listOf(0.4), store.rows("sukrara")!!.iob.map { it.units })
         }
+
+    /** The person's Nightscout site moved: the pump's days go on under the new address. */
+    @Test
+    fun aSiteThatMovedKeepsItsPumpsRows() =
+        runTest {
+            val glucose = MutableStateFlow<PumpGlucose?>(PumpGlucose(Person.Yours, SourceKind.Nightscout, "nightscout:0000000a"))
+            val store = FakePumpStore()
+            val hub = hub(glucose, emptySet())
+            hub.open(store)
+            val was = pump("nightscout:0000000a", PumpRank.Online)
+            val job = backgroundScope.launch { hub.attach(was) }
+            runCurrent()
+            was.emitted.emit(status(2.0).copy(iob = listOf(IobPoint(now() - 3600, 2.0))))
+            runCurrent()
+            hub.moved("nightscout:0000000a", "nightscout:0000000b")
+            glucose.value = PumpGlucose(Person.Yours, SourceKind.Nightscout, "nightscout:0000000b")
+            runCurrent()
+            job.cancel()
+            backgroundScope.launch { hub.attach(pump("nightscout:0000000b", PumpRank.Online)) }
+            runCurrent()
+            assertEquals(
+                listOf(2.0),
+                hub.state.value.iob
+                    .map { it.units },
+            )
+            assertEquals(listOf("nightscout:0000000b"), hub.state.value.attached)
+        }
 }

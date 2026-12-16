@@ -200,7 +200,17 @@ internal fun ColumnScope.SourceStep(
         return
     }
     val loss = change.loss
-    if (loss != null) {
+    if (change.whose != null && !change.another) {
+        SamePersonDialog(
+            title = stringResource(R.string.sh_setup_same_person_title),
+            text = stringResource(R.string.sh_setup_same_person_source),
+            same = stringResource(R.string.sh_setup_same_person_yes),
+            another = stringResource(R.string.sh_setup_same_person_no),
+            onSame = { actions.chooseSource(change.spec) },
+            onAnother = actions.anotherSomeone,
+            onCancel = actions.cancelSource,
+        )
+    } else if (loss != null) {
         HistoryLossDialog(
             personName = stringResource(change.spec.person.labelRes()),
             loss = loss,

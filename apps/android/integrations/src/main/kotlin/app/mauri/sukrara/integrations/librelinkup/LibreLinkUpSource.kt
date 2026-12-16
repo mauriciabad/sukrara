@@ -87,6 +87,11 @@ data class LluSourceState(
     val deviceType: Int = 0,
     /** The start (epoch s) of the LibreView maintenance window last announced ahead (one heads-up a window). */
     val warnedS: Long = 0,
+    /**
+     * Whose glucose the phone shows changed under this account: nobody is picked by itself, not even the only person it
+     * follows, until a tap says so ([LibreLinkUpSource.choose]) or another sign-in does.
+     */
+    val confirm: Boolean = false,
 ) {
     val sensorLife: NsSensor? get() =
         if (sensorSerial.isNotEmpty() && sensorStartS > 0) NsSensor(sensorSerial, Instant.ofEpochSecond(sensorStartS)) else null
@@ -462,7 +467,7 @@ class LibreLinkUpSource(
     ): LluConnectResult =
         withContext(io) {
             when (val s = account.connect(email, password)) {
-                is LluSession.Ready -> pickAfterSignIn(s, saved = null)
+                is LluSession.Ready -> pickAfterSignIn(s, saved = null, signedIn = true)
                 LluSession.SignedOut -> LluConnectResult.BadCredentials
                 is LluSession.Terms -> LluConnectResult.Terms
                 is LluSession.RateLimited -> LluConnectResult.RateLimited
@@ -516,6 +521,7 @@ class LibreLinkUpSource(
     private suspend fun pickAfterSignIn(
         s: LluSession.Ready,
         saved: String?,
+        signedIn: Boolean = false,
     ): LluConnectResult {
         val (people, r) = account.people(s)
         people ?: return when (r.outcome) {
@@ -527,7 +533,18 @@ class LibreLinkUpSource(
             else -> LluConnectResult.Unreachable
         }
         val yours = config.person.first() != Person.Theirs
-        val current = config.data.first().patient
+        val before = store.data.first()
+        // signed out or in again: the person whose readings this phone holds is still the one to compare with
+        val current =
+            config.data
+                .first()
+                .patient
+                .ifEmpty { before.held }
+        if (!signedIn && before.confirm && people.isNotEmpty()) {
+            store.update { st -> st.copy(people = people.map { LluPersonState(it.id, it.name) }) }
+            peopleCheckedS = clock.now().epochSecond
+            return LluConnectResult.Connected(people, null)
+        }
         // a new sign-in picks again (another account follows other people); *Try again* keeps a pick still shared
         val p =
             LibreLinkUp.pick(people, s.accountId, yours, saved).let {
@@ -544,6 +561,7 @@ class LibreLinkUpSource(
         store.update { st ->
             st.copy(
                 people = people.map { LluPersonState(it.id, it.name) },
+                confirm = false,
                 name =
                     if (another != null) {
                         st.name
@@ -582,6 +600,7 @@ class LibreLinkUpSource(
         val st = store.data.first()
         store.update {
             it.copy(
+                confirm = false,
                 name =
                     st.people
                         .firstOrNull { p -> p.id == patient }
@@ -594,11 +613,12 @@ class LibreLinkUpSource(
 
     /**
      * A change of whose glucose cleared the pick (`source.libreLinkUpPatient`) and deleted the history: the other
-     * person's name goes with it, and no LibreLinkUp readings are held any more. [recheck] then picks again by the rule.
+     * person's name and sensor go with it, and no LibreLinkUp readings are held any more. The account stays, and whom it
+     * reads is the person's tap ([choose]): it followed the other person.
      */
     suspend fun forgetPick() {
         pending.value = null
-        store.update { it.copy(name = "", held = "", deviceType = 0) }
+        store.update { LluSourceState(people = it.people, warnedS = it.warnedS, confirm = true) }
     }
 
     /** *Cancel* on the person a sign-in or *Try again* found ([LluSourceView.pending]): the one read stays. */

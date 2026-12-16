@@ -222,6 +222,23 @@ One gate, the pump hub: a pump that isn't shown is neither read nor stored, so n
 follower gets it (a made-up debug pump is let through in debug builds only). A follower refuses an EasyView pump a wearer
 on an older version still shares, and a wearer who has one says *no pump*.
 
+**The same gap, every other way the person can change (2026-12-16).** What each change leaves, and what closes it:
+
+| Change | Left behind before | Now |
+|---|---|---|
+| Nightscout, another site (Android) | the earlier site's readings and treatments, its person's | asked whose it is: the same person's keeps everything, someone else's deletes first |
+| Nightscout, another site (Mac) | nothing mixed (kept per site), but a site that moved lost its history from view | the same question; the same person's goes on |
+| a site changed while it answers (both) | its late answer in the next one's history | dropped |
+| *Yours* ↔ *Someone else's* with CareLink signed in (Android) | the sign-in went on reading the account's person as the other one | nothing is read until the person says whose the account is, also after a restart |
+| the same with LibreLinkUp (Android) | an account that follows one person was read again by itself | a tap picks them |
+| someone else's → someone else's from another source (Android) | two people's history together | *Is it the same person?* |
+| an import under way (Android) | its rows in the next person's history | it ends first |
+| LibreLinkUp signed out, then another account (Android) | the earlier person's history deleted unasked | asked, as while signed in |
+
+A Mac never had the person changes: it keeps each source's readings per account, site or followed person. **Not closed:**
+Juggluco on the network (Mac): Sukrara reads whichever phone answers, and an address says nothing about whose it is
+(a phone's changes by itself), so two people's Juggluco on one network can share a history.
+
 Left out, with the reason: matching the names EasyView and the glucose source give (two people share a name, one person is
 spelled two ways); comparing EasyView's sensor glucose with the shown one (only Medtrum's own sensor sends it). A phone
 that controls someone else's pump (a parent's phone running the child's Omnipod 5 or AAPS) shows no pump beside the

@@ -40,6 +40,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -73,6 +74,9 @@ class NightscoutSourceTest {
 
     /** Called on each read-back page. */
     private var onPull: () -> Unit = {}
+
+    /** Called before each entries answer is sent. */
+    private var onEntries: () -> Unit = {}
 
     /** The site's first reading: a read-back of everything ends there. */
     private val firstOnSite = now - Duration.ofDays(120)
@@ -131,10 +135,12 @@ class NightscoutSourceTest {
 
                         path.startsWith("/api/v1/entries/sgv.json") -> {
                             val p = URLDecoder.decode(path, "UTF-8")
+                            val late = entries
+                            onEntries()
                             when {
                                 p.contains("[\$lt]") && failPulls -> MockResponse().setResponseCode(500)
                                 ranged -> MockResponse().setBody(rangedEntries(p))
-                                else -> MockResponse().setBody(entries)
+                                else -> MockResponse().setBody(late)
                             }.also { if (p.contains("[\$lt]")) onPull() }
                         }
 
@@ -667,5 +673,59 @@ class NightscoutSourceTest {
             kotlinx.coroutines.delay(500)
             assertEquals(1, pulls().size)
             job.cancel()
+        }
+
+    /** The site changes while the earlier one answers: what it sends late never reaches the new one's history. */
+    @Test
+    fun `a site still answering never comes into the next one's history`() =
+        runBlocking {
+            val a = connect()
+            entries = "[${entry(now.minusSeconds(60), 120)}]"
+            onEntries = {
+                // another person's site, saved while this call is under way
+                val other = if ("localhost" in root) root.replace("localhost", "127.0.0.1") else root.replace("127.0.0.1", "localhost")
+                check(other != root)
+                config.flow.value = NsSourceSettings(url = other)
+                onEntries = {}
+                entries = "[]"
+            }
+            val got = CopyOnWriteArrayList<Reading>()
+            val job = launch(Dispatchers.IO) { source(a).readings.collect { got += it } }
+            kotlinx.coroutines.delay(1_500)
+            job.cancel()
+            assertEquals(emptyList<Reading>(), got)
+        }
+
+    /** The person's site moved without its earlier entries: they aren't deleted there, so they stay on this phone. */
+    @Test
+    fun `a site that moved deletes nothing here, and gets this phone's own entries again`() =
+        runBlocking {
+            val a = connect()
+            siteTreatments =
+                """[{"_id":"c1","eventType":"Carb Correction","carbs":15,"created_at":"${now.minusSeconds(600)}"}]"""
+            val before = launch(Dispatchers.IO) { source(a).readings.collect { } }
+            withTimeout(10_000) {
+                state.data.first {
+                    it.ledger.pulled
+                        .isNotEmpty()
+                }
+            }
+            before.cancel()
+            val pulled =
+                state.data
+                    .first()
+                    .ledger.pulled
+                    .single()
+            siteTreatments = "[]"
+            val s = source(a)
+            s.moved(root)
+            val job = launch(Dispatchers.IO) { s.readings.collect { } }
+            withTimeout(10_000) { state.data.first { !it.moved } }
+            kotlinx.coroutines.delay(300)
+            s.kick()
+            kotlinx.coroutines.delay(700)
+            job.cancel()
+            assertEquals(setOf(pulled), state.data.first().kept)
+            assertFalse(treatments.get(pulled)!!.treatment.deleted)
         }
 }

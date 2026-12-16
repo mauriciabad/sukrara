@@ -69,6 +69,41 @@ internal fun HistoryLossDialog(
     )
 }
 
+/**
+ * Whose glucose a change brings when no account or address says it (another Nightscout site, another source of someone
+ * else's): [onSame] keeps the history on this phone, [onAnother] goes on to what is deleted ([HistoryLossDialog]);
+ * *Cancel*, Back or a tap outside changes nothing.
+ */
+@Composable
+internal fun SamePersonDialog(
+    title: String,
+    text: String,
+    same: String,
+    another: String,
+    onSame: () -> Unit,
+    onAnother: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val haptics = rememberHaptics()
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(text)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        haptics.confirm()
+                        onSame()
+                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(same) }
+                    OutlinedButton(onClick = onAnother, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(another) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.sh_setup_cancel)) } },
+    )
+}
+
 /** *4 days of glucose and 12 treatments* (either alone when the other is none; the export's words, [glucoseTime]). */
 @Composable
 internal fun lossWhat(loss: HistoryLoss): String {

@@ -119,6 +119,10 @@ data class NsSourceState(
     val sensorStartS: Long = 0,
     /** When the sensor events were last asked for (epoch s). */
     val sensorCheckedS: Long = 0,
+    /** The person's site moved here ([NightscoutSource.moved]): its first read deletes nothing on this phone. */
+    val moved: Boolean = false,
+    /** Entries of the address before that the site doesn't have: they stay here, neither sent nor deleted. */
+    val kept: Set<String> = emptySet(),
 ) {
     val sensorLife: NsSensor? get() =
         if (sensorId.isNotEmpty() &&
@@ -460,6 +464,38 @@ class NightscoutSource(
         val latest: List<Reading> = emptyList(),
     )
 
+    /** [root] is still the site to read: the site changed while a call was under way otherwise. */
+    private suspend fun reads(root: String): Boolean = NightscoutSite.parse(config.data.first().url).root == root
+
+    /**
+     * The person's history is deleted: what this phone remembers of the site (how far back it was read, what was sent, its
+     * sensor) goes with it, so the same site read again brings everything back.
+     */
+    suspend fun leavePerson() {
+        store.update { NsSourceState(device = it.device) }
+        knownSensor = null
+        pumpMemory = null
+        pumpInfo.value = null
+        lastRoot = null
+    }
+
+    /**
+     * The same person's site answers at [root] now: what came from it stays this site's, what was logged here goes up to it
+     * again (by its identifier: no copies), and everything it has is read back once.
+     */
+    suspend fun moved(root: String) {
+        store.update {
+            it.copy(
+                site = root,
+                ledger = it.ledger.copy(pushed = emptyMap()),
+                readOnly = false,
+                fill = FillMemory(),
+                sensorCheckedS = 0,
+                moved = true,
+            )
+        }
+    }
+
     /** One call: the new entries (a backfill when due), then the treatments. */
     private suspend fun cycle(out: ProducerScope<List<Reading>>): Cycle {
         val s = config.data.first()
@@ -483,12 +519,13 @@ class NightscoutSource(
         val known = live.value.newest
         val from = (known?.minus(OVERLAP) ?: now.minus(BACKFILL)).coerceAtLeast(now.minus(BACKFILL))
         val ownDevice = uploadDevice()
-        val read = readRange(client, from, null, ownDevice, out)
+        val read = readRange(client, site.root, from, null, ownDevice, out)
         if (read.outcome != CallOutcome.Ok) return Cycle(read.outcome, retryAfterS = read.retryAfterS)
         // the history read-back after the live read: glucose never waits on it, and it never fails the call
-        bringBack(client, ownDevice, out, now)
+        bringBack(client, site.root, ownDevice, out, now)
         checkSensor(client, now)
         val window = if (s.treatments || pumpDue(site.root, now)) readWindow(client, now) else null
+        if (!reads(site.root)) return Cycle(null)
         if (s.treatments && window != null) syncTreatments(client, st, now, window)
         readPump(client, site.root, now, window)
         return Cycle(CallOutcome.Ok, read.newest ?: known, read.previous, latest = read.latest)
@@ -500,6 +537,8 @@ class NightscoutSource(
         val retryAfterS: Long? = null,
         val latest: List<Reading> = emptyList(),
         val stopped: Boolean = false,
+        /** Another site is read now: what this one answered was dropped. */
+        val gone: Boolean = false,
         /** Readings handed on. */
         val read: Int = 0,
     ) {
@@ -514,6 +553,7 @@ class NightscoutSource(
      */
     private suspend fun readRange(
         client: NsClient,
+        root: String,
         from: Instant,
         until: Instant?,
         ownDevice: String?,
@@ -548,6 +588,8 @@ class NightscoutSource(
                     return RangeRead(CallOutcome.Server, read = read)
                 }
             val raw = runCatching { Json.parseToJsonElement(r.body) as JsonArray }.getOrNull()
+            // another site meanwhile: this one's readings may be another person's
+            if (!reads(root)) return RangeRead(CallOutcome.Ok, gone = true, read = read)
             if (page.isNotEmpty()) {
                 out.send(page)
                 read += page.size
@@ -579,6 +621,7 @@ class NightscoutSource(
      */
     private suspend fun bringBack(
         client: NsClient,
+        root: String,
         ownDevice: String?,
         out: ProducerScope<List<Reading>>,
         now: Instant,
@@ -628,7 +671,7 @@ class NightscoutSource(
         val r =
             try {
                 if (from < until) {
-                    readRange(client, from, until, ownDevice, out, stoppable = true) { t ->
+                    readRange(client, root, from, until, ownDevice, out, stoppable = true) { t ->
                         live.value = live.value.copy(pulling = t)
                         if (whole) {
                             behind?.let { b -> store.update { it.copy(fill = HistoryFill.reached(it.fill, b)) } }
@@ -641,6 +684,7 @@ class NightscoutSource(
             } finally {
                 live.value = live.value.copy(pulling = null)
             }
+        if (r.gone) return
         // only the last PERIOD's days settle (a read-back of years never lists them)
         val settleFrom = maxOf(from, now - PERIOD - Duration.ofDays(1))
         val asked =
@@ -828,12 +872,18 @@ class NightscoutSource(
         // imported history never goes up: the site may have it already, and a second copy would count twice
         val local =
             treatments.changedSince(from.minus(LOCAL_SLACK)).filterNot { it.fromLink || it.imported }.map { it.treatment }.filter {
-                !it.at.isBefore(from) &&
+                it.id !in st.kept && !it.at.isBefore(from) &&
                     !it.at.isAfter(to)
             }
-        val plan = NsTreatmentSync.plan(from, to, site, local, st.ledger, st.device)
+        val full = NsTreatmentSync.plan(from, to, site, local, st.ledger, st.device)
+        // a site that moved without its earlier entries: they aren't deleted there, it never had them
+        val kept = if (st.moved) full.delete.toSet() else emptySet()
+        val plan = full.copy(delete = full.delete - kept)
+        if (st.moved) {
+            store.update { it.copy(moved = false, kept = it.kept + kept, ledger = it.ledger.copy(pulled = it.ledger.pulled - kept)) }
+        }
         if (plan.empty) return
-        var ledger = st.ledger
+        var ledger = st.ledger.copy(pulled = st.ledger.pulled - kept)
         var readOnly = st.readOnly
         val stamp = clock.now()
         val own = local.filter { it.id !in st.ledger.pulled }.mapTo(HashSet()) { it.id }

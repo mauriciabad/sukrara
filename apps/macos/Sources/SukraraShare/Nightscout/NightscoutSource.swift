@@ -99,6 +99,8 @@ public protocol NightscoutSourcing: Sendable {
     func write(_ treatment: Treatment) async -> Bool
     /// Settings › Source's *Forget* while another source is read: the site's readings and log are kept aside.
     func forget() async
+    /// The same person's site moved: the history of the site at `from` goes on as `to`'s (call it before `set`).
+    func move(from: String, to: String) async
     /// *Bring Back Your History* (the person's ask): the next read reads back every reading the site has, or goes on
     /// where a stopped read-back got to; a stop of theirs is lifted (#299, #302).
     func bringBack() async
@@ -385,6 +387,26 @@ public actor NightscoutSource: NightscoutSourcing {
         await save(nil)
     }
 
+    /// The same person's site moved to another address: its log says the new one, so nothing is kept aside when that one is
+    /// opened. What came from it stays the site's, what was logged here goes up again (by its identifier: no copies), and
+    /// everything it has is read back once; its first read deletes nothing here.
+    public func move(from: String, to: String) async {
+        let old = NightscoutSite.parse(from).root
+        let new = NightscoutSite.parse(to).root
+        guard old != new else { return }
+        // nothing more of the old address: a round under way is dropped as another site's
+        task?.cancel()
+        task = nil
+        generation += 1
+        config = nil
+        guard var s = await cachedOrLoaded(), s.site == old else { return }
+        s.site = new
+        s.fill = nil
+        s.ledger.pushed = [:]
+        s.moved = true
+        await save(s)
+    }
+
     private func cachedOrLoaded() async -> NightscoutState? {
         if let cached { return cached }
         return await state.load()
@@ -585,13 +607,22 @@ public actor NightscoutSource: NightscoutSourcing {
             let docs = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]], gen == generation
         else { return nil }
         let planned = await log(for: config)
-        let plan = NightscoutTreatments.plan(
-            site: docs, local: Array(planned.entries.values), ledger: planned.ledger, device: planned.device,
+        let before = planned.kept ?? []
+        var plan = NightscoutTreatments.plan(
+            site: docs, local: planned.entries.values.filter { !before.contains($0.id) }, ledger: planned.ledger,
+            device: planned.device,
             window: Int64(from)...Int64(now + 600))
         let ms = Int64(now * 1000)
         // the site's changes go into the log as it is now (read again right before saving, no wait in between): an
         // entry written here while this round asked the site is never overwritten by the copy the plan was made from
         var s = await log(for: config)
+        if s.moved == true {
+            // a site that moved without its earlier entries: they aren't deleted there, it never had them
+            s.moved = nil
+            s.kept = before.union(plan.delete)
+            s.ledger.pulled.subtract(plan.delete)
+            plan.delete = []
+        }
         for e in plan.upsert {
             if let sent = s.ledger.pushed[e.id], var own = s.entries[e.id] {
                 // ours, changed on the site: its version, at the version that went up (nothing to send back)

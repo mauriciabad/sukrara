@@ -2039,6 +2039,15 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       data*; with a Nightscout source of the same AAPS (a fake site) the site takes over, and while the broadcast is fresh
       the site's temporary target and SMBs still show, never twice. On a phone with AAPS: its plugin off → the page's
       line says to turn on *External Companion Apps*; on → the real broadcast does the same.
+- [ ] **Another person under the same source** (docs/44 "Whose pump", the table; the emulator with the fakes, a history
+      present). Nightscout: a new token, or `/api/v1` added to the address, asks nothing. Another address → *Is it the same
+      person?* (*Is this your site too?* for your own): *Cancel* and Back change nothing; *Same person* keeps every reading and
+      treatment; *Someone else* → *Delete the earlier history?* → only the new site's show, and over your own the card says
+      someone else's. CareLink signed in, *Whose glucose* changed and MiniMed picked: no reading comes, *Whose glucose?*
+      lists the account (also after force-stopping the app); a tap reads it, *Change account* signs in anew. LibreLinkUp
+      following one person: the same. Someone else's LibreLinkUp → CareLink: *Is it the same person?*. The Mac: another site
+      → *Same Person* keeps the graph, *Someone Else* empties it and *Also saved on this Mac* lists the first. TalkBack /
+      VoiceOver read the question and both answers.
 - [ ] **Whose pump** (docs/44; the emulator, synthetic data): someone else's glucose (a followed Sukrara or the fake
       LibreLinkUp), then `OMNIPOD --ez reader true` + `OMNIPOD`, `AAPS …` and an EasyView sign-in (`MEDTRUM`): no active
       insulin, pump state or pump icon on the card, a widget, the notification, the pump page or the watch, and the

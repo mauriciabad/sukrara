@@ -54,6 +54,8 @@ dependencies {
     testImplementation(project(":core:testing"))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    // AppSiteSourceTest connects to a Nightscout on loopback
+    testImplementation(libs.okhttp.mockwebserver)
     // AppsSearchTest renders Share with apps against the settings search's entries
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

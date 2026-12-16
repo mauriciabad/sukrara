@@ -99,6 +99,13 @@ data class SourceChange(
     val link: LinkChange? = null,
     /** Your MiniMed's row: *MiniMed CareLink* (CareLink alone) rather than *MiniMed Mobile + CareLink*. */
     val careLinkOnly: Boolean = false,
+    /**
+     * Someone else's glucose from another source: the history on this phone, which stays only if it is the same someone
+     * (*Same person?*); null = nothing to ask.
+     */
+    val whose: HistoryLoss? = null,
+    /** *Someone else* was tapped: [loss] shows as for a change of person. */
+    val another: Boolean = false,
 )
 
 /**
@@ -241,6 +248,9 @@ class SetupViewModel(
 
     /** The source waiting to connect before it replaces the stored one ([SetupUi.connecting]): "person/kind". */
     private val connecting = saved.getMutableStateFlow<String?>(CONNECTING, null)
+
+    /** The source waiting to connect is another someone else's: the history goes when it replaces the stored one. */
+    private val leaving = saved.getMutableStateFlow(LEAVING, false)
 
     /** The thresholds being edited on the alert step (null = the stored ones). */
     private val editing = MutableStateFlow<AlertSettings?>(null)
@@ -469,6 +479,7 @@ class SetupViewModel(
                                     .first()
                                     .careLinkOnly
                             ),
+                        whose = otherSomeone(spec),
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -498,7 +509,14 @@ class SetupViewModel(
                         (change.paired && replaces.kind == SourceKind.Sensor) || m.hub.state.value.latest
                             ?.source in replaces.kind.readings
                     )
-            when (SetupMachine.pick(spec, replaces, deletes = change.link != null || change.loss != null, running = running)) {
+            when (
+                SetupMachine.pick(
+                    spec,
+                    replaces,
+                    deletes = change.link != null || change.loss != null || change.whose != null,
+                    running = running,
+                )
+            ) {
                 SourcePick.Same -> {
                     // your MiniMed's other row: the same source read another way, its step next
                     val row = miniMedPick?.takeIf { spec == MINIMED_YOURS }
@@ -545,6 +563,22 @@ class SetupViewModel(
         val ask = Link.pick(linked, spec.kind) ?: return null
         val facts = m.link.facts(spec) ?: return null
         return LinkChange(facts, keep = ask == Link.Ask.KeepFollowing)
+    }
+
+    /**
+     * Someone else's glucose now, someone else's from [spec]: two people can be someone else, and no account or address says
+     * whether it is the same one, so the history asks (a Sukrara link has its own questions, and a join its own delete).
+     */
+    private suspend fun otherSomeone(spec: SourceSpec): HistoryLoss? {
+        val running = m.sources.running.first() ?: return null
+        if (running.person != Person.Theirs || spec.person != Person.Theirs) return null
+        if (running.kind == spec.kind || running.stream || spec.stream) return null
+        return m.sources.held()
+    }
+
+    /** *Someone else* on *Same person?*: what goes is said first, as for any change of person. */
+    fun anotherSomeone() {
+        sourceChange.value = sourceChange.value?.let { it.copy(another = true, loss = it.whose) }
     }
 
     /** *Stop following* on *Keep following?*: the leave questions show in its place. */
@@ -650,6 +684,7 @@ class SetupViewModel(
      */
     fun chooseSource(spec: SourceSpec) =
         act {
+            leaving.value = sourceChange.value?.takeIf { it.spec == spec }?.another == true
             if (SetupMachine.switchesWhenConnected(spec, m.sources.stored.first(), connected(spec))) {
                 sourceChange.value = null
                 connecting.value = idOf(spec)
@@ -698,6 +733,13 @@ class SetupViewModel(
         // your MiniMed: the row picked is stored with it (before, so it never reads the other way first)
         if (spec == MINIMED_YOURS) miniMedPick?.let { m.miniMed.setCareLinkOnly(it) }
         miniMedPick = null
+        // another someone else: the one before's history goes now that the new source is there
+        val leave = leaving.value && before?.person == spec.person
+        leaving.value = false
+        if (leave) {
+            m.resetAlerts()
+            m.sources.leavePerson(spec.kind)
+        }
         m.sources.set(spec)
         person.value = null
         m.startMonitoring()
@@ -806,6 +848,9 @@ class SetupViewModel(
 
     private val siteAttempt = MutableStateFlow(SiteUi())
 
+    /** What *Connect* tried, for the answer to whose site it is (in memory only: the token is never kept elsewhere). */
+    private var siteTried: Pair<String, String>? = null
+
     /** The online source's Connect step: the saved site, its health, the last *Connect*. */
     val site: StateFlow<SiteUi> =
         combine(m.site.connection, siteAttempt) { c, a -> a.copy(connection = c) }
@@ -815,19 +860,80 @@ class SetupViewModel(
     fun connectSite(
         address: String,
         credential: String,
+    ) = trySite(address, credential, null)
+
+    /**
+     * Whose the new site is ([SiteUi.whose]): [same] = the same person's, the history stays; else someone else's: what goes
+     * is said first, then the history goes once the site answers. Your own glucose becomes someone else's with it.
+     */
+    fun answerSite(same: Boolean) {
+        val asked = siteAttempt.value.whose ?: return
+        val (address, credential) = siteTried ?: return
+        if (!same && !asked.deleting) {
+            siteAttempt.value = siteAttempt.value.copy(whose = asked.copy(deleting = true))
+            return
+        }
+        siteAttempt.value = siteAttempt.value.copy(whose = null)
+        trySite(
+            address,
+            credential,
+            if (same) {
+                SiteAnswer.Same
+            } else {
+                SiteAnswer.Another {
+                    m.resetAlerts()
+                    if (asked.person == Person.Yours) {
+                        m.sources.set(SourceSpec(Person.Theirs, SourceKind.Nightscout))
+                    } else {
+                        m.sources.leavePerson(SourceKind.Nightscout)
+                    }
+                }
+            },
+        )
+    }
+
+    /** *Cancel*: the site read stays, nothing changed. */
+    fun cancelSiteAnswer() {
+        siteTried = null
+        siteAttempt.value = SiteUi()
+    }
+
+    /** The question a site that answered asks, null = none: only while a site is read here, with a history to lose. */
+    private suspend fun whoseSite(r: SiteConnectResult.Whose): SiteWhose? {
+        val running =
+            m.sources.running
+                .first()
+                ?.takeIf { it.kind == SourceKind.Nightscout } ?: return null
+        val loss = m.sources.held() ?: return null
+        return SiteWhose(r.before, r.next, running.person, loss)
+    }
+
+    private fun trySite(
+        address: String,
+        credential: String,
+        whose: SiteAnswer?,
     ) {
         if (siteAttempt.value.connecting) return
-        siteAttempt.value = siteAttempt.value.copy(connecting = true, result = null)
+        siteAttempt.value = SiteUi(connecting = true)
         viewModelScope.launch {
             val r =
                 try {
-                    m.site.connect(address, credential)
+                    val first = m.site.connect(address, credential, whose)
+                    val asked = (first as? SiteConnectResult.Whose)?.let { whoseSite(it) }
+                    if (asked != null) {
+                        siteTried = address to credential
+                        siteAttempt.value = SiteUi(whose = asked)
+                        return@launch
+                    }
+                    // nothing to lose, or another source is read until this one connects (it asked when it was picked)
+                    if (first is SiteConnectResult.Whose) m.site.connect(address, credential, SiteAnswer.Same) else first
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     android.util.Log.w("Sukrara.setup", "site connect failed: ${e.javaClass.simpleName}")
                     SiteConnectResult.Unreachable
                 }
+            siteTried = null
             siteAttempt.value = SiteUi(connecting = false, result = r)
             // connected: the site replaces the source waiting for it, and monitoring reads it now (the step waits for
             // its first reading)
@@ -1304,6 +1410,7 @@ class SetupViewModel(
         private const val PERSON = "setup.person"
         private const val REVIEWED = "setup.reviewed"
         private const val CONNECTING = "setup.connecting"
+        private const val LEAVING = "setup.leaving"
         private const val MINIMED_PICK = "setup.miniMedPick"
 
         private fun idOf(spec: SourceSpec) = "${spec.person.id}/${spec.kind.id}"

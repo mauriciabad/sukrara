@@ -1222,7 +1222,7 @@ private fun reasonText(
                     }
 
                     SourceProblem.ActionNeeded -> {
-                        stringResource(DsR.string.ds_online_llu_terms)
+                        stringResource(if (llu) DsR.string.ds_online_llu_terms else DsR.string.ds_online_carelink_whose)
                     }
 
                     SourceProblem.NotShared -> {

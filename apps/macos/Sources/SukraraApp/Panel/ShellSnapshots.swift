@@ -45,6 +45,7 @@
             func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
             func write(_ treatment: Treatment) -> Bool { false }
             func forget() {}
+            func move(from: String, to: String) {}
             func bringBack() {}
             func stopBringingBack() {}
             func pumpUpdates() -> AsyncStream<PumpUpdate> { AsyncStream { $0.finish() } }

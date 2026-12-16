@@ -243,17 +243,30 @@ private enum class CareLinkMode { SignIn, Choose, Problem, Connected }
 
 private fun modeOf(
     v: CareLinkView,
-    changing: Boolean,
+    signIn: CareLinkSignIn,
 ): CareLinkMode =
     when {
-        changing || !v.signedIn -> CareLinkMode.SignIn
+        signIn.changing || !v.signedIn -> CareLinkMode.SignIn
+
+        // whose glucose the phone shows changed under this account: its people (or itself) are checked by a tap
+        v.unchecked && signIn.result == null && v.readable.isNotEmpty() -> CareLinkMode.Choose
+
         v.choose -> CareLinkMode.Choose
+
         v.role == CareLinkRole.CarePartner && (v.patient.isEmpty() || v.health == OnlineHealth.NotShared) -> CareLinkMode.Problem
+
         else -> CareLinkMode.Connected
     }
 
 /** A care partner signed in with no one picked yet, or a sign-in still to make: the source can't read. */
-val CareLinkView.connected: Boolean get() = signedIn && (role != CareLinkRole.CarePartner || patient.isNotEmpty())
+val CareLinkView.connected: Boolean get() = signedIn && !waiting && (role != CareLinkRole.CarePartner || patient.isNotEmpty())
+
+/** Signed in, and nothing is read until the person says whose account it is (no question of a sign-in open). */
+private val CareLinkView.unchecked: Boolean get() = waiting
+
+/** Whom this account can read: the people a care partner follows, or the account's own. */
+private val CareLinkView.readable: List<CareLinkPatient>
+    get() = if (role == CareLinkRole.CarePartner) patients else listOf(CareLinkPatient(username, ""))
 
 /**
  * The CareLink sign-in flow of setup (docs/51 "CareLink sign-in"; the Mac's `CareLinkConnect`): the region and Medtronic's
@@ -279,7 +292,7 @@ fun CareLinkFlow(
     title: String? = null,
 ) {
     val reduced = LocalReducedMotion.current
-    val mode = modeOf(view, signIn.changing)
+    val mode = modeOf(view, signIn)
     AnimatedContent(mode, modifier, transitionSpec = { Motion.fadeThrough(reduced) }, label = "carelink-flow") { m ->
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when (m) {
@@ -452,10 +465,13 @@ private fun CareLinkWhose(
                 Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
             )
-            Text(stringResource(R.string.in_carelink_whose_body), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(if (view.unchecked) R.string.in_carelink_check_body else R.string.in_carelink_whose_body),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         SettingsGroup {
-            for (p in view.patients) {
+            for (p in view.readable) {
                 ChoiceRow(
                     title = p.shown(),
                     onClick = { if (view.another(p.username)) confirming = p.username else signIn.read(p.username) },
@@ -540,8 +556,9 @@ private fun CareLinkAnotherPerson(
     signIn: CareLinkSignIn,
 ) {
     if (!view.waiting) return
-    val r = signIn.result as? CareLinkConnectResult.Connected
-    val pick = r?.picked ?: view.patient
+    // only a sign-in's (or *Try again*'s) answer: an account kept through a change of whose glucose is checked in place
+    val r = signIn.result as? CareLinkConnectResult.Connected ?: return
+    val pick = r.picked ?: view.patient
     val who = view.patients.firstOrNull { it.username == pick }?.shown() ?: pick.ifEmpty { view.username }
     ReadAnotherPersonDialog(
         who = who,
@@ -584,7 +601,7 @@ fun CareLinkPage(
     standalone: Boolean = false,
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
-    val mode = modeOf(view, signIn.changing)
+    val mode = modeOf(view, signIn)
     var signingOut by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }

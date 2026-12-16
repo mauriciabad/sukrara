@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -480,5 +481,42 @@ class CareLinkChannelTest {
             c.confirm("wearer_a")
             assertEquals("wearer_a", config.flow.value!!.patient)
             assertFalse(c.view.first().waiting)
+        }
+
+    /** Yours → someone else's (or back) keeps the sign-in: it was the other person's, so it reads nobody by itself. */
+    @Test
+    fun `after a change of whose glucose the account reads nothing until the person says whose it is`() =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            try {
+                val state = InMemoryStateStore(CareLinkState())
+                val c = channel(state = state)
+                signIn(c)
+                c.start(scope)
+                withTimeout(10_000) { c.readings.first() }
+                withTimeout(10_000) { state.data.first { it.held == "wearer_a/wearer_a" && it.newestS > 0 } }
+                // what it read and nobody took yet goes with the history
+                c.leavePerson()
+                val calls = seen.size
+                c.retry()
+                assertNull(withTimeoutOrNull(1_000) { c.readings.first() })
+                assertNull(withTimeoutOrNull(200) { c.pumpUpdates.first() })
+                assertEquals(calls, seen.size)
+                val v = c.view.first()
+                assertTrue(v.waiting && v.signedIn)
+                assertFalse(v.connected)
+                assertEquals(OnlineHealth.ActionNeeded, v.health)
+                assertEquals("", v.held)
+                assertNull(v.newest)
+                // *Try again* isn't the answer either, and the app ending meanwhile forgets nothing
+                assertTrue((c.recheck() as CareLinkConnectResult.Connected).another)
+                assertTrue(state.data.first().confirm)
+                // the account picked: its 24 hours come again
+                c.confirm("")
+                assertTrue(withTimeout(10_000) { c.readings.first() }.isNotEmpty())
+                assertTrue(c.view.first().connected)
+            } finally {
+                scope.cancel()
+            }
         }
 }

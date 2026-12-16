@@ -116,6 +116,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         nightscout.retry = { [weak model] in model?.retryNightscout() }
         nightscout.bringBack = { [weak model] in model?.bringBackNightscout() }
         nightscout.stopBringingBack = { [weak model] in model?.stopNightscoutBringBack() }
+        nightscout.moveSite = { [weak model] from, to in await model?.moveNightscout(from: from, to: to) }
         nightscout.secretChanged = { [weak self] secret in
             self?.nightscoutSecret = secret
             self?.settingsChanged()

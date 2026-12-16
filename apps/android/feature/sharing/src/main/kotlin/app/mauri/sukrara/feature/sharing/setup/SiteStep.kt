@@ -40,6 +40,7 @@ import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.source.iconRes
+import app.mauri.sukrara.designsystem.source.labelRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.graph.ClockText
@@ -93,6 +94,7 @@ internal fun ColumnScope.SiteStep(
         Service.Nightscout,
     )
     ConnectingNotice(u)
+    site.whose?.let { SiteWhoseDialogs(it, actions) }
     val reduced = LocalReducedMotion.current
     AnimatedContent(editing, transitionSpec = { Motion.fadeThrough(reduced) }, label = "site-step") { form ->
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -134,6 +136,39 @@ internal fun ColumnScope.SiteStep(
             }
         }
     }
+}
+
+/** Another site answered while one is read: whose it is ([SiteWhose]), then what goes when it is someone else's. */
+@Composable
+private fun SiteWhoseDialogs(
+    asked: SiteWhose,
+    actions: SetupActions,
+) {
+    val yours = asked.person == Person.Yours
+    if (asked.deleting) {
+        HistoryLossDialog(
+            personName = stringResource(Person.Theirs.labelRes()),
+            loss = asked.loss,
+            onExport = actions.exportHistory,
+            onDelete = { actions.answerSite(false) },
+            onCancel = actions.cancelSiteAnswer,
+        )
+        return
+    }
+    SamePersonDialog(
+        title = stringResource(if (yours) R.string.sh_setup_site_whose_title_yours else R.string.sh_setup_same_person_title),
+        text =
+            stringResource(
+                if (yours) R.string.sh_setup_site_whose_yours else R.string.sh_setup_site_whose_theirs,
+                asked.before,
+                asked.next,
+            ),
+        same = stringResource(if (yours) R.string.sh_setup_site_whose_mine else R.string.sh_setup_same_person_yes),
+        another = stringResource(R.string.sh_setup_same_person_no),
+        onSame = { actions.answerSite(true) },
+        onAnother = { actions.answerSite(false) },
+        onCancel = actions.cancelSiteAnswer,
+    )
 }
 
 /** *Connected to …*: the site's health (or *Reading received*), *Continue* and *Change site*. */

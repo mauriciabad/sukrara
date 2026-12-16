@@ -77,6 +77,7 @@ import app.mauri.sukrara.feature.sharing.setup.SetupUi
 import app.mauri.sukrara.feature.sharing.setup.SiteConnectResult
 import app.mauri.sukrara.feature.sharing.setup.SiteConnection
 import app.mauri.sukrara.feature.sharing.setup.SiteUi
+import app.mauri.sukrara.feature.sharing.setup.SiteWhose
 import app.mauri.sukrara.feature.sharing.setup.SourceChange
 import app.mauri.sukrara.feature.sharing.setup.ThresholdField
 import app.mauri.sukrara.feature.sharing.setup.UpdateChoice
@@ -334,6 +335,15 @@ class SharingScreenshotTest {
             },
             "setup-5-nightscout-waiting" to {
                 SetupContent(ui(SetupStep.Sensor, 5, nightscout).copy(site = SiteUi(site(OnlineHealth.Connecting, null))), a)
+            },
+            // another site answered while one is read: whose it is
+            "setup-5-nightscout-whose" to {
+                val loss = HistoryLoss(4 * 1440, 12, Instant.parse("2026-10-03T08:00:00Z"), Instant.parse("2026-11-10T07:00:00Z"))
+                SetupContent(
+                    ui(SetupStep.Sensor, 5, nightscout.copy(spec = SourceSpec(Person.Theirs, SourceKind.Nightscout)))
+                        .copy(site = SiteUi(whose = SiteWhose("ana.example.org", "leo.example.org", Person.Theirs, loss))),
+                    a,
+                )
             },
             "setup-5-nightscout-received" to {
                 SetupContent(

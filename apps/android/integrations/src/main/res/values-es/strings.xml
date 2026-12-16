@@ -612,6 +612,7 @@
     <string name="in_carelink_problem_refused">CareLink no aceptó el inicio de sesión. Vuelve a intentarlo.</string>
     <string name="in_carelink_problem_rate">CareLink pidió a Sukrara que espere. Vuelve a intentarlo en unos minutos.</string>
     <string name="in_carelink_whose">¿De quién es la glucosa?</string>
+    <string name="in_carelink_check_body">Ha cambiado de quién es la glucosa que muestra Sukrara. Elige a la persona si esta cuenta sigue siendo la correcta, o cambia de cuenta. Hasta entonces Sukrara no lee nada con ella.</string>
     <string name="in_carelink_whose_body">Esta cuenta de cuidador sigue a varias personas. Elige la que muestra Sukrara; puedes cambiarla luego en Ajustes › Fuente.</string>
     <string name="in_carelink_reading_whose">Leyendo la glucosa de %1$s</string>
     <string name="in_carelink_waiting">Esperando la primera lectura de CareLink</string>

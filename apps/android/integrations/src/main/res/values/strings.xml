@@ -628,6 +628,7 @@
     <string name="in_carelink_problem_refused">CareLink didn’t accept the sign-in. Try again.</string>
     <string name="in_carelink_problem_rate">CareLink asked Sukrara to wait. Try again in a few minutes.</string>
     <string name="in_carelink_whose">Whose glucose?</string>
+    <string name="in_carelink_check_body">Whose glucose Sukrara shows has changed. Pick the person if this account is still the right one, or change the account. Until then Sukrara reads nothing with it.</string>
     <string name="in_carelink_whose_body">This care partner account follows several people. Pick the one Sukrara shows; you can change it later in Settings › Source.</string>
     <string name="in_carelink_reading_whose">Reading %1$s’s glucose</string>
     <string name="in_carelink_waiting">Waiting for the first reading from CareLink</string>

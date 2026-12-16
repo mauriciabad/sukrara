@@ -210,6 +210,23 @@ class PumpHubImpl(
             }
         }
 
+    /** The same pump under another source id (the person's Nightscout site moved): its stored rows go on under [to]. */
+    suspend fun moved(
+        from: String,
+        to: String,
+    ) = withContext(serial) {
+        lock.withLock {
+            val s = store ?: return@withLock
+            val info = feeds[from]?.info ?: return@withLock
+            safe("move $from") {
+                s.rows(from)?.let { s.store(info.copy(id = to), it) }
+                s.delete(from)
+            }
+            feeds -= from
+            publish()
+        }
+    }
+
     /**
      * Source [id] was removed while it isn't attached (only replayed): it leaves the hub and no longer replays at start;
      * its rows stay as history. An attached source leaves by cancelling its [attach].

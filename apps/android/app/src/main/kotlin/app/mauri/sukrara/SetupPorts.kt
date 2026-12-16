@@ -5,6 +5,7 @@ package app.mauri.sukrara
 
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -38,6 +39,14 @@ class AppSources(
      * (the site to confirm, LibreLinkUp's name).
      */
     private val anotherPerson: suspend (before: SourceRecord, spec: SourceSpec) -> Unit = { _, _ -> },
+    /**
+     * Before the history of the person read until now is deleted: what could still add to it stops (an import, a call under
+     * way), and the sign-ins that stay wait until the person says whose they are, except the source that reads the new
+     * person already.
+     */
+    private val leaving: suspend (except: SourceKind?) -> Unit = {},
+    /** The history on this phone is gone: the pump's goes too. */
+    private val left: suspend () -> Unit = {},
     /** The kept history's fence (`history.json`): the last kept reading, null = none (the history went). */
     private val setFence: suspend (Instant?) -> Unit = {},
 ) : SourcePort {
@@ -52,7 +61,25 @@ class AppSources(
     override suspend fun loss(spec: SourceSpec): HistoryLoss? {
         val before = personBefore() ?: return null
         if (before == spec.person) return null
-        return HistoryLoss.of(readings.span(), treatments.span())
+        return held()
+    }
+
+    override suspend fun held(): HistoryLoss? = HistoryLoss.of(readings.span(), treatments.span())
+
+    override suspend fun leavePerson(next: SourceKind) {
+        // a site or a LibreLinkUp person is connected before it replaces the source: the new person's already. Any other
+        // source's sign-in is checked on its own step
+        val except = next.takeIf { it == SourceKind.Nightscout || it == SourceKind.LibreLinkUp }
+        store.update { it.forAnotherPerson(except) }
+        delete(except)
+    }
+
+    private suspend fun delete(except: SourceKind? = null) {
+        leaving(except)
+        readings.deleteAll()
+        treatments.deleteAll()
+        setFence(null)
+        left()
     }
 
     override suspend fun set(spec: SourceSpec) {
@@ -62,9 +89,7 @@ class AppSources(
         val was = store.data.first()
         store.update { r -> r.with(spec).let { if (another) it.forAnotherPerson() else it } }
         if (another) {
-            readings.deleteAll()
-            treatments.deleteAll()
-            setFence(null)
+            delete()
             anotherPerson(was, spec)
         } else if (before != null && before.kind != spec.kind) {
             setFence(readings.latest().first()?.t)

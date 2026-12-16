@@ -79,6 +79,8 @@ class NightscoutAccount(
         credential: String,
         /** The saved site: an empty [credential] keeps the saved one for it (never sent to another address). */
         savedRoot: String? = null,
+        /** False: only tries it (another site is asked about before anything changes). */
+        keep: Boolean = true,
     ): Pair<NightscoutSite?, NsConnectResult> {
         val site = NightscoutSite.parse(address)
         when (site.problem) {
@@ -100,7 +102,7 @@ class NightscoutAccount(
             val (code, newest) = withContext(io) { probe(site, auth) }
             when (NightscoutSource.outcomeOf(code)) {
                 CallOutcome.Ok -> {
-                    save(auth)
+                    if (keep) save(auth)
                     return site to NsConnectResult.Connected(newest)
                 }
 

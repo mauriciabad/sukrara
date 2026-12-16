@@ -109,6 +109,11 @@ data class CareLinkState(
     val blank: Boolean = false,
     /** How many readings the run's first answer brought (the last 24 hours: setup's *Reading received*). */
     val received: Int = 0,
+    /**
+     * Nothing is read until the person says whose account this is ([CareLinkChannel.confirm]): whose glucose the phone shows
+     * changed under this sign-in, or a sign-in found another person. Stored: an app that ends meanwhile still waits.
+     */
+    val confirm: Boolean = false,
 ) {
     /** The pump's entries, oldest first. */
     val pumpEntries: List<CareLinkTreatment> get() = fromPump.values.sortedWith(compareBy({ it.t }, { it.kind.name }, { it.id }))
@@ -199,7 +204,10 @@ data class CareLinkView(
     val blank: Boolean = false,
     val lastUpload: Instant? = null,
     val sensor: CareLinkSensor? = null,
-    /** A sign-in found another person than the one this phone holds: not read until [CareLinkChannel.confirm]. */
+    /**
+     * Not read until [CareLinkChannel.confirm]: a sign-in found another person than the one this phone holds, or whose
+     * glucose the phone shows changed under this sign-in.
+     */
     val waiting: Boolean = false,
     /** Whose readings this phone holds (`<account>/<patient or account>`, "" = none). */
     val held: String = "",
@@ -265,7 +273,7 @@ class CareLinkChannel(
      */
     private val pumpPending = AtomicReference<PumpUpdate?>(null)
     private val pumpKick = Channel<Unit>(Channel.CONFLATED)
-    private val waiting = MutableStateFlow(false)
+    private val waiting = store.data.map { it.confirm }.distinctUntilChanged()
     private val phaseFlow = MutableStateFlow<Int?>(null)
 
     /** The sign-in under way: its PKCE verifier and state, the country, region and endpoints. */
@@ -322,7 +330,9 @@ class CareLinkChannel(
                 patients = st.patients,
                 patient = s?.patient.orEmpty(),
                 name = st.name,
-                health = health(saved, st, l, now),
+                // the sign-in is fine, and nothing is read until the person says whose account it is
+                health =
+                    health(saved, st, l, now).let { if (w && it == OnlineHealth.Connecting) OnlineHealth.ActionNeeded else it },
                 newest = st.newestS.takeIf { it > 0 }?.let(Instant::ofEpochSecond),
                 blank = st.blank,
                 lastUpload = st.lastUploadS.takeIf { it > 0 }?.let(Instant::ofEpochSecond),
@@ -505,7 +515,7 @@ class CareLinkChannel(
         if (config.data
                 .first()
                 ?.patient
-                .orEmpty() != s.patient
+                .orEmpty() != s.patient || waiting.first()
         ) {
             return Cycle(null)
         }
@@ -640,11 +650,12 @@ class CareLinkChannel(
                 when (val r = CareLinkAuth.redirect(callback, p.signIn.redirect, p.state)) {
                     is CareLinkRedirect.Ok -> {
                         pending = null
+                        val before = waiting.first()
                         try {
                             swap(r.code, p)
                         } catch (e: Exception) {
                             // a sign-in that broke off never leaves the channel paused
-                            waiting.value = false
+                            wait(before)
                             throw e
                         }
                     }
@@ -684,7 +695,7 @@ class CareLinkChannel(
         val role = who.role
         if (who.call != CareLinkCall.Ok || role == null) return resultOf(who.call)
         // nothing is read until it's clear whose glucose this sign-in brings ([held]: another person waits for the OK)
-        waiting.value = true
+        wait(true)
         withContext(NonCancellable) {
             // the session it replaces ends at CareLink too
             account.current()?.takeIf { !it.signedOut }?.let(account::revoke)
@@ -710,33 +721,56 @@ class CareLinkChannel(
             } else {
                 CareLinkConnectResult.Connected(who.username, role, emptyList(), "")
             }
-        return held(result)
+        return held(result, signedIn = true)
     }
 
-    /** A sign-in that reads another person than the one this phone holds waits for the person's OK ([confirm]). */
-    private suspend fun held(r: CareLinkConnectResult): CareLinkConnectResult {
+    private suspend fun wait(on: Boolean) = store.update { if (it.confirm == on) it else it.copy(confirm = on) }
+
+    /**
+     * The history this phone held is deleted (a change of whose glucose, someone else's from now on): the sign-in stays,
+     * and nothing is read with it until the person says whose account it is ([confirm], or a new sign-in): it was the
+     * other person's. What was read and not handed on yet goes too. Call it before the delete.
+     */
+    suspend fun leavePerson() {
+        val account = account.current()?.takeIf { !it.signedOut }
+        store.update { CareLinkState(patients = it.patients, confirm = account != null) }
+        pumpPending.set(null)
+        while (out.tryReceive().isSuccess) Unit
+        while (treatmentsOut.tryReceive().isSuccess) Unit
+        while (goneOut.tryReceive().isSuccess) Unit
+        while (answersOut.tryReceive().isSuccess) Unit
+    }
+
+    /**
+     * A sign-in that reads another person than the one this phone holds waits for the person's OK ([confirm]); so does
+     * *Try again* with an account kept through a change of whose glucose (a new sign-in is the answer itself).
+     */
+    private suspend fun held(
+        r: CareLinkConnectResult,
+        signedIn: Boolean = false,
+    ): CareLinkConnectResult {
+        val asked = !signedIn && waiting.first()
         if (r !is CareLinkConnectResult.Connected || r.picked == null) {
-            waiting.value = false
+            wait(asked)
             retry()
             return r
         }
         val held = store.data.first().held
         val whose = CareLinkState.whose(r.username, r.picked.takeIf { r.role == CareLinkRole.CarePartner })
-        val another = held.isNotEmpty() && held != whose
+        val another = asked || (held.isNotEmpty() && held != whose)
         if (!another) {
             config.setPatient(if (r.role == CareLinkRole.CarePartner) r.picked else "")
-            waiting.value = false
+            wait(false)
             retry()
             return r
         }
-        waiting.value = true
+        wait(true)
         return r.copy(another = true)
     }
 
     /** The person said yes to reading another person's glucose ([CareLinkConnectResult.Connected.another]), or picked one. */
     suspend fun confirm(patient: String) {
-        waiting.value = false
-        val a = account.current() ?: return
+        val a = account.current() ?: return wait(false)
         val name =
             if (a.carePartner) {
                 store.data
@@ -748,8 +782,9 @@ class CareLinkChannel(
             } else {
                 ""
             }
-        store.update { it.copy(name = name) }
+        // whom to read first, then the go: never a call for the one before
         config.setPatient(if (a.carePartner) patient else "")
+        store.update { it.copy(name = name, confirm = false) }
         retry()
     }
 
@@ -802,7 +837,7 @@ class CareLinkChannel(
     suspend fun signOut() =
         withContext(io + NonCancellable) {
             pending = null
-            waiting.value = false
+            wait(false)
             account.current()?.takeIf { !it.signedOut }?.let(account::revoke)
             account.forget()
             linksCheckedS = 0L

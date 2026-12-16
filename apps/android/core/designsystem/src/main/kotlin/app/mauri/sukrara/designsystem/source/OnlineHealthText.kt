@@ -132,7 +132,11 @@ private fun careLinkText(
             stringResource(R.string.ds_online_carelink_not_shared)
         }
 
-        OnlineHealth.Stopped, OnlineHealth.ActionNeeded, OnlineHealth.Maintenance -> {
+        OnlineHealth.ActionNeeded -> {
+            stringResource(R.string.ds_online_carelink_whose)
+        }
+
+        OnlineHealth.Stopped, OnlineHealth.Maintenance -> {
             stringResource(R.string.ds_online_carelink_stopped)
         }
 

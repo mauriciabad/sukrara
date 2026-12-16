@@ -292,6 +292,7 @@
     <string name="ds_online_carelink_unreachable">No answer from CareLink. Sukrara tries again by itself.</string>
     <string name="ds_online_carelink_rate_limited">CareLink asked Sukrara to wait. It tries again by itself.</string>
     <string name="ds_online_carelink_not_shared">No one shares glucose with this care partner account yet. In MiniMed Mobile: Sync to CareLink › Manage Care Partners, accept it (within 24 hours), then try again.</string>
+    <string name="ds_online_carelink_whose">Check whose CareLink account this is: whose glucose Sukrara shows has changed.</string>
     <string name="ds_online_carelink_stopped">CareLink stopped answering Sukrara: Medtronic changed it. An update of Sukrara may bring it back.</string>
     <string name="ds_online_carelink_warming_up">Sensor warming up. Readings start when the pump’s warm-up ends.</string>
     <!-- LibreView's maintenance (docs/45): an expected wait, never an error. %1$s = its end as a clock time (23:00) -->

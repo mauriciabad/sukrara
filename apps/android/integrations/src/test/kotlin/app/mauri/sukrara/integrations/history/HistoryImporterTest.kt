@@ -30,6 +30,7 @@ import app.mauri.sukrara.integrations.tidepool.TpSignIn
 import app.mauri.sukrara.integrations.tidepool.TpState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -235,6 +236,22 @@ class HistoryImporterTest {
             assertEquals(0, (importer.state.value as ImportState.Done).tally.added)
             assertEquals(6, treatments.all.size)
             assertEquals(3 * 288, all().size)
+        }
+
+    /** A change of whose glucose under a running import: it ends before the history goes, and none of it is continued. */
+    @Test
+    fun `an import ends with the person it was for`() =
+        runBlocking {
+            val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined)
+            val importer = importer().also { it.start(scope) }
+            importer.launchFile({ kotlinx.coroutines.awaitCancellation() })
+            importer.leavePerson()
+            assertEquals(ImportState.Idle, importer.state.value)
+            assertEquals(null, importer.lastImport.first())
+            // the next one starts
+            importer.launchFile({ null })
+            assertTrue(importer.state.value is ImportState.Failed)
+            scope.cancel()
         }
 
     @Test

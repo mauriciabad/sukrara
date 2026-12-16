@@ -727,4 +727,57 @@ class LibreLinkUpSourceTest {
             }
         }
     }
+
+    /** The only person the account follows was read as your own glucose, then again as someone else's, unasked. */
+    @Test
+    fun `after a change of whose glucose nobody is read by itself, not even the account's only person`() =
+        runBlocking {
+            config.whose.value = Person.Theirs
+            people = """[{"patientId":"$leo","firstName":"Leo","lastName":"Example"}]"""
+            val s = source()
+            s.connect("parent@example.com", "pw")
+            assertEquals(leo, config.flow.value.patient)
+            withTimeout(10_000) { s.readings.first() }
+
+            config.whose.value = Person.Yours
+            config.set(LluSourceSettings())
+            s.forgetPick()
+            assertEquals(null, (s.recheck() as LluConnectResult.Connected).picked)
+            assertEquals("", config.flow.value.patient)
+            assertEquals(
+                listOf(leo),
+                s.view
+                    .first()
+                    .people
+                    .map { it.id },
+            )
+            assertEquals("", state.data.first().sensorSerial)
+            // the tap says it
+            s.choose(leo)
+            assertEquals(leo, config.flow.value.patient)
+            assertEquals(0, others)
+            // from here on *Try again* keeps it
+            assertEquals(leo, (s.recheck() as LluConnectResult.Connected).picked)
+        }
+
+    /** Signed out, the phone still holds Ana's readings: another account's person is asked about, as while signed in. */
+    @Test
+    fun `a sign-in after a sign-out that would read another person waits for the OK too`() =
+        runBlocking {
+            config.whose.value = Person.Theirs
+            val s = source()
+            s.connect("parent@example.com", "pw")
+            withTimeout(10_000) { s.readings.first() }
+            s.signOut()
+            people = """[{"patientId":"$leo","firstName":"Leo","lastName":"Example"}]"""
+            s.connect("other@example.com", "pw")
+            assertEquals("", config.flow.value.patient)
+            assertEquals(
+                leo,
+                s.view
+                    .first()
+                    .pending
+                    ?.id,
+            )
+        }
 }

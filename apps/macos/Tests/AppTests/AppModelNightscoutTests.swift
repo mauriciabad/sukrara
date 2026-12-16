@@ -223,7 +223,7 @@ import Testing
         #expect(NightscoutConnect.stage(s, site: Self.site, now: now) == .received)
     }
 
-    @Test func theSiteFieldTakesAPastedTokenAndRefusesPlainHttp() {
+    @MainActor @Test func theSiteFieldTakesAPastedTokenAndRefusesPlainHttp() async {
         let secrets = InMemorySecretStore()
         let store = InMemorySettingsStore()
         let m = NightscoutModel(store: store, secrets: secrets)
@@ -239,13 +239,32 @@ import Testing
         m.siteDraft = "http://ns.example.org"
         m.connect()
         #expect(m.problem == .https && store.value(MacSettings.nightscoutURL) == Self.site)
-        // another site while entries haven't reached the old one: asked first
-        m.snapshot = { NightscoutSnapshot(host: "ns.example.org", unsent: 2) }
+        // a new token, or the same address written another way: the same site, nothing to ask
+        m.siteDraft = "https://ns.example.org/api/v1/"
+        m.connect()
+        #expect(m.confirmingSite == nil && store.value(MacSettings.nightscoutURL) == Self.site)
+        // another site: whose it is is asked first
         m.siteDraft = "https://other.example.org"
         m.connect()
         #expect(m.confirmingSite == "https://other.example.org" && store.value(MacSettings.nightscoutURL) == Self.site)
+        // someone else's: the history isn't taken along
+        var moves: [String] = []
+        m.moveSite = { from, to in
+            moves.append("\(from)>\(to)")
+            #expect(store.value(MacSettings.nightscoutURL) == from, "before the new site is read")
+        }
+        store.set(5.0, for: MacSettings.manualStart)
         m.commit("https://other.example.org")
         #expect(store.value(MacSettings.nightscoutURL) == "https://other.example.org")
+        #expect(moves.isEmpty && store.value(MacSettings.manualStart) == 0)
+        // the same person's: it goes on under the new address, the sensor's start too
+        store.set(5.0, for: MacSettings.manualStart)
+        m.siteDraft = "https://third.example.org"
+        m.connect()
+        await m.commitMoved()
+        #expect(moves == ["https://other.example.org>https://third.example.org"])
+        #expect(store.value(MacSettings.nightscoutURL) == "https://third.example.org" && m.confirmingSite == nil)
+        #expect(store.value(MacSettings.manualStart) == 5)
     }
 
     /// docs/44 "The journey": the Mac asks *Do you have Sukrara on your phone?* first; yes follows it (no source

@@ -36,6 +36,11 @@ import app.mauri.sukrara.feature.sharing.setup.SetupCard
 import app.mauri.sukrara.feature.sharing.setup.SetupRecord
 import app.mauri.sukrara.feature.sharing.setup.SetupStep
 import app.mauri.sukrara.feature.sharing.setup.SetupViewModel
+import app.mauri.sukrara.feature.sharing.setup.SiteAnswer
+import app.mauri.sukrara.feature.sharing.setup.SiteConnectResult
+import app.mauri.sukrara.feature.sharing.setup.SiteConnection
+import app.mauri.sukrara.feature.sharing.setup.SiteSourcePort
+import app.mauri.sukrara.feature.sharing.setup.SiteWhose
 import app.mauri.sukrara.feature.sharing.setup.SourceChange
 import app.mauri.sukrara.protocol.PublicKeyHex
 import app.mauri.sukrara.protocol.event.Profile
@@ -101,6 +106,7 @@ class SetupViewModelTest {
             follower = follower,
             systemAccess = FakeSystemAccess(),
             llu = llu,
+            site = site,
             directOffer = { direct },
             link = link,
             untoldLeave = untold,
@@ -131,6 +137,24 @@ class SetupViewModelTest {
             ): Boolean {
                 events += "leave:${answers.keepSettings}:${answers.keepHistory}:${next?.kind?.id}"
                 return true
+            }
+        }
+
+    /** A site that answers, and asks whose it is while [otherSite]. */
+    private var otherSite = false
+    private val site =
+        object : SiteSourcePort {
+            override val connection = MutableStateFlow(SiteConnection(root = "https://ana.example", host = "ana.example", saved = true))
+
+            override suspend fun connect(
+                address: String,
+                credential: String,
+                whose: SiteAnswer?,
+            ): SiteConnectResult {
+                if (otherSite && whose == null) return SiteConnectResult.Whose("ana.example", "leo.example")
+                (whose as? SiteAnswer.Another)?.leave()
+                events += "site:$address"
+                return SiteConnectResult.Connected
             }
         }
 
@@ -768,6 +792,122 @@ class SetupViewModelTest {
             vm.connectLlu("alex@example.com", "secret")
             assertEquals(null, vm.ui.first { it?.connecting == null && roles.role.value == llu }!!.connecting)
             assertEquals(listOf("source:yours:libreLinkUp", "start"), events.take(2))
+        }
+
+    private val held = HistoryLoss(60, 2, Instant.EPOCH, Instant.EPOCH.plusSeconds(3600))
+
+    /** Another site: the same person's keeps the history, someone else's deletes it after saying what goes. */
+    @Test
+    fun `another Nightscout site asks whose it is, and only someone else's deletes the history`() =
+        runTest {
+            val theirs = SourceSpec(Person.Theirs, SourceKind.Nightscout)
+            roles.role.value = theirs
+            roles.held = held
+            otherSite = true
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            val vm = vm(startAt = SetupStep.Sensor)
+            vm.ui.launchIn(backgroundScope)
+            vm.connectSite("leo", "token")
+            assertEquals(SiteWhose("ana.example", "leo.example", Person.Theirs, held), vm.site.first { it.whose != null }.whose)
+            assertTrue(events.isEmpty())
+
+            // *Cancel*: the site read stays
+            vm.cancelSiteAnswer()
+            vm.site.first { it.whose == null }
+            assertTrue(events.isEmpty())
+
+            // the same person's
+            vm.connectSite("leo", "token")
+            vm.site.first { it.whose != null }
+            vm.answerSite(same = true)
+            vm.site.first { it.result == SiteConnectResult.Connected }
+            assertEquals(listOf("site:leo", "start"), events)
+            events.clear()
+
+            // someone else's: what goes is said first
+            vm.connectSite("leo", "token")
+            vm.site.first { it.whose != null }
+            vm.answerSite(same = false)
+            assertEquals(
+                held,
+                vm.site
+                    .first { it.whose?.deleting == true }
+                    .whose!!
+                    .loss,
+            )
+            assertTrue(events.isEmpty())
+            vm.answerSite(same = false)
+            vm.site.first { it.result == SiteConnectResult.Connected }
+            assertEquals(listOf("reset", "leave:nightscout", "site:leo", "start"), events)
+        }
+
+    /** Read as your own, it would be shared and uploaded as yours: someone else's site makes it someone else's glucose. */
+    @Test
+    fun `someone else's site over your own makes it someone else's glucose`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Yours, SourceKind.Nightscout)
+            roles.held = held
+            otherSite = true
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            val vm = vm(startAt = SetupStep.Sensor)
+            vm.ui.launchIn(backgroundScope)
+            vm.connectSite("leo", "token")
+            vm.site.first { it.whose != null }
+            vm.answerSite(same = false)
+            vm.answerSite(same = false)
+            vm.site.first { it.result == SiteConnectResult.Connected }
+            assertEquals(listOf("reset", "source:theirs:nightscout", "site:leo", "start"), events)
+        }
+
+    /** Ana on LibreLinkUp, then CareLink: two people can be someone else, so the history asks whose it is. */
+    @Test
+    fun `someone else's glucose from another source asks whether it is the same person`() =
+        runTest {
+            roles.held = held
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            val careLink = SourceSpec(Person.Theirs, SourceKind.MiniMed)
+            for (same in listOf(true, false)) {
+                events.clear()
+                roles.role.value = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
+                val vm = vm(startAt = SetupStep.Source)
+                vm.ui.launchIn(backgroundScope)
+                vm.ui.first { it?.step == SetupStep.Source }
+                vm.reviewSource(careLink)
+                val change = vm.ui.first { it?.sourceChange != null }!!.sourceChange!!
+                assertEquals(held, change.whose)
+                assertEquals(null, change.loss)
+                if (!same) {
+                    vm.anotherSomeone()
+                    assertEquals(
+                        held,
+                        vm.ui
+                            .first { it?.sourceChange?.another == true }!!
+                            .sourceChange!!
+                            .loss,
+                    )
+                }
+                vm.chooseSource(careLink)
+                vm.ui.first { roles.role.value == careLink }
+                assertEquals(
+                    if (same) listOf("source:theirs:miniMed") else listOf("reset", "leave:miniMed", "source:theirs:miniMed"),
+                    events.filter { it != "start" },
+                )
+            }
+        }
+
+    /** Your own glucose is yours wherever it comes from: nothing is asked. */
+    @Test
+    fun `your own glucose from another source keeps the history, unasked`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            roles.held = held
+            record.update { SetupRecord(completed = SetupStep.entries.toSet()) }
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(SourceSpec(Person.Yours, SourceKind.MiniMed))
+            vm.ui.first { roles.role.value?.kind == SourceKind.MiniMed }
+            assertTrue(events.none { it.startsWith("leave") })
         }
 
     @Test
